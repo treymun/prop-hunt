@@ -161,17 +161,29 @@ func _process(delta: float) -> void:
 
 
 ## Everyone (including spectators) hears the tense loop only while the Last Stand is running.
-## Driven by the synced last_stand_id + phase, so it starts/stops on every peer without extra RPCs.
+## Driven by the synced last_stand_id + phase; the reliable laststand notification also starts it
+## immediately, so a Last Stand that ends in the same instant still gets its sting.
 func _update_last_stand_music() -> void:
-	if _last_stand_music == null:
+	if phase != PH.Phase.HUNTING or not last_stand_on:
+		_stop_last_stand_music()
+	elif last_stand_id != 0:
+		# last_stand_id == 0 while hunting can just mean the sync hasn't arrived yet; the
+		# reliable laststand notification may already have started the loop - don't stop it.
+		_play_last_stand_music()
+
+
+func _play_last_stand_music() -> void:
+	if _last_stand_music == null or _last_stand_music.playing:
 		return
-	var want: bool = last_stand_id != 0 and phase == PH.Phase.HUNTING
-	if want and not _last_stand_music.playing:
-		_last_stand_music.play()
-		print("[PH] %s: Last Stand music starts" % Net.local_name)
-	elif not want and _last_stand_music.playing:
-		_last_stand_music.stop()
-		print("[PH] %s: Last Stand music stops" % Net.local_name)
+	_last_stand_music.play()
+	print("[PH] %s: Last Stand music starts" % Net.local_name)
+
+
+func _stop_last_stand_music() -> void:
+	if _last_stand_music == null or not _last_stand_music.playing:
+		return
+	_last_stand_music.stop()
+	print("[PH] %s: Last Stand music stops" % Net.local_name)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -353,6 +365,7 @@ func start_round() -> void:
 		p.alive = true
 		p.armed = false
 		p.ammo = 0
+		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -433,6 +446,7 @@ func _return_to_lobby() -> void:
 		p.team = PH.Team.NONE
 		p.armed = false
 		p.ammo = 0
+		p.scanner_uses = 0
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
@@ -556,6 +570,24 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	_check_win()
 
 
+## Server: a hunter used the scanner. Decrement its uses and tell only that hunter which
+## real props are within range (they see a glow through walls for a moment).
+func handle_scanner(hunter: Node) -> void:
+	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
+		return
+	if hunter.scanner_uses <= 0:
+		return
+	hunter.scanner_uses -= 1
+	var ids: Array = []
+	for p in all_players():
+		if p.alive and p.team == PH.Team.PROP \
+				and hunter.global_position.distance_to(p.global_position) <= PH.SCANNER_RANGE:
+			ids.append(p.peer_id)
+	_scanner_result.rpc_id(hunter.peer_id, ids)
+	print("[PH] %s used the scanner: %d use(s) left, %d prop(s) within %d m" % [
+		hunter.display_name, hunter.scanner_uses, ids.size(), roundi(PH.SCANNER_RANGE)])
+
+
 # ---------------------------------------------------------------- chat
 
 ## Local: send a chat line (or a command like /start).
@@ -669,12 +701,27 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "hurt", -6.0)
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand")
+			_play_last_stand_music()
 
 
 @rpc("authority", "call_local", "reliable")
 func _sniper_reveal(pos: Vector3) -> void:
 	if hud:
 		hud.show_sniper_reveal(pos)
+
+
+@rpc("authority", "call_local", "reliable")
+func _scanner_result(ids: Array) -> void:
+	print("[PH] %s: scanner result: %d prop(s) in range (%.0f s left)" % [Net.local_name, ids.size(), time_left])
+	if hud:
+		if ids.is_empty():
+			hud.notice("Scanner: no props within %d m." % roundi(PH.SCANNER_RANGE))
+		else:
+			hud.notice("Scanner: %d prop(s) within %d m!" % [ids.size(), roundi(PH.SCANNER_RANGE)])
+	for id in ids:
+		var p := get_player(int(id))
+		if p:
+			p.show_scanner_glow(PH.SCANNER_TIME)
 
 
 @rpc("authority", "call_local", "reliable")

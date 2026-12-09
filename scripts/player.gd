@@ -49,7 +49,9 @@ var armed := false: # Last Stand: the last prop has a sniper rifle
 		armed = v
 		_apply_form()
 var ammo := 0 # Last Stand rifle rounds left (server-owned, synced)
+var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var _dry_notified := false
+var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 
 var head: Node3D
 var spring: SpringArm3D
@@ -81,6 +83,7 @@ var _last_step_pos := Vector3.ZERO
 var _step_dist := 0.0
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
+var _bot_scan_timer := 0.0
 var _built := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
@@ -151,7 +154,7 @@ func _add_synchronizers() -> void:
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
-	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo"]:
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo", ".:scanner_uses"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -260,6 +263,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("use"):
 		_try_disguise()
+	elif event.is_action_pressed("scanner"):
+		_use_scanner()
 	elif event.is_action_pressed("lock_rotation"):
 		rotation_locked = not rotation_locked
 	elif event.is_action_pressed("taunt"):
@@ -362,7 +367,10 @@ func _wants(action: String) -> bool:
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and Net.args.has("bot-zoom") and armed and zoomed:
 			return true
-		return action == "shoot"
+		if action == "shoot":
+			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
+			return not Net.args.has("bot-scan-near")
+		return false
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _game().input_blocked():
 		return false
 	return Input.is_action_pressed(action)
@@ -511,6 +519,57 @@ func server_damage(amount: int) -> bool:
 
 func server_heal(amount: int) -> void:
 	health = mini(health + amount, max_health)
+
+
+# ---------------------------------------------------------------- hunter scanner
+
+## Owner: ask the server for a scan (the server decides who is in range and keeps the uses).
+func _use_scanner() -> void:
+	var game := _game()
+	if team != PH.Team.HUNTER or not alive or game.phase != PH.Phase.HUNTING:
+		return
+	if scanner_uses <= 0:
+		return
+	_server_scanner.rpc_id(1)
+	Sfx.play_ui(self, "scan", -8.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_scanner() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().handle_scanner(self)
+
+
+## Local-only: a faint yellow glow that shows through walls for a moment (hunter's scanner).
+## Called only on the scanning hunter's peer, for real prop players the server picked.
+func show_scanner_glow(duration: float) -> void:
+	if not alive or team != PH.Team.PROP:
+		return
+	if _scan_glow and is_instance_valid(_scan_glow):
+		_scan_glow.queue_free()
+	var glow := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	glow.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true # visible through walls, like the scanner says
+	mat.albedo_color = Color(1.0, 0.9, 0.3, 0.2)
+	glow.material_override = mat
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glow)
+	var height := _form_height(current_form())
+	glow.position = Vector3(0, height * 0.5, 0)
+	glow.scale = PropLibrary.size(current_form()) + Vector3.ONE * 0.5
+	_scan_glow = glow
+	var tw := glow.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
+	tw.tween_callback(glow.queue_free)
 
 
 # ---------------------------------------------------------------- disguise / unstuck
@@ -689,6 +748,28 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)
 		game.send_chat(str(Net.args["bot-chat"]).replace("_", " "))
 		Net.args.erase("bot-chat")
+	if Net.args.has("bot-scan") and alive and team == PH.Team.HUNTER \
+			and scanner_uses > 0 and game.phase == PH.Phase.HUNTING: # test hook: scan once
+		Net.args.erase("bot-scan")
+		_use_scanner()
+	if Net.args.has("bot-scan-near") and alive and team == PH.Team.HUNTER \
+			and scanner_uses > 0 and game.phase == PH.Phase.HUNTING: # test hook: walk in range, then scan
+		var near: Node3D = game.nearest_living(global_position, PH.Team.PROP)
+		if near:
+			var to := near.global_position - global_position
+			if to.length() <= PH.SCANNER_RANGE - 4.0: # a margin: remote smoothing makes the server copy lag
+				Net.args.erase("bot-scan-near")
+				_use_scanner()
+			else:
+				var local := Basis(Vector3.UP, -head.rotation.y) * to
+				_bot_move = Vector2(local.x, local.z).normalized()
+				_bot_timer = 1.0
+	_bot_scan_timer -= delta
+	if team == PH.Team.HUNTER and alive and scanner_uses > 0 and game.phase == PH.Phase.HUNTING \
+			and _bot_scan_timer <= 0.0 and not Net.args.has("bot-scan-near"):
+		_bot_scan_timer = randf_range(4.0, 9.0)
+		if randf() < 0.35:
+			_use_scanner()
 	_bot_timer -= delta
 	if _bot_timer <= 0.0:
 		_bot_timer = randf_range(0.8, 2.0)

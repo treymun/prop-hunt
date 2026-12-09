@@ -147,7 +147,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   broadcasts it. Smoke C checks the hunter log; screenshot verified (red "SNIPER! 8 m").
 - [x] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` ("laststand_loop", 4 s loop)
   that plays only during the Last Stand and stops at round end. `game._update_last_stand_music` follows the
-  synced `last_stand_id` + phase; no extra RPC. Smoke C checks start + stop logs.
+  synced `last_stand_id` + phase; the reliable `_notify("laststand")` starts it immediately too, so even an
+  instant Last Stand gets its sting. Smoke C checks start + stop logs.
 - [x] Recap line: "Last Stand: <name> sniped N hunter(s)" (uses `_snipes`; always shown when a Last Stand
   happened, even with N = 0). Added in `game._end_round`; also printed as `[PH] Last Stand: ...`. Smoke C checks the line.
 - [x] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
@@ -162,8 +163,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 ### Phase 2 - core fun for a group of friends
 - [x] Round timer warnings: beep at 60 s, 30 s, and every second for the last 10 s; timer text turns red.
   Client-side in `hud._timer_warnings` (Sfx "timer"/"tick"); smoke A checks last-10, T checks the 30 s beep.
-- [ ] Hunter scanner (Q): 2 uses per round; for 1.5 s, real props within 12 m glow faintly through walls
-  for that hunter only (server decides who is in range and tells that hunter). Bots use it at random.
+- [x] Hunter scanner (Q): 2 uses per round; for 1.5 s, real props within 12 m glow faintly through walls
+  for that hunter only. `PH.SCANNER_*`, synced `scanner_uses` (StateSync), server `game.handle_scanner`
+  sends ids to that hunter only; `player.show_scanner_glow` draws a no-depth-test sphere. Bots scan at
+  random plus a `--bot-scan` test hook. Smoke C checks the server use and the hunter's result.
 - [ ] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,
   damages props in 4 m (falloff), small self-penalty if it hits only decoys. Visible explosion particles + sound.
 - [ ] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.

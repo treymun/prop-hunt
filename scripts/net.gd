@@ -159,6 +159,7 @@ func _register_inputs() -> void:
 	_key("sprint", [KEY_SHIFT])
 	_key("use", [KEY_E])
 	_key("lock_rotation", [KEY_R])
+	_key("scanner", [KEY_Q])
 	_key("taunt", [KEY_T])
 	_key("unstuck", [KEY_U])
 	_key("start_round", [KEY_ENTER, KEY_KP_ENTER])

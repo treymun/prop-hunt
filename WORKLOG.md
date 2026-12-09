@@ -67,3 +67,12 @@ HUD beeps at 1:00 and 0:30 left and every second for the last 10 s (new Sfx "tim
 clock text turns red in the last 10 s. Smoke A checks the last-10 log; new calm scenario T deterministically
 crosses 30 s. Scenario B now runs with `--last-stand=0` so the solo Last Stand cannot extend its short
 test round past quit-after.
+
+## 2026-12-08 - Hunter scanner (DeepSeek)
+Q scans once per press, 2 per round (`PH.SCANNER_*`). The server picks real props within 12 m and sends
+their ids only to that hunter; their clients draw a faint no-depth-test yellow aura for 1.5 s (visible
+through walls) plus a notice and synced uses on the HUD. Bots scan at random, with `--bot-scan` /
+`--bot-scan-near` test hooks. Verified in a windowed 1v1: "Scanner: 1 prop(s) within 12 m!" with the glow
+around the prop. Also fixed a Last Stand music race: a one-shot kill could end the round before the synced
+`last_stand_id` reached clients, so music never started; the reliable laststand notify now starts it and
+the state loop no longer stops it while waiting for the sync.

@@ -24,6 +24,11 @@ const FIRE_COOLDOWN := 0.12 # AK-47: automatic fire (hold left click), ~8 shots 
 const SHOT_RANGE := 200.0
 const MAX_SHOT_ORIGIN_OFFSET := 3.0 # server ignores shot origins further than this from the shooter's eyes
 
+# Hunter scanner (Q): a short faint glow on real props nearby, visible only to the hunter who scanned.
+const SCANNER_USES := 2
+const SCANNER_RANGE := 12.0
+const SCANNER_TIME := 1.5
+
 # Props
 const TAUNT_COOLDOWN := 4.0
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
