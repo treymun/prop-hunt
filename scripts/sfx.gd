@@ -1,11 +1,65 @@
 class_name Sfx
 extends RefCounted
-## Placeholder sounds synthesized at runtime (no audio files needed yet).
-## Replace with real .wav/.ogg files later: load them in stream() by kind.
+## Sound effects and music. Every name is a "sound slot" that the owner can replace with a file:
+## `assets/sfx/<name>.ogg` (or .wav / .mp3), or variations `<name>_1.ogg`, `<name>_2.ogg`, ...
+## (one is picked at random). Without a file the sound is synthesized at runtime, so the game
+## always has audio. Music loops (`<name>_loop`) loop imported/loaded files automatically.
+## The ElevenLabs checklist lives in assets/sfx/README.md; tools/sfx_list.gd prints and checks it.
 
 const RATE := 22050
+const SFX_DIR := "res://assets/sfx"
+const FILE_EXTS := ["ogg", "wav", "mp3"] # lookup order for the plain <name>.<ext> file
+const MAX_VARIATIONS := 8 # probe <name>_1 .. <name>_8
+
+## Every sound the game can play: name -> [what it is for, rough length in seconds, loops].
+## tools/sfx_list.gd --check fails when a sound is played in the code but missing here, and
+## --write-readme regenerates assets/sfx/README.md from this table.
+const CATALOG := {
+	# guns / explosions
+	"ak": ["AK-47 shot (each hunter bullet)", 0.11, false],
+	"shotgun": ["Shotgun blast", 0.25, false],
+	"sniper": ["Last Stand sniper crack", 0.35, false],
+	"shot": ["Generic gunshot (legacy, not played by any code)", 0.12, false],
+	"grenade": ["Grenade explosion", 0.70, false],
+	# hit / kill feedback
+	"hit": ["Bullet or pellet hit confirm", 0.07, false],
+	"kill": ["Hunter kill confirm jingle", 0.21, false],
+	"hurt": ["Local player hurt buzz", 0.12, false],
+	"die": ["Player death sound (played at the body)", 0.40, false],
+	"boost": ["Prop adrenaline speed-burst whoosh", 0.28, false],
+	"scan": ["Hunter scanner ping", 0.22, false],
+	"scope": ["Sniper scope in/out click", 0.04, false],
+	"laststand": ["Last Stand start alarm", 0.66, false],
+	# movement
+	"step": ["Hunter footstep", 0.07, false],
+	"scrape": ["Prop dragging/scraping footstep", 0.14, false],
+	"land": ["Landing thud after a fall or jump", 0.14, false],
+	# taunts (T)
+	"taunt": ["Taunt alias for taunt0 (kept for compatibility)", 0.55, false],
+	"taunt0": ["Taunt 1: happy jingle", 0.55, false],
+	"taunt1": ["Taunt 2: cartoon boing", 0.45, false],
+	"taunt2": ["Taunt 3: duck quack", 0.46, false],
+	"taunt3": ["Taunt 4: air horn", 0.70, false],
+	"taunt4": ["Taunt 5: wolf whistle", 0.70, false],
+	"taunt5": ["Taunt 6: ba-dum-tss", 0.77, false],
+	# UI / round flow
+	"ui_click": ["Menu or button click", 0.04, false],
+	"timer": ["Round timer warning beep (60 s and 30 s)", 0.14, false],
+	"tick": ["Tick for each of the last 10 seconds", 0.05, false],
+	"horn": ["Hunt start horn", 0.50, false],
+	"win": ["Round/match win jingle", 0.60, false],
+	"lose": ["Round/match loss jingle", 0.76, false],
+	# music / ambience (looping)
+	"lobby_loop": ["Calm lobby background music", 8.0, true],
+	"hunt_loop": ["Tense hiding/hunting background music", 8.0, true],
+	"laststand_loop": ["Last Stand background music", 4.0, true],
+	"heartbeat_loop": ["Hunter heartbeat while the sniper is scoped nearby", 1.0, true],
+	"rain_loop": ["Rain weather ambience", 2.0, true],
+}
 
 static var _cache := {}
+static var _dir := "" # override folder (default SFX_DIR, or --sfx-dir=PATH for tests)
+static var _dir_parsed := false
 
 
 static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) -> void:
@@ -33,9 +87,21 @@ static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
 	p.play()
 
 
-static func stream(kind: String) -> AudioStreamWAV:
+static func stream(kind: String) -> AudioStream:
 	if _cache.has(kind):
 		return _cache[kind]
+	if not CATALOG.has(kind):
+		print("[PH] sfx: unknown sound '%s' - using the default tone (add it to Sfx.CATALOG)" % kind)
+	var file := override_path(kind)
+	if not file.is_empty():
+		var loaded := _load_file(file)
+		if loaded != null:
+			if kind.ends_with("_loop"):
+				_set_loop(loaded) # imported music loops, or the track stops after one pass
+			_cache[kind] = loaded
+			print("[PH] sfx file: %s <- %s" % [kind, file])
+			return loaded
+		print("[PH] sfx: could not load %s - using the synthesized %s" % [file, kind])
 	var samples := PackedFloat32Array()
 	match kind:
 		"shot":
@@ -138,7 +204,81 @@ static func stream(kind: String) -> AudioStreamWAV:
 		wav.loop_begin = 0
 		wav.loop_end = samples.size()
 	_cache[kind] = wav
+	print("[PH] sfx synth: %s" % kind) # fallback path: no file override was found
 	return wav
+
+
+## Folder searched for file overrides. `--sfx-dir=PATH` replaces res://assets/sfx, so a test
+## run can use generated .wav files without committing any audio (see tools/smoke_test.ps1).
+static func sfx_dir() -> String:
+	if _dir_parsed:
+		return _dir
+	_dir_parsed = true
+	_dir = SFX_DIR
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sfx-dir="):
+			var d := a.substr(10).strip_edges().trim_suffix("/").trim_suffix("\\")
+			if not d.is_empty():
+				_dir = d
+			break
+	return _dir
+
+
+## Used by tools/sfx_list.gd to report overrides in another folder.
+static func set_sfx_dir(path: String) -> void:
+	_dir = path.strip_edges().trim_suffix("/").trim_suffix("\\")
+	_dir_parsed = true
+
+
+## The file that replaces `kind`, or "" to use the synthesized sound.
+## Variations `<name>_1.<ext>`..`<name>_8.<ext>` win over the plain file and are picked randomly.
+static func override_path(kind: String) -> String:
+	var dir := sfx_dir()
+	var variants: Array[String] = []
+	for ext in FILE_EXTS:
+		for i in range(1, MAX_VARIATIONS + 1):
+			var p := "%s/%s_%d.%s" % [dir, kind, i, ext]
+			if _file_present(p):
+				variants.append(p)
+	if not variants.is_empty():
+		return variants[randi() % variants.size()]
+	for ext in FILE_EXTS:
+		var p := "%s/%s.%s" % [dir, kind, ext]
+		if _file_present(p):
+			return p
+	return ""
+
+
+static func _file_present(path: String) -> bool:
+	if path.begins_with("res://"):
+		return ResourceLoader.exists(path)
+	return FileAccess.file_exists(path)
+
+
+static func _load_file(path: String) -> AudioStream:
+	if path.begins_with("res://"):
+		return load(path) as AudioStream
+	var lower := path.to_lower()
+	if lower.ends_with(".wav"):
+		return AudioStreamWAV.load_from_file(path)
+	if lower.ends_with(".ogg"):
+		return AudioStreamOggVorbis.load_from_file(path)
+	if lower.ends_with(".mp3"):
+		return AudioStreamMP3.load_from_file(path)
+	return null
+
+
+## Music loops must loop; imported files default to one-shot.
+static func _set_loop(s: AudioStream) -> void:
+	if s is AudioStreamWAV:
+		var w := s as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(w.get_length() * w.mix_rate)
+	elif s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	elif s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = true
 
 
 ## A short minor-key pulse for the Last Stand. Ends on the beat grid with fades, so it loops cleanly.
