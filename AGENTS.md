@@ -34,7 +34,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
-2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~4 min).
+2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~5 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
@@ -43,9 +43,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer and a round runs.
-   Fails on any engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
-   `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` while iterating.
-   Add checks for new features.
+   Scenario I: the Supermarket map builds on every peer and a round runs. Fails on any engine error. Run one
+   scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` /
+   `-Only G` / `-Only M` / `-Only H` / `-Only I` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -205,9 +205,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   still see everyone who is alive. Server `_chat_request` checks the sender's alive flag and `_chat.rpc_id`
   only to dead players. Smoke E kills a prop with `--kill-player` and checks its `--dead-chat` token
   reaches the dead prop but not the living hunter.
-- [x] Map vote: after a round, players vote with 1/2/3 keys for the next map during ROUND_OVER;
-  most votes wins (ties random), host can still force with `/map`. Server `_vote_request` (one vote per
-  player, keys 1-3) publishes synced `vote_counts`; `_return_to_lobby` applies the winner unless a host
+- [x] Map vote: after a round, players vote with 1-6 keys for the next map during ROUND_OVER (one per map,
+  up to six); most votes wins (ties random), host can still force with `/map`. Server `_vote_request` (one
+  vote per player) publishes synced `vote_counts`; `_return_to_lobby` applies the winner unless a host
   `_pending_map` is set. HUD shows counts and your vote; smoke A votes both bots to Office and checks the switch.
 - [x] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.
   `PH.KILL_CAM_TIME`; server `_send_kill_cam` on AK/shotgun/grenade kills sends `_kill_cam` to the victim
@@ -237,8 +237,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   garage, garden with a fence. Needs new props: bed, bathtub, toilet, sink, TV, bookshelf, lamp, rug.
   New MapBuilder keys `platforms`/`ramps`/`upper_rooms`/`fixed_decoys`; 8 new props (ids 23-30, appended);
   127 decoys; 3 screenshots from above/inside. Smoke H checks the map on all peers and a round.
-- [ ] **Supermarket**: long shelf aisles with goods on the shelves, checkout lanes, freezers, storage
+- [x] **Supermarket**: long shelf aisles with goods on the shelves, checkout lanes, freezers, storage
   room, carts. New props: shopping cart, cereal box, can stack, watermelon, freezer, cash register.
+  Map 3: 4 long shelved aisles (3 board levels + fixed goods), 3 checkout lanes with registers, 4
+  freezers, storage room + hunter spawn, produce/bakery corners, 4 carts; 125 decoys; new props ids
+  31-36 appended. Screenshots from above/inside/checkout/freezers/storage/cart. Smoke I covers it.
 - [ ] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
 - [ ] **School**: classrooms with desks and chairs, hallway with lockers, gym with mats and balls,

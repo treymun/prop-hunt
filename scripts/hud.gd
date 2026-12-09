@@ -375,8 +375,8 @@ func _process(_delta: float) -> void:
 
 	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1
 	if _vote.visible:
-		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(3, MapBuilder.count())])
-		for i in mini(3, MapBuilder.count()):
+		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
+		for i in mini(6, MapBuilder.count()):
 			var n := int(game.vote_counts.get(i, 0))
 			vote_lines.append("[%d] %s: %d%s" % [i + 1, MapBuilder.map_name(i), n,
 				"  <- your vote" if me.my_vote == i else ""])
@@ -427,8 +427,8 @@ func _help(me: Node, phase: int) -> String:
 	if phase == PH.Phase.LOBBY:
 		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
 	if phase == PH.Phase.ROUND_OVER:
-		return "Back to the lobby in a moment...  -  1/2/3: vote for the next map" if MapBuilder.count() > 1 \
-			else "Back to the lobby in a moment..."
+		return "Back to the lobby in a moment...  -  1-%d: vote for the next map" % mini(6, MapBuilder.count()) \
+			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
 	if not me.alive:
 		var target: Node = me.spectate_target()
 		if target:

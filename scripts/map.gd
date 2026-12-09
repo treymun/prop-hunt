@@ -28,7 +28,7 @@ static var _grain: Texture2D
 
 static func defs() -> Array:
 	if _defs.is_empty():
-		_defs = [_def_warehouse(), _def_office(), _def_house()]
+		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket()]
 	return _defs
 
 
@@ -248,6 +248,97 @@ static func _def_house() -> Dictionary:
 			[Vector3(7, 2.6, 6), Color(1.0, 0.85, 0.7), 8.0],
 			[Vector3(0, 2.4, 13), Color(0.85, 0.92, 1.0), 9.0],
 			[Vector3(0, 2.6, 5), Color(1.0, 0.9, 0.7), 7.0],
+		],
+	}
+
+
+# ---------------------------------------------------------------- map 3: Supermarket
+
+static func _def_supermarket() -> Dictionary:
+	var steel := Color(0.55, 0.57, 0.6)
+	var shelf := Color(0.62, 0.64, 0.66)
+	var counter := Color(0.75, 0.7, 0.58)
+	var walls := [
+		Vector4(0, -18, 44, 0.4), Vector4(22, 0, 0.4, 36),
+		Vector4(-22, 0, 0.4, 36),
+		Vector4(-12.5, 18, 19, 0.4), Vector4(12.5, 18, 19, 0.4), # entrance gap x -3..3
+		# storage room
+		Vector4(-12, -13.5, 0.4, 9),
+		Vector4(-20, -9, 4, 0.4), Vector4(-14, -9, 4, 0.4), # door x -18..-16
+	]
+	var blocks := [
+		# long shelf aisles: base + end panels + upper boards added below
+		{"r": Vector4(-17, 10, 4, 3), "h": 0.8, "color": counter}, # produce display
+		{"r": Vector4(17, 0, 4, 6), "h": 1.0, "color": counter}, # bakery counter
+		{"r": Vector4(-20, -14.5, 2, 4), "h": 1.6, "color": shelf, "top": [0, 1, 13, 17], "n": 2}, # storage shelves
+		{"r": Vector4(-15, -16, 3, 2), "h": 1.6, "color": shelf, "top": [17, 1, 0], "n": 1},
+	]
+	var shelf_x := [-9.0, -3.0, 3.0, 9.0]
+	var platforms := []
+	var fixed := []
+	var goods_low := [32, 1, 13, 32, 1, 13, 32, 1] # cereal, small box, paint bucket (short shelves)
+	var goods_top := [33, 34, 32, 1, 33, 34, 33, 34] # cans, melon, cereal, box on top
+	var gi := 0
+	for sx: float in shelf_x:
+		blocks.append({"r": Vector4(sx, -2, 1.2, 20), "h": 0.4, "color": shelf})
+		blocks.append({"r": Vector4(sx, -12, 1.2, 0.3), "h": 2.4, "color": steel})
+		blocks.append({"r": Vector4(sx, 8, 1.2, 0.3), "h": 2.4, "color": steel})
+		for level_y: float in [1.0, 1.6]:
+			platforms.append({"r": Vector4(sx, -2, 1.2, 20), "y": level_y, "t": 0.08, "color": steel})
+		for slot: float in [-9.0, -5.0, -1.0, 3.0]:
+			for ly: float in [0.4, 1.04, 1.64]:
+				var id: int = goods_top[gi % goods_top.size()] if ly > 1.5 else goods_low[gi % goods_low.size()]
+				fixed.append([id, Vector3(sx, ly, slot), 0.0])
+				gi += 1
+	# checkout lanes + fixed registers and carts
+	for cx: float in [-9.0, 0.0, 9.0]:
+		blocks.append({"r": Vector4(cx, 13, 5, 1.4), "h": 1.0, "color": counter})
+		fixed.append([36, Vector3(cx, 1.0, 12.8), 0.0])
+	for cx: float in [-13.0, -4.5, 4.5, 13.0]:
+		fixed.append([31, Vector3(cx, 0, 15), 0.0])
+	# freezer row
+	for fx: float in [-9.0, -3.0, 3.0, 9.0]:
+		fixed.append([35, Vector3(fx, 0, -15.6), 0.0])
+	# produce and bakery goods
+	fixed.append([34, Vector3(-17.5, 0.8, 10.5), 0])
+	fixed.append([33, Vector3(-16.0, 0.8, 10.5), 0])
+	fixed.append([32, Vector3(-18.0, 0.8, 9.2), 90])
+	fixed.append([32, Vector3(17, 1.0, 0.5), 90])
+	fixed.append([34, Vector3(17, 1.0, 2.5), 0])
+	return {
+		"name": "Supermarket",
+		"half": 26.0, "seed": 20261210, "wall_h": 4.8,
+		"floor_color": Color(0.3, 0.31, 0.33), "wall_color": Color(0.82, 0.83, 0.8),
+		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
+		"sun_rot": Vector3(-70, 20, 0), "sun_color": Color(1.0, 0.95, 0.85),
+		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(-17, 1, -14),
+		"tints": [
+			[Rect2(-22, -18, 44, 36), Color(0.72, 0.75, 0.78)], # store tiles
+			[Rect2(-22, -18, 10, 9), Color(0.5, 0.5, 0.52)], # storage concrete
+			[Rect2(-22, 8, 44, 10), Color(0.55, 0.58, 0.62)], # entrance tiles
+			[Rect2(12, -12, 10, 16), Color(0.65, 0.6, 0.5)], # bakery corner
+			[Rect2(-22, 10, 10, 8), Color(0.5, 0.62, 0.4)], # produce corner
+		],
+		"walls": walls,
+		"blocks": blocks,
+		"platforms": platforms,
+		"rooms": [
+			[Rect2(-11.5, -11.5, 23, 19), 25, [1, 32, 33, 34, 13, 6, 1, 32, 33]], # aisles
+			[Rect2(-11.5, 9, 23, 3), 10, [1, 32, 33, 34, 13, 31]], # entrance
+			[Rect2(-13, 10.5, 26, 2), 5, [1, 6, 13]], # checkout floor
+			[Rect2(-21, -17, 8, 7), 12, [0, 1, 2, 17, 13, 6]], # storage
+			[Rect2(-11, -17, 22, 4), 8, [1, 32, 33, 34, 13]], # freezer aisle
+			[Rect2(12.5, -11, 8, 15), 10, [32, 33, 34, 1, 13, 6]], # bakery/produce side
+		],
+		"fixed_decoys": fixed,
+		"lights": [
+			[Vector3(-9, 3.6, -2), Color(1.0, 0.96, 0.86), 12.0],
+			[Vector3(9, 3.6, -2), Color(1.0, 0.96, 0.86), 12.0],
+			[Vector3(0, 3.6, 10), Color(1.0, 0.95, 0.82), 12.0],
+			[Vector3(-17, 3.0, -13), Color(0.85, 0.95, 1.0), 9.0],
+			[Vector3(17, 3.4, 0), Color(1.0, 0.9, 0.72), 9.0],
+			[Vector3(0, 3.6, 14), Color(1.0, 0.95, 0.85), 10.0],
+			[Vector3(-3, 3.4, -14), Color(0.8, 0.92, 1.0), 8.0],
 		],
 	}
 

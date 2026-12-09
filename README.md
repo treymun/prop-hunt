@@ -12,8 +12,8 @@ real, innocent object hurts the hunter.
      share the public IP, or (easier) everyone installs a free virtual LAN such as Tailscale,
      ZeroTier or Radmin VPN and uses the host's VPN IP.
 3. When everyone is in, the host presses **Enter** to start a round.
-4. The host picks the map (Warehouse Block, Office or the two-storey House), hiding/hunting time, match
-   length and team split in the **Esc** menu.
+4. The host picks the map (Warehouse Block, Office, the two-storey House or the Supermarket),
+   hiding/hunting time, match length and team split in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
@@ -27,7 +27,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | Mouse | look (click the window to capture the mouse) |
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
 | 1 / 2 | hunter: switch AK-47 / shotgun - round over: vote for the next map |
-| 3 | round over: vote for the third map |
+| 3-6 | round over: vote for that map (up to six maps) |
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
@@ -64,8 +64,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
 - A dead prop gets a 2.5 s kill cam: its screen looks from the killer's eyes at the hiding spot.
 - While spectating, you see hunters' names and props' disguise names above the players.
-- After each round, vote for the next map with 1/2/3 during the round-over screen (most votes wins,
-  ties are random). The host can still force a map with `/map` or the Esc menu.
+- After each round, vote for the next map with 1-6 during the round-over screen (one key per map, most
+  votes wins, ties are random). The host can still force a map with `/map` or the Esc menu.
 - A match is 6 rounds by default (host setting in the Esc menu or `/rounds N`). After the last round,
   a summary shows the MVP, most taunts/finds, longest survivor, most fake props shot and final scores;
   scores then reset for the next match.

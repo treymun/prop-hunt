@@ -686,7 +686,7 @@ func _vote_request(id: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not Net.players.has(sender):
 		return
-	if id < 0 or id >= MapBuilder.count() or id >= 3: # keys 1-3
+	if id < 0 or id >= MapBuilder.count() or id >= 6: # keys 1-6
 		return
 	_votes[sender] = id
 	_publish_votes()

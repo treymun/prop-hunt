@@ -164,3 +164,10 @@ fenced garden and upper study/bedroom/landing. MapBuilder gained `platforms`, `r
 props (ids 23-30): Bed, Bathtub, Toilet, Sink, TV, Bookshelf, Table Lamp, Rug (append-only). 127 decoys,
 fixed placements guarantee the new props appear. Screenshots from above and in the living room, kitchen,
 bedroom, bathroom, stairs, upstairs and garden. Smoke H builds it on all peers and runs a round.
+
+## 2026-12-08 - Supermarket map (DeepSeek)
+Map 3: four long shelved aisles (base + two board levels with fixed goods), three checkout lanes with
+cash registers, a freezer row, a storage room (hunter spawn), produce and bakery corners, and carts;
+125 decoys. Added six props (ids 31-36): Shopping Cart, Cereal Box, Can Stack, Watermelon, Freezer,
+Cash Register (append-only). Extended map-vote keys from 1-3 to 1-6 so every map is votable. Screenshots
+from above, aisles, checkout, freezers, storage, bakery and a cart; smoke I covers the map.

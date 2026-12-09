@@ -334,6 +334,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select_weapon(1)
 	elif event.is_action_pressed("weapon_3"):
 		_vote_map(2)
+	elif event.is_action_pressed("weapon_4"):
+		_vote_map(3)
+	elif event.is_action_pressed("weapon_5"):
+		_vote_map(4)
+	elif event.is_action_pressed("weapon_6"):
+		_vote_map(5)
 	elif event.is_action_pressed("lock_rotation"):
 		if team == PH.Team.PROP:
 			rotation_locked = not rotation_locked # props: lock/unlock facing
