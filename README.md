@@ -45,6 +45,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   hunter, hold right click to look through the scope) and can fight back. Through the scope the view
   sways gently; hold Shift to steady it for up to 3 s. The HUD shows the rounds left. Every shot
   reveals the sniper's position to the hunters for 2 s (red "SNIPER!" warning), so make them count.
+  A tense synth loop plays for everyone during the Last Stand and stops when the round ends.
   If it takes out every hunter, the props win.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).

@@ -49,6 +49,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 		"laststand": # rising alarm
 			for i in 3:
 				samples.append_array(_sweep(300.0 + i * 120.0, 900.0 + i * 120.0, 0.22, 0.45, "square", 0.0))
+		"laststand_loop": # tense 4 s synth loop (8 beats at 120 BPM)
+			samples = _last_stand_loop()
 		"hit":
 			samples = _tone(880.0, 0.07, 0.5, true)
 		"kill":
@@ -96,8 +98,36 @@ static func stream(kind: String) -> AudioStreamWAV:
 	wav.mix_rate = RATE
 	wav.stereo = false
 	wav.data = data
+	if kind == "laststand_loop":
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = samples.size()
 	_cache[kind] = wav
 	return wav
+
+
+## A short minor-key pulse for the Last Stand. Ends on the beat grid with fades, so it loops cleanly.
+static func _last_stand_loop() -> PackedFloat32Array:
+	var beat := 0.5 # 120 BPM
+	var out := PackedFloat32Array()
+	out.resize(int(beat * 8.0 * RATE))
+	var bass := [73.42, 73.42, 87.31, 82.41, 73.42, 73.42, 98.0, 87.31] # D2 D2 F2 E2 D2 D2 G2 F2
+	var lead := [293.66, 349.23, 440.0, 349.23, 293.66, 349.23, 392.0, 349.23] # D4 F4 A4 F4 ...
+	for i in 8:
+		var at := int(i * beat * RATE)
+		_add_at(out, _sweep(bass[i] * 0.98, bass[i], beat * 0.8, 0.24, "square", 0.0), at)
+		_add_at(out, _noise(0.02, 0.18), at)
+		if i % 2 == 1:
+			_add_at(out, _tone(lead[i], beat * 0.35, 0.1, true), at + int(beat * 0.5 * RATE))
+	return out
+
+
+## Mixes `src` into `dst` at `start` (in samples), clamping the sum.
+static func _add_at(dst: PackedFloat32Array, src: PackedFloat32Array, start: int) -> void:
+	for i in src.size():
+		var j := start + i
+		if j >= 0 and j < dst.size():
+			dst[j] = clampf(dst[j] + src[i], -1.0, 1.0)
 
 
 static func _tone(freq: float, dur: float, vol: float, square: bool) -> PackedFloat32Array:

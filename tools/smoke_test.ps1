@@ -110,6 +110,8 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ((Read-Log $c1) -match "sniper revealed by the shot") "C: the hunter never got the sniper reveal marker"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
+    Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
+    Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

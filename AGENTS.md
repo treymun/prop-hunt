@@ -54,7 +54,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`): walls, furniture blocks, decoy rooms/surfaces, spawns, sky/sun; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|hunter]` |
-| `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, ...) |
+| `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, Last Stand loop, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Networking rules (breaking these causes desyncs - be careful)
@@ -141,8 +141,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Hunters get a red marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
   reveals you). `hud.show_sniper_reveal` projects the shot position (also for dead hunters); `game.handle_shot`
   broadcasts it. Smoke C checks the hunter log; screenshot verified (red "SNIPER! 8 m").
-- [ ] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` that plays only during the
-  Last Stand and stops at round end.
+- [x] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` ("laststand_loop", 4 s loop)
+  that plays only during the Last Stand and stops at round end. `game._update_last_stand_music` follows the
+  synced `last_stand_id` + phase; no extra RPC. Smoke C checks start + stop logs.
 - [ ] Recap line: "Last Stand: <name> sniped N hunter(s)" (use `_snipes`). Smoke C checks the line.
 - [ ] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
 - [ ] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player

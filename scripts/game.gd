@@ -41,6 +41,7 @@ var players_root: Node3D
 var spawner: MultiplayerSpawner
 var hud: CanvasLayer
 var _map: Node3D
+var _last_stand_music: AudioStreamPlayer
 
 # --- Server-only bookkeeping ---
 var _autostart := 0 # start automatically once this many players are in (0 = off)
@@ -82,6 +83,10 @@ func _ready() -> void:
 		hud = HudScript.new()
 		hud.game = self
 		add_child(hud)
+		_last_stand_music = AudioStreamPlayer.new()
+		_last_stand_music.stream = Sfx.stream("laststand_loop")
+		_last_stand_music.volume_db = -14.0
+		add_child(_last_stand_music)
 
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
@@ -114,6 +119,7 @@ func _add_phase_sync() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_last_stand_music()
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
 		if phase != PH.Phase.LOBBY:
@@ -142,6 +148,20 @@ func _process(delta: float) -> void:
 			time_left -= delta
 			if time_left <= 0.0:
 				_return_to_lobby()
+
+
+## Everyone (including spectators) hears the tense loop only while the Last Stand is running.
+## Driven by the synced last_stand_id + phase, so it starts/stops on every peer without extra RPCs.
+func _update_last_stand_music() -> void:
+	if _last_stand_music == null:
+		return
+	var want: bool = last_stand_id != 0 and phase == PH.Phase.HUNTING
+	if want and not _last_stand_music.playing:
+		_last_stand_music.play()
+		print("[PH] %s: Last Stand music starts" % Net.local_name)
+	elif not want and _last_stand_music.playing:
+		_last_stand_music.stop()
+		print("[PH] %s: Last Stand music stops" % Net.local_name)
 
 
 func _unhandled_input(event: InputEvent) -> void:

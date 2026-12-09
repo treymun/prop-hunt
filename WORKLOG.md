@@ -34,3 +34,8 @@ each shot. Smoke C checks the 5/5 start and the first shot.
 Every accepted Last Stand shot broadcasts the sniper's position to hunters. Their HUD projects a red
 "SNIPER! N m" marker onto the screen (clamped to the edge, mirrored when behind, also while dead) for
 2 s. Smoke C checks the hunter received it; a windowed test screenshot showed the marker after a shot.
+
+## 2026-12-08 - Last Stand music loop (DeepSeek)
+New synthesized 4 s tense loop (`Sfx.stream("laststand_loop")`, 120 BPM D-minor pulse, seams cleanly).
+The Game creates a non-positional player on peers with a HUD and starts/stops it from the synced
+`last_stand_id` + phase, so every peer hears it exactly for the Last Stand. Smoke C checks start + stop.
