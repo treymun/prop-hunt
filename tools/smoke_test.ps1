@@ -353,6 +353,7 @@ if ($Only -eq "" -or $Only -eq "J") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map Playground") "J: the server never built the Playground map"
+    Check ($st -match "built map Playground \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "J: Playground decoy density is outside 150-220"
     Check ((Read-Log $c1) -match "built map Playground") "J: the client never built the Playground map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "J: round was not 1 hunter vs 2 props"
 }

@@ -1167,65 +1167,474 @@ static func _def_playground() -> Dictionary:
 	var metal := Color(0.55, 0.57, 0.6)
 	var restroom := Color(0.85, 0.85, 0.78)
 	var leaf := Color(0.2, 0.46, 0.2)
+	var hedge := Color(0.2, 0.43, 0.2)
+	var soil := Color(0.42, 0.3, 0.2)
+	var stone := Color(0.58, 0.59, 0.55)
+	var asphalt := Color(0.36, 0.38, 0.4)
+	var path_grey := Color(0.62, 0.6, 0.55)
+	var warm := Color(1.0, 0.88, 0.66)
+	var white_light := Color(0.86, 0.93, 1.0)
+	var amber := Color(1.0, 0.68, 0.32)
+	# Props added for this pass are looked up by name: other maps append props too.
+	var spring := PropLibrary.id_of("Spring Rider")
+	var pail := PropLibrary.id_of("Sand Pail")
+	var basket := PropLibrary.id_of("Picnic Basket")
+	var cooler := PropLibrary.id_of("Cooler")
+	var grill := PropLibrary.id_of("Park Grill")
+	var planter := PropLibrary.id_of("Planter Box")
+	var flowerpot := PropLibrary.id_of("Flower Pot")
+	var birdbath := PropLibrary.id_of("Bird Bath")
+	var gnome := PropLibrary.id_of("Garden Gnome")
+	var duck := PropLibrary.id_of("Rubber Duck")
+	var dumpster := PropLibrary.id_of("Dumpster")
+	var wheelbarrow := PropLibrary.id_of("Wheelbarrow")
+	var parklamp := PropLibrary.id_of("Park Lamp")
 	var blocks := [
-		# toilet block walls (door on the south side)
+		# toilet block shell (door on the south side)
 		{"r": Vector4(14, -19, 0.4, 6), "h": 2.6, "color": restroom},
 		{"r": Vector4(22, -19, 0.4, 6), "h": 2.6, "color": restroom},
 		{"r": Vector4(18, -22, 8.4, 0.4), "h": 2.6, "color": restroom},
 		{"r": Vector4(15.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
 		{"r": Vector4(20.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
-		# sandbox border
-		{"r": Vector4(6, -2, 4.2, 0.2), "h": 0.3, "color": wood},
-		{"r": Vector4(6, 2, 4.2, 0.2), "h": 0.3, "color": wood},
-		{"r": Vector4(4, 0, 0.2, 4.2), "h": 0.3, "color": wood},
-		{"r": Vector4(8, 0, 0.2, 4.2), "h": 0.3, "color": wood},
-		# slide tower
-		{"r": Vector4(12, 2, 2.2, 2.2), "h": 2.2, "color": Color(0.7, 0.35, 0.2)},
+		# two stall partitions in the back of the toilet block
+		{"r": Vector4(16.9, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(19.1, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		# sandbox border: a gap on the east side lets players walk in
+		{"r": Vector4(5, 3.8, 4.2, 0.2), "h": 0.3, "color": wood},
+		{"r": Vector4(5, 7.8, 4.2, 0.2), "h": 0.3, "color": wood},
+		{"r": Vector4(3, 5.8, 0.2, 4.2), "h": 0.3, "color": wood},
+		{"r": Vector4(7, 4.4, 0.2, 1.2), "h": 0.3, "color": wood},
+		{"r": Vector4(7, 7.2, 0.2, 1.2), "h": 0.3, "color": wood},
+		# slide tower (south of the cross path)
+		{"r": Vector4(12, 6, 2.2, 2.2), "h": 2.2, "color": Color(0.7, 0.35, 0.2)},
 		# swing frame posts
-		{"r": Vector4(4.8, 8, 0.18, 0.18), "h": 3.0, "color": metal},
-		{"r": Vector4(9.2, 8, 0.18, 0.18), "h": 3.0, "color": metal},
+		{"r": Vector4(4.8, 12, 0.18, 0.18), "h": 3.0, "color": metal},
+		{"r": Vector4(9.2, 12, 0.18, 0.18), "h": 3.0, "color": metal},
+		# seesaw pivot
+		{"r": Vector4(15.2, 13.2, 0.3, 0.3), "h": 0.55, "color": Color(0.32, 0.34, 0.36)},
+		# climbing frame posts
+		{"r": Vector4(14.5, 6.5, 0.16, 0.16), "h": 2.2, "color": Color(0.35, 0.5, 0.6)},
+		{"r": Vector4(16.5, 6.5, 0.16, 0.16), "h": 2.2, "color": Color(0.35, 0.5, 0.6)},
+		{"r": Vector4(14.5, 8.5, 0.16, 0.16), "h": 2.2, "color": Color(0.35, 0.5, 0.6)},
+		{"r": Vector4(16.5, 8.5, 0.16, 0.16), "h": 2.2, "color": Color(0.35, 0.5, 0.6)},
+		# kiosk shell (open counter faces the main path)
+		{"r": Vector4(-8.2, -17, 0.3, 4.0), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
+		{"r": Vector4(-6.9, -19, 2.9, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
+		{"r": Vector4(-6.9, -15, 2.9, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
+		{"r": Vector4(-5.9, -17, 0.5, 4.0), "h": 1.05, "color": Color(0.68, 0.52, 0.34)},
+		# gazebo posts
+		{"r": Vector4(-22.7, -19.7, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
+		{"r": Vector4(-17.3, -19.7, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
+		{"r": Vector4(-22.7, -14.3, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
+		{"r": Vector4(-17.3, -14.3, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
+		# maintenance yard hedge with a 2 m gate on the park side
+		{"r": Vector4(26, -28.5, 6.8, 0.35), "h": 1.2, "color": hedge},
+		{"r": Vector4(29.4, -21.55, 0.35, 13.9), "h": 1.2, "color": hedge},
+		{"r": Vector4(22.6, -25.35, 0.35, 6.3), "h": 1.2, "color": hedge},
+		{"r": Vector4(22.6, -15.3, 0.35, 1.4), "h": 1.2, "color": hedge},
+		{"r": Vector4(23.3, -14.6, 1.4, 0.35), "h": 1.2, "color": hedge},
+		{"r": Vector4(27.7, -14.6, 3.4, 0.35), "h": 1.2, "color": hedge},
+		{"r": Vector4(24.0, -14.6, 0.18, 0.3), "h": 1.4, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(26.0, -14.6, 0.18, 0.3), "h": 1.4, "color": Color(0.36, 0.26, 0.16)},
+		# tool shed in the yard (open south front)
+		{"r": Vector4(27.7, -28.1, 2.6, 0.25), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
+		{"r": Vector4(26.4, -26.25, 0.25, 3.7), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
+		{"r": Vector4(29.0, -26.25, 0.25, 3.7), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
+		{"r": Vector4(27.7, -26.8, 2.2, 0.8), "h": 0.95, "color": Color(0.45, 0.45, 0.43)},
+		# garden entrance arch posts
+		{"r": Vector4(-23.0, 7.8, 0.2, 0.2), "h": 2.3, "color": Color(0.38, 0.27, 0.16)},
+		{"r": Vector4(-21.0, 7.8, 0.2, 0.2), "h": 2.3, "color": Color(0.38, 0.27, 0.16)},
+		# garden hedges, with a 2 m entrance and a 4 m opening to the east lawn
+		{"r": Vector4(-25.5, 7.8, 5.0, 0.35), "h": 1.0, "color": hedge},
+		{"r": Vector4(-18.5, 7.8, 5.0, 0.35), "h": 1.0, "color": hedge},
+		{"r": Vector4(-16.2, 11.0, 0.35, 6.0), "h": 1.0, "color": hedge},
+		{"r": Vector4(-16.2, 23.0, 0.35, 10.0), "h": 1.0, "color": hedge},
+		# picnic lawn south hedge, with a 4 m gap onto the park
+		{"r": Vector4(-19.5, -6.2, 9.0, 0.35), "h": 0.9, "color": hedge},
+		{"r": Vector4(-7.6, -6.2, 6.8, 0.35), "h": 0.9, "color": hedge},
+		{"r": Vector4(-24.3, -16.0, 0.35, 6.0), "h": 0.9, "color": hedge},
+		# raised vegetable beds (two columns, 1.5 m aisles)
+		{"r": Vector4(-25.5, 11, 3.0, 1.0), "h": 0.5, "color": soil},
+		{"r": Vector4(-25.5, 14, 3.0, 1.0), "h": 0.5, "color": soil},
+		{"r": Vector4(-25.5, 17, 3.0, 1.0), "h": 0.5, "color": soil},
+		{"r": Vector4(-21.0, 11, 3.0, 1.0), "h": 0.5, "color": soil},
+		{"r": Vector4(-21.0, 14, 3.0, 1.0), "h": 0.5, "color": soil},
+		{"r": Vector4(-21.0, 17, 3.0, 1.0), "h": 0.5, "color": soil},
+		# entrance flower beds either side of the main path
+		{"r": Vector4(-5.8, 24.2, 2.0, 0.9), "h": 0.5, "color": soil},
+		{"r": Vector4(5.8, 24.2, 2.0, 0.9), "h": 0.5, "color": soil},
+		# park gate pillars and free-standing sign posts
+		{"r": Vector4(-3.2, 27.5, 0.8, 0.8), "h": 2.8, "color": Color(0.52, 0.34, 0.24)},
+		{"r": Vector4(3.2, 27.5, 0.8, 0.8), "h": 2.8, "color": Color(0.52, 0.34, 0.24)},
+		{"r": Vector4(6.3, 2.42, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(8.7, 2.42, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(-9.1, -6.85, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(-6.9, -6.85, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(-19.3, 7.55, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(-17.7, 7.55, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(16.9, 2.35, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(18.7, 2.35, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(14.1, 21.9, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(15.7, 21.9, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+
+		# basketball hoop post
+		{"r": Vector4(24.2, 18.9, 0.18, 0.18), "h": 3.4, "color": Color(0.28, 0.3, 0.32)},
+		# pond boulders (kept just outside the water so they never look like they float)
+		{"r": Vector4(15.4, 23.0, 0.6, 0.6), "h": 0.45, "color": stone},
+		{"r": Vector4(26.6, 24.2, 0.6, 0.6), "h": 0.4, "color": stone},
+		{"r": Vector4(19.4, 21.7, 0.5, 0.5), "h": 0.35, "color": Color(0.52, 0.53, 0.5)},
+		{"r": Vector4(23.4, 28.3, 0.5, 0.5), "h": 0.5, "color": stone},
+		# roadside lamp posts
+		{"r": Vector4(-4.0, 22.6, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(12.8, 15.2, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(-14.8, -10.8, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(-18.0, 9.2, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(19.2, 2.7, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(15.2, 26.8, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(-8.0, -22.5, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(26.8, -16.5, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(16.6, 3.4, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
+		{"r": Vector4(-22.0, 26.0, 0.12, 0.12), "h": 2.7, "color": Color(0.2, 0.26, 0.22)},
 	]
 	var platforms := [
 		{"r": Vector4(18, -19, 8.4, 6.4), "y": 2.65, "t": 0.2, "color": Color(0.5, 0.52, 0.55)}, # toilet roof
-		{"r": Vector4(12, 2, 2.6, 2.6), "y": 2.35, "t": 0.15, "color": Color(0.25, 0.45, 0.65)}, # slide roof
-		{"r": Vector4(7, 8, 4.8, 0.22), "y": 3.0, "t": 0.15, "color": metal}, # swing bar
+		{"r": Vector4(12, 6, 2.6, 2.6), "y": 2.35, "t": 0.15, "color": Color(0.25, 0.45, 0.65)}, # slide roof
+		{"r": Vector4(7, 12, 4.8, 0.22), "y": 3.0, "t": 0.15, "color": metal}, # swing bar
+		{"r": Vector4(-6.95, -17, 3.4, 4.5), "y": 2.4, "t": 0.15, "color": Color(0.4, 0.24, 0.2)}, # kiosk roof
+		{"r": Vector4(-20, -17, 5.4, 5.4), "y": 2.8, "t": 0.16, "color": Color(0.45, 0.22, 0.18)}, # gazebo roofs
+		{"r": Vector4(-20, -17, 3.9, 3.9), "y": 3.02, "t": 0.14, "color": Color(0.5, 0.26, 0.2)},
+		{"r": Vector4(-20, -17, 2.4, 2.4), "y": 3.22, "t": 0.12, "color": Color(0.56, 0.3, 0.22)},
+		{"r": Vector4(27.7, -26.25, 3.0, 3.9), "y": 2.25, "t": 0.15, "color": Color(0.4, 0.4, 0.38)}, # shed roof
 	]
 	var trees := [
 		Vector2(-22, -12), Vector2(-15, 6), Vector2(-6, 16), Vector2(-25, 20),
-		Vector2(20, -4), Vector2(24, 12), Vector2(2, -22), Vector2(-2, 24), Vector2(21, 24),
+		Vector2(20, -4), Vector2(11.5, 19.0), Vector2(5, -22), Vector2(-7.5, 20.5),
+		Vector2(-11, -26), Vector2(-26, -25), Vector2(8, -26), Vector2(8, -8), Vector2(-27, 4),
 	]
 	for t: Vector2 in trees:
 		blocks.append({"r": Vector4(t.x, t.y, 0.7, 0.7), "h": 5.0, "color": Color(0.42, 0.28, 0.16)})
 		platforms.append({"r": Vector4(t.x, t.y, 5.0, 5.0), "y": 5.2, "t": 0.9, "color": leaf})
 		platforms.append({"r": Vector4(t.x, t.y, 3.6, 3.6), "y": 6.0, "t": 0.9, "color": leaf})
 		platforms.append({"r": Vector4(t.x, t.y, 2.2, 2.2), "y": 6.8, "t": 0.9, "color": leaf})
+	var bushes := [
+		Vector4(-3.6, -24.5, 1.2, 1.2), Vector4(12, -24, 1.2, 1.2), Vector4(8, 18.5, 1.2, 1.2),
+		Vector4(-28.6, 15.5, 1.2, 1.2), Vector4(3.3, -12, 1.2, 1.2), Vector4(-16, -27, 1.2, 1.2),
+	]
+	for b: Vector4 in bushes:
+		# two stacked blocks read as a shrub rather than a plain green cube
+		blocks.append({"r": Vector4(b.x, b.y, b.z, b.w), "h": 0.8, "color": hedge})
+		blocks.append({"r": Vector4(b.x, b.y, b.z * 0.7, b.w * 0.7), "h": 1.05,
+			"color": Color(0.24, 0.5, 0.23)})
 	var fixed := [
-		# benches / seats
-		[37, Vector3(-8, 0, -2), 90], [37, Vector3(8, 0, -10), 0], [37, Vector3(0, 0, 12), 0],
-		[37, Vector3(-14, 0, 6), 90], [37, Vector3(20, 0, 6), 270],
-		[37, Vector3(5.8, 0.7, 8), 0], [37, Vector3(8.2, 0.7, 8), 0],
-		# stumps
+		# --- benches around the park
+		[37, Vector3(-8.2, 0, -4.0), 0], [37, Vector3(8.5, 0, -10.5), 0],
+		[37, Vector3(4.5, 0, 14.5), 180], [37, Vector3(-14, 0, 6), 90],
+		[37, Vector3(19.2, 0, 6), 90], [37, Vector3(19.2, 0, 10.5), 90], [37, Vector3(19.2, 0, 14), 90],
+		[37, Vector3(-20.5, 0, -7.7), 180], [37, Vector3(27.6, 0, 25.0), 270],
+		[37, Vector3(-17, 0, 19), 270], [37, Vector3(-8, 0, -24.5), 0],
+		[37, Vector3(-5.2, 0, 28.2), 180], [37, Vector3(5.2, 0, 28.2), 180],
+		[37, Vector3(12.0, 0, -13.0), 0],
+		# swing seats hanging from the frame
+		[37, Vector3(5.8, 0.7, 12), 0], [37, Vector3(8.2, 0.7, 12), 0],
+		# --- tree stumps
 		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7), 0], [38, Vector3(20, 0, -3), 0],
-		[38, Vector3(1, 0, -13), 0], [38, Vector3(21, 0, 15), 0],
-		# picnic tables
-		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90], [39, Vector3(-20, 0, 16), 0],
-		# signs
+		[38, Vector3(1, 0, -13), 0], [38, Vector3(12, 0, 18.5), 0], [38, Vector3(-26.5, 0, -4.5), 0],
+		[38, Vector3(-12, 0, -25), 0], [38, Vector3(-25, 0, -23), 0], [38, Vector3(7, 0, -26), 0],
+		[38, Vector3(10, 0, 19.5), 0], [38, Vector3(-26.5, 0, 9.5), 0],
+		# --- picnic tables (gazebo and pond included)
+		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90],
+		[39, Vector3(-21.5, 0, -7.5), 0], [39, Vector3(-13, 0, -15.5), 90],
+		[39, Vector3(-10.5, 0, -18.5), 0], [39, Vector3(-20, 0, -17), 0],
+		[39, Vector3(12, 0, 27.8), 0],
+		# --- traffic signs / hydrants
 		[40, Vector3(-4, 0, 22), 0], [40, Vector3(4, 0, -20), 90], [40, Vector3(18, 0, 4), 270],
-		[40, Vector3(-20, 0, -2), 90],
-		# hydrants
-		[41, Vector3(0, 0, 16), 0], [41, Vector3(-10, 0, -2), 90], [41, Vector3(10, 0, 18), 0],
-		[41, Vector3(24, 0, -14), 0],
-		# bins
-		[6, Vector3(-6.5, 0, -2), 0], [6, Vector3(8.5, 0, -9.5), 0], [6, Vector3(-11, 0, 5.5), 0],
-		# toilet block interior
-		[25, Vector3(15.5, 0, -20.5), 180], [26, Vector3(20.5, 0, -20.5), 0],
-		[25, Vector3(15.5, 0, -17.5), 180],
-		# sandbox toys
-		[4, Vector3(6, 0, 0), 0], [13, Vector3(7, 0, 1), 0], [1, Vector3(5, 0, -1), 0],
+		[40, Vector3(-20, 0, -2), 90], [40, Vector3(21.8, 0, -13.0), 0],
+		[41, Vector3(4.2, 0, 16), 0], [41, Vector3(-10, 0, -4), 90], [41, Vector3(10, 0, 18.5), 0],
+		[41, Vector3(21.5, 0, -13.5), 0], [41, Vector3(-6.5, 0, 20.5), 0], [41, Vector3(15.8, 0, 20.5), 0],
+		# --- bins (toilet, kiosk, court, pond, garden, meadow, entrance)
+		[6, Vector3(-6.5, 0, -4.6), 0], [6, Vector3(8.5, 0, -9.5), 0], [6, Vector3(-11, 0, 5.5), 0],
+		[6, Vector3(21.2, 0, -16.8), 0], [6, Vector3(-5.0, 0, -19.6), 0], [6, Vector3(29.2, 0, 2.9), 0],
+		[6, Vector3(15.2, 0, 21.6), 0], [6, Vector3(-17.0, 0, 9.0), 0], [6, Vector3(-8.8, 0, -23.2), 0],
+		[6, Vector3(28.7, 0, -15.4), 0], [6, Vector3(7.6, 0, 24.2), 0], [6, Vector3(13.0, 0, -17.0), 0],
+		[6, Vector3(2.9, 0, 13.8), 0], [6, Vector3(5.0, 0, 25.8), 0],
+		# --- toilet block interior
+		[25, Vector3(15.55, 0, -21.35), 0], [25, Vector3(18, 0, -21.35), 0], [25, Vector3(20.45, 0, -21.35), 0],
+		[26, Vector3(14.5, 0, -18.3), 90], [26, Vector3(14.5, 0, -19.5), 90],
+		[13, Vector3(21.1, 0, -21.0), 0], [3, Vector3(16.5, 0, -17.0), 0],
+		# --- sandbox toys
+		[4, Vector3(4.8, 0, 5.8), 0], [4, Vector3(6.0, 0, 6.9), 0],
+		[pail, Vector3(4.0, 0, 4.8), 20], [pail, Vector3(5.5, 0, 6.5), 0], [pail, Vector3(6.2, 0, 4.4), 40],
+		# --- playground play equipment and clutter
+		[spring, Vector3(8.3, 0, 4.2), 90], [spring, Vector3(8.3, 0, 5.7), 90], [spring, Vector3(8.3, 0, 7.2), 90],
+		[parklamp, Vector3(17.0, 0, 15.0), 0], [parklamp, Vector3(3.2, 0, 15.2), 0],
+		[basket, Vector3(5.1, 0.49, 14.5), 0], [cooler, Vector3(3.3, 0, 14.6), 0],
+		[basket, Vector3(7.8, 0, 9.5), 0],
+		# --- picnic lawn: grills, coolers and baskets on the tables
+		[grill, Vector3(-9.5, 0, -11.3), 90], [grill, Vector3(-22.3, 0, -13.5), 0],
+		[cooler, Vector3(-17.0, 0, -13.2), 90], [cooler, Vector3(-22.8, 0, -7.2), 0],
+		[basket, Vector3(-18.0, 0.79, -12.0), 0], [basket, Vector3(-21.5, 0.79, -7.5), 0],
+		[basket, Vector3(-13.0, 0.79, -15.5), 0],
+		# four folding chairs around the gazebo table
+		[52, Vector3(-20, 0, -15.4), 180], [52, Vector3(-20, 0, -18.6), 0],
+		[52, Vector3(-21.6, 0, -17), 90], [52, Vector3(-18.4, 0, -17), 270],
+		# kiosk counter snacks
+		[53, Vector3(-5.9, 1.05, -18.4), 90], [32, Vector3(-5.9, 1.05, -17.4), 90],
+		[33, Vector3(-5.9, 1.05, -16.4), 90], [46, Vector3(-5.9, 1.05, -15.6), 90],
+		[cooler, Vector3(-4.9, 0, -18.9), 0],
+		# --- garden: flowers on the beds, pots, tools and ornaments
+		[flowerpot, Vector3(-26.2, 0.5, 11), 0], [flowerpot, Vector3(-24.8, 0.5, 14), 0],
+		[flowerpot, Vector3(-26.2, 0.5, 17), 0], [flowerpot, Vector3(-21.7, 0.5, 11), 0],
+		[flowerpot, Vector3(-20.3, 0.5, 14), 0], [flowerpot, Vector3(-21.7, 0.5, 17), 0],
+		[50, Vector3(-25.2, 0.5, 11), 0], [50, Vector3(-21.9, 0.5, 14), 0],
+		[wheelbarrow, Vector3(-18.5, 0, 11.5), 0],
+		[13, Vector3(-22.0, 0, 19.0), 0], [13, Vector3(-17.0, 0, 17.5), 0],
+		[planter, Vector3(-26.3, 0, 22), 0], [planter, Vector3(-24.3, 0, 22), 0],
+		[planter, Vector3(-22.3, 0, 22), 0], [planter, Vector3(-20.3, 0, 22), 0],
+		[birdbath, Vector3(-19.0, 0, 25.5), 0],
+		[gnome, Vector3(-24.5, 0, 24.6), 20], [gnome, Vector3(-23.9, 0, 25.2), -20],
+		[gnome, Vector3(-18.0, 0, 22.5), 40],
+		[flowerpot, Vector3(-26.8, 0, 20.0), 0], [flowerpot, Vector3(-16.9, 0, 20.8), 0],
+		# --- maintenance yard
+		[dumpster, Vector3(23.8, 0, -26.5), 90],
+		[48, Vector3(23.4, 0, -18.5), 90], [47, Vector3(23.4, 0.45, -18.5), 0],
+		[47, Vector3(23.4, 1.05, -18.5), 0], [49, Vector3(23.4, 0, -20.2), 0],
+		[2, Vector3(23.4, 0, -21.4), 0], [2, Vector3(24.5, 0, -21.8), 0],
+		[50, Vector3(27.0, 0.95, -26.8), 0], [50, Vector3(28.2, 0.95, -26.8), 0],
+		[13, Vector3(26.8, 0, -25.0), 0], [wheelbarrow, Vector3(27.8, 0, -20.5), 90],
+		[47, Vector3(28.6, 0, -17.0), 0], [48, Vector3(28.5, 0, -22.8), 0],
+		# --- sports court
+		[45, Vector3(21.5, 0, 6.0), 0], [45, Vector3(26.5, 0, 9.0), 0],
+		[45, Vector3(22.5, 0, 13.5), 0], [45, Vector3(25.8, 0, 15.8), 0],
+		[cooler, Vector3(19.2, 0, 8.2), 0],
+		# --- duck pond
+		[duck, Vector3(18.0, 0, 24.5), 20], [duck, Vector3(20.0, 0, 26.4), -30],
+		[duck, Vector3(23.5, 0, 24.0), 60],
+		[basket, Vector3(12.0, 0.79, 27.8), 0], [cooler, Vector3(14.0, 0, 22.0), 0],
+		# --- north meadow
+		[basket, Vector3(-8.4, 0.49, -24.5), 0],
+		[37, Vector3(-20, 0, -24.5), 0], [39, Vector3(-23, 0, -25.5), 0],
+		[flowerpot, Vector3(-18.5, 0, -25.0), 0],
+		# --- entrance
+		[flowerpot, Vector3(-6.5, 0.5, 24.2), 0], [flowerpot, Vector3(-5.8, 0.5, 24.2), 0],
+		[flowerpot, Vector3(-5.1, 0.5, 24.2), 0], [flowerpot, Vector3(5.1, 0.5, 24.2), 0],
+		[flowerpot, Vector3(5.8, 0.5, 24.2), 0], [flowerpot, Vector3(6.5, 0.5, 24.2), 0],
+	]
+	var marks: Array = [
+		# sands and water sit above the tinted floors, so nothing z-fights
+		[Rect2(3.2, 3.9, 3.6, 3.6), Color(0.8, 0.7, 0.45)],
+		[Rect2(16, 22, 10, 6), Color(0.25, 0.48, 0.62)],
+		# basketball court lines
+		[Rect2(19.9, 2.2, 0.12, 15.6), Color(0.9, 0.88, 0.8)],
+		[Rect2(28.38, 2.2, 0.12, 15.6), Color(0.9, 0.88, 0.8)],
+		[Rect2(19.9, 2.2, 8.6, 0.12), Color(0.9, 0.88, 0.8)],
+		[Rect2(19.9, 17.68, 8.6, 0.12), Color(0.9, 0.88, 0.8)],
+		[Rect2(19.9, 10.0, 8.6, 0.1), Color(0.9, 0.88, 0.8)],
+		[Rect2(22.1, 13.0, 4.4, 0.1), Color(0.9, 0.88, 0.8)],
+		[Rect2(22.1, 13.0, 0.1, 4.7), Color(0.9, 0.88, 0.8)],
+		[Rect2(26.4, 13.0, 0.1, 4.7), Color(0.9, 0.88, 0.8)],
+		# hopscotch by the sandbox
+		[Rect2(9.3, 3.4, 0.5, 0.5), Color(0.95, 0.92, 0.8)],
+		[Rect2(9.9, 4.1, 0.5, 0.5), Color(0.95, 0.8, 0.35)],
+		[Rect2(9.3, 4.8, 0.5, 0.5), Color(0.95, 0.92, 0.8)],
+		[Rect2(9.9, 5.5, 0.5, 0.5), Color(0.95, 0.8, 0.35)],
+		[Rect2(9.3, 6.2, 0.5, 0.5), Color(0.95, 0.92, 0.8)],
+		# crosswalk inside the park gate
+		[Rect2(-2.4, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		[Rect2(-1.5, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		[Rect2(-0.6, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		[Rect2(0.3, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		[Rect2(1.2, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		[Rect2(2.1, 25.5, 0.55, 1.4), Color(0.92, 0.9, 0.82)],
+		# maintenance yard hazard lines
+		[Rect2(23.4, -14.25, 3.2, 0.12), Color(0.95, 0.68, 0.2)],
+		[Rect2(26.4, -24.05, 2.8, 0.12), Color(0.95, 0.68, 0.2)],
+	]
+	var panels: Array = [
+		# stone base along the park hedge
+		[Vector3(0, 0.38, 29.72), Vector3(59.4, 0.76, 0.08), Color(0.28, 0.23, 0.17)],
+		[Vector3(0, 0.38, -29.72), Vector3(59.4, 0.76, 0.08), Color(0.28, 0.23, 0.17)],
+		[Vector3(29.72, 0.38, 0), Vector3(0.08, 0.76, 59.4), Color(0.28, 0.23, 0.17)],
+		[Vector3(-29.72, 0.38, 0), Vector3(0.08, 0.76, 59.4), Color(0.28, 0.23, 0.17)],
+		# toilet block: tiled outside, door frame, fascia, interior tiles and mirrors
+		[Vector3(13.79, 1.25, -19), Vector3(0.02, 2.2, 5.8), Color(0.62, 0.72, 0.75)],
+		[Vector3(22.21, 1.25, -19), Vector3(0.02, 2.2, 5.8), Color(0.62, 0.72, 0.75)],
+		[Vector3(15.5, 1.25, -15.79), Vector3(2.9, 2.2, 0.02), Color(0.62, 0.72, 0.75)],
+		[Vector3(20.5, 1.25, -15.79), Vector3(2.9, 2.2, 0.02), Color(0.62, 0.72, 0.75)],
+		[Vector3(16.85, 1.15, -16.0), Vector3(0.3, 2.3, 0.55), Color(0.3, 0.42, 0.44)],
+		[Vector3(19.15, 1.15, -16.0), Vector3(0.3, 2.3, 0.55), Color(0.3, 0.42, 0.44)],
+		[Vector3(18.0, 2.3, -16.0), Vector3(2.6, 0.2, 0.55), Color(0.3, 0.42, 0.44)],
+		[Vector3(18.0, 2.63, -22.25), Vector3(8.6, 0.12, 0.1), Color(0.32, 0.34, 0.34)],
+		[Vector3(18.0, 2.63, -15.75), Vector3(8.6, 0.12, 0.1), Color(0.32, 0.34, 0.34)],
+		[Vector3(13.75, 2.63, -19), Vector3(0.1, 0.12, 6.5), Color(0.32, 0.34, 0.34)],
+		[Vector3(22.25, 2.63, -19), Vector3(0.1, 0.12, 6.5), Color(0.32, 0.34, 0.34)],
+		[Vector3(13.77, 2.24, -19), Vector3(0.06, 0.08, 5.9), Color(0.42, 0.5, 0.52)],
+		[Vector3(22.23, 2.24, -19), Vector3(0.06, 0.08, 5.9), Color(0.42, 0.5, 0.52)],
+		[Vector3(13.77, 0.1, -19), Vector3(0.06, 0.2, 5.9), Color(0.4, 0.46, 0.48)],
+		[Vector3(22.23, 0.1, -19), Vector3(0.06, 0.2, 5.9), Color(0.4, 0.46, 0.48)],
+		[Vector3(15.5, 2.24, -15.77), Vector3(2.9, 0.08, 0.06), Color(0.42, 0.5, 0.52)],
+		[Vector3(20.5, 2.24, -15.77), Vector3(2.9, 0.08, 0.06), Color(0.42, 0.5, 0.52)],
+		[Vector3(15.5, 0.1, -15.77), Vector3(2.9, 0.2, 0.06), Color(0.4, 0.46, 0.48)],
+		[Vector3(20.5, 0.1, -15.77), Vector3(2.9, 0.2, 0.06), Color(0.4, 0.46, 0.48)],
+		[Vector3(14.21, 1.0, -19), Vector3(0.02, 1.8, 5.6), Color(0.7, 0.8, 0.82)],
+		[Vector3(21.79, 1.0, -19), Vector3(0.02, 1.8, 5.6), Color(0.7, 0.8, 0.82)],
+		[Vector3(18, 1.0, -21.79), Vector3(7.4, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
+		[Vector3(15.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
+		[Vector3(20.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
+		[Vector3(14.21, 1.5, -18.9), Vector3(0.02, 0.9, 2.2), Color(0.55, 0.7, 0.8)],
+		[Vector3(16.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
+		[Vector3(20.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
+		[Vector3(16.4, 2.85, -19.2), Vector3(1.1, 0.2, 0.7), Color(0.42, 0.44, 0.46)],
+		[Vector3(20.4, 2.82, -20.1), Vector3(0.75, 0.14, 0.6), Color(0.46, 0.48, 0.5)],
+		# kiosk front: awning stripes, menu board and roof fascia
+		[Vector3(-5.3, 1.95, -17), Vector3(0.08, 0.35, 4.2), Color(0.8, 0.35, 0.28)],
+		[Vector3(-5.29, 1.95, -18.5), Vector3(0.09, 0.35, 0.5), Color(0.92, 0.88, 0.75)],
+		[Vector3(-5.29, 1.95, -16.5), Vector3(0.09, 0.35, 0.5), Color(0.92, 0.88, 0.75)],
+		[Vector3(-5.24, 1.55, -18.3), Vector3(0.03, 0.55, 0.9), Color(0.18, 0.2, 0.22)],
+		[Vector3(-5.23, 1.55, -16.2), Vector3(0.03, 0.55, 1.0), Color(0.18, 0.2, 0.22)],
+		[Vector3(-5.19, 1.58, -18.3), Vector3(0.01, 0.4, 0.7), Color(0.92, 0.88, 0.7)],
+		[Vector3(-5.19, 1.58, -16.2), Vector3(0.01, 0.4, 0.8), Color(0.9, 0.85, 0.65)],
+		[Vector3(-6.95, 2.3, -19.28), Vector3(3.5, 0.12, 0.08), Color(0.42, 0.24, 0.2)],
+		[Vector3(-6.95, 2.3, -14.72), Vector3(3.5, 0.12, 0.08), Color(0.42, 0.24, 0.2)],
+		[Vector3(-5.22, 2.3, -17), Vector3(0.08, 0.12, 4.5), Color(0.42, 0.24, 0.2)],
+		[Vector3(-6.95, 2.31, -17), Vector3(3.2, 0.02, 4.2), Color(0.6, 0.45, 0.32)],
+		# gazebo frieze and roof fascia
+		[Vector3(-20, 2.45, -19.66), Vector3(5.0, 0.4, 0.06), Color(0.3, 0.2, 0.12)],
+		[Vector3(-20, 2.45, -14.34), Vector3(5.0, 0.4, 0.06), Color(0.3, 0.2, 0.12)],
+		[Vector3(-22.66, 2.45, -17), Vector3(0.06, 0.4, 5.0), Color(0.3, 0.2, 0.12)],
+		[Vector3(-17.34, 2.45, -17), Vector3(0.06, 0.4, 5.0), Color(0.3, 0.2, 0.12)],
+		[Vector3(-20, 2.83, -19.62), Vector3(5.3, 0.12, 0.12), Color(0.32, 0.18, 0.14)],
+		[Vector3(-20, 2.83, -14.38), Vector3(5.3, 0.12, 0.12), Color(0.32, 0.18, 0.14)],
+		[Vector3(-22.62, 2.83, -17), Vector3(0.12, 0.12, 5.3), Color(0.32, 0.18, 0.14)],
+		[Vector3(-17.38, 2.83, -17), Vector3(0.12, 0.12, 5.3), Color(0.32, 0.18, 0.14)],
+		# shed door frame, shelves and roof fascia
+		[Vector3(26.55, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
+		[Vector3(28.85, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
+		[Vector3(27.7, 2.0, -24.35), Vector3(2.6, 0.2, 0.4), Color(0.36, 0.26, 0.16)],
+		[Vector3(28.85, 1.45, -26.5), Vector3(0.05, 1.0, 2.0), Color(0.55, 0.42, 0.28)],
+		[Vector3(28.84, 1.1, -26.5), Vector3(0.12, 0.05, 2.2), Color(0.4, 0.3, 0.18)],
+		[Vector3(28.84, 1.6, -26.5), Vector3(0.12, 0.05, 2.2), Color(0.4, 0.3, 0.18)],
+		[Vector3(27.7, 2.18, -24.32), Vector3(3.2, 0.1, 0.1), Color(0.3, 0.3, 0.28)],
+		# slide tower planks and a little lookout opening
+		[Vector3(12, 0.5, 7.11), Vector3(2.2, 0.10, 0.04), Color(0.48, 0.25, 0.15)],
+		[Vector3(12, 1.0, 7.11), Vector3(2.2, 0.10, 0.04), Color(0.56, 0.3, 0.17)],
+		[Vector3(10.89, 0.55, 6.0), Vector3(0.04, 0.1, 2.2), Color(0.48, 0.25, 0.15)],
+		[Vector3(10.89, 1.15, 6.0), Vector3(0.04, 0.1, 2.2), Color(0.56, 0.3, 0.17)],
+		[Vector3(10.89, 1.75, 6.0), Vector3(0.04, 0.1, 2.2), Color(0.48, 0.25, 0.15)],
+		[Vector3(10.86, 1.55, 6.0), Vector3(0.08, 0.6, 0.8), Color(0.22, 0.16, 0.12)],
+		[Vector3(10.84, 1.85, 6.0), Vector3(0.06, 0.06, 1.0), Color(0.7, 0.55, 0.35)],
+		[Vector3(10.84, 1.25, 6.0), Vector3(0.06, 0.06, 1.0), Color(0.7, 0.55, 0.35)],
+		# swing chains
+		[Vector3(5.1, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
+		[Vector3(6.5, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
+		[Vector3(7.5, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
+		[Vector3(8.9, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
+		# climbing frame bars
+		[Vector3(15.5, 2.15, 6.5), Vector3(2.15, 0.08, 0.08), Color(0.32, 0.46, 0.56)],
+		[Vector3(15.5, 2.15, 8.5), Vector3(2.15, 0.08, 0.08), Color(0.32, 0.46, 0.56)],
+		[Vector3(14.5, 2.15, 7.5), Vector3(0.08, 0.08, 2.15), Color(0.32, 0.46, 0.56)],
+		[Vector3(16.5, 2.15, 7.5), Vector3(0.08, 0.08, 2.15), Color(0.32, 0.46, 0.56)],
+		[Vector3(15.5, 2.0, 7.1), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
+		[Vector3(15.5, 2.0, 7.9), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
+		# seesaw handles
+		[Vector3(14.15, 1.25, 13.2), Vector3(0.05, 0.35, 0.05), Color(0.85, 0.3, 0.2)],
+		[Vector3(16.25, 1.25, 13.2), Vector3(0.05, 0.35, 0.05), Color(0.85, 0.3, 0.2)],
+		# gate: caps, beam and noticeboard
+		[Vector3(-3.2, 2.86, 27.5), Vector3(0.95, 0.12, 0.95), Color(0.62, 0.45, 0.32)],
+		[Vector3(3.2, 2.86, 27.5), Vector3(0.95, 0.12, 0.95), Color(0.62, 0.45, 0.32)],
+		[Vector3(0, 3.12, 27.5), Vector3(7.4, 0.34, 0.34), Color(0.38, 0.27, 0.16)],
+		[Vector3(5.2, 1.7, 22.2), Vector3(0.1, 1.2, 2.2), Color(0.46, 0.32, 0.2)],
+		[Vector3(5.14, 1.8, 21.6), Vector3(0.02, 0.55, 0.3), Color(0.92, 0.9, 0.8)],
+		[Vector3(5.14, 1.8, 22.2), Vector3(0.02, 0.55, 0.3), Color(0.85, 0.8, 0.65)],
+		[Vector3(5.14, 1.8, 22.8), Vector3(0.02, 0.55, 0.3), Color(0.92, 0.9, 0.8)],
+		[Vector3(5.2, 0.55, 21.65), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16)],
+		[Vector3(5.2, 0.55, 22.75), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16)],
+		# garden arch top and vines
+		[Vector3(-22, 2.3, 7.8), Vector3(2.4, 0.18, 0.26), Color(0.38, 0.27, 0.16)],
+		[Vector3(-23.0, 1.8, 7.8), Vector3(0.26, 1.4, 0.26), Color(0.24, 0.48, 0.22)],
+		[Vector3(-21.0, 1.8, 7.8), Vector3(0.26, 1.4, 0.26), Color(0.24, 0.48, 0.22)],
+		[Vector3(-21.75, 2.22, 7.8), Vector3(0.8, 0.5, 0.2), Color(0.26, 0.5, 0.24)],
+		# garden hedge caps
+		[Vector3(-25.5, 1.02, 7.8), Vector3(5.0, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
+		[Vector3(-18.5, 1.02, 7.8), Vector3(5.0, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
+		[Vector3(-16.2, 1.02, 11.0), Vector3(0.4, 0.06, 6.0), Color(0.27, 0.52, 0.25)],
+		[Vector3(-16.2, 1.02, 23.0), Vector3(0.4, 0.06, 10.0), Color(0.27, 0.52, 0.25)],
+		[Vector3(-19.5, 0.92, -6.2), Vector3(9.0, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
+		[Vector3(-7.6, 0.92, -6.2), Vector3(6.8, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
+		[Vector3(-24.3, 0.92, -16.0), Vector3(0.4, 0.06, 6.0), Color(0.27, 0.52, 0.25)],
+		# basketball backboard and rim
+		[Vector3(24.2, 3.0, 19.05), Vector3(1.9, 1.25, 0.08), Color(0.92, 0.92, 0.9)],
+		[Vector3(24.2, 3.0, 19.0), Vector3(0.7, 0.55, 0.02), Color(0.85, 0.25, 0.2)],
+		[Vector3(24.2, 2.85, 18.35), Vector3(0.9, 0.06, 0.06), Color(0.95, 0.5, 0.15)],
+		[Vector3(23.75, 2.85, 18.7), Vector3(0.06, 0.06, 0.75), Color(0.95, 0.5, 0.15)],
+		[Vector3(24.65, 2.85, 18.7), Vector3(0.06, 0.06, 0.75), Color(0.95, 0.5, 0.15)],
+		[Vector3(23.8, 2.55, 18.4), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
+		[Vector3(24.6, 2.55, 18.4), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
+		[Vector3(23.8, 2.55, 19.0), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
+		[Vector3(24.6, 2.55, 19.0), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
+		# pond stones, reeds and ripples
+		[Vector3(16.2, 0.05, 27.3), Vector3(0.8, 0.1, 0.5), Color(0.6, 0.61, 0.57)],
+		[Vector3(25.6, 0.05, 22.3), Vector3(0.9, 0.1, 0.5), Color(0.6, 0.61, 0.57)],
+		[Vector3(22.3, 0.05, 22.2), Vector3(1.2, 0.1, 0.4), Color(0.6, 0.61, 0.57)],
+		[Vector3(18.2, 0.05, 22.2), Vector3(1.0, 0.1, 0.4), Color(0.6, 0.61, 0.57)],
+		[Vector3(22.0, 0.055, 25.0), Vector3(2.4, 0.01, 0.16), Color(0.42, 0.65, 0.78)],
+		[Vector3(19.0, 0.055, 24.2), Vector3(1.6, 0.01, 0.12), Color(0.42, 0.65, 0.78)],
+		[Vector3(24.5, 0.055, 26.8), Vector3(1.8, 0.01, 0.12), Color(0.42, 0.65, 0.78)],
+		[Vector3(16.6, 0.6, 22.4), Vector3(0.06, 1.2, 0.06), Color(0.28, 0.5, 0.24)],
+		[Vector3(16.9, 0.5, 22.2), Vector3(0.06, 1.0, 0.06), Color(0.32, 0.55, 0.26)],
+		[Vector3(25.5, 0.55, 27.5), Vector3(0.06, 1.1, 0.06), Color(0.28, 0.5, 0.24)],
+		[Vector3(25.2, 0.45, 27.7), Vector3(0.06, 0.9, 0.06), Color(0.32, 0.55, 0.26)],
+		[Vector3(17.2, 0.5, 27.4), Vector3(0.06, 1.0, 0.06), Color(0.3, 0.52, 0.25)],
+		# street lamp housings
+		[Vector3(-4.0, 2.7, 22.6), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(12.8, 2.7, 15.2), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(-14.8, 2.7, -10.8), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(-18.0, 2.7, 9.2), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(19.2, 2.7, 2.7), Vector3(0.34, 0.16, 0.34), Color(0.78, 0.86, 0.95)],
+		[Vector3(15.2, 2.7, 26.8), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(-8.0, 2.7, -22.5), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(26.8, 2.7, -16.5), Vector3(0.34, 0.16, 0.34), Color(0.95, 0.78, 0.45)],
+		[Vector3(16.6, 2.7, 3.4), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+		[Vector3(-22.0, 2.7, 26.0), Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62)],
+	]
+	var windows := [
+		[Vector3(15.5, 2.02, -15.77), Vector3(1.8, 0.45, 0.06), 0.0],
+		[Vector3(20.5, 2.02, -15.77), Vector3(1.8, 0.45, 0.06), 0.0],
+		[Vector3(22.22, 2.02, -19.0), Vector3(2.2, 0.45, 0.06), 90.0],
+		[Vector3(13.78, 2.02, -19.0), Vector3(2.2, 0.45, 0.06), 270.0],
+		[Vector3(29.14, 1.6, -26.2), Vector3(1.1, 0.5, 0.06), 90.0],
+	]
+	var signs := [
+		[Vector3(18, 2.42, -15.72), 0.0, "TOILETS", 2.4, Color(0.1, 0.3, 0.3)],
+		[Vector3(13.72, 1.75, -17.05), 270.0, "TOILETS", 1.5, Color(0.1, 0.3, 0.3)],
+		[Vector3(7.5, 2.35, 2.42), 180.0, "PLAYGROUND", 3.0, Color(0.3, 0.18, 0.1)],
+		[Vector3(-8, 2.35, -6.85), 0.0, "PICNIC AREA", 2.8, Color(0.27, 0.18, 0.1)],
+		[Vector3(-18.5, 2.35, 7.55), 180.0, "GARDEN", 2.2, Color(0.16, 0.3, 0.16)],
+		[Vector3(17.8, 2.35, 2.35), 180.0, "SPORTS COURT", 2.8, Color(0.15, 0.2, 0.3)],
+		[Vector3(14.9, 2.35, 21.9), 270.0, "DUCK POND", 2.4, Color(0.12, 0.24, 0.3)],
+		[Vector3(25.0, 1.48, -14.40), 0.0, "MAINTENANCE", 2.3, Color(0.3, 0.22, 0.1)],
+		[Vector3(0, 3.48, 27.45), 180.0, "WELCOME TO THE PARK", 3.8, Color(0.22, 0.3, 0.16)],
+		[Vector3(5.12, 2.0, 22.2), 270.0, "PARK MAP", 1.6, Color(0.12, 0.2, 0.12)],
+		[Vector3(-5.18, 2.2, -17), 90.0, "SNACKS", 1.8, Color(0.42, 0.2, 0.12)],
+	]
+	var lights := [
+		[Vector3(18, 2.2, -19), warm, 5.0],
+		[Vector3(-20, 2.4, -17), warm, 6.0],
+		[Vector3(-6.8, 2.05, -17), warm, 5.0],
+		[Vector3(27.7, 2.0, -26.2), amber, 4.0],
+		[Vector3(-4.0, 2.85, 22.6), warm, 9.0],
+		[Vector3(12.8, 2.85, 15.2), warm, 10.0],
+		[Vector3(-14.8, 2.85, -10.8), warm, 10.0],
+		[Vector3(-18.0, 2.85, 9.2), warm, 8.0],
+		[Vector3(19.2, 2.85, 2.7), white_light, 10.0],
+		[Vector3(15.2, 2.85, 26.8), warm, 8.0],
+		[Vector3(-8.0, 2.85, -22.5), warm, 8.0],
+		[Vector3(26.8, 2.85, -16.5), amber, 7.0],
+		[Vector3(16.6, 2.85, 3.4), warm, 9.0],
+		[Vector3(-22.0, 2.85, 26.0), warm, 8.0],
 	]
 	return {
 		"name": "Playground",
-		"desc": "Outdoor park with slide, swings, sandbox and picnic lawn.",
+		"desc": "Big outdoor park: playground, picnic lawn, garden, duck pond and sports court.",
 		"outside_name": "Park lawn",
 		"half": 30.0, "seed": 20261211, "wall_h": 2.6,
 		"floor_color": grass, "wall_color": Color(0.24, 0.42, 0.2),
@@ -1233,39 +1642,58 @@ static func _def_playground() -> Dictionary:
 		"sun_rot": Vector3(-35, 40, 0), "sun_color": Color(1.0, 0.92, 0.78),
 		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(18, 1, -19),
 		"tints": [
-			[Rect2(-2.5, -30, 5, 60), Color(0.62, 0.6, 0.55)], # main path
-			[Rect2(-30, -2, 60, 4), Color(0.62, 0.6, 0.55)], # cross path
-			[Rect2(0, -8, 18, 20), Color(0.45, 0.38, 0.28)], # playground woodchips
-			[Rect2(4, -2, 4, 4), Color(0.8, 0.7, 0.45)], # sandbox sand
+			[Rect2(-2.5, -30, 5, 60), path_grey], # main path
+			[Rect2(-30, -2, 27.5, 4), path_grey], # west cross path
+			[Rect2(2.5, -2, 27.5, 4), path_grey], # east cross path
+			[Rect2(2.5, 24, 13.5, 2.5), path_grey], # spur to the duck pond
+			[Rect2(2.5, 2.5, 15.5, 13.5), Color(0.45, 0.38, 0.28)], # playground woodchips
 			[Rect2(-24, -20, 20, 14), Color(0.3, 0.48, 0.25)], # picnic lawn
 			[Rect2(-28, 8, 12, 20), Color(0.26, 0.45, 0.24)], # garden beds
-			[Rect2(14, -22, 8, 6), Color(0.7, 0.72, 0.68)], # toilet tiles
+			[Rect2(19.6, 2, 9.2, 16), asphalt], # sports court
+			[Rect2(22.5, -28.5, 7, 14), Color(0.58, 0.58, 0.54)], # maintenance yard
 		],
+		"checker": [
+			[Rect2(14.2, -21.8, 7.6, 5.6), 1.0, Color(0.76, 0.78, 0.76), Color(0.64, 0.7, 0.74)],
+		],
+		"floor_marks": marks,
 		"walls": [],
 		"blocks": blocks,
 		"platforms": platforms,
 		"ramps": [
-			{"pos": Vector3(12, 1.1, 4.2), "size": Vector3(1.1, 0.15, 4.6),
+			{"pos": Vector3(12, 1.1, 8.2), "size": Vector3(1.1, 0.15, 4.6),
 				"rot": Vector3(27.6, 0, 0), "color": Color(0.25, 0.55, 0.75)},
+			{"pos": Vector3(15.2, 0.85, 13.2), "size": Vector3(3.2, 0.1, 0.32),
+				"rot": Vector3(0, 0, 12), "color": Color(0.85, 0.35, 0.22)},
 		],
 		"fixed_decoys": fixed,
 		"rooms": [
-			[Rect2(0, -8, 18, 20), 25, [37, 38, 40, 41, 3, 4, 6, 1, 15, 20]], # playground
-			[Rect2(-24, -20, 20, 14), 25, [39, 37, 38, 6, 15, 1, 0]], # picnic
-			[Rect2(-28, 8, 12, 20), 15, [15, 38, 3, 13, 6, 1]], # garden
-			[Rect2(15, -21, 6, 4), 3, [25, 26, 13]], # toilet
-			[Rect2(-28, -28, 56, 56), 40, [3, 41, 40, 37, 38, 6, 15, 1, 13, 4, 20]], # park lawn
+			[Rect2(3.0, 3.0, 14.5, 12.5), 14, [spring, pail, 4, basket, cooler, 3, 1, 6, 15, 20, 37]], # playground
+			[Rect2(-23, -19, 18, 12), 14, [grill, basket, cooler, 39, 37, 6, 15, 1, 0, 13]], # picnic
+			[Rect2(-27, 9, 10, 18), 8, [flowerpot, planter, 15, 13, 1, 6, 20, 38]], # garden
+			[Rect2(3, -13, 15, 9), 7, [15, 38, 6, 1, 13, 20, 37, 40]], # north lawn
+			[Rect2(-28, -29, 24, 6), 5, [15, 38, 6, 1, 13, 20, 37]], # north meadow (west)
+			[Rect2(3, -29, 18, 6), 4, [15, 38, 6, 1, 13, 20, 37]], # north meadow (east)
+			[Rect2(-15, 18, 12, 9), 6, [38, 15, 6, 1, 13, 20, 37]], # south lawn
+			[Rect2(3, 18, 12, 4.5), 5, [duck, 6, 15, 1, 13, 20, 37, 38]], # pond surround
+			[Rect2(-29, 2.5, 4, 5), 3, [38, 15, 1, 13, 6]], # west lawn
+			[Rect2(20, 18.5, 8, 3), 2, [45, 15, 1, 6, 20]], # behind the hoop
 		],
 		"room_names": [
-			[Rect2(0, -8, 18, 20), "Playground", -1.0, 10.0],
+			[Rect2(14, -22, 8, 6), "Toilet block", -1.0, 10.0],
+			[Rect2(22.5, -28.5, 7, 14), "Maintenance yard", -1.0, 10.0],
+			[Rect2(19.6, 2, 9.2, 16), "Sports court", -1.0, 10.0],
+			[Rect2(16, 22, 10, 6), "Duck pond", -1.0, 10.0],
+			[Rect2(2.5, 2.5, 15.5, 13.5), "Playground", -1.0, 10.0],
 			[Rect2(-24, -20, 20, 14), "Picnic lawn", -1.0, 10.0],
 			[Rect2(-28, 8, 12, 20), "Garden beds", -1.0, 10.0],
-			[Rect2(15, -21, 6, 4), "Toilet block", -1.0, 10.0],
-			[Rect2(-28, -28, 56, 56), "Park lawn", -1.0, 10.0],
+			[Rect2(-15, 18, 12, 10), "South lawn", -1.0, 10.0],
+			[Rect2(-4.5, 22, 9, 8), "Park entrance", -1.0, 10.0],
+			[Rect2(3, -13, 15, 9), "North lawn", -1.0, 10.0],
 		],
-		"lights": [
-			[Vector3(18, 2.2, -19), Color(1.0, 0.95, 0.85), 5.0],
-		],
+		"lights": lights,
+		"wall_panels": panels,
+		"windows": windows,
+		"signs": signs,
 	}
 
 

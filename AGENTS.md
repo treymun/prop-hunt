@@ -59,7 +59,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
    (`--night=1`, hunter flashlights) and a round runs.
    Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
-   builds on every peer and a round runs. Scenario W: `--weather=rain` gives a client the rain view and
+   builds on every peer and a round runs, with a decoy-density guard (150-220). Scenario W: `--weather=rain` gives a client the rain view and
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
@@ -129,9 +129,13 @@ and shoot props; props disguise themselves as objects on the map and hide.
   by id and never build their own prop meshes. A prop model is therefore swappable in one place (for
   example a Tripo GLB replacing `make_visual` for that id) without touching maps. The warehouse props
   added in 0.8 (ids 47-55: Cardboard Box, Pallet Stack, Metal Crate, Toolbox, Arcade Cabinet, Folding
-  Chair, Coffee Maker, Fire Extinguisher, Vending Machine) and the office props added in 0.9 (ids 56-59:
-  Coffee Table, Copier, Flipchart, Archive Box) follow that rule, so their models can be swapped for
+  Chair, Coffee Maker, Fire Extinguisher, Vending Machine), the office props added in 0.9 (ids 56-59:
+  Coffee Table, Copier, Flipchart, Archive Box) and the playground props added in 1.0 (Park Grill,
+  Picnic Basket, Planter Box, Bird Bath, Garden Gnome, Flower Pot, Dumpster, Spring Rider, Sand Pail,
+  Cooler, Park Lamp, Wheelbarrow, Rubber Duck) follow that rule, so their models can be swapped for
   Tripo GLBs by editing only their `parts` entry.
+- When several agents append props in parallel, refer to your own additions by name with
+  `PropLibrary.id_of("Prop Name")` in map definitions, never by a numeric index.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
@@ -309,6 +313,19 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Map 5: 2 classrooms + staff room (hunter spawn), long hallway with 35 lockers, cafeteria with picnic
   tables/trays/counter, gym with blue/red mats and balls, yard; 152 decoys; new props ids 42-46 appended.
   Screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers it.
+- [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
+  Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
+  row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with
+  counter snacks), Garden beds (hedged veg beds, flower pots, planter-box row, bird bath, gnomes,
+  wheelbarrow, tools), Duck pond (water, ducks, rocks, reeds, bench/table), Sports court (painted lines,
+  hoop, benches, balls), Maintenance yard (hedge fence and gate, tool shed, dumpster, pallets and crates),
+  Toilet block (inside stalls, sinks, tiles/mirrors, outside sign/windows/tile trim), Park entrance
+  (stone gate, welcome sign, noticeboard, flower beds, crosswalk) and the north lawn/meadow. Floor tints
+  were split so they no longer overlap (z-fighting), paths/woodchips/court/pier all sit at different
+  layers, street lamps + interior lights cover the map, and signs have posts. New props appended:
+  Park Grill, Picnic Basket, Planter Box, Bird Bath, Garden Gnome, Flower Pot, Dumpster, Spring Rider,
+  Sand Pail, Cooler, Park Lamp, Wheelbarrow, Rubber Duck (models swappable in PropLibrary per id).
+  Smoke J guards the 150-220 decoy range; screenshots checked every area day and night.
 - [x] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
   Each map def has `desc`; `MapBuilder.desc(id)`. The Esc menu shows the selected map's description under
   the picker; the ROUND_OVER vote screen lists every map + description. Screenshots checked both.

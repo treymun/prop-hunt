@@ -511,3 +511,26 @@ checker 0.024 / markings 0.034-0.04 so nothing z-fights. New props 56-59 (Coffee
 Flipchart, Archive Box) are appended to PropLibrary and placed by id only, so their models stay
 swappable. Screenshots checked every area from inside plus an overhead view, day and night. Smoke
 scenario A now also guards the Office 150-220 decoy range; full smoke test passed.
+
+## 2026-12-09 - Playground quality/density pass (DeepSeek)
+Heavy pass on map 4 only. Decoys went from 137 to 215 across nine dressed areas: Playground (slide tower
+with plank trim and a lookout opening, swings with hanging chains, a seesaw, climbing frame, sandbox
+toys, a spring-rider row and scattered benches/bins), Picnic lawn (gazebo with four chairs, two grills,
+coolers, baskets on the tables, and a snack kiosk with awning, menu boards and counter snacks), Garden
+beds (hedged raised beds with flower pots and tools, a planter-box row, bird bath, three gnomes,
+wheelbarrow), Duck pond (blue water, ducks, rocks, reeds, bench and table), Sports court (painted lines,
+backboard/rim/net, sideline benches, basketballs), Maintenance yard (hedge fence and gate, tool shed with
+workbench/shelves, dumpster, pallets, crates and barrels), Toilet block (stalls, three toilets, two sinks,
+mirrors, tiled/bordered walls, high windows, front and side signs), Park entrance (gate pillars and
+welcome sign, noticeboard, flower beds, crosswalk) and the north lawn/meadow (extra bench, table,
+stumps, bushes). Floor tints were split so no two overlap (the old path/woodchips/sandbox stack was
+z-fighting); sand, court paint and pond water now use the 0.034 floor-mark layer. Added garden/picnic
+hedges with caps, path and court markings, lamp posts and interior lights, gabled/tiered roofs, a pond
+stone edge, and posts under all free-standing signs. New props appended to PropLibrary: Park Grill, Picnic
+Basket, Planter Box, Bird Bath, Garden Gnome, Flower Pot, Dumpster, Spring Rider, Sand Pail, Cooler,
+Park Lamp, Wheelbarrow, Rubber Duck (looks swappable per id). Added `PropLibrary.id_of` and referenced
+every new prop by name in the map so parallel prop appends cannot shift ids. Smoke scenario J now guards
+the 150-220 Playground decoy range. Checked before/after screenshots of the playground, swings, picnic
+lawn, gazebo/kiosk, garden, pond, court, toilet (outside/inside/side), yard, north meadow and night
+lighting. `--import` clean and the full smoke test passed (one earlier full run hit the documented C
+bot-luck flake; C passed on rerun).

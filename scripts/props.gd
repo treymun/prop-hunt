@@ -492,6 +492,138 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.14, 0.035, 0.01), "pos": Vector3(0, 0.3, 0.203), "color": Color(0.3, 0.25, 0.2)},
 		{"s": "box", "size": Vector3(0.02, 0.12, 0.12), "pos": Vector3(0.245, 0.2, 0), "color": Color(0.75, 0.25, 0.2)},
 	]},
+	# --- added in 1.0 (playground quality pass) ---
+	{"name": "Park Grill", "shape": "box", "size": Vector3(1.0, 0.95, 0.6), "color": Color(0.22, 0.23, 0.25), "parts": [
+		{"s": "box", "size": Vector3(0.06, 0.52, 0.06), "pos": Vector3(-0.32, 0.26, -0.2), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.52, 0.06), "pos": Vector3(0.32, 0.26, -0.2), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.52, 0.06), "pos": Vector3(-0.32, 0.26, 0.2), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.52, 0.06), "pos": Vector3(0.32, 0.26, 0.2), "color": DARK},
+		{"s": "box", "size": Vector3(0.82, 0.3, 0.5), "pos": Vector3(0, 0.65, 0), "color": Color(0.24, 0.25, 0.27)},
+		{"s": "box", "size": Vector3(0.86, 0.12, 0.54), "pos": Vector3(0, 0.85, 0), "color": Color(0.32, 0.33, 0.35)},
+		{"s": "box", "size": Vector3(0.62, 0.02, 0.34), "pos": Vector3(0, 0.8, 0.02), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.04, 0.4, 0.04), "pos": Vector3(0, 0.92, 0.17), "rot": Vector3(0, 0, 90), "color": METAL},
+		{"s": "box", "size": Vector3(0.24, 0.03, 0.38), "pos": Vector3(-0.36, 0.78, 0), "color": METAL},
+		{"s": "box", "size": Vector3(0.42, 0.03, 0.04), "pos": Vector3(0, 0.5, 0.29), "color": Color(0.65, 0.2, 0.15)},
+	]},
+	{"name": "Picnic Basket", "shape": "box", "size": Vector3(0.6, 0.42, 0.45), "color": Color(0.66, 0.48, 0.26), "parts": [
+		{"s": "box", "size": Vector3(0.55, 0.24, 0.4), "pos": Vector3(0, 0.12, 0), "color": Color(0.66, 0.48, 0.26)},
+		{"s": "box", "size": Vector3(0.57, 0.035, 0.42), "pos": Vector3(0, 0.07, 0), "color": Color(0.76, 0.58, 0.34)},
+		{"s": "box", "size": Vector3(0.57, 0.035, 0.42), "pos": Vector3(0, 0.18, 0), "color": Color(0.76, 0.58, 0.34)},
+		{"s": "box", "size": Vector3(0.58, 0.06, 0.43), "pos": Vector3(0, 0.27, 0), "color": Color(0.58, 0.41, 0.21)},
+		{"s": "box", "size": Vector3(0.18, 0.02, 0.18), "pos": Vector3(0.05, 0.31, 0.05), "color": Color(0.88, 0.84, 0.72)},
+		{"s": "box", "size": Vector3(0.03, 0.1, 0.03), "pos": Vector3(-0.19, 0.33, 0), "color": Color(0.5, 0.35, 0.18)},
+		{"s": "box", "size": Vector3(0.03, 0.1, 0.03), "pos": Vector3(0.19, 0.33, 0), "color": Color(0.5, 0.35, 0.18)},
+		{"s": "box", "size": Vector3(0.44, 0.035, 0.035), "pos": Vector3(0, 0.385, 0), "color": Color(0.5, 0.35, 0.18)},
+	]},
+	{"name": "Planter Box", "shape": "box", "size": Vector3(1.4, 0.9, 0.62), "color": Color(0.48, 0.33, 0.19), "parts": [
+		{"s": "box", "size": Vector3(1.36, 0.5, 0.58), "pos": Vector3(0, 0.25, 0), "color": Color(0.48, 0.33, 0.19)},
+		{"s": "box", "size": Vector3(1.4, 0.06, 0.62), "pos": Vector3(0, 0.53, 0), "color": Color(0.58, 0.42, 0.25)},
+		{"s": "box", "size": Vector3(1.24, 0.04, 0.46), "pos": Vector3(0, 0.555, 0), "color": Color(0.24, 0.18, 0.12)},
+		{"s": "box", "size": Vector3(0.2, 0.03, 0.3), "pos": Vector3(-0.4, 0.36, 0), "color": Color(0.4, 0.28, 0.16)},
+		{"s": "box", "size": Vector3(0.2, 0.03, 0.3), "pos": Vector3(0.4, 0.36, 0), "color": Color(0.4, 0.28, 0.16)},
+		{"s": "box", "size": Vector3(0.03, 0.22, 0.03), "pos": Vector3(-0.46, 0.67, -0.1), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "box", "size": Vector3(0.03, 0.2, 0.03), "pos": Vector3(-0.16, 0.66, 0.12), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "box", "size": Vector3(0.03, 0.24, 0.03), "pos": Vector3(0.18, 0.68, -0.08), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "box", "size": Vector3(0.03, 0.18, 0.03), "pos": Vector3(0.47, 0.65, 0.1), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "sphere", "size": Vector3(0.16, 0.16, 0.16), "pos": Vector3(-0.46, 0.8, -0.1), "color": Color(0.9, 0.25, 0.3)},
+		{"s": "sphere", "size": Vector3(0.15, 0.15, 0.15), "pos": Vector3(-0.16, 0.78, 0.12), "color": Color(0.95, 0.8, 0.2)},
+		{"s": "sphere", "size": Vector3(0.16, 0.16, 0.16), "pos": Vector3(0.18, 0.81, -0.08), "color": Color(0.75, 0.35, 0.85)},
+		{"s": "sphere", "size": Vector3(0.14, 0.14, 0.14), "pos": Vector3(0.47, 0.75, 0.1), "color": Color(0.95, 0.5, 0.55)},
+	]},
+	{"name": "Bird Bath", "shape": "cyl", "size": Vector3(0.9, 1.05, 0.9), "color": Color(0.62, 0.63, 0.6), "parts": [
+		{"s": "cyl", "size": Vector3(0.7, 0.1, 0.7), "pos": Vector3(0, 0.05, 0), "color": Color(0.5, 0.51, 0.48)},
+		{"s": "frustum", "size": Vector3(0.34, 0.7, 0.24), "pos": Vector3(0, 0.45, 0), "color": Color(0.62, 0.63, 0.6)},
+		{"s": "frustum", "size": Vector3(0.5, 0.18, 0.9), "pos": Vector3(0, 0.86, 0), "color": Color(0.68, 0.69, 0.66)},
+		{"s": "cyl", "size": Vector3(0.9, 0.04, 0.9), "pos": Vector3(0, 0.96, 0), "color": Color(0.58, 0.59, 0.56)},
+		{"s": "cyl", "size": Vector3(0.74, 0.02, 0.74), "pos": Vector3(0, 0.98, 0), "color": Color(0.35, 0.6, 0.75)},
+		{"s": "sphere", "size": Vector3(0.12, 0.1, 0.12), "pos": Vector3(0.3, 0.98, 0.18), "color": Color(0.82, 0.72, 0.5)},
+	]},
+	{"name": "Garden Gnome", "shape": "box", "size": Vector3(0.46, 0.95, 0.42), "color": Color(0.75, 0.2, 0.18), "parts": [
+		{"s": "box", "size": Vector3(0.3, 0.08, 0.24), "pos": Vector3(0, 0.04, 0.02), "color": Color(0.22, 0.16, 0.12)},
+		{"s": "frustum", "size": Vector3(0.34, 0.32, 0.22), "pos": Vector3(0, 0.28, 0), "color": Color(0.25, 0.4, 0.62)},
+		{"s": "box", "size": Vector3(0.08, 0.2, 0.08), "pos": Vector3(-0.18, 0.42, 0.02), "color": Color(0.25, 0.4, 0.62)},
+		{"s": "box", "size": Vector3(0.08, 0.2, 0.08), "pos": Vector3(0.18, 0.42, 0.02), "color": Color(0.25, 0.4, 0.62)},
+		{"s": "sphere", "size": Vector3(0.24, 0.24, 0.24), "pos": Vector3(0, 0.56, 0.02), "color": Color(0.84, 0.66, 0.52)},
+		{"s": "box", "size": Vector3(0.22, 0.16, 0.06), "pos": Vector3(0, 0.48, 0.14), "color": Color(0.92, 0.9, 0.86)},
+		{"s": "sphere", "size": Vector3(0.06, 0.06, 0.06), "pos": Vector3(0, 0.57, 0.16), "color": Color(0.9, 0.6, 0.5)},
+		{"s": "frustum", "size": Vector3(0.3, 0.28, 0.02), "pos": Vector3(0, 0.78, 0), "color": Color(0.75, 0.2, 0.18)},
+		{"s": "box", "size": Vector3(0.04, 0.14, 0.04), "pos": Vector3(0.12, 0.42, 0.1), "color": Color(0.55, 0.42, 0.28)},
+	]},
+	{"name": "Flower Pot", "shape": "cyl", "size": Vector3(0.45, 0.65, 0.45), "color": Color(0.65, 0.36, 0.22), "parts": [
+		{"s": "frustum", "size": Vector3(0.3, 0.34, 0.42), "pos": Vector3(0, 0.17, 0), "color": Color(0.65, 0.36, 0.22)},
+		{"s": "cyl", "size": Vector3(0.45, 0.05, 0.45), "pos": Vector3(0, 0.36, 0), "color": Color(0.58, 0.31, 0.19)},
+		{"s": "cyl", "size": Vector3(0.36, 0.02, 0.36), "pos": Vector3(0, 0.39, 0), "color": Color(0.24, 0.18, 0.12)},
+		{"s": "box", "size": Vector3(0.03, 0.18, 0.03), "pos": Vector3(-0.08, 0.47, 0), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "box", "size": Vector3(0.03, 0.15, 0.03), "pos": Vector3(0.08, 0.45, 0.02), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "box", "size": Vector3(0.03, 0.12, 0.03), "pos": Vector3(0, 0.43, -0.08), "color": Color(0.25, 0.45, 0.2)},
+		{"s": "sphere", "size": Vector3(0.14, 0.14, 0.14), "pos": Vector3(-0.08, 0.58, 0), "color": Color(0.9, 0.3, 0.35)},
+		{"s": "sphere", "size": Vector3(0.13, 0.13, 0.13), "pos": Vector3(0.08, 0.55, 0.02), "color": Color(0.95, 0.8, 0.25)},
+		{"s": "sphere", "size": Vector3(0.12, 0.12, 0.12), "pos": Vector3(0, 0.52, -0.08), "color": Color(0.75, 0.4, 0.85)},
+	]},
+	{"name": "Dumpster", "shape": "box", "size": Vector3(2.0, 1.4, 1.1), "color": Color(0.2, 0.36, 0.27), "parts": [
+		{"s": "box", "size": Vector3(1.9, 1.0, 1.0), "pos": Vector3(0, 0.65, 0), "color": Color(0.2, 0.36, 0.27)},
+		{"s": "box", "size": Vector3(1.98, 0.12, 1.06), "pos": Vector3(0, 1.22, -0.01), "color": Color(0.16, 0.3, 0.22)},
+		{"s": "box", "size": Vector3(0.9, 0.06, 0.5), "pos": Vector3(-0.2, 1.29, 0), "color": Color(0.35, 0.52, 0.4)},
+		{"s": "box", "size": Vector3(0.9, 0.4, 0.02), "pos": Vector3(-0.3, 0.55, 0.51), "color": Color(0.16, 0.3, 0.22)},
+		{"s": "box", "size": Vector3(1.2, 0.05, 0.03), "pos": Vector3(-0.2, 0.78, 0.515), "color": Color(0.5, 0.52, 0.5)},
+		{"s": "cyl", "size": Vector3(0.16, 0.08, 0.16), "pos": Vector3(-0.7, 0.08, 0.45), "rot": Vector3(0, 0, 90), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.16, 0.08, 0.16), "pos": Vector3(0.7, 0.08, 0.45), "rot": Vector3(0, 0, 90), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.16, 0.08, 0.16), "pos": Vector3(-0.7, 0.08, -0.45), "rot": Vector3(0, 0, 90), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.16, 0.08, 0.16), "pos": Vector3(0.7, 0.08, -0.45), "rot": Vector3(0, 0, 90), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.3, 0.06), "pos": Vector3(-0.96, 0.7, 0.4), "color": Color(0.5, 0.52, 0.5)},
+		{"s": "box", "size": Vector3(0.06, 0.3, 0.06), "pos": Vector3(-0.96, 0.7, -0.4), "color": Color(0.5, 0.52, 0.5)},
+	]},
+	{"name": "Spring Rider", "shape": "box", "size": Vector3(0.8, 1.0, 1.0), "color": Color(0.85, 0.45, 0.15), "parts": [
+		{"s": "box", "size": Vector3(0.6, 0.08, 0.7), "pos": Vector3(0, 0.04, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.16, 0.32, 0.16), "pos": Vector3(0, 0.26, 0), "color": METAL},
+		{"s": "box", "size": Vector3(0.5, 0.3, 0.7), "pos": Vector3(0, 0.56, 0), "color": Color(0.85, 0.45, 0.15)},
+		{"s": "sphere", "size": Vector3(0.26, 0.26, 0.26), "pos": Vector3(0, 0.78, 0.3), "color": Color(0.9, 0.5, 0.18)},
+		{"s": "box", "size": Vector3(0.3, 0.06, 0.3), "pos": Vector3(0, 0.73, -0.16), "color": Color(0.25, 0.3, 0.4)},
+		{"s": "cyl", "size": Vector3(0.04, 0.5, 0.04), "pos": Vector3(0, 0.84, 0.1), "rot": Vector3(0, 0, 90), "color": METAL},
+		{"s": "box", "size": Vector3(0.12, 0.1, 0.06), "pos": Vector3(0, 0.88, 0.4), "color": DARK},
+		{"s": "box", "size": Vector3(0.12, 0.1, 0.06), "pos": Vector3(0, 0.88, 0.2), "color": DARK},
+	]},
+	{"name": "Sand Pail", "shape": "cyl", "size": Vector3(0.4, 0.45, 0.4), "color": Color(0.85, 0.25, 0.25), "parts": [
+		{"s": "frustum", "size": Vector3(0.26, 0.32, 0.38), "pos": Vector3(0, 0.16, 0), "color": Color(0.85, 0.25, 0.25)},
+		{"s": "cyl", "size": Vector3(0.4, 0.04, 0.4), "pos": Vector3(0, 0.34, 0), "color": Color(0.92, 0.35, 0.32)},
+		{"s": "cyl", "size": Vector3(0.3, 0.02, 0.3), "pos": Vector3(0, 0.35, 0), "color": Color(0.8, 0.7, 0.45)},
+		{"s": "box", "size": Vector3(0.03, 0.06, 0.03), "pos": Vector3(-0.17, 0.38, 0), "color": METAL},
+		{"s": "box", "size": Vector3(0.03, 0.06, 0.03), "pos": Vector3(0.17, 0.38, 0), "color": METAL},
+		{"s": "box", "size": Vector3(0.36, 0.03, 0.03), "pos": Vector3(0, 0.415, 0), "color": METAL},
+	]},
+	{"name": "Cooler", "shape": "box", "size": Vector3(0.76, 0.5, 0.52), "color": Color(0.2, 0.38, 0.65), "parts": [
+		{"s": "box", "size": Vector3(0.7, 0.3, 0.46), "pos": Vector3(0, 0.17, 0), "color": Color(0.2, 0.38, 0.65)},
+		{"s": "box", "size": Vector3(0.74, 0.1, 0.5), "pos": Vector3(0, 0.37, 0), "color": Color(0.9, 0.9, 0.88)},
+		{"s": "box", "size": Vector3(0.3, 0.04, 0.05), "pos": Vector3(0, 0.45, 0), "color": Color(0.25, 0.27, 0.3)},
+		{"s": "box", "size": Vector3(0.08, 0.05, 0.02), "pos": Vector3(0, 0.3, 0.24), "color": Color(0.85, 0.85, 0.82)},
+		{"s": "box", "size": Vector3(0.52, 0.02, 0.26), "pos": Vector3(0, 0.32, -0.06), "color": Color(0.16, 0.3, 0.52)},
+	]},
+	{"name": "Park Lamp", "shape": "cyl", "size": Vector3(0.54, 2.9, 0.54), "color": Color(0.22, 0.3, 0.25), "parts": [
+		{"s": "cyl", "size": Vector3(0.42, 0.12, 0.42), "pos": Vector3(0, 0.06, 0), "color": Color(0.15, 0.17, 0.16)},
+		{"s": "cyl", "size": Vector3(0.09, 2.4, 0.09), "pos": Vector3(0, 1.32, 0), "color": Color(0.22, 0.3, 0.25)},
+		{"s": "frustum", "size": Vector3(0.28, 0.18, 0.5), "pos": Vector3(0, 2.54, 0), "color": Color(0.16, 0.22, 0.18)},
+		{"s": "sphere", "size": Vector3(0.3, 0.36, 0.3), "pos": Vector3(0, 2.65, 0), "color": Color(1.0, 0.9, 0.6), "emit": true},
+		{"s": "frustum", "size": Vector3(0.52, 0.08, 0.2), "pos": Vector3(0, 2.83, 0), "color": Color(0.16, 0.22, 0.18)},
+	]},
+	{"name": "Wheelbarrow", "shape": "box", "size": Vector3(1.3, 0.8, 0.65), "color": Color(0.25, 0.45, 0.28), "parts": [
+		{"s": "frustum", "size": Vector3(0.55, 0.28, 0.82), "pos": Vector3(0, 0.55, 0), "color": Color(0.25, 0.45, 0.28)},
+		{"s": "box", "size": Vector3(0.82, 0.04, 0.57), "pos": Vector3(0, 0.7, 0), "color": Color(0.3, 0.52, 0.32)},
+		{"s": "cyl", "size": Vector3(0.38, 0.1, 0.38), "pos": Vector3(-0.55, 0.19, 0), "rot": Vector3(0, 0, 90), "color": DARK},
+		{"s": "box", "size": Vector3(0.62, 0.04, 0.04), "pos": Vector3(-0.2, 0.3, 0.18), "color": METAL},
+		{"s": "box", "size": Vector3(0.62, 0.04, 0.04), "pos": Vector3(-0.2, 0.3, -0.18), "color": METAL},
+		{"s": "box", "size": Vector3(0.6, 0.04, 0.04), "pos": Vector3(0.35, 0.72, 0.18), "color": Color(0.55, 0.4, 0.24)},
+		{"s": "box", "size": Vector3(0.6, 0.04, 0.04), "pos": Vector3(0.35, 0.72, -0.18), "color": Color(0.55, 0.4, 0.24)},
+		{"s": "box", "size": Vector3(0.05, 0.4, 0.05), "pos": Vector3(0.5, 0.2, 0.18), "color": METAL},
+		{"s": "box", "size": Vector3(0.05, 0.4, 0.05), "pos": Vector3(0.5, 0.2, -0.18), "color": METAL},
+	]},
+	{"name": "Rubber Duck", "shape": "box", "size": Vector3(0.45, 0.45, 0.7), "color": Color(0.95, 0.8, 0.2), "parts": [
+		{"s": "sphere", "size": Vector3(0.4, 0.3, 0.42), "pos": Vector3(0, 0.15, 0), "color": Color(0.95, 0.8, 0.2)},
+		{"s": "sphere", "size": Vector3(0.24, 0.24, 0.24), "pos": Vector3(0, 0.3, 0.12), "color": Color(0.95, 0.8, 0.2)},
+		{"s": "box", "size": Vector3(0.1, 0.05, 0.12), "pos": Vector3(0, 0.29, 0.27), "color": Color(0.95, 0.45, 0.1)},
+		{"s": "frustum", "size": Vector3(0.12, 0.12, 0.03), "pos": Vector3(0, 0.2, -0.2), "rot": Vector3(40, 0, 0), "color": Color(0.9, 0.75, 0.18)},
+		{"s": "sphere", "size": Vector3(0.03, 0.03, 0.03), "pos": Vector3(-0.07, 0.33, 0.22), "color": DARK},
+		{"s": "sphere", "size": Vector3(0.03, 0.03, 0.03), "pos": Vector3(0.07, 0.33, 0.22), "color": DARK},
+	]},
 ]
 
 static var _meshes := {}
@@ -505,6 +637,16 @@ static func count() -> int:
 
 static func prop_name(id: int) -> String:
 	return str(PROPS[id]["name"])
+
+
+## Prop id looked up by name. Maps use this for props they add so parallel edits that
+## append other props can never shift the wrong id into a map.
+static func id_of(prop_name_wanted: String) -> int:
+	for i in PROPS.size():
+		if str(PROPS[i]["name"]) == prop_name_wanted:
+			return i
+	push_error("PropLibrary.id_of: unknown prop '%s'" % prop_name_wanted)
+	return 0
 
 
 static func size(id: int) -> Vector3:
