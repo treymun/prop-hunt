@@ -22,6 +22,10 @@ var _menu_world: Node3D # slowly orbiting map behind the main menu
 var _menu_cam: Camera3D
 var _menu_orbit := 0.4
 var _menu_help: PanelContainer
+var _controls_panel: PanelContainer
+var _rebind_buttons := {} # action -> Button in the controls panel
+var _rebind_action := "" # action waiting for the next key press
+var _rebind_button: Button
 const MENU_ORBIT_SPEED := 0.07 # radians per second
 const MENU_ORBIT_RADIUS := 27.0
 const MENU_ORBIT_HEIGHT := 22.0
@@ -81,9 +85,32 @@ func _ready() -> void:
 		var a = Net.args["join"]
 		_addr_edit.text = "127.0.0.1" if a is bool else str(a)
 		_join()
+	if Net.args.has("open-controls"): # debug: screenshot the key rebinding panel
+		_set_pause.call_deferred(true)
+		_show_controls.call_deferred(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _rebind_action != "": # waiting for a new key in the controls panel
+		if event is InputEventKey and event.pressed and not event.echo:
+			var key: int = (event as InputEventKey).physical_keycode
+			if key == 0:
+				key = (event as InputEventKey).keycode
+			if key != KEY_ESCAPE and key != 0:
+				Net.set_binding(_rebind_action, key)
+				if not Net.args.has("name"):
+					Settings.save()
+				print("[PH] rebind: %s -> %s" % [_rebind_action, OS.get_keycode_string(key)])
+			if _rebind_button:
+				_rebind_button.text = Net.key_text(_rebind_action)
+			_rebind_action = ""
+			_rebind_button = null
+			get_viewport().set_input_as_handled()
+		return
+	if _controls_panel != null and _controls_panel.visible and event.is_action_pressed("ui_cancel"):
+		_show_controls(false)
+		get_viewport().set_input_as_handled()
+		return
 	if game == null:
 		if _menu_help.visible and event.is_action_pressed("ui_cancel"):
 			_menu_help.visible = false
@@ -244,6 +271,17 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.volume = v)
 	_slider(body, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
 		func(v: float) -> void: Settings.music_volume = v)
+	_check(body, "Invert mouse Y", Settings.invert_y,
+		func(on: bool) -> void: Settings.invert_y = on)
+	_check(body, "Fullscreen", Settings.fullscreen, func(on: bool) -> void:
+		Settings.fullscreen = on
+		Settings.apply_display())
+	_check(body, "V-Sync", Settings.vsync, func(on: bool) -> void:
+		Settings.vsync = on
+		Settings.apply_display())
+	_slider(body, "Render scale", 0.5, 1.25, 0.05, Settings.render_scale, func(v: float) -> void:
+		Settings.render_scale = v
+		Settings.apply_display())
 
 	# Host-only match settings.
 	_host_box = VBoxContainer.new()
@@ -308,12 +346,130 @@ func _build_pause_menu() -> void:
 	resume.pressed.connect(_set_pause.bind(false))
 	box.add_child(resume)
 	_click(resume)
+	var keys_btn := Button.new()
+	keys_btn.text = "Change keys"
+	keys_btn.custom_minimum_size.y = 38
+	keys_btn.pressed.connect(_show_controls.bind(true))
+	box.add_child(keys_btn)
+	_click(keys_btn)
 	var leave := Button.new()
 	leave.text = "Leave game"
 	leave.custom_minimum_size.y = 44
 	leave.pressed.connect(func() -> void: _back_to_menu("You left the game."))
 	box.add_child(leave)
 	_click(leave)
+	_build_controls_panel()
+
+
+## A labelled on/off setting; saved outside --name test runs.
+func _check(parent: Control, text: String, value: bool, apply: Callable) -> CheckButton:
+	var c := CheckButton.new()
+	c.text = text
+	c.button_pressed = value
+	c.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
+		apply.call(on)
+		if not Net.args.has("name"):
+			Settings.save())
+	parent.add_child(c)
+	return c
+
+
+## Full-screen key rebinding panel, opened from the Esc menu.
+func _build_controls_panel() -> void:
+	_controls_panel = PanelContainer.new()
+	_controls_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_controls_panel.visible = false
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.04, 0.06, 1.0)
+	st.set_content_margin_all(44)
+	_controls_panel.add_theme_stylebox_override("panel", st)
+	_pause.add_child(_controls_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	_controls_panel.add_child(col)
+
+	var title := Label.new()
+	title.text = "CONTROLS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	col.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "Click a key, then press the new key. Esc cancels."
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.modulate = Color(1, 1, 1, 0.65)
+	col.add_child(hint)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	for action in Net.REBIND_ACTIONS:
+		var l := Label.new()
+		l.text = Net.action_label(action)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(l)
+		var b := Button.new()
+		b.text = Net.key_text(action)
+		b.custom_minimum_size = Vector2(230, 34)
+		b.pressed.connect(_start_rebind.bind(action, b))
+		grid.add_child(b)
+		_rebind_buttons[action] = b
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var reset := Button.new()
+	reset.text = "Reset keys"
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset.custom_minimum_size.y = 40
+	reset.pressed.connect(_reset_bindings)
+	row.add_child(reset)
+	_click(reset)
+	var back := Button.new()
+	back.text = "Back"
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.custom_minimum_size.y = 40
+	back.pressed.connect(_show_controls.bind(false))
+	row.add_child(back)
+	_click(back)
+
+
+func _show_controls(on: bool) -> void:
+	if not on and _rebind_action != "":
+		if _rebind_button:
+			_rebind_button.text = Net.key_text(_rebind_action)
+		_rebind_action = ""
+		_rebind_button = null
+	_controls_panel.visible = on
+	if on:
+		for action in _rebind_buttons:
+			_rebind_buttons[action].text = Net.key_text(action)
+
+
+func _start_rebind(action: String, button: Button) -> void:
+	_rebind_action = action
+	_rebind_button = button
+	button.text = "Press a key... (Esc)"
+	button.release_focus()
+
+
+func _reset_bindings() -> void:
+	Net.reset_bindings()
+	if not Net.args.has("name"):
+		Settings.save()
+	for action in _rebind_buttons:
+		_rebind_buttons[action].text = Net.key_text(action)
+	print("[PH] key bindings reset to defaults")
 
 
 ## Quiet UI click on a menu button.

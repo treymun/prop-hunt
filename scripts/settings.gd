@@ -9,6 +9,11 @@ var mouse_sensitivity := 1.0 # multiplier on the base sensitivity
 var fov := 80.0
 var volume := 0.8 # 0..1 master volume
 var music_volume := 0.5 # 0..1 phase music, separate from the master volume
+var invert_y := false
+var fullscreen := false
+var vsync := true
+var render_scale := 1.0 # 3D render scale (0.5 .. 1.5)
+var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
 var last_port := PH.DEFAULT_PORT
@@ -29,6 +34,11 @@ func _ready() -> void:
 		fov = float(cfg.get_value("video", "fov", fov))
 		volume = float(cfg.get_value("audio", "volume", volume))
 		music_volume = float(cfg.get_value("audio", "music_volume", music_volume))
+		invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
+		bindings = cfg.get_value("controls", "bindings", bindings)
+		fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
+		vsync = bool(cfg.get_value("video", "vsync", vsync))
+		render_scale = float(cfg.get_value("video", "render_scale", render_scale))
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
@@ -45,7 +55,12 @@ func _ready() -> void:
 func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	cfg.set_value("controls", "invert_y", invert_y)
+	cfg.set_value("controls", "bindings", bindings)
 	cfg.set_value("video", "fov", fov)
+	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("video", "vsync", vsync)
+	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("player", "name", player_name)
@@ -62,6 +77,20 @@ func save() -> void:
 	_apply()
 
 
+## Apply display/render settings immediately (also used by the Esc menu before a save).
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
+	var vp := get_viewport()
+	if vp:
+		vp.scaling_3d_scale = clampf(render_scale, 0.5, 1.5)
+
+
 func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	apply_display()
 	changed.emit()

@@ -352,7 +352,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if zoomed: # slower aim through the scope, scaled with the zoom
 			sens *= camera.fov / Settings.fov
 		head.rotation.y -= event.relative.x * sens
-		head.rotation.x = clampf(head.rotation.x - event.relative.y * sens, -1.45, 1.45)
+		var dy: float = event.relative.y * sens
+		if Settings.invert_y:
+			dy = -dy
+		head.rotation.x = clampf(head.rotation.x - dy, -1.45, 1.45)
 	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _kill_cam_left <= 0.0 and (
 			event.is_action_pressed("shoot") or event.is_action_pressed("spectate_prev")):
 		_cycle_spectate(-1 if event.is_action_pressed("spectate_prev") else 1)

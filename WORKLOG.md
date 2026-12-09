@@ -244,3 +244,11 @@ skipped for bots) on top of the existing view-model recoil. Getting hurt shakes 
 (`PH.HIT_SHAKE_DEG` via the hurt notification). A hit prop gets a short push away from the shot: the
 server sends `_hit_knockback` with the shot direction to the victim only, and the owner adds a decaying
 3.2 m/s velocity (`PH.HIT_KNOCKBACK`) to its movement. Smoke C checks the victim's "hit knockback" log.
+
+## 2026-12-09 - Settings and key rebinding (DeepSeek)
+The Esc menu gained invert-Y, fullscreen, V-Sync and a 0.5-1.25 3D render-scale slider, applied live by
+`Settings.apply_display` (fullscreen/vsync via DisplayServer, render scale on the root viewport) and saved
+under controls/video. "Change keys" opens a full-screen panel listing 16 actions; click a key and press a
+new one (Esc cancels), or reset to defaults. `Net` snapshots the defaults, applies `Settings.bindings`
+at startup and on rebind, and stores physical keycodes. Screenshots checked the controls panel and the
+taller scrollable Esc menu.

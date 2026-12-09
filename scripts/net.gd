@@ -14,6 +14,19 @@ var local_name := "Player"
 var dedicated := false # hosting without a local player (--dedicated)
 ## Parsed user args, e.g. `godot -- --host --name=Bob` -> {"host": true, "name": "Bob"}
 var args: Dictionary = {}
+var _default_events := {} # action -> default InputEvents, for resetting the key bindings
+
+# Actions the player can rebind in the Esc controls panel, with menu labels.
+const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
+	"use", "lock_rotation", "scanner", "grenade", "clone", "taunt", "unstuck", "chat", "scoreboard",
+	"leave"]
+const ACTION_LABELS := {
+	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
+	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint", "use": "Disguise / use",
+	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade",
+	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "chat": "Chat",
+	"scoreboard": "Scoreboard", "leave": "Leave game",
+}
 
 
 func _ready() -> void:
@@ -184,6 +197,46 @@ func _register_inputs() -> void:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("shoot", mb)
+	# Snapshot the defaults, then apply any key bindings saved in the settings.
+	for action in REBIND_ACTIONS:
+		_default_events[action] = InputMap.action_get_events(action).duplicate()
+	if Settings.bindings is Dictionary:
+		for action in Settings.bindings:
+			if REBIND_ACTIONS.has(action) and int(Settings.bindings[action]) > 0:
+				_bind_key(str(action), int(Settings.bindings[action]))
+
+
+func set_binding(action: String, key: int) -> void:
+	if not REBIND_ACTIONS.has(action) or key <= 0:
+		return
+	Settings.bindings[action] = key
+	_bind_key(action, key)
+
+
+func reset_bindings() -> void:
+	Settings.bindings.clear()
+	for action in _default_events:
+		InputMap.action_erase_events(action)
+		for ev in _default_events[action]:
+			InputMap.action_add_event(action, ev)
+
+
+func key_text(action: String) -> String:
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			return OS.get_keycode_string((ev as InputEventKey).physical_keycode)
+	return "-"
+
+
+func action_label(action: String) -> String:
+	return str(ACTION_LABELS.get(action, action.capitalize()))
+
+
+func _bind_key(action: String, key: int) -> void:
+	InputMap.action_erase_events(action)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	InputMap.action_add_event(action, ev)
 
 
 func _key(action: String, keys: Array) -> void:

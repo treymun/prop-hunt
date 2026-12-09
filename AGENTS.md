@@ -30,7 +30,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
-    `--open-help` (opens the main menu's How to play panel).
+    `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -63,9 +63,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
-| `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions, CLI args (`Net.args`) |
-| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player settings + host match settings, scrollable), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, key bindings, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
+| `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
+| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`) |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
@@ -293,7 +293,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Hit feedback: the shooter's camera gets a short kick (AK 0.25°, shotgun 0.9°, sniper 1.2°) and the
   victim gets a shake plus the existing red flash; a hit prop is pushed 3.2 m/s away from the shot with a
   decaying velocity (`_hit_knockback` RPC, `PH.HIT_*`). Smoke C checks the victim log.
-- [ ] Settings: key rebinding screen (saved), invert-Y, fullscreen toggle, vsync, render scale.
+- [x] Settings: key rebinding screen (Esc "Change keys": 16 actions, click + press a key, reset button,
+  saved in `Settings.bindings` and applied by `Net` at startup), invert-Y, fullscreen toggle, V-Sync and
+  a 0.5-1.25 3D render-scale slider (`Settings.apply_display`). Screenshots checked the controls panel and
+  the taller scrollable Esc menu.
 - [ ] Scoreboard: columns (score, finds, survived, taunts, ping), highlight yourself.
 - [ ] Death screen: "Found by X with Y" for 2 s before spectating.
 - [ ] Hunters' blindfold screen during hiding: countdown big in the middle + tip of the round.
