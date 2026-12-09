@@ -19,6 +19,7 @@ var _last_stand_check: CheckButton
 var _night_check: CheckButton
 var _low_gravity_check: CheckButton
 var _weather_pick: OptionButton
+var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
 var _menu_world: Node3D # slowly orbiting map behind the main menu
 var _menu_cam: Camera3D
@@ -227,6 +228,9 @@ func _screenshot(path: String) -> void:
 
 
 func _set_pause(on: bool) -> void:
+	if not on and game and multiplayer.is_server() and _motd_edit != null \
+			and _motd_edit.text != str(game.motd):
+		game.set_match_setting("motd", _motd_edit.text) # apply what was typed but not submitted
 	_pause.visible = on
 	if on:
 		_refresh_host_box()
@@ -390,6 +394,20 @@ func _build_pause_menu() -> void:
 		if game:
 			game.set_match_setting("weather", i))
 	_host_box.add_child(_weather_pick)
+	var motd_label := Label.new()
+	motd_label.text = "Message of the day (shown in the lobby, sent in chat on join)"
+	_host_box.add_child(motd_label)
+	_motd_edit = LineEdit.new()
+	_motd_edit.placeholder_text = "Welcome! Press Esc > How to play for the rules"
+	_motd_edit.max_length = PH.MOTD_MAX_LENGTH
+	_motd_edit.custom_minimum_size.y = 36
+	_motd_edit.text_submitted.connect(func(text: String) -> void:
+		if game:
+			game.set_match_setting("motd", text))
+	_motd_edit.focus_exited.connect(func() -> void: # apply when the host clicks away to Resume
+		if game and _motd_edit.text != str(game.motd):
+			game.set_match_setting("motd", _motd_edit.text))
+	_host_box.add_child(_motd_edit)
 	var sep2 := HSeparator.new()
 	body.add_child(sep2)
 
@@ -545,6 +563,7 @@ func _refresh_host_box() -> void:
 	_night_check.set_pressed_no_signal(game.night)
 	_low_gravity_check.set_pressed_no_signal(game.low_gravity)
 	_weather_pick.select(game.weather)
+	_motd_edit.text = str(game.motd)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label

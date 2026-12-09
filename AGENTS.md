@@ -19,7 +19,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
     lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
-    `--low-gravity=1` (moon gravity), `--autostart=N` (start rounds once N players are in)
+    `--low-gravity=1` (moon gravity), `--motd=TEXT` (lobby welcome message; `_` = space),
+    `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -46,7 +47,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
-   Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
+   Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command
+   and the lobby MOTD reaching the client. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
@@ -79,12 +81,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, crosshair colour/size, key bindings, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, crosshair colour/size, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
-| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
-| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
+| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings incl. the MOTD text field, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
-| `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
+| `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
@@ -428,7 +430,13 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   that follows the local camera, so no decoys are wiped. Indoor maps show it too (no ceilings). Smoke W checks
   the rain CLI view + sound on a client and the `/weather snow` command switching a client live; screenshots
   checked rain and snow on the Playground.
-- [ ] Lobby welcome/MOTD line (host editable) and a "How to play" reminder for new players.
+- [x] Lobby welcome/MOTD line and a "How to play" reminder for new players. The host sets it in the Esc
+  host settings (text field), with `/motd <text>` or `--motd=TEXT` (`_` = spaces); saved as
+  `Settings.host_motd`. Synced as Game `motd` in PhaseSync and shown in gold under the lobby title; every
+  joining player gets one "Welcome! <motd>" chat line from the server. The lobby also shows
+  "New here? Press Esc > How to play" for the first 2 rounds the local player is in (HUD counts HIDING
+  phases). Smoke A checks the `--motd` flag, the client's sync, the welcome chat and the hint log;
+  screenshots checked the host and client lobbies (MOTD + chat + hint).
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and
   shown as the first line of the bottom status ("Room: Kitchen"). Smoke A checks the room log; screenshot

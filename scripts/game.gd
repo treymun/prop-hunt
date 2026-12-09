@@ -61,6 +61,13 @@ var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
+var motd := "": # host setting: message of the day, synced and shown in the lobby
+	set(v):
+		var t := str(v)
+		var changed := t != motd
+		motd = t
+		if changed:
+			print("[PH] %s: MOTD: %s" % [Net.local_name, motd if not motd.is_empty() else "(none)"])
 
 var players_root: Node3D
 var spawner: MultiplayerSpawner
@@ -147,6 +154,10 @@ func _ready() -> void:
 			low_gravity = vg is bool or str(vg).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			low_gravity = Settings.host_low_gravity
+		if Net.args.has("motd"): # `_` stands in for spaces on the command line
+			motd = str(Net.args["motd"]).replace("_", " ").strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
+		else:
+			motd = str(Settings.host_motd).strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -238,7 +249,8 @@ func _build_map() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night", "low_gravity", "weather"]:
+			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night", "low_gravity", "weather",
+			"motd"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -431,6 +443,9 @@ func _sync_players() -> void:
 			if not p.alive:
 				print("[PH] late join: %s spectates until the next round" % pname)
 			p.score = int(_saved_scores.get(pname, 0))
+			if id != 1 and not motd.is_empty(): # a joining player hears the MOTD once (the host set it)
+				_chat.rpc_id(id, "server", "Welcome! %s" % motd)
+				print("[PH] welcome chat sent to %s" % pname)
 		i += 1
 	for p in players_root.get_children():
 		if not Net.players.has(p.peer_id) and not p.is_queued_for_deletion():
@@ -546,6 +561,13 @@ func set_match_setting(key: String, value: Variant) -> void:
 			low_gravity = bool(value)
 			Settings.host_low_gravity = low_gravity
 			_feed.rpc("Low gravity: %s" % ("on" if low_gravity else "off"))
+		"motd":
+			motd = str(value).strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
+			Settings.host_motd = motd
+			var line := "MOTD: %s" % motd
+			if motd.is_empty():
+				line = "MOTD cleared"
+			_feed.rpc(line)
 	if not Net.args.has("name"): # test runs don't touch the player's saved settings
 		Settings.save()
 
@@ -1412,7 +1434,7 @@ func _chat_request(text: String) -> void:
 
 
 ## Server: chat commands. The host (or anyone, on a dedicated server) can run them.
-##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /help
+##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /motd <text>   /help
 func _chat_command(sender: int, text: String) -> void:
 	var words := text.substr(1).split(" ", false)
 	var cmd := words[0].to_lower() if words.size() > 0 else ""
@@ -1481,8 +1503,10 @@ func _chat_command(sender: int, text: String) -> void:
 				_chat_reply(sender, "Use /weather off, /weather rain or /weather snow.")
 			else:
 				set_match_setting("weather", id)
+		"motd":
+			set_match_setting("motd", arg)
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /motd <text>")
 
 
 func _chat_reply(to: int, text: String) -> void:

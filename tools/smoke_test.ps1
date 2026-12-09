@@ -1,5 +1,5 @@
 # Network smoke test. Runs headless games with bots and checks the logs.
-#   Scenario A: a listen-server host + 1 client, two short rounds (Warehouse map).
+#   Scenario A: a listen-server host + 1 client, two short rounds (Warehouse map), MOTD + welcome chat.
 #   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
@@ -73,7 +73,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     $port = 24600 + (Get-Random -Maximum 200)
     $opts = @("--port=$port", "--bot", "--map=0", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
     $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off",
-        "--bot-vote=2", "--low-gravity=1") + $opts)
+        "--bot-vote=2", "--low-gravity=1", "--motd=Welcome_to_Prop_Hunt") + $opts)
     Start-Sleep -Seconds 2
     $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2", "--crosshair=red,1.5") + $opts)
     Wait-All @($h, $c) 60
@@ -94,6 +94,10 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $c) -match "crosshair preset: red 1.50x") "A: the --crosshair test arg was not applied"
     Check ((Read-Log $c) -match "crosshair: red 1.50x") "A: the HUD never applied the crosshair preset"
     Check (((Read-Log $h) + (Read-Log $c)) -match "intro \(prop\)") "A: no prop round-intro card"
+    Check ((Read-Log $h) -match "MOTD: Welcome to Prop Hunt") "A: the --motd flag was not applied"
+    Check ((Read-Log $c) -match "MOTD: Welcome to Prop Hunt") "A: the client never received the MOTD"
+    Check ((Read-Log $c) -match "Welcome! Welcome to Prop Hunt") "A: the client never got the MOTD welcome chat"
+    Check ((Read-Log $c) -match "new-player hint shown") "A: the lobby new-player hint never showed"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead

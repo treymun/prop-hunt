@@ -465,3 +465,14 @@ the shotgun in the default AK/sniper side-by-side view (camera pulled back a lit
 changes. Checked with `--view=shotgun`, the side-by-side from both sides, 3/4 and rear angles, and an
 in-game Hunter bot screenshot (shotgun equipped, shells and rib visible). `--import` clean and smoke
 scenario A passed; the full test was left to the parallel worker.
+
+## 2026-12-09 - Lobby MOTD and new-player hint (DeepSeek)
+The host can set a message of the day from the Esc host settings (text field), with `/motd <text>` in
+chat, or `--motd=TEXT` on the command line (`_` becomes a space). It is saved as `Settings.host_motd`,
+synced as Game `motd` in PhaseSync, and shown in gold under the lobby title. Every player who joins gets
+one `Welcome! <motd>` chat line from the server (`_chat.rpc_id` in `_sync_players`), and the lobby shows
+`New here? Press Esc > How to play` for the first two rounds the local player is in (the HUD counts HIDING
+phases). `PH.MOTD_MAX_LENGTH` caps it at 120 chars. Scenario A now hosts with
+`--motd=Welcome_to_Prop_Hunt` and checks the host flag, the client's synced MOTD, the welcome chat and the
+hint log. Full smoke test passed. Screenshots checked the host lobby (MOTD + hint) and a joining client's
+lobby (MOTD + welcome chat + hint).

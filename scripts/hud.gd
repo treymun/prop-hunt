@@ -5,7 +5,12 @@ var game: Node
 
 var _top: Label
 var _sub: Label
+var _motd: Label # host's message of the day in the lobby
+var _rounds_seen := 0 # rounds this peer has been in, for the new-player hint (first 2)
+var _last_seen_round := -1
+var _hint_logged := false
 var _center: Label
+var _new_hint: Label # "New here?" lobby hint for a player's first two rounds
 var _info: Label
 var _roster: Label
 var _scoreboard_label: Label
@@ -151,6 +156,16 @@ func _ready() -> void:
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_center.offset_top = -200 # sit above the crosshair
 
+	# Small hint under the lobby's start prompt, for a player's first two rounds.
+	_new_hint = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	_new_hint.text = "New here?  Press Esc > How to play"
+	_new_hint.modulate = Color(0.72, 0.9, 1.0, 0.92)
+	_new_hint.visible = false
+	add_child(_new_hint)
+	_new_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_new_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_new_hint.offset_top = -80
+
 	_mono_font = SystemFont.new()
 	_mono_font.font_names = PackedStringArray(["Consolas", "Courier New", "DejaVu Sans Mono"])
 	_scoreboard_label = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
@@ -226,6 +241,17 @@ func _ready() -> void:
 	add_child(_sub)
 	_sub.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_sub.offset_top = 56
+
+	# Host's message of the day, under the lobby title.
+	_motd = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	_motd.modulate = Color(1.0, 0.87, 0.5)
+	_motd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_motd.visible = false
+	add_child(_motd)
+	_motd.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_motd.offset_top = 84
+	_motd.offset_left = 220
+	_motd.offset_right = -220
 
 	_info = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_info)
@@ -435,6 +461,8 @@ func _process(_delta: float) -> void:
 	if me == null:
 		_top.text = ""
 		_sub.text = ""
+		_motd.visible = false
+		_new_hint.visible = false
 		_info.text = ""
 		_roster.text = ""
 		_cross.visible = false
@@ -450,6 +478,18 @@ func _process(_delta: float) -> void:
 	var phase: int = game.phase
 	var t := ceili(maxf(game.time_left, 0.0))
 	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
+
+	# Count the rounds this peer has played in, for the new-player hint.
+	if phase == PH.Phase.HIDING and game.round_num != _last_seen_round:
+		_last_seen_round = game.round_num
+		_rounds_seen += 1
+		if _rounds_seen == 2:
+			print("[PH] %s: new-player hint over (2 rounds seen)" % Net.local_name)
+
+	var motd := str(game.motd).strip_edges()
+	_motd.visible = phase == PH.Phase.LOBBY and not motd.is_empty()
+	if _motd.visible:
+		_motd.text = "MOTD: %s" % motd
 
 	if phase == PH.Phase.LOBBY:
 		var tags := ""
@@ -494,6 +534,10 @@ func _process(_delta: float) -> void:
 		_center.text = ""
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
+	_new_hint.visible = phase == PH.Phase.LOBBY and _rounds_seen < 2 and not show_board
+	if _new_hint.visible and not _hint_logged:
+		_hint_logged = true # first two rounds: point new players at the rules
+		print("[PH] %s: new-player hint shown" % Net.local_name)
 
 	if phase == PH.Phase.HIDING and me.team == PH.Team.PROP and _intro_phase != phase:
 		_intro_phase = phase

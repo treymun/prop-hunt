@@ -29,6 +29,7 @@ var host_last_stand := true
 var host_night := false
 var host_low_gravity := false
 var host_weather := PH.WEATHER_OFF # 0 off, 1 rain, 2 snow
+var host_motd := "" # message of the day shown in the lobby (host setting)
 
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func _ready() -> void:
 		host_night = bool(cfg.get_value("host", "night", host_night))
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
+		host_motd = str(cfg.get_value("host", "motd", host_motd)).substr(0, PH.MOTD_MAX_LENGTH)
 	_apply()
 
 
@@ -88,6 +90,7 @@ func save() -> void:
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.set_value("host", "weather", host_weather)
+	cfg.set_value("host", "motd", host_motd)
 	cfg.save(PATH)
 	_apply()
 

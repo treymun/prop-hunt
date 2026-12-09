@@ -88,6 +88,7 @@ const HUNTER_STRIDE := 2.0
 const PROP_STRIDE := 1.4
 
 const CHAT_MAX_LENGTH := 120
+const MOTD_MAX_LENGTH := 120 # host's lobby welcome message, also sent once in chat on join
 
 # Crosshair (hunters and the armed Last Stand prop): Esc menu presets, saved in Settings.
 const CROSSHAIR_BASE_SIZE := 30 # font size at 1x
