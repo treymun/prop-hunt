@@ -1,5 +1,7 @@
 # Network smoke test. Runs headless games with bots and checks the logs.
 #   Scenario A: a listen-server host + 1 client, two short rounds (Warehouse map), MOTD + welcome chat.
+#               The client also gets a generated .wav sound override (--sfx-dir) while the other
+#               sounds must still use the synthesized fallback; the sound catalog is checked first.
 #   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
@@ -69,14 +71,51 @@ function Show($runs) {
     }
 }
 
+# Writes a tiny valid 16-bit mono PCM .wav for the --sfx-dir override test (never committed:
+# it lives under tools/smoke_logs, which is gitignored).
+function Write-TestWav([string]$Path, [double]$Freq = 440, [double]$Seconds = 0.25) {
+    $rate = 22050
+    $n = [int]($rate * $Seconds)
+    $bytes = New-Object byte[] (44 + $n * 2)
+    $enc = [System.Text.Encoding]::ASCII
+    [Array]::Copy($enc.GetBytes("RIFF"), 0, $bytes, 0, 4)
+    [BitConverter]::GetBytes([int](36 + $n * 2)).CopyTo($bytes, 4)
+    [Array]::Copy($enc.GetBytes("WAVEfmt "), 0, $bytes, 8, 8)
+    [BitConverter]::GetBytes([int]16).CopyTo($bytes, 16)
+    [BitConverter]::GetBytes([int16]1).CopyTo($bytes, 20)
+    [BitConverter]::GetBytes([int16]1).CopyTo($bytes, 22)
+    [BitConverter]::GetBytes([int]$rate).CopyTo($bytes, 24)
+    [BitConverter]::GetBytes([int]($rate * 2)).CopyTo($bytes, 28)
+    [BitConverter]::GetBytes([int16]2).CopyTo($bytes, 32)
+    [BitConverter]::GetBytes([int16]16).CopyTo($bytes, 34)
+    [Array]::Copy($enc.GetBytes("data"), 0, $bytes, 36, 4)
+    [BitConverter]::GetBytes([int]($n * 2)).CopyTo($bytes, 40)
+    for ($i = 0; $i -lt $n; $i++) {
+        $v = [int16]([math]::Sin(2 * [math]::PI * $Freq * $i / $rate) * 8000)
+        [BitConverter]::GetBytes($v).CopyTo($bytes, 44 + $i * 2)
+    }
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+# ---------------- Sound slots: every played name must be in Sfx.CATALOG (tools/sfx_list.gd)
+$sfxText = (& $Godot --headless --path $root -s res://tools/sfx_list.gd -- --check 2>&1) -join "`n"
+Check ($sfxText -match "sfx check: OK \(\d+ sounds") "sfx: tools/sfx_list.gd --check failed`n$sfxText"
+
 # ---------------- Scenario A: listen server
 if ($Only -eq "" -or $Only -eq "A") {
     $port = 24600 + (Get-Random -Maximum 200)
+    # A generated test override proves file slots load; no placeholder audio is committed.
+    $sfxDir = Join-Path $logs "sfx_override"
+    if (Test-Path $sfxDir) { Remove-Item -Recurse -Force $sfxDir }
+    New-Item -ItemType Directory -Force $sfxDir | Out-Null
+    Write-TestWav (Join-Path $sfxDir "hunt_loop_1.wav") 440
+    Write-TestWav (Join-Path $sfxDir "hunt_loop_2.wav") 660
     $opts = @("--port=$port", "--bot", "--map=0", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
     $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off",
         "--bot-vote=2", "--low-gravity=1", "--motd=Welcome_to_Prop_Hunt") + $opts)
     Start-Sleep -Seconds 2
-    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2", "--crosshair=red,1.5") + $opts)
+    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2", "--crosshair=red,1.5",
+        "--sfx-dir=$sfxDir") + $opts)
     Wait-All @($h, $c) 60
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
@@ -101,6 +140,8 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $c) -match "MOTD: Welcome to Prop Hunt") "A: the client never received the MOTD"
     Check ((Read-Log $c) -match "Welcome! Welcome to Prop Hunt") "A: the client never got the MOTD welcome chat"
     Check ((Read-Log $c) -match "new-player hint shown") "A: the lobby new-player hint never showed"
+    Check ((Read-Log $c) -match "sfx file: hunt_loop <- .*hunt_loop_\d\.wav") "A: the --sfx-dir test override was never loaded"
+    Check ((Read-Log $c) -match "sfx synth: lobby_loop") "A: the synthesized sound fallback stopped working"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead

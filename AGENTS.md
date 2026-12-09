@@ -35,7 +35,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-freeze-toggle` (prop bot toggles freeze in the hunt and logs how far it moved; smoke T), `--bot-sprint` (bot holds sprint),
     `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H),
-    `--bot-freecam` (a dead bot flies the spectator free camera; smoke E)
+    `--bot-freecam` (a dead bot flies the spectator free camera; smoke E),
+    `--sfx-dir=DIR` (read sound-file overrides from DIR instead of `res://assets/sfx`; smoke A points
+    this at a generated `.wav` so no placeholder audio is committed)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
@@ -48,7 +50,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command,
-   the lobby MOTD reaching the client and the Warehouse and Office decoy-density guards (150-220 each). Scenario B: dedicated server
+   the lobby MOTD reaching the client, the client's generated `--sfx-dir` sound-file override (other
+   sounds must still synthesize) and the Warehouse and Office decoy-density guards (150-220 each). Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
@@ -69,6 +72,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
    `-Only W` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
+   Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
+   sound played in `scripts/` is missing from `Sfx.CATALOG` (the ElevenLabs slot list).
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -90,7 +95,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
-| `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
+| `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Networking rules (breaking these causes desyncs - be careful)
@@ -165,6 +170,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
   Front = Blender +Y (= Godot -Z). Register a new one by **appending** to `PropLibrary.HUNTER_MODELS`
   (the index is synced as player `look`; the server picks looks per round in `start_round` so two hunters
   differ). Check with `godot --path . -s tools/gun_preview.gd -- --out=X.png --view=hunters`.
+- **Sound (ElevenLabs) slots:** every sound name lives in `Sfx.CATALOG` (`scripts/sfx.gd`) with its
+  purpose, rough length and whether it loops. A file `assets/sfx/<name>.ogg` (lookup order ogg, wav,
+  mp3) or variations `<name>_1.ogg` ... `_8` (one picked at random) replaces the synthesized sound with
+  no code change; `*_loop` files are looped. `Sfx.stream` caches the loaded stream, and the log says
+  `[PH] sfx file: <name> <- <path>` or `[PH] sfx synth: <name>` (fallback), so an owner/test can see
+  which one was used. `assets/sfx/README.md` is the owner's checklist; `godot --headless --path . -s
+  tools/sfx_list.gd` prints every slot and override, `-- --check` fails when a sound played in
+  `scripts/` is missing from the catalog (smoke runs it), and `-- --write-readme` regenerates the
+  README. `--sfx-dir=DIR` points the lookup at another folder (smoke A's generated `.wav`, never
+  committed). A new sound needs an entry in `CATALOG`, a `match` case in `stream()` (unless it is
+  file-only) and a play call through `Sfx.play_at` / `play_ui` / `stream`.
 - New synced property? Add it to the right SceneReplicationConfig and give it a setter that
   updates visuals, like `team`/`prop_id` do.
 
@@ -575,6 +591,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Taunt master (most player taunts this round) and Decoy magnet (most fake props shot this round). Round
   stats are server-side (`_round_hits`/`_round_taunts`/`_round_decoys`), printed as `[PH] badge: ...` and
   appended to the round recap. Smoke A checks the Round MVP badge.
+- [x] ElevenLabs sound slots: every sound is a named slot that can be replaced by `assets/sfx/<name>.ogg`
+  (or `.wav`/`.mp3`, or `_1`..`_8` variations picked at random) without code changes; imported music
+  loops. `Sfx.CATALOG` + `tools/sfx_list.gd` (list/check/regenerate) drive `assets/sfx/README.md`, the
+  owner's checklist. Smoke A loads a generated `.wav` through `--sfx-dir` and checks the other sounds
+  still use the synthesized fallback.
 
 ## Known limitations (now)
 - Client-authoritative movement (fine for friends, trivially cheatable).

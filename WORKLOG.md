@@ -627,3 +627,14 @@ Owner asked for freeze to really freeze without holding the key, and a better se
   built from `_tab`/`_header`/`_slider`/`_check`/`_option` helpers. New settings: scoped sensitivity,
   freeze toggle/hold, frame rate limit, anti-aliasing (MSAA), FPS counter, mute in background.
   AGENTS.md has a short "Adding a player setting" recipe. `--open-menu=N` screenshots tab N.
+
+## 2026-12-09 - ElevenLabs sound slots
+Every sound is now a replaceable slot. `Sfx.CATALOG` lists all 34 names (purpose, rough length and
+whether it loops); `Sfx.stream` looks for `assets/sfx/<name>.ogg`, then `.wav`, then `.mp3`, picks a
+random `<name>_1.._8.<ext>` variation when one exists, caches the loaded stream, and loops `*_loop`
+files. Without a file it keeps today's synthesized sound, so nothing changes for players who have no
+audio yet; the log prints `[PH] sfx file: <name> <- <path>` or `[PH] sfx synth: <name>`.
+Added `assets/sfx/README.md` (generated checklist for ElevenLabs), `tools/sfx_list.gd`
+(list / `--check` / `--write-readme` / `--sfx-dir`) and the `--sfx-dir=DIR` test hook. Smoke runs the
+catalog check and scenario A gives the client a generated (uncommitted) `hunt_loop_*.wav` override and
+verifies the file is loaded while other sounds still synthesize. `--import` clean; full smoke passed.
