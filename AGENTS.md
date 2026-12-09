@@ -29,7 +29,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
     Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
-    `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q)
+    `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
+    `--perf-log` (server: log frame/process times every 5 s; optional smoke D)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
@@ -56,6 +57,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
+   Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
+   fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -329,9 +332,12 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Host leaves -> clients go back to the menu with a clear message: `server_disconnected` calls
   `_back_to_menu("Lost connection to the host.")`, which logs the message and shows it on the menu; the host's
   `--quit-after` now closes the peer cleanly first. Smoke U checks the client's menu message.
-- [ ] Performance: dedicated server with 12 bot clients for 2 rounds; record frame time and log it;
-  fix anything over 16 ms. Add as an optional scenario D (`-Only D`, not run by default).
-- [ ] Internet play guide in README: port forwarding steps, firewall prompt, VPN options (Tailscale/ZeroTier).
+- [x] Performance: dedicated server with 12 bot clients for two rounds, `--perf-log` samples every 5 s
+  (frame interval, max, process and physics CPU time). Worst process frame time was 9.2 ms (12 players,
+  Warehouse, hunting), under the 16 ms target, so no fixes were needed. Optional smoke D (`-Only D`),
+  not part of the default run; it fails above 16 ms.
+- [x] Internet play guide in README: port forwarding (UDP, firewall, public IP), virtual LAN options
+  (Tailscale, ZeroTier, Radmin VPN), CGNAT note, dedicated server sharing, and the host-leave message.
 - [ ] Export check: `--export-release "Windows Desktop" builds/PropHunt.exe` works and the exe
   starts a dedicated server (`--headless -- --dedicated --quit-after=3`). Don't commit builds/.
 

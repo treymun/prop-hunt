@@ -16,7 +16,8 @@
 #   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack).
 #   Scenario R: a late joiner spectates during round 1 and plays in round 2.
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|K|Q|R|U]
+#   Scenario D (optional, -Only D): 12-bot dedicated server, two rounds, frame-time samples.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|K|Q|R|U|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -399,6 +400,36 @@ if ($Only -eq "" -or $Only -eq "U") {
     Check ($ct -match "back to menu \(Lost connection to the host\.\)") "U: the client did not return to the menu with a clear message"
     Check ($ct -notmatch "SCRIPT ERROR|Parse Error|ERROR:") "U_client log has errors"
     Check ((Read-Log $h) -match "quitting \(quit-after\)") "U: the host never quit"
+}
+
+# ---------------- Scenario D (optional): dedicated server performance with 12 bots
+if ($Only -eq "D") {
+    $port = 29000 + (Get-Random -Maximum 200)
+    $runs = @()
+    $s = Start-Godot "D_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=12",
+        "--map=0", "--hide-time=5", "--hunt-time=20", "--rounds=2", "--last-stand=0", "--perf-log",
+        "--quit-after=110")
+    $runs += $s
+    Start-Sleep -Seconds 2
+    for ($i = 1; $i -le 12; $i++) {
+        $runs += Start-Godot "D_client$i" @("--join=127.0.0.1", "--name=Bot$i", "--bot",
+            "--quit-on-disconnect", "--quit-after=100", "--port=$port")
+        Start-Sleep -Milliseconds 120
+    }
+    Wait-All $runs 130
+    Show @($s)
+    $st = Read-Log $s
+    Check ($st -match "perf:") "D: the server never logged a perf sample"
+    Check ($st -match "Round 1 on") "D: round 1 never started"
+    Check ($st -match "Round 2 on") "D: round 2 never started"
+    $procs = [regex]::Matches($st, "proc=([\d.]+)ms") | ForEach-Object { [double]$_.Groups[1].Value }
+    if ($procs.Count -gt 0) {
+        $worst = ($procs | Measure-Object -Maximum).Maximum
+        Write-Host "D: worst server process frame time: $worst ms"
+        Check ($worst -le 16.0) "D: process frame time $worst ms is over 16 ms"
+    } else {
+        Check $false "D: no proc= values in the perf log"
+    }
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

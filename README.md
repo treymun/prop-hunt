@@ -8,9 +8,7 @@ real, innocent object hurts the hunter.
 1. One person hosts: open the game, type a name, click **Host game**.
 2. Friends type the host's address and click **Join game** (the menu remembers the last address you used).
    - Same house / LAN: the host's local IP (run `ipconfig`, look for IPv4, e.g. `192.168.1.20`).
-   - Over the internet: either forward **UDP port 24565** on the host's router to the host PC and
-     share the public IP, or (easier) everyone installs a free virtual LAN such as Tailscale,
-     ZeroTier or Radmin VPN and uses the host's VPN IP.
+   - Over the internet: see [Playing over the internet](#playing-over-the-internet) below.
 3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
    main menu lists the rules and every control.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
@@ -20,6 +18,28 @@ real, innocent object hurts the hunter.
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
 Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
 `/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`.
+
+## Playing over the internet
+The host's PC must be reachable by the other players. There are two ways to do it.
+
+**Port forwarding (direct connection)**
+1. Pick the port in the main menu (the default is **24565**) and click **Host game**. The game uses **UDP**,
+   not TCP; forward UDP if the router asks.
+2. On the host's router, forward that UDP port to the host PC's LAN IP (e.g. `192.168.1.20`).
+3. Allow the game through the Windows firewall when the prompt appears, or add an inbound UDP rule.
+4. Find the host's public IP (search "what is my IP") and send it to the friends.
+5. Everyone on the same router uses the LAN IP instead of the public one.
+
+**Virtual LAN (no router changes)**
+Install a free virtual LAN on every PC, join the same network and use the host's VPN address. This also
+works when the ISP uses CGNAT, where port forwarding cannot work.
+- **Tailscale**: sign in on both PCs; the host's `100.x.y.z` address works directly.
+- **ZeroTier**: create a network, join it on both PCs, use the managed address.
+- **Radmin VPN**: create/join a network and use the host's Radmin IP.
+
+A dedicated server works the same way: start it with `--dedicated`, share the address (and `--port=N` if
+you changed it), and players press **Enter** or type `/start` when everyone is in. If the host leaves,
+the clients go back to the main menu with a "Lost connection" message.
 
 ## Controls
 | | |

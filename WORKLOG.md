@@ -293,3 +293,15 @@ errors. New smoke scenario U starts a host + client, quits the host after 8 s, a
 message and clean log. Also made the smoke Q teleport hook time-based (a +30 m offset toggling every 120 ms)
 so the anti-cheat check trips reliably, and made the AK reload timer bind the peer id instead of the player
 node so a player leaving mid-reload no longer errors.
+
+## 2026-12-09 - Performance check (DeepSeek)
+Added the --perf-log server hook: every 5 s it logs the frame interval (average/max), process CPU time,
+physics CPU time, players and phase, with Engine.max_fps pinned to 60 for the test. Optional smoke scenario
+D runs a dedicated server with 12 bot clients for two rounds on the Warehouse map. Result: worst process
+frame time 9.2 ms (12 players, hunting), average 3-9 ms, well under the 16 ms target, so no optimization was
+needed. D is not part of the default smoke run; it fails if the worst process time exceeds 16 ms.
+
+## 2026-12-09 - Internet play guide (DeepSeek)
+README gained a "Playing over the internet" section: UDP port forwarding (default 24565), the Windows
+firewall prompt, finding the public IP, LAN vs public IP, CGNAT, and virtual LAN options (Tailscale,
+ZeroTier, Radmin VPN) with the host's VPN address, plus dedicated-server sharing and the host-leave message.

@@ -90,6 +90,11 @@ var _auto_taunt_timer := 0.0
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
 var _kill_done := false
 var _kill_timer := 0.3 # long enough for clients to see Hunting, short enough to beat the hunter's shots
+var _perf_log := false # --perf-log: sample frame times on the server (optional smoke D)
+var _perf_acc := 0.0
+var _perf_frames := 0
+var _perf_max := 0.0
+var _perf_timer := 0.0
 
 
 func _ready() -> void:
@@ -102,6 +107,9 @@ func _ready() -> void:
 		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
+		_perf_log = Net.args.has("perf-log")
+		if _perf_log:
+			Engine.max_fps = 60 # measure a normal 60 fps server, not an uncapped headless loop
 		if Net.args.has("last-stand"):
 			var v: Variant = Net.args["last-stand"]
 			last_stand_on = v is bool or str(v).to_lower() not in ["0", "false", "off", "no"]
@@ -163,6 +171,25 @@ func _ready() -> void:
 			" (dedicated)" if dedicated else ""])
 
 
+## --perf-log: every 5 s log the server's frame rate and CPU process time (optional smoke D).
+func _perf_tick(delta: float) -> void:
+	_perf_acc += delta
+	_perf_frames += 1
+	_perf_timer += delta
+	_perf_max = maxf(_perf_max, delta)
+	if _perf_timer < 5.0:
+		return
+	var avg := _perf_acc / maxf(float(_perf_frames), 1.0) * 1000.0
+	var proc := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var phys := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	print("[PH] perf: frame=%.1fms max=%.1fms proc=%.2fms phys=%.2fms players=%d phase=%s" % [
+		avg, _perf_max * 1000.0, proc, phys, Net.players.size(), PH.phase_name(phase)])
+	_perf_acc = 0.0
+	_perf_frames = 0
+	_perf_max = 0.0
+	_perf_timer = 0.0
+
+
 func _build_map() -> void:
 	if _map:
 		remove_child(_map)
@@ -195,6 +222,8 @@ func _process(delta: float) -> void:
 		if phase != PH.Phase.LOBBY:
 			time_left = maxf(time_left - delta, 0.0)
 		return
+	if _perf_log:
+		_perf_tick(delta)
 	match phase:
 		PH.Phase.LOBBY:
 			if _autostart > 0 and Net.players.size() >= _autostart:
