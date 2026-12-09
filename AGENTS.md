@@ -354,7 +354,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   InputSync; the HUD shows "Freezing - perfectly still (hold C)". `--bot-freeze` keeps a prop bot frozen for
   screenshots. Screenshot checked the HUD line and still pose.
 - [ ] Hunter stamina for sprinting; big props sprint slower.
-- [ ] Achievements/badges in the recap ("Never moved", "Taunt master", "Couch potato").
+- [x] Achievements/badges in the recap: Round MVP (always), Ghost (a surviving prop never hit this round),
+  Taunt master (most player taunts this round) and Decoy magnet (most fake props shot this round). Round
+  stats are server-side (`_round_hits`/`_round_taunts`/`_round_decoys`), printed as `[PH] badge: ...` and
+  appended to the round recap. Smoke A checks the Round MVP badge.
 - [ ] Custom round modifiers voted in the lobby: low gravity, tiny props only, one-hit hunters.
 
 ## Known limitations (now)

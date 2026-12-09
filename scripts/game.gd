@@ -75,6 +75,9 @@ var _round_had_props := false
 var _times_hunter := {} # player name -> rounds played as hunter (fair rotation; survives rejoining)
 var _saved_scores := {} # player name -> score, kept when someone leaves so a rejoin keeps it
 var _round_finds := {} # peer id -> props found this round
+var _round_hits := {} # peer id -> times a real prop was hit this round
+var _round_taunts := {} # peer id -> player-triggered taunts this round
+var _round_decoys := {} # display name -> fake props shot this round
 var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
@@ -553,6 +556,9 @@ func start_round() -> void:
 	round_num += 1
 	_lobby_timer = 0.0
 	_round_finds.clear()
+	_round_hits.clear()
+	_round_taunts.clear()
+	_round_decoys.clear()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
@@ -632,8 +638,33 @@ func _end_round(winner: int, text: String) -> void:
 	for p in all_players():
 		if leader == null or p.score > leader.score:
 			leader = p
+	var badges := PackedStringArray()
 	if leader:
-		lines.append("Leader: %s with %d points" % [leader.display_name, leader.score])
+		badges.append("Round MVP: %s with %d points" % [leader.display_name, leader.score])
+	for p in all_players(): # a surviving prop that was never hit this round
+		if p.team == PH.Team.PROP and p.alive and int(_round_hits.get(p.peer_id, 0)) == 0:
+			badges.append("Ghost: %s (never hit)" % p.display_name)
+			break
+	var taunt_id := 0
+	var taunt_n := 0
+	for id in _round_taunts:
+		if int(_round_taunts[id]) > taunt_n:
+			taunt_n = int(_round_taunts[id])
+			taunt_id = int(id)
+	var taunter: Node = get_player(taunt_id)
+	if taunt_n > 0 and taunter:
+		badges.append("Taunt master: %s (%d taunt(s))" % [taunter.display_name, taunt_n])
+	var fake_name := ""
+	var fake_n := 0
+	for n in _round_decoys:
+		if int(_round_decoys[n]) > fake_n:
+			fake_n = int(_round_decoys[n])
+			fake_name = str(n)
+	if fake_n > 0:
+		badges.append("Decoy magnet: %s (%d fake(s))" % [fake_name, fake_n])
+	for b in badges:
+		lines.append(b)
+		print("[PH] badge: %s" % b)
 	if round_num >= match_rounds: # final round: show the match summary instead
 		var summary := _match_summary_lines(text)
 		status_text = "\n".join(summary)
@@ -918,6 +949,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
 			_notify.rpc_id(c.peer_id, "hurt")
 			_hit_knockback.rpc_id(c.peer_id, to - origin)
+			_note_hit(c.peer_id)
 			if c.server_damage(PH.HUNTER_DAMAGE):
 				shooter.score += PH.SCORE_FIND
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
@@ -984,6 +1016,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_notify.rpc_id(p.peer_id, "hurt")
 		var hit_pos: Vector3 = puff_at[id]
 		_hit_knockback.rpc_id(p.peer_id, hit_pos - origin)
+		_note_hit(p.peer_id)
 		if p.server_damage(int(prop_damage[id])):
 			shooter.score += PH.SCORE_FIND
 			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
@@ -1051,12 +1084,21 @@ func note_taunt(pname: String) -> void:
 	_match_taunts[pname] = int(_match_taunts.get(pname, 0)) + 1
 
 
+func note_round_taunt(id: int) -> void:
+	_round_taunts[id] = int(_round_taunts.get(id, 0)) + 1
+
+
+func _note_hit(id: int) -> void:
+	_round_hits[id] = int(_round_hits.get(id, 0)) + 1
+
+
 func _note_find(pname: String) -> void:
 	_match_finds[pname] = int(_match_finds.get(pname, 0)) + 1
 
 
 func _note_decoy(pname: String, n := 1) -> void:
 	_match_decoys[pname] = int(_match_decoys.get(pname, 0)) + n
+	_round_decoys[pname] = int(_round_decoys.get(pname, 0)) + n
 
 
 ## Server: a surviving prop gets a short escape burst, at most once per cooldown.
@@ -1148,6 +1190,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		hit_props += 1
 		_notify.rpc_id(p.peer_id, "hurt")
 		_hit_knockback.rpc_id(p.peer_id, p.global_position - g.global_position)
+		_note_hit(p.peer_id)
 		if p.server_damage(dmg):
 			if thrower:
 				thrower.score += PH.SCORE_FIND

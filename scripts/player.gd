@@ -1149,6 +1149,7 @@ func server_taunt(award: bool) -> void:
 		score += PH.SCORE_TAUNT
 		taunts += 1
 		game.note_taunt(display_name)
+		game.note_round_taunt(peer_id)
 	_taunt.rpc(randi() % PH.TAUNT_KINDS, not award)
 
 

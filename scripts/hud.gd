@@ -450,6 +450,8 @@ func _process(_delta: float) -> void:
 		_recap.text = ""
 	elif Net.args.has("hold-death"): # screenshot hook
 		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
+	else:
+		_death_label.text = ""
 	if _blind.visible:
 		_blind_label.text = "HUNTERS - GET READY"
 		_blind_count.text = "%d" % t

@@ -325,3 +325,9 @@ auto-taunt while the owner reports freezing. The flag is synced in the player In
 bottom line shows "Freezing - perfectly still (hold C)", and C is in the rebindable actions list (17 now).
 The --bot-freeze hook holds a prop bot still for screenshots. Also fixed the HUD info box height so four
 status lines fit, and hid the round-over recap/vote under the death screen during the kill cam.
+
+## 2026-12-09 - Recap badges (DeepSeek)
+Round recaps now show fun badges: Round MVP (always, top points), Ghost (a surviving prop that was never
+hit), Taunt master (most player taunts this round) and Decoy magnet (most fake props shot). Round hits,
+taunts and decoys are tracked server-side and reset each round; each badge is printed as "[PH] badge: ..."
+for the smoke test and appended to the recap lines. Smoke A checks the MVP badge.
