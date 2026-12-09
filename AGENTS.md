@@ -305,12 +305,15 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Death screen: a big red "FOUND BY <killer>" / "with the <weapon>" overlay during the 2.5 s kill cam
   (weapon sent with `_kill_cam`: AK-47, shotgun or grenade), then normal spectating. `--hold-death` shows a
   sample for screenshots; smoke C checks the logged killer weapon.
-- [ ] Hunters' blindfold screen during hiding: countdown big in the middle + tip of the round.
+- [x] Hunters' blindfold screen during hiding: a full black screen with "HUNTERS - GET READY", a big
+  countdown number and a rotating tip (7 tips, one every 4 s); the normal HUD timer/help stays on top.
+  Screenshots at 12 s and 8 s left showed the countdown and two different tips.
 
 ### Phase 5 - robustness and online
 - [ ] Movement sanity check on the server: if a player's synced position jumps faster than
   `MAX_SPEED_CHECK` (sprint * 1.5) repeatedly, snap them back with `reset_to`. Log it.
-- [ ] Ping display in the scoreboard (ENet round-trip time per peer, synced by the server).
+- [x] Ping display in the scoreboard (ENet round-trip time per peer). The server sees every peer; a client
+  sees itself ("local") and the server, showing "-" for other clients it has no direct peer for.
 - [ ] Late joiners during a round become spectators until the next round (check this works; add smoke check).
 - [ ] Host leaves -> clients go back to the menu with a clear message (check + smoke check).
 - [ ] Performance: dedicated server with 12 bot clients for 2 rounds; record frame time and log it;

@@ -44,8 +44,21 @@ void fragment() {
 	COLOR = vec4(col, a);
 }
 """
+
+const BLIND_TIPS := [
+	"Watch for objects that don't match the room.",
+	"Shooting a fake prop hurts you - look before you fire.",
+	"Q scans for nearby real props, twice per round.",
+	"A moving prop tilts slightly - catch it on the move.",
+	"R reloads the AK. G throws your one grenade.",
+	"The last prop gets a sniper rifle - keep your distance.",
+	"Check corners, behind furniture and under desks.",
+]
+
 var _blind: ColorRect
 var _blind_label: Label
+var _blind_count: Label
+var _blind_tip: Label
 var _feed: VBoxContainer
 var _hitmarker: Label
 var _damage: ColorRect
@@ -70,10 +83,22 @@ func _ready() -> void:
 	_blind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_blind)
 	_blind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_blind_label = _label(36, HORIZONTAL_ALIGNMENT_CENTER)
+	_blind_label = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
 	_blind.add_child(_blind_label)
 	_blind_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_blind_label.offset_top = -220
+	_blind_count = _label(96, HORIZONTAL_ALIGNMENT_CENTER)
+	_blind.add_child(_blind_count)
+	_blind_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_blind_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_blind_count.offset_top = -60
+	_blind_tip = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	_blind_tip.modulate = Color(1, 1, 1, 0.75)
+	_blind.add_child(_blind_tip)
+	_blind_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_blind_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_blind_tip.offset_top = 130
 
 	_damage = ColorRect.new()
 	_damage.color = Color(0.9, 0.05, 0.05, 0.0)
@@ -423,7 +448,10 @@ func _process(_delta: float) -> void:
 	elif Net.args.has("hold-death"): # screenshot hook
 		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
 	if _blind.visible:
-		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
+		_blind_label.text = "HUNTERS - GET READY"
+		_blind_count.text = "%d" % t
+		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 4.0), BLIND_TIPS.size())
+		_blind_tip.text = BLIND_TIPS[tip_i]
 
 
 ## Beeps at 1:00 and 0:30 left, then every second for the last 10 s. The clock turns red too.

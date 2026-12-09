@@ -265,3 +265,9 @@ A found prop now sees a big red "FOUND BY <killer>" / "with the <weapon>" overla
 plays, then normal spectating. The server sends the weapon with _kill_cam (AK-47, shotgun or grenade) and
 the player exposes it to the HUD. --hold-death renders a sample overlay for screenshots; smoke C checks
 the victim's "death screen ... with the" log line. Screenshot checked the layout.
+
+## 2026-12-09 - Blindfold screen (DeepSeek)
+Hunters now get a proper blindfold screen during hiding: black background, "HUNTERS - GET READY", the
+remaining hiding seconds as a big 96 px countdown, and one of seven rotating tips (changes every 4 s,
+seeded by the round). The usual top timer/help and bottom status stay visible. Screenshots at 12 s and 8 s
+showed the countdown and different tips.
