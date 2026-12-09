@@ -210,10 +210,26 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
+		Net.lan_info_provider = Callable(self, "_lan_beacon_info") # fields for the LAN game list
 		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s, low gravity %s, weather %s%s" % [
 			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
 			"on" if last_stand_on else "off", "on" if night else "off", "on" if low_gravity else "off",
 			PH.weather_name(weather), " (dedicated)" if dedicated else ""])
+
+
+## Server: the live fields the LAN beacon advertises to menu clients.
+func _lan_beacon_info() -> Dictionary:
+	var host_name := Net.local_name
+	if Net.players.has(1):
+		host_name = Net.player_name(1)
+	return {
+		"name": host_name,
+		"map": MapBuilder.map_name(map_id),
+		"players": Net.players.size(),
+		"max": PH.MAX_PLAYERS,
+		"phase": PH.phase_name(phase),
+		"dedicated": dedicated,
+	}
 
 
 ## --perf-log: every 5 s log the server's frame rate and CPU process time (optional smoke D).

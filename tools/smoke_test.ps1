@@ -19,8 +19,10 @@
 #   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack).
 #   Scenario R: a late joiner spectates during round 1 and plays in round 2.
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
+#   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
+#               UDP beacon (which carries its random game port) and joins through the list.
 #   Scenario D (optional, -Only D): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|K|Q|R|U|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|K|Q|R|U|N|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -459,6 +461,26 @@ if ($Only -eq "" -or $Only -eq "U") {
     Check ($ct -match "back to menu \(Lost connection to the host\.\)") "U: the client did not return to the menu with a clear message"
     Check ($ct -notmatch "SCRIPT ERROR|Parse Error|ERROR:") "U_client log has errors"
     Check ((Read-Log $h) -match "quitting \(quit-after\)") "U: the host never quit"
+}
+
+# ---------------- Scenario N: LAN discovery - the menu finds the host's beacon and joins it
+if ($Only -eq "" -or $Only -eq "N") {
+    $port = 28800 + (Get-Random -Maximum 200)
+    $s = Start-Godot "N_server" @("--dedicated", "--name=LanHost", "--port=$port",
+        "--quit-after=20")
+    Start-Sleep -Seconds 3 # let the beacon go out a couple of times
+    $c = Start-Godot "N_client" @("--discover-join=LanHost", "--name=LanJoin", "--bot",
+        "--quit-on-disconnect", "--quit-after=27")
+    Wait-All @($s, $c) 35
+    Show @($s, $c)
+    $st = Read-Log $s
+    $ct = Read-Log $c
+    Check ($st -match "LAN beacon: broadcasting on UDP \d+ \(game port $port\)") "N: the server never started its LAN beacon"
+    Check ($ct -match "LAN discovery listening") "N: the client never opened the discovery port"
+    Check ($ct -match "LAN found game: LanHost - .+ - \d+/\d+ - .+ at [\d.]+:$port") "N: the client never found the LAN game with its game port"
+    Check ($ct -match "LAN join: LanHost at ") "N: the client did not join through the LAN list"
+    Check ($ct -match "connected, my id is") "N: the LAN client never connected"
+    Check ($st -match "LanJoin joined") "N: the server never saw the LAN client"
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

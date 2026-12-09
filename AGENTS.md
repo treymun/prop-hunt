@@ -15,7 +15,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - Two windows on one PC: `godot --path . -- --host --name=A` and `godot --path . -- --join=127.0.0.1 --name=B`.
 - Dedicated server (no local player): `godot --headless --path . -- --dedicated --autostart=2`.
 - Command-line options (after `--`):
-  - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
+  - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`,
+    `--discover-join[=NAME]` (client: wait for that LAN beacon, then join it; no name = any game)
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
     lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
@@ -63,10 +64,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
-   the client returns to the menu with a clear message. Fails on any engine error.
+   the client returns to the menu with a clear message. Scenario N: LAN discovery - a client started with
+   `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
+   joins through it. Fails on any engine error.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
-   `-Only W` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
+   `-Only W` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
@@ -82,8 +85,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | File | Role |
 |---|---|
 | `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
-| `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
-| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu = SETTINGS with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`), LAN discovery (host beacon every 1 s on UDP `PH.DISCOVERY_PORT` + menu listener `Net.lan_games`) |
+| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
@@ -120,6 +123,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - On a dedicated server peer 1 has no player: never assume `get_player(1)` exists.
 - Chat: clients call `game.send_chat(text)` -> server `_chat_request` -> `_chat` to all. Lines starting
   with `/` are commands (`_chat_command`), allowed for the host or anyone on a dedicated server.
+- LAN discovery is one-way and never part of gameplay: the server broadcasts a JSON beacon (name, map,
+  `players`/`max`, phase, game port, version, a per-process id) to UDP `PH.DISCOVERY_PORT`
+  (`DEFAULT_PORT + 1`) every 1 s while hosting, both to `255.255.255.255` and `127.0.0.1`.
+  Menu-only clients bind that port and keep beacons for `PH.LAN_GAME_EXPIRE` (4 s); only one
+  process per PC can listen, so a busy port logs one line and the manual IP join still works.
+  `Net.lan_info_provider` is set by the server Game and read at send time, so the list stays live;
+  `Net.leave()` stops the beacon. The beacon carries the real game port, so `--port`/random test
+  ports work. Never trust beacon text beyond display: joining still goes through the normal ENet path.
 - Scores and hunter turns are kept by player name on the server, so rejoining keeps them.
 
 ### Adding a player setting
@@ -494,6 +505,14 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Export check: `--export-release "Windows Desktop" builds/PropHunt.exe` succeeds with the 4.7.2
   templates; the exported exe runs a dedicated server (`--headless -- --dedicated --quit-after=4`) and logs
   the map/quit lines. `builds/` stays gitignored.
+- [x] LAN game discovery: while hosting, the server (listen or dedicated) broadcasts a small JSON UDP
+  beacon every 1 s on `PH.DISCOVERY_PORT` (default port + 1) with the host name, map, player count/max,
+  phase, the real game port and version; it stops in `Net.leave()` and when the process ends. The main menu
+  binds that port and shows a live **Games on your network** list (host, map, players, phase, Join
+  button); entries expire after 4 s and the manual address/port join stays for internet play. A busy
+  discovery port logs one line and is handled gracefully. `--discover-join[=NAME]` waits for a beacon and
+  joins through the list (the beacon carries the game port, so random `--port` values work); smoke N
+  checks "LAN found game" + "LAN join" + a real connection. Screenshot checked the menu with a live host.
 
 ### Agent ideas (add your own here when the phases above are done)
 - [~] Props can stick to walls (hold Ctrl near a wall) - skipped: it would fight CharacterBody3D collision,
@@ -581,3 +600,5 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes (no imported models yet); most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+- LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
+  do not carry; the manual address/port join still works there, and both PCs must open the discovery port.

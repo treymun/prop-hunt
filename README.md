@@ -6,9 +6,14 @@ real, innocent object hurts the hunter.
 
 ## Playing with friends
 1. One person hosts: open the game, type a name, click **Host game**.
-2. Friends type the host's address and click **Join game** (the menu remembers the last address you used).
+2. Friends on the same network see the game under **Games on your network** on the main menu (the host's
+   name, map, players and phase) and can click **Join** - no IP needed. It refreshes live and entries
+   disappear a few seconds after a host stops. If the list is empty, type the address and click
+   **Join game** (the menu remembers the last address you used).
    - Same house / LAN: the host's local IP (run `ipconfig`, look for IPv4, e.g. `192.168.1.20`).
    - Over the internet: see [Playing over the internet](#playing-over-the-internet) below.
+   - LAN discovery uses UDP port **24566** (the game itself uses **24565**). Allow the game through the
+     Windows firewall on the host PC if the list stays empty.
 3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
    main menu lists the rules and every control.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
@@ -16,7 +21,8 @@ real, innocent object hurts the hunter.
    snow weather, and low gravity in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
-`PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
+`PropHunt.exe --headless -- --dedicated` - it broadcasts the same LAN beacon, so players on the network
+see it in the list. Then any player can press Enter or type `/start` in chat.
 Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
 `/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
 
