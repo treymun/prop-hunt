@@ -21,6 +21,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
+    `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
@@ -180,8 +181,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   Server does the pellet rays (`game._fire_shotgun`, pooled damage per prop). `PH.SHOTGUN_*`; owner-synced
   `weapon` in InputSync; detailed `Weapons.make_shotgun` (preview `--view=shotgun`). Bots swap with a
   `--bot-shotgun` hook; smoke G checks the server log.
-- [ ] AK magazine: 30 rounds, R to reload (1.8 s, mag drops/re-inserts animation on the view model),
-  ammo on the HUD. Make sure R still locks rotation for props.
+- [x] AK magazine: 30 rounds, R to reload (1.8 s, mag drops/re-inserts animation on the view model),
+  ammo on the HUD. Make sure R still locks rotation for props. `PH.AK_MAG`/`AK_RELOAD_TIME`; synced
+  `ak_ammo`/`reloading`, server `start_reload`, AK `Mag` node group animated in `player._animate_reload`.
+  Bots auto-reload; `--bot-reload` test hook; smoke C checks start + finish.
 - [ ] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise
   where you stand (spawned by the server, group `decoy`, removed at round end).
 - [ ] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.

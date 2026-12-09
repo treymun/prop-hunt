@@ -30,6 +30,8 @@ const SHOTGUN_RANGE := 35.0
 const SHOTGUN_DAMAGE := 7
 const SHOTGUN_HEAL := 1 # health per pellet that hits a real prop
 const SHOTGUN_COOLDOWN := 0.8
+const AK_MAG := 30
+const AK_RELOAD_TIME := 1.8
 const MAX_SHOT_ORIGIN_OFFSET := 3.0 # server ignores shot origins further than this from the shooter's eyes
 
 # Hunter scanner (Q): a short faint glow on real props nearby, visible only to the hunter who scanned.

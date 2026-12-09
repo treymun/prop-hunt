@@ -42,7 +42,7 @@ const AK47 := [
 	["box", Vector3(0.03, 0.078, 0.07), Vector3(0, -0.135, -0.093), Vector3(20, 0, 0), "mag"],
 	["box", Vector3(0.03, 0.076, 0.068), Vector3(0, -0.195, -0.12), Vector3(32, 0, 0), "mag"],
 	["box", Vector3(0.03, 0.072, 0.066), Vector3(0, -0.248, -0.157), Vector3(44, 0, 0), "mag"],
-	["box", Vector3(0.034, 0.012, 0.074), Vector3(0, -0.278, -0.19), Vector3(50, 0, 0), "blued"],
+	["box", Vector3(0.034, 0.012, 0.074), Vector3(0, -0.278, -0.19), Vector3(50, 0, 0), "mag"],
 	["box", Vector3(0.0305, 0.004, 0.06), Vector3(0, -0.1, -0.08), Vector3(14, 0, 0), "blued"], # rib
 	# pistol grip, trigger guard, trigger, selector, charging handle
 	["box", Vector3(0.032, 0.105, 0.042), Vector3(0, -0.085, 0.075), Vector3(-18, 0, 0), "wood_dark"],
@@ -174,7 +174,15 @@ static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool)
 		mi.rotation_degrees = p[3]
 		if not world:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
+		var parent: Node3D = root
+		if gun_name == "AK47" and p[4] == "mag": # the reload animation drops this group
+			var mag := root.get_node_or_null("Mag") as Node3D
+			if mag == null:
+				mag = Node3D.new()
+				mag.name = "Mag"
+				root.add_child(mag)
+			parent = mag
+		parent.add_child(mi)
 	var m := Marker3D.new()
 	m.name = "Muzzle"
 	m.position = muzzle

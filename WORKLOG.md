@@ -90,3 +90,10 @@ in `weapons.gd` (`--view=shotgun` preview). The server fires 8 pellet rays (35 m
 each, pooled per prop, 0.8 s cooldown, 1 heal per pellet on a real prop, decoy self-damage per pellet).
 The first-person model swaps and the HUD shows the weapon. New smoke scenario G checks the pellet path;
 windowed screenshots verified the model and in-game view.
+
+## 2026-12-08 - AK magazine and reload (DeepSeek)
+The AK now has a 30-round magazine (`PH.AK_MAG`) with server-authoritative `ak_ammo`/`reloading`. R
+reloads over 1.8 s (props still use R to lock rotation). The AK's mag parts are grouped so the view model
+drops the mag, waits, and slides it back in; the HUD shows `AK-47 N/30` / `reloading...`. Bots auto-reload;
+`--bot-reload` makes C deterministic and the smoke checks reload start + finish. Windowed screenshots
+confirmed the missing mag and the HUD state.

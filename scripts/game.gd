@@ -421,6 +421,8 @@ func start_round() -> void:
 		p.alive = true
 		p.armed = false
 		p.ammo = 0
+		p.ak_ammo = PH.AK_MAG if is_hunter else 0
+		p.reloading = false
 		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
 		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
 		p.last_taunt_ms = now
@@ -503,6 +505,8 @@ func _return_to_lobby() -> void:
 		p.team = PH.Team.NONE
 		p.armed = false
 		p.ammo = 0
+		p.ak_ammo = 0
+		p.reloading = false
 		p.scanner_uses = 0
 		p.grenades_left = 0
 		p.max_health = PH.PLAYER_HEALTH
@@ -577,12 +581,16 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 	if sniper and shooter.ammo <= 0:
 		print("[PH] %s: sniper is empty" % shooter.display_name)
 		return
+	if not sniper and not shotgun and (shooter.reloading or shooter.ak_ammo <= 0):
+		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	var now := Time.get_ticks_msec()
 	var cooldown := PH.SNIPER_COOLDOWN if sniper else (PH.SHOTGUN_COOLDOWN if shotgun else PH.FIRE_COOLDOWN)
 	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 500.0): # slack for network jitter
 		return
 	_last_shot_ms[shooter.peer_id] = now
+	if not sniper and not shotgun:
+		shooter.ak_ammo -= 1
 	if sniper:
 		shooter.ammo -= 1
 		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, PH.SNIPER_AMMO - shooter.ammo, PH.SNIPER_AMMO])
@@ -683,6 +691,28 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
 	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any)
 	print("[PH] %s fired the shotgun (%d prop(s) hit)" % [shooter.display_name, prop_damage.size()])
+
+
+## Server: start an AK reload (takes PH.AK_RELOAD_TIME, then the mag is full).
+func start_reload(p: Node) -> void:
+	if not p.alive or p.team != PH.Team.HUNTER:
+		return
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	if p.weapon != 0 or p.reloading or p.ak_ammo >= PH.AK_MAG:
+		return
+	p.reloading = true
+	print("[PH] %s is reloading the AK" % p.display_name)
+	get_tree().create_timer(PH.AK_RELOAD_TIME).timeout.connect(_finish_reload.bind(p))
+
+
+func _finish_reload(p: Node) -> void:
+	if not is_instance_valid(p):
+		return
+	p.reloading = false
+	if p.alive and p.team == PH.Team.HUNTER:
+		p.ak_ammo = PH.AK_MAG
+		print("[PH] %s reloaded the AK" % p.display_name)
 
 
 ## Server: a hunter used the scanner. Decrement its uses and tell only that hunter which

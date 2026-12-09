@@ -53,9 +53,19 @@ var armed := false: # Last Stand: the last prop has a sniper rifle
 		armed = v
 		_apply_form()
 var ammo := 0 # Last Stand rifle rounds left (server-owned, synced)
+var ak_ammo := 0 # AK magazine rounds left (server-owned, synced)
+var reloading := false: # server-owned: AK reload in progress
+	set(v):
+		if v == reloading:
+			return
+		reloading = v
+		if is_multiplayer_authority():
+			_animate_reload(v)
+var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var _dry_notified := false
+var _ak_dry_notified := false
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 
 var head: Node3D
@@ -169,7 +179,7 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo",
-			".:scanner_uses", ".:grenades_left"]:
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -290,7 +300,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("weapon_2"):
 		_select_weapon(1)
 	elif event.is_action_pressed("lock_rotation"):
-		rotation_locked = not rotation_locked
+		if team == PH.Team.PROP:
+			rotation_locked = not rotation_locked # props: lock/unlock facing
+		else:
+			_request_reload() # hunters: reload the AK
 	elif event.is_action_pressed("taunt"):
 		_try_taunt()
 	elif event.is_action_pressed("unstuck"):
@@ -335,12 +348,20 @@ func _physics_process(delta: float) -> void:
 
 	if armed and ammo > 0:
 		_dry_notified = false
-	var can_fire := (team == PH.Team.HUNTER or armed) and (not armed or ammo > 0)
+	if team == PH.Team.HUNTER and weapon == 0 and ak_ammo > 0:
+		_ak_dry_notified = false
+	var ak_ready := team != PH.Team.HUNTER or weapon == 1 or (ak_ammo > 0 and not reloading)
+	var can_fire := (team == PH.Team.HUNTER or armed) and ak_ready and (not armed or ammo > 0)
 	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
 	elif armed and alive and ammo <= 0 and game.phase == PH.Phase.HUNTING and not _dry_notified and _wants("shoot"):
 		_dry_notified = true
 		game.notice("Out of rifle ammo - hide!")
+		Sfx.play_ui(self, "scope", -10.0)
+	elif team == PH.Team.HUNTER and weapon == 0 and alive and not reloading and ak_ammo <= 0 \
+			and game.phase == PH.Phase.HUNTING and not _ak_dry_notified and _wants("shoot"):
+		_ak_dry_notified = true
+		game.notice("AK empty - press R to reload")
 		Sfx.play_ui(self, "scope", -10.0)
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
@@ -531,6 +552,47 @@ func _select_weapon(w: int) -> void:
 		return
 	weapon = w
 	Sfx.play_ui(self, "scope", -8.0)
+
+
+## Owner: ask the server to reload the AK. R still locks rotation for props.
+func _request_reload() -> void:
+	var game := _game()
+	if team != PH.Team.HUNTER or not alive or weapon != 0 or reloading:
+		return
+	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
+		return
+	if ak_ammo >= PH.AK_MAG:
+		return
+	_server_reload.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_reload() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().start_reload(self)
+
+
+## Owner: drop the AK magazine out and slide it back in over the reload time.
+func _animate_reload(on: bool) -> void:
+	if view_gun == null or team != PH.Team.HUNTER or weapon != 0:
+		return
+	var mag := view_gun.get_node_or_null("Mag") as Node3D
+	if mag == null:
+		return
+	if _reload_tween and _reload_tween.is_valid():
+		_reload_tween.kill()
+	if on:
+		_reload_tween = create_tween()
+		_reload_tween.tween_property(mag, "position", Vector3(0, -0.32, 0.06), 0.25)
+		_reload_tween.parallel().tween_property(mag, "rotation_degrees", Vector3(35, 0, 0), 0.25)
+		_reload_tween.tween_interval(PH.AK_RELOAD_TIME - 0.5)
+		_reload_tween.tween_property(mag, "position", Vector3.ZERO, 0.25)
+		_reload_tween.parallel().tween_property(mag, "rotation_degrees", Vector3.ZERO, 0.25)
+	else:
+		_reload_tween = null
+		mag.position = Vector3.ZERO
+		mag.rotation_degrees = Vector3.ZERO
 
 
 func _shoot() -> void:
@@ -789,6 +851,13 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_steadying = false
 	_sway_scale = 1.0
 	_dry_notified = false
+	_ak_dry_notified = false
+	if _reload_tween and _reload_tween.is_valid():
+		_reload_tween.kill()
+	var mag := view_gun.get_node_or_null("Mag") as Node3D
+	if mag:
+		mag.position = Vector3.ZERO
+		mag.rotation_degrees = Vector3.ZERO
 	rotation_locked = false
 	prop_id = -1
 	_publish()
@@ -843,6 +912,13 @@ func _bot_think(delta: float, game: Node) -> void:
 			and game.phase == PH.Phase.HUNTING: # test hook: use the shotgun for this round
 		Net.args.erase("bot-shotgun")
 		_select_weapon(1)
+	if Net.args.has("bot-reload") and alive and team == PH.Team.HUNTER and weapon == 0 \
+			and game.phase == PH.Phase.HUNTING and ak_ammo < PH.AK_MAG and not reloading:
+		Net.args.erase("bot-reload") # test hook: reload after the first shot
+		_request_reload()
+	if team == PH.Team.HUNTER and alive and weapon == 0 and not reloading and ak_ammo <= 0 \
+			and (game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING):
+		_request_reload() # bots keep themselves loaded
 	if Net.args.has("bot-grenade") and alive and team == PH.Team.HUNTER \
 			and grenades_left > 0 and game.phase == PH.Phase.HUNTING: # test hook: throw once
 		Net.args.erase("bot-grenade")
