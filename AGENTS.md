@@ -17,7 +17,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - Command-line options (after `--`):
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
-    `--last-stand=0` (disable the Last Stand), `--autostart=N` (start rounds once N players are in)
+    `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -34,16 +34,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
-2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~2.5 min).
+2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~4 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter. Scenario L: Last Stand disabled
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
-   a hunter bot switches to the shotgun and fires its pellets. Fails on any engine error. Run one scenario
-   with `-Only A` / `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G`
-   while iterating. Add checks for new features.
+   a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
+   MVP summary and score reset. Fails on any engine error. Run one scenario with `-Only A` / `-Only B` /
+   `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` while iterating.
+   Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -70,7 +71,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
-  `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `last_stand_on`, `dedicated` (Game `PhaseSync`; changing
+  `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
+  `dedicated` (Game `PhaseSync`; changing
   `map_id` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
@@ -220,8 +222,12 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   The server marks the decoy meta once and sends `_spray_tag` only to hunter peers; their clients attach a
   cyan billboard "X" Label3D at the local hit point. Test hook `--bot-spray` aims at a decoy until the
   server confirms; smoke C checks the server + client logs.
-- [ ] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and
+- [x] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and
   fun stats (most taunts, most finds, longest survivor, most fake props shot). Then reset scores.
+  New `PH.Phase.MATCH_OVER` + `MATCH_SUMMARY_TIME`; `match_rounds` is synced/saved/settable in the Esc menu,
+  `/rounds N`, or `--rounds=N`. Stats are kept server-side by display name in `_match_*`; the final round
+  skips ROUND_OVER and shows the summary for 12 s, then `_return_to_lobby` resets scores/round_num/stats.
+  Smoke M runs a 1-round match and checks the summary + reset.
 
 ### Phase 3 - maps (biggest visible improvement; each map is a separate commit)
 Follow "Adding content". Every map: 120-180 decoys, 6+ distinct rooms or areas, several props that

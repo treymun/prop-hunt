@@ -8,7 +8,8 @@
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G]
+#   Scenario M: a 1-round match ends in the MVP summary and resets the scores.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -230,6 +231,28 @@ if ($Only -eq "" -or $Only -eq "G") {
     $st = Read-Log $s
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "G: round was not 1 hunter vs 2 props"
     Check ($st -match "fired the shotgun") "G: the hunter bot never fired the shotgun"
+}
+
+# ---------------- Scenario M: match summary + score reset (a 1-round match)
+if ($Only -eq "" -or $Only -eq "M") {
+    $port = 27000 + (Get-Random -Maximum 200)
+    $opts = @("--port=$port", "--bot", "--map=0", "--rounds=1", "--hide-time=3", "--hunt-time=6",
+        "--last-stand=0", "--quit-after=30")
+    $h = Start-Godot "M_host" (@("--host", "--name=HostBot", "--autostart=2", "--first-hunter=HostBot") + $opts)
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "M_client" (@("--join=127.0.0.1", "--name=ClientBot", "--quit-on-disconnect") + $opts)
+    Wait-All @($h, $c) 40
+    Show @($h, $c)
+    $st = Read-Log $h
+    Check ($st -match "phase -> Hiding" -and $st -match "phase -> Hunting") "M: the round never ran"
+    Check ($st -match "phase -> Match over") "M: no match summary phase"
+    Check ($st -match "MATCH MVP:") "M: no MVP line"
+    Check ($st -match "Most taunts:") "M: no most-taunts line"
+    Check ($st -match "Most finds:") "M: no most-finds line"
+    Check ($st -match "Longest survivor:") "M: no longest-survivor line"
+    Check ($st -match "Most fake props shot:") "M: no most-fake-props line"
+    Check ($st -match "scores reset") "M: the scores were never reset after the summary"
+    Check ((Read-Log $c) -match "phase -> Match over") "M: the client missed the match summary"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

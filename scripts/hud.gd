@@ -348,6 +348,9 @@ func _process(_delta: float) -> void:
 		if multiplayer.is_server():
 			lines.append("(change map and times in the Esc menu)")
 		_roster.text = "\n".join(lines)
+	elif phase == PH.Phase.MATCH_OVER:
+		_top.text = "MATCH OVER  -  next match in %s" % clock
+		_roster.text = ""
 	else:
 		_top.text = "Round %d  -  %s  -  %s" % [game.round_num, PH.phase_name(phase), clock]
 		_roster.text = ""
@@ -359,6 +362,9 @@ func _process(_delta: float) -> void:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
 		_center.text = parts[0]
 		_recap.text = parts[1] if parts.size() > 1 else ""
+	elif phase == PH.Phase.MATCH_OVER:
+		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
+		_recap.text = str(game.status_text)
 	elif phase == PH.Phase.LOBBY:
 		var can_start: bool = multiplayer.is_server() or game.dedicated
 		_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
@@ -416,6 +422,8 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 func _help(me: Node, phase: int) -> String:
 	if not me.alive and me.kill_cam_active():
 		return "KILL CAM - killed by %s  (%.1fs)" % [me.kill_cam_killer_name(), me.kill_cam_time_left()]
+	if phase == PH.Phase.MATCH_OVER:
+		return "Match over - MVP and stats above. Scores reset when the summary ends."
 	if phase == PH.Phase.LOBBY:
 		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
 	if phase == PH.Phase.ROUND_OVER:

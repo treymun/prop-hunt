@@ -212,6 +212,9 @@ func _build_pause_menu() -> void:
 	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
 		Settings.host_players_per_hunter,
 		_host_setting.bind("players_per_hunter"))
+	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
+		Settings.host_match_rounds,
+		_host_setting.bind("match_rounds"))
 	_last_stand_check = CheckButton.new()
 	_last_stand_check.text = "Last Stand (sniper for the last prop)"
 	_last_stand_check.button_pressed = Settings.host_last_stand

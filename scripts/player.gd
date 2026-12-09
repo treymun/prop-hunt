@@ -949,6 +949,7 @@ func server_taunt(award: bool) -> void:
 	last_taunt_ms = Time.get_ticks_msec()
 	if award:
 		score += PH.SCORE_TAUNT
+		game.note_taunt(display_name)
 	_taunt.rpc(randi() % PH.TAUNT_KINDS, not award)
 
 

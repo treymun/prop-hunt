@@ -17,7 +17,7 @@ real, innocent object hurts the hunter.
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
 Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
-`/ratio 4`, `/laststand on|off`.
+`/ratio 4`, `/rounds 6`, `/laststand on|off`.
 
 ## Controls
 | | |
@@ -65,6 +65,9 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - While spectating, you see hunters' names and props' disguise names above the players.
 - After each round, vote for the next map with 1/2/3 during the round-over screen (most votes wins,
   ties are random). The host can still force a map with `/map` or the Esc menu.
+- A match is 6 rounds by default (host setting in the Esc menu or `/rounds N`). After the last round,
+  a summary shows the MVP, most taunts/finds, longest survivor, most fake props shot and final scores;
+  scores then reset for the next match.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
 - Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with

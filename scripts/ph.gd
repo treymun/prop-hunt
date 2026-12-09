@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared enums and tuning numbers. Change gameplay balance here first.
 
 enum Team { NONE, HUNTER, PROP }
-enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER }
+enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER, MATCH_OVER }
 
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 16
@@ -12,6 +12,8 @@ const MAX_PLAYERS := 16
 const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0
 const ROUND_OVER_TIME := 8.0
+const MATCH_ROUNDS := 6 # default rounds per match (host setting)
+const MATCH_SUMMARY_TIME := 12.0
 const LOBBY_AUTOSTART_DELAY := 2.0
 const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many players (host can change)
 
@@ -99,6 +101,8 @@ static func phase_name(p: int) -> String:
 			return "Hunting"
 		Phase.ROUND_OVER:
 			return "Round over"
+		Phase.MATCH_OVER:
+			return "Match over"
 	return "?"
 
 

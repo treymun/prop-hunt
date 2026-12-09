@@ -149,3 +149,10 @@ When a hunter hits a world decoy, the server marks it once and sends its node pa
 only to hunter peers. Their clients attach a cyan billboard "X" Label3D at the hit point, so the team knows
 not to re-shoot it; props never get the RPC. Test hook `--bot-spray` aims at a decoy until the server confirms;
 smoke C checks the server + hunter logs. A windowed screenshot showed the X on a barrel with the notice.
+
+## 2026-12-08 - End-of-match summary (DeepSeek)
+New MATCH_OVER phase for the host's N-round match (default 6; synced, Esc slider, `/rounds N`, `--rounds=N`).
+The final round skips ROUND_OVER and shows a 12 s summary: MVP, most taunts/finds, longest survivor, most
+fake props shot and the final scores (top 8). Stats are tracked server-side by display name; afterwards
+scores, round_num, saved scores and stats reset and the lobby returns. Smoke M runs a 1-round match and checks
+every summary line plus "scores reset"; a windowed screenshot verified the layout.

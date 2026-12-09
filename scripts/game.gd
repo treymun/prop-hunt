@@ -20,7 +20,7 @@ var phase: int = PH.Phase.LOBBY:
 		phase = v
 		if changed:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
-			if v == PH.Phase.ROUND_OVER or v == PH.Phase.LOBBY:
+			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
 			if v == PH.Phase.ROUND_OVER:
 				var me := local_player()
@@ -41,6 +41,7 @@ var map_id := 0:
 var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
+var match_rounds := PH.MATCH_ROUNDS # host setting: rounds per match
 var last_stand_on := true # host setting: allow the Last Stand sniper
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
@@ -68,6 +69,11 @@ var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
+var _match_done := false
+var _match_taunts := {} # display name -> player-triggered taunts
+var _match_finds := {} # display name -> props found
+var _match_survival := {} # display name -> seconds alive during hunts
+var _match_decoys := {} # display name -> fake props shot
 var _auto_taunt_timer := 0.0
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
 var _kill_done := false
@@ -82,6 +88,7 @@ func _ready() -> void:
 		hide_time = float(Net.args.get("hide-time", Settings.host_hide_time))
 		hunt_time = float(Net.args.get("hunt-time", Settings.host_hunt_time))
 		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
+		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		if Net.args.has("last-stand"):
 			var v: Variant = Net.args["last-stand"]
@@ -129,8 +136,8 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
-		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, last stand %s%s" % [
-			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter,
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s%s" % [
+			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
 			"on" if last_stand_on else "off", " (dedicated)" if dedicated else ""])
 
 
@@ -146,7 +153,7 @@ func _build_map() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "last_stand_on", "vote_counts", "dedicated"]:
+			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -177,6 +184,9 @@ func _process(delta: float) -> void:
 				_feed.rpc("Ready or not, here they come!")
 		PH.Phase.HUNTING:
 			time_left -= delta
+			for p in all_players():
+				if p.alive and p.team == PH.Team.PROP:
+					_match_survival[p.display_name] = float(_match_survival.get(p.display_name, 0.0)) + delta
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -197,6 +207,10 @@ func _process(delta: float) -> void:
 			if time_left <= 0.0:
 				_end_round(PH.Team.PROP, "Time's up - the props survived!")
 		PH.Phase.ROUND_OVER:
+			time_left -= delta
+			if time_left <= 0.0:
+				_return_to_lobby()
+		PH.Phase.MATCH_OVER:
 			time_left -= delta
 			if time_left <= 0.0:
 				_return_to_lobby()
@@ -384,6 +398,9 @@ func set_match_setting(key: String, value: Variant) -> void:
 		"players_per_hunter":
 			players_per_hunter = int(value)
 			Settings.host_players_per_hunter = players_per_hunter
+		"match_rounds":
+			match_rounds = clampi(int(value), 1, 20)
+			Settings.host_match_rounds = match_rounds
 		"laststand":
 			last_stand_on = bool(value)
 			Settings.host_last_stand = last_stand_on
@@ -517,6 +534,18 @@ func _end_round(winner: int, text: String) -> void:
 			leader = p
 	if leader:
 		lines.append("Leader: %s with %d points" % [leader.display_name, leader.score])
+	if round_num >= match_rounds: # final round: show the match summary instead
+		var summary := _match_summary_lines(text)
+		status_text = "\n".join(summary)
+		_match_done = true
+		_votes.clear()
+		vote_counts = {}
+		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME)
+		for line in summary:
+			print("[PH] %s" % line)
+		_feed.rpc("Match over! %s" % (summary[1] if summary.size() > 1 else ""))
+		print("[PH] round %d over (match complete), winner: %s" % [round_num, PH.team_name(winner)])
+		return
 	status_text = "\n".join(lines)
 	_votes.clear()
 	vote_counts = {}
@@ -529,7 +558,74 @@ func _end_round(winner: int, text: String) -> void:
 	print("[PH] scores: " + ", ".join(scores))
 
 
+func _match_summary_lines(text: String) -> PackedStringArray:
+	var out := PackedStringArray([text])
+	var mvp: Node = null
+	for p in all_players():
+		if mvp == null or p.score > mvp.score:
+			mvp = p
+	if mvp:
+		out.append("MATCH MVP: %s with %d points" % [mvp.display_name, mvp.score])
+	out.append("Most taunts: " + _top_stat(_match_taunts, "taunt(s)"))
+	out.append("Most finds: " + _top_stat(_match_finds, "find(s)"))
+	out.append("Longest survivor: " + _top_survival())
+	out.append("Most fake props shot: " + _top_stat(_match_decoys, "fake(s)"))
+	out.append("")
+	out.append("Final scores:")
+	var players := all_players()
+	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	var shown := 0
+	for p in players:
+		if shown >= 8:
+			out.append("  ...")
+			break
+		out.append("  %s: %d" % [p.display_name, p.score])
+		shown += 1
+	return out
+
+
+func _top_stat(d: Dictionary, unit: String) -> String:
+	var best_name := ""
+	var best_n := 0
+	for k in d:
+		var n := int(d[k])
+		if n > best_n:
+			best_n = n
+			best_name = str(k)
+	if best_n <= 0:
+		return "nobody yet"
+	return "%s (%d %s)" % [best_name, best_n, unit]
+
+
+func _top_survival() -> String:
+	var best_name := ""
+	var best_t := 0.0
+	for k in _match_survival:
+		var t := float(_match_survival[k])
+		if t > best_t:
+			best_t = t
+			best_name = str(k)
+	if best_t <= 0.0:
+		return "nobody yet"
+	return "%s (%.0f s)" % [best_name, best_t]
+
+
+func _reset_match_stats() -> void:
+	_match_taunts.clear()
+	_match_finds.clear()
+	_match_survival.clear()
+	_match_decoys.clear()
+
+
 func _return_to_lobby() -> void:
+	if _match_done:
+		for p in all_players():
+			p.score = 0
+		_saved_scores.clear()
+		_reset_match_stats()
+		round_num = 0
+		_match_done = false
+		print("[PH] match over: scores reset")
 	if _pending_map >= 0: # host force beats the vote
 		var forced := _pending_map
 		_pending_map = -1
@@ -715,6 +811,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			if c.server_damage(PH.HUNTER_DAMAGE):
 				shooter.score += PH.SCORE_FIND
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
+				_note_find(shooter.display_name)
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
 				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
@@ -723,6 +820,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_maybe_boost(c)
 		elif c is Node and c.is_in_group("decoy"):
 			_notify.rpc_id(shooter.peer_id, "hurt")
+			_note_decoy(shooter.display_name)
 			if not c.has_meta("sprayed"): # mark it for hunters so the team doesn't re-shoot it
 				c.set_meta("sprayed", true)
 				for hunter in all_players():
@@ -776,6 +874,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		if p.server_damage(int(prop_damage[id])):
 			shooter.score += PH.SCORE_FIND
 			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
+			_note_find(shooter.display_name)
 			_notify.rpc_id(shooter.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
@@ -789,6 +888,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
 	if decoy_hits > 0:
+		_note_decoy(shooter.display_name, decoy_hits)
 		_notify.rpc_id(shooter.peer_id, "hurt")
 		if shooter.server_damage(PH.DECOY_PENALTY * decoy_hits):
 			_death_fx.rpc(shooter.global_position)
@@ -830,6 +930,18 @@ func _kill_cam(killer_id: int, target: Vector3) -> void:
 	var me := local_player()
 	if me:
 		me.start_kill_cam(killer_id, target)
+
+
+func note_taunt(pname: String) -> void:
+	_match_taunts[pname] = int(_match_taunts.get(pname, 0)) + 1
+
+
+func _note_find(pname: String) -> void:
+	_match_finds[pname] = int(_match_finds.get(pname, 0)) + 1
+
+
+func _note_decoy(pname: String, n := 1) -> void:
+	_match_decoys[pname] = int(_match_decoys.get(pname, 0)) + n
 
 
 ## Server: a surviving prop gets a short escape burst, at most once per cooldown.
@@ -924,6 +1036,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			if thrower:
 				thrower.score += PH.SCORE_FIND
 				_round_finds[thrower.peer_id] = int(_round_finds.get(thrower.peer_id, 0)) + 1
+				_note_find(thrower.display_name)
 				_notify.rpc_id(thrower.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,
@@ -942,6 +1055,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				break
 		if decoy_hit and thrower and thrower.alive:
 			_feed.rpc("%s's grenade only hit fake props!" % who)
+			_note_decoy(thrower.display_name)
 			_notify.rpc_id(thrower.peer_id, "hurt")
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
 				_death_fx.rpc(thrower.global_position)
@@ -1017,6 +1131,10 @@ func _chat_command(sender: int, text: String) -> void:
 			if arg.is_valid_int():
 				set_match_setting("players_per_hunter", clampi(int(arg), 2, 10))
 				_feed.rpc("1 hunter per %d players" % players_per_hunter)
+		"rounds":
+			if arg.is_valid_int():
+				set_match_setting("match_rounds", clampi(int(arg), 1, 20))
+				_feed.rpc("%d round(s) per match" % match_rounds)
 		"laststand":
 			var a := arg.to_lower()
 			if a in ["on", "1", "true", "yes"]:
@@ -1026,7 +1144,7 @@ func _chat_command(sender: int, text: String) -> void:
 			else:
 				_chat_reply(sender, "Use /laststand on or /laststand off.")
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /laststand on|off")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off")
 
 
 func _chat_reply(to: int, text: String) -> void:
