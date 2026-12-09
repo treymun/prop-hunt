@@ -61,3 +61,9 @@ Scenario B (1 prop round) now also gets a Last Stand; its checks still pass.
 `game._feed` takes an optional kind; finds use "find" (yellow) and sniper kills "snipe" (red), highlighted
 in `hud.add_feed` by modulating the label. Other feed lines stay white. Verified both colors in windowed
 screenshots. (One full smoke run hit a known random Last Stand flake; the rerun passed.)
+
+## 2026-12-08 - Round timer warnings (DeepSeek)
+HUD beeps at 1:00 and 0:30 left and every second for the last 10 s (new Sfx "timer"/"tick"), and the
+clock text turns red in the last 10 s. Smoke A checks the last-10 log; new calm scenario T deterministically
+crosses 30 s. Scenario B now runs with `--last-stand=0` so the solo Last Stand cannot extend its short
+test round past quit-after.

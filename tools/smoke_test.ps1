@@ -5,7 +5,8 @@
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S]
+#   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S|T]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -66,13 +67,16 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
     Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
+    Check ((Read-Log $c) -match "timer warnings - last 10 s") "A: client never got the last-10s timer warning"
 }
 
 # ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command
 if ($Only -eq "" -or $Only -eq "B") {
     $port = 24800 + (Get-Random -Maximum 200)
     $opts = @("--port=$port", "--quit-after=32")
-    $s = Start-Godot "B_server" (@("--dedicated", "--name=Server", "--autostart=3", "--hide-time=3", "--hunt-time=10", "--ratio=2") + $opts)
+    # Last Stand off: with 1 prop the solo arming would extend this short test round past quit-after.
+    $s = Start-Godot "B_server" (@("--dedicated", "--name=Server", "--autostart=3", "--hide-time=3", "--hunt-time=10",
+        "--ratio=2", "--last-stand=0") + $opts)
     Start-Sleep -Seconds 2
     $c1 = Start-Godot "B_client1" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=/map_2") + $opts)
     $c2 = Start-Godot "B_client2" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=hello_everyone") + $opts)
@@ -155,6 +159,20 @@ if ($Only -eq "" -or $Only -eq "S") {
     $st = Read-Log $s
     Check ($st -match "1 hunter\(s\) vs 1 prop\(s\)") "S: round was not 1 hunter vs 1 prop"
     Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\)") "S: the lone prop never got the sniper at 30 s"
+}
+
+# ---------------- Scenario T: timer warnings (calm hunt, no hunters, crosses 30 s)
+if ($Only -eq "" -or $Only -eq "T") {
+    $port = 25600 + (Get-Random -Maximum 200)
+    $s = Start-Godot "T_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=1",
+        "--hide-time=2", "--hunt-time=32", "--quit-after=12")
+    Start-Sleep -Seconds 2
+    $c1 = Start-Godot "T_client" @("--join=127.0.0.1", "--port=$port", "--name=Loner", "--bot",
+        "--quit-on-disconnect", "--quit-after=15")
+    Wait-All @($s, $c1) 20
+    Show @($s, $c1)
+    Check ((Read-Log $c1) -match "phase -> Hunting") "T: the client never saw the hunt start"
+    Check ((Read-Log $c1) -match "round timer at 30 s") "T: the client never got the 30 s timer warning"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

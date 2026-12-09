@@ -51,6 +51,10 @@ static func stream(kind: String) -> AudioStreamWAV:
 				samples.append_array(_sweep(300.0 + i * 120.0, 900.0 + i * 120.0, 0.22, 0.45, "square", 0.0))
 		"laststand_loop": # tense 4 s synth loop (8 beats at 120 BPM)
 			samples = _last_stand_loop()
+		"timer": # round timer threshold beep
+			samples = _mix([_tone(1250.0, 0.14, 0.4, true), _tone(1875.0, 0.08, 0.2, true)])
+		"tick": # every second in the last 10 s
+			samples = _tone(950.0, 0.05, 0.32, true)
 		"hit":
 			samples = _tone(880.0, 0.07, 0.5, true)
 		"kill":

@@ -34,8 +34,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario L: Last Stand disabled
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
-   prop is armed at 30 s left. Fails on any engine error. Run one scenario with
-   `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` while iterating. Add checks for new features.
+   prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Fails on any
+   engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` / `-Only T`
+   while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -159,7 +160,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   `game._feed` takes an optional kind ("find"/"snipe"); everything else stays white. Screenshots verified both colors.
 
 ### Phase 2 - core fun for a group of friends
-- [ ] Round timer warnings: beep at 60 s, 30 s, and every second for the last 10 s; timer text turns red.
+- [x] Round timer warnings: beep at 60 s, 30 s, and every second for the last 10 s; timer text turns red.
+  Client-side in `hud._timer_warnings` (Sfx "timer"/"tick"); smoke A checks last-10, T checks the 30 s beep.
 - [ ] Hunter scanner (Q): 2 uses per round; for 1.5 s, real props within 12 m glow faintly through walls
   for that hunter only (server decides who is in range and tells that hunter). Bots use it at random.
 - [ ] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,

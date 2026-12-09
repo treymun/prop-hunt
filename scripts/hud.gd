@@ -55,6 +55,9 @@ var chat_open := false
 var _sniper_marker: Label # red warning for hunters after a sniper shot
 var _sniper_pos := Vector3.ZERO
 var _sniper_until_ms := 0
+var _timer_phase := -1 # round timer warning state
+var _timer_prev_sec := -1
+var _timer_final := false
 
 
 func _ready() -> void:
@@ -354,6 +357,9 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 
+	_timer_warnings(phase, t, game.time_left)
+	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \
+		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
@@ -362,6 +368,31 @@ func _process(_delta: float) -> void:
 	_update_sniper_marker(me)
 	if _blind.visible:
 		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
+
+
+## Beeps at 1:00 and 0:30 left, then every second for the last 10 s. The clock turns red too.
+func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
+	if phase != _timer_phase: # new phase: start the warning state fresh
+		_timer_phase = phase
+		_timer_prev_sec = -1
+		_timer_final = false
+	if phase != PH.Phase.HUNTING or time_left <= 0.0:
+		return
+	if _timer_prev_sec < 0: # first frame of the hunt: no threshold crossed yet
+		_timer_prev_sec = sec
+		return
+	if _timer_prev_sec > 60 and sec <= 60:
+		Sfx.play_ui(self, "timer", -5.0)
+		print("[PH] %s: round timer at 60 s" % Net.local_name)
+	if _timer_prev_sec > 30 and sec <= 30:
+		Sfx.play_ui(self, "timer", -5.0)
+		print("[PH] %s: round timer at 30 s" % Net.local_name)
+	if sec <= 10 and not _timer_final:
+		_timer_final = true
+		print("[PH] %s: timer warnings - last 10 s" % Net.local_name)
+	if sec <= 10 and sec < _timer_prev_sec:
+		Sfx.play_ui(self, "tick", -2.0)
+	_timer_prev_sec = sec
 
 
 func _help(me: Node, phase: int) -> String:
