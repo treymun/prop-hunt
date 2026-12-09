@@ -51,6 +51,10 @@ const GRENADE_DECOY_PENALTY := 12 # damage the hunter takes if the blast only hi
 # Props
 const TAUNT_COOLDOWN := 4.0
 const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
+# A prop that survives a hit gets a short escape burst, with a cooldown.
+const SPEED_BURST_TIME := 1.0
+const SPEED_BURST_COOLDOWN := 10.0
+const SPEED_BURST_MULT := 1.6
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
 const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
 const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from

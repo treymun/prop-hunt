@@ -57,6 +57,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 			samples = _mix([_noise(0.7, 1.0), _sweep(110.0, 32.0, 0.7, 0.9, "sine", 0.0)])
 		"shotgun": # deep close-range boom
 			samples = _mix([_noise(0.22, 1.0), _sweep(150.0, 45.0, 0.25, 0.9, "sine", 0.0)])
+		"boost": # adrenaline whoosh
+			samples = _sweep(220.0, 900.0, 0.28, 0.3, "sine", 0.0)
 		"timer": # round timer threshold beep
 			samples = _mix([_tone(1250.0, 0.14, 0.4, true), _tone(1875.0, 0.08, 0.2, true)])
 		"tick": # every second in the last 10 s

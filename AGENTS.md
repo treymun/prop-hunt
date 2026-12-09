@@ -191,7 +191,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   `clones_left`; server `use_clone` broadcasts `_clone_fx` and every peer builds the same StaticBody3D
   (also in group `clone`, cleared on ROUND_OVER/LOBBY; collision exception so the owner can walk out).
   Bots drop at random plus a `--bot-clone` hook; smoke C checks the server log.
-- [ ] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.
+- [x] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.
+  `PH.SPEED_BURST_*`; server `_maybe_boost` (rate-limited, after surviving AK/shotgun/grenade damage) sends
+  a "boost" notify; the owner gets 1.6x speed for 1 s, a notice, a sound and an "Adrenaline!" HUD line.
+  Smoke A checks the server log.
 - [ ] Dead chat: players who are out only chat with other spectators (tag lines "[DEAD]"); the living
   still see everyone who is alive. Smoke test: a dead bot's line must not reach a living client.
 - [ ] Map vote: after a round, players vote with 1/2/3 keys for the next map during ROUND_OVER;

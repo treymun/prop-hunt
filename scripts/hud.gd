@@ -431,6 +431,8 @@ func _status(me: Node, phase: int) -> String:
 	if me.team == PH.Team.PROP:
 		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]
+		if me.speed_burst_left() > 0.0:
+			s += "\nAdrenaline! %.1fs" % me.speed_burst_left()
 	if me.armed:
 		var rifle := "Rifle %d/%d%s" % [me.ammo, PH.SNIPER_AMMO, "  (empty)" if me.ammo <= 0 else ""]
 		s += "\n%s  -  steady aim %.1f s (hold Shift while scoped)" % [rifle, me.steady_time_left()]

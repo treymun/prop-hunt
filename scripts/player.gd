@@ -67,6 +67,7 @@ var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
 var _dry_notified := false
 var _ak_dry_notified := false
+var _speed_burst_left := 0.0 # owner: seconds of escape burst left
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 
 var head: Node3D
@@ -321,6 +322,7 @@ func _physics_process(delta: float) -> void:
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
+	_speed_burst_left = maxf(_speed_burst_left - delta, 0.0)
 	var game := _game()
 	if is_bot:
 		_bot_think(delta, game)
@@ -334,6 +336,8 @@ func _physics_process(delta: float) -> void:
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
 	var speed := SPRINT_SPEED if _wants("sprint") else WALK_SPEED
+	if team == PH.Team.PROP and _speed_burst_left > 0.0:
+		speed *= PH.SPEED_BURST_MULT
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif _wants("jump") and not frozen:
@@ -635,6 +639,18 @@ func server_heal(amount: int) -> void:
 	health = mini(health + amount, max_health)
 
 
+## Owner: a hit gave us the escape burst (the server rate-limits it).
+func start_speed_burst() -> void:
+	if team != PH.Team.PROP or not alive:
+		return
+	_speed_burst_left = PH.SPEED_BURST_TIME
+	print("[PH] %s: speed burst!" % Net.local_name)
+
+
+func speed_burst_left() -> float:
+	return _speed_burst_left
+
+
 # ---------------------------------------------------------------- hunter scanner
 
 ## Owner: ask the server for a scan (the server decides who is in range and keeps the uses).
@@ -877,6 +893,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_sway_scale = 1.0
 	_dry_notified = false
 	_ak_dry_notified = false
+	_speed_burst_left = 0.0
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
 	var mag := view_gun.get_node_or_null("Mag") as Node3D

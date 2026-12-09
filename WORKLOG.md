@@ -104,3 +104,9 @@ The server broadcasts `_clone_fx`; every peer builds the same StaticBody3D in gr
 with a collision exception for the owner so the real prop can walk out. Clones clear on ROUND_OVER/LOBBY.
 Bots use it at random plus `--bot-clone`; smoke C checks the server log. Windowed screenshots show the
 duplicate trash can and the real prop leaving it behind.
+
+## 2026-12-08 - Prop speed burst when hit (DeepSeek)
+A prop that survives AK/shotgun/grenade damage gets a 1 s 1.6x speed burst, rate-limited server-side to
+once per 10 s (`PH.SPEED_BURST_*`). The server sends a personal "boost" notify; the owner gets a whoosh,
+the "Hit! Speed burst - run!" notice and an "Adrenaline!" HUD line while it lasts. Smoke A checks the
+server log; a windowed prop screenshot showed the notice right after taking a hit.

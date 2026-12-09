@@ -60,6 +60,7 @@ var _times_hunter := {} # player name -> rounds played as hunter (fair rotation;
 var _saved_scores := {} # player name -> score, kept when someone leaves so a rejoin keeps it
 var _round_finds := {} # peer id -> props found this round
 var _last_shot_ms := {} # peer id -> time of last accepted shot
+var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _auto_taunt_timer := 0.0
 
@@ -418,6 +419,7 @@ func start_round() -> void:
 	round_num += 1
 	_lobby_timer = 0.0
 	_round_finds.clear()
+	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
 	for i in n:
@@ -526,6 +528,7 @@ func _return_to_lobby() -> void:
 		i += 1
 	status_text = ""
 	last_stand_id = 0
+	_last_boost_ms.clear()
 	_set_phase(PH.Phase.LOBBY, 0.0)
 
 
@@ -642,6 +645,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
 				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
+			else:
+				_maybe_boost(c)
 		elif c is Node and c.is_in_group("decoy"):
 			_notify.rpc_id(shooter.peer_id, "hurt")
 			if shooter.server_damage(PH.DECOY_PENALTY):
@@ -691,6 +696,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
+		else:
+			_maybe_boost(p)
 	if hit_any:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
@@ -723,6 +730,18 @@ func _finish_reload(p: Node) -> void:
 	if p.alive and p.team == PH.Team.HUNTER:
 		p.ak_ammo = PH.AK_MAG
 		print("[PH] %s reloaded the AK" % p.display_name)
+
+
+## Server: a surviving prop gets a short escape burst, at most once per cooldown.
+func _maybe_boost(p: Node) -> void:
+	if not p.alive or p.team != PH.Team.PROP:
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(_last_boost_ms.get(p.peer_id, -100000)) < int(PH.SPEED_BURST_COOLDOWN * 1000.0):
+		return
+	_last_boost_ms[p.peer_id] = now
+	_notify.rpc_id(p.peer_id, "boost")
+	print("[PH] %s got a speed burst" % p.display_name)
 
 
 ## Server: a hunter used the scanner. Decrement its uses and tell only that hunter which
@@ -811,6 +830,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 					PropLibrary.prop_name(p.current_form())], "find")
 		else:
 			hits.append("%s (%d)" % [p.display_name, dmg])
+			_maybe_boost(p)
 	if not hits.is_empty():
 		_feed.rpc("%s's grenade hit %s." % [who, ", ".join(hits)])
 	if hit_props == 0:
@@ -939,6 +959,13 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "kill")
 		"hurt":
 			Sfx.play_ui(self, "hurt", -6.0)
+		"boost":
+			var me: Node = local_player()
+			if me:
+				me.start_speed_burst()
+			if hud:
+				hud.notice("Hit! Speed burst - run!")
+			Sfx.play_ui(self, "boost", -4.0)
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand")
 			_play_last_stand_music()

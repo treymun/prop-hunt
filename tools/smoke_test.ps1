@@ -69,6 +69,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
     Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
     Check ((Read-Log $c) -match "timer warnings - last 10 s") "A: client never got the last-10s timer warning"
+    Check ((Read-Log $h) -match "got a speed burst") "A: a hit prop never got its speed burst"
 }
 
 # ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command
