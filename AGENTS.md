@@ -281,8 +281,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   3.5% at walking speed, settling back when it stops (`PH.PROP_WOBBLE_*`, `player._animate_prop_wobble`
   driven by measured horizontal speed, remote players included). Screenshots of a moving barrel showed
   the tilted bands clearly.
-- [ ] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,
+- [x] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,
   round start horn, win/lose jingles. Volume balance pass.
+  Added `land` (owner lands after a fall; props scrape) and menu `ui_click` on buttons/pickers, a two-note
+  `horn` when the hunt starts, and `win`/`lose` jingles via the `_round_jingle` RPC (picked from the local
+  team vs the winner). Existing layered AK/sniper/shotgun cracks kept; smoke A checks the jingle log.
 - [ ] Background music per phase (calm lobby loop, tense hunting loop) with its own volume slider.
 - [ ] Hit feedback: camera shake for the shooter, small knockback/flash on the prop that was hit.
 - [ ] Settings: key rebinding screen (saved), invert-Y, fullscreen toggle, vsync, render scale.

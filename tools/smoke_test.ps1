@@ -79,6 +79,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
+    Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead

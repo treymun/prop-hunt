@@ -20,6 +20,8 @@ var phase: int = PH.Phase.LOBBY:
 		phase = v
 		if changed:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
+			if v == PH.Phase.HUNTING and hud:
+				Sfx.play_ui(self, "horn", -6.0)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
 			if v == PH.Phase.ROUND_OVER:
@@ -582,6 +584,7 @@ func _end_round(winner: int, text: String) -> void:
 		for line in summary:
 			print("[PH] %s" % line)
 		_feed.rpc("Match over! %s" % (summary[1] if summary.size() > 1 else ""))
+		_round_jingle.rpc(winner)
 		print("[PH] round %d over (match complete), winner: %s" % [round_num, PH.team_name(winner)])
 		return
 	status_text = "\n".join(lines)
@@ -589,6 +592,7 @@ func _end_round(winner: int, text: String) -> void:
 	vote_counts = {}
 	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME)
 	_feed.rpc(text)
+	_round_jingle.rpc(winner)
 	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
 	var scores := PackedStringArray()
 	for p in all_players():
@@ -1223,6 +1227,16 @@ func _feed(text: String, kind := "info") -> void:
 func notice(text: String) -> void:
 	if hud:
 		hud.notice(text)
+
+
+## Server -> everyone: a win or lose jingle depending on the round winner.
+@rpc("authority", "call_local", "reliable")
+func _round_jingle(winner: int) -> void:
+	var me: Node = local_player()
+	var won: bool = me != null and me.team == winner
+	if hud:
+		Sfx.play_ui(self, "win" if won else "lose", -5.0)
+	print("[PH] %s: round jingle (%s)" % [Net.local_name, "win" if won else "lose"])
 
 
 ## Server -> one player: personal feedback ("hitmarker", "kill", "hurt").

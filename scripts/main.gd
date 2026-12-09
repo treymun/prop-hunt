@@ -260,6 +260,7 @@ func _build_pause_menu() -> void:
 	for i in MapBuilder.count():
 		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
 		if game:
 			game.set_match_setting("map", i)
 		_map_desc.text = MapBuilder.desc(i))
@@ -284,6 +285,7 @@ func _build_pause_menu() -> void:
 	_last_stand_check.text = "Last Stand (sniper for the last prop)"
 	_last_stand_check.button_pressed = Settings.host_last_stand
 	_last_stand_check.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
 		if game:
 			game.set_match_setting("laststand", on))
 	_host_box.add_child(_last_stand_check)
@@ -291,6 +293,7 @@ func _build_pause_menu() -> void:
 	_night_check.text = "Night (dark map, lamps lit, hunter flashlights)"
 	_night_check.button_pressed = Settings.host_night
 	_night_check.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
 		if game:
 			game.set_match_setting("night", on))
 	_host_box.add_child(_night_check)
@@ -302,11 +305,18 @@ func _build_pause_menu() -> void:
 	resume.custom_minimum_size.y = 44
 	resume.pressed.connect(_set_pause.bind(false))
 	box.add_child(resume)
+	_click(resume)
 	var leave := Button.new()
 	leave.text = "Leave game"
 	leave.custom_minimum_size.y = 44
 	leave.pressed.connect(func() -> void: _back_to_menu("You left the game."))
 	box.add_child(leave)
+	_click(leave)
+
+
+## Quiet UI click on a menu button.
+func _click(button: BaseButton) -> void:
+	button.pressed.connect(func() -> void: Sfx.play_ui(self, "ui_click", -12.0))
 
 
 func _host_setting(value: Variant, key: String) -> void:
@@ -409,18 +419,21 @@ func _build_menu() -> void:
 	host_btn.custom_minimum_size.y = 44
 	host_btn.pressed.connect(_host)
 	row.add_child(host_btn)
+	_click(host_btn)
 	var join_btn := Button.new()
 	join_btn.text = "Join game"
 	join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	join_btn.custom_minimum_size.y = 44
 	join_btn.pressed.connect(_join)
 	row.add_child(join_btn)
+	_click(join_btn)
 
 	var help_btn := Button.new()
 	help_btn.text = "How to play"
 	help_btn.custom_minimum_size.y = 38
 	help_btn.pressed.connect(_show_help)
 	box.add_child(help_btn)
+	_click(help_btn)
 
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -467,6 +480,7 @@ func _build_help_panel() -> void:
 	close.custom_minimum_size.y = 40
 	close.pressed.connect(_show_help.bind(false))
 	col.add_child(close)
+	_click(close)
 
 
 func _show_help(on := true) -> void:

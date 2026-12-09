@@ -223,3 +223,10 @@ roll of up to `PH.PROP_WOBBLE_DEG` (4.5 degrees), a small pitch rock and up to 3
 all smoothed and settling back to upright when the prop stops. Works on remote peers too (speed comes from
 the smoothed body movement). Model transform resets when a disguise changes. Screenshots of a moving barrel
 showed the tilted bands and rim.
+
+## 2026-12-09 - Sound pass (DeepSeek)
+New synthesized sounds: a boot `land` thud (props scrape instead) when the owner lands after a fall, a
+quiet `ui_click` on the main/Esc menu buttons and pickers, a two-note `horn` when the hunt starts, and
+`win`/`lose` jingles at round end. The jingle is a reliable RPC from the server; each peer compares its
+team with the winner and plays the right one (the print is checked by smoke A). The existing layered AK,
+sniper and shotgun cracks stay. Volumes: horn -6 dB, jingles -5, landing -3, clicks -12.

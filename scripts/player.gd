@@ -421,6 +421,8 @@ func _physics_process(delta: float) -> void:
 	var speed := SPRINT_SPEED if _wants("sprint") else WALK_SPEED
 	if team == PH.Team.PROP and _speed_burst_left > 0.0:
 		speed *= PH.SPEED_BURST_MULT
+	var fall_speed := velocity.y
+	var was_air := not is_on_floor()
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif _wants("jump") and not frozen:
@@ -428,6 +430,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	move_and_slide()
+	if was_air and is_on_floor() and fall_speed < -4.0:
+		Sfx.play_at(self, "scrape" if team == PH.Team.PROP else "land", global_position, -3.0)
 	_animate_walk(delta)
 
 	if team != PH.Team.PROP or not rotation_locked:

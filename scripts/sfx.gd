@@ -97,8 +97,23 @@ static func stream(kind: String) -> AudioStreamWAV:
 			samples.append_array(_noise(0.35, 0.35))
 		"step":
 			samples = _mix([_sweep(110.0, 50.0, 0.07, 0.7, "sine", 0.0), _noise(0.05, 0.25)])
+		"land": # boots hitting the floor
+			samples = _mix([_sweep(120.0, 45.0, 0.14, 0.9, "sine", 0.0), _noise(0.06, 0.45)])
 		"scrape":
 			samples = _lowpass(_noise(0.14, 0.5), 6)
+		"ui_click": # menu button
+			samples = _mix([_tone(1600.0, 0.025, 0.22, true), _tone(1000.0, 0.04, 0.14, true)])
+		"horn": # round start: short two-note horn
+			samples = _mix([_tone(196.0, 0.5, 0.32, true), _tone(294.0, 0.5, 0.22, true),
+				_sweep(90.0, 120.0, 0.5, 0.3, "sine", 0.0)])
+		"win": # round/match win jingle
+			for f in [523.25, 659.25, 783.99, 1046.5]:
+				samples.append_array(_tone(f, 0.12, 0.35, true))
+				samples.append_array(_silence(0.03))
+		"lose": # round/match loss jingle
+			for f in [392.0, 349.23, 311.13, 233.08]:
+				samples.append_array(_tone(f, 0.16, 0.32, true))
+				samples.append_array(_silence(0.03))
 		_:
 			samples = _tone(440.0, 0.1, 0.4, false)
 	var data := PackedByteArray()
