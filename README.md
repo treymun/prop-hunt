@@ -1,0 +1,55 @@
+# Prop Hunt
+
+A multiplayer prop hunt game made with Godot 4.7. Props disguise themselves as
+objects on the map; hunters have a few minutes to find and shoot them. Shooting a
+real, innocent object hurts the hunter.
+
+## Playing with friends
+1. One person hosts: open the game, type a name, click **Host game**.
+2. Friends type the host's address and click **Join game**.
+   - Same house / LAN: the host's local IP (run `ipconfig`, look for IPv4, e.g. `192.168.1.20`).
+   - Over the internet: either forward **UDP port 24565** on the host's router to the host PC and
+     share the public IP, or (easier) everyone installs a free virtual LAN such as Tailscale,
+     ZeroTier or Radmin VPN and uses the host's VPN IP.
+3. When everyone is in, the host presses **Enter** to start a round.
+4. The host picks the map (Warehouse Block or Office), hiding/hunting time and team split in the **Esc** menu.
+
+**Dedicated server** (a spare PC runs the game without playing):
+`PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
+Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`, `/ratio 4`.
+
+## Controls
+| | |
+|---|---|
+| WASD / Space / Shift | move / jump / sprint |
+| Mouse | look (click the window to capture the mouse) |
+| Left click | shoot (hunters) |
+| E | become the object you're looking at (props) |
+| R | lock / unlock your rotation (props) |
+| T | taunt - plays a sound everyone hears, +1 point (props) |
+| U | unstuck - move to the nearest free spot |
+| Tab | scoreboard |
+| Y | chat |
+| Click / Right click / Space | when you're out: watch next / previous player, free camera |
+| Enter | start round (host) |
+| Esc | menu: mouse sensitivity, field of view, volume, leave |
+| F10 | leave to menu |
+
+## Rules
+- About 1 in 3 players are hunters (at least 1).
+- 30 s hiding phase: hunters are blindfolded and frozen. Then 3 minutes of hunting.
+- Hunters win if every prop is found; props win if the time runs out or all hunters die.
+- Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
+- Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
+  Hunters heal a little on every real hit, and lose 5 health for every fake object they shoot.
+- Points: find a prop +3, hunters win +2 each, survive as a prop +3, taunt +1. Everyone takes a turn as hunter.
+
+## Building an .exe to share
+Open the project in Godot and use Project > Export > "Windows Desktop", or:
+```
+godot --headless --path . --export-release "Windows Desktop" builds/PropHunt.exe
+```
+Everyone must run the same version.
+
+## For developers / AI agents
+See [AGENTS.md](AGENTS.md) for the architecture, networking rules, test commands and roadmap.

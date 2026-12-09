@@ -1,0 +1,304 @@
+extends CanvasLayer
+## On-screen UI, rebuilt from game state every frame. Built in code.
+
+var game: Node
+
+var _top: Label
+var _sub: Label
+var _center: Label
+var _info: Label
+var _roster: Label
+var _cross: Label
+var _blind: ColorRect
+var _blind_label: Label
+var _feed: VBoxContainer
+var _hitmarker: Label
+var _damage: ColorRect
+var _notice: Label
+var _recap: Label
+var _chat_box: VBoxContainer
+var _chat_edit: LineEdit
+var _chat_lines: Array = [] # [Label, expire_msec]
+var chat_open := false
+
+
+func _ready() -> void:
+	_blind = ColorRect.new()
+	_blind.color = Color(0, 0, 0, 1)
+	_blind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_blind)
+	_blind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_blind_label = _label(36, HORIZONTAL_ALIGNMENT_CENTER)
+	_blind.add_child(_blind_label)
+	_blind_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_blind_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	_damage = ColorRect.new()
+	_damage.color = Color(0.9, 0.05, 0.05, 0.0)
+	_damage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_damage)
+	_damage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_hitmarker = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
+	_hitmarker.text = "X"
+	_hitmarker.modulate = Color(1, 1, 1, 0)
+	add_child(_hitmarker)
+	_hitmarker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hitmarker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	_notice = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
+	_notice.modulate = Color(1, 0.9, 0.5, 0)
+	add_child(_notice)
+	_notice.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_notice.offset_top = 140
+
+	_cross = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	_cross.text = "+"
+	add_child(_cross)
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	_center = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(_center)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_center.offset_top = -200 # sit above the crosshair
+
+	_recap = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
+	_recap.modulate = Color(1, 1, 1, 0.92)
+	add_child(_recap)
+	_recap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_recap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_recap.offset_top = 40
+
+	_chat_box = VBoxContainer.new()
+	_chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chat_box.alignment = BoxContainer.ALIGNMENT_END
+	add_child(_chat_box)
+	_chat_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_chat_box.offset_left = 24
+	_chat_box.offset_right = 560
+	_chat_box.offset_top = -360
+	_chat_box.offset_bottom = -130
+	_chat_edit = LineEdit.new()
+	_chat_edit.placeholder_text = "Say something...  (Enter to send, Esc to cancel)"
+	_chat_edit.max_length = PH.CHAT_MAX_LENGTH
+	_chat_edit.visible = false
+	add_child(_chat_edit)
+	_chat_edit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_chat_edit.offset_left = 24
+	_chat_edit.offset_right = 560
+	_chat_edit.offset_top = -124
+	_chat_edit.offset_bottom = -90
+	_chat_edit.text_submitted.connect(_on_chat_submitted)
+	_chat_edit.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev.is_action_pressed("ui_cancel"):
+			_close_chat()
+			_chat_edit.accept_event())
+
+	_top = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(_top)
+	_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_top.offset_top = 14
+
+	_sub = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
+	_sub.modulate = Color(1, 1, 1, 0.85)
+	add_child(_sub)
+	_sub.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_sub.offset_top = 56
+
+	_info = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
+	add_child(_info)
+	_info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_info.offset_top = -120
+	_info.offset_bottom = -20
+	_info.offset_left = 24
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+
+	_roster = _label(20, HORIZONTAL_ALIGNMENT_LEFT)
+	add_child(_roster)
+	_roster.position = Vector2(24, 24)
+
+	_feed = VBoxContainer.new()
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_feed)
+	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_feed.offset_left = -520
+	_feed.offset_right = -20
+	_feed.offset_top = 20
+
+
+func _label(font_size: int, align: HorizontalAlignment) -> Label:
+	var l := Label.new()
+	var ls := LabelSettings.new()
+	ls.font_size = font_size
+	ls.outline_size = 8
+	ls.outline_color = Color(0, 0, 0, 0.85)
+	l.label_settings = ls
+	l.horizontal_alignment = align
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func add_feed(text: String) -> void:
+	var l := _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feed.add_child(l)
+	while _feed.get_child_count() > 6:
+		_feed.get_child(0).free()
+	var tw := l.create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(l.queue_free)
+
+
+## Short-lived personal feedback: "hitmarker", "kill" or "hurt".
+func flash(kind: String) -> void:
+	match kind:
+		"hitmarker", "kill":
+			_hitmarker.modulate = Color(1, 0.3, 0.3, 1) if kind == "kill" else Color(1, 1, 1, 1)
+			_hitmarker.scale = Vector2.ONE
+			var tw := _hitmarker.create_tween()
+			tw.tween_property(_hitmarker, "modulate:a", 0.0, 0.35 if kind == "hitmarker" else 0.8)
+		"hurt":
+			_damage.color.a = 0.35
+			var tw := _damage.create_tween()
+			tw.tween_property(_damage, "color:a", 0.0, 0.4)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not chat_open and event.is_action_pressed("chat") and game.local_player() != null:
+		chat_open = true
+		_chat_edit.text = ""
+		_chat_edit.visible = true
+		_chat_edit.grab_focus()
+		get_viewport().set_input_as_handled()
+
+
+func _on_chat_submitted(text: String) -> void:
+	game.send_chat(text)
+	_close_chat()
+
+
+func _close_chat() -> void:
+	chat_open = false
+	_chat_edit.release_focus()
+	_chat_edit.visible = false
+
+
+func add_chat(from: String, text: String) -> void:
+	var l := _label(20, HORIZONTAL_ALIGNMENT_LEFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = "%s: %s" % [from, text]
+	l.label_settings.font_color = Color(0.85, 0.95, 1.0)
+	_chat_box.add_child(l)
+	_chat_lines.append([l, Time.get_ticks_msec() + 10000])
+	while _chat_lines.size() > 8:
+		_chat_lines.pop_front()[0].queue_free()
+
+
+func notice(text: String) -> void:
+	_notice.text = text
+	_notice.modulate.a = 1.0
+	var tw := _notice.create_tween()
+	tw.tween_interval(2.0)
+	tw.tween_property(_notice, "modulate:a", 0.0, 0.6)
+
+
+func _process(_delta: float) -> void:
+	# Chat lines fade after a while unless the chat is open.
+	var now := Time.get_ticks_msec()
+	for entry in _chat_lines:
+		entry[0].modulate.a = 1.0 if chat_open else clampf((entry[1] - now) / 1000.0, 0.0, 1.0)
+	var me: Node = game.local_player()
+	if me == null:
+		_top.text = ""
+		_sub.text = ""
+		_info.text = ""
+		_roster.text = ""
+		_cross.visible = false
+		_blind.visible = false
+		_center.text = "Connecting..."
+		return
+
+	var phase: int = game.phase
+	var t := ceili(maxf(game.time_left, 0.0))
+	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
+
+	if phase == PH.Phase.LOBBY:
+		_top.text = "LOBBY  -  %s  -  %d player(s)" % [MapBuilder.map_name(game.map_id), Net.players.size()]
+		var lines := PackedStringArray(["Players:"])
+		for id in Net.players:
+			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))
+		lines.append("")
+		lines.append("Hide %ds  -  Hunt %d:%02d  -  1 hunter per %d" % [
+			roundi(game.hide_time), floori(game.hunt_time / 60.0), roundi(game.hunt_time) % 60, game.players_per_hunter])
+		if multiplayer.is_server():
+			lines.append("(change map and times in the Esc menu)")
+		_roster.text = "\n".join(lines)
+	else:
+		_top.text = "Round %d  -  %s  -  %s" % [game.round_num, PH.phase_name(phase), clock]
+		_roster.text = ""
+
+	_recap.text = ""
+	if Input.is_action_pressed("scoreboard") and not chat_open:
+		_center.text = _scoreboard()
+	elif phase == PH.Phase.ROUND_OVER:
+		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
+		_center.text = parts[0]
+		_recap.text = parts[1] if parts.size() > 1 else ""
+	elif phase == PH.Phase.LOBBY:
+		var can_start: bool = multiplayer.is_server() or game.dedicated
+		_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
+	else:
+		_center.text = ""
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
+		_center.text += "\n\n(click to play  -  F10 to leave)"
+
+	_sub.text = _help(me, phase)
+	_info.text = _status(me, phase)
+	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
+	_cross.visible = me.alive and me.team == PH.Team.HUNTER and not _blind.visible
+	if _blind.visible:
+		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
+
+
+func _help(me: Node, phase: int) -> String:
+	if phase == PH.Phase.LOBBY:
+		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
+	if phase == PH.Phase.ROUND_OVER:
+		return "Back to the lobby in a moment..."
+	if not me.alive:
+		var target: Node = me.spectate_target()
+		if target:
+			return "Watching %s (%s)  -  Click / Right click: next / previous  -  Space: free camera" % [
+				target.display_name, PH.team_name(target.team)]
+		return "Free camera: WASD to fly, Space to go up / follow players again"
+	if me.team == PH.Team.HUNTER:
+		return "Find the props! Left click to shoot. Shooting a fake prop hurts you."
+	if me.team == PH.Team.PROP:
+		return "E: become what you look at  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
+	return ""
+
+
+func _status(me: Node, phase: int) -> String:
+	if phase == PH.Phase.LOBBY:
+		return Net.player_name(me.peer_id)
+	if not me.alive:
+		return "%s  -  OUT" % PH.team_name(me.team)
+	var s := "%s  -  Health %d / %d  -  Score %d" % [PH.team_name(me.team), me.health, me.max_health, me.score]
+	if me.team == PH.Team.PROP:
+		s += "\nDisguise: %s%s" % [PropLibrary.prop_name(me.current_form()), "  (locked)" if me.rotation_locked else ""]
+	return s
+
+
+func _scoreboard() -> String:
+	var lines := PackedStringArray(["SCOREBOARD"])
+	var players: Array = game.all_players()
+	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	for p in players:
+		var state := "" if p.team == PH.Team.NONE else ("  -  alive" if p.alive else "  -  out")
+		lines.append("%s  -  %d pts  -  %s%s" % [p.display_name, p.score, PH.team_name(p.team), state])
+	return "\n".join(lines)

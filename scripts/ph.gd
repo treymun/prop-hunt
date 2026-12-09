@@ -1,0 +1,87 @@
+class_name PH
+extends RefCounted
+## Shared enums and tuning numbers. Change gameplay balance here first.
+
+enum Team { NONE, HUNTER, PROP }
+enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER }
+
+const DEFAULT_PORT := 24565
+const MAX_PLAYERS := 16
+
+# Round timing (seconds). Can be overridden with --hide-time= / --hunt-time= on the command line.
+const HIDE_TIME := 30.0
+const HUNT_TIME := 180.0
+const ROUND_OVER_TIME := 8.0
+const LOBBY_AUTOSTART_DELAY := 2.0
+const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many players (host can change)
+
+# Combat
+const PLAYER_HEALTH := 100
+const HUNTER_DAMAGE := 25 # damage a hunter's shot does to a prop player
+const HUNTER_HEAL_ON_HIT := 10 # hunters regain this much health when they hit a real prop
+const DECOY_PENALTY := 5 # damage a hunter takes for shooting a fake (world) prop
+const FIRE_COOLDOWN := 0.3
+const SHOT_RANGE := 200.0
+const MAX_SHOT_ORIGIN_OFFSET := 3.0 # server ignores shot origins further than this from the shooter's eyes
+
+# Props
+const TAUNT_COOLDOWN := 4.0
+const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
+const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
+const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from
+const DISGUISE_RANGE := 6.0
+const UNSTUCK_COOLDOWN := 3.0
+# Prop health = PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume in m^3), clamped.
+# Crate (1 m^3) = 100, paint bucket = ~52, couch = ~112.
+const PROP_HEALTH_BASE := 40.0
+const PROP_HEALTH_PER_SIZE := 60.0
+const PROP_HEALTH_MIN := 40
+const PROP_HEALTH_MAX := 150
+
+# Scoring
+const SCORE_FIND := 3 # hunter finds a prop
+const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
+const SCORE_SURVIVE := 3 # every prop still alive at the end
+const SCORE_TAUNT := 1 # per taunt (limited by TAUNT_COOLDOWN)
+
+# Footsteps: metres walked per step sound
+const HUNTER_STRIDE := 2.0
+const PROP_STRIDE := 1.4
+
+const CHAT_MAX_LENGTH := 120
+
+# Networking smoothing: higher = remote players follow their real position more tightly.
+const REMOTE_SMOOTHING := 18.0
+const REMOTE_SNAP_DISTANCE := 6.0
+
+# Physics layers (bit values)
+const LAYER_WORLD := 1
+const LAYER_PLAYERS := 2
+
+
+static func phase_name(p: int) -> String:
+	match p:
+		Phase.LOBBY:
+			return "Lobby"
+		Phase.HIDING:
+			return "Hiding"
+		Phase.HUNTING:
+			return "Hunting"
+		Phase.ROUND_OVER:
+			return "Round over"
+	return "?"
+
+
+static func prop_max_health(prop_id: int) -> int:
+	var s := PropLibrary.size(prop_id)
+	var volume := s.x * s.y * s.z
+	return clampi(roundi(PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume)), PROP_HEALTH_MIN, PROP_HEALTH_MAX)
+
+
+static func team_name(t: int) -> String:
+	match t:
+		Team.HUNTER:
+			return "Hunter"
+		Team.PROP:
+			return "Prop"
+	return "Lobby"

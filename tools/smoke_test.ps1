@@ -1,0 +1,89 @@
+# Network smoke test. Runs headless games with bots and checks the logs.
+#   Scenario A: a listen-server host + 1 client, two short rounds (Warehouse map).
+#   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
+#               with the chat command "/map 2" before the first round, another chats.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B]
+# Exit code 0 = pass. Logs: tools/smoke_logs/.
+param(
+    [string]$Godot = $env:GODOT,
+    [string]$Only = ""
+)
+$ErrorActionPreference = "Stop"
+if (-not $Godot) { $Godot = "C:\Users\treym\OneDrive\Desktop\Tools\Godot_v4.7.2-stable_win64_console.exe" }
+$root = Split-Path -Parent $PSScriptRoot
+$logs = Join-Path $PSScriptRoot "smoke_logs"
+New-Item -ItemType Directory -Force $logs | Out-Null
+"" | Set-Content (Join-Path $logs ".gdignore")
+& $Godot --headless --path $root --import *> $null
+
+function Start-Godot([string]$name, [string[]]$gameArgs) {
+    $log = Join-Path $logs "$name.log"
+    $all = @("--headless", "--path", $root, "--") + $gameArgs
+    $p = Start-Process -FilePath $Godot -ArgumentList $all -RedirectStandardOutput $log `
+        -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    return @{ Name = $name; Proc = $p; Log = $log }
+}
+
+function Wait-All($runs, [int]$seconds) {
+    foreach ($r in $runs) { $r.Proc.WaitForExit($seconds * 1000) | Out-Null }
+    foreach ($r in $runs) { if (-not $r.Proc.HasExited) { $r.Proc.Kill() } }
+}
+
+function Read-Log($run) { return ((Get-Content $run.Log, "$($run.Log).err" -Raw) -join "`n") }
+
+$fail = @()
+function Check([bool]$ok, [string]$what) { if (-not $ok) { $script:fail += $what } }
+
+function Check-Rounds($run) {
+    $t = Read-Log $run
+    $n = $run.Name
+    Check ($t -notmatch "SCRIPT ERROR|Parse Error|ERROR:") "$n log has errors"
+    Check ($t -match "phase -> Hiding") "$n never saw Hiding"
+    Check ($t -match "phase -> Hunting") "$n never saw Hunting"
+    Check ($t -match "phase -> Round over") "$n never saw Round over"
+}
+
+function Show($runs) {
+    foreach ($r in $runs) {
+        Write-Host "---- $($r.Name) ----"
+        Get-Content $r.Log | Select-String "\[PH\]|ERROR" | ForEach-Object { $_.Line }
+        Get-Content "$($r.Log).err" | Select-Object -First 20
+    }
+}
+
+# ---------------- Scenario A: listen server
+if ($Only -eq "" -or $Only -eq "A") {
+    $port = 24600 + (Get-Random -Maximum 200)
+    $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
+    $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2") + $opts)
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot") + $opts)
+    Wait-All @($h, $c) 60
+    Show @($h, $c)
+    Check-Rounds $h; Check-Rounds $c
+    Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
+}
+
+# ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command
+if ($Only -eq "" -or $Only -eq "B") {
+    $port = 24800 + (Get-Random -Maximum 200)
+    $opts = @("--port=$port", "--quit-after=32")
+    $s = Start-Godot "B_server" (@("--dedicated", "--name=Server", "--autostart=3", "--hide-time=3", "--hunt-time=10", "--ratio=2") + $opts)
+    Start-Sleep -Seconds 2
+    $c1 = Start-Godot "B_client1" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=/map_2") + $opts)
+    $c2 = Start-Godot "B_client2" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=hello_everyone") + $opts)
+    $c3 = Start-Godot "B_client3" (@("--join=127.0.0.1", "--name=Bot", "--bot") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 70
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "dedicated server") "B_server did not start as dedicated"
+    Check ($st -match "built map Office") "B_server never switched to the Office map"
+    Check ((Read-Log $c3) -match "built map Office") "B_client3 never switched to the Office map"
+    Check ((Read-Log $c3) -match "chat <Bot\d?> hello everyone") "B_client3 never got the chat message"
+    Check ($st -match "Bot2 joined" -and $st -match "Bot3 joined") "duplicate names were not made unique"
+}
+
+if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }
+Write-Host "SMOKE TEST PASSED"
+exit 0

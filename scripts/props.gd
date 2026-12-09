@@ -1,0 +1,298 @@
+class_name PropLibrary
+extends RefCounted
+## Every object a prop player can turn into. Maps scatter these as "decoys";
+## a prop's index in PROPS is its prop_id (synced over the network, so only
+## APPEND new entries - never reorder or delete).
+##
+## Each entry:
+##   name, shape ("box" | "cyl" | "cone" | "sphere"), size (full w/h/d in metres),
+##   color            -> the COLLISION shape and the fallback look
+##   parts (optional) -> what it LOOKS like: a list of pieces, each
+##       {"s": "box"|"cyl"|"frustum"|"sphere", "size": Vector3, "pos": Vector3 (piece centre,
+##        y up from the floor), "color": Color, "rot": Vector3 degrees (opt), "emit": bool (opt)}
+##       "cyl" size = (diameter, height, diameter); "frustum" size = (bottom diameter, height, top diameter).
+##   Keep the parts inside `size` so what you see matches what hunters can hit.
+
+const WOOD := Color(0.6, 0.42, 0.22)
+const DARK := Color(0.12, 0.12, 0.13)
+const METAL := Color(0.55, 0.57, 0.6)
+const WHITE := Color(0.92, 0.92, 0.94)
+
+const PROPS := [
+	{"name": "Crate", "shape": "box", "size": Vector3(1.0, 1.0, 1.0), "color": WOOD, "parts": [
+		{"s": "box", "size": Vector3(0.96, 0.96, 0.96), "pos": Vector3(0, 0.5, 0), "color": WOOD},
+		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.08, 0), "color": Color(0.42, 0.28, 0.14)},
+		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.92, 0), "color": Color(0.42, 0.28, 0.14)},
+		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(-0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14)},
+		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14)},
+	]},
+	{"name": "Small Box", "shape": "box", "size": Vector3(0.6, 0.45, 0.6), "color": Color(0.78, 0.62, 0.4), "parts": [
+		{"s": "box", "size": Vector3(0.6, 0.44, 0.6), "pos": Vector3(0, 0.22, 0), "color": Color(0.78, 0.62, 0.4)},
+		{"s": "box", "size": Vector3(0.12, 0.01, 0.6), "pos": Vector3(0, 0.445, 0), "color": Color(0.9, 0.85, 0.7)},
+	]},
+	{"name": "Barrel", "shape": "cyl", "size": Vector3(0.8, 1.1, 0.8), "color": Color(0.2, 0.35, 0.6), "parts": [
+		{"s": "cyl", "size": Vector3(0.76, 1.1, 0.76), "pos": Vector3(0, 0.55, 0), "color": Color(0.2, 0.35, 0.6)},
+		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.25, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.85, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.12, 0.03, 0.12), "pos": Vector3(0.2, 1.1, 0.1), "color": DARK},
+	]},
+	{"name": "Traffic Cone", "shape": "cone", "size": Vector3(0.5, 0.8, 0.5), "color": Color(1.0, 0.45, 0.1), "parts": [
+		{"s": "box", "size": Vector3(0.5, 0.05, 0.5), "pos": Vector3(0, 0.025, 0), "color": DARK},
+		{"s": "frustum", "size": Vector3(0.4, 0.75, 0.04), "pos": Vector3(0, 0.425, 0), "color": Color(1.0, 0.45, 0.1)},
+		{"s": "frustum", "size": Vector3(0.235, 0.1, 0.19), "pos": Vector3(0, 0.47, 0), "color": WHITE},
+	]},
+	{"name": "Beach Ball", "shape": "sphere", "size": Vector3(0.7, 0.7, 0.7), "color": Color(0.9, 0.2, 0.3), "parts": [
+		{"s": "sphere", "size": Vector3(0.7, 0.7, 0.7), "pos": Vector3(0, 0.35, 0), "color": Color(0.9, 0.2, 0.3)},
+		{"s": "cyl", "size": Vector3(0.705, 0.12, 0.705), "pos": Vector3(0, 0.35, 0), "color": WHITE},
+		{"s": "cyl", "size": Vector3(0.705, 0.12, 0.705), "pos": Vector3(0, 0.35, 0), "color": Color(0.2, 0.5, 0.95), "rot": Vector3(90, 0, 0)},
+	]},
+	{"name": "Fridge", "shape": "box", "size": Vector3(0.9, 1.9, 0.8), "color": WHITE, "parts": [
+		{"s": "box", "size": Vector3(0.9, 1.9, 0.76), "pos": Vector3(0, 0.95, -0.02), "color": WHITE},
+		{"s": "box", "size": Vector3(0.88, 0.02, 0.02), "pos": Vector3(0, 1.3, 0.37), "color": DARK},
+		{"s": "box", "size": Vector3(0.05, 0.3, 0.04), "pos": Vector3(0.36, 1.55, 0.38), "color": METAL},
+		{"s": "box", "size": Vector3(0.05, 0.5, 0.04), "pos": Vector3(0.36, 0.95, 0.38), "color": METAL},
+	]},
+	{"name": "Trash Can", "shape": "cyl", "size": Vector3(0.6, 0.9, 0.6), "color": Color(0.35, 0.42, 0.35), "parts": [
+		{"s": "frustum", "size": Vector3(0.5, 0.84, 0.58), "pos": Vector3(0, 0.42, 0), "color": Color(0.35, 0.42, 0.35)},
+		{"s": "cyl", "size": Vector3(0.6, 0.06, 0.6), "pos": Vector3(0, 0.87, 0), "color": Color(0.25, 0.3, 0.25)},
+		{"s": "box", "size": Vector3(0.2, 0.03, 0.04), "pos": Vector3(0, 0.89, 0), "color": DARK},
+	]},
+	{"name": "Cabinet", "shape": "box", "size": Vector3(1.2, 0.9, 0.5), "color": Color(0.5, 0.3, 0.2), "parts": [
+		{"s": "box", "size": Vector3(1.2, 0.9, 0.48), "pos": Vector3(0, 0.45, -0.01), "color": Color(0.5, 0.3, 0.2)},
+		{"s": "box", "size": Vector3(0.02, 0.8, 0.02), "pos": Vector3(0, 0.45, 0.24), "color": DARK},
+		{"s": "sphere", "size": Vector3(0.05, 0.05, 0.05), "pos": Vector3(-0.08, 0.6, 0.25), "color": METAL},
+		{"s": "sphere", "size": Vector3(0.05, 0.05, 0.05), "pos": Vector3(0.08, 0.6, 0.25), "color": METAL},
+	]},
+	{"name": "Water Cooler", "shape": "cyl", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.55, 0.78, 0.95), "parts": [
+		{"s": "box", "size": Vector3(0.36, 0.95, 0.36), "pos": Vector3(0, 0.475, 0), "color": WHITE},
+		{"s": "cyl", "size": Vector3(0.32, 0.35, 0.32), "pos": Vector3(0, 1.12, 0), "color": Color(0.45, 0.7, 1.0)},
+		{"s": "box", "size": Vector3(0.06, 0.05, 0.04), "pos": Vector3(0, 0.75, 0.19), "color": Color(0.2, 0.4, 0.9)},
+	]},
+	{"name": "Tire", "shape": "cyl", "size": Vector3(0.8, 0.3, 0.8), "color": DARK, "parts": [
+		{"s": "cyl", "size": Vector3(0.8, 0.3, 0.8), "pos": Vector3(0, 0.15, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.42, 0.31, 0.42), "pos": Vector3(0, 0.15, 0), "color": METAL},
+	]},
+	{"name": "Couch", "shape": "box", "size": Vector3(2.0, 0.8, 0.9), "color": Color(0.3, 0.48, 0.32), "parts": [
+		{"s": "box", "size": Vector3(2.0, 0.4, 0.9), "pos": Vector3(0, 0.2, 0), "color": Color(0.3, 0.48, 0.32)},
+		{"s": "box", "size": Vector3(2.0, 0.4, 0.22), "pos": Vector3(0, 0.6, -0.34), "color": Color(0.27, 0.43, 0.29)},
+		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(-0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29)},
+		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29)},
+		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(-0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38)},
+		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38)},
+	]},
+	{"name": "Floor Lamp", "shape": "cyl", "size": Vector3(0.35, 1.6, 0.35), "color": Color(0.95, 0.85, 0.5), "parts": [
+		{"s": "cyl", "size": Vector3(0.3, 0.05, 0.3), "pos": Vector3(0, 0.025, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.04, 1.3, 0.04), "pos": Vector3(0, 0.7, 0), "color": METAL},
+		{"s": "frustum", "size": Vector3(0.35, 0.3, 0.2), "pos": Vector3(0, 1.45, 0), "color": Color(0.98, 0.9, 0.6), "emit": true},
+	]},
+	{"name": "Microwave", "shape": "box", "size": Vector3(0.55, 0.35, 0.4), "color": Color(0.25, 0.25, 0.28), "parts": [
+		{"s": "box", "size": Vector3(0.55, 0.35, 0.38), "pos": Vector3(0, 0.175, -0.01), "color": Color(0.25, 0.25, 0.28)},
+		{"s": "box", "size": Vector3(0.32, 0.22, 0.02), "pos": Vector3(-0.08, 0.175, 0.19), "color": Color(0.1, 0.15, 0.2)},
+		{"s": "box", "size": Vector3(0.1, 0.25, 0.02), "pos": Vector3(0.19, 0.175, 0.19), "color": METAL},
+	]},
+	{"name": "Paint Bucket", "shape": "cyl", "size": Vector3(0.35, 0.4, 0.35), "color": Color(0.95, 0.95, 0.3), "parts": [
+		{"s": "cyl", "size": Vector3(0.34, 0.38, 0.34), "pos": Vector3(0, 0.19, 0), "color": Color(0.95, 0.95, 0.3)},
+		{"s": "cyl", "size": Vector3(0.35, 0.12, 0.35), "pos": Vector3(0, 0.2, 0), "color": WHITE},
+		{"s": "cyl", "size": Vector3(0.35, 0.03, 0.35), "pos": Vector3(0, 0.39, 0), "color": METAL},
+	]},
+	# --- added in 0.3 (office map) ---
+	{"name": "Office Chair", "shape": "box", "size": Vector3(0.6, 1.0, 0.6), "color": DARK, "parts": [
+		{"s": "cyl", "size": Vector3(0.58, 0.06, 0.58), "pos": Vector3(0, 0.05, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.06, 0.36, 0.06), "pos": Vector3(0, 0.26, 0), "color": METAL},
+		{"s": "box", "size": Vector3(0.5, 0.08, 0.5), "pos": Vector3(0, 0.46, 0), "color": Color(0.2, 0.22, 0.3)},
+		{"s": "box", "size": Vector3(0.48, 0.5, 0.07), "pos": Vector3(0, 0.76, -0.24), "color": Color(0.2, 0.22, 0.3)},
+	]},
+	{"name": "Potted Plant", "shape": "cyl", "size": Vector3(0.6, 1.2, 0.6), "color": Color(0.25, 0.55, 0.25), "parts": [
+		{"s": "frustum", "size": Vector3(0.36, 0.4, 0.46), "pos": Vector3(0, 0.2, 0), "color": Color(0.6, 0.35, 0.22)},
+		{"s": "sphere", "size": Vector3(0.6, 0.6, 0.6), "pos": Vector3(0, 0.72, 0), "color": Color(0.25, 0.55, 0.25)},
+		{"s": "sphere", "size": Vector3(0.4, 0.4, 0.4), "pos": Vector3(0.05, 1.0, 0.03), "color": Color(0.3, 0.62, 0.28)},
+	]},
+	{"name": "Printer", "shape": "box", "size": Vector3(0.6, 0.4, 0.5), "color": Color(0.82, 0.82, 0.8), "parts": [
+		{"s": "box", "size": Vector3(0.6, 0.36, 0.5), "pos": Vector3(0, 0.18, 0), "color": Color(0.82, 0.82, 0.8)},
+		{"s": "box", "size": Vector3(0.4, 0.03, 0.25), "pos": Vector3(0, 0.38, 0.05), "color": WHITE},
+		{"s": "box", "size": Vector3(0.15, 0.04, 0.02), "pos": Vector3(0.18, 0.3, 0.25), "color": Color(0.2, 0.6, 0.3)},
+	]},
+	{"name": "Filing Cabinet", "shape": "box", "size": Vector3(0.5, 1.3, 0.6), "color": Color(0.5, 0.52, 0.55), "parts": [
+		{"s": "box", "size": Vector3(0.5, 1.3, 0.58), "pos": Vector3(0, 0.65, -0.01), "color": Color(0.5, 0.52, 0.55)},
+		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.33, 0.29), "color": DARK},
+		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.65, 0.29), "color": DARK},
+		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.97, 0.29), "color": DARK},
+		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 1.15, 0.3), "color": METAL},
+		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 0.83, 0.3), "color": METAL},
+		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 0.51, 0.3), "color": METAL},
+		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 0.19, 0.3), "color": METAL},
+	]},
+	{"name": "Computer Monitor", "shape": "box", "size": Vector3(0.55, 0.45, 0.2), "color": DARK, "parts": [
+		{"s": "box", "size": Vector3(0.24, 0.02, 0.18), "pos": Vector3(0, 0.01, 0), "color": DARK},
+		{"s": "box", "size": Vector3(0.05, 0.12, 0.03), "pos": Vector3(0, 0.08, -0.03), "color": DARK},
+		{"s": "box", "size": Vector3(0.55, 0.32, 0.04), "pos": Vector3(0, 0.29, 0), "color": DARK},
+		{"s": "box", "size": Vector3(0.5, 0.27, 0.01), "pos": Vector3(0, 0.29, 0.021), "color": Color(0.3, 0.55, 0.9), "emit": true},
+	]},
+	{"name": "Wooden Chair", "shape": "box", "size": Vector3(0.5, 0.95, 0.5), "color": WOOD, "parts": [
+		{"s": "box", "size": Vector3(0.5, 0.06, 0.5), "pos": Vector3(0, 0.45, 0), "color": WOOD},
+		{"s": "box", "size": Vector3(0.05, 0.42, 0.05), "pos": Vector3(-0.21, 0.21, -0.21), "color": WOOD},
+		{"s": "box", "size": Vector3(0.05, 0.42, 0.05), "pos": Vector3(0.21, 0.21, -0.21), "color": WOOD},
+		{"s": "box", "size": Vector3(0.05, 0.42, 0.05), "pos": Vector3(-0.21, 0.21, 0.21), "color": WOOD},
+		{"s": "box", "size": Vector3(0.05, 0.42, 0.05), "pos": Vector3(0.21, 0.21, 0.21), "color": WOOD},
+		{"s": "box", "size": Vector3(0.5, 0.45, 0.05), "pos": Vector3(0, 0.71, -0.225), "color": WOOD},
+	]},
+	{"name": "Stool", "shape": "cyl", "size": Vector3(0.4, 0.7, 0.4), "color": Color(0.7, 0.2, 0.2), "parts": [
+		{"s": "cyl", "size": Vector3(0.4, 0.07, 0.4), "pos": Vector3(0, 0.665, 0), "color": Color(0.7, 0.2, 0.2)},
+		{"s": "cyl", "size": Vector3(0.05, 0.63, 0.05), "pos": Vector3(0, 0.32, 0), "color": METAL},
+		{"s": "cyl", "size": Vector3(0.34, 0.03, 0.34), "pos": Vector3(0, 0.015, 0), "color": METAL},
+		{"s": "cyl", "size": Vector3(0.3, 0.02, 0.3), "pos": Vector3(0, 0.25, 0), "color": METAL},
+	]},
+	{"name": "Washing Machine", "shape": "box", "size": Vector3(0.7, 0.9, 0.65), "color": WHITE, "parts": [
+		{"s": "box", "size": Vector3(0.7, 0.9, 0.62), "pos": Vector3(0, 0.45, -0.015), "color": WHITE},
+		{"s": "cyl", "size": Vector3(0.42, 0.03, 0.42), "pos": Vector3(0, 0.42, 0.31), "color": Color(0.2, 0.25, 0.3), "rot": Vector3(90, 0, 0)},
+		{"s": "box", "size": Vector3(0.66, 0.1, 0.02), "pos": Vector3(0, 0.8, 0.31), "color": METAL},
+	]},
+	{"name": "Server Rack", "shape": "box", "size": Vector3(0.7, 2.0, 0.8), "color": DARK, "parts": [
+		{"s": "box", "size": Vector3(0.7, 2.0, 0.78), "pos": Vector3(0, 1.0, -0.01), "color": DARK},
+		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.6, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
+		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.2, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
+		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 0.8, 0.39), "color": Color(0.9, 0.6, 0.2), "emit": true},
+		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 0.4, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
+	]},
+]
+
+static var _meshes := {}
+static var _shapes := {}
+static var _materials := {}
+
+
+static func count() -> int:
+	return PROPS.size()
+
+
+static func prop_name(id: int) -> String:
+	return str(PROPS[id]["name"])
+
+
+static func size(id: int) -> Vector3:
+	return PROPS[id]["size"]
+
+
+## The prop's look as a Node3D (origin at the floor, centred). Shared meshes/materials.
+static func make_visual(id: int) -> Node3D:
+	var d: Dictionary = PROPS[id]
+	var root := Node3D.new()
+	root.name = "Visual"
+	var parts: Array = d.get("parts", [])
+	if parts.is_empty():
+		var s: Vector3 = d["size"]
+		var kind: String = "frustum" if d["shape"] == "cone" else str(d["shape"])
+		var sz := Vector3(s.x, s.y, 0.03) if kind == "frustum" else s
+		parts = [{"s": kind, "size": sz, "pos": Vector3(0, s.y * 0.5, 0), "color": d["color"]}]
+	for part: Dictionary in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part_mesh(str(part["s"]), part["size"])
+		mi.material_override = color_material(part["color"], bool(part.get("emit", false)))
+		mi.position = part["pos"]
+		if part.has("rot"):
+			mi.rotation_degrees = part["rot"]
+		root.add_child(mi)
+	return root
+
+
+static func part_mesh(kind: String, s: Vector3) -> Mesh:
+	var key := "%s|%s" % [kind, s]
+	if _meshes.has(key):
+		return _meshes[key]
+	var m: Mesh
+	match kind:
+		"box":
+			var b := BoxMesh.new()
+			b.size = s
+			m = b
+		"cyl", "frustum":
+			var c := CylinderMesh.new()
+			c.bottom_radius = s.x * 0.5
+			c.top_radius = s.z * 0.5
+			c.height = s.y
+			c.radial_segments = 24
+			m = c
+		"sphere":
+			var sp := SphereMesh.new()
+			sp.radius = s.x * 0.5
+			sp.height = s.y
+			sp.radial_segments = 24
+			sp.rings = 12
+			m = sp
+	_meshes[key] = m
+	return m
+
+
+## Collision shape (simple, matches `size`), origin at its centre.
+static func shape(id: int) -> Shape3D:
+	if _shapes.has(id):
+		return _shapes[id]
+	var d: Dictionary = PROPS[id]
+	var s: Vector3 = d["size"]
+	var out: Shape3D
+	match d["shape"]:
+		"box":
+			var b := BoxShape3D.new()
+			b.size = s
+			out = b
+		"cyl", "cone":
+			var c := CylinderShape3D.new()
+			c.radius = s.x * 0.5
+			c.height = s.y
+			out = c
+		"sphere":
+			var sp := SphereShape3D.new()
+			sp.radius = s.x * 0.5
+			out = sp
+	_shapes[id] = out
+	return out
+
+
+static func color_material(color: Color, emit := false) -> Material:
+	var key := color.to_html() + ("e" if emit else "")
+	if _materials.has(key):
+		return _materials[key]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.75
+	if emit:
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 1.2
+	_materials[key] = mat
+	return mat
+
+
+## Lobby / hunter look: a capsule body with a visor, and a gun for hunters.
+static func make_human_visual(color: Color, with_gun: bool) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Visual"
+	var body := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.4
+	cap.height = 1.8
+	body.mesh = cap
+	body.material_override = color_material(color)
+	body.position.y = 0.9
+	root.add_child(body)
+	var visor := MeshInstance3D.new()
+	visor.mesh = part_mesh("box", Vector3(0.5, 0.16, 0.2))
+	visor.material_override = color_material(Color(0.1, 0.12, 0.16))
+	visor.position = Vector3(0, 1.5, -0.3)
+	root.add_child(visor)
+	if with_gun:
+		var gun := MeshInstance3D.new()
+		gun.mesh = part_mesh("box", Vector3(0.1, 0.12, 0.6))
+		gun.material_override = color_material(DARK)
+		gun.position = Vector3(0.32, 1.15, -0.45)
+		root.add_child(gun)
+	return root
+
+
+static func human_shape() -> Shape3D:
+	if not _shapes.has("human"):
+		var c := CapsuleShape3D.new()
+		c.radius = 0.4
+		c.height = 1.8
+		_shapes["human"] = c
+	return _shapes["human"]

@@ -1,0 +1,609 @@
+extends Node3D
+## The match: map, players, round flow. Lives at /root/Main/Game on every peer.
+##
+## Authority model (keep this when changing things!):
+## - The server (peer 1, the host) owns round state: phase, timer, teams,
+##   health, alive, scores, match settings. Clients only *request* things
+##   (shooting, taunting, chat, starting a round on a dedicated server) via RPC.
+## - Each player's own peer owns that player's movement, look and disguise
+##   (see player.gd "InputSync").
+## - Round state and match settings reach clients through the PhaseSync
+##   synchronizer below; one-off events (shots, kill feed, chat) are RPCs.
+
+const PlayerScript := preload("res://scripts/player.gd")
+const HudScript := preload("res://scripts/hud.gd")
+
+# --- Synced from the server (PhaseSync) ---
+var phase: int = PH.Phase.LOBBY:
+	set(v):
+		var changed := v != phase
+		phase = v
+		if changed:
+			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
+var time_left := 0.0
+var round_num := 0
+var status_text := "" # round result + recap lines, shown at ROUND_OVER
+var map_id := 0:
+	set(v):
+		var changed := v != map_id
+		map_id = v
+		if changed and is_inside_tree():
+			_build_map()
+var hide_time := PH.HIDE_TIME
+var hunt_time := PH.HUNT_TIME
+var players_per_hunter := PH.PLAYERS_PER_HUNTER
+var dedicated := false # true when the server has no local player
+
+var players_root: Node3D
+var spawner: MultiplayerSpawner
+var hud: CanvasLayer
+var _map: Node3D
+
+# --- Server-only bookkeeping ---
+var _autostart := 0 # start automatically once this many players are in (0 = off)
+var _lobby_timer := 0.0
+var _round_had_hunters := false
+var _round_had_props := false
+var _times_hunter := {} # player name -> rounds played as hunter (fair rotation; survives rejoining)
+var _saved_scores := {} # player name -> score, kept when someone leaves so a rejoin keeps it
+var _round_finds := {} # peer id -> props found this round
+var _last_shot_ms := {} # peer id -> time of last accepted shot
+var _pending_map := -1 # map change requested mid-round, applied back in the lobby
+var _auto_taunt_timer := 0.0
+
+
+func _ready() -> void:
+	dedicated = Net.dedicated
+	if multiplayer.is_server():
+		_autostart = int(Net.args.get("autostart", 0))
+		map_id = clampi(int(Net.args.get("map", Settings.host_map)), 0, MapBuilder.count() - 1)
+		hide_time = float(Net.args.get("hide-time", Settings.host_hide_time))
+		hunt_time = float(Net.args.get("hunt-time", Settings.host_hunt_time))
+		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
+	if _map == null: # the map_id setter above may already have built it
+		_build_map()
+
+	players_root = Node3D.new()
+	players_root.name = "Players"
+	add_child(players_root)
+
+	spawner = MultiplayerSpawner.new()
+	spawner.name = "Spawner"
+	spawner.spawn_path = NodePath("../Players")
+	spawner.spawn_function = _spawn_player
+	add_child(spawner)
+
+	_add_phase_sync()
+
+	if not (dedicated and multiplayer.is_server()):
+		hud = HudScript.new()
+		hud.game = self
+		add_child(hud)
+
+	if multiplayer.is_server():
+		Net.roster_changed.connect(_sync_players)
+		_sync_players()
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d%s" % [
+			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, " (dedicated)" if dedicated else ""])
+
+
+func _build_map() -> void:
+	if _map:
+		remove_child(_map)
+		_map.queue_free()
+	_map = MapBuilder.build(self, map_id)
+	move_child(_map, 0)
+	print("[PH] %s: built map %s (%d decoys)" % [Net.local_name, MapBuilder.map_name(map_id), get_tree().get_nodes_in_group("decoy").size()])
+
+
+func _add_phase_sync() -> void:
+	var cfg := SceneReplicationConfig.new()
+	for prop in ["phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
+			"players_per_hunter", "dedicated"]:
+		var np := NodePath(".:" + prop)
+		cfg.add_property(np)
+		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "PhaseSync"
+	sync.replication_config = cfg
+	sync.delta_interval = 0.1
+	add_child(sync)
+
+
+func _process(delta: float) -> void:
+	if not multiplayer.is_server():
+		# Smooth the clock between syncs; the server value overwrites this.
+		if phase != PH.Phase.LOBBY:
+			time_left = maxf(time_left - delta, 0.0)
+		return
+	match phase:
+		PH.Phase.LOBBY:
+			if _autostart > 0 and Net.players.size() >= _autostart:
+				_lobby_timer += delta
+				if _lobby_timer >= PH.LOBBY_AUTOSTART_DELAY:
+					start_round()
+		PH.Phase.HIDING:
+			time_left -= delta
+			if time_left <= 0.0:
+				_set_phase(PH.Phase.HUNTING, hunt_time)
+				_feed.rpc("Ready or not, here they come!")
+		PH.Phase.HUNTING:
+			time_left -= delta
+			_auto_taunt_timer -= delta
+			if _auto_taunt_timer <= 0.0:
+				_auto_taunt_timer = 1.0
+				_auto_taunt()
+			if time_left <= 0.0:
+				_end_round(PH.Team.PROP, "Time's up - the props survived!")
+		PH.Phase.ROUND_OVER:
+			time_left -= delta
+			if time_left <= 0.0:
+				_return_to_lobby()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("start_round") and not input_blocked():
+		if multiplayer.is_server():
+			start_round()
+		elif dedicated:
+			_request_start.rpc_id(1)
+
+
+## True while the local player is typing (chat), so game keys are ignored.
+func input_blocked() -> bool:
+	return hud != null and hud.chat_open
+
+
+# ---------------------------------------------------------------- players
+
+func _spawn_player(data: Variant) -> Node:
+	var p := PlayerScript.new()
+	p.setup(int(data["id"]), str(data["name"]), data["pos"])
+	return p
+
+
+## Server: make the spawned players match the roster.
+func _sync_players() -> void:
+	var i := 0
+	for id in Net.players:
+		if not players_root.has_node(str(id)):
+			var pname := Net.player_name(id)
+			var p: Node = spawner.spawn({"id": id, "name": pname, "pos": MapBuilder.lobby_spawn(map_id, i)})
+			p.team = PH.Team.NONE
+			p.alive = phase == PH.Phase.LOBBY # late joiners spectate until the next round
+			p.score = int(_saved_scores.get(pname, 0))
+		i += 1
+	for p in players_root.get_children():
+		if not Net.players.has(p.peer_id) and not p.is_queued_for_deletion():
+			_saved_scores[p.display_name] = p.score
+			p.queue_free()
+	_check_win.call_deferred()
+
+
+func all_players() -> Array:
+	var out := []
+	for p in players_root.get_children():
+		if not p.is_queued_for_deletion():
+			out.append(p)
+	return out
+
+
+func get_player(id: int) -> Node:
+	return players_root.get_node_or_null(str(id))
+
+
+func local_player() -> Node:
+	if players_root == null or not Net.is_online():
+		return null
+	return get_player(multiplayer.get_unique_id())
+
+
+func is_frozen(p: Node) -> bool:
+	return phase == PH.Phase.HIDING and p.team == PH.Team.HUNTER
+
+
+func nearest_decoy(pos: Vector3) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for d in get_tree().get_nodes_in_group("decoy"):
+		var dist := pos.distance_squared_to(d.global_position)
+		if dist < best_d:
+			best_d = dist
+			best = d
+	return best
+
+
+func nearest_living(pos: Vector3, team: int) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for p in all_players():
+		if p.alive and p.team == team:
+			var dist := pos.distance_squared_to(p.global_position)
+			if dist < best_d:
+				best_d = dist
+				best = p
+	return best
+
+
+func living_players() -> Array:
+	return all_players().filter(func(p: Node) -> bool: return p.alive and p.team != PH.Team.NONE)
+
+
+# ---------------------------------------------------------------- match settings (server)
+
+## Server: change match settings. Keys: map, hide_time, hunt_time, players_per_hunter.
+func set_match_setting(key: String, value: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	match key:
+		"map":
+			var id := clampi(int(value), 0, MapBuilder.count() - 1)
+			if phase == PH.Phase.LOBBY:
+				_pending_map = -1
+				_change_map(id)
+			else:
+				_pending_map = id
+				_feed.rpc("Next map: %s" % MapBuilder.map_name(id))
+			Settings.host_map = id
+		"hide_time":
+			hide_time = float(value)
+			Settings.host_hide_time = hide_time
+		"hunt_time":
+			hunt_time = float(value)
+			Settings.host_hunt_time = hunt_time
+		"players_per_hunter":
+			players_per_hunter = int(value)
+			Settings.host_players_per_hunter = players_per_hunter
+	if not Net.args.has("name"): # test runs don't touch the player's saved settings
+		Settings.save()
+
+
+func _change_map(id: int) -> void:
+	if id == map_id:
+		return
+	map_id = id
+	_feed.rpc("Map: %s" % MapBuilder.map_name(id))
+	var i := 0
+	for p in all_players():
+		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
+		i += 1
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_start() -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and (dedicated or sender == 1):
+		start_round()
+
+
+# ---------------------------------------------------------------- rounds (server)
+
+func start_round() -> void:
+	if not multiplayer.is_server() or phase != PH.Phase.LOBBY:
+		return
+	var players := all_players()
+	if players.is_empty():
+		return
+	# Fair rotation: whoever has been hunter the fewest times goes first (ties random).
+	players.shuffle()
+	players.sort_custom(func(a: Node, b: Node) -> bool:
+		return int(_times_hunter.get(a.display_name, 0)) < int(_times_hunter.get(b.display_name, 0)))
+	if Net.args.has("first-hunter") and round_num == 0: # test hook: pick the first round's hunter
+		for p in players:
+			if p.display_name == str(Net.args["first-hunter"]):
+				players.erase(p)
+				players.push_front(p)
+				break
+	var n := players.size()
+	var hunters := 0 if n == 1 else clampi(roundi(float(n) / players_per_hunter), 1, n - 1)
+	round_num += 1
+	_lobby_timer = 0.0
+	_round_finds.clear()
+	_auto_taunt_timer = 1.0
+	var now := Time.get_ticks_msec()
+	for i in n:
+		var p: Node = players[i]
+		var is_hunter := i < hunters
+		p.team = PH.Team.HUNTER if is_hunter else PH.Team.PROP
+		p.max_health = PH.PLAYER_HEALTH if is_hunter else PH.prop_max_health(0)
+		p.health = p.max_health
+		p.alive = true
+		p.last_taunt_ms = now
+		if is_hunter:
+			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
+		var spot := MapBuilder.hunter_spawn(map_id, i) if is_hunter else MapBuilder.prop_spawn(map_id, i - hunters)
+		p.reset_to.rpc_id(p.peer_id, spot, randf() * TAU)
+	_round_had_hunters = hunters > 0
+	_round_had_props = n - hunters > 0
+	status_text = ""
+	_set_phase(PH.Phase.HIDING, hide_time)
+	_feed.rpc("Round %d on %s: %d hunter(s) vs %d prop(s). Props, hide!" % [
+		round_num, MapBuilder.map_name(map_id), hunters, n - hunters])
+
+
+func _set_phase(p: int, duration: float) -> void:
+	phase = p
+	time_left = duration
+
+
+func _end_round(winner: int, text: String) -> void:
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	var survivors := PackedStringArray()
+	for p in all_players():
+		if winner == PH.Team.HUNTER and p.team == PH.Team.HUNTER:
+			p.score += PH.SCORE_HUNTERS_WIN
+		elif p.team == PH.Team.PROP and p.alive:
+			p.score += PH.SCORE_SURVIVE
+			survivors.append("%s (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
+	# Recap lines under the headline.
+	var lines := PackedStringArray([text])
+	if _round_had_props:
+		lines.append("Survivors: " + (", ".join(survivors) if not survivors.is_empty() else "none"))
+	var best_id := 0
+	var best_finds := 0
+	for id in _round_finds:
+		if int(_round_finds[id]) > best_finds:
+			best_finds = int(_round_finds[id])
+			best_id = int(id)
+	if best_finds > 0 and get_player(best_id):
+		lines.append("Best hunter: %s (%d found)" % [get_player(best_id).display_name, best_finds])
+	var leader: Node = null
+	for p in all_players():
+		if leader == null or p.score > leader.score:
+			leader = p
+	if leader:
+		lines.append("Leader: %s with %d points" % [leader.display_name, leader.score])
+	status_text = "\n".join(lines)
+	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME)
+	_feed.rpc(text)
+	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
+	var scores := PackedStringArray()
+	for p in all_players():
+		scores.append("%s=%d" % [p.display_name, p.score])
+	print("[PH] scores: " + ", ".join(scores))
+
+
+func _return_to_lobby() -> void:
+	if _pending_map >= 0:
+		map_id = _pending_map
+		_pending_map = -1
+	var i := 0
+	for p in all_players():
+		p.team = PH.Team.NONE
+		p.max_health = PH.PLAYER_HEALTH
+		p.health = PH.PLAYER_HEALTH
+		p.alive = true
+		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
+		i += 1
+	status_text = ""
+	_set_phase(PH.Phase.LOBBY, 0.0)
+
+
+func _check_win() -> void:
+	if not multiplayer.is_server():
+		return
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	var hunters_alive := 0
+	var props_alive := 0
+	for p in all_players():
+		if not p.alive:
+			continue
+		if p.team == PH.Team.HUNTER:
+			hunters_alive += 1
+		elif p.team == PH.Team.PROP:
+			props_alive += 1
+	if _round_had_props and props_alive == 0:
+		_end_round(PH.Team.HUNTER, "Every prop was found - hunters win!")
+	elif _round_had_hunters and hunters_alive == 0:
+		_end_round(PH.Team.PROP, "The hunters are down - props win!")
+
+
+## Server: props that stay quiet too long taunt automatically (no points), so rounds can't stall.
+func _auto_taunt() -> void:
+	var now := Time.get_ticks_msec()
+	for p in all_players():
+		if p.alive and p.team == PH.Team.PROP and now - p.last_taunt_ms > int(PH.AUTO_TAUNT_INTERVAL * 1000.0):
+			p.server_taunt(false)
+
+
+## Server: a hunter asked to fire. Ray is cast in the server's world.
+func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
+	if phase != PH.Phase.HUNTING or not shooter.alive or shooter.team != PH.Team.HUNTER:
+		return
+	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
+	var now := Time.get_ticks_msec()
+	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(PH.FIRE_COOLDOWN * 700.0):
+		return
+	_last_shot_ms[shooter.peer_id] = now
+	var eye: Vector3 = shooter.head.global_position
+	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
+		origin = eye
+	var to := origin + dir * PH.SHOT_RANGE
+	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS, [shooter.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit_prop := false
+	if not hit.is_empty():
+		to = hit["position"]
+		var c: Object = hit["collider"]
+		if c is PlayerScript and c.alive and c.team == PH.Team.PROP:
+			hit_prop = true
+			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
+			_notify.rpc_id(shooter.peer_id, "hitmarker")
+			_notify.rpc_id(c.peer_id, "hurt")
+			if c.server_damage(PH.HUNTER_DAMAGE):
+				shooter.score += PH.SCORE_FIND
+				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
+				_notify.rpc_id(shooter.peer_id, "kill")
+				_death_fx.rpc(c.global_position)
+				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())])
+		elif c is Node and c.is_in_group("decoy"):
+			_notify.rpc_id(shooter.peer_id, "hurt")
+			if shooter.server_damage(PH.DECOY_PENALTY):
+				_death_fx.rpc(shooter.global_position)
+				_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
+	_shot_fx.rpc(shooter.peer_id, origin, to, hit_prop)
+	_check_win()
+
+
+# ---------------------------------------------------------------- chat
+
+## Local: send a chat line (or a command like /start).
+func send_chat(text: String) -> void:
+	text = text.strip_edges()
+	if not text.is_empty():
+		_chat_request.rpc_id(1, text)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _chat_request(text: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	text = text.strip_edges().substr(0, PH.CHAT_MAX_LENGTH)
+	if text.is_empty():
+		return
+	if text.begins_with("/"):
+		_chat_command(sender, text)
+		return
+	_chat.rpc(Net.player_name(sender), text)
+
+
+## Server: chat commands. The host (or anyone, on a dedicated server) can run them.
+##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /help
+func _chat_command(sender: int, text: String) -> void:
+	var words := text.substr(1).split(" ", false)
+	var cmd := words[0].to_lower() if words.size() > 0 else ""
+	var arg := " ".join(words.slice(1)) if words.size() > 1 else ""
+	if not (dedicated or sender == 1):
+		_chat_reply(sender, "Only the host can use commands.")
+		return
+	match cmd:
+		"start":
+			start_round()
+		"map":
+			var id := -1
+			if arg.is_valid_int():
+				id = int(arg) - 1 # players count maps from 1
+			else:
+				for i in MapBuilder.count():
+					if MapBuilder.map_name(i).to_lower().begins_with(arg.to_lower()) and not arg.is_empty():
+						id = i
+			if id < 0 or id >= MapBuilder.count():
+				var names := PackedStringArray()
+				for i in MapBuilder.count():
+					names.append("%d = %s" % [i + 1, MapBuilder.map_name(i)])
+				_chat_reply(sender, "Maps: " + ", ".join(names))
+			else:
+				set_match_setting("map", id)
+		"hide", "hunt":
+			if arg.is_valid_float():
+				var lo := 5.0 if cmd == "hide" else 30.0
+				set_match_setting(cmd + "_time", clampf(float(arg), lo, 900.0))
+				_feed.rpc("%s time: %ds" % [cmd.capitalize(), roundi(float(arg))])
+		"ratio":
+			if arg.is_valid_int():
+				set_match_setting("players_per_hunter", clampi(int(arg), 2, 10))
+				_feed.rpc("1 hunter per %d players" % players_per_hunter)
+		_:
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>")
+
+
+func _chat_reply(to: int, text: String) -> void:
+	if to == 0 or (to == 1 and dedicated):
+		return
+	_chat.rpc_id(to, "server", text)
+
+
+@rpc("authority", "call_local", "reliable")
+func _chat(from: String, text: String) -> void:
+	print("[PH] %s: chat <%s> %s" % [Net.local_name, from, text])
+	if hud:
+		hud.add_chat(from, text)
+
+
+# ---------------------------------------------------------------- events (server -> everyone)
+
+@rpc("authority", "call_local", "reliable")
+func _feed(text: String) -> void:
+	print("[PH] %s: feed: %s" % [Net.local_name, text])
+	if hud:
+		hud.add_feed(text)
+
+
+## Local only: a short message for this player (not networked).
+func notice(text: String) -> void:
+	if hud:
+		hud.notice(text)
+
+
+## Server -> one player: personal feedback ("hitmarker", "kill", "hurt").
+@rpc("authority", "call_local", "reliable")
+func _notify(kind: String) -> void:
+	if hud:
+		hud.flash(kind)
+	match kind:
+		"hitmarker":
+			Sfx.play_ui(self, "hit", -4.0)
+		"kill":
+			Sfx.play_ui(self, "kill")
+		"hurt":
+			Sfx.play_ui(self, "hurt", -6.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _death_fx(pos: Vector3) -> void:
+	Sfx.play_at(self, "die", pos + Vector3.UP * 0.5)
+	# A quick puff of confetti so everyone sees where the player went down.
+	var parts := CPUParticles3D.new()
+	parts.one_shot = true
+	parts.amount = 40
+	parts.lifetime = 0.9
+	parts.explosiveness = 1.0
+	parts.direction = Vector3.UP
+	parts.spread = 80.0
+	parts.initial_velocity_min = 3.0
+	parts.initial_velocity_max = 6.0
+	parts.scale_amount_min = 0.6
+	parts.scale_amount_max = 1.2
+	var m := BoxMesh.new()
+	m.size = Vector3(0.12, 0.12, 0.12)
+	parts.mesh = m
+	parts.color_ramp = Gradient.new()
+	parts.color_ramp.set_color(0, Color(1.0, 0.85, 0.3))
+	parts.color_ramp.set_color(1, Color(1.0, 0.3, 0.6, 0.0))
+	add_child(parts)
+	parts.global_position = pos + Vector3.UP * 0.6
+	parts.emitting = true
+	parts.finished.connect(parts.queue_free)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> void:
+	Sfx.play_at(self, "shot", from, -4.0)
+	if hit_prop:
+		Sfx.play_at(self, "hit", to)
+	var shooter := get_player(shooter_id)
+	if shooter:
+		from = shooter.muzzle_position() # draw from the gun, not the eye
+	var length := from.distance_to(to)
+	if length < 0.2:
+		return
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.018, 0.018, length)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.85, 0.35, 0.9)
+	var tracer := MeshInstance3D.new()
+	tracer.mesh = mesh
+	tracer.material_override = mat
+	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tracer)
+	var dir := (to - from).normalized()
+	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
+	tracer.look_at_from_position((from + to) * 0.5, to, up)
+	var tw := tracer.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.15)
+	tw.tween_callback(tracer.queue_free)

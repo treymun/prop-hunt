@@ -1,0 +1,19 @@
+You are working alone on this Godot 4.7 multiplayer prop hunt game for the next 10 hours. Nobody will answer questions, so never stop to ask: make a sensible choice, write it down, and keep going.
+
+Start by reading AGENTS.md completely, then WORKLOG.md and `git log --oneline -20`. Follow AGENTS.md exactly, especially "Required checks", "Networking rules" and "Working unattended".
+
+Then repeat this loop until you are told to stop:
+1. Pick the next open `[ ]` item from the AGENTS.md roadmap (top to bottom; skip `[~]` items). If none are left, add new ideas under "Agent ideas" and pick one. Things that make the game more fun for friends playing together come first.
+2. Build the smallest version that works, in small steps.
+3. Run the required checks: the import check with no script errors, then `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` until it prints SMOKE TEST PASSED. For anything visual, take a `--screenshot` (use `--camera` / `--first-hunter` / `--bot` as needed) and actually look at the image. Fix what looks wrong.
+4. Tick the item in AGENTS.md and update any docs that changed (README.md for controls and rules). Add a short entry to WORKLOG.md.
+5. `git add -A` and `git commit -m "<clear message>"`. One feature per commit.
+6. Go straight back to step 1.
+
+Hard rules:
+- Never commit a failing build. If an item still fails after 3 real attempts, throw the attempt away with `git checkout -- .` and `git clean -fd scripts scenes assets`, mark it `[~]` with a note in AGENTS.md, log it in WORKLOG.md, commit that note, and move on.
+- Never weaken the smoke test to make it pass. Never delete working features. Never rewrite git history, push, or touch anything outside this folder.
+- Keep the game playable after every commit. Add smoke test checks for new gameplay features where you reasonably can.
+- After every 5 commits, run the full smoke test and take a few screenshots of both maps to make sure nothing regressed.
+
+Finishing one item is not the end of the task. Keep looping for the full session.

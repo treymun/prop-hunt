@@ -1,0 +1,608 @@
+extends CharacterBody3D
+## One player, built entirely in code (see setup()).
+##
+## Two synchronizers:
+##   InputSync - authority = this player's own peer: sync_pos, sync_look, sync_model_yaw, prop_id
+##   StateSync - authority = server: team, health, max_health, alive, score
+## Other peers don't copy sync_* straight onto the body: they glide towards them
+## (_follow_remote) so remote players move smoothly between network updates.
+## Setters on synced properties refresh the look on every peer.
+
+const WALK_SPEED := 6.0
+const SPRINT_SPEED := 9.5
+const JUMP_VELOCITY := 5.5
+const BASE_MOUSE_SENS := 0.0025
+const HUMAN_HEIGHT := 1.8
+const SPECTATOR_SPEED := 12.0
+const PROP_CAMERA_DISTANCE := 3.5
+
+var peer_id := 0
+var display_name := "Player"
+var is_bot := false
+
+# --- InputSync (owner) ---
+var sync_pos := Vector3.ZERO
+var sync_look := Vector2.ZERO # (pitch, yaw) of the head
+var sync_model_yaw := 0.0
+var prop_id := -1:
+	set(v):
+		var old := prop_id
+		prop_id = v
+		_apply_form()
+		if v != old:
+			_server_on_form_changed()
+
+# --- StateSync (server) ---
+var team: int = PH.Team.NONE:
+	set(v):
+		team = v
+		_apply_form()
+var health: int = PH.PLAYER_HEALTH
+var max_health: int = PH.PLAYER_HEALTH
+var alive := true:
+	set(v):
+		alive = v
+		_apply_form()
+var score := 0
+
+var head: Node3D
+var spring: SpringArm3D
+var camera: Camera3D
+var model: Node3D
+var _visual_key := ""
+var collision: CollisionShape3D
+var name_label: Label3D
+var view_gun: Node3D # first-person gun, only shown to the local hunter
+const MUZZLE_OFFSET := Vector3(0.22, -0.2, -0.75) # from the eye, in head space
+
+var rotation_locked := false
+var _fire_cd := 0.0
+var _taunt_cd := 0.0
+var _unstuck_cd := 0.0
+var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
+var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
+var free_cam := false # owner, when out: fly around instead of following someone
+var _last_step_pos := Vector3.ZERO
+var _step_dist := 0.0
+var _bot_timer := 0.0
+var _bot_move := Vector2.ZERO
+var _built := false
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+
+
+## Called by the spawner on every peer, before the node enters the tree.
+func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
+	peer_id = id
+	display_name = player_name
+	name = str(id)
+	position = spawn_pos
+	sync_pos = spawn_pos
+	collision_layer = PH.LAYER_PLAYERS
+	collision_mask = PH.LAYER_WORLD | PH.LAYER_PLAYERS
+
+	head = Node3D.new()
+	head.name = "Head"
+	add_child(head)
+	spring = SpringArm3D.new()
+	spring.name = "Spring"
+	spring.collision_mask = PH.LAYER_WORLD
+	spring.margin = 0.2
+	head.add_child(spring)
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = Settings.fov
+	spring.add_child(camera)
+	view_gun = Node3D.new()
+	view_gun.name = "ViewGun"
+	view_gun.position = Vector3(0.24, -0.24, -0.45)
+	view_gun.scale = Vector3(0.75, 0.75, 0.75)
+	for part in [[Vector3(0.08, 0.1, 0.5), Vector3(0, 0, 0), Color(0.15, 0.15, 0.17)],
+			[Vector3(0.06, 0.16, 0.08), Vector3(0, -0.1, 0.14), Color(0.3, 0.2, 0.12)],
+			[Vector3(0.03, 0.03, 0.12), Vector3(0, 0.01, -0.3), Color(0.5, 0.5, 0.55)]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary.part_mesh("box", part[0])
+		mi.material_override = PropLibrary.color_material(part[2])
+		mi.position = part[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view_gun.add_child(mi)
+	camera.add_child(view_gun)
+
+	model = Node3D.new()
+	model.name = "Model"
+	add_child(model)
+
+	collision = CollisionShape3D.new()
+	collision.name = "Collision"
+	add_child(collision)
+
+	name_label = Label3D.new()
+	name_label.name = "NameLabel"
+	name_label.text = display_name
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.font_size = 48
+	name_label.outline_size = 12
+	name_label.pixel_size = 0.005
+	add_child(name_label)
+
+	_add_synchronizers()
+	set_multiplayer_authority(id) # recursive: InputSync follows the owner...
+	get_node("StateSync").set_multiplayer_authority(1) # ...but StateSync is the server's.
+	_built = true
+
+
+func _add_synchronizers() -> void:
+	var input_cfg := SceneReplicationConfig.new()
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id"]:
+		input_cfg.add_property(NodePath(path))
+	input_cfg.property_set_replication_mode(NodePath(".:prop_id"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var input_sync := MultiplayerSynchronizer.new()
+	input_sync.name = "InputSync"
+	input_sync.replication_config = input_cfg
+	add_child(input_sync)
+
+	var state_cfg := SceneReplicationConfig.new()
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score"]:
+		var np := NodePath(path)
+		state_cfg.add_property(np)
+		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var state_sync := MultiplayerSynchronizer.new()
+	state_sync.name = "StateSync"
+	state_sync.replication_config = state_cfg
+	add_child(state_sync)
+
+
+func _ready() -> void:
+	spring.add_excluded_object(get_rid())
+	if is_multiplayer_authority():
+		camera.make_current()
+		is_bot = Net.args.has("bot")
+		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
+	_apply_form()
+
+
+## -1 = human (lobby/hunter), otherwise an index into PropLibrary.
+func current_form() -> int:
+	if team == PH.Team.PROP:
+		return clampi(prop_id, 0, PropLibrary.count() - 1)
+	return -1
+
+
+func _form_shape(form: int) -> Shape3D:
+	return PropLibrary.human_shape() if form < 0 else PropLibrary.shape(form)
+
+
+func _form_height(form: int) -> float:
+	return HUMAN_HEIGHT if form < 0 else PropLibrary.size(form).y
+
+
+func _apply_form() -> void:
+	if not _built or not is_inside_tree():
+		return
+	var form := current_form()
+	var height := _form_height(form)
+	var key := "%d/%d" % [form, team]
+	if key != _visual_key:
+		_visual_key = key
+		for c in model.get_children():
+			model.remove_child(c)
+			c.queue_free()
+		if form < 0:
+			var hunter := team == PH.Team.HUNTER
+			var color := Color(0.85, 0.25, 0.2) if hunter else Color(0.6, 0.62, 0.7)
+			model.add_child(PropLibrary.make_human_visual(color, hunter))
+		else:
+			model.add_child(PropLibrary.make_visual(form))
+	if form < 0:
+		head.position = Vector3(0, 1.6, 0)
+		spring.spring_length = 0.0
+	else:
+		head.position = Vector3(0, height + 0.4, 0)
+		spring.spring_length = PROP_CAMERA_DISTANCE
+	collision.shape = _form_shape(form)
+	collision.position = Vector3(0, height * 0.5, 0)
+	name_label.position = Vector3(0, height + 0.5, 0)
+	collision.disabled = not alive
+	if not alive:
+		spring.spring_length = 0.0
+	var first_person_self := is_multiplayer_authority() and spring.spring_length == 0.0
+	model.visible = alive and not first_person_self
+	view_gun.visible = is_multiplayer_authority() and alive and team == PH.Team.HUNTER
+
+
+## Server: a prop changed shape -> rescale its health to the new size, keeping the same percentage.
+func _server_on_form_changed() -> void:
+	if not is_inside_tree() or not multiplayer.is_server() or team != PH.Team.PROP or not alive:
+		return
+	var new_max := PH.prop_max_health(current_form())
+	health = clampi(ceili(float(health) * new_max / maxf(max_health, 1.0)), 1, new_max)
+	max_health = new_max
+	print("[PH] %s is now a %s (%d/%d hp)" % [display_name, PropLibrary.prop_name(current_form()), health, max_health])
+
+
+func _process(_delta: float) -> void:
+	# Names are only shown to teammates (or spectators) so they don't give props away.
+	var me: Node = _game().local_player()
+	name_label.visible = alive and me != null and me != self and (
+		team == PH.Team.NONE or me.team == team or not me.alive)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_multiplayer_authority():
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
+		head.rotation.y -= event.relative.x * sens
+		head.rotation.x = clampf(head.rotation.x - event.relative.y * sens, -1.45, 1.45)
+	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (
+			event.is_action_pressed("shoot") or event.is_action_pressed("spectate_prev")):
+		_cycle_spectate(-1 if event.is_action_pressed("spectate_prev") else 1)
+	elif not alive and event.is_action_pressed("jump") and not _game().input_blocked():
+		free_cam = not free_cam
+	elif _game().input_blocked():
+		return
+	elif event.is_action_pressed("use"):
+		_try_disguise()
+	elif event.is_action_pressed("lock_rotation"):
+		rotation_locked = not rotation_locked
+	elif event.is_action_pressed("taunt"):
+		_try_taunt()
+	elif event.is_action_pressed("unstuck"):
+		_try_unstuck()
+
+
+func _physics_process(delta: float) -> void:
+	if not is_multiplayer_authority():
+		_follow_remote(delta)
+		_footsteps(false)
+		return
+	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
+	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
+	var game := _game()
+	if is_bot:
+		_bot_think(delta, game)
+	if not alive:
+		_spectate(delta)
+		_publish()
+		return
+
+	var frozen: bool = game.is_frozen(self)
+	var input := Vector2.ZERO if frozen else _move_input()
+	var yaw := head.rotation.y
+	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
+	var speed := SPRINT_SPEED if _wants("sprint") else WALK_SPEED
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	elif _wants("jump") and not frozen:
+		velocity.y = JUMP_VELOCITY
+	velocity.x = dir.x * speed
+	velocity.z = dir.z * speed
+	move_and_slide()
+
+	if team != PH.Team.PROP or not rotation_locked:
+		model.rotation.y = yaw
+	collision.rotation.y = model.rotation.y
+	if position.y < -20.0:
+		position = Vector3(0, 2, 0)
+		velocity = Vector3.ZERO
+
+	if team == PH.Team.HUNTER and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
+		_shoot()
+	_footsteps(true)
+	_publish()
+
+
+## Owner: copy our state into the synced properties.
+func _publish() -> void:
+	sync_pos = position
+	sync_look = Vector2(head.rotation.x, head.rotation.y)
+	sync_model_yaw = model.rotation.y
+
+
+## Everyone else: glide towards the owner's last reported state.
+func _follow_remote(delta: float) -> void:
+	var w := 1.0 - exp(-PH.REMOTE_SMOOTHING * delta)
+	if position.distance_to(sync_pos) > PH.REMOTE_SNAP_DISTANCE:
+		position = sync_pos
+	else:
+		position = position.lerp(sync_pos, w)
+	head.rotation.x = lerp_angle(head.rotation.x, sync_look.x, w)
+	head.rotation.y = lerp_angle(head.rotation.y, sync_look.y, w)
+	model.rotation.y = lerp_angle(model.rotation.y, sync_model_yaw, w)
+	collision.rotation.y = model.rotation.y
+
+
+func _move_input() -> Vector2:
+	if is_bot:
+		return _bot_move
+	if _game().input_blocked():
+		return Vector2.ZERO
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
+		return Vector2.ZERO # menu open
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+
+
+func _wants(action: String) -> bool:
+	if is_bot:
+		return action == "shoot"
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _game().input_blocked():
+		return false
+	return Input.is_action_pressed(action)
+
+
+func _spectate(delta: float) -> void:
+	velocity = Vector3.ZERO
+	var target := spectate_target()
+	if target:
+		# Ride along with the watched player (we're invisible and have no collision).
+		position = target.global_position
+		head.position.y = target.head.position.y
+		spring.spring_length = 4.0
+		return
+	spring.spring_length = 0.0
+	var input := _move_input()
+	var dir := head.global_transform.basis * Vector3(input.x, 0, input.y)
+	if _wants("jump"):
+		dir.y += 1.0
+	if dir.length() > 0.01:
+		position += dir.normalized() * SPECTATOR_SPEED * delta
+
+
+## Owner, when out: who we're following, or null for the free camera.
+func spectate_target() -> Node:
+	if free_cam or alive:
+		return null
+	var living: Array = _game().living_players()
+	living.erase(self)
+	if living.is_empty():
+		return null
+	for p in living:
+		if p.peer_id == spectate_id:
+			return p
+	spectate_id = living[0].peer_id
+	return living[0]
+
+
+func _cycle_spectate(step: int) -> void:
+	var living: Array = _game().living_players()
+	living.erase(self)
+	if living.is_empty():
+		return
+	free_cam = false
+	var i := 0
+	for k in living.size():
+		if living[k].peer_id == spectate_id:
+			i = k
+	spectate_id = living[posmod(i + step, living.size())].peer_id
+
+
+## Step sounds from how far the body moved (works for remote players too).
+func _footsteps(is_self: bool) -> void:
+	var p := global_position
+	var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
+	_last_step_pos = p
+	if not alive or moved > 1.0 or moved < 0.001:
+		return
+	_step_dist += moved
+	var is_prop := team == PH.Team.PROP
+	if _step_dist < (PH.PROP_STRIDE if is_prop else PH.HUNTER_STRIDE):
+		return
+	_step_dist = 0.0
+	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
+	Sfx.play_at(_game(), "scrape" if is_prop else "step", p, vol)
+
+
+func _shoot() -> void:
+	_fire_cd = PH.FIRE_COOLDOWN
+	# Recoil kick on the view model.
+	var tw := view_gun.create_tween()
+	tw.tween_property(view_gun, "position:z", -0.36, 0.04)
+	tw.tween_property(view_gun, "position:z", -0.45, 0.12)
+	var origin := camera.global_position
+	var dir := -camera.global_transform.basis.z
+	_server_shoot.rpc_id(1, origin, dir)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_shoot(origin: Vector3, dir: Vector3) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().handle_shot(self, origin, dir.normalized())
+
+
+## Server only. Returns true if this hit killed the player.
+func server_damage(amount: int) -> bool:
+	health = maxi(health - amount, 0)
+	if health == 0 and alive:
+		alive = false
+		return true
+	return false
+
+
+func server_heal(amount: int) -> void:
+	health = mini(health + amount, max_health)
+
+
+# ---------------------------------------------------------------- disguise / unstuck
+
+func _try_disguise() -> void:
+	if team != PH.Team.PROP or not alive:
+		return
+	var from := camera.global_position
+	var to := from - camera.global_transform.basis.z * (PH.DISGUISE_RANGE + spring.spring_length)
+	var q := PhysicsRayQueryParameters3D.create(from, to, PH.LAYER_WORLD, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var c: Object = hit["collider"]
+	if c is Node3D and c.has_meta("prop_id"):
+		become(int(c.get_meta("prop_id")), c.global_rotation.y)
+
+
+## Owner: turn into a prop and copy its facing so we blend in.
+## Refuses (returns false) if there's no room for the new shape nearby.
+func become(id: int, yaw: float) -> bool:
+	if id == current_form():
+		model.rotation.y = yaw
+		rotation_locked = true
+		return true
+	var spot: Variant = _find_free_spot(id, yaw)
+	if spot == null:
+		_game().notice("Not enough room to become a %s here." % PropLibrary.prop_name(id))
+		return false
+	position = spot
+	prop_id = id
+	model.rotation.y = yaw
+	collision.rotation.y = yaw
+	rotation_locked = true
+	return true
+
+
+func _try_unstuck() -> void:
+	if not alive or _unstuck_cd > 0.0:
+		return
+	_unstuck_cd = PH.UNSTUCK_COOLDOWN
+	var spot: Variant = _find_free_spot(current_form(), model.rotation.y)
+	if spot == null:
+		_game().notice("Couldn't find a free spot - try moving.")
+		return
+	position = spot
+	velocity = Vector3.ZERO
+
+
+## Would `form` (rotated by yaw) fit with its feet at `at`?
+func _fits(form: int, at: Vector3, yaw: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _form_shape(form)
+	q.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, _form_height(form) * 0.5 + 0.05, 0))
+	q.collision_mask = PH.LAYER_WORLD | PH.LAYER_PLAYERS
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## The current position if the form fits there, else the nearest free spot within 3 m, else null.
+func _find_free_spot(form: int, yaw: float) -> Variant:
+	if _fits(form, position, yaw):
+		return position
+	for r: float in [0.5, 1.0, 1.5, 2.0, 3.0]:
+		for i in 8:
+			var a := i * TAU / 8.0
+			var p := position + Vector3(cos(a), 0, sin(a)) * r
+			if _fits(form, p, yaw):
+				return p
+	return null
+
+
+# ---------------------------------------------------------------- taunt
+
+func _try_taunt() -> void:
+	if team != PH.Team.PROP or not alive or _taunt_cd > 0.0:
+		return
+	_taunt_cd = PH.TAUNT_COOLDOWN
+	_request_taunt.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_taunt() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	if Time.get_ticks_msec() - last_taunt_ms < int((PH.TAUNT_COOLDOWN - 0.5) * 1000.0):
+		return
+	server_taunt(true)
+
+
+## Server: make this prop taunt. `award` = points (player-triggered); false for auto-taunts.
+func server_taunt(award: bool) -> void:
+	var game := _game()
+	if team != PH.Team.PROP or not alive:
+		return
+	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
+		return
+	last_taunt_ms = Time.get_ticks_msec()
+	if award:
+		score += PH.SCORE_TAUNT
+	_taunt.rpc(randi() % PH.TAUNT_KINDS, not award)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _taunt(kind: int, forced: bool) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var game := _game()
+	print("[PH] %s: %s %s" % [Net.local_name, display_name, "auto-taunted" if forced else "taunted"])
+	Sfx.play_at(game, "taunt%d" % clampi(kind, 0, PH.TAUNT_KINDS - 1), global_position + Vector3.UP * 0.5, 2.0)
+	var me: Node = game.local_player()
+	if me and me.team == PH.Team.HUNTER and me.alive:
+		_taunt_marker(game)
+	if forced and is_multiplayer_authority():
+		game.notice("You were quiet too long - auto-taunt!")
+
+
+## Hunters see a "?" float up where the taunt came from (through walls, briefly).
+func _taunt_marker(game: Node) -> void:
+	var l := Label3D.new()
+	l.text = "?"
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = 96
+	l.outline_size = 16
+	l.pixel_size = 0.008
+	l.modulate = Color(1.0, 0.85, 0.2)
+	game.add_child(l)
+	l.global_position = global_position + Vector3.UP * (_form_height(current_form()) + 0.6)
+	var tw := l.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 1.0, PH.TAUNT_MARKER_TIME)
+	tw.tween_property(l, "modulate:a", 0.0, PH.TAUNT_MARKER_TIME)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## Server -> owner: move to a spawn point and reset per-round state.
+@rpc("any_peer", "call_local", "reliable")
+func reset_to(pos: Vector3, yaw: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	position = pos
+	velocity = Vector3.ZERO
+	head.rotation = Vector3(0, yaw, 0)
+	rotation_locked = false
+	prop_id = -1
+	_publish()
+
+
+## Where shots appear to come from (the gun), for tracers.
+func muzzle_position() -> Vector3:
+	return head.global_transform * MUZZLE_OFFSET
+
+
+func _game() -> Node:
+	return get_parent().get_parent()
+
+
+# ---------------------------------------------------------------- test bot (--bot)
+
+func _bot_think(delta: float, game: Node) -> void:
+	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)
+		game.send_chat(str(Net.args["bot-chat"]).replace("_", " "))
+		Net.args.erase("bot-chat")
+	_bot_timer -= delta
+	if _bot_timer <= 0.0:
+		_bot_timer = randf_range(0.8, 2.0)
+		_bot_move = Vector2(randf_range(-0.5, 0.5), -1.0).normalized() if randf() < 0.8 else Vector2.ZERO
+		head.rotation.y += randf_range(-1.5, 1.5)
+		if team == PH.Team.PROP and randf() < 0.3:
+			_try_taunt()
+		if randf() < 0.1:
+			_try_unstuck()
+	if not alive:
+		return
+	if team == PH.Team.PROP and prop_id < 0 and game.phase != PH.Phase.LOBBY:
+		var decoy: Node3D = game.nearest_decoy(global_position)
+		if decoy and not become(int(decoy.get_meta("prop_id")), decoy.global_rotation.y):
+			prop_id = 1 # small box always fits somewhere; stops retrying every frame
+	elif team == PH.Team.HUNTER and game.phase == PH.Phase.HUNTING:
+		var target: Node3D = game.nearest_living(global_position, PH.Team.PROP)
+		if target:
+			var d := target.global_position + Vector3.UP * 0.4 - camera.global_position
+			head.rotation.y = atan2(-d.x, -d.z)
+			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())

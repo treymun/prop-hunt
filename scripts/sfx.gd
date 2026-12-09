@@ -1,0 +1,163 @@
+class_name Sfx
+extends RefCounted
+## Placeholder sounds synthesized at runtime (no audio files needed yet).
+## Replace with real .wav/.ogg files later: load them in stream() by kind.
+
+const RATE := 22050
+
+static var _cache := {}
+
+
+static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream(kind)
+	p.volume_db = volume_db
+	p.unit_size = 6.0
+	parent.add_child(p)
+	p.global_position = pos
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## Non-positional sound (UI feedback for the local player).
+static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = stream(kind)
+	p.volume_db = volume_db
+	parent.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+static func stream(kind: String) -> AudioStreamWAV:
+	if _cache.has(kind):
+		return _cache[kind]
+	var samples := PackedFloat32Array()
+	match kind:
+		"shot":
+			samples = _noise(0.12, 0.9)
+		"hit":
+			samples = _tone(880.0, 0.07, 0.5, true)
+		"kill":
+			for f in [660.0, 880.0, 1320.0]:
+				samples.append_array(_tone(f, 0.07, 0.4, true))
+		"hurt":
+			samples = _tone(140.0, 0.12, 0.6, true)
+		"die":
+			for i in 8:
+				samples.append_array(_tone(600.0 - i * 60.0, 0.05, 0.4, true))
+		"taunt", "taunt0": # jingle
+			for f in [523.0, 659.0, 784.0, 659.0, 1047.0]:
+				samples.append_array(_tone(f, 0.11, 0.35, true))
+		"taunt1": # boing
+			samples = _sweep(180.0, 820.0, 0.45, 0.5, "sine", 14.0)
+		"taunt2": # quack quack
+			for i in 2:
+				samples.append_array(_sweep(620.0, 330.0, 0.16, 0.45, "square", 0.0))
+				samples.append_array(_silence(0.07))
+		"taunt3": # air horn
+			samples = _mix([_tone(220.0, 0.7, 0.3, true), _tone(277.0, 0.7, 0.25, true), _tone(330.0, 0.7, 0.25, true)])
+		"taunt4": # wolf whistle
+			samples = _sweep(900.0, 1900.0, 0.22, 0.45, "sine", 0.0)
+			samples.append_array(_silence(0.06))
+			samples.append_array(_sweep(900.0, 1700.0, 0.12, 0.45, "sine", 0.0))
+			samples.append_array(_sweep(1700.0, 700.0, 0.3, 0.45, "sine", 0.0))
+		"taunt5": # ba-dum-tss
+			samples = _sweep(160.0, 60.0, 0.14, 0.8, "sine", 0.0)
+			samples.append_array(_silence(0.06))
+			samples.append_array(_sweep(140.0, 55.0, 0.14, 0.8, "sine", 0.0))
+			samples.append_array(_silence(0.08))
+			samples.append_array(_noise(0.35, 0.35))
+		"step":
+			samples = _mix([_sweep(110.0, 50.0, 0.07, 0.7, "sine", 0.0), _noise(0.05, 0.25)])
+		"scrape":
+			samples = _lowpass(_noise(0.14, 0.5), 6)
+		_:
+			samples = _tone(440.0, 0.1, 0.4, false)
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = false
+	wav.data = data
+	_cache[kind] = wav
+	return wav
+
+
+static func _tone(freq: float, dur: float, vol: float, square: bool) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var s := sin(TAU * freq * t)
+		if square:
+			s = signf(s) * 0.6
+		var env := minf(1.0, (n - i) / (RATE * 0.02)) # short fade-out, no click
+		out[i] = s * vol * env
+	return out
+
+
+static func _sweep(f0: float, f1: float, dur: float, vol: float, wave: String, vibrato: float) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / n
+		var f := lerpf(f0, f1, t) * (1.0 + 0.06 * sin(TAU * vibrato * t * dur))
+		phase += TAU * f / RATE
+		var s := sin(phase)
+		if wave == "square":
+			s = signf(s) * 0.6
+		var env := minf(1.0, (n - i) / (RATE * 0.02)) * minf(1.0, i / (RATE * 0.005))
+		out[i] = s * vol * env
+	return out
+
+
+static func _silence(dur: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	return out
+
+
+## Adds several sample arrays together (length of the longest).
+static func _mix(parts: Array) -> PackedFloat32Array:
+	var n := 0
+	for p: PackedFloat32Array in parts:
+		n = maxi(n, p.size())
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for p: PackedFloat32Array in parts:
+		for i in p.size():
+			out[i] += p[i]
+	return out
+
+
+static func _lowpass(src: PackedFloat32Array, width: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(src.size())
+	var acc := 0.0
+	for i in src.size():
+		acc += src[i]
+		if i >= width:
+			acc -= src[i - width]
+		out[i] = acc / width * 1.8
+	return out
+
+
+static func _noise(dur: float, vol: float) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var env := pow(1.0 - float(i) / n, 3.0)
+		out[i] = randf_range(-1.0, 1.0) * vol * env
+	return out
