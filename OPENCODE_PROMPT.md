@@ -5,7 +5,7 @@ Start by reading AGENTS.md completely, then WORKLOG.md and `git log --oneline -2
 Then repeat this loop until you are told to stop:
 1. Pick the next open `[ ]` item from the AGENTS.md roadmap: finish Phase 1 before Phase 2 and so on, top to bottom inside a phase, skipping `[~]` items. Each item says what "done" means - meet that. If everything is done, add new ideas under "Agent ideas" and pick one. Things that make the game more fun for friends playing together come first.
 2. Build the smallest version that works, in small steps.
-3. Run the required checks: the import check with no script errors, then `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` until it prints SMOKE TEST PASSED. For anything visual, take a `--screenshot` (use `--camera` / `--first-hunter` / `--bot` as needed) and actually look at the image. Fix what looks wrong.
+3. Run the required checks: the import check with no script errors, then `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` until it prints SMOKE TEST PASSED. For anything visual, take a `--screenshot` (use `--camera` / `--first-hunter` / `--bot` as needed) and actually look at the image (for guns use `tools/gun_preview.gd`). Fix what looks wrong. If you cannot view images, still take the screenshot to make sure it runs without errors, and keep visual changes simple and careful.
 4. Tick the item in AGENTS.md and update any docs that changed (README.md for controls and rules). Add a short entry to WORKLOG.md.
 5. `git add -A` and `git commit -m "<clear message>"`. One feature per commit.
 6. Go straight back to step 1.
