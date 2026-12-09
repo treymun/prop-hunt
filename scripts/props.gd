@@ -316,6 +316,44 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.15, 0.06, 0.15), "pos": Vector3(0, 0.78, 0), "color": METAL},
 		{"s": "cyl", "size": Vector3(0.31, 0.04, 0.31), "pos": Vector3(0, 0.5, 0), "color": Color(0.9, 0.85, 0.8)},
 	]},
+	# --- added in 0.7 (school map) ---
+	{"name": "Locker", "shape": "box", "size": Vector3(0.5, 1.8, 0.5), "color": Color(0.3, 0.45, 0.6), "parts": [
+		{"s": "box", "size": Vector3(0.5, 1.8, 0.5), "pos": Vector3(0, 0.9, 0), "color": Color(0.3, 0.45, 0.6)},
+		{"s": "box", "size": Vector3(0.44, 1.7, 0.02), "pos": Vector3(0, 0.9, 0.255), "color": Color(0.35, 0.5, 0.65)},
+		{"s": "box", "size": Vector3(0.3, 0.02, 0.02), "pos": Vector3(0, 1.5, 0.27), "color": DARK},
+		{"s": "box", "size": Vector3(0.3, 0.02, 0.02), "pos": Vector3(0, 1.42, 0.27), "color": DARK},
+		{"s": "box", "size": Vector3(0.3, 0.02, 0.02), "pos": Vector3(0, 1.34, 0.27), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.18, 0.04), "pos": Vector3(0.16, 0.95, 0.28), "color": METAL},
+		{"s": "box", "size": Vector3(0.05, 0.05, 0.02), "pos": Vector3(0.16, 1.12, 0.28), "color": DARK},
+	]},
+	{"name": "School Desk", "shape": "box", "size": Vector3(1.2, 0.75, 0.6), "color": Color(0.72, 0.6, 0.4), "parts": [
+		{"s": "box", "size": Vector3(1.2, 0.06, 0.6), "pos": Vector3(0, 0.72, 0), "color": Color(0.72, 0.6, 0.4)},
+		{"s": "box", "size": Vector3(0.06, 0.7, 0.06), "pos": Vector3(-0.55, 0.35, 0.25), "color": METAL},
+		{"s": "box", "size": Vector3(0.06, 0.7, 0.06), "pos": Vector3(0.55, 0.35, 0.25), "color": METAL},
+		{"s": "box", "size": Vector3(0.06, 0.7, 0.06), "pos": Vector3(-0.55, 0.35, -0.25), "color": METAL},
+		{"s": "box", "size": Vector3(0.06, 0.7, 0.06), "pos": Vector3(0.55, 0.35, -0.25), "color": METAL},
+		{"s": "box", "size": Vector3(0.5, 0.06, 0.35), "pos": Vector3(0.1, 0.62, 0), "color": WHITE},
+	]},
+	{"name": "Globe", "shape": "box", "size": Vector3(0.5, 1.1, 0.5), "color": Color(0.3, 0.55, 0.75), "parts": [
+		{"s": "cyl", "size": Vector3(0.4, 0.05, 0.4), "pos": Vector3(0, 0.025, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.05, 0.5, 0.05), "pos": Vector3(0, 0.3, 0), "color": METAL},
+		{"s": "sphere", "size": Vector3(0.5, 0.5, 0.5), "pos": Vector3(0, 0.75, 0), "color": Color(0.3, 0.55, 0.75)},
+		{"s": "sphere", "size": Vector3(0.3, 0.32, 0.3), "pos": Vector3(-0.04, 0.78, 0.08), "color": Color(0.35, 0.65, 0.3)},
+		{"s": "cyl", "size": Vector3(0.56, 0.02, 0.56), "pos": Vector3(0, 0.75, 0), "color": METAL},
+	]},
+	{"name": "Basketball", "shape": "sphere", "size": Vector3(0.5, 0.5, 0.5), "color": Color(0.85, 0.4, 0.15), "parts": [
+		{"s": "sphere", "size": Vector3(0.5, 0.5, 0.5), "pos": Vector3(0, 0.25, 0), "color": Color(0.85, 0.4, 0.15)},
+		{"s": "box", "size": Vector3(0.5, 0.02, 0.06), "pos": Vector3(0, 0.25, 0), "color": Color(0.1, 0.08, 0.06)},
+		{"s": "box", "size": Vector3(0.06, 0.02, 0.5), "pos": Vector3(0, 0.25, 0), "color": Color(0.1, 0.08, 0.06)},
+		{"s": "cyl", "size": Vector3(0.5, 0.02, 0.5), "pos": Vector3(0, 0.25, 0), "rot": Vector3(90, 0, 0), "color": Color(0.1, 0.08, 0.06)},
+	]},
+	{"name": "Lunch Tray", "shape": "box", "size": Vector3(0.55, 0.2, 0.4), "color": Color(0.75, 0.75, 0.72), "parts": [
+		{"s": "box", "size": Vector3(0.55, 0.04, 0.4), "pos": Vector3(0, 0.03, 0), "color": Color(0.75, 0.75, 0.72)},
+		{"s": "box", "size": Vector3(0.16, 0.08, 0.14), "pos": Vector3(-0.14, 0.09, 0.06), "color": Color(0.7, 0.35, 0.2)},
+		{"s": "box", "size": Vector3(0.12, 0.06, 0.12), "pos": Vector3(0.08, 0.08, -0.06), "color": Color(0.35, 0.65, 0.3)},
+		{"s": "cyl", "size": Vector3(0.08, 0.13, 0.08), "pos": Vector3(0.2, 0.1, 0.1), "color": Color(0.9, 0.9, 0.85)},
+		{"s": "box", "size": Vector3(0.1, 0.02, 0.12), "pos": Vector3(0.12, 0.06, 0.04), "color": METAL},
+	]},
 ]
 
 static var _meshes := {}

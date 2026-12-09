@@ -28,7 +28,7 @@ static var _grain: Texture2D
 
 static func defs() -> Array:
 	if _defs.is_empty():
-		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket(), _def_playground()]
+		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket(), _def_playground(), _def_school()]
 	return _defs
 
 
@@ -440,6 +440,104 @@ static func _def_playground() -> Dictionary:
 		],
 		"lights": [
 			[Vector3(18, 2.2, -19), Color(1.0, 0.95, 0.85), 5.0],
+		],
+	}
+
+
+# ---------------------------------------------------------------- map 5: School
+
+static func _def_school() -> Dictionary:
+	var wall := Color(0.85, 0.84, 0.78)
+	var metal := Color(0.55, 0.57, 0.6)
+	var walls := [
+		# school shell (entrance on the east)
+		Vector4(-24, 0, 0.4, 40), Vector4(0, -20, 48, 0.4), Vector4(0, 20, 48, 0.4),
+		Vector4(24, -11, 0.4, 18), Vector4(24, 11, 0.4, 18),
+		# hallway north wall: classroom A door -16..-14, classroom B -2..0, staff 12..14
+		Vector4(-20, -4, 8, 0.4), Vector4(-8, -4, 12, 0.4), Vector4(6, -4, 12, 0.4), Vector4(19, -4, 10, 0.4),
+		# hallway south wall: cafeteria door -14..-12, gym door 2..4
+		Vector4(-19, 4, 10, 0.4), Vector4(-5, 4, 14, 0.4), Vector4(14, 4, 20, 0.4),
+		# classroom dividers and cafeteria/gym divider
+		Vector4(-8, -12, 0.4, 16), Vector4(8, -12, 0.4, 16), Vector4(-1, 12, 0.4, 16),
+	]
+	var blocks := [
+		{"r": Vector4(-21, 8, 2, 10), "h": 1.0, "color": Color(0.7, 0.72, 0.74), "top": [46, 13, 1, 6], "n": 3}, # cafeteria counter
+		{"r": Vector4(23, 10, 0.4, 3), "h": 2.6, "color": Color(0.35, 0.38, 0.42)}, # gym backboard post
+	]
+	var fixed := [
+		# hallway lockers (north)
+		[42, Vector3(-22, 0, -3.6), 0], [42, Vector3(-20, 0, -3.6), 0], [42, Vector3(-18, 0, -3.6), 0],
+		[42, Vector3(-12, 0, -3.6), 0], [42, Vector3(-10, 0, -3.6), 0], [42, Vector3(-8, 0, -3.6), 0],
+		[42, Vector3(-6, 0, -3.6), 0], [42, Vector3(-4, 0, -3.6), 0],
+		[42, Vector3(2, 0, -3.6), 0], [42, Vector3(4, 0, -3.6), 0], [42, Vector3(6, 0, -3.6), 0],
+		[42, Vector3(8, 0, -3.6), 0], [42, Vector3(10, 0, -3.6), 0],
+		[42, Vector3(16, 0, -3.6), 0], [42, Vector3(18, 0, -3.6), 0], [42, Vector3(20, 0, -3.6), 0],
+		# hallway lockers (south)
+		[42, Vector3(-22, 0, 3.6), 180], [42, Vector3(-20, 0, 3.6), 180], [42, Vector3(-18, 0, 3.6), 180],
+		[42, Vector3(-16, 0, 3.6), 180], [42, Vector3(-10, 0, 3.6), 180], [42, Vector3(-8, 0, 3.6), 180],
+		[42, Vector3(-6, 0, 3.6), 180], [42, Vector3(-4, 0, 3.6), 180], [42, Vector3(-2, 0, 3.6), 180],
+		[42, Vector3(0, 0, 3.6), 180], [42, Vector3(6, 0, 3.6), 180], [42, Vector3(8, 0, 3.6), 180],
+		[42, Vector3(10, 0, 3.6), 180], [42, Vector3(12, 0, 3.6), 180], [42, Vector3(14, 0, 3.6), 180],
+		[42, Vector3(16, 0, 3.6), 180], [42, Vector3(18, 0, 3.6), 180], [42, Vector3(20, 0, 3.6), 180],
+		# classroom A desks + chairs + teacher desk + globe
+		[43, Vector3(-20, 0, -10), 0], [43, Vector3(-16, 0, -10), 0], [43, Vector3(-12, 0, -10), 0],
+		[43, Vector3(-20, 0, -14), 0], [43, Vector3(-16, 0, -14), 0], [43, Vector3(-12, 0, -14), 0],
+		[19, Vector3(-20, 0, -8.9), 0], [19, Vector3(-16, 0, -8.9), 0], [19, Vector3(-12, 0, -8.9), 0],
+		[19, Vector3(-20, 0, -12.9), 0], [19, Vector3(-16, 0, -12.9), 0], [19, Vector3(-12, 0, -12.9), 0],
+		[43, Vector3(-22, 0, -18), 0], [44, Vector3(-22, 0.75, -18), 0],
+		# classroom B desks + chairs + teacher desk + globe
+		[43, Vector3(-4, 0, -10), 0], [43, Vector3(0, 0, -10), 0], [43, Vector3(4, 0, -10), 0],
+		[43, Vector3(-4, 0, -14), 0], [43, Vector3(0, 0, -14), 0], [43, Vector3(4, 0, -14), 0],
+		[19, Vector3(-4, 0, -8.9), 0], [19, Vector3(0, 0, -8.9), 0], [19, Vector3(4, 0, -8.9), 0],
+		[19, Vector3(-4, 0, -12.9), 0], [19, Vector3(0, 0, -12.9), 0], [19, Vector3(4, 0, -12.9), 0],
+		[43, Vector3(6, 0, -18), 0], [44, Vector3(6, 0.75, -18), 0],
+		# staff room
+		[43, Vector3(16, 0, -12), 0], [19, Vector3(16, 0, -10.9), 0], [6, Vector3(22, 0, -18), 0],
+		# cafeteria picnic tables + trays
+		[39, Vector3(-18, 0, 8), 0], [39, Vector3(-18, 0, 14), 0],
+		[39, Vector3(-8, 0, 8), 0], [39, Vector3(-8, 0, 14), 0],
+		[46, Vector3(-18, 0.75, 8), 0], [46, Vector3(-18, 0.75, 14), 0],
+		[46, Vector3(-8, 0.75, 8), 0], [46, Vector3(-8, 0.75, 14), 0],
+		# gym balls
+		[45, Vector3(4, 0, 8), 0], [45, Vector3(8, 0, 14), 0], [45, Vector3(14, 0, 8), 0],
+		[45, Vector3(20, 0, 12), 0], [45, Vector3(16, 0, 18), 0], [45, Vector3(6, 0, 18), 0],
+		[4, Vector3(10, 0, 6), 0], [4, Vector3(18, 0, 6), 0],
+	]
+	return {
+		"name": "School",
+		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
+		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
+		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),
+		"sun_rot": Vector3(-50, 35, 0), "sun_color": Color(1.0, 0.95, 0.85),
+		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(16, 1, -16),
+		"tints": [
+			[Rect2(-24, -20, 16, 16), Color(0.6, 0.5, 0.4)], # classroom A
+			[Rect2(-8, -20, 16, 16), Color(0.58, 0.52, 0.44)], # classroom B
+			[Rect2(8, -20, 16, 16), Color(0.5, 0.45, 0.52)], # staff room
+			[Rect2(-24, -4, 48, 8), Color(0.7, 0.72, 0.74)], # hallway tiles
+			[Rect2(-24, 4, 23, 16), Color(0.66, 0.7, 0.64)], # cafeteria
+			[Rect2(-1, 4, 25, 16), Color(0.64, 0.53, 0.34)], # gym wood
+			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7)], # blue mat
+			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28)], # red mat
+		],
+		"walls": walls,
+		"blocks": blocks,
+		"fixed_decoys": fixed,
+		"rooms": [
+			[Rect2(-23, -19, 14, 14), 10, [43, 19, 44, 1, 6, 32]], # classroom A
+			[Rect2(-7, -19, 14, 14), 10, [43, 19, 44, 1, 6, 32]], # classroom B
+			[Rect2(9, -19, 14, 14), 6, [43, 19, 1, 6, 32]], # staff room
+			[Rect2(-22, -3.2, 44, 6.4), 15, [1, 6, 13, 42, 19, 32]], # hallway
+			[Rect2(-23, 5, 21, 14), 15, [39, 46, 19, 6, 1, 32]], # cafeteria
+			[Rect2(0, 5, 23, 14), 12, [45, 4, 3, 1, 6]], # gym
+		],
+		"lights": [
+			[Vector3(0, 3.4, 0), Color(1.0, 0.95, 0.85), 14.0],
+			[Vector3(-16, 3.4, -12), Color(1.0, 0.95, 0.85), 10.0],
+			[Vector3(0, 3.4, -12), Color(1.0, 0.95, 0.85), 10.0],
+			[Vector3(16, 3.4, -12), Color(1.0, 0.9, 0.8), 9.0],
+			[Vector3(-12, 3.4, 12), Color(1.0, 0.95, 0.85), 11.0],
+			[Vector3(12, 3.4, 12), Color(1.0, 0.92, 0.8), 12.0],
 		],
 	}
 

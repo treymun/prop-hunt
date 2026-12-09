@@ -44,9 +44,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer and a round runs.
    Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
-   builds on every peer and a round runs. Fails on any engine error. Run one scenario with `-Only A` /
-   `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` /
-   `-Only H` / `-Only I` / `-Only J` while iterating. Add checks for new features.
+   builds on every peer and a round runs. Scenario K: the School map builds on every peer and a round
+   runs. Fails on any engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
+   `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
+   `-Only K` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -248,8 +249,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging
   benches, sandbox border/toys, picnic lawn, toilet block (hunter spawn, roof+light); 137 decoys; new
   props ids 37-41 appended. Screenshots from above/playground/picnic/path; smoke J covers it.
-- [ ] **School**: classrooms with desks and chairs, hallway with lockers, gym with mats and balls,
+- [x] **School**: classrooms with desks and chairs, hallway with lockers, gym with mats and balls,
   cafeteria. New props: locker, school desk, globe, basketball, lunch tray.
+  Map 5: 2 classrooms + staff room (hunter spawn), long hallway with 35 lockers, cafeteria with picnic
+  tables/trays/counter, gym with blue/red mats and balls, yard; 152 decoys; new props ids 42-46 appended.
+  Screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers it.
 - [ ] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
 - [ ] Night variant option for any map (darker sky, lamps lit, hunters get a flashlight).
 

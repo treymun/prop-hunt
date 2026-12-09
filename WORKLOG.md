@@ -178,3 +178,10 @@ tower and ramp, a swing frame with hanging bench seats, a bordered sandbox with 
 garden beds and a small roofed toilet block (hunter spawn). Added five props (ids 37-41): Bench,
 Tree Stump, Picnic Table, Traffic Sign, Hydrant (append-only). 137 decoys; screenshots from above and
 inside the playground/picnic/path; smoke J covers the map on every peer and a round.
+
+## 2026-12-09 - School map (DeepSeek)
+Map 5: two classrooms (desks, chairs, globes, teacher desks), a long locker-lined hallway, a staff room
+(hunter spawn), a cafeteria with picnic tables, trays and a counter, and a gym with blue/red mats and
+balls, plus a school yard. Added five props (ids 42-46): Locker, School Desk, Globe, Basketball, Lunch
+Tray (append-only). 152 decoys; screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers
+the map on every peer and a round.
