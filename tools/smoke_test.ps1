@@ -147,6 +147,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "reloaded the AK") "C: the AK reload never completed"
     Check ($st -match "dropped a decoy clone") "C: the prop bot never dropped a decoy clone"
     Check ($st -match "got a speed burst") "C: a hit prop never got its speed burst"
+    Check ($st -match "hit puff") "C: hunter hits never left a puff"
     Check ($st -match "kill cam for Prop") "C: no dead prop got a kill cam"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"

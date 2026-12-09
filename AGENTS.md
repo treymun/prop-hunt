@@ -213,7 +213,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Spectators see hunters' names and props' disguise names above them. `player._process` shows the
   player name to living teammates but switches props to `PropLibrary.prop_name(current_form())` for a dead
   local player; the text updates when the disguise changes and logs `spectator label:` for smoke C.
-- [ ] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
+- [x] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
+  `game._hit_puff` (short white dust CPUParticles3D, server prints "[PH] hit puff") is broadcast at the
+  AK hit point and at the first pellet hit per prop for the shotgun. Smoke C checks the log.
 - [ ] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
 - [ ] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and
   fun stats (most taunts, most finds, longest survivor, most fake props shot). Then reset scores.

@@ -74,7 +74,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - The AK-47 magazine holds 30 rounds; press R to reload (1.8 s, watch the mag drop and go back in).
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that
-  hits a fake object - so don't just spray everything.
+  hits a fake object - so don't just spray everything. Hits on a real prop leave a brief dust puff,
+  so hunter teammates can spot the action.
 - Points: find a prop +3, hunters win +2 each, survive as a prop +3, taunt +1. Everyone takes a turn as hunter.
 
 ## Building an .exe to share

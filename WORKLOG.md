@@ -137,3 +137,9 @@ When the local player is out, the labels above living players switch to red play
 larger yellow disguise names for props (updating whenever a prop changes form). Living teammates keep the
 normal white player-name labels. The dead player's client logs `spectator label: ...`; smoke C checks it, and
 the windowed spectator view was reviewed.
+
+## 2026-12-08 - Hit puffs (DeepSeek)
+Every hit on a real prop now broadcasts a brief white dust puff at the impact point (the AK uses the ray
+hit, the shotgun uses the first pellet hit per prop); teammates can see where the action is. The server
+logs "hit puff"; smoke C checks it. Also shortened the E test-kill delay to 0.3 s so the hunter can't kill
+the prop before the deterministic dead-chat test kill.

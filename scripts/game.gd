@@ -71,7 +71,7 @@ var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
 var _auto_taunt_timer := 0.0
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
 var _kill_done := false
-var _kill_timer := 1.0
+var _kill_timer := 0.3 # long enough for clients to see Hunting, short enough to beat the hunter's shots
 
 
 func _ready() -> void:
@@ -708,6 +708,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 							PropLibrary.prop_name(shooter.current_form()), c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
+			_hit_puff.rpc(to)
 			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
 			_notify.rpc_id(c.peer_id, "hurt")
@@ -736,6 +737,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var ends: Array = []
 	var prop_damage := {} # peer id -> pooled damage
 	var prop_nodes := {}
+	var puff_at := {} # peer id -> first hit position
 	var prop_pellets := 0
 	var decoy_hits := 0
 	for i in PH.SHOTGUN_PELLETS:
@@ -754,6 +756,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			var id: int = c.peer_id
 			prop_damage[id] = int(prop_damage.get(id, 0)) + PH.SHOTGUN_DAMAGE
 			prop_nodes[id] = c
+			if not puff_at.has(id):
+				puff_at[id] = hit["position"]
 			prop_pellets += 1
 		elif c is Node and c.is_in_group("decoy"):
 			decoy_hits += 1
@@ -772,6 +776,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_send_kill_cam(p, shooter.peer_id, p.global_position)
 		else:
 			_maybe_boost(p)
+	for id in puff_at:
+		_hit_puff.rpc(puff_at[id])
 	if hit_any:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
@@ -1181,6 +1187,41 @@ func _grenade_fx(pos: Vector3) -> void:
 	parts.color_ramp = ramp
 	add_child(parts)
 	parts.global_position = pos + Vector3.UP * 0.4
+	parts.emitting = true
+	parts.finished.connect(parts.queue_free)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _hit_puff(pos: Vector3) -> void:
+	if multiplayer.is_server():
+		print("[PH] hit puff")
+	var parts := CPUParticles3D.new()
+	parts.one_shot = true
+	parts.amount = 14
+	parts.lifetime = 0.55
+	parts.explosiveness = 0.9
+	parts.direction = Vector3.UP
+	parts.spread = 80.0
+	parts.initial_velocity_min = 1.0
+	parts.initial_velocity_max = 3.0
+	parts.gravity = Vector3(0, -2, 0)
+	parts.scale_amount_min = 0.5
+	parts.scale_amount_max = 1.2
+	var puff := SphereMesh.new()
+	puff.radius = 0.06
+	puff.height = 0.12
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.vertex_color_use_as_albedo = true
+	puff.material = pmat
+	parts.mesh = puff
+	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.95, 0.8))
+	ramp.set_color(1, Color(0.7, 0.65, 0.55, 0.0))
+	parts.color_ramp = ramp
+	add_child(parts)
+	parts.global_position = pos + Vector3.UP * 0.05
 	parts.emitting = true
 	parts.finished.connect(parts.queue_free)
 
