@@ -55,6 +55,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 			samples = _lobby_loop()
 		"hunt_loop": # tense 8 s pulse while the props hide and the hunt runs
 			samples = _hunt_loop()
+		"heartbeat_loop": # hunter's heartbeat when the sniper's scope is near
+			samples = _heartbeat_loop()
 		"scan": # hunter scanner ping
 			samples = _sweep(420.0, 1400.0, 0.22, 0.25, "sine", 0.0)
 		"grenade": # explosion boom
@@ -191,6 +193,15 @@ static func _hunt_loop() -> PackedFloat32Array:
 	var lead := [293.66, 349.23, 440.0, 349.23] # D4 F4 A4 F4
 	for i in 4:
 		_add_at(out, _sweep(lead[i], lead[i], beat * 0.35, 0.03, "sine", 0.0), int((6 + i * 3) * beat * RATE))
+	return out
+
+
+## Hunter heartbeat: two quick thumps in a one-second loop, pitch/volume driven by the scope proximity.
+static func _heartbeat_loop() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(1.0 * RATE))
+	_add_at(out, _sweep(95.0, 45.0, 0.14, 0.55, "sine", 0.0), 0)
+	_add_at(out, _sweep(85.0, 40.0, 0.12, 0.4, "sine", 0.0), int(0.28 * RATE))
 	return out
 
 

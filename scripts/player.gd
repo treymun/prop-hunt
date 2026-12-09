@@ -81,6 +81,7 @@ var _kill_cam_hidden_model: Node3D
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 var _health_tag: Label3D # local-only health readout above a prop the local hunter hit
 var _health_tag_left := 0.0
+var _heartbeat: AudioStreamPlayer # local hunter: sniper-scope proximity heartbeat
 var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
 var _walk_phase := 0.0
 var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
@@ -232,9 +233,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -260,6 +261,10 @@ func _ready() -> void:
 		camera.make_current()
 		is_bot = Net.args.has("bot")
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
+		_heartbeat = AudioStreamPlayer.new()
+		_heartbeat.stream = Sfx.stream("heartbeat_loop")
+		_heartbeat.volume_db = -30.0
+		add_child(_heartbeat)
 	_apply_form()
 
 
@@ -349,6 +354,34 @@ func _server_on_form_changed() -> void:
 
 
 ## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
+## Local hunter: the sniper's heartbeat gets louder/faster when its scope points near us.
+func _update_heartbeat() -> void:
+	if _heartbeat == null:
+		return
+	var game := _game()
+	var armed_prop: Node = game.get_player(game.last_stand_id) if game.last_stand_id != 0 else null
+	var active: bool = team == PH.Team.HUNTER and alive and armed_prop != null \
+		and armed_prop.alive and armed_prop.armed and armed_prop.zoomed
+	var intensity := 0.0
+	if active:
+		var eye: Vector3 = armed_prop.global_position + Vector3.UP * 1.4
+		var to_me: Vector3 = global_position + Vector3.UP * 1.0 - eye
+		var dist := to_me.length()
+		if dist > 0.1:
+			var forward: Vector3 = -armed_prop.head.global_transform.basis.z
+			var angle := rad_to_deg(acos(clampf(forward.dot(to_me / dist), -1.0, 1.0)))
+			intensity = clampf(1.0 - angle / 25.0, 0.0, 1.0) * clampf(1.0 - dist / 70.0, 0.0, 1.0)
+	if active:
+		if not _heartbeat.playing:
+			_heartbeat.play()
+			print("[PH] %s: heartbeat on" % Net.local_name)
+		_heartbeat.volume_db = lerpf(-32.0, -8.0, intensity)
+		_heartbeat.pitch_scale = lerpf(0.8, 1.55, intensity)
+	elif _heartbeat.playing:
+		_heartbeat.stop()
+		print("[PH] %s: heartbeat off" % Net.local_name)
+
+
 func _update_flashlight() -> void:
 	var on: bool = _game().night and team == PH.Team.HUNTER and alive
 	if flashlight.visible == on:
@@ -360,6 +393,7 @@ func _update_flashlight() -> void:
 
 func _process(_delta: float) -> void:
 	_update_flashlight()
+	_update_heartbeat()
 	if is_multiplayer_authority():
 		var room := MapBuilder.room_at(_game().map_id, global_position)
 		if room != _last_room:

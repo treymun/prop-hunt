@@ -369,7 +369,17 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   map: X". A real vote (or `/map`) still wins. Smoke R checks the rotation.
 - [x] F1 HUD hide toggle for clean screenshots and videos: F1 (rebindable) toggles the HUD CanvasLayer
   and logs "HUD hidden/shown"; `--hide-hud` starts hidden for screenshots. The Esc menu stays available.
-- [ ] Last Stand heartbeat audio for hunters while the sniper is scoped, faster as the scope sweeps near them.
+- [x] Last Stand heartbeat for hunters while the sniper is scoped: a 1 s two-thump loop plays to living
+  hunters while the armed prop is scoped; volume/pitch rise as the sniper's forward direction gets within
+  25° and 70 m of them. `zoomed` is synced in InputSync, the audio is a local AudioStreamPlayer, and the
+  start/stop is logged; smoke C checks "heartbeat on".
+- [ ] Low-gravity host modifier: a synced checkbox that scales player gravity and grenade gravity, so props
+  can make longer jumps (the small first step of the deferred custom-modifier vote).
+- [ ] Night flashlight battery: hunters' flashlights drain while on and recharge when off; HUD battery bar.
+- [ ] Custom crosshair color and size in the Esc settings, saved.
+- [ ] Spectator free-cam speed boost (hold Shift) and a small speed readout.
+- [ ] Weather toggle for outdoor maps (rain/snow GPUParticles3D) with a matching sky tint.
+- [ ] Lobby welcome/MOTD line (host editable) and a "How to play" reminder for new players.
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and
   shown as the first line of the bottom status ("Room: Kitchen"). Smoke A checks the room log; screenshot

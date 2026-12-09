@@ -370,3 +370,11 @@ hidden for clean screenshots/videos.
 When ROUND_OVER ends with no host map pending and no votes cast, the server now switches to a different
 random map for the next round ("No map votes - next map: X"). A vote or /map still takes priority. Smoke R
 checks the rotation message. This keeps small groups cycling maps without anyone voting.
+
+## 2026-12-09 - Last Stand heartbeat (DeepSeek)
+While the armed prop is scoped, living hunters hear a looping two-thump heartbeat. The armed prop's zoom
+state is now synced in InputSync; each hunter's client measures the angle/distance from the sniper's
+synced look to itself, setting volume (-32..-8 dB) and pitch (0.8..1.55) as the scope sweeps within 25
+degrees and 70 m. The local AudioStreamPlayer starts/stops with the scope and logs it; smoke C checks
+"heartbeat on". Also added six new Agent ideas (low gravity, flashlight battery, crosshair settings,
+spectator boost, weather, lobby MOTD).
