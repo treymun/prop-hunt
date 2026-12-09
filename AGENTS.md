@@ -28,7 +28,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
-    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots)
+    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
+    `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
@@ -37,7 +38,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
-2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~5 min).
+2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
@@ -49,9 +50,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
    (`--night=1`, hunter flashlights) and a round runs.
    Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
    builds on every peer and a round runs. Scenario K: the School map builds on every peer and a round
-   runs. Fails on any engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
+   runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
+   back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
+   the client returns to the menu with a clear message. Fails on any engine error.
+   Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
-   `-Only K` while iterating. Add checks for new features.
+   `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -90,6 +94,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - The player's `Collision` shape turns with `Model` (yaw), so long props like the couch are hit where they look.
 - Clients *request* actions with RPCs to the server (`_server_shoot`); the server validates and
   applies them. One-off effects go out as `call_local` RPCs (`_feed`, `_shot_fx`, `_taunt`).
+- Server movement sanity check: a remote player's reported `sync_pos` that repeatedly jumps faster than
+  `PH.MAX_SPEED_CHECK` (25 m/s, well above sprint + speed burst) is snapped back with `reset_to` and logged;
+  the host's own player is trusted. `--teleport-hack` is the smoke test hook.
 - Players are spawned only by the server through `Game/Spawner` (`spawn_function = _spawn_player`).
   Node name = peer id. Anything a peer needs to build a player must be in the spawn data.
 - Grenades are spawned only by the server through `Game/GrenadeSpawner` (`_spawn_grenade`): the server
@@ -310,12 +317,18 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Screenshots at 12 s and 8 s left showed the countdown and two different tips.
 
 ### Phase 5 - robustness and online
-- [ ] Movement sanity check on the server: if a player's synced position jumps faster than
-  `MAX_SPEED_CHECK` (sprint * 1.5) repeatedly, snap them back with `reset_to`. Log it.
+- [x] Movement sanity check on the server: remote `sync_pos` samples are compared at least 50 ms apart;
+  three consecutive jumps above `PH.MAX_SPEED_CHECK` (25 m/s, above sprint + speed burst) snap the player
+  back to the last valid position with `reset_to` and log it. The host's own player is trusted. Smoke Q uses
+  `--teleport-hack` and checks the server + client logs.
 - [x] Ping display in the scoreboard (ENet round-trip time per peer). The server sees every peer; a client
   sees itself ("local") and the server, showing "-" for other clients it has no direct peer for.
-- [ ] Late joiners during a round become spectators until the next round (check this works; add smoke check).
-- [ ] Host leaves -> clients go back to the menu with a clear message (check + smoke check).
+- [x] Late joiners during a round become spectators until the next round: `_sync_players` spawns them with
+  team NONE and `alive = false` (ignored by `_check_win`), the HUD says "Spectating - you will join the next
+  round", and the next round includes them. Server + client log the late join; smoke R checks it and round 2.
+- [x] Host leaves -> clients go back to the menu with a clear message: `server_disconnected` calls
+  `_back_to_menu("Lost connection to the host.")`, which logs the message and shows it on the menu; the host's
+  `--quit-after` now closes the peer cleanly first. Smoke U checks the client's menu message.
 - [ ] Performance: dedicated server with 12 bot clients for 2 rounds; record frame time and log it;
   fix anything over 16 ms. Add as an optional scenario D (`-Only D`, not run by default).
 - [ ] Internet play guide in README: port forwarding steps, firewall prompt, VPN options (Tailscale/ZeroTier).

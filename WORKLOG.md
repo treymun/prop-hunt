@@ -271,3 +271,25 @@ Hunters now get a proper blindfold screen during hiding: black background, "HUNT
 remaining hiding seconds as a big 96 px countdown, and one of seven rotating tips (changes every 4 s,
 seeded by the round). The usual top timer/help and bottom status stay visible. Screenshots at 12 s and 8 s
 showed the countdown and different tips.
+
+## 2026-12-09 - Server movement sanity check (DeepSeek)
+The server now samples each remote player's reported sync position (at least 50 ms apart) and compares the
+horizontal speed. Three consecutive samples above PH.MAX_SPEED_CHECK (25 m/s, well above the 15.2 m/s
+speed-burst maximum) snap the player back to the last valid position with reset_to and log the speed; the
+host's own player is trusted. Added the --teleport-hack client test hook (alternating +30 m jumps two
+seconds into the hunt) and smoke scenario Q, which checks the server snap log and the client stop log.
+
+## 2026-12-09 - Late joiners (DeepSeek)
+Verified and covered the late-join rule: a player joining after the lobby spawns with team NONE and
+alive=false, is ignored by the win check, sees "Spectating - you will join the next round", and is included
+in the next round. The server and the late client log it. New smoke scenario R starts a 2-player round,
+joins Late during the hunt, and checks the server/client late-join logs and that Late plays round 2.
+
+## 2026-12-09 - Host leaves (DeepSeek)
+The client now logs "back to menu (Lost connection to the host.)" and shows the same line on the menu when
+the host quits. The host's quit-after path calls Net.leave (closes ENet, switches to the offline peer) and
+quits 0.3 s later, so clients get a clean server_disconnected without "multiplayer instance isn't active"
+errors. New smoke scenario U starts a host + client, quits the host after 8 s, and checks the client's menu
+message and clean log. Also made the smoke Q teleport hook time-based (a +30 m offset toggling every 120 ms)
+so the anti-cheat check trips reliably, and made the AK reload timer bind the peer id instead of the player
+node so a player leaving mid-reload no longer errors.

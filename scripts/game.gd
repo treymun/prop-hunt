@@ -362,6 +362,8 @@ func _sync_players() -> void:
 			var p: Node = spawner.spawn({"id": id, "name": pname, "pos": MapBuilder.lobby_spawn(map_id, i)})
 			p.team = PH.Team.NONE
 			p.alive = phase == PH.Phase.LOBBY # late joiners spectate until the next round
+			if not p.alive:
+				print("[PH] late join: %s spectates until the next round" % pname)
 			p.score = int(_saved_scores.get(pname, 0))
 		i += 1
 	for p in players_root.get_children():
@@ -990,11 +992,12 @@ func start_reload(p: Node) -> void:
 		return
 	p.reloading = true
 	print("[PH] %s is reloading the AK" % p.display_name)
-	get_tree().create_timer(PH.AK_RELOAD_TIME).timeout.connect(_finish_reload.bind(p))
+	get_tree().create_timer(PH.AK_RELOAD_TIME).timeout.connect(_finish_reload.bind(p.peer_id))
 
 
-func _finish_reload(p: Node) -> void:
-	if not is_instance_valid(p):
+func _finish_reload(peer_id: int) -> void:
+	var p: Node = get_player(peer_id)
+	if p == null or not is_instance_valid(p):
 		return
 	p.reloading = false
 	if p.alive and p.team == PH.Team.HUNTER:

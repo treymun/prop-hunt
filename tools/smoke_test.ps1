@@ -13,7 +13,10 @@
 #   Scenario I: the Supermarket map builds on all peers and a round runs there.
 #   Scenario J: the Playground park map builds on all peers and a round runs there.
 #   Scenario K: the School map builds on all peers and a round runs there.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|K]
+#   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack).
+#   Scenario R: a late joiner spectates during round 1 and plays in round 2.
+#   Scenario U: the host quits and the client returns to the main menu with a clear message.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|K|Q|R|U]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -345,6 +348,57 @@ if ($Only -eq "" -or $Only -eq "K") {
     Check ($st -match "built map School") "K: the server never built the School map"
     Check ((Read-Log $c1) -match "built map School") "K: the client never built the School map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "K: round was not 1 hunter vs 2 props"
+}
+
+# ---------------- Scenario Q: server movement sanity check
+if ($Only -eq "" -or $Only -eq "Q") {
+    $port = 28000 + (Get-Random -Maximum 200)
+    $h = Start-Godot "Q_host" (@("--host", "--name=HostBot", "--bot", "--autostart=2", "--map=0",
+        "--hide-time=3", "--hunt-time=16", "--last-stand=0", "--first-hunter=Cheater",
+        "--port=$port", "--quit-after=26"))
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "Q_cheater" (@("--join=127.0.0.1", "--name=Cheater", "--bot", "--teleport-hack",
+        "--port=$port", "--quit-on-disconnect", "--quit-after=22"))
+    Wait-All @($h, $c) 35
+    Show @($h, $c)
+    Check-Rounds $h; Check-Rounds $c
+    Check ((Read-Log $h) -match "move check:") "Q: the server never detected the teleport hack"
+    Check ((Read-Log $c) -match "teleport hack stopped") "Q: the client was never snapped back"
+}
+
+# ---------------- Scenario R: late joiners spectate until the next round
+if ($Only -eq "" -or $Only -eq "R") {
+    $port = 28200 + (Get-Random -Maximum 200)
+    $opts = @("--port=$port", "--bot", "--map=0", "--hide-time=3", "--hunt-time=8", "--last-stand=0",
+        "--rounds=2", "--quit-after=48")
+    $h = Start-Godot "R_host" (@("--host", "--name=HostBot", "--autostart=2") + $opts)
+    Start-Sleep -Seconds 2
+    $c1 = Start-Godot "R_early" (@("--join=127.0.0.1", "--name=Early") + $opts)
+    Start-Sleep -Seconds 8 # round 1 hunt is running now
+    $c2 = Start-Godot "R_late" (@("--join=127.0.0.1", "--name=Late") + $opts)
+    Wait-All @($h, $c1, $c2) 60
+    Show @($h, $c1, $c2)
+    Check-Rounds $h; Check-Rounds $c1; Check-Rounds $c2
+    Check ((Read-Log $h) -match "late join: Late") "R: the server never logged the late join"
+    Check ((Read-Log $c2) -match "late join - spectating") "R: the late client never knew it spectates"
+    Check ((Read-Log $h) -match "Round 2 on") "R: round 2 never started"
+    Check ((Read-Log $c2) -match "Round 2 on") "R: the late joiner never played round 2"
+}
+
+# ---------------- Scenario U: host leaves -> clients back to the menu
+if ($Only -eq "" -or $Only -eq "U") {
+    $port = 28600 + (Get-Random -Maximum 200)
+    $h = Start-Godot "U_host" @("--host", "--name=HostBot", "--bot", "--port=$port", "--quit-after=8")
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "U_client" @("--join=127.0.0.1", "--name=ClientBot", "--bot", "--port=$port",
+        "--quit-after=16")
+    Wait-All @($h, $c) 25
+    Show @($h, $c)
+    $ct = Read-Log $c
+    Check ($ct -match "connected, my id is") "U_client never connected"
+    Check ($ct -match "back to menu \(Lost connection to the host\.\)") "U: the client did not return to the menu with a clear message"
+    Check ($ct -notmatch "SCRIPT ERROR|Parse Error|ERROR:") "U_client log has errors"
+    Check ((Read-Log $h) -match "quitting \(quit-after\)") "U: the host never quit"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

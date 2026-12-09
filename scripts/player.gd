@@ -84,6 +84,12 @@ var _walk_phase := 0.0
 var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
 var _wobble_phase := 0.0 # prop movement wobble
 var _anim_prev_pos := Vector3.ZERO
+var _check_pos := Vector3.ZERO # server: last accepted reported position
+var _check_ms := 0
+var _check_bad := 0
+var _teleport_hack_done := false
+var _teleport_started := false
+var _late_join_logged := false
 
 var head: Node3D
 var spring: SpringArm3D
@@ -326,6 +332,10 @@ func _update_flashlight() -> void:
 
 func _process(_delta: float) -> void:
 	_update_flashlight()
+	if is_multiplayer_authority() and not alive and team == PH.Team.NONE and not _late_join_logged \
+			and _game().phase != PH.Phase.LOBBY:
+		_late_join_logged = true
+		print("[PH] %s: late join - spectating until the next round" % Net.local_name)
 	# Names are only shown to teammates (or spectators) so they don't give props away.
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
@@ -407,6 +417,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
+		_server_check_movement()
 		_follow_remote(delta)
 		_animate_walk(delta)
 		_footsteps(false)
@@ -489,8 +500,42 @@ func _physics_process(delta: float) -> void:
 ## Owner: copy our state into the synced properties.
 func _publish() -> void:
 	sync_pos = position
+	if Net.args.has("teleport-hack") and not _teleport_hack_done and _game().phase == PH.Phase.HUNTING:
+		_teleport_started = true
+		if int(Time.get_ticks_msec() / 120) % 2 == 0:
+			sync_pos = position + Vector3(30, 0, 0) # test hook: impossible jump
 	sync_look = Vector2(head.rotation.x, head.rotation.y)
 	sync_model_yaw = model.rotation.y
+
+
+## Server: repeated impossible jumps in a remote player's reported position get snapped back.
+func _server_check_movement() -> void:
+	if not multiplayer.is_server() or not alive:
+		return
+	var now := Time.get_ticks_msec()
+	if _check_ms == 0: # first sample
+		_check_ms = now
+		_check_pos = sync_pos
+		return
+	if sync_pos.distance_squared_to(_check_pos) < 0.0004: # no new reported position
+		return
+	var dt := (now - _check_ms) / 1000.0
+	if dt < PH.MAX_SPEED_MIN_INTERVAL: # let a longer baseline build up
+		return
+	var previous := _check_pos
+	var speed := Vector2(sync_pos.x - _check_pos.x, sync_pos.z - _check_pos.z).length() / dt
+	_check_pos = sync_pos
+	_check_ms = now
+	if speed <= PH.MAX_SPEED_CHECK:
+		_check_bad = maxi(_check_bad - 1, 0)
+		return
+	_check_bad += 1
+	if _check_bad >= PH.MAX_SPEED_VIOLATIONS:
+		print("[PH] %s move check: %.0f m/s - snapping back" % [display_name, speed])
+		reset_to.rpc_id(peer_id, previous, head.rotation.y)
+		_check_pos = previous
+		_check_ms = now
+		_check_bad = 0
 
 
 ## Everyone else: glide towards the owner's last reported state.
@@ -1132,6 +1177,9 @@ func _taunt_marker(game: Node) -> void:
 func reset_to(pos: Vector3, yaw: float) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	if not multiplayer.is_server() and _teleport_started and not _teleport_hack_done:
+		_teleport_hack_done = true
+		print("[PH] %s: teleport hack stopped by the server" % Net.local_name)
 	position = pos
 	velocity = Vector3.ZERO
 	head.rotation = Vector3(0, yaw, 0)

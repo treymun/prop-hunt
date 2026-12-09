@@ -130,6 +130,11 @@ const SHOOT_SHAKE_SNIPER := 1.2
 const HIT_SHAKE_DEG := 1.0 # the victim's camera
 const HIT_KNOCKBACK := 3.2 # metres/second pushed away from the shooter
 
+# Anti-cheat: repeated impossible jumps in a client's reported position get it snapped back.
+const MAX_SPEED_CHECK := 25.0 # m/s; sprint + speed burst is ~15, so only real teleports trip this
+const MAX_SPEED_VIOLATIONS := 3 # consecutive fast checks before a snap
+const MAX_SPEED_MIN_INTERVAL := 0.05 # seconds between position samples (avoids burst false positives)
+
 # Last Stand: when one prop is left (in a round that started with 2+), it gets a sniper rifle.
 const LAST_STAND_MIN_TIME := 45.0 # hunt clock is topped up to at least this, so the fight can happen
 const LAST_STAND_SOLO_TIME := 30.0 # in a round that started with 1 prop, arm it when this much hunt time is left

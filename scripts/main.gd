@@ -192,6 +192,7 @@ func _back_to_menu(message: String) -> void:
 		game = null
 	if Net.is_online():
 		Net.leave()
+	print("[PH] %s: back to menu (%s)" % [Net.local_name, message])
 	_pause.hide()
 	_menu_help.hide()
 	_menu.show()
@@ -518,7 +519,11 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 
 func _quit() -> void:
 	print("[PH] %s: quitting (quit-after)" % Net.local_name)
-	get_tree().quit()
+	if Net.is_online():
+		Net.leave() # close the peer and switch to offline, so clients see a clean disconnect
+		get_tree().create_timer(0.3).timeout.connect(func() -> void: get_tree().quit())
+	else:
+		get_tree().quit()
 
 
 func _build_menu() -> void:

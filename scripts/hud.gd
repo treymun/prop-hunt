@@ -490,6 +490,8 @@ func _help(me: Node, phase: int) -> String:
 		return "Back to the lobby in a moment...  -  1-%d: vote for the next map" % mini(6, MapBuilder.count()) \
 			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
 	if not me.alive:
+		if me.team == PH.Team.NONE:
+			return "Spectating - you will join the next round."
 		var target: Node = me.spectate_target()
 		if target:
 			return "Watching %s (%s)  -  Click / Right click: next / previous  -  Space: free camera" % [
