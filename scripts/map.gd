@@ -1024,10 +1024,12 @@ static func _def_house() -> Dictionary:
 	_wall_with_openings(walls, solids, panels, "z", -12.0, 2.0, 10.0, 0.4, 0.0, 6.6, west_s_holes,
 		wall, "plaster", 1.0, wain, trim, true)
 	_window_row(windows, "z", -12.0, west_s_holes)
-	var west_door_holes: Array = [[-1.0, 2.0, 4.2, 5.6]]
-	_wall_with_openings(walls, solids, panels, "z", -12.0, -2.0, 2.0, 0.4, 3.04, 6.6, west_door_holes,
+	# Garden double door: a 2 m x 2.3 m opening with real wall on both sides (was a 4 m gap).
+	var west_door_win: Array = [[-1.0, 2.0, 4.2, 5.6]]
+	var west_door_holes: Array = west_door_win + [[0.0, 2.0, 0.0, 2.3]]
+	_wall_with_openings(walls, solids, panels, "z", -12.0, -2.0, 2.0, 0.4, 0.0, 6.6, west_door_holes,
 		wall, "plaster", 1.0, wain, trim, false)
-	_window_row(windows, "z", -12.0, west_door_holes)
+	_window_row(windows, "z", -12.0, west_door_win)
 	var south_w_holes: Array = [[-9.7, 1.4, 1.9, 2.9]]
 	_wall_with_openings(walls, solids, panels, "x", 10.0, -12.0, -2.0, 0.4, 0.0, 6.6, south_w_holes,
 		wall, "plaster", -1.0, wain, trim, true)
@@ -1494,8 +1496,8 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(1.89, 1.15, 9.35), Vector3(0.06, 2.3, 0.85), wood])
 	panels.append([Vector3(-1.89, 1.15, 9.35), Vector3(0.06, 2.3, 0.85), wood])
 	panels.append([Vector3(6.85, 1.12, 10.42), Vector3(0.06, 2.25, 0.8), wood])
-	panels.append([Vector3(-11.35, 1.15, 1.86), Vector3(0.8, 2.3, 0.06), wood])
-	panels.append([Vector3(-11.35, 1.15, -1.86), Vector3(0.8, 2.3, 0.06), wood])
+	panels.append([Vector3(-11.32, 1.13, 0.96), Vector3(0.95, 2.25, 0.06), wood])
+	panels.append([Vector3(-11.32, 1.13, -0.96), Vector3(0.95, 2.25, 0.06), wood])
 	# Garden-door lantern and a climbing plant on the long west wall.
 	panels.append([Vector3(-12.26, 2.55, 2.65), Vector3(0.2, 0.42, 0.26), Color(0.12, 0.12, 0.13)])
 	panels.append([Vector3(-12.36, 2.55, 2.65), Vector3(0.08, 0.28, 0.16), Color(1.0, 0.85, 0.55)])
@@ -1910,7 +1912,7 @@ static func _def_house() -> Dictionary:
 	doorways = [
 		[Vector2(0, 10), 4.0, "x"],
 		[Vector2(5.5, 10), 3.0, "x"],
-		[Vector2(-12, 0), 4.0, "z"],
+		[Vector2(-12, 0), 2.0, "z"],
 	]
 
 	lights = [
