@@ -17,7 +17,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - Command-line options (after `--`):
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
-    `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--autostart=N` (start rounds once N players are in)
+    `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
+    lit, hunter flashlights), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -42,7 +43,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
-   MVP summary and score reset. Scenario H: the two-storey House map builds on every peer and a round runs.
+   MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
+   (`--night=1`, hunter flashlights) and a round runs.
    Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
    builds on every peer and a round runs. Scenario K: the School map builds on every peer and a round
    runs. Fails on any engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
@@ -64,9 +66,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions, CLI args (`Net.args`) |
 | `main.gd` | Main menu, Esc menu (player settings + host match settings), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
-| `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
+| `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, Last Stand loop, ...) |
@@ -74,9 +76,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
-  `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
+  `map_id`, `night`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
   `dedicated` (Game `PhaseSync`; changing
-  `map_id` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
+  `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
   (player `InputSync`). The owner writes them in `_publish()`; every other peer glides the body
@@ -257,7 +259,12 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
   Each map def has `desc`; `MapBuilder.desc(id)`. The Esc menu shows the selected map's description under
   the picker; the ROUND_OVER vote screen lists every map + description. Screenshots checked both.
-- [ ] Night variant option for any map (darker sky, lamps lit, hunters get a flashlight).
+- [x] Night variant option for any map: host setting "Night" (Esc check box, `/night on|off`, `--night=1`),
+  synced `night` in Game PhaseSync. `MapBuilder.build(root, map_id, night)` swaps in a dark navy sky, dim
+  moon light, thin blue fog, brighter lamp glow + a grid of lamp posts/indoor lamps, and every living hunter
+  gets a `SpotLight3D` flashlight on the camera. Toggling mid-round waits for the lobby (rebuilding would
+  wipe decoys). Smoke H runs the House at night and checks the flashlight; screenshots from above and in
+  first person at night.
 
 ### Phase 4 - feel and presentation
 - [ ] Main menu: big title, background camera slowly orbiting a map, remember last IP and name,

@@ -9,7 +9,7 @@
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
 #   Scenario M: a 1-round match ends in the MVP summary and resets the scores.
-#   Scenario H: the two-storey House map builds on all peers and a round runs there.
+#   Scenario H: the two-storey House map builds on all peers and a round runs there (night mode on, flashlights).
 #   Scenario I: the Supermarket map builds on all peers and a round runs there.
 #   Scenario J: the Playground park map builds on all peers and a round runs there.
 #   Scenario K: the School map builds on all peers and a round runs there.
@@ -263,7 +263,7 @@ if ($Only -eq "" -or $Only -eq "M") {
 if ($Only -eq "" -or $Only -eq "H") {
     $port = 27200 + (Get-Random -Maximum 200)
     $s = Start-Godot "H_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
-        "--map=2", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter",
+        "--map=2", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter", "--night=1",
         "--quit-after=30")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
@@ -277,6 +277,9 @@ if ($Only -eq "" -or $Only -eq "H") {
     Check ($st -match "built map House") "H: the server never built the House map"
     Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "H: round was not 1 hunter vs 2 props"
+    Check ($st -match "night on") "H: the --night=1 flag was not applied"
+    Check ((Read-Log $c1) -match "decoys, night") "H: the client never built the House map at night"
+    Check ((Read-Log $c1) -match "flashlight on") "H: the night hunter never got a flashlight"
 }
 
 # ---------------- Scenario I: Supermarket map

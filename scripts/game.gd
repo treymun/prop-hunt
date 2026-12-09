@@ -36,7 +36,13 @@ var map_id := 0:
 	set(v):
 		var changed := v != map_id
 		map_id = v
-		if changed and is_inside_tree():
+		if changed and is_inside_tree() and _ready_to_build:
+			_build_map()
+var night := false: # host setting: dark map, lamps lit, hunter flashlights
+	set(v):
+		var changed := v != night
+		night = v
+		if changed and is_inside_tree() and _ready_to_build:
 			_build_map()
 var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
@@ -68,6 +74,8 @@ var _round_finds := {} # peer id -> props found this round
 var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
+var _pending_night := -1 # night change requested mid-round (-1 = none), applied back in the lobby
+var _ready_to_build := false # guard: don't rebuild the map twice while _ready is still applying settings
 var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
 var _match_done := false
 var _match_taunts := {} # display name -> player-triggered taunts
@@ -95,6 +103,12 @@ func _ready() -> void:
 			last_stand_on = v is bool or str(v).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			last_stand_on = Settings.host_last_stand
+		if Net.args.has("night"):
+			var vn: Variant = Net.args["night"]
+			night = vn is bool or str(vn).to_lower() not in ["0", "false", "off", "no"]
+		else:
+			night = Settings.host_night
+	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
 
@@ -136,24 +150,26 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
-		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s%s" % [
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s%s" % [
 			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
-			"on" if last_stand_on else "off", " (dedicated)" if dedicated else ""])
+			"on" if last_stand_on else "off", "on" if night else "off",
+			" (dedicated)" if dedicated else ""])
 
 
 func _build_map() -> void:
 	if _map:
 		remove_child(_map)
 		_map.queue_free()
-	_map = MapBuilder.build(self, map_id)
+	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
-	print("[PH] %s: built map %s (%d decoys)" % [Net.local_name, MapBuilder.map_name(map_id), get_tree().get_nodes_in_group("decoy").size()])
+	print("[PH] %s: built map %s (%d decoys%s)" % [Net.local_name, MapBuilder.map_name(map_id),
+		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else ""])
 
 
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated"]:
+			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -411,6 +427,18 @@ func set_match_setting(key: String, value: Variant) -> void:
 					armed_prop.armed = false
 					armed_prop.ammo = 0
 				last_stand_id = 0
+		"night":
+			var want := bool(value)
+			Settings.host_night = want
+			if want == night:
+				pass
+			elif phase == PH.Phase.LOBBY:
+				_pending_night = -1
+				_change_night(want)
+				_feed.rpc("Night: %s" % ("on" if want else "off"))
+			else: # rebuilding the map mid-round would wipe the decoys; wait for the lobby
+				_pending_night = 1 if want else 0
+				_feed.rpc("Night %s: next round" % ("on" if want else "off"))
 	if not Net.args.has("name"): # test runs don't touch the player's saved settings
 		Settings.save()
 
@@ -424,6 +452,13 @@ func _change_map(id: int) -> void:
 	for p in all_players():
 		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
 		i += 1
+
+
+func _change_night(on: bool) -> void:
+	if on == night:
+		return
+	night = on # the setter rebuilds the map on every peer
+	print("[PH] night: %s" % ("on" if night else "off"))
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -487,6 +522,9 @@ func start_round() -> void:
 	_set_phase(PH.Phase.HIDING, hide_time)
 	_feed.rpc("Round %d on %s: %d hunter(s) vs %d prop(s). Props, hide!" % [
 		round_num, MapBuilder.map_name(map_id), hunters, n - hunters])
+	if night:
+		_feed.rpc("Night round: hunters carry flashlights.")
+		print("[PH] night round: hunters carry flashlights")
 
 
 func _set_phase(p: int, duration: float) -> void:
@@ -636,6 +674,10 @@ func _return_to_lobby() -> void:
 			_feed.rpc("Map vote: %s wins!" % MapBuilder.map_name(winner))
 			if winner != map_id:
 				_change_map(winner)
+	if _pending_night >= 0: # night was toggled mid-round; rebuild now that the round is over
+		var want_night := _pending_night == 1
+		_pending_night = -1
+		_change_night(want_night)
 	_votes.clear()
 	vote_counts = {}
 	var i := 0
@@ -1143,8 +1185,16 @@ func _chat_command(sender: int, text: String) -> void:
 				set_match_setting("laststand", false)
 			else:
 				_chat_reply(sender, "Use /laststand on or /laststand off.")
+		"night":
+			var a := arg.to_lower()
+			if a in ["on", "1", "true", "yes"]:
+				set_match_setting("night", true)
+			elif a in ["off", "0", "false", "no"]:
+				set_match_setting("night", false)
+			else:
+				_chat_reply(sender, "Use /night on or /night off.")
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off")
 
 
 func _chat_reply(to: int, text: String) -> void:

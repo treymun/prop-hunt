@@ -190,3 +190,12 @@ the map on every peer and a round.
 Every map def now carries a one-line `desc` (`MapBuilder.desc(id)`). The Esc menu shows the selected
 map's description under the picker, and the ROUND_OVER vote screen lists every map with its description
 next to the vote count. Screenshots checked both places.
+
+## 2026-12-09 - Night mode (DeepSeek)
+Host setting "Night" (Esc check box, `/night on|off`, `--night=1`), synced as `night` in Game
+PhaseSync. `MapBuilder.build(root, map_id, night)` swaps in a dark navy sky, dim blue moonlight, thin
+fog, brighter lamp glow and a grid of warm lamp posts/hanging lamps (a second, dimmer layer on the House's
+upper floor). Living hunters get a SpotLight3D flashlight on their camera; everyone sees the beam. Toggling
+mid-round is deferred to the lobby because a rebuild would wipe the decoys. Smoke H now runs the House at
+night and checks the server flag, the client's night build and the hunter's flashlight; screenshots from
+above and in first person verified the dark scene, lamps and beam.

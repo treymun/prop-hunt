@@ -24,6 +24,7 @@ extends RefCounted
 
 static var _defs: Array = []
 static var _grain: Texture2D
+static var _lamp_mat: StandardMaterial3D
 
 
 static func defs() -> Array:
@@ -557,12 +558,12 @@ const METAL_SHELF := Color(0.45, 0.47, 0.5)
 
 # ---------------------------------------------------------------- building
 
-static func build(root: Node3D, map_id: int) -> Node3D:
+static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	var d := _def(map_id)
 	var map := Node3D.new()
 	map.name = "Map"
 	root.add_child(map)
-	_environment(map, d)
+	_environment(map, d, night)
 	var half: float = d["half"]
 	var wall_h: float = d["wall_h"]
 
@@ -582,9 +583,13 @@ static func build(root: Node3D, map_id: int) -> Node3D:
 		var light := OmniLight3D.new()
 		light.position = l[0]
 		light.light_color = l[1]
-		light.omni_range = l[2]
-		light.light_energy = 1.5
+		light.omni_range = float(l[2]) * (1.25 if night else 1.0)
+		light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else 1.5
 		map.add_child(light)
+		if night:
+			_lamp_fixture(map, l[0])
+	if night:
+		_night_lamps(map, d)
 
 	for pf: Dictionary in d.get("platforms", []):
 		var pr: Vector4 = pf["r"]
@@ -682,38 +687,109 @@ static func _free(occupied: Array, pos: Vector2, radius: float) -> bool:
 	return true
 
 
-static func _environment(map: Node3D, d: Dictionary) -> void:
+static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = d["sky_top"]
-	sky_mat.sky_horizon_color = d["sky_horizon"]
-	sky_mat.ground_horizon_color = d["sky_horizon"]
+	if night:
+		sky_mat.sky_top_color = Color(0.015, 0.02, 0.06)
+		sky_mat.sky_horizon_color = Color(0.05, 0.07, 0.14)
+		sky_mat.ground_horizon_color = Color(0.03, 0.04, 0.09)
+		sky_mat.sky_energy_multiplier = 0.5
+		sky_mat.ground_energy_multiplier = 0.4
+	else:
+		sky_mat.sky_top_color = d["sky_top"]
+		sky_mat.sky_horizon_color = d["sky_horizon"]
+		sky_mat.ground_horizon_color = d["sky_horizon"]
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = PH.NIGHT_AMBIENT if night else 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 1.2
+	env.glow_intensity = 0.85 if night else 0.4
+	env.glow_hdr_threshold = 1.0 if night else 1.2
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.1
+	if night: # thin blue haze so the dark corners still read as depth
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.05, 0.07, 0.13)
+		env.fog_density = 0.004
 	var we := WorldEnvironment.new()
 	we.environment = env
 	map.add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = d["sun_rot"]
-	sun.light_color = d["sun_color"]
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-62, -40, 0) if night else d["sun_rot"]
+	sun.light_color = Color(0.62, 0.72, 1.0) if night else d["sun_color"]
+	sun.light_energy = 0.16 if night else 1.1 # moonlight
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	map.add_child(sun)
+
+
+## Warm glowing bulb for the map's own lamps (visual only).
+static func _lamp_fixture(map: Node3D, pos: Vector3) -> void:
+	if _lamp_mat == null:
+		_lamp_mat = StandardMaterial3D.new()
+		_lamp_mat.albedo_color = Color(1.0, 0.95, 0.8)
+		_lamp_mat.emission_enabled = true
+		_lamp_mat.emission = Color(1.0, 0.9, 0.65)
+		_lamp_mat.emission_energy_multiplier = 2.0
+	var bulb := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.13
+	sphere.height = 0.26
+	bulb.mesh = sphere
+	bulb.material_override = _lamp_mat
+	bulb.position = pos
+	map.add_child(bulb)
+
+
+## A grid of soft lamps spread over the whole map, so night rounds stay readable.
+static func _night_lamps(map: Node3D, d: Dictionary) -> void:
+	var half: float = d["half"]
+	var wall_h: float = d["wall_h"]
+	var outdoor := wall_h < 3.0
+	var y := 2.7 if outdoor else minf(wall_h - 0.4, 3.0)
+	var offsets: Array[float] = [-0.62, 0.0, 0.62]
+	for ox in offsets:
+		for oz in offsets:
+			if ox == 0.0 and oz == 0.0:
+				continue # the map's own lamps usually cover the middle
+			_lamp(map, Vector3(ox * half, y, oz * half), Color(1.0, 0.93, 0.78), 15.0, 2.1, outdoor)
+	if wall_h > 5.0: # two-storey maps: a second, dimmer layer for the upper floor
+		for ox in offsets:
+			for oz in offsets:
+				if ox == 0.0 and oz == 0.0:
+					continue
+				_lamp(map, Vector3(ox * half, wall_h - 1.5, oz * half), Color(1.0, 0.9, 0.75), 12.0, 1.7, false)
+
+
+static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energy: float, pole: bool) -> void:
+	var light := OmniLight3D.new()
+	light.position = pos
+	light.light_color = color
+	light.omni_range = range_m
+	light.light_energy = energy
+	light.shadow_enabled = false
+	map.add_child(light)
+	_lamp_fixture(map, pos)
+	var post := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.035
+	cyl.bottom_radius = 0.05
+	cyl.height = maxf(pos.y - (0.1 if pole else 0.15), 0.1)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.18, 0.18, 0.2)
+	post.mesh = cyl
+	post.material_override = mat
+	post.position = pos - Vector3(0, cyl.height * 0.5 + 0.13, 0)
+	map.add_child(post)
 
 
 ## Subtle world-space grain so walls and floors aren't flat colour.

@@ -86,6 +86,7 @@ var name_label: Label3D
 var view_gun: Node3D # first-person gun, only shown to the local hunter
 var shotgun_view: Node3D # first-person shotgun for hunters (weapon 1)
 var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
+var flashlight: SpotLight3D # hunters carry one at night
 const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
 const SHOTGUN_VIEW_POS := Vector3(0.2, -0.21, -0.55)
 const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
@@ -151,6 +152,17 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	sniper_view.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
 	sniper_view.visible = false
 	camera.add_child(sniper_view)
+	flashlight = SpotLight3D.new()
+	flashlight.name = "Flashlight"
+	flashlight.position = Vector3(0.22, -0.16, -0.05)
+	flashlight.light_color = Color(1.0, 0.95, 0.82)
+	flashlight.light_energy = PH.FLASHLIGHT_ENERGY
+	flashlight.spot_range = PH.FLASHLIGHT_RANGE
+	flashlight.spot_angle = PH.FLASHLIGHT_ANGLE
+	flashlight.spot_angle_attenuation = 1.2
+	flashlight.shadow_enabled = false
+	flashlight.visible = false
+	camera.add_child(flashlight)
 
 	model = Node3D.new()
 	model.name = "Model"
@@ -276,7 +288,18 @@ func _server_on_form_changed() -> void:
 	print("[PH] %s is now a %s (%d/%d hp)" % [display_name, PropLibrary.prop_name(current_form()), health, max_health])
 
 
+## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
+func _update_flashlight() -> void:
+	var on: bool = _game().night and team == PH.Team.HUNTER and alive
+	if flashlight.visible == on:
+		return
+	flashlight.visible = on
+	if on and is_multiplayer_authority():
+		print("[PH] %s: flashlight on" % Net.local_name)
+
+
 func _process(_delta: float) -> void:
+	_update_flashlight()
 	# Names are only shown to teammates (or spectators) so they don't give props away.
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (

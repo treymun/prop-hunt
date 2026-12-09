@@ -130,6 +130,13 @@ const SNIPER_AMMO := 5 # rounds in the Last Stand rifle; no reload
 const SNIPER_REVEAL_TIME := 2.0 # hunters see where a sniper shot came from, for this long
 const SCORE_SNIPE := 2
 
+# Night mode: dark sky, lit lamps, and a flashlight for every hunter.
+const FLASHLIGHT_RANGE := 26.0
+const FLASHLIGHT_ENERGY := 1.45
+const FLASHLIGHT_ANGLE := 33.0
+const NIGHT_LIGHT_ENERGY := 2.6 # extra brightness for the map's own lamps at night
+const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use 0.75)
+
 # Scope sway: while scoped in, the view drifts slowly. Hold Shift to steady it for a limited time.
 const SCOPE_SWAY_DEG := 0.9 # maximum drift amplitude at the scope edge
 const SCOPE_SWAY_SPEED := 1.1 # how fast the drift wanders

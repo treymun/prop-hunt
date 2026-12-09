@@ -13,12 +13,12 @@ real, innocent object hurts the hunter.
      ZeroTier or Radmin VPN and uses the host's VPN IP.
 3. When everyone is in, the host presses **Enter** to start a round.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
-   Playground park or the School), hiding/hunting time, match length and team split in the **Esc** menu.
+   Playground park or the School), hiding/hunting time, match length, team split and night mode in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
 Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
-`/ratio 4`, `/rounds 6`, `/laststand on|off`.
+`/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`.
 
 ## Controls
 | | |
@@ -57,6 +57,9 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   A tense synth loop plays for everyone during the Last Stand and stops when the round ends; the
   round recap credits how many hunters the sniper took out. If it takes out every hunter, the props win.
   The host can turn Last Stand off for a more classic round in the Esc menu or with `/laststand off`.
+- The host can turn on **Night** (Esc menu or `/night on`) on any map: the sky goes dark, the map lamps
+  glow and extra lamp posts light the paths, and every hunter carries a flashlight. A night switch made
+  during a round applies when everyone is back in the lobby.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
   costs the hunter health like any other decoy, and it vanishes at the end of the round.

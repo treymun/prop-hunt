@@ -338,7 +338,8 @@ func _process(_delta: float) -> void:
 	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
 
 	if phase == PH.Phase.LOBBY:
-		_top.text = "LOBBY  -  %s  -  %d player(s)" % [MapBuilder.map_name(game.map_id), Net.players.size()]
+		_top.text = "LOBBY  -  %s%s  -  %d player(s)" % [MapBuilder.map_name(game.map_id),
+		"  -  NIGHT" if game.night else "", Net.players.size()]
 		var lines := PackedStringArray(["Players:"])
 		for id in Net.players:
 			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))
@@ -438,7 +439,8 @@ func _help(me: Node, phase: int) -> String:
 				target.display_name, PH.team_name(target.team)]
 		return "Free camera: WASD to fly, Space to go up / follow players again"
 	if me.team == PH.Team.HUNTER:
-		return "Left click: shoot  -  1/2: AK/shotgun  -  R: reload  -  Q: scanner  -  G: grenade  -  Fake props hurt you."
+		return "Left click: shoot  -  1/2: AK/shotgun  -  R: reload  -  Q: scanner  -  G: grenade  -  Fake props hurt you." + (
+			"\nNight: your flashlight is on." if game.night else "")
 	if me.armed:
 		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
 	if me.team == PH.Team.PROP:
