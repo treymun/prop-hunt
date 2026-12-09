@@ -272,8 +272,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   name/host address/port (`Settings.last_ip`/`last_port`), and a "How to play" panel with the rules and
   controls. Press Esc there to close it; `--open-help` is the screenshot hook. The Esc menu is now
   scrollable so it fits short screens. Screenshots checked the menu and the help panel.
-- [ ] Hunter player model: simple low-poly human made of parts (head, torso, arms, legs) with a walk
-  cycle (bobbing legs) driven by speed; props see hunters holding their gun.
+- [x] Hunter player model: `PropLibrary.make_human_visual` is now articulated boxes (head, torso, hips,
+  neck, arms, legs, shoes, visor for hunters / eyes in the lobby) instead of one capsule. Hunters carry the
+  AK in a raised right hand; `player._animate_walk` swings the legs and free arm based on measured speed
+  (works for remote players too, smoothed). Screenshot from a fixed camera at the Warehouse hunter spawn
+  showed the idle pose, the gun and mid-stride legs.
 - [ ] Prop movement wobble: props tilt/squash slightly when moving so hunters can spot a moving prop.
 - [ ] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,
   round start horn, win/lose jingles. Volume balance pass.

@@ -467,23 +467,73 @@ static func color_material(color: Color, emit := false) -> Material:
 static func make_human_visual(color: Color, with_gun: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Visual"
-	var body := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.4
-	cap.height = 1.8
-	body.mesh = cap
-	body.material_override = color_material(color)
-	body.position.y = 0.9
-	root.add_child(body)
-	var visor := MeshInstance3D.new()
-	visor.mesh = part_mesh("box", Vector3(0.5, 0.16, 0.2))
-	visor.material_override = color_material(Color(0.1, 0.12, 0.16))
-	visor.position = Vector3(0, 1.5, -0.3)
-	root.add_child(visor)
-	if with_gun: # hunters carry an AK-47
+	var pants := Color(0.16, 0.18, 0.23)
+	var skin := Color(0.82, 0.64, 0.5)
+	var shoes := Color(0.08, 0.08, 0.1)
+	var visor := Color(0.06, 0.08, 0.12)
+	# Torso, hips, neck and head (boxes keep the low-poly prop-hunt look).
+	var body_parts := [
+		["Torso", Vector3(0.52, 0.56, 0.3), Vector3(0, 1.2, 0), color],
+		["Hips", Vector3(0.4, 0.18, 0.28), Vector3(0, 0.9, 0), pants],
+		["Neck", Vector3(0.16, 0.1, 0.16), Vector3(0, 1.5, 0), skin],
+		["Head", Vector3(0.32, 0.3, 0.3), Vector3(0, 1.64, 0), skin],
+	]
+	for p in body_parts:
+		var part := MeshInstance3D.new()
+		part.name = str(p[0])
+		part.mesh = part_mesh("box", p[1])
+		part.material_override = color_material(p[3])
+		part.position = p[2]
+		root.add_child(part)
+	if with_gun: # hunters wear a dark visor and carry the AK-47
+		var v := MeshInstance3D.new()
+		v.mesh = part_mesh("box", Vector3(0.26, 0.09, 0.03))
+		v.material_override = color_material(visor)
+		v.position = Vector3(0, 1.67, -0.16)
+		root.add_child(v)
+	else: # lobby humans get two simple eyes
+		for side in [-1, 1]:
+			var eye := MeshInstance3D.new()
+			eye.mesh = part_mesh("box", Vector3(0.06, 0.06, 0.03))
+			eye.material_override = color_material(visor)
+			eye.position = Vector3(0.08 * side, 1.66, -0.16)
+			root.add_child(eye)
+	# Arms and legs are pivots so player.gd can swing them while walking.
+	for side in [-1, 1]:
+		var arm := Node3D.new()
+		arm.name = "ArmL" if side < 0 else "ArmR"
+		arm.position = Vector3(0.35 * side, 1.4, 0)
+		root.add_child(arm)
+		var sleeve := MeshInstance3D.new()
+		sleeve.mesh = part_mesh("box", Vector3(0.15, 0.5, 0.17))
+		sleeve.material_override = color_material(color)
+		sleeve.position.y = -0.25
+		arm.add_child(sleeve)
+		var hand := MeshInstance3D.new()
+		hand.mesh = part_mesh("box", Vector3(0.13, 0.13, 0.13))
+		hand.material_override = color_material(skin)
+		hand.position.y = -0.54
+		arm.add_child(hand)
+		var leg := Node3D.new()
+		leg.name = "LegL" if side < 0 else "LegR"
+		leg.position = Vector3(0.13 * side, 0.86, 0)
+		root.add_child(leg)
+		var trouser := MeshInstance3D.new()
+		trouser.mesh = part_mesh("box", Vector3(0.19, 0.72, 0.2))
+		trouser.material_override = color_material(pants)
+		trouser.position.y = -0.36
+		leg.add_child(trouser)
+		var shoe := MeshInstance3D.new()
+		shoe.mesh = part_mesh("box", Vector3(0.2, 0.12, 0.3))
+		shoe.material_override = color_material(shoes)
+		shoe.position = Vector3(0, -0.79, -0.04)
+		leg.add_child(shoe)
+	if with_gun: # held in the right hand, so props see hunters carrying their gun
 		var gun := Weapons.make_ak47(true)
-		gun.position = Vector3(0.3, 1.18, -0.5)
-		root.add_child(gun)
+		gun.position = Vector3(0, -0.55, 0) # at the right hand, level in front
+		gun.rotation.x = -1.05
+		root.get_node("ArmR").add_child(gun)
+		root.get_node("ArmR").rotation.x = 1.05 # arm raised so the hand holds the rifle
 	return root
 
 

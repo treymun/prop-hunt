@@ -208,3 +208,11 @@ the screenshot hook `--open-help`. The join address and port are remembered (`Se
 `last_port`, saved only outside `--name` test runs), and the name was already remembered. The Esc
 menu's settings now live in a scroll area so the extra Night row still fits short screens; screenshots
 checked the menu, the help panel and the Esc menu.
+
+## 2026-12-09 - Hunter player model and walk cycle (DeepSeek)
+Replaced the human capsule visual with a low-poly articulated body: head, neck, torso, hips, two arms,
+two legs and shoes. Hunters get a dark visor and carry the AK-47 in a raised right hand (the gun is a
+child of the arm with a compensating rotation so it stays level); lobby humans have eyes and hanging arms.
+`player._animate_walk` measures horizontal speed (works for remote, smoothed players too) and swings the
+legs and free arm with a smoothed sine; the gun arm keeps its raised pose with a small sway. Checked with
+fixed-camera screenshots of a hunter standing at spawn, walking mid-stride and firing.

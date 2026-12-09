@@ -75,6 +75,10 @@ var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
 var _kill_cam_hidden_model: Node3D
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
+var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
+var _walk_phase := 0.0
+var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
+var _anim_prev_pos := Vector3.ZERO
 
 var head: Node3D
 var spring: SpringArm3D
@@ -243,13 +247,21 @@ func _apply_form() -> void:
 	var key := "%d/%d/%s" % [form, team, armed]
 	if key != _visual_key:
 		_visual_key = key
+		_walk_parts.clear()
 		for c in model.get_children():
 			model.remove_child(c)
 			c.queue_free()
 		if form < 0:
 			var hunter := team == PH.Team.HUNTER
 			var color := Color(0.85, 0.25, 0.2) if hunter else Color(0.6, 0.62, 0.7)
-			model.add_child(PropLibrary.make_human_visual(color, hunter))
+			var vis: Node3D = PropLibrary.make_human_visual(color, hunter)
+			model.add_child(vis)
+			_walk_gun_arm = hunter
+			for n in ["ArmL", "ArmR", "LegL", "LegR"]:
+				var part: Node3D = vis.get_node_or_null(n)
+				if part:
+					_walk_parts[n] = part
+			_anim_prev_pos = global_position
 		else:
 			model.add_child(PropLibrary.make_visual(form))
 			if armed: # everyone can see the last prop is packing a rifle
@@ -379,6 +391,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		_follow_remote(delta)
+		_animate_walk(delta)
 		_footsteps(false)
 		return
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
@@ -393,6 +406,7 @@ func _physics_process(delta: float) -> void:
 			_kill_cam_update(delta)
 		else:
 			_spectate(delta)
+		_animate_walk(delta)
 		_publish()
 		return
 
@@ -410,6 +424,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	move_and_slide()
+	_animate_walk(delta)
 
 	if team != PH.Team.PROP or not rotation_locked:
 		model.rotation.y = yaw
@@ -467,6 +482,27 @@ func _follow_remote(delta: float) -> void:
 	head.rotation.y = lerp_angle(head.rotation.y, sync_look.y, w)
 	model.rotation.y = lerp_angle(model.rotation.y, sync_model_yaw, w)
 	collision.rotation.y = model.rotation.y
+
+
+## Simple walk cycle for human bodies (lobby + hunters): legs and the free arm swing with speed.
+func _animate_walk(delta: float) -> void:
+	if _walk_parts.is_empty():
+		return
+	var moved := global_position - _anim_prev_pos
+	_anim_prev_pos = global_position
+	var speed := Vector2(moved.x, moved.z).length() / maxf(delta, 0.0001)
+	if not alive:
+		speed = 0.0
+	var amp := clampf(speed / 5.0, 0.0, 1.0) * 0.65
+	_walk_phase += speed * delta * 2.2
+	var swing := sin(_walk_phase) * amp
+	var arm_r := (1.05 + swing * 0.2) if _walk_gun_arm else (-swing * 0.8)
+	var targets := {"LegL": swing, "LegR": -swing, "ArmL": -swing * 0.8, "ArmR": arm_r}
+	var w := 1.0 - exp(-delta * 14.0)
+	for n in targets:
+		var part: Node3D = _walk_parts.get(n)
+		if part:
+			part.rotation.x = lerp_angle(part.rotation.x, float(targets[n]), w)
 
 
 func _move_input() -> Vector2:
