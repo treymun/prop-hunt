@@ -58,7 +58,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
    (`--night=1`, hunter flashlights) and a round runs.
-   Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
+   Scenario I: the Supermarket map builds on every peer (decoy density 150-220) and a round runs. Scenario J: the Playground park
    builds on every peer and a round runs. Scenario W: `--weather=rain` gives a client the rain view and
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
@@ -88,7 +88,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
-| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
+| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `id_of(name)` lookup for map defs; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
@@ -124,7 +124,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ### Adding content
 - **New prop:** append to `PropLibrary.PROPS` with `shape`/`size` (collision) and `parts` (look), then add
-  its index to some map rooms/blocks. Check it with a `--camera` screenshot.
+  its index to some map rooms/blocks. Give it a unique display name. In map defs, refer to props added in
+  the same pass with `PropLibrary.id_of("Name")` instead of a raw number, so two branches appending props
+  do not collide at merge. Check it with a `--camera` screenshot.
 - Every prop's look and collision live only in `PropLibrary` (`parts` + `size`/`shape`); maps place props
   by id and never build their own prop meshes. A prop model is therefore swappable in one place (for
   example a Tripo GLB replacing `make_visual` for that id) without touching maps. The warehouse props
@@ -297,6 +299,26 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Polish (Claude review): each shelf unit now has a solid 2.25 m back panel and a top board, so the
   aisles are separate corridors instead of see-through rails, and goods sit on both faces (8 slots per
   shelf, 173 decoys).
+  Quality/density pass (0.9): 173 -> 219 decoys and a drop ceiling with a bright panel grid, vents and
+  23 hanging lamps. The whole store is finished with wainscot/baseboards, department floor tints
+  (the old overlapping tints that z-fought are gone), wall-colour bands, high strip windows, storefront
+  windows + sign + awning, door frames, floor markings and 15+ signs. Dressed areas: grocery aisles
+  (108 shelf goods on both faces, price strips, SALE endcaps, hanging aisle signs), checkout (belts,
+  counter fronts with deal posters, baskets, three queue lanes and LANE signs), entrance (trolley bay,
+  basket stacks, promotion table, chequer tiles, mat), produce (two display tables, a low bin, scale,
+  crates/watermelons, green table fronts and sign), bakery/deli (glass service counter with menu board,
+  bread island, two racks, stool), freezer aisle (6 wall freezers, a glass chest freezer, chiller band
+  and FROZEN sign), storage (wall shelving with boards, packing table, lockers, pallets, mop bucket,
+  wet-floor sign, painted H), dairy wall (long chiller with goods, promotion island, bench, bin) and
+  customer service (desk with monitor/printer, flower display, bench, vending machine). New props
+  56-63: Wet Floor Sign, Produce Crate, Soda Crate, Shopping Basket, Bakery Rack, Mop Bucket, Produce
+  Scale, Bread Loaf. They are appended to `PropLibrary.PROPS` and placed by NAME with
+  `PropLibrary.id_of("Name")` (so parallel branches can append props without colliding ids); their
+  look/collision still live only in PropLibrary, so each model stays swappable per id. New optional map
+  key `night_lamps` lets a map replace the generic night lamp grid; the supermarket passes `[]` and
+  relies on its own 23 hanging lamps, so the night store has no floor-lamp posts in the walkways.
+  Checked with before/after screenshots of every area, the storefront, day and night, plus smoke I and
+  the full suite.
 - [x] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
   Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging

@@ -493,3 +493,25 @@ Extinguisher, Vending Machine), appended in PropLibrary and placed by id only. S
 guards the 150-220 decoy range. Checked 12 before/after first-person spots, an overhead view and day/night
 lighting. --import clean and the full smoke test passed (an earlier C run hit the documented
 bot-luck "last prop never got the sniper" flake; C reran clean and the final full run passed).
+
+## 2026-12-09 - Supermarket quality/density pass (DeepSeek)
+Heavy pass on map 3 only. Decoys went from 173 to 219. Added a drop ceiling (platform slab) with a
+light panel grid, vents and 23 hanging lamps, so the store now reads as an interior instead of an
+open-air shed; wainscot/baseboards, trim, high strip windows, storefront windows, a blue SUPERMARKET
+sign, red awning, door frames and 20+ wall/lane/aisle signs finish the shell. Fixed the z-fighting
+floor: the old tints overlapped the full-store tint, now each department has a disjoint tint plus a
+chequered entrance. Areas were rebuilt/dressed: grocery aisles (108 shelf goods on both faces, yellow
+price strips, SALE endcaps, hanging signs), checkout (3 lanes with belts, counter fronts and TODAY'S
+DEALS posters, baskets, queue lines, lane signs), entrance (trolley bay, nested carts, basket stacks,
+promotion table, mat), produce (two display tables with green fronts, low bin, scale, crates and
+watermelons, FRESH PRODUCE sign), bakery/deli (glass service counter, menu board, bread island, two
+bakery racks, stool), freezer aisle (6 wall freezers, detailed chest freezer, blue chiller band,
+FROZEN sign), storage (wall shelving with boards, packing table, lockers, pallet, barrels,
+mop bucket, wet-floor sign, painted H), dairy wall (stocked chiller, promo island, bench, bin) and
+customer service (desk with monitor/printer, two-plant flower table, bench, vending machine). Added
+8 props (Wet Floor Sign, Produce Crate, Soda Crate, Shopping Basket, Bakery Rack, Mop Bucket, Produce
+Scale, Bread Loaf), appended to PropLibrary and placed by `PropLibrary.id_of(name)`. New optional
+`night_lamps` map key; the supermarket passes [] so the generic night lamp posts do not spawn inside
+the entrance, and the store's own lamps light night rounds. Checked 11 before/after spots (spawns,
+aisles, freezer, produce, bakery, storage, checkout, entrance, exterior), day and night. --import
+clean; smoke scenario I and the full suite passed with the map at 219 decoys.

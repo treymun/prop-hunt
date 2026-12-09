@@ -333,6 +333,8 @@ if ($Only -eq "" -or $Only -eq "I") {
     $st = Read-Log $s
     Check ($st -match "built map Supermarket") "I: the server never built the Supermarket map"
     Check ((Read-Log $c1) -match "built map Supermarket") "I: the client never built the Supermarket map"
+    Check ($st -match "built map Supermarket \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "I: Supermarket decoy density is outside 150-220"
+    Check ((Read-Log $c1) -match "built map Supermarket \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "I: a client's Supermarket decoy density is outside 150-220"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "I: round was not 1 hunter vs 2 props"
 }
 
