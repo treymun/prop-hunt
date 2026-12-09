@@ -144,7 +144,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` ("laststand_loop", 4 s loop)
   that plays only during the Last Stand and stops at round end. `game._update_last_stand_music` follows the
   synced `last_stand_id` + phase; no extra RPC. Smoke C checks start + stop logs.
-- [ ] Recap line: "Last Stand: <name> sniped N hunter(s)" (use `_snipes`). Smoke C checks the line.
+- [x] Recap line: "Last Stand: <name> sniped N hunter(s)" (uses `_snipes`; always shown when a Last Stand
+  happened, even with N = 0). Added in `game._end_round`; also printed as `[PH] Last Stand: ...`. Smoke C checks the line.
 - [ ] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
 - [ ] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
   games get the feature too. Host setting toggles it with the main switch.

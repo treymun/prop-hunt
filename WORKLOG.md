@@ -39,3 +39,8 @@ Every accepted Last Stand shot broadcasts the sniper's position to hunters. Thei
 New synthesized 4 s tense loop (`Sfx.stream("laststand_loop")`, 120 BPM D-minor pulse, seams cleanly).
 The Game creates a non-positional player on peers with a HUD and starts/stops it from the synced
 `last_stand_id` + phase, so every peer hears it exactly for the Last Stand. Smoke C checks start + stop.
+
+## 2026-12-08 - Last Stand recap line (DeepSeek)
+The round recap now includes "Last Stand: <name> sniped N hunter(s)" whenever a Last Stand happened,
+using the server's `_snipes` counter (0 is shown too, so short Last Stands still get the line). Also
+logged as `[PH] Last Stand: ...`; smoke C checks it.

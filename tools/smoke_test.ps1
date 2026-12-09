@@ -112,6 +112,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
+    Check ($st -match "Last Stand: Prop\w* sniped \d+ hunter\(s\)") "C: missing the Last Stand recap line"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

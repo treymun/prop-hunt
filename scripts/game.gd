@@ -380,6 +380,14 @@ func _end_round(winner: int, text: String) -> void:
 			best_id = int(id)
 	if best_finds > 0 and get_player(best_id):
 		lines.append("Best hunter: %s (%d found)" % [get_player(best_id).display_name, best_finds])
+	if last_stand_id != 0: # always recap the Last Stand, even with 0 kills
+		var sniper := get_player(last_stand_id)
+		var sniper_name := "the last prop"
+		if sniper:
+			sniper_name = str(sniper.display_name)
+		var line := "Last Stand: %s sniped %d hunter(s)" % [sniper_name, _snipes]
+		lines.append(line)
+		print("[PH] %s" % line)
 	var leader: Node = null
 	for p in all_players():
 		if leader == null or p.score > leader.score:
