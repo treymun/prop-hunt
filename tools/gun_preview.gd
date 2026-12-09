@@ -13,7 +13,7 @@ var _out := "user://guns.png"
 func _initialize() -> void:
 	var yaw := 90.0
 	var view := ""
-	var dist := 1.25
+	var dist := 1.6
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.substr(6)
@@ -97,15 +97,19 @@ func _initialize() -> void:
 		cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		return
 	var ak := Weapons.make_ak47(true)
-	ak.position = Vector3(0, 0.25, 0)
+	ak.position = Vector3(0, 0.55, 0)
 	ak.rotation_degrees.y = yaw
 	root.add_child(ak)
+	var sg := Weapons.make_shotgun(true)
+	sg.position = Vector3(0, 0.02, 0)
+	sg.rotation_degrees.y = yaw
+	root.add_child(sg)
 	var sn := Weapons.make_sniper(true)
-	sn.position = Vector3(0, -0.2, 0)
+	sn.position = Vector3(0, -0.55, 0)
 	sn.rotation_degrees.y = yaw
 	root.add_child(sn)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 0.05, dist)
+	cam.position = Vector3(0, 0.0, dist)
 	cam.fov = 50
 	root.add_child(cam)
 	cam.make_current()
