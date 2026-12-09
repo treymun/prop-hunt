@@ -58,7 +58,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
    (`--night=1`, hunter flashlights) and a round runs.
-   Scenario I: the Supermarket map builds on every peer (decoy density 150-220) and a round runs. Scenario J: the Playground park
+   Scenario I: the Supermarket map builds on every peer (decoy density 150-220, 300+ static shelf stock) and a round runs. Scenario J: the Playground park
    builds on every peer and a round runs. Scenario W: `--weather=rain` gives a client the rain view and
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
@@ -132,6 +132,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
   example a Tripo GLB replacing `make_visual` for that id) without touching maps. The warehouse props
   added in 0.8 (ids 47-55: Cardboard Box, Pallet Stack, Metal Crate, Toolbox, Arcade Cabinet, Folding
   Chair, Coffee Maker, Fire Extinguisher, Vending Machine) follow that rule.
+- **Non-interactive shelf dressing:** a map def can list `shelf_dressing` entries
+  `[prop id, Vector3 pos, yaw]`; `MapBuilder.build` adds only `PropLibrary.make_visual` for them (no
+  body, no "decoy" group, shadow casting off), so they are look-alike shelf stock that does not change
+  the decoy count, hit checks or disguise lookup. The supermarket uses this for its packed shelves.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
@@ -319,6 +323,13 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   relies on its own 23 hanging lamps, so the night store has no floor-lamp posts in the walkways.
   Checked with before/after screenshots of every area, the storefront, day and night, plus smoke I and
   the full suite.
+  Shelf-fill follow-up (review of 2e53ac6): every grocery shelf face and level is now filled end to end
+  with ~660 static, non-interactive look-alike goods built from the same `PropLibrary.make_visual`
+  models as the real goods (no collision, no decoy group, no shadow casting). Rows use grouped
+  3-facings per section - cereal/bread on one gondola, cans on the next, drinks/crates on the third,
+  cleaning buckets/cans on the fourth - and skip the real decoy slots. The dairy chillers get the same
+  fill. Decoy count stays 219; the new `shelf_dressing` map key and `[PH] shelf stock: N look-alike
+  goods` log let smoke I check 300+ stock on the server and a client.
 - [x] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
   Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging

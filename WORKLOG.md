@@ -515,3 +515,16 @@ Scale, Bread Loaf), appended to PropLibrary and placed by `PropLibrary.id_of(nam
 the entrance, and the store's own lamps light night rounds. Checked 11 before/after spots (spawns,
 aisles, freezer, produce, bakery, storage, checkout, entrance, exterior), day and night. --import
 clean; smoke scenario I and the full suite passed with the map at 219 decoys.
+
+## 2026-12-09 - Supermarket shelf fill (DeepSeek)
+Follow-up to the review of 2e53ac6: the aisle screenshots still showed 1-3 goods per shelf board. Added
+a new optional `shelf_dressing` map key and `MapBuilder._shelf_row`: it builds non-interactive rows of
+look-alike goods using the exact same `PropLibrary.make_visual` models, placed at ~0.5 m spacing with
+grouped 3-facings, skipping the real decoy slots. The stock has no body, no "decoy" group and no shadow
+casting, so it cannot be shot, copied, collided with or counted as a decoy. The four grocery gondolas
+are now section-coloured - cereal/bread (yellow boxes/brown loaves), cans (multicolour stacks), drinks
+(red soda crates/green bottles) and cleaning (yellow/white buckets/cans) - on both faces and all three
+boards. The dairy wall and east stock chiller get the same treatment. Decoy count stays 219; the new
+`[PH] shelf stock: N look-alike goods` log reports 659 items, and smoke I now checks for 300+ stock on
+both the server and a client. Checked the two review angles (0,1.7,0 looking along and across an aisle)
+plus the cereal and cleaning aisles; --import clean; smoke scenario I and the full suite passed.

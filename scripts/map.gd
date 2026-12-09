@@ -20,6 +20,7 @@ extends RefCounted
 ##   ramps: [{"pos": Vector3, "size": Vector3, "rot": Vector3 degrees, "color": Color}]
 ##   upper_rooms: [[Rect2, count, [prop ids], y]]         decoys on upper floors
 ##   fixed_decoys: [[prop id, Vector3 pos, yaw degrees]]  guaranteed placements
+##   shelf_dressing: [[prop id, Vector3 pos, yaw degrees]]  non-interactive look-alike stock (visual only)
 ##   prop_spawn, hunter_spawn: Vector3 (feet position)
 ##   sky_top, sky_horizon: Color;  sun_rot: Vector3 degrees;  sun_color: Color
 ##   lights: [[Vector3 pos, Color, range]] (optional)
@@ -676,6 +677,7 @@ static func _def_supermarket() -> Dictionary:
 	var blocks: Array = []
 	var platforms: Array = []
 	var fixed: Array = []
+	var dressing: Array = []
 	var doorways: Array = []
 	var marks: Array = []
 	var panels: Array = []
@@ -746,11 +748,25 @@ static func _def_supermarket() -> Dictionary:
 
 	# ---- four long grocery aisles with stocked boards on both faces
 	var shelf_x: Array[float] = [-9.0, -3.0, 3.0, 9.0]
-	var goods_a := [32, 33, 34, 1, produce_crate, soda_crate, 32, 33, loaf]
-	var goods_b := [33, 34, 32, 1, 33, soda_crate, 34, loaf, produce_crate]
+	# each shelf row is a section: cereal/snacks, cans, drinks, cleaning
+	var shelf_sections: Array = [
+		[32, loaf, 32, 1],
+		[33, 33, 1, 33],
+		[soda_crate, 33, soda_crate, 1],
+		[13, 1, 13, 33],
+	]
+	var shelf_fill: Array = [
+		[32, loaf],
+		[33],
+		[soda_crate, 33],
+		[13, 33],
+	]
 	var slots: Array[float] = [-10.6, -8.4, -6.2, -4.0, -1.8, 0.4, 2.6, 4.8, 7.0]
+	var goods_levels: Array[float] = [0.4, 1.08, 1.80]
+	var decoy_rows := {} # "shelf:side:level" -> [[z, half width], ...]
 	var gi := 0
-	for sx: float in shelf_x:
+	for si in shelf_x.size():
+		var sx: float = shelf_x[si]
 		blocks.append({"r": Vector4(sx, -2, 1.2, 20), "h": 0.4, "color": shelf})
 		blocks.append({"r": Vector4(sx, -12, 1.2, 0.3), "h": 2.7, "color": steel})
 		blocks.append({"r": Vector4(sx, 8, 1.2, 0.3), "h": 2.7, "color": steel})
@@ -766,12 +782,26 @@ static func _def_supermarket() -> Dictionary:
 			panels.append([Vector3(sx + side * 0.615, 2.46, -2.0), Vector3(0.02, 0.12, 19.8),
 				Color(0.34, 0.36, 0.38)])
 		for slot: float in slots:
-			for level_y: float in [0.4, 1.08, 1.80]:
-				var id: int = goods_a[gi % goods_a.size()] if gi % 3 != 1 else goods_b[gi % goods_b.size()]
-				var side: float = -0.33 if gi % 2 == 0 else 0.33 # alternate faces of the shelf
-				var yaw: float = 270.0 if side < 0.0 else 90.0
-				fixed.append([id, Vector3(sx + side, level_y, slot), yaw])
+			for li in 3:
+				var section: Array = shelf_sections[si]
+				var id: int = int(section[gi % section.size()])
+				var side_index: int = gi % 2
+				var side: float = -0.33 if side_index == 0 else 0.33
+				var yaw: float = 270.0 if side_index == 0 else 90.0
+				fixed.append([id, Vector3(sx + side, goods_levels[li], slot), yaw])
+				var key := "%d:%d:%d" % [si, side_index, li]
+				var rows: Array = decoy_rows.get(key, [])
+				rows.append([slot, PropLibrary.size(id).x * 0.5])
+				decoy_rows[key] = rows
 				gi += 1
+		# dense static stock: same prop visuals, but not decoys and not collidable
+		for side_index in 2:
+			var side: float = -0.33 if side_index == 0 else 0.33
+			var yaw: float = 270.0 if side_index == 0 else 90.0
+			for li in 3:
+				var key := "%d:%d:%d" % [si, side_index, li]
+				var avoid: Array = decoy_rows.get(key, [])
+				_shelf_row(dressing, shelf_fill[si], sx + side, goods_levels[li], yaw, -11.4, 7.4, avoid)
 	# endcap promotions on the outer gondolas
 	for ec: Array in [[-9.0, 8.85], [9.0, 8.85], [-9.0, -12.85], [9.0, -12.85]]:
 		var ex: float = float(ec[0])
@@ -817,11 +847,19 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(-20.79, level_y + 0.02, -1.0), Vector3(0.012, 0.05, 14.0), Color(0.92, 0.86, 0.62)])
 	var dairy_slots: Array[float] = [-5.6, -1.6, 2.4]
 	var dairy_ids := [32, 33, 1, 33, 34, 32]
+	var dairy_avoid: Array = [[], [], []]
 	var di := 0
 	for slot: float in dairy_slots:
-		for level_y: float in [0.4, 1.08, 1.80]:
-			fixed.append([dairy_ids[di % dairy_ids.size()], Vector3(-21.05, level_y, slot), 90.0])
+		for li in 3:
+			var id: int = int(dairy_ids[di % dairy_ids.size()])
+			fixed.append([id, Vector3(-21.05, goods_levels[li], slot), 90.0])
+			var rows: Array = dairy_avoid[li]
+			rows.append([slot, PropLibrary.size(id).x * 0.5])
+			dairy_avoid[li] = rows
 			di += 1
+	for li in 3:
+		var avoid: Array = dairy_avoid[li]
+		_shelf_row(dressing, [32, 33], -21.05, goods_levels[li], 90.0, -7.3, 5.3, avoid)
 	blocks.append({"r": Vector4(-16.2, 2.6, 3.0, 1.6), "h": 1.0, "color": counter})
 	fixed.append([32, Vector3(-17.1, 1.0, 2.3), 90.0])
 	fixed.append([33, Vector3(-16.2, 1.0, 2.9), 0.0])
@@ -880,10 +918,18 @@ static func _def_supermarket() -> Dictionary:
 	for level_y: float in [1.04, 1.76, 2.48]:
 		platforms.append({"r": Vector4(21.4, -15.0, 1.2, 4.0), "y": level_y, "t": 0.08, "color": steel})
 		panels.append([Vector3(20.79, level_y + 0.02, -15.0), Vector3(0.012, 0.05, 4.0), Color(0.92, 0.86, 0.62)])
+	var stock_avoid: Array = [[], [], []]
 	for slot: float in [-16.0, -14.0]:
-		for level_y: float in [0.4, 1.08, 1.80]:
-			fixed.append([dairy_ids[di % dairy_ids.size()], Vector3(21.05, level_y, slot), 270.0])
+		for li in 3:
+			var id: int = int(dairy_ids[di % dairy_ids.size()])
+			fixed.append([id, Vector3(21.05, goods_levels[li], slot), 270.0])
+			var rows: Array = stock_avoid[li]
+			rows.append([slot, PropLibrary.size(id).x * 0.5])
+			stock_avoid[li] = rows
 			di += 1
+	for li in 3:
+		var avoid: Array = stock_avoid[li]
+		_shelf_row(dressing, [32, 33], 21.05, goods_levels[li], 270.0, -16.7, -13.3, avoid)
 	fixed.append([48, Vector3(18.4, 0, -16.7), 0.0])
 	fixed.append([47, Vector3(18.4, 0.45, -16.7), 20.0])
 	fixed.append([31, Vector3(14.2, 0, -16.9), 90.0])
@@ -1012,6 +1058,7 @@ static func _def_supermarket() -> Dictionary:
 			[Rect2(12, -18, 10, 6), "Stock corner", -1.0, 10.0],
 		],
 		"fixed_decoys": fixed,
+		"shelf_dressing": dressing,
 		"floor_marks": marks,
 		"wall_panels": panels,
 		"windows": windows,
@@ -1339,6 +1386,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		else:
 			occupied.append([Vector2(pos.x, pos.z), rad])
 		n += 1
+	_add_shelf_stock(map, d.get("shelf_dressing", []))
 	for room in d["rooms"]:
 		n += _scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, n, 1.0)
 	for room in d.get("upper_rooms", []):
@@ -1371,6 +1419,32 @@ static func _scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: fl
 		_decoy(map, id, Vector3(pos.x, y, pos.y), yaw, first_index + placed)
 		placed += 1
 	return placed
+
+
+## Fills one shelf board from z0 to z1 with closely spaced static stock, skipping the
+## real decoys already on that board (their z and half-width are in `avoid`).
+static func _shelf_row(out: Array, ids: Array, x: float, y: float, yaw: float,
+		z0: float, z1: float, avoid: Array) -> void:
+	var z := z0
+	var i := 0
+	while z < z1:
+		var id: int = int(ids[(i / 3) % ids.size()])
+		var half: float = PropLibrary.size(id).x * 0.5
+		var center := z + half
+		if center + half > z1:
+			break
+		var blocked := false
+		for a: Array in avoid:
+			if absf(center - float(a[0])) < half + float(a[1]) + 0.06:
+				blocked = true
+				break
+		if blocked:
+			z += 0.18
+			i += 1
+			continue
+		out.append([id, Vector3(x, y, center), yaw])
+		z = center + half + 0.14
+		i += 1
 
 
 static func lobby_spawn(map_id: int, i: int) -> Vector3:
@@ -1883,3 +1957,29 @@ static func _decoy(map: Node3D, id: int, pos: Vector3, yaw: float, index: int) -
 	body.add_child(cs)
 	body.add_child(PropLibrary.make_visual(id))
 	map.add_child(body)
+
+
+## Non-interactive look-alike stock: the same visual as a prop, but no collision and no
+## "decoy" group entry, so it is only dressing and never counts as a real hiding spot.
+static func _add_shelf_stock(map: Node3D, entries: Array) -> void:
+	if entries.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "ShelfStock"
+	root.add_to_group("shelf_stock")
+	map.add_child(root)
+	print("[PH] shelf stock: %d look-alike goods" % entries.size())
+	for e: Array in entries:
+		var v := PropLibrary.make_visual(int(e[0]))
+		var pos: Vector3 = e[1]
+		v.position = pos
+		v.rotation.y = deg_to_rad(float(e[2]))
+		_no_shadow(v)
+		root.add_child(v)
+
+
+static func _no_shadow(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_no_shadow(c)
