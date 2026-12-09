@@ -410,7 +410,7 @@ func _update_flashlight_battery(delta: float) -> void:
 	if not is_multiplayer_authority() or team != PH.Team.HUNTER:
 		return
 	var night_on: bool = _game().night and alive
-	if flashlight_on and night_on:
+	if flashlight_on and night_on and _game().phase == PH.Phase.HUNTING: # no drain behind the blindfold
 		var drain := PH.FLASHLIGHT_DRAIN * (60.0 if is_bot and Net.args.has("bot-flashlight") else 1.0)
 		battery = maxf(battery - drain * delta, 0.0)
 		if battery <= 0.0:
