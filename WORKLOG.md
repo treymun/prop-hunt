@@ -493,3 +493,21 @@ Extinguisher, Vending Machine), appended in PropLibrary and placed by id only. S
 guards the 150-220 decoy range. Checked 12 before/after first-person spots, an overhead view and day/night
 lighting. --import clean and the full smoke test passed (an earlier C run hit the documented
 bot-luck "last prop never got the sniper" flake; C reran clean and the final full run passed).
+
+## 2026-12-09 - Office quality/density pass (DeepSeek)
+Heavy pass on map 1 only. Decoys went from 153 to 219 across ten areas: Reception (feature wall with
+PROP HUNT INC. sign, two desk runs, waiting area with benches/coffee table/rug, copiers), Cubicle farm
+(12 desks with chairs, monitors/printers/small boxes, printer station, filing cabinets, water station),
+Conference room (seven chairs around the table, credenza, coffee station, whiteboard with notes, two
+flipcharts, plants), Storage room (three-level shelf units with grouped goods, pallet row with stacked
+boxes, workbench, barrels/cones/bins, yellow safety lines), Break room (kitchen cabinets/backsplash,
+sink/microwave/coffee maker, island with stools and cabinet fronts, dining set, sofa/rug, vending
+machine), Server room (two rows of racks, cooling units, console, cable trays, blue/green/red accent
+lights), Lounge (two seating groups with coffee tables/rugs, TV wall, arcade pair, bookshelves, floor
+lamps), two new Mail and Copy room wings off the corridor, and central planter dividers. Added
+baseboards/wainscot, wall caps, door frames, framed high windows, framed art, corkboards, floor markings,
+chequered break/server floors and pendant lighting; floor layers are ordered base 0 / tints 0.02 /
+checker 0.024 / markings 0.034-0.04 so nothing z-fights. New props 56-59 (Coffee Table, Copier,
+Flipchart, Archive Box) are appended to PropLibrary and placed by id only, so their models stay
+swappable. Screenshots checked every area from inside plus an overhead view, day and night. Smoke
+scenario A now also guards the Office 150-220 decoy range; full smoke test passed.

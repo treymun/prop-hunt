@@ -48,7 +48,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command,
-   the lobby MOTD reaching the client and the Warehouse decoy-density guard (150-220). Scenario B: dedicated server
+   the lobby MOTD reaching the client and the Warehouse and Office decoy-density guards (150-220 each). Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
@@ -129,7 +129,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   by id and never build their own prop meshes. A prop model is therefore swappable in one place (for
   example a Tripo GLB replacing `make_visual` for that id) without touching maps. The warehouse props
   added in 0.8 (ids 47-55: Cardboard Box, Pallet Stack, Metal Crate, Toolbox, Arcade Cabinet, Folding
-  Chair, Coffee Maker, Fire Extinguisher, Vending Machine) follow that rule.
+  Chair, Coffee Maker, Fire Extinguisher, Vending Machine) and the office props added in 0.9 (ids 56-59:
+  Coffee Table, Copier, Flipchart, Archive Box) follow that rule, so their models can be swapped for
+  Tripo GLBs by editing only their `parts` entry.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
@@ -326,6 +328,18 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   `wainscot_color`/`trim_color` (baseboards, wainscot, wall caps, door frames, high windows, roof trusses).
   New props 47-55 appended to `PropLibrary`; all placed by id. Smoke A guards the 150-220 decoy range.
   Screenshots checked all areas, above view, day and night before/after.
+- [x] **Office quality/density pass** (0.9): 219 decoys (from 153) across ten areas - Reception (feature
+  wall, main/second desk, waiting area, copiers), Cubicle farm (12 desks with chairs, printer station,
+  filing cabinets), Conference room (chairs around the table, credenza, coffee station, whiteboard,
+  flipcharts), Storage room (three-level shelf goods, pallet row, workbench, hazard lines), Break room
+  (kitchen cabinets/backsplash, island, dining set, sofa, vending machine), Server room (two rack rows,
+  cooling units, console, cable trays, coloured lights), Lounge (two seating groups, TV wall, arcades,
+  bookshelves), plus new Mail room and Copy room wings and the central corridor planters. Added
+  wainscot/baseboards, framed high windows, door frames, framed art, noticeboards, floor markings and
+  pendants; tones live in `tints`/`checker` and floor marks sit above them at 0.034/0.04 so nothing
+  z-fights. New props 56-59 (Coffee Table, Copier, Flipchart, Archive Box) appended to `PropLibrary`,
+  placed by id only. Smoke A guards the 150-220 decoy range; screenshots checked every room day and night
+  before/after.
 
 ### Phase 4 - feel and presentation
 - [x] Main menu: big gold title over a camera that slowly orbits the Warehouse Block, remembered

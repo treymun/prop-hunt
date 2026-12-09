@@ -455,6 +455,15 @@ static func _def_warehouse() -> Dictionary:
 # ---------------------------------------------------------------- map 1: Office
 
 static func _def_office() -> Dictionary:
+	var desk := Color(0.76, 0.69, 0.56)
+	var cream := Color(0.87, 0.85, 0.79)
+	var wood := Color(0.52, 0.38, 0.25)
+	var partition_a := Color(0.44, 0.5, 0.6)
+	var partition_b := Color(0.52, 0.55, 0.6)
+	var accent_navy := Color(0.18, 0.25, 0.35)
+	var accent_green := Color(0.27, 0.38, 0.32)
+	var accent_teal := Color(0.23, 0.44, 0.45)
+	var charcoal := Color(0.17, 0.19, 0.22)
 	var walls := [
 		# reception (hunters start here), door in the middle
 		Vector4(-13, -16, 22, 0.4), Vector4(13, -16, 22, 0.4),
@@ -466,62 +475,464 @@ static func _def_office() -> Dictionary:
 		Vector4(-14, 11, 0.4, 6), Vector4(-14, 21, 0.4, 6), Vector4(-19, 8, 10, 0.4),
 		# server room (north-east)
 		Vector4(14, 11, 0.4, 6), Vector4(14, 21, 0.4, 6), Vector4(19, 8, 10, 0.4),
+		# mail room (west) and copy room (east), doors 1.5 m wide at z 4.5..6
+		Vector4(-14, 3.25, 0.4, 2.5), Vector4(-14, 7, 0.4, 2),
+		Vector4(14, 3.25, 0.4, 2.5), Vector4(14, 7, 0.4, 2),
 	]
-	var partition := Color(0.45, 0.5, 0.62)
-	var desk := Color(0.75, 0.68, 0.55)
-	var blocks := [
-		{"r": Vector4(-8, -20, 4, 1), "h": 1.1, "color": desk, "top": [18, 16], "n": 2}, # reception desk
-		{"r": Vector4(19, -7, 6, 2.2), "h": 0.75, "color": Color(0.35, 0.25, 0.18), "top": [18, 16], "n": 3}, # conference table
-		{"r": Vector4(-23, 16, 1, 8), "h": 0.95, "color": Color(0.85, 0.85, 0.82), "top": [12, 13], "n": 3}, # break room counter
-		{"r": Vector4(-22, -12, 0.8, 7), "h": 2.4, "color": METAL_SHELF, "top": [1, 13], "n": 3}, # storage shelves
-		{"r": Vector4(-18, -12, 0.8, 7), "h": 2.4, "color": METAL_SHELF, "top": [1, 0], "n": 2},
-		{"r": Vector4(0, 17, 3, 1.2), "h": 0.45, "color": Color(0.35, 0.25, 0.18), "top": [13, 18], "n": 1}, # lounge coffee table
+	var blocks: Array = [
+		# --- reception: main desk, back credenza and a second desk ---------------
+		{"r": Vector4(-8, -20, 4.4, 1.1), "h": 1.1, "color": desk, "top": [18, 16], "n": 2},
+		{"r": Vector4(-8, -22.9, 4.4, 0.6), "h": 0.9, "color": wood, "top": [15, 18], "n": 1},
+		{"r": Vector4(-18, -20, 3.0, 1.0), "h": 1.05, "color": desk, "top": [18], "n": 1},
+		# --- conference: table, credenza and a small coffee station ---------------
+		{"r": Vector4(19, -7, 6.0, 2.2), "h": 0.75, "color": Color(0.36, 0.26, 0.19), "top": [18, 18], "n": 2},
+		{"r": Vector4(23.3, -12.5, 0.9, 4.0), "h": 0.75, "color": wood, "top": [16], "n": 1},
+		{"r": Vector4(17.5, -15.3, 4.0, 0.9), "h": 0.9, "color": cream, "top": [53], "n": 1},
+		# --- storage: workbench, plus the two shelf units built below -------------
+		{"r": Vector4(-14.75, 0.0, 0.9, 3.4), "h": 0.95, "color": wood, "top": [50, 13], "n": 2},
+		# --- break room: kitchen run, island and dining table ---------------------
+		{"r": Vector4(-23, 16, 1, 8), "h": 0.95, "color": Color(0.85, 0.85, 0.82)},
+		{"r": Vector4(-18.5, 14.8, 2.4, 1.0), "h": 0.95, "color": cream},
+		{"r": Vector4(-18.2, 21.6, 2.6, 1.1), "h": 0.75, "color": wood, "top": [46, 46, 33], "n": 2},
+		# --- server room: operator console ----------------------------------------
+		{"r": Vector4(16.5, 22.5, 2.8, 0.9), "h": 0.95, "color": charcoal, "top": [18, 18], "n": 1},
+		# --- lounge: TV credenza ---------------------------------------------------
+		{"r": Vector4(0, 22.95, 3.4, 0.6), "h": 0.6, "color": wood},
+		# --- mail / copy room desks and shelves ------------------------------------
+		{"r": Vector4(-23.4, 4.8, 0.7, 5.2), "h": 1.8, "color": Color(0.4, 0.3, 0.2), "top": [59, 59, 47], "n": 2},
+		{"r": Vector4(-18.6, 7.1, 4.2, 0.9), "h": 0.95, "color": desk, "top": [59, 47], "n": 2},
+		{"r": Vector4(17.3, 3.15, 3.4, 0.9), "h": 0.9, "color": desk},
+		{"r": Vector4(20.5, 7.3, 4.0, 0.8), "h": 1.8, "color": METAL_SHELF, "top": [59, 59, 47], "n": 2},
+		# --- central corridor planters ---------------------------------------------
+		{"r": Vector4(-7, 8, 2.6, 0.9), "h": 0.55, "color": Color(0.26, 0.24, 0.22), "top": [15, 15, 15], "n": 2},
+		{"r": Vector4(7, 8, 2.6, 0.9), "h": 0.55, "color": Color(0.26, 0.24, 0.22), "top": [15, 15, 15], "n": 2},
+		# --- cubicle printer station ------------------------------------------------
+		{"r": Vector4(13.25, -1.0, 0.9, 2.4), "h": 0.9, "color": cream, "top": [16, 1], "n": 1},
 	]
 	# Cubicle farm: 4 x 3 cubicles, each with low partitions and a desk.
+	var row := 0
 	for cx: float in [-9.0, -3.0, 3.0, 9.0]:
 		for cz: float in [-9.0, -3.0, 3.0]:
+			var partition := partition_a if row % 2 == 0 else partition_b
 			blocks.append({"r": Vector4(cx, cz - 2.0, 4.4, 0.12), "h": 1.4, "color": partition})
 			blocks.append({"r": Vector4(cx - 2.2, cz, 0.12, 4.0), "h": 1.4, "color": partition})
-			blocks.append({"r": Vector4(cx + 0.2, cz - 1.45, 3.0, 0.8), "h": 0.75, "color": desk, "top": [18, 18, 16, 13], "n": 2})
+			blocks.append({"r": Vector4(cx + 0.2, cz - 1.45, 3.0, 0.8), "h": 0.75, "color": desk, "top": [18, 18, 16, 1], "n": 2})
+			row += 1
+	var fixed: Array = []
+	# --- reception: seating and lobby dressing ----------------------------------
+	fixed.append([14, Vector3(-8, 0, -21.55), 0]) # receptionist chair
+	fixed.append([14, Vector3(-18, 0, -21.55), 0]) # second desk chair
+	fixed.append([37, Vector3(14, 0, -22.55), 0]) # waiting benches facing each other
+	fixed.append([37, Vector3(14, 0, -17.45), 180])
+	fixed.append([56, Vector3(14, 0, -20.0), 90])
+	fixed.append([30, Vector3(14, 0, -20.0), 0])
+	fixed.append([29, Vector3(14.1, 0.45, -20.0), 0])
+	fixed.append([15, Vector3(10.8, 0, -22.8), 0])
+	fixed.append([15, Vector3(17.2, 0, -17.1), 0])
+	fixed.append([15, Vector3(-15.0, 0, -17.1), 0])
+	fixed.append([57, Vector3(-23.1, 0, -18.2), 90]) # copier
+	fixed.append([8, Vector3(20.8, 0, -17.4), 0]) # water cooler
+	fixed.append([54, Vector3(2.4, 0, -16.7), 0])
+	fixed.append([6, Vector3(-11.2, 0, -16.7), 0])
+	fixed.append([59, Vector3(-22.1, 0, -17.3), 20])
+	fixed.append([59, Vector3(-21.6, 0, -17.9), 5])
+	# --- conference room: seven chairs around the table, two flipcharts ----------
+	for cxi: float in [16.8, 19.0, 21.2]:
+		fixed.append([14, Vector3(cxi, 0, -5.35), 180])
+		fixed.append([14, Vector3(cxi, 0, -8.65), 0])
+	fixed.append([14, Vector3(22.75, 0, -7.0), 270])
+	fixed.append([58, Vector3(22.7, 0, -15.2), 270])
+	fixed.append([58, Vector3(14.9, 0, -11.5), 90])
+	fixed.append([15, Vector3(22.9, 0, 0.8), 0])
+	fixed.append([15, Vector3(15.2, 0, 0.9), 0])
+	fixed.append([8, Vector3(14.8, 0, -2.0), 0])
+	fixed.append([6, Vector3(15.0, 0, 0.2), 0])
+	# --- storage: shelf goods, pallets and safety clutter ------------------------
+	var shelf_y: Array[float] = [0.55, 1.25, 1.95]
+	var west_goods := [[59, 1, 49], [59, 50, 59], [47, 59, 1]]
+	var wi := 0
+	for sz: float in [-13.2, -9.2, -5.2]:
+		for li in 3:
+			var wid: int = int(west_goods[wi % 3][li])
+			fixed.append([wid, Vector3(-23.25, shelf_y[li], sz), 0.0])
+			wi += 1
+	var north_goods := [[59, 1, 13], [1, 50, 59], [47, 59, 49]]
+	var ni := 0
+	for sx: float in [-22.1, -18.8]:
+		for li in 3:
+			var nid: int = int(north_goods[ni % 3][li])
+			fixed.append([nid, Vector3(sx, shelf_y[li], -15.3), 0.0])
+			ni += 1
+	for pz: float in [-11.2, -9.4, -7.6]:
+		fixed.append([48, Vector3(-18.6, 0, pz), 0])
+	fixed.append([47, Vector3(-18.6, 0.45, -11.2), 10])
+	fixed.append([1, Vector3(-18.6, 0.45, -9.4), -15])
+	fixed.append([20, Vector3(-16.0, 0, 0.0), 90]) # workbench stool
+	fixed.append([2, Vector3(-23.0, 0, -0.5), 0])
+	fixed.append([2, Vector3(-22.1, 0, 0.1), 30])
+	fixed.append([3, Vector3(-22.6, 0, -3.3), 0])
+	fixed.append([49, Vector3(-15.8, 0, -14.3), 15])
+	fixed.append([54, Vector3(-14.55, 0, -8.4), 0])
+	fixed.append([6, Vector3(-15.0, 0, 1.2), 0])
+	# --- break room: counter appliances, dining set, sofa ------------------------
+	fixed.append([26, Vector3(-23.0, 0.95, 12.6), 90])
+	fixed.append([12, Vector3(-23.0, 0.95, 17.1), 90])
+	fixed.append([53, Vector3(-23.0, 0.95, 18.4), 90])
+	fixed.append([33, Vector3(-23.0, 0.95, 15.4), 0])
+	fixed.append([5, Vector3(-23.2, 0, 21.7), 90])
+	fixed.append([55, Vector3(-14.75, 0, 9.8), 270])
+	for cxo: float in [-19.0, -17.4]:
+		fixed.append([19, Vector3(cxo, 0, 20.35), 0])
+		fixed.append([19, Vector3(cxo, 0, 22.85), 180])
+	fixed.append([10, Vector3(-23.2, 0, 9.6), 90])
+	fixed.append([56, Vector3(-21.2, 0, 9.6), 90])
+	fixed.append([30, Vector3(-22.0, 0, 9.6), 90])
+	fixed.append([11, Vector3(-22.9, 0, 11.6), 0])
+	fixed.append([15, Vector3(-23.0, 0, 23.0), 0])
+	fixed.append([15, Vector3(-15.0, 0, 22.6), 0])
+	fixed.append([6, Vector3(-15.0, 0, 19.8), 0])
+	fixed.append([20, Vector3(-16.8, 0, 14.4), 0])
+	fixed.append([20, Vector3(-16.8, 0, 15.2), 0])
+	fixed.append([33, Vector3(-19.0, 0.95, 14.8), 0])
+	fixed.append([32, Vector3(-18.0, 0.95, 14.8), 20])
+	# --- server room: two rack rows, cooling units and console -------------------
+	for rz: float in [10.4, 12.4, 14.4, 16.4]:
+		fixed.append([22, Vector3(23.25, 0, rz), 270])
+	for rz: float in [11.4, 13.4, 15.4, 17.4]:
+		fixed.append([22, Vector3(19.65, 0, rz), 90])
+	fixed.append([35, Vector3(20.8, 0, 23.15), 180])
+	fixed.append([35, Vector3(22.6, 0, 23.15), 180])
+	fixed.append([14, Vector3(16.5, 0, 21.1), 0])
+	fixed.append([2, Vector3(14.9, 0, 9.0), 0])
+	fixed.append([49, Vector3(15.0, 0, 12.2), 20])
+	fixed.append([54, Vector3(14.5, 0, 18.5), 0])
+	# --- lounge: two seating groups, arcades and a reading corner ----------------
+	fixed.append([27, Vector3(0, 0.6, 22.95), 180]) # TV on the credenza
+	fixed.append([29, Vector3(-1.4, 0.6, 22.95), 0])
+	fixed.append([1, Vector3(1.3, 0.6, 22.95), 20])
+	fixed.append([10, Vector3(0, 0, 20.2), 0])
+	fixed.append([56, Vector3(0, 0, 18.7), 0])
+	fixed.append([30, Vector3(0, 0, 19.3), 0])
+	fixed.append([10, Vector3(11.2, 0, 17.2), 270])
+	fixed.append([56, Vector3(9.3, 0, 17.2), 90])
+	fixed.append([30, Vector3(10.2, 0, 17.2), 90])
+	fixed.append([11, Vector3(-4.0, 0, 17.6), 0])
+	fixed.append([11, Vector3(5.0, 0, 17.6), 0])
+	fixed.append([19, Vector3(-2.6, 0, 16.9), 0])
+	fixed.append([19, Vector3(2.6, 0, 16.9), 0])
+	fixed.append([15, Vector3(-10.9, 0, 11.0), 0])
+	fixed.append([15, Vector3(-10.8, 0, 22.8), 0])
+	fixed.append([15, Vector3(11.2, 0, 11.2), 0])
+	fixed.append([51, Vector3(10.0, 0, 23.1), 180])
+	fixed.append([51, Vector3(11.0, 0, 23.1), 180])
+	fixed.append([28, Vector3(13.55, 0, 19.8), 270])
+	fixed.append([28, Vector3(13.55, 0, 21.4), 270])
+	fixed.append([6, Vector3(-10.9, 0, 16.8), 0])
+	fixed.append([8, Vector3(-11.4, 0, 12.6), 0])
+	fixed.append([59, Vector3(12.9, 0, 22.7), 25])
+	# --- mail room ---------------------------------------------------------------
+	fixed.append([48, Vector3(-22.4, 0, 3.0), 0])
+	fixed.append([1, Vector3(-22.4, 0.45, 3.0), 10])
+	fixed.append([31, Vector3(-16.0, 0, 3.0), 20])
+	fixed.append([59, Vector3(-15.4, 0, 6.9), 0])
+	fixed.append([6, Vector3(-14.9, 0, 2.6), 0])
+	fixed.append([15, Vector3(-22.2, 0, 7.2), 0])
+	fixed.append([54, Vector3(-14.5, 0, 6.3), 0])
+	# --- copy room ---------------------------------------------------------------
+	for czc: float in [3.2, 4.7, 6.2]:
+		fixed.append([57, Vector3(23.3, 0, czc), 270])
+	fixed.append([16, Vector3(18.0, 0.9, 3.15), 0])
+	fixed.append([18, Vector3(16.5, 0.9, 3.15), 0])
+	fixed.append([59, Vector3(15.4, 0, 6.9), 0])
+	fixed.append([59, Vector3(15.4, 0, 7.5), 15])
+	fixed.append([6, Vector3(15.0, 0, 2.7), 0])
+	fixed.append([15, Vector3(23.0, 0, 7.2), 0])
+	fixed.append([8, Vector3(14.9, 0, 7.4), 0])
+	# --- cubicle farm: chairs, filing cabinets and a water station ---------------
+	for cx2: float in [-9.0, -3.0, 3.0, 9.0]:
+		for cz2: float in [-9.0, -3.0, 3.0]:
+			fixed.append([14, Vector3(cx2 + 0.2, 0, cz2 - 0.35), 180])
+	for fz: float in [-10.2, -8.8]:
+		fixed.append([17, Vector3(-13.4, 0, fz), 90])
+		fixed.append([17, Vector3(13.4, 0, fz), 270])
+	fixed.append([8, Vector3(12.9, 0, -11.2), 0])
+	fixed.append([15, Vector3(-13.1, 0, -11.8), 0])
+	fixed.append([6, Vector3(-12.9, 0, 4.7), 0])
+	fixed.append([6, Vector3(12.9, 0, 4.7), 0])
+	# --- corridor ----------------------------------------------------------------
+	fixed.append([8, Vector3(12.9, 0, 8.5), 0])
+	fixed.append([6, Vector3(-12.9, 0, 8.6), 0])
+	fixed.append([15, Vector3(-12.6, 0, 9.3), 0])
+	# --- storage shelf units built from solid boards plus visual framing ---------
+	var platforms: Array = []
+	for ly: float in [0.5, 1.2, 1.9]:
+		platforms.append({"r": Vector4(-23.3, -8.5, 1.1, 12.0), "y": ly, "t": 0.1, "color": Color(0.55, 0.57, 0.6)})
+		platforms.append({"r": Vector4(-20.0, -15.3, 7.0, 1.0), "y": ly, "t": 0.1, "color": Color(0.55, 0.57, 0.6)})
+	var panels: Array = []
+	# reception feature wall with a brass reveal and framed art on the long wall
+	panels.append([Vector3(-8, 2.05, -23.72), Vector3(11.0, 2.3, 0.02), accent_navy])
+	panels.append([Vector3(-8, 1.35, -23.66), Vector3(11.0, 0.04, 0.04), Color(0.8, 0.68, 0.38)])
+	for art: Array in [[10.0, Color(0.6, 0.35, 0.22)], [20.0, Color(0.25, 0.5, 0.6)]]:
+		panels.append([Vector3(float(art[0]), 2.3, -23.70), Vector3(1.8, 1.2, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(art[0]), 2.3, -23.67), Vector3(1.6, 1.0, 0.02), art[1]])
+	# conference: navy accent wall, whiteboard, notes, coffee backsplash
+	panels.append([Vector3(23.72, 1.9, -7.0), Vector3(0.02, 2.4, 13.4), accent_navy])
+	panels.append([Vector3(23.64, 2.0, -7.0), Vector3(0.04, 1.5, 4.2), Color(0.34, 0.36, 0.39)])
+	panels.append([Vector3(23.61, 2.0, -7.0), Vector3(0.02, 1.36, 3.95), Color(0.93, 0.94, 0.9)])
+	panels.append([Vector3(23.59, 1.3, -7.0), Vector3(0.05, 0.05, 4.2), Color(0.25, 0.27, 0.3)])
+	for note: Array in [[-8.2, 2.3, Color(0.95, 0.82, 0.25)], [-6.5, 1.78, Color(0.85, 0.35, 0.3)], [-5.4, 2.15, Color(0.35, 0.65, 0.85)]]:
+		panels.append([Vector3(23.575, float(note[1]), float(note[0])), Vector3(0.008, 0.18, 0.22), note[2]])
+	panels.append([Vector3(17.5, 1.45, -15.77), Vector3(4.2, 0.8, 0.02), accent_teal])
+	# storage: shelf backs, uprights, hazard stripe and a pegboard
+	panels.append([Vector3(-23.72, 1.2, -8.5), Vector3(0.02, 2.4, 12.0), Color(0.3, 0.32, 0.34)])
+	panels.append([Vector3(-20.0, 1.2, -15.77), Vector3(7.0, 2.4, 0.02), Color(0.3, 0.32, 0.34)])
+	for uz: float in [-14.3, -11.4, -8.5, -5.6, -2.7]:
+		panels.append([Vector3(-22.8, 1.1, uz), Vector3(0.08, 2.2, 0.08), charcoal])
+	for ux: float in [-23.3, -20.8, -18.3, -16.7]:
+		panels.append([Vector3(ux, 1.1, -14.85), Vector3(0.08, 2.2, 0.08), charcoal])
+	panels.append([Vector3(-23.68, 2.3, -8.5), Vector3(0.02, 0.22, 11.5), Color(0.92, 0.72, 0.2)])
+	panels.append([Vector3(-14.22, 1.9, 0.0), Vector3(0.02, 1.1, 3.0), Color(0.55, 0.45, 0.32)])
+	# break room: splashback, upper cabinets and noticeboard
+	panels.append([Vector3(-23.69, 1.4, 16), Vector3(0.02, 0.8, 7.8), accent_teal])
+	for uz2: float in [13.0, 15.0, 17.0, 19.0]:
+		panels.append([Vector3(-23.53, 2.35, uz2), Vector3(0.4, 0.75, 1.8), cream])
+		panels.append([Vector3(-23.32, 2.0, uz2), Vector3(0.03, 0.05, 0.2), charcoal])
+	panels.append([Vector3(-18, 2.2, 23.71), Vector3(3.85, 1.55, 0.04), Color(0.32, 0.24, 0.16)])
+	panels.append([Vector3(-18, 2.2, 23.66), Vector3(3.6, 1.3, 0.03), Color(0.55, 0.42, 0.28)])
+	for paper: Array in [[-19.2, 2.45, Color(0.95, 0.95, 0.88)], [-18.3, 2.2, Color(0.92, 0.85, 0.55)], [-17.2, 2.35, Color(0.8, 0.9, 0.95)]]:
+		panels.append([Vector3(float(paper[0]), float(paper[1]), 23.63), Vector3(0.28, 0.34, 0.008), paper[2]])
+	# server room: dark wall panels, cable trays and a status strip
+	panels.append([Vector3(23.72, 1.8, 16), Vector3(0.02, 2.6, 15.0), charcoal])
+	panels.append([Vector3(19.0, 1.8, 23.72), Vector3(9.4, 2.6, 0.02), Color(0.16, 0.18, 0.22)])
+	for tray_z: float in [12.4, 14.4, 16.4]:
+		panels.append([Vector3(21.45, 2.3, tray_z), Vector3(5.3, 0.07, 0.28), Color(0.85, 0.62, 0.2)])
+	for light_z: float in [10.4, 13.4, 16.4, 19.4]:
+		panels.append([Vector3(23.64, 2.45, light_z), Vector3(0.04, 0.08, 0.5), Color(0.35, 0.9, 0.5)])
+	# lounge: green feature wall and framed art
+	panels.append([Vector3(0, 1.6, 23.72), Vector3(14, 2.3, 0.02), accent_green])
+	for art: Array in [[-4.5, 2.2, Color(0.7, 0.42, 0.22)], [4.5, 2.2, Color(0.28, 0.5, 0.65)]]:
+		panels.append([Vector3(float(art[0]), float(art[1]), 23.66), Vector3(1.7, 0.95, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(art[0]), float(art[1]), 23.63), Vector3(1.5, 0.75, 0.02), art[2]])
+	# copy room: teal accent behind the copiers and a pegboard
+	panels.append([Vector3(23.72, 1.7, 4.7), Vector3(0.02, 2.4, 5.4), accent_teal])
+	panels.append([Vector3(20.5, 1.9, 7.71), Vector3(4.0, 1.4, 0.04), Color(0.32, 0.25, 0.17)])
+	panels.append([Vector3(20.5, 1.9, 7.66), Vector3(3.8, 1.2, 0.03), Color(0.55, 0.45, 0.32)])
+	for paper: Array in [[19.3, 2.15, Color(0.95, 0.95, 0.9)], [20.7, 1.85, Color(0.9, 0.85, 0.6)], [21.6, 2.25, Color(0.85, 0.92, 0.95)]]:
+		panels.append([Vector3(float(paper[0]), float(paper[1]), 7.63), Vector3(0.35, 0.42, 0.008), paper[2]])
+	# mail room: sorting rack with pigeonholes and a framed corkboard
+	panels.append([Vector3(-23.04, 0.95, 4.8), Vector3(0.02, 1.5, 4.6), Color(0.34, 0.25, 0.17)])
+	for slot_y: float in [0.55, 0.9, 1.25]:
+		for slot_z: float in [2.9, 3.8, 4.7, 5.6, 6.5]:
+			panels.append([Vector3(-23.02, slot_y, slot_z), Vector3(0.03, 0.22, 0.75), Color(0.16, 0.13, 0.1)])
+	for paper_z: float in [2.9, 4.7, 6.5]:
+		panels.append([Vector3(-23.0, 0.92, paper_z), Vector3(0.01, 0.16, 0.6), Color(0.92, 0.9, 0.82)])
+	panels.append([Vector3(-18.6, 2.1, 7.71), Vector3(3.7, 1.35, 0.04), Color(0.32, 0.24, 0.16)])
+	panels.append([Vector3(-18.6, 2.1, 7.66), Vector3(3.4, 1.1, 0.03), Color(0.55, 0.42, 0.28)])
+	for paper: Array in [[-19.8, 2.35, Color(0.95, 0.95, 0.88)], [-18.9, 2.1, Color(0.92, 0.85, 0.55)], [-17.7, 2.25, Color(0.8, 0.9, 0.95)]]:
+		panels.append([Vector3(float(paper[0]), float(paper[1]), 7.62), Vector3(0.42, 0.32, 0.008), paper[2]])
+	# furniture fronts and counter tops so the large solid blocks read as desks,
+	# cabinets and worktops rather than plain slabs
+	panels.append([Vector3(-8, 1.09, -20), Vector3(4.5, 0.03, 1.2), Color(0.66, 0.57, 0.43)])
+	panels.append([Vector3(-8, 0.55, -19.44), Vector3(4.35, 0.85, 0.02), Color(0.62, 0.5, 0.36)])
+	panels.append([Vector3(-8, 0.14, -19.43), Vector3(3.9, 0.12, 0.02), charcoal])
+	for seam_x: float in [-9.45, -8.0, -6.55]:
+		panels.append([Vector3(seam_x, 0.55, -19.42), Vector3(0.03, 0.75, 0.02), Color(0.5, 0.4, 0.28)])
+	panels.append([Vector3(-8, 0.89, -22.9), Vector3(4.5, 0.03, 0.7), Color(0.46, 0.34, 0.22)])
+	panels.append([Vector3(-8, 0.42, -22.59), Vector3(4.35, 0.7, 0.02), Color(0.5, 0.36, 0.24)])
+	for seam_x2: float in [-9.45, -8.0, -6.55]:
+		panels.append([Vector3(seam_x2, 0.42, -22.58), Vector3(0.03, 0.62, 0.02), Color(0.4, 0.29, 0.19)])
+	panels.append([Vector3(-18, 1.04, -20), Vector3(3.1, 0.03, 1.1), Color(0.66, 0.57, 0.43)])
+	panels.append([Vector3(-18, 0.52, -19.49), Vector3(2.9, 0.8, 0.02), Color(0.62, 0.5, 0.36)])
+	panels.append([Vector3(19, 0.766, -7), Vector3(5.4, 0.015, 0.7), Color(0.2, 0.32, 0.28)])
+	panels.append([Vector3(23.3, 0.74, -12.5), Vector3(1.0, 0.03, 4.1), Color(0.46, 0.34, 0.22)])
+	panels.append([Vector3(22.84, 0.4, -12.5), Vector3(0.02, 0.65, 3.9), Color(0.5, 0.36, 0.24)])
+	for seam_z: float in [-13.5, -12.5, -11.5]:
+		panels.append([Vector3(22.83, 0.4, seam_z), Vector3(0.02, 0.6, 0.03), Color(0.4, 0.29, 0.19)])
+	panels.append([Vector3(17.5, 0.89, -15.3), Vector3(4.1, 0.03, 1.0), Color(0.9, 0.88, 0.82)])
+	panels.append([Vector3(17.5, 0.45, -14.84), Vector3(3.9, 0.75, 0.02), Color(0.8, 0.78, 0.72)])
+	for seam_x3: float in [16.5, 18.5]:
+		panels.append([Vector3(seam_x3, 0.45, -14.83), Vector3(0.03, 0.7, 0.02), Color(0.65, 0.63, 0.58)])
+	panels.append([Vector3(-14.75, 0.94, 0.0), Vector3(1.0, 0.03, 3.5), Color(0.46, 0.34, 0.22)])
+	panels.append([Vector3(-15.21, 0.45, 0.0), Vector3(0.02, 0.8, 3.3), Color(0.5, 0.36, 0.24)])
+	for seam_z2: float in [-1.2, 0.0, 1.2]:
+		panels.append([Vector3(-15.22, 0.45, seam_z2), Vector3(0.02, 0.74, 0.03), Color(0.4, 0.29, 0.19)])
+	panels.append([Vector3(-18.5, 0.94, 14.8), Vector3(2.5, 0.03, 1.1), Color(0.92, 0.9, 0.84)])
+	panels.append([Vector3(-17.28, 0.45, 14.8), Vector3(0.02, 0.8, 2.3), Color(0.8, 0.78, 0.72)])
+	for seam_z3: float in [14.05, 14.4, 15.2]:
+		panels.append([Vector3(-17.27, 0.45, seam_z3), Vector3(0.02, 0.72, 0.03), Color(0.65, 0.63, 0.58)])
+	for handle_z: float in [14.1, 14.75, 15.45]:
+		panels.append([Vector3(-17.25, 0.7, handle_z), Vector3(0.03, 0.05, 0.22), charcoal])
+	panels.append([Vector3(-23, 0.94, 16), Vector3(1.0, 0.03, 8.1), Color(0.92, 0.9, 0.84)])
+	panels.append([Vector3(-22.49, 0.45, 16), Vector3(0.02, 0.8, 7.7), Color(0.82, 0.8, 0.74)])
+	panels.append([Vector3(-22.48, 0.12, 16), Vector3(0.02, 0.15, 7.5), Color(0.55, 0.53, 0.48)])
+	for seam_z4: float in [13.6, 15.2, 16.8, 18.4]:
+		panels.append([Vector3(-22.47, 0.45, seam_z4), Vector3(0.02, 0.74, 0.03), Color(0.66, 0.64, 0.58)])
+	for handle_z2: float in [14.0, 14.8, 15.6, 16.4, 17.2, 18.0]:
+		panels.append([Vector3(-22.45, 0.72, handle_z2), Vector3(0.03, 0.05, 0.18), charcoal])
+	panels.append([Vector3(16.5, 0.94, 22.5), Vector3(2.9, 0.03, 1.0), Color(0.28, 0.3, 0.34)])
+	panels.append([Vector3(16.5, 0.47, 22.04), Vector3(2.7, 0.8, 0.02), Color(0.24, 0.26, 0.3)])
+	for seam_x4: float in [15.7, 16.5, 17.3]:
+		panels.append([Vector3(seam_x4, 0.47, 22.03), Vector3(0.03, 0.74, 0.02), charcoal])
+	panels.append([Vector3(0, 0.59, 22.95), Vector3(3.5, 0.03, 0.7), Color(0.46, 0.34, 0.22)])
+	panels.append([Vector3(0, 0.3, 22.64), Vector3(3.3, 0.55, 0.02), Color(0.5, 0.36, 0.24)])
+	for seam_x5: float in [-0.55, 0.55]:
+		panels.append([Vector3(seam_x5, 0.3, 22.63), Vector3(0.03, 0.5, 0.02), Color(0.4, 0.29, 0.19)])
+	panels.append([Vector3(-18.6, 0.94, 7.1), Vector3(4.3, 0.03, 1.0), Color(0.66, 0.57, 0.43)])
+	panels.append([Vector3(-18.6, 0.45, 6.64), Vector3(4.1, 0.8, 0.02), Color(0.62, 0.5, 0.36)])
+	for seam_x6: float in [-20.0, -18.6, -17.2]:
+		panels.append([Vector3(seam_x6, 0.45, 6.63), Vector3(0.03, 0.74, 0.02), Color(0.5, 0.4, 0.28)])
+	panels.append([Vector3(17.3, 0.89, 3.15), Vector3(3.5, 0.03, 1.0), Color(0.66, 0.57, 0.43)])
+	panels.append([Vector3(17.3, 0.42, 2.69), Vector3(3.3, 0.74, 0.02), Color(0.62, 0.5, 0.36)])
+	for seam_x7: float in [16.3, 17.3, 18.3]:
+		panels.append([Vector3(seam_x7, 0.42, 2.68), Vector3(0.03, 0.68, 0.02), Color(0.5, 0.4, 0.28)])
+	for shelf_board_y: float in [0.35, 0.8, 1.25, 1.7]:
+		panels.append([Vector3(20.5, shelf_board_y, 6.89), Vector3(3.9, 0.06, 0.03), Color(0.3, 0.32, 0.34)])
+	for shelf_x: float in [18.75, 20.5, 22.25]:
+		panels.append([Vector3(shelf_x, 0.9, 6.89), Vector3(0.06, 1.7, 0.03), Color(0.3, 0.32, 0.34)])
+	var windows: Array = [
+		[Vector3(-17, 3.15, -23.69), Vector3(4.0, 0.9, 0.06), 0.0],
+		[Vector3(5, 3.15, -23.69), Vector3(3.4, 0.9, 0.06), 0.0],
+		[Vector3(15, 3.15, -23.69), Vector3(3.4, 0.9, 0.06), 0.0],
+		[Vector3(23.69, 3.1, -21.2), Vector3(3.0, 0.9, 0.06), 270.0],
+		[Vector3(-23.69, 3.1, -21.2), Vector3(3.0, 0.9, 0.06), 90.0],
+		[Vector3(23.69, 3.1, -12.0), Vector3(2.6, 0.9, 0.06), 270.0],
+		[Vector3(23.69, 3.1, -8.5), Vector3(2.6, 0.9, 0.06), 270.0],
+		[Vector3(-23.69, 3.1, -12.0), Vector3(2.6, 0.9, 0.06), 90.0],
+		[Vector3(-23.69, 3.1, 21.2), Vector3(2.6, 0.9, 0.06), 90.0],
+		[Vector3(-8, 3.15, 23.69), Vector3(4.0, 0.9, 0.06), 180.0],
+		[Vector3(8, 3.15, 23.69), Vector3(4.0, 0.9, 0.06), 180.0],
+		[Vector3(13.72, 3.1, -13.0), Vector3(2.2, 0.9, 0.06), 270.0],
+		[Vector3(13.72, 3.1, -10.0), Vector3(2.2, 0.9, 0.06), 270.0],
+	]
+	var marks: Array = []
+	# a carpet runner down the middle of the cubicle farm and corridor
+	marks.append([Rect2(-0.7, -15.8, 1.4, 25.6), Color(0.28, 0.34, 0.44)])
+	# reception welcome mat and door thresholds
+	marks.append([Rect2(-1.8, -16.7, 3.6, 0.6), Color(0.45, 0.2, 0.2)])
+	marks.append([Rect2(-2, -16.08, 4, 0.18), Color(0.32, 0.33, 0.35)])
+	marks.append([Rect2(13.88, -7, 0.22, 4), Color(0.32, 0.33, 0.35)])
+	marks.append([Rect2(-14.1, -7, 0.22, 4), Color(0.32, 0.33, 0.35)])
+	marks.append([Rect2(-14.1, 14, 0.22, 4), Color(0.32, 0.33, 0.35)])
+	marks.append([Rect2(13.88, 14, 0.22, 4), Color(0.32, 0.33, 0.35)])
+	marks.append([Rect2(-14.1, 4.5, 0.22, 1.5), Color(0.7, 0.55, 0.25)])
+	marks.append([Rect2(13.88, 4.5, 0.22, 1.5), Color(0.7, 0.55, 0.25)])
+	# storage safety lines and a mail cart parking bay
+	marks.append([Rect2(-22.7, -14.58, 0.12, 12.28), Color(0.92, 0.72, 0.2)])
+	marks.append([Rect2(-22.7, -14.7, 6.0, 0.12), Color(0.92, 0.72, 0.2)])
+	marks.append([Rect2(-17.6, 2.4, 3.22, 0.12), Color(0.85, 0.7, 0.25)])
+	marks.append([Rect2(-17.6, 2.52, 0.12, 1.28), Color(0.85, 0.7, 0.25)])
+	marks.append([Rect2(-14.5, 2.52, 0.12, 1.28), Color(0.85, 0.7, 0.25)])
+	# server cable path
+	marks.append([Rect2(21.05, 9.0, 0.1, 13.0), Color(0.35, 0.6, 0.85)])
+	marks.append([Rect2(21.75, 9.0, 0.1, 13.0), Color(0.35, 0.6, 0.85)])
+	var hang: Array = [
+		[Vector3(-14, 3.05, -20), Color(1.0, 0.93, 0.8), 11.0, 1.5],
+		[Vector3(6, 3.05, -20), Color(1.0, 0.93, 0.8), 11.0, 1.5],
+		[Vector3(18, 3.05, -20), Color(0.82, 0.9, 1.0), 9.0, 1.2],
+		[Vector3(-6, 3.1, -7), Color(1.0, 0.94, 0.82), 11.0, 1.5],
+		[Vector3(6, 3.1, -7), Color(1.0, 0.94, 0.82), 11.0, 1.5],
+		[Vector3(-6, 3.1, 2), Color(1.0, 0.94, 0.82), 11.0, 1.5],
+		[Vector3(6, 3.1, 2), Color(1.0, 0.94, 0.82), 11.0, 1.5],
+		[Vector3(19, 3.1, -11), Color(1.0, 0.9, 0.76), 10.0, 1.4],
+		[Vector3(19, 3.1, -4), Color(1.0, 0.9, 0.76), 10.0, 1.4],
+		[Vector3(-19, 3.05, -11), Color(0.84, 0.92, 1.0), 10.0, 1.3],
+		[Vector3(-19, 3.05, -3), Color(1.0, 0.9, 0.76), 10.0, 1.3],
+		[Vector3(-19, 3.05, 11), Color(1.0, 0.9, 0.74), 10.0, 1.4],
+		[Vector3(-19, 3.05, 18), Color(1.0, 0.9, 0.74), 10.0, 1.4],
+		[Vector3(19, 3.1, 11), Color(0.82, 0.92, 1.0), 9.0, 1.2],
+		[Vector3(19, 3.1, 18), Color(0.82, 0.92, 1.0), 9.0, 1.2],
+		[Vector3(-1, 3.05, 19), Color(1.0, 0.9, 0.76), 11.0, 1.5],
+		[Vector3(7, 3.05, 14), Color(1.0, 0.92, 0.8), 9.0, 1.3],
+		[Vector3(-19, 3.0, 5), Color(1.0, 0.93, 0.82), 8.0, 1.2],
+		[Vector3(19, 3.0, 5), Color(0.86, 0.94, 1.0), 8.0, 1.2],
+	]
+	var signs: Array = [
+		[Vector3(-8, 2.5, -23.65), 0.0, "PROP HUNT INC.", 4.4, Color(0.12, 0.16, 0.22)],
+		[Vector3(-8, 1.12, -19.43), 180.0, "RECEPTION", 2.4, Color(0.3, 0.22, 0.12)],
+		[Vector3(0, 3.35, -15.7), 0.0, "OFFICE", 2.2, Color(0.12, 0.16, 0.22)],
+		[Vector3(4.6, 2.45, -15.7), 0.0, "1F   CONFERENCE  |  LOUNGE  |  SERVER", 3.6, Color(0.14, 0.18, 0.24)],
+		[Vector3(13.74, 3.35, -5.0), 270.0, "CONFERENCE", 2.4, Color(0.14, 0.2, 0.28)],
+		[Vector3(-13.74, 3.35, -5.0), 90.0, "STORAGE", 2.0, Color(0.24, 0.2, 0.14)],
+		[Vector3(-13.74, 3.35, 16.0), 90.0, "BREAK ROOM", 2.4, Color(0.2, 0.3, 0.26)],
+		[Vector3(13.74, 3.35, 16.0), 270.0, "SERVER ROOM", 2.4, Color(0.18, 0.28, 0.3)],
+		[Vector3(-13.74, 3.2, 5.25), 90.0, "MAIL", 1.4, Color(0.3, 0.24, 0.14)],
+		[Vector3(13.74, 3.2, 5.25), 270.0, "COPY", 1.4, Color(0.2, 0.3, 0.3)],
+		[Vector3(0, 3.1, 23.7), 180.0, "LOUNGE", 2.2, Color(0.18, 0.28, 0.22)],
+		[Vector3(14.26, 3.35, -5.0), 90.0, "CONFERENCE", 2.4, Color(0.14, 0.2, 0.28)],
+	]
+	var doorways: Array = [
+		[Vector2(0, -16), 4.0, "x"],
+		[Vector2(14, -5), 4.0, "z"], [Vector2(-14, -5), 4.0, "z"],
+		[Vector2(-14, 16), 4.0, "z"], [Vector2(14, 16), 4.0, "z"],
+		[Vector2(-14, 5.25), 1.5, "z"], [Vector2(14, 5.25), 1.5, "z"],
+	]
 	return {
 		"name": "Office",
-		"desc": "Cubicle farm, conference room, server room and break room.",
+		"desc": "A full floor of cubicles, meeting rooms, storage, a break room, server room and lounge.",
 		"outside_name": "Office floor",
-		"half": 24.0, "seed": 777, "wall_h": 3.4,
+		"half": 24.0, "seed": 777, "wall_h": 4.0,
 		"floor_color": Color(0.36, 0.4, 0.48), "wall_color": Color(0.88, 0.87, 0.84),
+		"wainscot_color": Color(0.55, 0.6, 0.64), "trim_color": Color(0.17, 0.19, 0.2),
 		"sky_top": Color(0.2, 0.3, 0.55), "sky_horizon": Color(0.85, 0.65, 0.5),
 		"sun_rot": Vector3(-35, 60, 0), "sun_color": Color(1.0, 0.82, 0.62),
 		"prop_spawn": Vector3(0, 1, 13), "hunter_spawn": Vector3(0, 1, -20),
 		"tints": [
-			[Rect2(-24, -24, 48, 8), Color(0.55, 0.48, 0.4)], # reception
-			[Rect2(14, -16, 10, 18), Color(0.4, 0.3, 0.25)], # conference
-			[Rect2(-24, 8, 10, 16), Color(0.8, 0.8, 0.76)], # break room
-			[Rect2(14, 8, 10, 16), Color(0.25, 0.27, 0.3)], # server room
+			[Rect2(-24, -24, 48, 8), Color(0.62, 0.54, 0.45)], # reception stone
+			[Rect2(14, -16, 10, 18), Color(0.44, 0.33, 0.27)], # conference carpet
+			[Rect2(-24, -16, 10, 18), Color(0.44, 0.45, 0.44)], # storage concrete
+			[Rect2(-24, 8, 10, 16), Color(0.82, 0.79, 0.7)], # break room tiles
+			[Rect2(14, 8, 10, 16), Color(0.22, 0.25, 0.3)], # server room
 			[Rect2(-12, 10, 24, 14), Color(0.45, 0.32, 0.3)], # lounge carpet
+			[Rect2(-14, -12, 28, 18), Color(0.37, 0.42, 0.5)], # cubicle carpet
+			[Rect2(-24, 2, 10, 6), Color(0.55, 0.52, 0.45)], # mail room
+			[Rect2(14, 2, 10, 6), Color(0.48, 0.54, 0.55)], # copy room
+			[Rect2(-14, 6, 28, 4), Color(0.56, 0.56, 0.53)], # central corridor
+		],
+		"checker": [
+			[Rect2(-23.75, 8.25, 9.5, 15.5), 1.2, Color(0.84, 0.82, 0.75), Color(0.66, 0.62, 0.54)],
+			[Rect2(14.25, 8.25, 9.5, 15.5), 1.25, Color(0.34, 0.37, 0.42), Color(0.24, 0.27, 0.31)],
 		],
 		"walls": walls,
 		"blocks": blocks,
+		"platforms": platforms,
+		"fixed_decoys": fixed,
+		"floor_marks": marks,
+		"wall_panels": panels,
+		"windows": windows,
+		"hang_lights": hang,
+		"signs": signs,
+		"doorways": doorways,
 		"rooms": [
-			[Rect2(-12, -12, 24, 18), 30, [14, 14, 6, 17, 15, 8, 1, 16]], # cubicle farm
-			[Rect2(14, -16, 10, 18), 12, [14, 14, 15, 8, 6]], # conference
-			[Rect2(-24, -16, 10, 18), 20, [0, 1, 2, 13, 17, 3]], # storage
-			[Rect2(-24, 8, 10, 16), 15, [5, 8, 6, 20, 19, 15, 21]], # break room
-			[Rect2(14, 8, 10, 16), 14, [22, 22, 22, 17, 1, 0]], # server room
-			[Rect2(-12, 10, 24, 14), 18, [10, 11, 15, 20, 4, 19]], # lounge
-			[Rect2(-24, -24, 48, 8), 6, [15, 8, 6, 14]], # reception
+			[Rect2(-14, -12, 28, 18), 4, [14, 1, 6, 15, 59, 16]], # cubicle farm
+			[Rect2(14, -16, 10, 18), 2, [14, 15, 1, 59]], # conference
+			[Rect2(-23.4, -6.5, 8.2, 5.0), 1, [59, 47, 1, 49, 50, 13]], # storage aisle
+			[Rect2(-23.4, 10.2, 8.6, 12.6), 2, [1, 6, 15, 33, 32, 59]], # break room
+			[Rect2(14.4, 9.0, 9.2, 13.0), 2, [47, 1, 50, 49, 22, 59]], # server room
+			[Rect2(-11, 10.5, 22, 13), 2, [15, 6, 29, 14, 1, 59]], # lounge
+			[Rect2(-23.4, 2.3, 8.6, 5.4), 1, [59, 47, 1]], # mail room
+			[Rect2(14.4, 2.3, 9.2, 5.4), 1, [59, 1, 47]], # copy room
+			[Rect2(-11, 6.3, 22, 3.4), 1, [15, 6, 1]], # corridor
+			[Rect2(-23.6, -23.6, 47.2, 7.2), 2, [15, 6, 1, 59, 14]], # reception
 		],
 		"room_names": [
-			[Rect2(-12, -12, 24, 18), "Cubicle farm", -1.0, 10.0],
+			[Rect2(-14, -12, 28, 18), "Cubicle farm", -1.0, 10.0],
 			[Rect2(14, -16, 10, 18), "Conference room", -1.0, 10.0],
 			[Rect2(-24, -16, 10, 18), "Storage room", -1.0, 10.0],
 			[Rect2(-24, 8, 10, 16), "Break room", -1.0, 10.0],
 			[Rect2(14, 8, 10, 16), "Server room", -1.0, 10.0],
-			[Rect2(-12, 10, 24, 14), "Lounge", -1.0, 10.0],
+			[Rect2(-14, 10, 28, 14), "Lounge", -1.0, 10.0],
+			[Rect2(-24, 2, 10, 6), "Mail room", -1.0, 10.0],
+			[Rect2(14, 2, 10, 6), "Copy room", -1.0, 10.0],
+			[Rect2(-14, 6, 28, 4), "Corridor", -1.0, 10.0],
 			[Rect2(-24, -24, 48, 8), "Reception", -1.0, 10.0],
 		],
 		"lights": [
-			[Vector3(19, 2.8, 16), Color(0.3, 1.0, 0.5), 9.0],
-			[Vector3(-19, 2.8, 16), Color(1.0, 0.9, 0.7), 9.0],
+			[Vector3(22.8, 2.6, 13.0), Color(0.3, 0.75, 1.0), 5.5],
+			[Vector3(15.2, 2.5, 20.0), Color(1.0, 0.28, 0.22), 4.0],
+			[Vector3(15.2, 2.5, 10.0), Color(0.3, 1.0, 0.45), 4.0],
+			[Vector3(-22.8, 1.5, 16.0), Color(1.0, 0.86, 0.62), 5.0],
+			[Vector3(-4.0, 1.5, 17.6), Color(1.0, 0.82, 0.55), 4.0],
+			[Vector3(5.0, 1.5, 17.6), Color(1.0, 0.82, 0.55), 4.0],
 		],
 	}
 
