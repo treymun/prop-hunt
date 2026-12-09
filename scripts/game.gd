@@ -772,6 +772,10 @@ func _return_to_lobby() -> void:
 			_feed.rpc("Map vote: %s wins!" % MapBuilder.map_name(winner))
 			if winner != map_id:
 				_change_map(winner)
+	elif MapBuilder.count() > 1: # nobody voted: rotate to a different random map
+		var next := (map_id + randi_range(1, MapBuilder.count() - 1)) % MapBuilder.count()
+		_feed.rpc("No map votes - next map: %s" % MapBuilder.map_name(next))
+		_change_map(next)
 	if _pending_night >= 0: # night was toggled mid-round; rebuild now that the round is over
 		var want_night := _pending_night == 1
 		_pending_night = -1

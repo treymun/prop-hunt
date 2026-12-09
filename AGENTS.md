@@ -360,7 +360,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   the shooter on AK, shotgun and grenade hits; the victim's local copy gets a billboard Label3D "hp/max"
   (yellow above half health, red below) for 2 s, refreshed by each hit. Smoke C checks the tag log;
   screenshot showed "30/90" above a barrel while firing.
-- [ ] Random map rotation when nobody votes in ROUND_OVER.
+- [x] Random map rotation when nobody votes in ROUND_OVER: if no host map is pending and no votes were
+  cast, the server switches to a different random map for the next round and feeds "No map votes - next
+  map: X". A real vote (or `/map`) still wins. Smoke R checks the rotation.
 - [x] F1 HUD hide toggle for clean screenshots and videos: F1 (rebindable) toggles the HUD CanvasLayer
   and logs "HUD hidden/shown"; `--hide-hud` starts hidden for screenshots. The Esc menu stays available.
 - [ ] Last Stand heartbeat audio for hunters while the sniper is scoped, faster as the scope sweeps near them.

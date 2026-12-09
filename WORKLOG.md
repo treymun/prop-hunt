@@ -365,3 +365,8 @@ Smoke C checks the "health tag" log; a windowed hunter screenshot showed "30/90"
 F1 (rebindable, "Toggle HUD") hides or shows the whole HUD CanvasLayer and logs "HUD hidden/shown"; the Esc
 menu stays available so players can still quit or change settings. --hide-hud starts a run with the HUD
 hidden for clean screenshots/videos.
+
+## 2026-12-09 - Random map rotation (DeepSeek)
+When ROUND_OVER ends with no host map pending and no votes cast, the server now switches to a different
+random map for the next round ("No map votes - next map: X"). A vote or /map still takes priority. Smoke R
+checks the rotation message. This keeps small groups cycling maps without anyone voting.

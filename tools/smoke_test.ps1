@@ -390,6 +390,7 @@ if ($Only -eq "" -or $Only -eq "R") {
     Check ((Read-Log $c2) -match "late join - spectating") "R: the late client never knew it spectates"
     Check ((Read-Log $h) -match "Round 2 on") "R: round 2 never started"
     Check ((Read-Log $c2) -match "Round 2 on") "R: the late joiner never played round 2"
+    Check ((Read-Log $h) -match "No map votes - next map:") "R: the empty map vote did not rotate the map"
 }
 
 # ---------------- Scenario U: host leaves -> clients back to the menu
