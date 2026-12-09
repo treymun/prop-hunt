@@ -48,6 +48,9 @@ var alive := true:
 		alive = v
 		_apply_form()
 var score := 0
+var finds := 0 # match stats shown on the Tab scoreboard (server-owned, synced)
+var taunts := 0
+var survived := 0.0 # seconds alive during hunts this match
 var armed := false: # Last Stand: the last prop has a sniper rifle
 	set(v):
 		armed = v
@@ -211,7 +214,8 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo",
-			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left"]:
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left",
+			".:finds", ".:taunts", ".:survived"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -1076,6 +1080,7 @@ func server_taunt(award: bool) -> void:
 	last_taunt_ms = Time.get_ticks_msec()
 	if award:
 		score += PH.SCORE_TAUNT
+		taunts += 1
 		game.note_taunt(display_name)
 	_taunt.rpc(randi() % PH.TAUNT_KINDS, not award)
 

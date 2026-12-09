@@ -211,6 +211,7 @@ func _process(delta: float) -> void:
 			for p in all_players():
 				if p.alive and p.team == PH.Team.PROP:
 					_match_survival[p.display_name] = float(_match_survival.get(p.display_name, 0.0)) + delta
+					p.survived += delta
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -691,6 +692,9 @@ func _return_to_lobby() -> void:
 	if _match_done:
 		for p in all_players():
 			p.score = 0
+			p.finds = 0
+			p.taunts = 0
+			p.survived = 0.0
 		_saved_scores.clear()
 		_reset_match_stats()
 		round_num = 0
@@ -887,6 +891,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				shooter.score += PH.SCORE_FIND
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
 				_note_find(shooter.display_name)
+				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
 				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
@@ -952,6 +957,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			shooter.score += PH.SCORE_FIND
 			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
 			_note_find(shooter.display_name)
+			shooter.finds += 1
 			_notify.rpc_id(shooter.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
@@ -1115,6 +1121,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				thrower.score += PH.SCORE_FIND
 				_round_finds[thrower.peer_id] = int(_round_finds.get(thrower.peer_id, 0)) + 1
 				_note_find(thrower.display_name)
+				thrower.finds += 1
 				_notify.rpc_id(thrower.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,

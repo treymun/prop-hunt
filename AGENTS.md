@@ -27,7 +27,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--dead-chat=TEXT` (sends a chat after the bot dies),
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
-    `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
+    `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
+    Tab scoreboard up, for screenshots)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
@@ -297,7 +298,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   saved in `Settings.bindings` and applied by `Net` at startup), invert-Y, fullscreen toggle, V-Sync and
   a 0.5-1.25 3D render-scale slider (`Settings.apply_display`). Screenshots checked the controls panel and
   the taller scrollable Esc menu.
-- [ ] Scoreboard: columns (score, finds, survived, taunts, ping), highlight yourself.
+- [x] Scoreboard: holding Tab now shows a monospaced table (score, finds, survived seconds, taunts, ping)
+  with the local player marked ">" and "(you)". `finds`/`taunts`/`survived` are server-owned stats synced on
+  the player StateSync; ping comes from ENet's round-trip statistic (local/server only on clients). The map
+  vote hides while the board is up; `--hold-scoreboard` is the screenshot hook. Screenshot checked.
 - [ ] Death screen: "Found by X with Y" for 2 s before spectating.
 - [ ] Hunters' blindfold screen during hiding: countdown big in the middle + tip of the round.
 

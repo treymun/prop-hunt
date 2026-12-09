@@ -8,6 +8,8 @@ var _sub: Label
 var _center: Label
 var _info: Label
 var _roster: Label
+var _scoreboard_label: Label
+var _mono_font: SystemFont
 var _cross: Label
 var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
 const SCOPE_SHADER := """
@@ -113,6 +115,15 @@ func _ready() -> void:
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_center.offset_top = -200 # sit above the crosshair
+
+	_mono_font = SystemFont.new()
+	_mono_font.font_names = PackedStringArray(["Consolas", "Courier New", "DejaVu Sans Mono"])
+	_scoreboard_label = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	_scoreboard_label.label_settings.font = _mono_font
+	_scoreboard_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scoreboard_label.visible = false
+	add_child(_scoreboard_label)
+	_scoreboard_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_recap = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
 	_recap.modulate = Color(1, 1, 1, 0.92)
@@ -357,8 +368,11 @@ func _process(_delta: float) -> void:
 		_roster.text = ""
 
 	_recap.text = ""
-	if Input.is_action_pressed("scoreboard") and not chat_open:
-		_center.text = _scoreboard()
+	var show_board := (Input.is_action_pressed("scoreboard") or Net.args.has("hold-scoreboard")) and not chat_open
+	_scoreboard_label.visible = show_board
+	if show_board:
+		_scoreboard_label.text = _scoreboard()
+		_center.text = ""
 	elif phase == PH.Phase.ROUND_OVER:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
 		_center.text = parts[0]
@@ -374,7 +388,7 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 
-	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1
+	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 and not show_board
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
 		for i in mini(6, MapBuilder.count()):
@@ -473,10 +487,29 @@ func _status(me: Node, phase: int) -> String:
 
 
 func _scoreboard() -> String:
-	var lines := PackedStringArray(["SCOREBOARD"])
+	var lines := PackedStringArray(["SCOREBOARD  (hold Tab)", ""])
+	lines.append("     %-16s %5s %5s %8s %6s %6s" % ["NAME", "SCORE", "FINDS", "SURVIVED", "TAUNTS", "PING"])
 	var players: Array = game.all_players()
 	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	var me: Node = game.local_player()
 	for p in players:
-		var state := "" if p.team == PH.Team.NONE else ("  -  alive" if p.alive else "  -  out")
-		lines.append("%s  -  %d pts  -  %s%s" % [p.display_name, p.score, PH.team_name(p.team), state])
+		var mark := ">" if p == me else " "
+		var pname := str(p.display_name) + (" (you)" if p == me else "")
+		var alive := "-"
+		if p.team != PH.Team.NONE:
+			alive = "%ds" % int(p.survived)
+		lines.append("%s %-16s %5d %5d %8s %6d %6s" % [
+			mark, pname, p.score, p.finds, alive, p.taunts, _ping_text(p.peer_id)])
 	return "\n".join(lines)
+
+
+## Ping for one peer: local, the server (from a client) or another client (server only).
+func _ping_text(id: int) -> String:
+	if id == multiplayer.get_unique_id():
+		return "local"
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer:
+		var ep: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(id)
+		if ep:
+			return "%dms" % roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	return "-"

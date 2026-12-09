@@ -252,3 +252,10 @@ under controls/video. "Change keys" opens a full-screen panel listing 16 actions
 new one (Esc cancels), or reset to defaults. `Net` snapshots the defaults, applies `Settings.bindings`
 at startup and on rebind, and stores physical keycodes. Screenshots checked the controls panel and the
 taller scrollable Esc menu.
+
+## 2026-12-09 - Scoreboard columns (DeepSeek)
+Holding Tab now shows a monospaced table with Name, Score, Finds, Survived, Taunts and Ping. The local
+player is marked with ">" and "(you)". Finds/taunts/survived are server-owned match stats synced on the
+player StateSync (finds on a kill, player-triggered taunts, seconds alive during hunts); ping uses
+ENet's PEER_ROUND_TRIP_TIME (clients only know their own hop and the server). The round-over map vote is
+hidden while the board is up. Added the --hold-scoreboard screenshot hook; screenshot checked during a hunt.
