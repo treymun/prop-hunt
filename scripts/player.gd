@@ -66,6 +66,7 @@ var scanner_uses := 0 # hunter scanner pings left this round (server-owned, sync
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
 var my_vote := -1 # local: map id chosen this ROUND_OVER
+var sprayed_ack := false # local: the server confirmed a decoy shot (bot-spray test hook)
 var _dry_notified := false
 var _ak_dry_notified := false
 var _speed_burst_left := 0.0 # owner: seconds of escape burst left
@@ -1116,5 +1117,14 @@ func _bot_think(delta: float, game: Node) -> void:
 		var target: Node3D = game.nearest_living(global_position, PH.Team.PROP)
 		if target:
 			var d := target.global_position + Vector3.UP * 0.4 - camera.global_position
+			head.rotation.y = atan2(-d.x, -d.z)
+			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+	if sprayed_ack: # test hook: the server confirmed the fake-prop hit
+		sprayed_ack = false
+		Net.args.erase("bot-spray")
+	if Net.args.has("bot-spray") and alive and team == PH.Team.HUNTER and game.phase == PH.Phase.HUNTING:
+		var decoy: Node3D = game.nearest_decoy(global_position)
+		if decoy:
+			var d := decoy.global_position + Vector3.UP * 0.6 - camera.global_position
 			head.rotation.y = atan2(-d.x, -d.z)
 			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())

@@ -75,7 +75,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that
   hits a fake object - so don't just spray everything. Hits on a real prop leave a brief dust puff,
-  so hunter teammates can spot the action.
+  so hunter teammates can spot the action. A fake prop a hunter shoots gets a cyan X for the hunter team,
+  so nobody wastes bullets on it twice.
 - Points: find a prop +3, hunters win +2 each, survive as a prop +3, taunt +1. Everyone takes a turn as hunter.
 
 ## Building an .exe to share

@@ -125,7 +125,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
-    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload") + $opts)
+    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload", "--bot-spray") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA", "--bot-clone") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 110
@@ -148,8 +148,10 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "dropped a decoy clone") "C: the prop bot never dropped a decoy clone"
     Check ($st -match "got a speed burst") "C: a hit prop never got its speed burst"
     Check ($st -match "hit puff") "C: hunter hits never left a puff"
+    Check ($st -match "decoy sprayed") "C: no decoy was ever spray-marked"
     Check ($st -match "kill cam for Prop") "C: no dead prop got a kill cam"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
+    Check ($clients -match "spray tag on a decoy") "C: a hunter client never got the spray tag"
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
     Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"

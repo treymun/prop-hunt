@@ -723,6 +723,13 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_maybe_boost(c)
 		elif c is Node and c.is_in_group("decoy"):
 			_notify.rpc_id(shooter.peer_id, "hurt")
+			if not c.has_meta("sprayed"): # mark it for hunters so the team doesn't re-shoot it
+				c.set_meta("sprayed", true)
+				for hunter in all_players():
+					if hunter.team == PH.Team.HUNTER:
+						_spray_tag.rpc_id(hunter.peer_id, str(c.get_path()), hit["position"], hit["normal"])
+				_notify.rpc_id(shooter.peer_id, "sprayed")
+				print("[PH] decoy sprayed")
 			if shooter.server_damage(PH.DECOY_PENALTY):
 				_death_fx.rpc(shooter.global_position)
 				_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
@@ -1069,6 +1076,12 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("Hit! Speed burst - run!")
 			Sfx.play_ui(self, "boost", -4.0)
+		"sprayed":
+			var me: Node = local_player()
+			if me:
+				me.sprayed_ack = true
+			if hud:
+				hud.notice("Marked that fake prop with an X for the team.")
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand")
 			_play_last_stand_music()
@@ -1189,6 +1202,30 @@ func _grenade_fx(pos: Vector3) -> void:
 	parts.global_position = pos + Vector3.UP * 0.4
 	parts.emitting = true
 	parts.finished.connect(parts.queue_free)
+
+
+@rpc("authority", "call_local", "reliable")
+func _spray_tag(path: String, pos: Vector3, normal: Vector3) -> void:
+	var me := local_player()
+	if me == null or me.team != PH.Team.HUNTER:
+		return
+	var decoy := get_node_or_null(NodePath(path))
+	if decoy == null or decoy.has_node("SprayTag"):
+		return
+	var tag := Label3D.new()
+	tag.name = "SprayTag"
+	tag.text = "X"
+	tag.font_size = 72
+	tag.outline_size = 12
+	tag.pixel_size = 0.005
+	tag.modulate = Color(0.2, 1.0, 1.0)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = false
+	var local_pos: Vector3 = decoy.to_local(pos)
+	var local_normal: Vector3 = decoy.global_transform.basis.inverse() * normal
+	tag.position = local_pos + local_normal * 0.05
+	decoy.add_child(tag)
+	print("[PH] %s: spray tag on a decoy" % Net.local_name)
 
 
 @rpc("authority", "call_local", "unreliable")

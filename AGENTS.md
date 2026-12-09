@@ -216,7 +216,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
   `game._hit_puff` (short white dust CPUParticles3D, server prints "[PH] hit puff") is broadcast at the
   AK hit point and at the first pellet hit per prop for the shotgun. Smoke C checks the log.
-- [ ] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
+- [x] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
+  The server marks the decoy meta once and sends `_spray_tag` only to hunter peers; their clients attach a
+  cyan billboard "X" Label3D at the local hit point. Test hook `--bot-spray` aims at a decoy until the
+  server confirms; smoke C checks the server + client logs.
 - [ ] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and
   fun stats (most taunts, most finds, longest survivor, most fake props shot). Then reset scores.
 

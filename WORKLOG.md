@@ -143,3 +143,9 @@ Every hit on a real prop now broadcasts a brief white dust puff at the impact po
 hit, the shotgun uses the first pellet hit per prop); teammates can see where the action is. The server
 logs "hit puff"; smoke C checks it. Also shortened the E test-kill delay to 0.3 s so the hunter can't kill
 the prop before the deterministic dead-chat test kill.
+
+## 2026-12-08 - Spray tags on shot decoys (DeepSeek)
+When a hunter hits a world decoy, the server marks it once and sends its node path plus the hit point/normal
+only to hunter peers. Their clients attach a cyan billboard "X" Label3D at the hit point, so the team knows
+not to re-shoot it; props never get the RPC. Test hook `--bot-spray` aims at a decoy until the server confirms;
+smoke C checks the server + hunter logs. A windowed screenshot showed the X on a barrel with the notice.
