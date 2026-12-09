@@ -360,3 +360,8 @@ The server sends a reliable _health_tag to the shooter after AK, shotgun and gre
 already applied). On the shooter's client, the victim's local player node shows a billboard Label3D
 "hp/max" above the prop for 2 seconds, yellow above half health and red below; every hit refreshes it.
 Smoke C checks the "health tag" log; a windowed hunter screenshot showed "30/90" above a barrel mid-fight.
+
+## 2026-12-09 - F1 HUD hide toggle (DeepSeek)
+F1 (rebindable, "Toggle HUD") hides or shows the whole HUD CanvasLayer and logs "HUD hidden/shown"; the Esc
+menu stays available so players can still quit or change settings. --hide-hud starts a run with the HUD
+hidden for clean screenshots/videos.

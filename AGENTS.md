@@ -34,7 +34,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
-    `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
+    `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
+    `--hide-hud` (start with the HUD hidden; F1 toggles it).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -360,7 +361,8 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   (yellow above half health, red below) for 2 s, refreshed by each hit. Smoke C checks the tag log;
   screenshot showed "30/90" above a barrel while firing.
 - [ ] Random map rotation when nobody votes in ROUND_OVER.
-- [ ] F1 HUD hide toggle for clean screenshots and videos.
+- [x] F1 HUD hide toggle for clean screenshots and videos: F1 (rebindable) toggles the HUD CanvasLayer
+  and logs "HUD hidden/shown"; `--hide-hud` starts hidden for screenshots. The Esc menu stays available.
 - [ ] Last Stand heartbeat audio for hunters while the sniper is scoped, faster as the scope sweeps near them.
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and

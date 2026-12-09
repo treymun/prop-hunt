@@ -249,6 +249,10 @@ func _ready() -> void:
 	_feed.offset_top = 20
 
 
+	if Net.args.has("hide-hud"): # screenshot/debug hook
+		visible = false
+
+
 func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	var l := Label.new()
 	var ls := LabelSettings.new()
@@ -332,6 +336,11 @@ func _update_sniper_marker(me: Node) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_hud"):
+		visible = not visible
+		print("[PH] %s: HUD %s" % [Net.local_name, "shown" if visible else "hidden"])
+		get_viewport().set_input_as_handled()
+		return
 	if not chat_open and event.is_action_pressed("chat") and game.local_player() != null:
 		chat_open = true
 		_chat_edit.text = ""
