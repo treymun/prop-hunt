@@ -10,6 +10,7 @@ var _info: Label
 var _roster: Label
 var _scoreboard_label: Label
 var _mono_font: SystemFont
+var _death_label: Label
 var _cross: Label
 var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
 const SCOPE_SHADER := """
@@ -124,6 +125,14 @@ func _ready() -> void:
 	_scoreboard_label.visible = false
 	add_child(_scoreboard_label)
 	_scoreboard_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_death_label = _label(46, HORIZONTAL_ALIGNMENT_CENTER)
+	_death_label.modulate = Color(1.0, 0.4, 0.35)
+	_death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_death_label.visible = false
+	add_child(_death_label)
+	_death_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_death_label.offset_top = -120
 
 	_recap = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
 	_recap.modulate = Color(1, 1, 1, 0.92)
@@ -407,6 +416,12 @@ func _process(_delta: float) -> void:
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
 	_update_sniper_marker(me)
+	var dying: bool = me.kill_cam_active()
+	_death_label.visible = dying or Net.args.has("hold-death")
+	if dying:
+		_death_label.text = "FOUND BY %s\nwith the %s" % [me.kill_cam_killer_name(), me.kill_cam_weapon()]
+	elif Net.args.has("hold-death"): # screenshot hook
+		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
 	if _blind.visible:
 		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
 

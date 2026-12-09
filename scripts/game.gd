@@ -895,7 +895,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
 				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
-				_send_kill_cam(c, shooter.peer_id, c.global_position)
+				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 			else:
 				_maybe_boost(c)
 		elif c is Node and c.is_in_group("decoy"):
@@ -962,7 +962,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
-			_send_kill_cam(p, shooter.peer_id, p.global_position)
+			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
 		else:
 			_maybe_boost(p)
 	for id in puff_at:
@@ -1003,16 +1003,16 @@ func _finish_reload(p: Node) -> void:
 
 
 ## Server -> dead prop: show a short kill cam from the killer's eyes.
-func _send_kill_cam(victim: Node, killer_id: int, pos: Vector3) -> void:
-	_kill_cam.rpc_id(victim.peer_id, killer_id, pos)
-	print("[PH] kill cam for %s" % victim.display_name)
+func _send_kill_cam(victim: Node, killer_id: int, pos: Vector3, weapon := "") -> void:
+	_kill_cam.rpc_id(victim.peer_id, killer_id, pos, weapon)
+	print("[PH] kill cam for %s (%s)" % [victim.display_name, weapon])
 
 
 @rpc("authority", "call_local", "reliable")
-func _kill_cam(killer_id: int, target: Vector3) -> void:
+func _kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	var me := local_player()
 	if me:
-		me.start_kill_cam(killer_id, target)
+		me.start_kill_cam(killer_id, target, weapon)
 
 
 func note_taunt(pname: String) -> void:
@@ -1126,7 +1126,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
-			_send_kill_cam(p, thrower_id, p.global_position)
+			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
 		else:
 			hits.append("%s (%d)" % [p.display_name, dmg])
 			_maybe_boost(p)

@@ -76,6 +76,7 @@ var _speed_burst_left := 0.0 # owner: seconds of escape burst left
 var _kill_cam_left := 0.0 # owner, when dead: seconds of killer-view camera left
 var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
+var _kill_cam_weapon := ""
 var _kill_cam_hidden_model: Node3D
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
@@ -567,12 +568,13 @@ func _wants(action: String) -> bool:
 
 
 ## Server told us who killed us: look through their eyes at the spot we died for a moment.
-func start_kill_cam(killer_id: int, target: Vector3) -> void:
+func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	var killer := _game().get_player(killer_id) as Node3D
 	if killer == null:
 		return
 	_kill_cam_killer = killer
 	_kill_cam_target = target
+	_kill_cam_weapon = weapon
 	_kill_cam_left = PH.KILL_CAM_TIME
 	free_cam = false
 	camera.fov = Settings.fov
@@ -581,6 +583,8 @@ func start_kill_cam(killer_id: int, target: Vector3) -> void:
 		_kill_cam_hidden_model = killer.model
 		killer.model.visible = false
 	print("[PH] %s: kill cam (killed by %s)" % [Net.local_name, killer.display_name])
+	print("[PH] %s: death screen (found by %s with the %s)" % [
+		Net.local_name, killer.display_name, weapon if weapon != "" else "unknown weapon"])
 
 
 func _kill_cam_update(delta: float) -> void:
@@ -608,6 +612,7 @@ func _end_kill_cam() -> void:
 		_kill_cam_hidden_model.visible = visible
 	_kill_cam_hidden_model = null
 	_kill_cam_killer = null
+	_kill_cam_weapon = ""
 	_kill_cam_left = 0.0
 
 
@@ -623,6 +628,10 @@ func kill_cam_killer_name() -> String:
 	if _kill_cam_killer and is_instance_valid(_kill_cam_killer):
 		return str(_kill_cam_killer.display_name)
 	return "?"
+
+
+func kill_cam_weapon() -> String:
+	return _kill_cam_weapon if _kill_cam_weapon != "" else "weapon"
 
 
 func _spectate(delta: float) -> void:

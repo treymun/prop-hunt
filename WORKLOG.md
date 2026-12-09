@@ -259,3 +259,9 @@ player is marked with ">" and "(you)". Finds/taunts/survived are server-owned ma
 player StateSync (finds on a kill, player-triggered taunts, seconds alive during hunts); ping uses
 ENet's PEER_ROUND_TRIP_TIME (clients only know their own hop and the server). The round-over map vote is
 hidden while the board is up. Added the --hold-scoreboard screenshot hook; screenshot checked during a hunt.
+
+## 2026-12-09 - Death screen (DeepSeek)
+A found prop now sees a big red "FOUND BY <killer>" / "with the <weapon>" overlay while the 2.5 s kill cam
+plays, then normal spectating. The server sends the weapon with _kill_cam (AK-47, shotgun or grenade) and
+the player exposes it to the HUD. --hold-death renders a sample overlay for screenshots; smoke C checks
+the victim's "death screen ... with the" log line. Screenshot checked the layout.

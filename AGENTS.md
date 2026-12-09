@@ -28,7 +28,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
-    Tab scoreboard up, for screenshots)
+    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
@@ -302,7 +302,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   with the local player marked ">" and "(you)". `finds`/`taunts`/`survived` are server-owned stats synced on
   the player StateSync; ping comes from ENet's round-trip statistic (local/server only on clients). The map
   vote hides while the board is up; `--hold-scoreboard` is the screenshot hook. Screenshot checked.
-- [ ] Death screen: "Found by X with Y" for 2 s before spectating.
+- [x] Death screen: a big red "FOUND BY <killer>" / "with the <weapon>" overlay during the 2.5 s kill cam
+  (weapon sent with `_kill_cam`: AK-47, shotgun or grenade), then normal spectating. `--hold-death` shows a
+  sample for screenshots; smoke C checks the logged killer weapon.
 - [ ] Hunters' blindfold screen during hiding: countdown big in the middle + tip of the round.
 
 ### Phase 5 - robustness and online
