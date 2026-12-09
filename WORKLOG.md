@@ -318,3 +318,10 @@ the local player's room; the owner logs "room -> X" on changes and the bottom HU
 "Room: X" (lobby, alive and dead/spectating). Named Warehouse/Office/House/Supermarket/Playground/School
 rooms; fallbacks keep indoor maps from saying "Outside". Smoke A checks the room log; a screenshot showed
 "Room: East yard".
+
+## 2026-12-09 - Prop freeze mode (DeepSeek)
+Props can hold C to freeze: movement input is forced to zero, the wobble stops, and the server skips the
+auto-taunt while the owner reports freezing. The flag is synced in the player InputSync (ON_CHANGE), the HUD
+bottom line shows "Freezing - perfectly still (hold C)", and C is in the rebindable actions list (17 now).
+The --bot-freeze hook holds a prop bot still for screenshots. Also fixed the HUD info box height so four
+status lines fit, and hid the round-over recap/vote under the death screen during the kill cam.

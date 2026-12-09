@@ -856,7 +856,7 @@ func _start_last_stand(solo := false) -> void:
 func _auto_taunt() -> void:
 	var now := Time.get_ticks_msec()
 	for p in all_players():
-		if p.alive and p.team == PH.Team.PROP and now - p.last_taunt_ms > int(PH.AUTO_TAUNT_INTERVAL * 1000.0):
+		if p.alive and p.team == PH.Team.PROP and not p.freezing and now - p.last_taunt_ms > int(PH.AUTO_TAUNT_INTERVAL * 1000.0):
 			p.server_taunt(false)
 
 

@@ -18,14 +18,14 @@ var _default_events := {} # action -> default InputEvents, for resetting the key
 
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
-	"use", "lock_rotation", "scanner", "grenade", "clone", "taunt", "unstuck", "chat", "scoreboard",
-	"leave"]
+	"use", "lock_rotation", "scanner", "grenade", "clone", "taunt", "unstuck", "freeze", "chat",
+	"scoreboard", "leave"]
 const ACTION_LABELS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
 	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint", "use": "Disguise / use",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade",
-	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "chat": "Chat",
-	"scoreboard": "Scoreboard", "leave": "Leave game",
+	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "freeze": "Freeze (prop)",
+	"chat": "Chat", "scoreboard": "Scoreboard", "leave": "Leave game",
 }
 
 
@@ -183,6 +183,7 @@ func _register_inputs() -> void:
 	_key("clone", [KEY_F])
 	_key("taunt", [KEY_T])
 	_key("unstuck", [KEY_U])
+	_key("freeze", [KEY_C])
 	_key("start_round", [KEY_ENTER, KEY_KP_ENTER])
 	_key("scoreboard", [KEY_TAB])
 	_key("leave", [KEY_F10])

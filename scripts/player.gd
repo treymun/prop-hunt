@@ -121,6 +121,7 @@ var _shake_t := 0.0
 var _knockback := Vector3.ZERO # owner: short push away from the shooter when hit
 
 var rotation_locked := false
+var freezing := false # owner: holding C makes a prop perfectly still (synced in InputSync)
 var _fire_cd := 0.0
 var _taunt_cd := 0.0
 var _unstuck_cd := 0.0
@@ -212,9 +213,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -438,6 +439,7 @@ func _physics_process(delta: float) -> void:
 	if is_bot:
 		_bot_think(delta, game)
 	if not alive:
+		freezing = false
 		if _kill_cam_left > 0.0:
 			_kill_cam_update(delta)
 		else:
@@ -446,6 +448,7 @@ func _physics_process(delta: float) -> void:
 		_publish()
 		return
 
+	freezing = team == PH.Team.PROP and (_wants("freeze") or (is_bot and Net.args.has("bot-freeze")))
 	var frozen: bool = game.is_frozen(self)
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
@@ -597,6 +600,8 @@ func _animate_prop_wobble(delta: float, speed: float) -> void:
 
 
 func _move_input() -> Vector2:
+	if freezing:
+		return Vector2.ZERO
 	if is_bot:
 		return _bot_move
 	if _game().input_blocked():

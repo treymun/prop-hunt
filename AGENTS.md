@@ -30,7 +30,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
     Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
-    `--perf-log` (server: log frame/process times every 5 s; optional smoke D)
+    `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
+    `--bot-freeze` (prop bot holds freeze, for screenshots)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel).
@@ -348,7 +349,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and
   shown as the first line of the bottom status ("Room: Kitchen"). Smoke A checks the room log; screenshot
   showed "Room: East yard".
-- [ ] Prop "freeze" mode: hold C to become perfectly still (no wobble), can't move while held.
+- [x] Prop "freeze" mode: hold C (rebindable) to become perfectly still; movement input is zero, the
+  movement wobble stops and the server skips auto-taunt while `freezing` is set. The flag rides in the player
+  InputSync; the HUD shows "Freezing - perfectly still (hold C)". `--bot-freeze` keeps a prop bot frozen for
+  screenshots. Screenshot checked the HUD line and still pose.
 - [ ] Hunter stamina for sprinting; big props sprint slower.
 - [ ] Achievements/badges in the recap ("Never moved", "Taunt master", "Couch potato").
 - [ ] Custom round modifiers voted in the lobby: low gravity, tiny props only, one-hit hunters.

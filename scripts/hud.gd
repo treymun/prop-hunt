@@ -213,7 +213,7 @@ func _ready() -> void:
 	_info = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_info)
 	_info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_info.offset_top = -120
+	_info.offset_top = -200
 	_info.offset_bottom = -20
 	_info.offset_left = 24
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -422,7 +422,8 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 
-	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 and not show_board
+	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 and not show_board \
+		and not me.kill_cam_active()
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
 		for i in mini(6, MapBuilder.count()):
@@ -445,6 +446,8 @@ func _process(_delta: float) -> void:
 	_death_label.visible = dying or Net.args.has("hold-death")
 	if dying:
 		_death_label.text = "FOUND BY %s\nwith the %s" % [me.kill_cam_killer_name(), me.kill_cam_weapon()]
+		_center.text = ""
+		_recap.text = ""
 	elif Net.args.has("hold-death"): # screenshot hook
 		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
 	if _blind.visible:
@@ -503,7 +506,7 @@ func _help(me: Node, phase: int) -> String:
 	if me.armed:
 		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
 	if me.team == PH.Team.PROP:
-		return "E: disguise  -  F: decoy clone  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
+		return "E: disguise  -  F: decoy clone  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck  -  C: freeze" % PH.SCORE_TAUNT
 	return ""
 
 
@@ -524,6 +527,8 @@ func _status(me: Node, phase: int) -> String:
 	if me.team == PH.Team.PROP:
 		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]
+		if me.freezing:
+			s += "\nFreezing - perfectly still (hold C)"
 		if me.speed_burst_left() > 0.0:
 			s += "\nAdrenaline! %.1fs" % me.speed_burst_left()
 	if me.armed:
