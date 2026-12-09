@@ -98,8 +98,19 @@ func _on_peer_disconnected(id: int) -> void:
 	if multiplayer.is_server() and players.has(id):
 		print("[PH] %s left" % player_name(id))
 		players.erase(id)
-		_set_roster.rpc(players)
+		# Deferred, and only to peers still connected: when several players quit at once,
+		# sending to one that is mid-disconnect logs an ENet error.
+		_send_roster_to_connected.call_deferred()
 		roster_changed.emit()
+
+
+func _send_roster_to_connected() -> void:
+	if multiplayer.multiplayer_peer == null or not multiplayer.is_server():
+		return
+	var connected := multiplayer.get_peers()
+	for id: int in players.keys():
+		if id in connected:
+			_set_roster.rpc_id(id, players)
 
 
 @rpc("any_peer", "reliable")

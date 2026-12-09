@@ -18,7 +18,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--autostart=N` (start rounds once N players are in)
-  - Testing: `--bot` (local player plays itself), `--bot-chat=TEXT` (bot says it once; `_` = space),
+  - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu).
@@ -29,8 +29,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~1.5 min).
    Scenario A: listen host + 1 client, two rounds. Scenario B: dedicated server + 3 clients, a map
-   switch via the `/map 2` chat command, chat delivery, duplicate-name handling. Fails on any engine
-   error. Run one scenario with `-Only A` / `-Only B` while iterating. Add checks for new features.
+   switch via the `/map 2` chat command, chat delivery, duplicate-name handling. Scenario C: Last
+   Stand (1 hunter vs 2 props, last prop gets armed). Fails on any engine error. Run one scenario
+   with `-Only A` / `-Only B` / `-Only C` while iterating. Add checks for new features.
+   Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
+   scenarios with the server quitting first (like C) instead of hiding the error.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -41,7 +44,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume, name, the host's match settings; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions, CLI args (`Net.args`) |
 | `main.gd` | Main menu, Esc menu (player settings + host match settings), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
-| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
+| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`): walls, furniture blocks, decoy rooms/surfaces, spawns, sky/sun; built in code with a fixed seed per map |
@@ -52,7 +55,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
   `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `dedicated` (Game `PhaseSync`; changing
-  `map_id` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score` (player `StateSync`).
+  `map_id` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
   (player `InputSync`). The owner writes them in `_publish()`; every other peer glides the body
@@ -104,51 +107,107 @@ The owner often leaves an agent working for many hours with nobody watching. Rul
 - Tuning numbers go in `ph.gd`, not scattered in code.
 - Keep the game runnable after every commit.
 
-## Roadmap (do roughly in order; tick off and add notes as you go)
-### Next up - make it fun with friends
-- [x] Movement smoothing for remote players (exponential follow, see `_follow_remote`).
-- [x] Hit marker + kill marker + sounds for the shooter; red damage flash for whoever got hurt; death confetti + sound.
-- [x] Prop health scales with prop size (`PH.prop_max_health`), hunter heals `HUNTER_HEAL_ON_HIT` on a real hit.
-- [x] Disguise refused / nudged to a nearby free spot if the new shape doesn't fit (`_find_free_spot`).
-- [x] Unstuck key (U) moves you to the nearest free spot.
-- [x] Taunts go through the server and give `SCORE_TAUNT` points (rate-limited server-side).
-- [x] Scores across rounds (find, hunters win, survive, taunt) on the Tab scoreboard, sorted.
-- [x] Fair hunter rotation (fewest times as hunter goes first).
-- [x] Esc menu: sensitivity / FOV / volume sliders (saved), Resume, Leave.
-- [x] 6 synthesized taunt sounds, random per taunt; hunters see a "?" where it came from.
-- [x] Auto-taunt: props quiet for `AUTO_TAUNT_INTERVAL` seconds taunt automatically (no points).
-- [x] Scores and hunter turns survive disconnect/rejoin (kept by name; names are made unique).
-- [x] Spectator follow-cam (click / right click to switch, Space for free camera).
-- [x] Round-end recap: survivors and what they were, best hunter, points leader.
-- [x] Text chat (Y) and host commands (/start /map /hide /hunt /ratio).
-- [x] First-person gun with recoil; tracers start at the gun.
-- [ ] Hunter "scanner"/grenade ability with limited uses (classic counter to great hiding spots).
-- [ ] Props: ability to stick to walls or ceilings? (needs care with physics)
-- [ ] Spectators can chat only with other spectators (dead chat), to stop ghosting.
-- [ ] Map vote at the end of each round instead of host-only choice.
-- [ ] Kill cam: show the dead prop where it was spotted from.
-### Content
-- [ ] Real 3D prop models (.glb) instead of primitives; keep collision shapes simple.
-- [x] Multi-part prop looks (handles, cushions, rings...), 23 props, two maps (Warehouse Block, Office).
-- [ ] More maps (a house with two floors and stairs, a supermarket, a playground) - see "Adding content".
-- [x] Footsteps (props quieter and scrape-y). [ ] Real recorded sound effects + music.
-- [ ] Hunter weapons: shotgun spread, grenade with limited ammo.
-- [ ] Hunter player model and walk animation (first-person gun view model is done).
-### Online / quality
-- [x] Host match settings (map, hide/hunt time, players per hunter) in the Esc menu, synced, saved.
-- [x] Dedicated server mode (`--dedicated`); any player starts rounds there (Enter or /start).
-- [x] Server sanity checks: fire rate and shot origin near the shooter's eyes. [ ] Movement speed limits.
-- [ ] Internet play help: document port forwarding; consider a relay (e.g. Steam, or WebRTC with a signalling server).
+## Roadmap
+Work top to bottom inside each phase; finish Phase 1 before Phase 2, and so on (skip `[~]` items).
+Each item says what "done" means. Build the smallest version that meets it, then move on - polish
+comes in later phases. Put every tuning number in `ph.gd`. Add a smoke-test check (a `[PH]` log line +
+a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots can exercise it.
 
-### Agent ideas (add your own here)
-- [ ] Main menu polish: title art, remember last IP, "how to play" panel.
-- [ ] Round timer warning sounds (last 30 s / 10 s) and a louder final countdown.
-- [ ] Props can "freeze" into a perfectly still pose with no idle bobbing; hunters see slight movement wobble.
-- [ ] Hunter stamina for sprinting; props sprint slower when big.
-- [ ] Spray-paint / decal on decoys that a hunter already shot (helps teams).
-- [ ] End-of-match screen after N rounds with an MVP and fun stats (most taunts, longest survivor).
-- [ ] Per-map minimap or room name labels on the HUD.
-- [ ] Performance check with 16 bots on the dedicated server (look for frame time / bandwidth issues).
+### Done so far
+- [x] Rounds (lobby -> hiding -> hunting -> round over), fair hunter rotation, scores by name, recap.
+- [x] Smoothing, hit/kill markers, damage flash, confetti, prop health by size, hunter heal on hit.
+- [x] Disguise with room check, unstuck (U), rotation lock (R), 6 taunts + "?" marker, auto-taunt.
+- [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
+- [x] First-person gun with recoil; 23 multi-part props; maps Warehouse Block and Office; footsteps.
+- [x] **Last Stand** (owner's idea): when one prop is left in a round that started with 2+ props, it
+  gets a one-shot sniper rifle (`armed`, synced in StateSync), full health, first-person view,
+  right-click zoom, and the clock tops up to `LAST_STAND_MIN_TIME`. Hunters see a rifle on the prop.
+  Smoke scenario C checks it. Ideas to extend it are in Phase 1.
+
+### Phase 1 - Last Stand polish (the owner's favourite feature - make it great)
+- [ ] Scope overlay when zoomed: black vignette ring + thin crosshair lines (a `TextureRect` or `ColorRect`
+  shader in `hud.gd`), slight mouse-sensitivity reduction while zoomed. Done = screenshot shows the scope.
+- [ ] Sniper ammo: 5 rounds, shown on the HUD ("Rifle 5/5"); no more shots at 0. Tune in `ph.gd`.
+- [ ] Hunters get a red arrow/marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
+  reveals you). Done = screenshot as a hunter shows the marker after a sniper shot.
+- [ ] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` that plays only during the
+  Last Stand and stops at round end.
+- [ ] Recap line: "Last Stand: <name> sniped N hunter(s)" (use `_snipes`). Smoke C checks the line.
+- [ ] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
+- [ ] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
+  games get the feature too. Host setting toggles it with the main switch.
+- [ ] Kill-feed icons/colors: sniper kills in red, finds in yellow (use BBCode `RichTextLabel` or modulate).
+
+### Phase 2 - core fun for a group of friends
+- [ ] Round timer warnings: beep at 60 s, 30 s, and every second for the last 10 s; timer text turns red.
+- [ ] Hunter scanner (Q): 2 uses per round; for 1.5 s, real props within 12 m glow faintly through walls
+  for that hunter only (server decides who is in range and tells that hunter). Bots use it at random.
+- [ ] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,
+  damages props in 4 m (falloff), small self-penalty if it hits only decoys. Visible explosion particles + sound.
+- [ ] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.
+  Server does the pellet rays. View model changes per weapon.
+- [ ] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise
+  where you stand (spawned by the server, group `decoy`, removed at round end).
+- [ ] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.
+- [ ] Dead chat: players who are out only chat with other spectators (tag lines "[DEAD]"); the living
+  still see everyone who is alive. Smoke test: a dead bot's line must not reach a living client.
+- [ ] Map vote: after a round, players vote with 1/2/3 keys for the next map during ROUND_OVER;
+  most votes wins (ties random), host can still force with `/map`.
+- [ ] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.
+- [ ] Spectators see hunters' names and props' disguise names above them.
+- [ ] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
+- [ ] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
+- [ ] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and
+  fun stats (most taunts, most finds, longest survivor, most fake props shot). Then reset scores.
+
+### Phase 3 - maps (biggest visible improvement; each map is a separate commit)
+Follow "Adding content". Every map: 120-180 decoys, 6+ distinct rooms or areas, several props that
+appear ONLY on that map, a hunter spawn room, clear paths, screenshots from above and from inside.
+- [ ] **House**: two floors with stairs (ramps or step blocks), kitchen, living room, bedrooms, bathroom,
+  garage, garden with a fence. Needs new props: bed, bathtub, toilet, sink, TV, bookshelf, lamp, rug.
+- [ ] **Supermarket**: long shelf aisles with goods on the shelves, checkout lanes, freezers, storage
+  room, carts. New props: shopping cart, cereal box, can stack, watermelon, freezer, cash register.
+- [ ] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
+  a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
+- [ ] **School**: classrooms with desks and chairs, hallway with lockers, gym with mats and balls,
+  cafeteria. New props: locker, school desk, globe, basketball, lunch tray.
+- [ ] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
+- [ ] Night variant option for any map (darker sky, lamps lit, hunters get a flashlight).
+
+### Phase 4 - feel and presentation
+- [ ] Main menu: big title, background camera slowly orbiting a map, remember last IP and name,
+  "How to play" panel with the rules and controls.
+- [ ] Hunter player model: simple low-poly human made of parts (head, torso, arms, legs) with a walk
+  cycle (bobbing legs) driven by speed; props see hunters holding their gun.
+- [ ] Prop movement wobble: props tilt/squash slightly when moving so hunters can spot a moving prop.
+- [ ] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,
+  round start horn, win/lose jingles. Volume balance pass.
+- [ ] Background music per phase (calm lobby loop, tense hunting loop) with its own volume slider.
+- [ ] Hit feedback: camera shake for the shooter, small knockback/flash on the prop that was hit.
+- [ ] Settings: key rebinding screen (saved), invert-Y, fullscreen toggle, vsync, render scale.
+- [ ] Scoreboard: columns (score, finds, survived, taunts, ping), highlight yourself.
+- [ ] Death screen: "Found by X with Y" for 2 s before spectating.
+- [ ] Hunters' blindfold screen during hiding: countdown big in the middle + tip of the round.
+
+### Phase 5 - robustness and online
+- [ ] Movement sanity check on the server: if a player's synced position jumps faster than
+  `MAX_SPEED_CHECK` (sprint * 1.5) repeatedly, snap them back with `reset_to`. Log it.
+- [ ] Ping display in the scoreboard (ENet round-trip time per peer, synced by the server).
+- [ ] Late joiners during a round become spectators until the next round (check this works; add smoke check).
+- [ ] Host leaves -> clients go back to the menu with a clear message (check + smoke check).
+- [ ] Performance: dedicated server with 12 bot clients for 2 rounds; record frame time and log it;
+  fix anything over 16 ms. Add as an optional scenario D (`-Only D`, not run by default).
+- [ ] Internet play guide in README: port forwarding steps, firewall prompt, VPN options (Tailscale/ZeroTier).
+- [ ] Export check: `--export-release "Windows Desktop" builds/PropHunt.exe` works and the exe
+  starts a dedicated server (`--headless -- --dedicated --quit-after=3`). Don't commit builds/.
+
+### Agent ideas (add your own here when the phases above are done)
+- [ ] Props can stick to walls (hold Ctrl near a wall) - careful with physics; skip if it gets messy.
+- [ ] Room name labels on the HUD from map data ("Kitchen", "Server room").
+- [ ] Prop "freeze" mode: hold C to become perfectly still (no wobble), can't move while held.
+- [ ] Hunter stamina for sprinting; big props sprint slower.
+- [ ] Achievements/badges in the recap ("Never moved", "Taunt master", "Couch potato").
+- [ ] Custom round modifiers voted in the lobby: low gravity, tiny props only, one-hit hunters.
 
 ## Known limitations (now)
 - Client-authoritative movement (fine for friends, trivially cheatable).

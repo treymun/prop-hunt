@@ -3,7 +3,7 @@ extends CharacterBody3D
 ##
 ## Two synchronizers:
 ##   InputSync - authority = this player's own peer: sync_pos, sync_look, sync_model_yaw, prop_id
-##   StateSync - authority = server: team, health, max_health, alive, score
+##   StateSync - authority = server: team, health, max_health, alive, score, armed
 ## Other peers don't copy sync_* straight onto the body: they glide towards them
 ## (_follow_remote) so remote players move smoothly between network updates.
 ## Setters on synced properties refresh the look on every peer.
@@ -44,6 +44,10 @@ var alive := true:
 		alive = v
 		_apply_form()
 var score := 0
+var armed := false: # Last Stand: the last prop has a sniper rifle
+	set(v):
+		armed = v
+		_apply_form()
 
 var head: Node3D
 var spring: SpringArm3D
@@ -53,6 +57,7 @@ var _visual_key := ""
 var collision: CollisionShape3D
 var name_label: Label3D
 var view_gun: Node3D # first-person gun, only shown to the local hunter
+var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
 const MUZZLE_OFFSET := Vector3(0.22, -0.2, -0.75) # from the eye, in head space
 
 var rotation_locked := false
@@ -106,6 +111,11 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view_gun.add_child(mi)
 	camera.add_child(view_gun)
+	sniper_view = _make_rifle(false)
+	sniper_view.position = Vector3(0.2, -0.17, -0.55)
+	sniper_view.scale = Vector3(0.55, 0.55, 0.55)
+	sniper_view.visible = false
+	camera.add_child(sniper_view)
 
 	model = Node3D.new()
 	model.name = "Model"
@@ -141,7 +151,7 @@ func _add_synchronizers() -> void:
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
-	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score"]:
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -180,7 +190,7 @@ func _apply_form() -> void:
 		return
 	var form := current_form()
 	var height := _form_height(form)
-	var key := "%d/%d" % [form, team]
+	var key := "%d/%d/%s" % [form, team, armed]
 	if key != _visual_key:
 		_visual_key = key
 		for c in model.get_children():
@@ -192,6 +202,10 @@ func _apply_form() -> void:
 			model.add_child(PropLibrary.make_human_visual(color, hunter))
 		else:
 			model.add_child(PropLibrary.make_visual(form))
+			if armed: # everyone can see the last prop is packing a rifle
+				var rifle := _make_rifle(true)
+				rifle.position = Vector3(0, height + 0.15, 0)
+				model.add_child(rifle)
 	if form < 0:
 		head.position = Vector3(0, 1.6, 0)
 		spring.spring_length = 0.0
@@ -202,14 +216,39 @@ func _apply_form() -> void:
 	collision.position = Vector3(0, height * 0.5, 0)
 	name_label.position = Vector3(0, height + 0.5, 0)
 	collision.disabled = not alive
-	if not alive:
-		spring.spring_length = 0.0
+	if not alive or armed:
+		spring.spring_length = 0.0 # armed props aim in first person
 	var first_person_self := is_multiplayer_authority() and spring.spring_length == 0.0
 	model.visible = alive and not first_person_self
 	view_gun.visible = is_multiplayer_authority() and alive and team == PH.Team.HUNTER
+	if sniper_view:
+		sniper_view.visible = is_multiplayer_authority() and alive and armed
 
 
 ## Server: a prop changed shape -> rescale its health to the new size, keeping the same percentage.
+## A long sniper rifle (barrel, scope, stock). world=true: the copy others see on the prop.
+func _make_rifle(world: bool) -> Node3D:
+	var rifle := Node3D.new()
+	rifle.name = "Rifle"
+	var dark := Color(0.12, 0.13, 0.12)
+	var green := Color(0.28, 0.36, 0.22)
+	for part in [[Vector3(0.07, 0.09, 0.55), Vector3(0, 0, 0.05), green], # body
+			[Vector3(0.03, 0.03, 0.6), Vector3(0, 0.01, -0.5), dark], # barrel
+			[Vector3(0.05, 0.05, 0.26), Vector3(0, 0.08, -0.02), dark], # scope
+			[Vector3(0.06, 0.13, 0.2), Vector3(0, -0.05, 0.36), green], # stock
+			[Vector3(0.04, 0.1, 0.05), Vector3(0, -0.09, 0.08), dark]]: # grip
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary.part_mesh("box", part[0])
+		mi.material_override = PropLibrary.color_material(part[2])
+		mi.position = part[1]
+		if not world:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rifle.add_child(mi)
+	if world:
+		rifle.scale = Vector3(1.6, 1.6, 1.6)
+	return rifle
+
+
 func _server_on_form_changed() -> void:
 	if not is_inside_tree() or not multiplayer.is_server() or team != PH.Team.PROP or not alive:
 		return
@@ -286,8 +325,13 @@ func _physics_process(delta: float) -> void:
 		position = Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
 
-	if team == PH.Team.HUNTER and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
+	var can_fire := team == PH.Team.HUNTER or armed
+	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
+	# Armed props zoom with right click.
+	var zoom := armed and not is_bot and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")
+	camera.fov = PH.SNIPER_ZOOM_FOV if zoom else Settings.fov
+	sniper_view.visible = armed and alive and not zoom
 	_footsteps(true)
 	_publish()
 
@@ -393,11 +437,13 @@ func _footsteps(is_self: bool) -> void:
 
 
 func _shoot() -> void:
-	_fire_cd = PH.FIRE_COOLDOWN
+	_fire_cd = PH.SNIPER_COOLDOWN if armed else PH.FIRE_COOLDOWN
 	# Recoil kick on the view model.
-	var tw := view_gun.create_tween()
-	tw.tween_property(view_gun, "position:z", -0.36, 0.04)
-	tw.tween_property(view_gun, "position:z", -0.45, 0.12)
+	var gun := sniper_view if armed else view_gun
+	var rest := gun.position.z
+	var tw := gun.create_tween()
+	tw.tween_property(gun, "position:z", rest + (0.2 if armed else 0.09), 0.04)
+	tw.tween_property(gun, "position:z", rest, 0.3 if armed else 0.12)
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
 	_server_shoot.rpc_id(1, origin, dir)
@@ -572,7 +618,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 
 ## Where shots appear to come from (the gun), for tracers.
 func muzzle_position() -> Vector3:
-	return head.global_transform * MUZZLE_OFFSET
+	return head.global_transform * (Vector3(0.22, -0.2, -1.1) if armed else MUZZLE_OFFSET)
 
 
 func _game() -> Node:
@@ -596,7 +642,13 @@ func _bot_think(delta: float, game: Node) -> void:
 			_try_unstuck()
 	if not alive:
 		return
-	if team == PH.Team.PROP and prop_id < 0 and game.phase != PH.Phase.LOBBY:
+	if armed and game.phase == PH.Phase.HUNTING:
+		var hunter: Node3D = game.nearest_living(global_position, PH.Team.HUNTER)
+		if hunter:
+			var d := hunter.global_position + Vector3.UP * 1.0 - camera.global_position
+			head.rotation.y = atan2(-d.x, -d.z)
+			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+	elif team == PH.Team.PROP and prop_id < 0 and game.phase != PH.Phase.LOBBY:
 		var decoy: Node3D = game.nearest_decoy(global_position)
 		if decoy and not become(int(decoy.get_meta("prop_id")), decoy.global_rotation.y):
 			prop_id = 1 # small box always fits somewhere; stops retrying every frame

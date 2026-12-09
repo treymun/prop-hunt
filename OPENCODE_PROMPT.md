@@ -3,7 +3,7 @@ You are working alone on this Godot 4.7 multiplayer prop hunt game for the next 
 Start by reading AGENTS.md completely, then WORKLOG.md and `git log --oneline -20`. Follow AGENTS.md exactly, especially "Required checks", "Networking rules" and "Working unattended".
 
 Then repeat this loop until you are told to stop:
-1. Pick the next open `[ ]` item from the AGENTS.md roadmap (top to bottom; skip `[~]` items). If none are left, add new ideas under "Agent ideas" and pick one. Things that make the game more fun for friends playing together come first.
+1. Pick the next open `[ ]` item from the AGENTS.md roadmap: finish Phase 1 before Phase 2 and so on, top to bottom inside a phase, skipping `[~]` items. Each item says what "done" means - meet that. If everything is done, add new ideas under "Agent ideas" and pick one. Things that make the game more fun for friends playing together come first.
 2. Build the smallest version that works, in small steps.
 3. Run the required checks: the import check with no script errors, then `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` until it prints SMOKE TEST PASSED. For anything visual, take a `--screenshot` (use `--camera` / `--first-hunter` / `--bot` as needed) and actually look at the image. Fix what looks wrong.
 4. Tick the item in AGENTS.md and update any docs that changed (README.md for controls and rules). Add a short entry to WORKLOG.md.

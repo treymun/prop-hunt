@@ -23,6 +23,9 @@ var phase: int = PH.Phase.LOBBY:
 var time_left := 0.0
 var round_num := 0
 var status_text := "" # round result + recap lines, shown at ROUND_OVER
+var last_stand_id := 0 # peer id of the armed last prop this round (0 = none yet)
+var _round_props_start := 0
+var _snipes := 0
 var map_id := 0:
 	set(v):
 		var changed := v != map_id
@@ -98,7 +101,7 @@ func _build_map() -> void:
 
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
+	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
 			"players_per_hunter", "dedicated"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
@@ -308,6 +311,7 @@ func start_round() -> void:
 		p.max_health = PH.PLAYER_HEALTH if is_hunter else PH.prop_max_health(0)
 		p.health = p.max_health
 		p.alive = true
+		p.armed = false
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -315,6 +319,9 @@ func start_round() -> void:
 		p.reset_to.rpc_id(p.peer_id, spot, randf() * TAU)
 	_round_had_hunters = hunters > 0
 	_round_had_props = n - hunters > 0
+	_round_props_start = n - hunters
+	last_stand_id = 0
+	_snipes = 0
 	status_text = ""
 	_set_phase(PH.Phase.HIDING, hide_time)
 	_feed.rpc("Round %d on %s: %d hunter(s) vs %d prop(s). Props, hide!" % [
@@ -371,12 +378,14 @@ func _return_to_lobby() -> void:
 	var i := 0
 	for p in all_players():
 		p.team = PH.Team.NONE
+		p.armed = false
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
 		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
 		i += 1
 	status_text = ""
+	last_stand_id = 0
 	_set_phase(PH.Phase.LOBBY, 0.0)
 
 
@@ -397,7 +406,25 @@ func _check_win() -> void:
 	if _round_had_props and props_alive == 0:
 		_end_round(PH.Team.HUNTER, "Every prop was found - hunters win!")
 	elif _round_had_hunters and hunters_alive == 0:
-		_end_round(PH.Team.PROP, "The hunters are down - props win!")
+		_end_round(PH.Team.PROP, "The sniper took them all out - props win!" if last_stand_id != 0
+				else "The hunters are down - props win!")
+	elif phase == PH.Phase.HUNTING and props_alive == 1 and _round_props_start >= 2 and last_stand_id == 0:
+		_start_last_stand()
+
+
+## Server: the last prop standing gets a sniper rifle and full health.
+func _start_last_stand() -> void:
+	for p in all_players():
+		if p.alive and p.team == PH.Team.PROP:
+			last_stand_id = p.peer_id
+			p.armed = true
+			p.health = p.max_health
+			time_left = maxf(time_left, PH.LAST_STAND_MIN_TIME)
+			print("[PH] LAST STAND: %s is armed" % p.display_name)
+			_feed.rpc("LAST STAND! %s is the last prop and got a sniper rifle!" % p.display_name)
+			for q in all_players(): # own message per player (the armed flag may not have synced yet)
+				_notify.rpc_id(q.peer_id, "laststand_you" if q == p else "laststand")
+			return
 
 
 ## Server: props that stay quiet too long taunt automatically (no points), so rounds can't stall.
@@ -410,11 +437,15 @@ func _auto_taunt() -> void:
 
 ## Server: a hunter asked to fire. Ray is cast in the server's world.
 func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
-	if phase != PH.Phase.HUNTING or not shooter.alive or shooter.team != PH.Team.HUNTER:
+	if phase != PH.Phase.HUNTING or not shooter.alive:
+		return
+	var sniper: bool = shooter.armed
+	if shooter.team != PH.Team.HUNTER and not sniper:
 		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	var now := Time.get_ticks_msec()
-	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(PH.FIRE_COOLDOWN * 700.0):
+	var cooldown := PH.SNIPER_COOLDOWN if sniper else PH.FIRE_COOLDOWN
+	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 700.0):
 		return
 	_last_shot_ms[shooter.peer_id] = now
 	var eye: Vector3 = shooter.head.global_position
@@ -427,7 +458,19 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	if not hit.is_empty():
 		to = hit["position"]
 		var c: Object = hit["collider"]
-		if c is PlayerScript and c.alive and c.team == PH.Team.PROP:
+		if sniper:
+			if c is PlayerScript and c.alive and c.team == PH.Team.HUNTER:
+				hit_prop = true
+				_notify.rpc_id(shooter.peer_id, "hitmarker")
+				_notify.rpc_id(c.peer_id, "hurt")
+				if c.server_damage(PH.SNIPER_DAMAGE):
+					shooter.score += PH.SCORE_SNIPE
+					_snipes += 1
+					_notify.rpc_id(shooter.peer_id, "kill")
+					_death_fx.rpc(c.global_position)
+					_feed.rpc("%s (the %s) sniped %s!" % [shooter.display_name,
+							PropLibrary.prop_name(shooter.current_form()), c.display_name])
+		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
@@ -550,6 +593,8 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "kill")
 		"hurt":
 			Sfx.play_ui(self, "hurt", -6.0)
+		"laststand", "laststand_you":
+			Sfx.play_ui(self, "laststand")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -581,21 +626,22 @@ func _death_fx(pos: Vector3) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> void:
-	Sfx.play_at(self, "shot", from, -4.0)
+	var shooter := get_player(shooter_id)
+	var sniper: bool = shooter != null and shooter.armed
+	Sfx.play_at(self, "sniper" if sniper else "shot", from, 0.0 if sniper else -4.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", to)
-	var shooter := get_player(shooter_id)
 	if shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
 	var length := from.distance_to(to)
 	if length < 0.2:
 		return
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.018, 0.018, length)
+	mesh.size = Vector3(0.035, 0.035, length) if sniper else Vector3(0.018, 0.018, length)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.85, 0.35, 0.9)
+	mat.albedo_color = Color(1.0, 0.3, 0.25, 0.95) if sniper else Color(1.0, 0.85, 0.35, 0.9)
 	var tracer := MeshInstance3D.new()
 	tracer.mesh = mesh
 	tracer.material_override = mat
@@ -605,5 +651,5 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> vo
 	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
 	tracer.look_at_from_position((from + to) * 0.5, to, up)
 	var tw := tracer.create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.15)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5 if sniper else 0.15)
 	tw.tween_callback(tracer.queue_free)

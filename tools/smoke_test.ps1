@@ -2,7 +2,8 @@
 #   Scenario A: a listen-server host + 1 client, two short rounds (Warehouse map).
 #   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
 #               with the chat command "/map 2" before the first round, another chats.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B]
+#   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -82,6 +83,25 @@ if ($Only -eq "" -or $Only -eq "B") {
     Check ((Read-Log $c3) -match "built map Office") "B_client3 never switched to the Office map"
     Check ((Read-Log $c3) -match "chat <Bot\d?> hello everyone") "B_client3 never got the chat message"
     Check ($st -match "Bot2 joined" -and $st -match "Bot3 joined") "duplicate names were not made unique"
+}
+
+# ---------------- Scenario C: Last Stand - 1 hunter vs 2 props; when one prop is found the last gets a sniper
+if ($Only -eq "" -or $Only -eq "C") {
+    $port = 25000 + (Get-Random -Maximum 200)
+    $s = Start-Godot "C_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
+        "--hide-time=3", "--hunt-time=40", "--first-hunter=Hunter", "--quit-after=30")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-after=40")
+    $c1 = Start-Godot "C_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "C_propA" (@("--name=PropA") + $opts)
+    $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 70
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
+    Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
+    Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

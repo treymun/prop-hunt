@@ -162,6 +162,14 @@ func flash(kind: String) -> void:
 			_hitmarker.scale = Vector2.ONE
 			var tw := _hitmarker.create_tween()
 			tw.tween_property(_hitmarker, "modulate:a", 0.0, 0.35 if kind == "hitmarker" else 0.8)
+		"laststand", "laststand_you":
+			var me: Node = game.local_player()
+			if kind == "laststand_you":
+				notice("LAST STAND! You have a sniper rifle - take the hunters out! (Right click: zoom)")
+			elif me and me.team == PH.Team.HUNTER:
+				notice("LAST STAND! The last prop has a sniper rifle - careful!")
+			else:
+				notice("LAST STAND! The last prop has a sniper rifle!")
 		"hurt":
 			_damage.color.a = 0.35
 			var tw := _damage.create_tween()
@@ -260,7 +268,7 @@ func _process(_delta: float) -> void:
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
-	_cross.visible = me.alive and me.team == PH.Team.HUNTER and not _blind.visible
+	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible
 	if _blind.visible:
 		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
 
@@ -278,6 +286,8 @@ func _help(me: Node, phase: int) -> String:
 		return "Free camera: WASD to fly, Space to go up / follow players again"
 	if me.team == PH.Team.HUNTER:
 		return "Find the props! Left click to shoot. Shooting a fake prop hurts you."
+	if me.armed:
+		return "LAST STAND - Left click: shoot (one shot downs a hunter)  -  Right click: zoom  -  E: change disguise"
 	if me.team == PH.Team.PROP:
 		return "E: become what you look at  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
 	return ""
