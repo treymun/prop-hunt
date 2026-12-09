@@ -88,7 +88,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
-| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
+| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
@@ -135,7 +135,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   Cooler, Park Lamp, Wheelbarrow, Rubber Duck) and the school props added in 1.1 (ids 60-70: School
   Chair, Textbook Stack, Pencil Cup, Book Bag, Trophy Cabinet, Gym Mat, Hurdle, Water Fountain, Art
   Easel, Upright Piano, Bike Rack) follow that rule, so their models can be swapped for Tripo GLBs by
-  editing only their `parts` entry.
+  editing only their `parts` entry. The House pass added Dining Table, Wardrobe, Nightstand, Armchair,
+  Stove, Kitchen Sink, Potted Flower, Lawn Gnome, Barbecue and Car the same way (renamed from Flower Pot /
+  Garden Gnome at merge, which the Playground pass had already used).
 - When several agents append props in parallel, refer to your own additions by name with
   `PropLibrary.id_of("Prop Name")` in map definitions, never by a numeric index.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
@@ -376,6 +378,18 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   z-fights. New props 56-59 (Coffee Table, Copier, Flipchart, Archive Box) appended to `PropLibrary`,
   placed by id only. Smoke A guards the 150-220 decoy range; screenshots checked every room day and night
   before/after.
+- [x] **House quality/density pass** (0.9): 208 decoys (from 127). Checkered kitchen and bathroom floors,
+  sage/rose/teal room accents, wainscot and baseboards throughout, framed windows inside and out, door
+  frames/trims, a solid house roof with flush ceiling lamps, and a single-storey garage with a wide bay,
+  car and workbench. Kitchen: L counter with sink/stove/upper cabinets, island with stools, pantry, dining
+  set. Living: TV wall, three-piece seating, fireplace, reading nook. Bedroom: bed/nightstands, wardrobe,
+  desk, dresser. Bathroom: tub, toilet, basin, shower corner, washer pair. Upstairs: furnished study and
+  bedroom, landing/catwalk with runners and solid rails; the hall stair moved to the west wall so both
+  floors have >=1.4 m routes. Garden: shed with tools, raised beds, patio set, barbecue, flower bed, gate,
+  two trees and a lower 2.6 m boundary wall. Ten new props (looked up by name; Dining Table, Wardrobe, Nightstand,
+  Armchair, Stove, Kitchen Sink, Flower Pot, Garden Gnome, Barbecue, Car), looked up by name with
+  `PropLibrary.id_of`. New generic map keys: `boundary_h`, `ceiling_lights`, `solids`, `railings`, an
+  optional floor-mark height and an optional light night scale. Smoke H passes.
 
 ### Phase 4 - feel and presentation
 - [x] Main menu: big gold title over a camera that slowly orbits the Warehouse Block, remembered
@@ -523,4 +537,4 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Client-authoritative movement (fine for friends, trivially cheatable).
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
-- Props are built from primitive shapes (no imported models yet); maps have no ceilings (sunlit).
+- Props are built from primitive shapes (no imported models yet); most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
