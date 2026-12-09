@@ -210,7 +210,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   `PH.KILL_CAM_TIME`; server `_send_kill_cam` on AK/shotgun/grenade kills sends `_kill_cam` to the victim
   only. The victim's camera duplicates the killer's eye and aims at the death spot; the killer's model is
   hidden locally so the view isn't inside it. HUD notice/help. Smoke C checks the server + client logs.
-- [ ] Spectators see hunters' names and props' disguise names above them.
+- [x] Spectators see hunters' names and props' disguise names above them. `player._process` shows the
+  player name to living teammates but switches props to `PropLibrary.prop_name(current_form())` for a dead
+  local player; the text updates when the disguise changes and logs `spectator label:` for smoke C.
 - [ ] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
 - [ ] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
 - [ ] End-of-match: after N rounds (host setting, default 6) show a match summary screen with an MVP and

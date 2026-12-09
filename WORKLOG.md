@@ -131,3 +131,9 @@ victim's camera sits at the killer's eyes and tracks the death spot; the killer'
 so the view isn't inside it, and the HUD help shows "KILL CAM - killed by X (x.xs)". The camera returns
 to normal spectator mode afterwards. Smoke C checks the server + victim client logs; windowed screenshots
 verified the killer-eye view and the countdown.
+
+## 2026-12-08 - Spectator name/disguise labels (DeepSeek)
+When the local player is out, the labels above living players switch to red player names for hunters and
+larger yellow disguise names for props (updating whenever a prop changes form). Living teammates keep the
+normal white player-name labels. The dead player's client logs `spectator label: ...`; smoke C checks it, and
+the windowed spectator view was reviewed.

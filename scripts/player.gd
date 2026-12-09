@@ -110,6 +110,7 @@ var _bot_move := Vector2.ZERO
 var _bot_scan_timer := 0.0
 var _bot_grenade_timer := 0.0
 var _built := false
+var _label_text := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -161,9 +162,10 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	name_label = Label3D.new()
 	name_label.name = "NameLabel"
 	name_label.text = display_name
+	_label_text = display_name
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	name_label.font_size = 48
-	name_label.outline_size = 12
+	name_label.font_size = 64
+	name_label.outline_size = 16
 	name_label.pixel_size = 0.005
 	add_child(name_label)
 
@@ -278,6 +280,23 @@ func _process(_delta: float) -> void:
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
 		team == PH.Team.NONE or me.team == team or not me.alive)
+	if not name_label.visible:
+		return
+	# Spectators see hunters' player names and props' disguise names; living teammates keep names.
+	var text := display_name
+	if me != null and not me.alive and team == PH.Team.PROP:
+		text = PropLibrary.prop_name(current_form())
+	if me != null and not me.alive: # spectators get bigger, colour-coded labels
+		name_label.pixel_size = 0.0065
+		name_label.modulate = Color(1.0, 0.45, 0.4) if team == PH.Team.HUNTER else Color(1.0, 0.9, 0.45)
+	else:
+		name_label.pixel_size = 0.005
+		name_label.modulate = Color.WHITE
+	if text != _label_text:
+		_label_text = text
+		name_label.text = text
+		if me != null and not me.alive:
+			print("[PH] %s: spectator label: %s" % [Net.local_name, text])
 
 
 func _unhandled_input(event: InputEvent) -> void:

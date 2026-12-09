@@ -150,6 +150,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "kill cam for Prop") "C: no dead prop got a kill cam"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
+    Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
