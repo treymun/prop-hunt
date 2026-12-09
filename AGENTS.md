@@ -290,7 +290,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   and a tense 8 s `hunt_loop` (low pulse, ticks, quiet motif); Game `_update_music` picks by phase, stops
   for the Last Stand loop, and follows `Settings.music_volume` (Esc "Music volume" slider, saved under
   `audio/music_volume`). Smoke A checks the lobby loop and C checks the hunt loop.
-- [ ] Hit feedback: camera shake for the shooter, small knockback/flash on the prop that was hit.
+- [x] Hit feedback: the shooter's camera gets a short kick (AK 0.25°, shotgun 0.9°, sniper 1.2°) and the
+  victim gets a shake plus the existing red flash; a hit prop is pushed 3.2 m/s away from the shot with a
+  decaying velocity (`_hit_knockback` RPC, `PH.HIT_*`). Smoke C checks the victim log.
 - [ ] Settings: key rebinding screen (saved), invert-Y, fullscreen toggle, vsync, render scale.
 - [ ] Scoreboard: columns (score, finds, survived, taunts, ping), highlight yourself.
 - [ ] Death screen: "Found by X with Y" for 2 s before spectating.

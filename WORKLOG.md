@@ -237,3 +237,10 @@ and a tense `hunt_loop` (low D-minor pulse, ticks, quiet motif). Game `_update_m
 loop in the lobby/round over and the hunt loop during hiding/hunting; it stops while the Last Stand loop is
 active and resumes afterwards. Settings gained `music_volume` with its own Esc slider (saved as
 audio/music_volume, default 0.5). Smoke A checks the lobby loop; C checks the hunt loop.
+
+## 2026-12-09 - Hit feedback (DeepSeek)
+Shooting now kicks the local camera (`PH.SHOOT_SHAKE_*`: AK 0.25 degrees, shotgun 0.9, sniper 1.2;
+skipped for bots) on top of the existing view-model recoil. Getting hurt shakes the victim's camera too
+(`PH.HIT_SHAKE_DEG` via the hurt notification). A hit prop gets a short push away from the shot: the
+server sends `_hit_knockback` with the shot direction to the victim only, and the owner adds a decaying
+3.2 m/s velocity (`PH.HIT_KNOCKBACK`) to its movement. Smoke C checks the victim's "hit knockback" log.

@@ -102,6 +102,11 @@ var _sway_t := 0.0 # scope sway noise phase
 var _sway_scale := 1.0 # 1 = normal drift, ~0 = steadied
 var _steady_left := PH.SCOPE_STEADY_TIME # remaining steady aim this scope session
 var _steadying := false
+var _shake_left := 0.0 # camera hit/shoot shake, owner only
+var _shake_duration := 0.14
+var _shake_amp := 0.0
+var _shake_t := 0.0
+var _knockback := Vector3.ZERO # owner: short push away from the shooter when hit
 
 var rotation_locked := false
 var _fire_cd := 0.0
@@ -427,8 +432,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 	elif _wants("jump") and not frozen:
 		velocity.y = JUMP_VELOCITY
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
+	velocity.x = dir.x * speed + _knockback.x
+	velocity.z = dir.z * speed + _knockback.z
+	_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
 	move_and_slide()
 	if was_air and is_on_floor() and fall_speed < -4.0:
 		Sfx.play_at(self, "scrape" if team == PH.Team.PROP else "land", global_position, -3.0)
@@ -700,37 +706,64 @@ func _view_bob(delta: float) -> void:
 ## Owner: the scoped view drifts slowly. Holding Shift steadies it for a few seconds.
 ## The drift is applied to the camera (not the head), so the aim and the view move together.
 func _update_scope_sway(delta: float) -> void:
+	var base := Vector3.ZERO
 	if not armed or not alive:
 		_steady_left = PH.SCOPE_STEADY_TIME
 		_steadying = false
 		_sway_scale = 1.0
-		camera.rotation = Vector3.ZERO
-		return
-	if not zoomed:
+	elif not zoomed:
 		_steady_left = PH.SCOPE_STEADY_TIME # refills each time you scope in
 		_steadying = false
 		_sway_scale = 1.0
-		camera.rotation = Vector3.ZERO
+	else:
+		var steady_held := _wants("sprint")
+		var target := 1.0
+		if steady_held and _steady_left > 0.0:
+			_steady_left = maxf(_steady_left - delta, 0.0)
+			target = PH.SCOPE_STEADY_SCALE
+			if not _steadying:
+				_steadying = true
+				print("[PH] %s: steady aim (scope sway suppressed)" % Net.local_name)
+		elif _steadying:
+			_steadying = false
+			print("[PH] %s: steady aim ran out - scope sway is back" % Net.local_name)
+		_sway_scale = lerpf(_sway_scale, target, 1.0 - exp(-delta * 10.0))
+		_sway_t += delta * PH.SCOPE_SWAY_SPEED
+		var amp := deg_to_rad(PH.SCOPE_SWAY_DEG) * _sway_scale
+		# Two slow sines each, so the drift doesn't look like an obvious loop.
+		var sx := sin(_sway_t) * 0.6 + sin(_sway_t * 0.37 + 1.7) * 0.4
+		var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
+		base.x = amp * sy
+		base.y = amp * sx
+	_shake_left = maxf(_shake_left - delta, 0.0)
+	if _shake_left > 0.0:
+		_shake_t += delta * 70.0
+		var f := _shake_left / maxf(_shake_duration, 0.001)
+		base.x += sin(_shake_t) * deg_to_rad(_shake_amp) * f * 0.6
+		base.y += cos(_shake_t * 0.73) * deg_to_rad(_shake_amp) * f * 0.5
+	else:
+		_shake_amp = 0.0
+		_shake_t = 0.0
+	camera.rotation = base
+
+
+## Owner: kick the camera briefly (shots, taking a hit).
+func add_camera_shake(deg: float, duration := 0.14) -> void:
+	_shake_amp = maxf(_shake_amp, deg)
+	_shake_left = maxf(_shake_left, duration)
+	_shake_duration = maxf(_shake_duration, duration)
+
+
+## Owner: a hit prop gets a short push away from the shooter plus a shake.
+func apply_knockback(dir: Vector3) -> void:
+	if team != PH.Team.PROP or not alive:
 		return
-	var steady_held := _wants("sprint")
-	var target := 1.0
-	if steady_held and _steady_left > 0.0:
-		_steady_left = maxf(_steady_left - delta, 0.0)
-		target = PH.SCOPE_STEADY_SCALE
-		if not _steadying:
-			_steadying = true
-			print("[PH] %s: steady aim (scope sway suppressed)" % Net.local_name)
-	elif _steadying:
-		_steadying = false
-		print("[PH] %s: steady aim ran out - scope sway is back" % Net.local_name)
-	_sway_scale = lerpf(_sway_scale, target, 1.0 - exp(-delta * 10.0))
-	_sway_t += delta * PH.SCOPE_SWAY_SPEED
-	var amp := deg_to_rad(PH.SCOPE_SWAY_DEG) * _sway_scale
-	# Two slow sines each, so the drift doesn't look like an obvious loop.
-	var sx := sin(_sway_t) * 0.6 + sin(_sway_t * 0.37 + 1.7) * 0.4
-	var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
-	camera.rotation.x = amp * sy
-	camera.rotation.y = amp * sx
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.01:
+		return
+	_knockback = flat.normalized() * PH.HIT_KNOCKBACK
+	add_camera_shake(PH.HIT_SHAKE_DEG, 0.18)
+	print("[PH] %s: hit knockback" % Net.local_name)
 
 
 ## ROUND_OVER: vote for the next map (1/2/3). Host /map still forces a map.
@@ -810,6 +843,8 @@ func _shoot() -> void:
 	if not is_bot:
 		head.rotation.x += 0.035 if armed else (0.025 if weapon == 1 else randf_range(0.004, 0.009))
 		head.rotation.y += randf_range(-0.004, 0.004)
+		add_camera_shake(PH.SHOOT_SHAKE_SNIPER if armed
+			else (PH.SHOOT_SHAKE_SHOTGUN if weapon == 1 else PH.SHOOT_SHAKE_DEG))
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
 	_server_shoot.rpc_id(1, origin, dir, weapon)

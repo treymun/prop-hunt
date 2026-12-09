@@ -882,6 +882,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
 			_notify.rpc_id(c.peer_id, "hurt")
+			_hit_knockback.rpc_id(c.peer_id, to - origin)
 			if c.server_damage(PH.HUNTER_DAMAGE):
 				shooter.score += PH.SCORE_FIND
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
@@ -945,6 +946,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		var p: Node = prop_nodes[id]
 		hit_any = true
 		_notify.rpc_id(p.peer_id, "hurt")
+		var hit_pos: Vector3 = puff_at[id]
+		_hit_knockback.rpc_id(p.peer_id, hit_pos - origin)
 		if p.server_damage(int(prop_damage[id])):
 			shooter.score += PH.SCORE_FIND
 			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
@@ -1106,6 +1109,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			continue
 		hit_props += 1
 		_notify.rpc_id(p.peer_id, "hurt")
+		_hit_knockback.rpc_id(p.peer_id, p.global_position - g.global_position)
 		if p.server_damage(dmg):
 			if thrower:
 				thrower.score += PH.SCORE_FIND
@@ -1257,6 +1261,14 @@ func notice(text: String) -> void:
 		hud.notice(text)
 
 
+## Server -> the hit prop: a short push away from the shot plus a camera shake.
+@rpc("authority", "call_local", "reliable")
+func _hit_knockback(dir: Vector3) -> void:
+	var me: Node = local_player()
+	if me and me.has_method("apply_knockback"):
+		me.apply_knockback(dir)
+
+
 ## Server -> everyone: a win or lose jingle depending on the round winner.
 @rpc("authority", "call_local", "reliable")
 func _round_jingle(winner: int) -> void:
@@ -1279,6 +1291,9 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "kill")
 		"hurt":
 			Sfx.play_ui(self, "hurt", -6.0)
+			var me: Node = local_player()
+			if me and me.has_method("add_camera_shake"):
+				me.add_camera_shake(PH.HIT_SHAKE_DEG * 0.7, 0.14)
 		"boost":
 			var me: Node = local_player()
 			if me:

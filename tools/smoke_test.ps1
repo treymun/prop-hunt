@@ -161,6 +161,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "spray tag on a decoy") "C: a hunter client never got the spray tag"
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
     Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
+    Check ($clients -match "hit knockback") "C: a hit prop never got its knockback"
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
