@@ -101,7 +101,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
   `map_id`, `night`, `weather`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
   `dedicated` (Game `PhaseSync`; changing
-  `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed`, `look` (player `StateSync`).
+  `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `finds`, `taunts`, `deaths`, `survived`, `armed`, `look` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
   (player `InputSync`). The owner writes them in `_publish()`; every other peer glides the body
@@ -501,10 +501,16 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   saved in `Settings.bindings` and applied by `Net` at startup), invert-Y, fullscreen toggle, V-Sync and
   a 0.5-1.25 3D render-scale slider (`Settings.apply_display`). Screenshots checked the controls panel and
   the taller scrollable Esc menu.
-- [x] Scoreboard: holding Tab now shows a monospaced table (score, finds, survived seconds, taunts, ping)
-  with the local player marked ">" and "(you)". `finds`/`taunts`/`survived` are server-owned stats synced on
-  the player StateSync; ping comes from ENet's round-trip statistic (local/server only on clients). The map
-  vote hides while the board is up; `--hold-scoreboard` is the screenshot hook. Screenshot checked.
+- [x] Scoreboard and end-of-round awards: holding Tab shows a proper table (team colour bar, alive/dead
+  marker, name, team, score, finds, deaths, taunts, ping), the local row highlighted, HOST/YOU tags and
+  score sorting; it fits both 2 and 12 players. `deaths` is a server-owned synced match stat (incremented
+  in `server_damage` and the kill test hook). At ROUND_OVER the server picks up to four award cards from
+  per-round stats - Best hider (`_round_survival`), Sharpshooter (`_round_finds`), Loudmouth
+  (`_round_taunts`) and Decoy master (`_round_clone_fooled`, set when a hunter shoots a prop's clone) -
+  skips empty categories and syncs them with the `_round_awards` RPC; the HUD draws them as cards above
+  the recap/map vote. Kill-feed weapon prefixes are now coloured tags (AK, shotgun, sniper, grenade, fake)
+  in the HUD. Smoke A checks the client's awards log; screenshots checked the 2- and 12-player boards and
+  the award cards.
 - [x] Death screen: a big red "FOUND BY <killer>" / "with the <weapon>" overlay during the 2.5 s kill cam
   (weapon sent with `_kill_cam`: AK-47, shotgun or grenade), then normal spectating. `--hold-death` shows a
   sample for screenshots; smoke C checks the logged killer weapon.
@@ -630,4 +636,5 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
   most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+- LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.

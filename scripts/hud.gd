@@ -13,8 +13,14 @@ var _center: Label
 var _new_hint: Label # "New here?" lobby hint for a player's first two rounds
 var _info: Label
 var _roster: Label
-var _scoreboard_label: Label
-var _mono_font: SystemFont
+var _board_root: CenterContainer
+var _board_rows: VBoxContainer
+var _board_row_nodes := {} # peer id -> PanelContainer
+var _board_row_labels := {} # peer id -> {bar, alive, name, host, you, team, score, finds, deaths, taunts, ping, style}
+var _board_refresh_ms := 0
+var _awards_root: VBoxContainer
+var _awards_cards: HBoxContainer
+var _awards: Array = []
 var _death_label: Label
 var _intro: Label
 var _intro_left := 0.0
@@ -173,14 +179,7 @@ func _ready() -> void:
 	_new_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_new_hint.offset_top = -80
 
-	_mono_font = SystemFont.new()
-	_mono_font.font_names = PackedStringArray(["Consolas", "Courier New", "DejaVu Sans Mono"])
-	_scoreboard_label = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
-	_scoreboard_label.label_settings.font = _mono_font
-	_scoreboard_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_scoreboard_label.visible = false
-	add_child(_scoreboard_label)
-	_scoreboard_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_scoreboard()
 
 	_death_label = _label(46, HORIZONTAL_ALIGNMENT_CENTER)
 	_death_label.modulate = Color(1.0, 0.4, 0.35)
@@ -212,6 +211,27 @@ func _ready() -> void:
 	_vote.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_vote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_vote.offset_top = 295
+
+	# End-of-round award cards (server decides, HUD shows them during ROUND_OVER).
+	_awards_root = VBoxContainer.new()
+	_awards_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_awards_root.visible = false
+	add_child(_awards_root)
+	_awards_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_awards_root.offset_left = 24
+	_awards_root.offset_right = -24
+	_awards_root.offset_top = 96
+	_awards_root.offset_bottom = 240
+	var awards_title := _label(17, HORIZONTAL_ALIGNMENT_LEFT)
+	awards_title.text = "ROUND AWARDS"
+	awards_title.label_settings.font_color = Color(1.0, 0.85, 0.45)
+	awards_title.modulate.a = 0.9
+	_awards_root.add_child(awards_title)
+	_awards_cards = HBoxContainer.new()
+	_awards_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_awards_cards.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_awards_cards.add_theme_constant_override("separation", 10)
+	_awards_root.add_child(_awards_cards)
 
 	_chat_box = VBoxContainer.new()
 	_chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -318,6 +338,289 @@ func _ready() -> void:
 		visible = false
 
 
+## Tab scoreboard: a clean table that fits 2 or 12 players (team bars, stats, host/you tags).
+func _build_scoreboard() -> void:
+	_board_root = CenterContainer.new()
+	_board_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board_root.visible = false
+	add_child(_board_root)
+	_board_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.custom_minimum_size = Vector2(840, 0)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.045, 0.05, 0.075, 0.93)
+	st.set_corner_radius_all(12)
+	st.set_content_margin_all(16)
+	st.set_border_width_all(1)
+	st.border_color = Color(0.95, 0.8, 0.4, 0.35)
+	panel.add_theme_stylebox_override("panel", st)
+	_board_root.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+
+	var top := HBoxContainer.new()
+	box.add_child(top)
+	var title := _plain_label("SCOREBOARD", 24, Color(1.0, 0.85, 0.45))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var hint := _plain_label("hold Tab", 14, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(hint)
+
+	var sep := ColorRect.new()
+	sep.color = Color(1.0, 0.8, 0.4, 0.3)
+	sep.custom_minimum_size = Vector2(0, 2)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(sep)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	box.add_child(header)
+	_board_cell(header, 6, "", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1), 13)
+	_board_cell(header, 24, "", HORIZONTAL_ALIGNMENT_CENTER, Color(1, 1, 1), 13)
+	_board_cell(header, 240, "PLAYER", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.55), 13, true)
+	_board_cell(header, 90, "TEAM", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 64, "SCORE", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 64, "FINDS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 64, "DEATHS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 64, "TAUNTS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 72, "PING", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+
+	_board_rows = VBoxContainer.new()
+	_board_rows.add_theme_constant_override("separation", 3)
+	box.add_child(_board_rows)
+
+
+## A plain (non-outlined-to-death) label for the scoreboard and award cards.
+func _plain_label(text: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	var ls := LabelSettings.new()
+	ls.font_size = size
+	ls.font_color = color
+	ls.outline_size = 4
+	ls.outline_color = Color(0, 0, 0, 0.8)
+	l.label_settings = ls
+	l.text = text
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _board_cell(parent: HBoxContainer, width: float, text: String, align: HorizontalAlignment,
+		color: Color, font_size: int, expand := false) -> Label:
+	var l := _plain_label(text, font_size, color, align)
+	l.custom_minimum_size.x = width
+	if expand:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+
+## A tiny coloured tag ("HOST", "YOU") inside the player cell.
+func _board_chip(text: String, color: Color) -> Label:
+	var chip := Label.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = color.darkened(0.62)
+	st.set_corner_radius_all(3)
+	st.content_margin_left = 4
+	st.content_margin_right = 4
+	st.content_margin_top = 0
+	st.content_margin_bottom = 0
+	chip.add_theme_stylebox_override("normal", st)
+	chip.add_theme_color_override("font_color", color)
+	chip.add_theme_font_size_override("font_size", 11)
+	chip.text = text
+	chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return chip
+
+
+func _create_board_row(id: int) -> void:
+	var row := PanelContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1, 1, 1, 0.04)
+	st.set_corner_radius_all(5)
+	st.content_margin_left = 0
+	st.content_margin_right = 0
+	st.content_margin_top = 5
+	st.content_margin_bottom = 5
+	st.set_border_width_all(1)
+	st.border_color = Color(0, 0, 0, 0)
+	row.add_theme_stylebox_override("panel", st)
+	_board_rows.add_child(row)
+
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	row.add_child(h)
+	var bar := ColorRect.new()
+	bar.custom_minimum_size = Vector2(6, 24)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bar)
+	var alive := _board_cell(h, 24, "", HORIZONTAL_ALIGNMENT_CENTER, Color(1, 1, 1), 18)
+	var name_box := HBoxContainer.new()
+	name_box.custom_minimum_size.x = 240
+	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_box.add_theme_constant_override("separation", 6)
+	h.add_child(name_box)
+	var name := _plain_label("", 18, Color(1, 1, 1))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_box.add_child(name)
+	var host := _board_chip("HOST", Color(1.0, 0.8, 0.35))
+	host.visible = false
+	name_box.add_child(host)
+	var you := _board_chip("YOU", Color(0.55, 0.85, 1.0))
+	you.visible = false
+	name_box.add_child(you)
+	var team := _board_cell(h, 90, "", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1), 14)
+	var score := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
+	var finds := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
+	var deaths := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
+	var taunts := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
+	var ping := _board_cell(h, 72, "-", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.7), 15)
+
+	_board_row_nodes[id] = row
+	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "host": host, "you": you,
+		"team": team, "score": score, "finds": finds, "deaths": deaths, "taunts": taunts,
+		"ping": ping, "style": st}
+
+
+## Rebuild rows only when needed and refresh the values ~4x/s while the board is open.
+func _refresh_scoreboard() -> void:
+	var players: Array = game.all_players()
+	players.sort_custom(func(a: Node, b: Node) -> bool:
+		if a.score != b.score:
+			return a.score > b.score
+		if a.finds != b.finds:
+			return a.finds > b.finds
+		return str(a.display_name).nocasecmp_to(str(b.display_name)) < 0)
+	var me: Node = game.local_player()
+	var seen := {}
+	for i in players.size():
+		var p: Node = players[i]
+		seen[p.peer_id] = true
+		if not _board_row_nodes.has(p.peer_id):
+			_create_board_row(p.peer_id)
+		var row: PanelContainer = _board_row_nodes[p.peer_id]
+		_board_rows.move_child(row, i)
+		_update_board_row(p, i, me)
+	for id in _board_row_nodes.keys():
+		if not seen.has(id):
+			var row: PanelContainer = _board_row_nodes[id]
+			_board_rows.remove_child(row)
+			row.queue_free()
+			_board_row_nodes.erase(id)
+			_board_row_labels.erase(id)
+
+
+func _update_board_row(p: Node, index: int, me: Node) -> void:
+	var labels: Dictionary = _board_row_labels[p.peer_id]
+	var row: PanelContainer = _board_row_nodes[p.peer_id]
+	var is_me: bool = p == me
+	var playing: bool = p.team != PH.Team.NONE
+	var team_color := Color(1.0, 0.45, 0.32) if p.team == PH.Team.HUNTER else Color(0.4, 0.85, 0.55)
+	if not playing:
+		team_color = Color(0.6, 0.62, 0.68)
+	var bar: ColorRect = labels["bar"]
+	bar.color = team_color
+	var alive: Label = labels["alive"]
+	var name: Label = labels["name"]
+	name.text = str(p.display_name)
+	name.label_settings.font_color = Color(1.0, 0.85, 0.45) if is_me else Color(1, 1, 1)
+	var host: Label = labels["host"]
+	host.visible = p.peer_id == 1
+	var you: Label = labels["you"]
+	you.visible = is_me
+	var team: Label = labels["team"]
+	team.text = PH.team_name(p.team).to_upper() if playing else "SPECTATOR"
+	team.label_settings.font_color = team_color
+	if playing and p.alive:
+		alive.text = "●"
+		alive.label_settings.font_color = Color(0.45, 1.0, 0.55)
+	elif playing:
+		alive.text = "✕"
+		alive.label_settings.font_color = Color(1.0, 0.38, 0.32)
+	else:
+		alive.text = "–"
+		alive.label_settings.font_color = Color(1, 1, 1, 0.35)
+	var score: Label = labels["score"]
+	score.text = str(p.score)
+	var finds: Label = labels["finds"]
+	finds.text = str(p.finds)
+	var deaths: Label = labels["deaths"]
+	deaths.text = str(p.deaths)
+	var taunts: Label = labels["taunts"]
+	taunts.text = str(p.taunts)
+	var ping: Label = labels["ping"]
+	ping.text = _ping_text(p.peer_id)
+	var st: StyleBoxFlat = labels["style"]
+	if is_me:
+		st.bg_color = Color(1.0, 0.8, 0.35, 0.16)
+		st.border_color = Color(1.0, 0.8, 0.35, 0.55)
+	else:
+		st.bg_color = Color(1, 1, 1, 0.045 if index % 2 == 0 else 0.015)
+		st.border_color = Color(0, 0, 0, 0)
+	row.modulate = Color(1, 1, 1, 1.0 if (not playing or p.alive) else 0.6)
+
+
+## Server award list -> cards. Empty list hides the row.
+func set_awards(items: Array) -> void:
+	_awards = items
+	for c in _awards_cards.get_children():
+		_awards_cards.remove_child(c)
+		c.queue_free()
+	for a in items:
+		_awards_cards.add_child(_make_award_card(a as Dictionary))
+
+
+func _make_award_card(a: Dictionary) -> PanelContainer:
+	var kind := str(a.get("award", ""))
+	var color := _award_color(kind)
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.custom_minimum_size = Vector2(170, 76)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.06, 0.09, 0.92)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(8)
+	st.border_width_top = 3
+	st.border_color = color
+	panel.add_theme_stylebox_override("panel", st)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	box.add_child(_plain_label(str(a.get("title", "")).to_upper(), 11, color))
+	var name := _plain_label(str(a.get("name", "")), 18, Color(1, 1, 1))
+	name.clip_text = true
+	name.custom_minimum_size.x = 154
+	box.add_child(name)
+	var detail := _plain_label(str(a.get("detail", "")), 12, Color(1, 1, 1, 0.65))
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(detail)
+	return panel
+
+
+func _award_color(kind: String) -> Color:
+	match kind:
+		"best_hider":
+			return Color(0.45, 0.9, 0.55)
+		"sharpshooter":
+			return Color(1.0, 0.65, 0.3)
+		"loudmouth":
+			return Color(0.75, 0.6, 1.0)
+		"decoy_master":
+			return Color(0.4, 0.75, 1.0)
+	return Color(1.0, 0.85, 0.45)
+
+
 func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	var l := Label.new()
 	var ls := LabelSettings.new()
@@ -345,21 +648,58 @@ func _apply_crosshair() -> void:
 
 
 func add_feed(text: String, kind := "info") -> void:
-	var l := _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
-	l.text = text
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", 20)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
+	var color := Color(1, 1, 1)
 	match kind: # finds are yellow, sniper kills red, everything else stays white
 		"find":
-			l.modulate = Color(1.0, 0.85, 0.3)
+			color = Color(1.0, 0.85, 0.3)
 		"snipe":
-			l.modulate = Color(1.0, 0.28, 0.22)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			color = Color(1.0, 0.5, 0.42)
+	l.add_theme_color_override("default_color", color)
+	var chip := ""
+	if text.begins_with("["):
+		var close := text.find("]")
+		if close > 1:
+			var tag := text.substr(1, close - 1)
+			var chip_color := _feed_tag_color(tag)
+			if chip_color.a > 0.0:
+				chip = "[bgcolor=#%s] [color=#ffffff][b]%s[/b][/color] [/bgcolor] " % [
+					chip_color.to_html(false), tag.to_upper()]
+				text = text.substr(close + 1).strip_edges()
+	l.text = "[right]%s%s[/right]" % [chip, text]
 	_feed.add_child(l)
 	while _feed.get_child_count() > 6:
-		_feed.get_child(0).free()
+		var old := _feed.get_child(0)
+		_feed.remove_child(old)
+		old.queue_free()
 	var tw := l.create_tween()
 	tw.tween_interval(6.0)
 	tw.tween_property(l, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(l.queue_free)
+
+
+## Kill-feed weapon tag colours (empty = leave the text as-is).
+func _feed_tag_color(tag: String) -> Color:
+	match tag.to_lower():
+		"ak":
+			return Color(0.78, 0.4, 0.15)
+		"shotgun":
+			return Color(0.22, 0.45, 0.75)
+		"sniper":
+			return Color(0.72, 0.14, 0.12)
+		"grenade":
+			return Color(0.25, 0.55, 0.28)
+		"fake":
+			return Color(0.36, 0.36, 0.42)
+	return Color(0, 0, 0, 0)
 
 
 ## Short-lived personal feedback: "hitmarker", "kill" or "hurt".
@@ -480,6 +820,8 @@ func _process(_delta: float) -> void:
 		_blind.visible = false
 		_sniper_marker.visible = false
 		_vote.visible = false
+		_board_root.visible = false
+		_awards_root.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false
 		_center.text = "Connecting..."
@@ -526,9 +868,12 @@ func _process(_delta: float) -> void:
 
 	_recap.text = ""
 	var show_board := (Input.is_action_pressed("scoreboard") or Net.args.has("hold-scoreboard")) and not chat_open
-	_scoreboard_label.visible = show_board
+	var board_was_visible := _board_root.visible
+	_board_root.visible = show_board
 	if show_board:
-		_scoreboard_label.text = _scoreboard()
+		if not board_was_visible or now - _board_refresh_ms >= 250:
+			_board_refresh_ms = now
+			_refresh_scoreboard()
 		_center.text = ""
 	elif phase == PH.Phase.ROUND_OVER:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
@@ -574,6 +919,13 @@ func _process(_delta: float) -> void:
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
 		_recap.text = "" # the vote replaces the recap for the last 5 s
+	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
+	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board
+	if phase == PH.Phase.LOBBY and not _awards.is_empty():
+		_awards.clear()
+		for c in _awards_cards.get_children():
+			_awards_cards.remove_child(c)
+			c.queue_free()
 	_timer_warnings(phase, t, game.time_left)
 	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
@@ -700,23 +1052,6 @@ func _status(me: Node, phase: int) -> String:
 		var rifle := "Rifle %d/%d%s" % [me.ammo, PH.SNIPER_AMMO, "  (empty)" if me.ammo <= 0 else ""]
 		s += "\n%s  -  steady aim %.1f s (hold Shift while scoped)" % [rifle, me.steady_time_left()]
 	return s
-
-
-func _scoreboard() -> String:
-	var lines := PackedStringArray(["SCOREBOARD  (hold Tab)", ""])
-	lines.append("     %-16s %5s %5s %8s %6s %6s" % ["NAME", "SCORE", "FINDS", "SURVIVED", "TAUNTS", "PING"])
-	var players: Array = game.all_players()
-	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
-	var me: Node = game.local_player()
-	for p in players:
-		var mark := ">" if p == me else " "
-		var pname := str(p.display_name) + (" (you)" if p == me else "")
-		var alive := "-"
-		if p.team != PH.Team.NONE:
-			alive = "%ds" % int(p.survived)
-		lines.append("%s %-16s %5d %5d %8s %6d %6s" % [
-			mark, pname, p.score, p.finds, alive, p.taunts, _ping_text(p.peer_id)])
-	return "\n".join(lines)
 
 
 ## Ping for one peer: local, the server (from a client) or another client (server only).

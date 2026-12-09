@@ -96,6 +96,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
     Check ((Read-Log $h) -match "built map Warehouse Block \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "A: Warehouse Block decoy density is outside 150-220"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
+    Check ((Read-Log $c) -match "round awards:") "A: the client never got the end-of-round awards"
     Check ((Read-Log $c) -match "crosshair preset: red 1.50x") "A: the --crosshair test arg was not applied"
     Check ((Read-Log $c) -match "crosshair: red 1.50x") "A: the HUD never applied the crosshair preset"
     Check (((Read-Log $h) + (Read-Log $c)) -match "intro \(prop\)") "A: no prop round-intro card"
