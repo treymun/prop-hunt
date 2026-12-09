@@ -14,6 +14,7 @@ var host_map := 0
 var host_hide_time := PH.HIDE_TIME
 var host_hunt_time := PH.HUNT_TIME
 var host_players_per_hunter := PH.PLAYERS_PER_HUNTER
+var host_last_stand := true
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _ready() -> void:
 		host_hide_time = float(cfg.get_value("host", "hide_time", host_hide_time))
 		host_hunt_time = float(cfg.get_value("host", "hunt_time", host_hunt_time))
 		host_players_per_hunter = int(cfg.get_value("host", "players_per_hunter", host_players_per_hunter))
+		host_last_stand = bool(cfg.get_value("host", "last_stand", host_last_stand))
 	_apply()
 
 
@@ -40,6 +42,7 @@ func save() -> void:
 	cfg.set_value("host", "hide_time", host_hide_time)
 	cfg.set_value("host", "hunt_time", host_hunt_time)
 	cfg.set_value("host", "players_per_hunter", host_players_per_hunter)
+	cfg.set_value("host", "last_stand", host_last_stand)
 	cfg.save(PATH)
 	_apply()
 

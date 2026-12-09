@@ -14,6 +14,7 @@ var _status: Label
 var _pause: CanvasLayer
 var _host_box: VBoxContainer
 var _map_pick: OptionButton
+var _last_stand_check: CheckButton
 var _host_sliders := {} # setting key -> HSlider
 
 
@@ -211,6 +212,13 @@ func _build_pause_menu() -> void:
 	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
 		Settings.host_players_per_hunter,
 		_host_setting.bind("players_per_hunter"))
+	_last_stand_check = CheckButton.new()
+	_last_stand_check.text = "Last Stand (sniper for the last prop)"
+	_last_stand_check.button_pressed = Settings.host_last_stand
+	_last_stand_check.toggled.connect(func(on: bool) -> void:
+		if game:
+			game.set_match_setting("laststand", on))
+	_host_box.add_child(_last_stand_check)
 	var sep2 := HSeparator.new()
 	box.add_child(sep2)
 
@@ -236,6 +244,7 @@ func _refresh_host_box() -> void:
 	if not _host_box.visible:
 		return
 	_map_pick.select(game.map_id)
+	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label

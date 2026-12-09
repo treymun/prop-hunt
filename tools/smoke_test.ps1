@@ -3,7 +3,8 @@
 #   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C]
+#   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -56,13 +57,14 @@ function Show($runs) {
 if ($Only -eq "" -or $Only -eq "A") {
     $port = 24600 + (Get-Random -Maximum 200)
     $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
-    $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2") + $opts)
+    $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off") + $opts)
     Start-Sleep -Seconds 2
     $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot") + $opts)
     Wait-All @($h, $c) 60
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
+    Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
 }
 
 # ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command
@@ -113,6 +115,28 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
     Check ($st -match "Last Stand: Prop\w* sniped \d+ hunter\(s\)") "C: missing the Last Stand recap line"
+}
+
+# ---------------- Scenario L: Last Stand disabled by the host flag
+if ($Only -eq "" -or $Only -eq "L") {
+    $port = 25200 + (Get-Random -Maximum 200)
+    $s = Start-Godot "L_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
+        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--last-stand=0",
+        "--quit-after-rounds=1", "--quit-after=70")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
+    $c1 = Start-Godot "L_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "L_propA" (@("--name=PropA") + $opts)
+    $c3 = Start-Godot "L_propB" (@("--name=PropB") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 85
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "last stand off") "L: the --last-stand=0 flag was not applied"
+    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "L: round was not 1 hunter vs 2 props"
+    Check ($st -match "Hunter found Prop") "L: the hunter never found a prop (cannot verify the disabled Last Stand)"
+    Check ($st -cnotmatch "LAST STAND") "L: Last Stand happened even though it was disabled"
+    Check ($st -cnotmatch "sniper") "L: a sniper rifle appeared even though Last Stand was disabled"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

@@ -17,7 +17,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - Command-line options (after `--`):
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
-    `--autostart=N` (start rounds once N players are in)
+    `--last-stand=0` (disable the Last Stand), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--quit-after-rounds=N` (server quits
     3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
@@ -29,15 +29,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
-2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~1.5 min).
-   Scenario A: listen host + 1 client, two rounds. Scenario B: dedicated server + 3 clients, a map
-   switch via the `/map 2` chat command, chat delivery, duplicate-name handling. Scenario C: Last
-   Stand (1 hunter vs 2 props, last prop gets armed). Fails on any engine error. Run one scenario
-   with `-Only A` / `-Only B` / `-Only C` while iterating. Add checks for new features.
+2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~2.5 min).
+   Scenario A: listen host + 1 client, two rounds, `/laststand off` command. Scenario B: dedicated server
+   + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
+   Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario L: Last Stand disabled
+   with `--last-stand=0`, the last prop must never get a sniper. Fails on any engine error. Run one
+   scenario with `-Only A` / `-Only B` / `-Only C` / `-Only L` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
-   Scenario C depends on the hunter bot finding a prop within 35 s; that is very likely but random.
-   If C fails only with "never got the sniper", run `-Only C` again before assuming a bug.
+   Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
+   If C fails only with "never got the sniper" (or L with "never found a prop"), run that scenario again
+   before assuming a bug.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -59,7 +61,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
-  `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `dedicated` (Game `PhaseSync`; changing
+  `map_id`, `hide_time`, `hunt_time`, `players_per_hunter`, `last_stand_on`, `dedicated` (Game `PhaseSync`; changing
   `map_id` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
@@ -146,7 +148,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   synced `last_stand_id` + phase; no extra RPC. Smoke C checks start + stop logs.
 - [x] Recap line: "Last Stand: <name> sniped N hunter(s)" (uses `_snipes`; always shown when a Last Stand
   happened, even with N = 0). Added in `game._end_round`; also printed as `[PH] Last Stand: ...`. Smoke C checks the line.
-- [ ] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
+- [x] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
+  `last_stand_on` (synced, saved as `Settings.host_last_stand`); turning it off mid-round disarms the current sniper.
+  Smoke A checks the chat command, L checks the CLI flag.
 - [ ] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
   games get the feature too. Host setting toggles it with the main switch.
 - [ ] Kill-feed icons/colors: sniper kills in red, finds in yellow (use BBCode `RichTextLabel` or modulate).

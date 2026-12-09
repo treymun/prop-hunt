@@ -35,6 +35,7 @@ var map_id := 0:
 var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
+var last_stand_on := true # host setting: allow the Last Stand sniper
 var dedicated := false # true when the server has no local player
 
 var players_root: Node3D
@@ -64,6 +65,11 @@ func _ready() -> void:
 		hide_time = float(Net.args.get("hide-time", Settings.host_hide_time))
 		hunt_time = float(Net.args.get("hunt-time", Settings.host_hunt_time))
 		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
+		if Net.args.has("last-stand"):
+			var v: Variant = Net.args["last-stand"]
+			last_stand_on = v is bool or str(v).to_lower() not in ["0", "false", "off", "no"]
+		else:
+			last_stand_on = Settings.host_last_stand
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
 
@@ -91,8 +97,9 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
-		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d%s" % [
-			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, " (dedicated)" if dedicated else ""])
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, last stand %s%s" % [
+			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter,
+			"on" if last_stand_on else "off", " (dedicated)" if dedicated else ""])
 
 
 func _build_map() -> void:
@@ -107,7 +114,7 @@ func _build_map() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "dedicated"]:
+			"players_per_hunter", "last_stand_on", "dedicated"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -277,6 +284,16 @@ func set_match_setting(key: String, value: Variant) -> void:
 		"players_per_hunter":
 			players_per_hunter = int(value)
 			Settings.host_players_per_hunter = players_per_hunter
+		"laststand":
+			last_stand_on = bool(value)
+			Settings.host_last_stand = last_stand_on
+			_feed.rpc("Last Stand: %s" % ("on" if last_stand_on else "off"))
+			if not last_stand_on and last_stand_id != 0: # turning it off also disarms a current sniper
+				var armed_prop := get_player(last_stand_id)
+				if armed_prop:
+					armed_prop.armed = false
+					armed_prop.ammo = 0
+				last_stand_id = 0
 	if not Net.args.has("name"): # test runs don't touch the player's saved settings
 		Settings.save()
 
@@ -448,6 +465,8 @@ func _check_win() -> void:
 
 ## Server: the last prop standing gets a sniper rifle and full health.
 func _start_last_stand() -> void:
+	if not last_stand_on:
+		return
 	for p in all_players():
 		if p.alive and p.team == PH.Team.PROP:
 			last_stand_id = p.peer_id
@@ -591,8 +610,16 @@ func _chat_command(sender: int, text: String) -> void:
 			if arg.is_valid_int():
 				set_match_setting("players_per_hunter", clampi(int(arg), 2, 10))
 				_feed.rpc("1 hunter per %d players" % players_per_hunter)
+		"laststand":
+			var a := arg.to_lower()
+			if a in ["on", "1", "true", "yes"]:
+				set_match_setting("laststand", true)
+			elif a in ["off", "0", "false", "no"]:
+				set_match_setting("laststand", false)
+			else:
+				_chat_reply(sender, "Use /laststand on or /laststand off.")
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /laststand on|off")
 
 
 func _chat_reply(to: int, text: String) -> void:

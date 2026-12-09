@@ -44,3 +44,9 @@ The Game creates a non-positional player on peers with a HUD and starts/stops it
 The round recap now includes "Last Stand: <name> sniped N hunter(s)" whenever a Last Stand happened,
 using the server's `_snipes` counter (0 is shown too, so short Last Stands still get the line). Also
 logged as `[PH] Last Stand: ...`; smoke C checks it.
+
+## 2026-12-08 - Last Stand on/off host setting (DeepSeek)
+New synced `last_stand_on` (saved in Settings): CheckButton in the Esc menu, `/laststand on|off` chat
+command and `--last-stand=0`. Turning it off mid-round also disarms the current sniper and stops the music.
+Smoke A checks the chat command; new smoke scenario L runs with the flag off and verifies no sniper
+ever appears. Esc menu screenshot checked.
