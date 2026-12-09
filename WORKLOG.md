@@ -453,3 +453,15 @@ particles or audio. New smoke scenario W runs the Playground with `--weather=rai
 rain view + sound) then a client sends `/weather snow` and every client must switch live. Full smoke test
 passed. Screenshots checked rain and snow on the Playground from a fixed camera plus night+rain; the Esc
 menu showed the weather picker on Snow.
+## 2026-12-09 - Shotgun model detail (DeepSeek)
+Rebuilt `Weapons.SHOTGUN` from 23 to 54 primitive parts as a convincing pump-action: receiver with
+ejection port (bolt, extractor, lower lip), loading port and shell lifter, cross-bolt safety with a red
+centre, trigger guard with three posts + trigger, long barrel with chamber collar, slotted vent rib,
+brass bead and crowned bore, magazine tube with end cap and barrel clamp, a ribbed wooden forend (five
+dark rings, steel caps, action bars), a wooden buttstock with a straight comb, deep belly, semi-pistol
+grip and rubber recoil pad, a sling stud, and a left side saddle with five red shells with brass heads.
+New `brass` material; the muzzle marker moved to the new crown at z -0.76. `gun_preview.gd` now shows
+the shotgun in the default AK/sniper side-by-side view (camera pulled back a little). No gameplay
+changes. Checked with `--view=shotgun`, the side-by-side from both sides, 3/4 and rear angles, and an
+in-game Hunter bot screenshot (shotgun equipped, shells and rib visible). `--import` clean and smoke
+scenario A passed; the full test was left to the parallel worker.

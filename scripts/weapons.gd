@@ -113,39 +113,83 @@ const SNIPER := [
 const SNIPER_MUZZLE := Vector3(0, 0.045, -0.87)
 
 const SHOTGUN := [
-	# receiver, top rib, ejection port
-	["box", Vector3(0.055, 0.075, 0.28), Vector3(0, 0, -0.02), Vector3.ZERO, "blued"],
-	["box", Vector3(0.058, 0.012, 0.24), Vector3(0, 0.038, -0.02), Vector3.ZERO, "steel"],
-	["box", Vector3(0.06, 0.022, 0.08), Vector3(0.002, 0.005, 0.0), Vector3.ZERO, "steel"],
-	# barrel + muzzle ring
-	["cyl", Vector3(0.032, 0.62, 0.032), Vector3(0, 0.03, -0.43), R90X, "blued"],
-	["cyl", Vector3(0.036, 0.04, 0.036), Vector3(0, 0.03, -0.75), R90X, "steel"],
-	# magazine tube + cap
-	["cyl", Vector3(0.026, 0.52, 0.026), Vector3(0, -0.018, -0.4), R90X, "blued"],
-	["cyl", Vector3(0.03, 0.05, 0.03), Vector3(0, -0.018, -0.67), R90X, "steel"],
-	# wooden pump forend with grooves and action bars
-	["box", Vector3(0.06, 0.06, 0.24), Vector3(0, -0.018, -0.36), Vector3.ZERO, "wood"],
-	["box", Vector3(0.062, 0.008, 0.22), Vector3(0, 0.008, -0.36), Vector3.ZERO, "wood_dark"],
-	["box", Vector3(0.062, 0.008, 0.22), Vector3(0, -0.045, -0.36), Vector3.ZERO, "wood_dark"],
-	["box", Vector3(0.006, 0.012, 0.22), Vector3(-0.034, -0.018, -0.2), Vector3.ZERO, "steel"],
-	["box", Vector3(0.006, 0.012, 0.22), Vector3(0.034, -0.018, -0.2), Vector3.ZERO, "steel"],
-	# front bead + rear notch
-	["box", Vector3(0.012, 0.018, 0.012), Vector3(0, 0.055, -0.72), Vector3.ZERO, "steel"],
-	["box", Vector3(0.02, 0.008, 0.012), Vector3(0, 0.052, 0.06), Vector3.ZERO, "blued"],
-	# trigger guard + trigger
-	["box", Vector3(0.012, 0.006, 0.09), Vector3(0, -0.06, 0.02), Vector3.ZERO, "blued"],
-	["box", Vector3(0.008, 0.03, 0.006), Vector3(0, -0.045, -0.015), Vector3.ZERO, "steel"],
-	# wooden grip + stock + rubber butt plate
-	["box", Vector3(0.04, 0.06, 0.16), Vector3(0, -0.02, 0.15), Vector3(10, 0, 0), "wood"],
-	["box", Vector3(0.045, 0.09, 0.3), Vector3(0, -0.03, 0.33), Vector3(8, 0, 0), "wood"],
-	["box", Vector3(0.048, 0.13, 0.015), Vector3(0, -0.04, 0.49), Vector3(5, 0, 0), "rubber"],
-	# side saddle with three red shells
-	["box", Vector3(0.016, 0.045, 0.15), Vector3(0.036, -0.01, -0.08), Vector3.ZERO, "poly_dark"],
-	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.13), R90Z, "shell"],
-	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.08), R90Z, "shell"],
-	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.03), R90Z, "shell"],
+	# receiver: body, bevel top, rear tang
+	["box", Vector3(0.056, 0.07, 0.25), Vector3(0, 0.005, -0.035), Vector3.ZERO, "blued"],
+	["box", Vector3(0.048, 0.008, 0.23), Vector3(0, 0.044, -0.035), Vector3.ZERO, "steel"],
+	["box", Vector3(0.036, 0.014, 0.06), Vector3(0, 0.038, 0.075), Vector3.ZERO, "blued"],
+	# ejection port with bolt + extractor
+	["box", Vector3(0.004, 0.03, 0.1), Vector3(0.0285, 0.012, -0.055), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.005, 0.016, 0.06), Vector3(0.0295, 0.02, -0.05), Vector3.ZERO, "steel"],
+	["box", Vector3(0.005, 0.005, 0.014), Vector3(0.0295, 0.012, -0.022), Vector3.ZERO, "steel"],
+	["box", Vector3(0.005, 0.003, 0.1), Vector3(0.029, -0.004, -0.055), Vector3.ZERO, "steel"],
+	# loading port + shell lifter underneath
+	["box", Vector3(0.026, 0.004, 0.082), Vector3(0, -0.033, -0.03), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.016, 0.004, 0.05), Vector3(0, -0.035, -0.02), Vector3.ZERO, "steel"],
+	# cross-bolt safety (steel button, red centre) + action pin
+	["cyl", Vector3(0.008, 0.016, 0.008), Vector3(0.03, -0.024, 0.058), R90Z, "steel"],
+	["cyl", Vector3(0.004, 0.003, 0.004), Vector3(0.039, -0.024, 0.058), R90Z, "shell"],
+	["cyl", Vector3(0.006, 0.004, 0.006), Vector3(0.029, -0.005, 0.075), R90Z, "steel"],
+	# barrel with chamber collar, vent rib with slots, brass bead, crowned muzzle
+	["cyl", Vector3(0.03, 0.6, 0.03), Vector3(0, 0.03, -0.44), R90X, "blued"],
+	["cyl", Vector3(0.04, 0.07, 0.04), Vector3(0, 0.03, -0.16), R90X, "blued"],
+	["box", Vector3(0.012, 0.006, 0.56), Vector3(0, 0.049, -0.43), Vector3.ZERO, "steel"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.25), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.33), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.41), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.49), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.57), Vector3.ZERO, "rubber"],
+	["box", Vector3(0.014, 0.005, 0.012), Vector3(0, 0.052, -0.65), Vector3.ZERO, "rubber"],
+	["cyl", Vector3(0.005, 0.008, 0.005), Vector3(0, 0.0565, -0.715), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.034, 0.012, 0.034), Vector3(0, 0.03, -0.745), R90X, "steel"],
+	["cyl", Vector3(0.018, 0.003, 0.018), Vector3(0, 0.03, -0.752), R90X, "rubber"],
+	# magazine tube, end cap, barrel clamp
+	["cyl", Vector3(0.024, 0.5, 0.024), Vector3(0, 0, -0.42), R90X, "blued"],
+	["cyl", Vector3(0.03, 0.04, 0.03), Vector3(0, 0, -0.675), R90X, "steel"],
+	["box", Vector3(0.038, 0.044, 0.018), Vector3(0, 0.015, -0.62), Vector3.ZERO, "steel"],
+	# ribbed wooden pump forend: body, five rings, steel end cap, rear band
+	["box", Vector3(0.06, 0.058, 0.21), Vector3(0, -0.008, -0.3), Vector3.ZERO, "wood"],
+	["box", Vector3(0.064, 0.062, 0.012), Vector3(0, -0.008, -0.21), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.064, 0.062, 0.012), Vector3(0, -0.008, -0.253), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.064, 0.062, 0.012), Vector3(0, -0.008, -0.296), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.064, 0.062, 0.012), Vector3(0, -0.008, -0.339), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.064, 0.062, 0.012), Vector3(0, -0.008, -0.382), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.062, 0.056, 0.012), Vector3(0, -0.008, -0.395), Vector3.ZERO, "steel"],
+	["box", Vector3(0.062, 0.056, 0.008), Vector3(0, -0.008, -0.198), Vector3.ZERO, "steel"],
+	# pump action bars sliding into the receiver
+	["box", Vector3(0.006, 0.012, 0.2), Vector3(-0.028, -0.026, -0.19), Vector3.ZERO, "steel"],
+	["box", Vector3(0.006, 0.012, 0.2), Vector3(0.028, -0.026, -0.19), Vector3.ZERO, "steel"],
+	# trigger guard (front post, bottom bar, rear post) + trigger
+	["box", Vector3(0.012, 0.024, 0.008), Vector3(0, -0.042, -0.008), Vector3.ZERO, "blued"],
+	["box", Vector3(0.012, 0.006, 0.09), Vector3(0, -0.055, 0.026), Vector3.ZERO, "blued"],
+	["box", Vector3(0.012, 0.024, 0.008), Vector3(0, -0.042, 0.062), Vector3.ZERO, "blued"],
+	["box", Vector3(0.006, 0.028, 0.006), Vector3(0, -0.046, 0.024), Vector3(14, 0, 0), "steel"],
+	# wooden buttstock: continuous comb, deep belly, semi-pistol grip, recoil pad
+	["box", Vector3(0.047, 0.05, 0.385), Vector3(0, -0.025, 0.275), Vector3(12, 0, 0), "wood"],
+	["box", Vector3(0.046, 0.08, 0.33), Vector3(0, -0.08, 0.305), Vector3(15, 0, 0), "wood"],
+	["box", Vector3(0.0455, 0.05, 0.14), Vector3(0, -0.025, 0.13), Vector3(32, 0, 0), "wood"],
+	["box", Vector3(0.05, 0.13, 0.024), Vector3(0, -0.1005, 0.478), Vector3(13, 0, 0), "rubber"],
+	# sling swivel stud
+	["cyl", Vector3(0.008, 0.018, 0.008), Vector3(0, -0.115, 0.37), Vector3.ZERO, "steel"],
+	# side saddle on the left: polymer carrier + five red shells with brass heads
+	["box", Vector3(0.012, 0.06, 0.17), Vector3(-0.034, 0.0, -0.045), Vector3.ZERO, "poly_dark"],
+	["box", Vector3(0.01, 0.006, 0.16), Vector3(-0.043, -0.03, -0.045), Vector3.ZERO, "poly_dark"],
+	["cyl", Vector3(0.013, 0.05, 0.013), Vector3(-0.047, -0.004, -0.115), Vector3.ZERO, "shell"],
+	["cyl", Vector3(0.0145, 0.014, 0.0145), Vector3(-0.047, -0.036, -0.115), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.0155, 0.003, 0.0155), Vector3(-0.047, -0.044, -0.115), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.013, 0.05, 0.013), Vector3(-0.047, -0.004, -0.078), Vector3.ZERO, "shell"],
+	["cyl", Vector3(0.0145, 0.014, 0.0145), Vector3(-0.047, -0.036, -0.078), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.0155, 0.003, 0.0155), Vector3(-0.047, -0.044, -0.078), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.013, 0.05, 0.013), Vector3(-0.047, -0.004, -0.041), Vector3.ZERO, "shell"],
+	["cyl", Vector3(0.0145, 0.014, 0.0145), Vector3(-0.047, -0.036, -0.041), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.0155, 0.003, 0.0155), Vector3(-0.047, -0.044, -0.041), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.013, 0.05, 0.013), Vector3(-0.047, -0.004, -0.004), Vector3.ZERO, "shell"],
+	["cyl", Vector3(0.0145, 0.014, 0.0145), Vector3(-0.047, -0.036, -0.004), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.0155, 0.003, 0.0155), Vector3(-0.047, -0.044, -0.004), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.013, 0.05, 0.013), Vector3(-0.047, -0.004, 0.033), Vector3.ZERO, "shell"],
+	["cyl", Vector3(0.0145, 0.014, 0.0145), Vector3(-0.047, -0.036, 0.033), Vector3.ZERO, "brass"],
+	["cyl", Vector3(0.0155, 0.003, 0.0155), Vector3(-0.047, -0.044, 0.033), Vector3.ZERO, "brass"],
 ]
-const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.78)
+const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.76)
 
 static var _materials := {}
 
@@ -228,6 +272,10 @@ static func material(key: String) -> Material:
 		"shell": # red shotgun shells
 			mat.albedo_color = Color(0.65, 0.13, 0.09)
 			mat.roughness = 0.55
+		"brass": # shell heads and the front bead
+			mat.albedo_color = Color(0.66, 0.49, 0.19)
+			mat.metallic = 0.9
+			mat.roughness = 0.3
 		"scope": # matte black anodised
 			mat.albedo_color = Color(0.07, 0.07, 0.08)
 			mat.metallic = 0.5
