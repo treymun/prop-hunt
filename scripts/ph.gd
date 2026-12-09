@@ -53,6 +53,9 @@ const GRENADE_DECOY_PENALTY := 12 # damage the hunter takes if the blast only hi
 # Props
 const TAUNT_COOLDOWN := 4.0
 const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
+# Moving props tilt and squash slightly, so a hunter can spot a prop on the move.
+const PROP_WOBBLE_DEG := 4.5
+const PROP_WOBBLE_SQUASH := 0.035
 # A prop that survives a hit gets a short escape burst, with a cooldown.
 const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0

@@ -78,6 +78,7 @@ var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
 var _walk_phase := 0.0
 var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
+var _wobble_phase := 0.0 # prop movement wobble
 var _anim_prev_pos := Vector3.ZERO
 
 var head: Node3D
@@ -248,6 +249,9 @@ func _apply_form() -> void:
 	if key != _visual_key:
 		_visual_key = key
 		_walk_parts.clear()
+		model.rotation.x = 0.0
+		model.rotation.z = 0.0
+		model.scale = Vector3.ONE
 		for c in model.get_children():
 			model.remove_child(c)
 			c.queue_free()
@@ -485,14 +489,17 @@ func _follow_remote(delta: float) -> void:
 
 
 ## Simple walk cycle for human bodies (lobby + hunters): legs and the free arm swing with speed.
+## Moving props get a slight tilt/squash instead, so hunters can spot them.
 func _animate_walk(delta: float) -> void:
-	if _walk_parts.is_empty():
-		return
 	var moved := global_position - _anim_prev_pos
 	_anim_prev_pos = global_position
 	var speed := Vector2(moved.x, moved.z).length() / maxf(delta, 0.0001)
 	if not alive:
 		speed = 0.0
+	if team == PH.Team.PROP and current_form() >= 0:
+		_animate_prop_wobble(delta, speed)
+	if _walk_parts.is_empty():
+		return
 	var amp := clampf(speed / 5.0, 0.0, 1.0) * 0.65
 	_walk_phase += speed * delta * 2.2
 	var swing := sin(_walk_phase) * amp
@@ -503,6 +510,19 @@ func _animate_walk(delta: float) -> void:
 		var part: Node3D = _walk_parts.get(n)
 		if part:
 			part.rotation.x = lerp_angle(part.rotation.x, float(targets[n]), w)
+
+
+func _animate_prop_wobble(delta: float, speed: float) -> void:
+	var amp := clampf(speed / WALK_SPEED, 0.0, 1.0)
+	_wobble_phase += speed * delta * 2.6
+	var w := 1.0 - exp(-delta * 10.0)
+	var tilt := deg_to_rad(PH.PROP_WOBBLE_DEG) * amp * sin(_wobble_phase)
+	var rock := deg_to_rad(PH.PROP_WOBBLE_DEG * 0.5) * amp * cos(_wobble_phase * 0.7)
+	model.rotation.z = lerp_angle(model.rotation.z, tilt, w)
+	model.rotation.x = lerp_angle(model.rotation.x, rock, w)
+	var squash := 1.0 + sin(_wobble_phase * 2.0) * PH.PROP_WOBBLE_SQUASH * amp
+	var target_scale := Vector3(squash, 1.0 - (squash - 1.0) * 0.7, squash)
+	model.scale = model.scale.lerp(target_scale, w)
 
 
 func _move_input() -> Vector2:

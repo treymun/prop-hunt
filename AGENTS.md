@@ -277,7 +277,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   AK in a raised right hand; `player._animate_walk` swings the legs and free arm based on measured speed
   (works for remote players too, smoothed). Screenshot from a fixed camera at the Warehouse hunter spawn
   showed the idle pose, the gun and mid-stride legs.
-- [ ] Prop movement wobble: props tilt/squash slightly when moving so hunters can spot a moving prop.
+- [x] Prop movement wobble: every moving prop tilts (roll 4.5°, tiny pitch rock) and squashes up to
+  3.5% at walking speed, settling back when it stops (`PH.PROP_WOBBLE_*`, `player._animate_prop_wobble`
+  driven by measured horizontal speed, remote players included). Screenshots of a moving barrel showed
+  the tilted bands clearly.
 - [ ] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,
   round start horn, win/lose jingles. Volume balance pass.
 - [ ] Background music per phase (calm lobby loop, tense hunting loop) with its own volume slider.

@@ -216,3 +216,10 @@ child of the arm with a compensating rotation so it stays level); lobby humans h
 `player._animate_walk` measures horizontal speed (works for remote, smoothed players too) and swings the
 legs and free arm with a smoothed sine; the gun arm keeps its raised pose with a small sway. Checked with
 fixed-camera screenshots of a hunter standing at spawn, walking mid-stride and firing.
+
+## 2026-12-09 - Prop movement wobble (DeepSeek)
+Moving props now tilt and squash a little so a hunter can spot them: measured horizontal speed drives a
+roll of up to `PH.PROP_WOBBLE_DEG` (4.5 degrees), a small pitch rock and up to 3.5% vertical squash,
+all smoothed and settling back to upright when the prop stops. Works on remote peers too (speed comes from
+the smoothed body movement). Model transform resets when a disguise changes. Screenshots of a moving barrel
+showed the tilted bands and rim.
