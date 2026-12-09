@@ -31,6 +31,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | G | throw a grenade (hunters, 1 per round) |
 | Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) |
+| F | drop a frozen decoy copy of your disguise (props, once per round) |
 | R | props: lock / unlock rotation - hunters: reload the AK-47 |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
 | U | unstuck - move to the nearest free spot |
@@ -55,6 +56,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   round recap credits how many hunters the sniper took out. If it takes out every hunter, the props win.
   The host can turn Last Stand off for a more classic round in the Esc menu or with `/laststand off`.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
+- Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
+  costs the hunter health like any other decoy, and it vanishes at the end of the round.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
 - Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with

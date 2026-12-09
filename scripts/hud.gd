@@ -411,7 +411,7 @@ func _help(me: Node, phase: int) -> String:
 	if me.armed:
 		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
 	if me.team == PH.Team.PROP:
-		return "E: become what you look at  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
+		return "E: disguise  -  F: decoy clone  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
 	return ""
 
 
@@ -429,7 +429,8 @@ func _status(me: Node, phase: int) -> String:
 			weapon_text, me.scanner_uses, PH.SCANNER_USES,
 			"ready (G)" if me.grenades_left > 0 else "used"]
 	if me.team == PH.Team.PROP:
-		s += "\nDisguise: %s%s" % [PropLibrary.prop_name(me.current_form()), "  (locked)" if me.rotation_locked else ""]
+		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
+			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]
 	if me.armed:
 		var rifle := "Rifle %d/%d%s" % [me.ammo, PH.SNIPER_AMMO, "  (empty)" if me.ammo <= 0 else ""]
 		s += "\n%s  -  steady aim %.1f s (hold Shift while scoped)" % [rifle, me.steady_time_left()]

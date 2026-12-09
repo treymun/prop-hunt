@@ -22,6 +22,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
     `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
+    `--bot-clone` (a prop drops its decoy clone),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
@@ -185,8 +186,11 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   ammo on the HUD. Make sure R still locks rotation for props. `PH.AK_MAG`/`AK_RELOAD_TIME`; synced
   `ak_ammo`/`reloading`, server `start_reload`, AK `Mag` node group animated in `player._animate_reload`.
   Bots auto-reload; `--bot-reload` test hook; smoke C checks start + finish.
-- [ ] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise
-  where you stand (spawned by the server, group `decoy`, removed at round end).
+- [x] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise
+  where you stand (spawned by the server, group `decoy`, removed at round end). `PH.CLONE_USES`; synced
+  `clones_left`; server `use_clone` broadcasts `_clone_fx` and every peer builds the same StaticBody3D
+  (also in group `clone`, cleared on ROUND_OVER/LOBBY; collision exception so the owner can walk out).
+  Bots drop at random plus a `--bot-clone` hook; smoke C checks the server log.
 - [ ] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.
 - [ ] Dead chat: players who are out only chat with other spectators (tag lines "[DEAD]"); the living
   still see everyone who is alive. Smoke test: a dead bot's line must not reach a living client.

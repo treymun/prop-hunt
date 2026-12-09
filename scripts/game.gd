@@ -20,6 +20,8 @@ var phase: int = PH.Phase.LOBBY:
 		phase = v
 		if changed:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
+			if v == PH.Phase.ROUND_OVER or v == PH.Phase.LOBBY:
+				_clear_clones() # decoy clones only live for their round
 var time_left := 0.0
 var round_num := 0
 var status_text := "" # round result + recap lines, shown at ROUND_OVER
@@ -40,6 +42,8 @@ var dedicated := false # true when the server has no local player
 
 var players_root: Node3D
 var spawner: MultiplayerSpawner
+var clones_root: Node3D
+var _clone_seq := 0
 var grenades_root: Node3D
 var grenade_spawner: MultiplayerSpawner
 var hud: CanvasLayer
@@ -79,6 +83,10 @@ func _ready() -> void:
 	players_root = Node3D.new()
 	players_root.name = "Players"
 	add_child(players_root)
+
+	clones_root = Node3D.new()
+	clones_root.name = "Clones"
+	add_child(clones_root)
 
 	spawner = MultiplayerSpawner.new()
 	spawner.name = "Spawner"
@@ -425,6 +433,7 @@ func start_round() -> void:
 		p.reloading = false
 		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
 		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
+		p.clones_left = 0 if is_hunter else PH.CLONE_USES
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -509,6 +518,7 @@ func _return_to_lobby() -> void:
 		p.reloading = false
 		p.scanner_uses = 0
 		p.grenades_left = 0
+		p.clones_left = 0
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
@@ -733,6 +743,20 @@ func handle_scanner(hunter: Node) -> void:
 		hunter.display_name, hunter.scanner_uses, ids.size(), roundi(PH.SCANNER_RANGE)])
 
 
+## Server: a prop drops a frozen decoy copy of its current disguise. Every peer builds the same
+## static body (RPC, no movement to sync); it joins the "decoy" group so shooting it is a penalty.
+func use_clone(p: Node) -> void:
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	if not p.alive or p.team != PH.Team.PROP or p.clones_left <= 0:
+		return
+	if p.prop_id < 0:
+		return
+	p.clones_left -= 1
+	_clone_fx.rpc(p.peer_id, p.current_form(), p.global_position, p.model.rotation.y)
+	print("[PH] %s dropped a decoy clone (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
+
+
 ## Server: a hunter throws a grenade. The server owns the RigidBody3D and the fuse.
 func throw_grenade(hunter: Node) -> void:
 	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
@@ -918,6 +942,44 @@ func _notify(kind: String) -> void:
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand")
 			_play_last_stand_music()
+
+
+@rpc("authority", "call_local", "reliable")
+func _clone_fx(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
+	_add_clone(owner_id, form, pos, yaw)
+
+
+func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
+	if clones_root == null:
+		return
+	_clone_seq += 1
+	var s := PropLibrary.size(form)
+	var body := StaticBody3D.new()
+	body.name = "Clone%d" % _clone_seq
+	body.collision_layer = PH.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = pos
+	body.rotation.y = yaw
+	body.set_meta("prop_id", form)
+	body.add_to_group("decoy")
+	body.add_to_group("clone")
+	var cs := CollisionShape3D.new()
+	cs.shape = PropLibrary.shape(form)
+	cs.position.y = s.y * 0.5
+	body.add_child(cs)
+	body.add_child(PropLibrary.make_visual(form))
+	clones_root.add_child(body)
+	var owner_p := get_player(owner_id)
+	if owner_p is PhysicsBody3D: # let the real prop walk out of its own clone
+		body.add_collision_exception_with(owner_p)
+
+
+func _clear_clones() -> void:
+	if clones_root == null:
+		return
+	for c in clones_root.get_children():
+		c.queue_free()
+		print("[PH] %s: a decoy clone was removed" % Net.local_name)
 
 
 @rpc("authority", "call_local", "reliable")

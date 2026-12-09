@@ -163,6 +163,7 @@ func _register_inputs() -> void:
 	_key("grenade", [KEY_G])
 	_key("weapon_1", [KEY_1])
 	_key("weapon_2", [KEY_2])
+	_key("clone", [KEY_F])
 	_key("taunt", [KEY_T])
 	_key("unstuck", [KEY_U])
 	_key("start_round", [KEY_ENTER, KEY_KP_ENTER])

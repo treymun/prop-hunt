@@ -64,6 +64,7 @@ var reloading := false: # server-owned: AK reload in progress
 var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
+var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
 var _dry_notified := false
 var _ak_dry_notified := false
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
@@ -179,7 +180,7 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo",
-			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left"]:
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -304,6 +305,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			rotation_locked = not rotation_locked # props: lock/unlock facing
 		else:
 			_request_reload() # hunters: reload the AK
+	elif event.is_action_pressed("clone"):
+		_use_clone()
 	elif event.is_action_pressed("taunt"):
 		_try_taunt()
 	elif event.is_action_pressed("unstuck"):
@@ -773,6 +776,28 @@ func _find_free_spot(form: int, yaw: float) -> Variant:
 	return null
 
 
+# ---------------------------------------------------------------- decoy clone
+
+## Owner: ask the server to drop a frozen copy of our current disguise where we stand.
+func _use_clone() -> void:
+	var game := _game()
+	if team != PH.Team.PROP or not alive or clones_left <= 0:
+		return
+	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
+		return
+	if current_form() < 0:
+		game.notice("Disguise first, then drop a clone.")
+		return
+	_server_clone.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_clone() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().use_clone(self)
+
+
 # ---------------------------------------------------------------- taunt
 
 func _try_taunt() -> void:
@@ -913,12 +938,15 @@ func _bot_think(delta: float, game: Node) -> void:
 		Net.args.erase("bot-shotgun")
 		_select_weapon(1)
 	if Net.args.has("bot-reload") and alive and team == PH.Team.HUNTER and weapon == 0 \
-			and game.phase == PH.Phase.HUNTING and ak_ammo < PH.AK_MAG and not reloading:
-		Net.args.erase("bot-reload") # test hook: reload after the first shot
+			and game.phase == PH.Phase.HUNTING and ak_ammo > 0 and ak_ammo < PH.AK_MAG and not reloading:
+		Net.args.erase("bot-reload") # test hook: reload after the first shot (not before the mag syncs)
 		_request_reload()
 	if team == PH.Team.HUNTER and alive and weapon == 0 and not reloading and ak_ammo <= 0 \
 			and (game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING):
 		_request_reload() # bots keep themselves loaded
+	if Net.args.has("bot-clone") and alive and team == PH.Team.PROP and clones_left > 0 \
+			and prop_id >= 0 and (game.phase == PH.Phase.HIDING or game.phase == PH.Phase.HUNTING):
+		_use_clone() # test hook: retries once a second until the synced use is available
 	if Net.args.has("bot-grenade") and alive and team == PH.Team.HUNTER \
 			and grenades_left > 0 and game.phase == PH.Phase.HUNTING: # test hook: throw once
 		Net.args.erase("bot-grenade")
@@ -936,6 +964,8 @@ func _bot_think(delta: float, game: Node) -> void:
 		head.rotation.y += randf_range(-1.5, 1.5)
 		if team == PH.Team.PROP and randf() < 0.3:
 			_try_taunt()
+		if team == PH.Team.PROP and clones_left > 0 and prop_id >= 0 and randf() < 0.15:
+			_use_clone()
 		if randf() < 0.1:
 			_try_unstuck()
 	if not alive:

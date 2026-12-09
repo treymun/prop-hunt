@@ -103,7 +103,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     # and the clients quit when the server goes away.
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
     $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload") + $opts)
-    $c2 = Start-Godot "C_propA" (@("--name=PropA") + $opts)
+    $c2 = Start-Godot "C_propA" (@("--name=PropA", "--bot-clone") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 110
     Show @($s, $c1, $c2, $c3)
@@ -122,6 +122,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "grenade exploded") "C: the thrown grenade never exploded"
     Check ($st -match "reloading the AK") "C: the hunter bot never reloaded the AK"
     Check ($st -match "reloaded the AK") "C: the AK reload never completed"
+    Check ($st -match "dropped a decoy clone") "C: the prop bot never dropped a decoy clone"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"

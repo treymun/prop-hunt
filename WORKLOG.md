@@ -97,3 +97,10 @@ reloads over 1.8 s (props still use R to lock rotation). The AK's mag parts are 
 drops the mag, waits, and slides it back in; the HUD shows `AK-47 N/30` / `reloading...`. Bots auto-reload;
 `--bot-reload` makes C deterministic and the smoke checks reload start + finish. Windowed screenshots
 confirmed the missing mag and the HUD state.
+
+## 2026-12-08 - Prop decoy clone (DeepSeek)
+F drops one frozen copy of the current disguise per round (`PH.CLONE_USES`, synced `clones_left`).
+The server broadcasts `_clone_fx`; every peer builds the same StaticBody3D in groups `decoy` + `clone`,
+with a collision exception for the owner so the real prop can walk out. Clones clear on ROUND_OVER/LOBBY.
+Bots use it at random plus `--bot-clone`; smoke C checks the server log. Windowed screenshots show the
+duplicate trash can and the real prop leaving it behind.
