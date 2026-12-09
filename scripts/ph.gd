@@ -85,6 +85,19 @@ const PROP_STRIDE := 1.4
 
 const CHAT_MAX_LENGTH := 120
 
+# Crosshair (hunters and the armed Last Stand prop): Esc menu presets, saved in Settings.
+const CROSSHAIR_BASE_SIZE := 30 # font size at 1x
+const CROSSHAIR_SIZE_MIN := 0.5
+const CROSSHAIR_SIZE_MAX := 2.0
+const CROSSHAIR_COLORS := {
+	"white": Color(1.0, 1.0, 1.0),
+	"green": Color(0.35, 1.0, 0.4),
+	"red": Color(1.0, 0.25, 0.22),
+	"cyan": Color(0.35, 0.95, 1.0),
+	"yellow": Color(1.0, 0.9, 0.3),
+	"magenta": Color(1.0, 0.45, 0.95),
+}
+
 # Networking smoothing: higher = remote players follow their real position more tightly.
 const REMOTE_SMOOTHING := 18.0
 const REMOTE_SNAP_DISTANCE := 6.0

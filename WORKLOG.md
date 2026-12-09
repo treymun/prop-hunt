@@ -421,3 +421,12 @@ bottom-right battery bar plus "Flashlight: on/off N% (L)". --bot-flashlight drai
 faster; smoke H checks "flashlight empty" on the hunter and "flashlight beam off" on the server.
 Full smoke test passed. Screenshots checked the bar at 80% while hunting, the red 4% "OFF" state right
 after the battery ran out, and the new "Flashlight (night) - L" row in the key rebinding panel.
+
+## 2026-12-09 - Crosshair settings (DeepSeek)
+The Esc player settings now have a "Crosshair colour" preset (white, green, red, cyan, yellow, magenta)
+and a 0.5-2x "Crosshair size" slider. Both save under [hud] in user://settings.cfg like the other
+options, and the --name guard still keeps test runs from touching the owner's file. Settings exposes
+crosshair_rgb(); the HUD restyles its "+" (used by hunters and the armed Last Stand prop) when the
+preset changes, defaults stay white/1x. New `--crosshair=red,1.5` screenshot hook previews a preset
+without saving; smoke A's client runs it and checks both the arg and the HUD log line. Screenshots
+checked a red 1.5x crosshair in game and the Esc menu with Cyan/0.8x selected. Full smoke test passed.

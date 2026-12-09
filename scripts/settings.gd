@@ -13,6 +13,8 @@ var invert_y := false
 var fullscreen := false
 var vsync := true
 var render_scale := 1.0 # 3D render scale (0.5 .. 1.5)
+var crosshair_color := "white" # preset name in PH.CROSSHAIR_COLORS
+var crosshair_size := 1.0 # multiplier on PH.CROSSHAIR_BASE_SIZE (0.5 .. 2.0)
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
@@ -40,6 +42,11 @@ func _ready() -> void:
 		fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
 		vsync = bool(cfg.get_value("video", "vsync", vsync))
 		render_scale = float(cfg.get_value("video", "render_scale", render_scale))
+		crosshair_color = str(cfg.get_value("hud", "crosshair_color", crosshair_color))
+		crosshair_size = float(cfg.get_value("hud", "crosshair_size", crosshair_size))
+		if not PH.CROSSHAIR_COLORS.has(crosshair_color):
+			crosshair_color = "white"
+		crosshair_size = clampf(crosshair_size, PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX)
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
@@ -63,6 +70,8 @@ func save() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "vsync", vsync)
 	cfg.set_value("video", "render_scale", render_scale)
+	cfg.set_value("hud", "crosshair_color", crosshair_color)
+	cfg.set_value("hud", "crosshair_size", crosshair_size)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("player", "name", player_name)
@@ -97,3 +106,9 @@ func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	apply_display()
 	changed.emit()
+
+
+## The HUD crosshair colour preset the player picked (white if the name is unknown).
+func crosshair_rgb() -> Color:
+	var c = PH.CROSSHAIR_COLORS.get(crosshair_color)
+	return c if c is Color else Color.WHITE

@@ -36,7 +36,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
-    `--hide-hud` (start with the HUD hidden; F1 toggles it).
+    `--hide-hud` (start with the HUD hidden; F1 toggles it), `--crosshair=red,1.5` (crosshair preset for
+    screenshots; never saves).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -74,7 +75,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, key bindings, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, crosshair colour/size, key bindings, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`) |
@@ -406,7 +407,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   sees the beam go dark; the HUD shows a small bottom-right battery bar plus "Flashlight: on/off N% (L)".
   `--bot-flashlight` drains the bot's battery 60x faster; smoke H checks "flashlight empty" on the
   hunter and "flashlight beam off" on the server.
-- [ ] Custom crosshair color and size in the Esc settings, saved.
+- [x] Crosshair colour and size in the Esc player settings: presets white, green, red, cyan, yellow,
+  magenta plus a 0.5-2x size slider (the defaults are white at 1x). Saved under `[hud]` in
+  `user://settings.cfg` like the other options; the HUD crosshair (hunters and the armed Last Stand prop)
+  restyles live when the preset changes. `--crosshair=red,1.5` is the screenshot hook (never saves);
+  smoke A checks the preset reaches the client HUD. Screenshots checked red 1.5x in game and the Esc menu.
 - [ ] Spectator free-cam speed boost (hold Shift) and a small speed readout.
 - [ ] Weather toggle for outdoor maps (rain/snow GPUParticles3D) with a matching sky tint.
 - [ ] Lobby welcome/MOTD line (host editable) and a "How to play" reminder for new players.

@@ -73,7 +73,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off",
         "--bot-vote=2", "--low-gravity=1") + $opts)
     Start-Sleep -Seconds 2
-    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2") + $opts)
+    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2", "--crosshair=red,1.5") + $opts)
     Wait-All @($h, $c) 60
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
@@ -89,6 +89,8 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
+    Check ((Read-Log $c) -match "crosshair preset: red 1.50x") "A: the --crosshair test arg was not applied"
+    Check ((Read-Log $c) -match "crosshair: red 1.50x") "A: the HUD never applied the crosshair preset"
     Check (((Read-Log $h) + (Read-Log $c)) -match "intro \(prop\)") "A: no prop round-intro card"
 }
 

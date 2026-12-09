@@ -59,6 +59,15 @@ When you are out: click / right click to watch players, Space for the free camer
 
 
 func _ready() -> void:
+	# Debug hook: --crosshair=red,1.5 previews a preset for screenshots (never saves it).
+	if Net.args.has("crosshair"):
+		var cross := str(Net.args["crosshair"]).split(",")
+		var color_name := cross[0].to_lower() if cross.size() > 0 else ""
+		if PH.CROSSHAIR_COLORS.has(color_name):
+			Settings.crosshair_color = color_name
+		if cross.size() > 1:
+			Settings.crosshair_size = clampf(float(cross[1]), PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX)
+		print("[PH] crosshair preset: %s %.2fx (test arg)" % [Settings.crosshair_color, Settings.crosshair_size])
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
 	_build_menu()
@@ -273,6 +282,26 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.volume = v)
 	_slider(body, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
 		func(v: float) -> void: Settings.music_volume = v)
+
+	# Crosshair look (used by hunters and the armed Last Stand prop).
+	var cross_label := Label.new()
+	cross_label.text = "Crosshair colour"
+	body.add_child(cross_label)
+	var cross_pick := OptionButton.new()
+	var cross_names: Array = PH.CROSSHAIR_COLORS.keys()
+	for i in cross_names.size():
+		cross_pick.add_item(str(cross_names[i]).capitalize(), i)
+	var picked := cross_names.find(Settings.crosshair_color)
+	cross_pick.select(picked if picked >= 0 else 0)
+	cross_pick.item_selected.connect(func(i: int) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
+		Settings.crosshair_color = str(cross_names[i])
+		if not Net.args.has("name"):
+			Settings.save())
+	body.add_child(cross_pick)
+	_slider(body, "Crosshair size", PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX, 0.05, Settings.crosshair_size,
+		func(v: float) -> void: Settings.crosshair_size = v, "x")
+
 	_check(body, "Invert mouse Y", Settings.invert_y,
 		func(on: bool) -> void: Settings.invert_y = on)
 	_check(body, "Fullscreen", Settings.fullscreen, func(on: bool) -> void:
@@ -506,7 +535,8 @@ func _refresh_host_box() -> void:
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label
 
 
-func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, apply: Callable) -> HSlider:
+func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, apply: Callable,
+		suffix := "") -> HSlider:
 	var label := Label.new()
 	parent.add_child(label)
 	var s := HSlider.new()
@@ -517,7 +547,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 	s.custom_minimum_size.y = 28
 	parent.add_child(s)
 	var refresh := func(v: float) -> void:
-		label.text = "%s: %s" % [text, str(roundi(v)) if step >= 1.0 else str(snappedf(v, step))]
+		label.text = "%s: %s%s" % [text, str(roundi(v)) if step >= 1.0 else str(snappedf(v, step)), suffix]
 	refresh.call(value)
 	s.value_changed.connect(func(v: float) -> void:
 		refresh.call(v)

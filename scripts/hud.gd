@@ -15,6 +15,8 @@ var _intro: Label
 var _intro_left := 0.0
 var _intro_phase := -1
 var _cross: Label
+var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
+var _cross_size := -1.0
 var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
 const SCOPE_SHADER := """
 shader_type canvas_item;
@@ -136,11 +138,12 @@ func _ready() -> void:
 	_scope.visible = false
 	add_child(_scope)
 	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_cross = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	_cross = _label(PH.CROSSHAIR_BASE_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
 	_cross.text = "+"
 	add_child(_cross)
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_apply_crosshair()
 
 	_center = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_center)
@@ -294,6 +297,20 @@ func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	return l
 
 
+## Apply the Esc menu crosshair preset; only restyles when the colour or size changed.
+func _apply_crosshair() -> void:
+	var color_name := Settings.crosshair_color
+	var size := clampf(Settings.crosshair_size, PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX)
+	if color_name == _cross_color and is_equal_approx(size, _cross_size):
+		return
+	_cross_color = color_name
+	_cross_size = size
+	_cross.label_settings.font_color = Settings.crosshair_rgb()
+	_cross.label_settings.font_size = maxi(roundi(PH.CROSSHAIR_BASE_SIZE * size), 8)
+	_cross.label_settings.outline_size = maxi(roundi(8.0 * size), 2)
+	print("[PH] crosshair: %s %.2fx" % [color_name, size])
+
+
 func add_feed(text: String, kind := "info") -> void:
 	var l := _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
 	l.text = text
@@ -409,6 +426,7 @@ func notice(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_apply_crosshair()
 	# Chat lines fade after a while unless the chat is open.
 	var now := Time.get_ticks_msec()
 	for entry in _chat_lines:
