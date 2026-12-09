@@ -312,6 +312,7 @@ func start_round() -> void:
 		p.health = p.max_health
 		p.alive = true
 		p.armed = false
+		p.ammo = 0
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -383,6 +384,7 @@ func _return_to_lobby() -> void:
 	for p in all_players():
 		p.team = PH.Team.NONE
 		p.armed = false
+		p.ammo = 0
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
@@ -422,9 +424,10 @@ func _start_last_stand() -> void:
 		if p.alive and p.team == PH.Team.PROP:
 			last_stand_id = p.peer_id
 			p.armed = true
+			p.ammo = PH.SNIPER_AMMO
 			p.health = p.max_health
 			time_left = maxf(time_left, PH.LAST_STAND_MIN_TIME)
-			print("[PH] LAST STAND: %s is armed" % p.display_name)
+			print("[PH] LAST STAND: %s is armed (rifle %d/%d)" % [p.display_name, PH.SNIPER_AMMO, PH.SNIPER_AMMO])
 			_feed.rpc("LAST STAND! %s is the last prop and got a sniper rifle!" % p.display_name)
 			for q in all_players(): # own message per player (the armed flag may not have synced yet)
 				_notify.rpc_id(q.peer_id, "laststand_you" if q == p else "laststand")
@@ -446,12 +449,18 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var sniper: bool = shooter.armed
 	if shooter.team != PH.Team.HUNTER and not sniper:
 		return
+	if sniper and shooter.ammo <= 0:
+		print("[PH] %s: sniper is empty" % shooter.display_name)
+		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	var now := Time.get_ticks_msec()
 	var cooldown := PH.SNIPER_COOLDOWN if sniper else PH.FIRE_COOLDOWN
 	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 500.0): # slack for network jitter
 		return
 	_last_shot_ms[shooter.peer_id] = now
+	if sniper:
+		shooter.ammo -= 1
+		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, PH.SNIPER_AMMO - shooter.ammo, PH.SNIPER_AMMO])
 	var eye: Vector3 = shooter.head.global_position
 	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
 		origin = eye

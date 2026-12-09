@@ -105,6 +105,8 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
     Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
+    Check ($st -match "LAST STAND: Prop. is armed \(rifle 5/5\)") "C: the rifle did not start with 5 rounds"
+    Check ($st -match "sniper shot 1/5") "C: the armed bot never fired the rifle"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
 }

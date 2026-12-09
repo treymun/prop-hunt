@@ -24,3 +24,8 @@ Scoped sniper view now drifts on two slow sines (camera-space, so aim and view m
 Hold Shift while scoped to steady it; a 3 s budget refills each time you scope in. HUD shows the
 budget and the help line. Smoke C clients run `--bot-zoom`, the armed bot holds Shift, and the test
 checks the "steady aim" log line.
+
+## 2026-12-08 - Sniper ammo (DeepSeek)
+The Last Stand rifle has 5 rounds (`PH.SNIPER_AMMO`), synced from the server as player `ammo`. The
+HUD shows "Rifle N/5" plus a dry-fire notice at 0; the server refuses shots without a round and logs
+each shot. Smoke C checks the 5/5 start and the first shot.

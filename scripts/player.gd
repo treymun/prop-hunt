@@ -48,6 +48,8 @@ var armed := false: # Last Stand: the last prop has a sniper rifle
 	set(v):
 		armed = v
 		_apply_form()
+var ammo := 0 # Last Stand rifle rounds left (server-owned, synced)
+var _dry_notified := false
 
 var head: Node3D
 var spring: SpringArm3D
@@ -149,7 +151,7 @@ func _add_synchronizers() -> void:
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
-	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed"]:
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -302,9 +304,15 @@ func _physics_process(delta: float) -> void:
 		position = Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
 
-	var can_fire := team == PH.Team.HUNTER or armed
+	if armed and ammo > 0:
+		_dry_notified = false
+	var can_fire := (team == PH.Team.HUNTER or armed) and (not armed or ammo > 0)
 	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
+	elif armed and alive and ammo <= 0 and game.phase == PH.Phase.HUNTING and not _dry_notified and _wants("shoot"):
+		_dry_notified = true
+		game.notice("Out of rifle ammo - hide!")
+		Sfx.play_ui(self, "scope", -10.0)
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
 			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))
@@ -652,6 +660,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_steady_left = PH.SCOPE_STEADY_TIME
 	_steadying = false
 	_sway_scale = 1.0
+	_dry_notified = false
 	rotation_locked = false
 	prop_id = -1
 	_publish()

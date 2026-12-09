@@ -91,6 +91,7 @@ const LAST_STAND_MIN_TIME := 45.0 # hunt clock is topped up to at least this, so
 const SNIPER_DAMAGE := 100 # one shot takes down a full-health hunter
 const SNIPER_COOLDOWN := 1.5
 const SNIPER_ZOOM_FOV := 25.0
+const SNIPER_AMMO := 5 # rounds in the Last Stand rifle; no reload
 const SCORE_SNIPE := 2
 
 # Scope sway: while scoped in, the view drifts slowly. Hold Shift to steady it for a limited time.
