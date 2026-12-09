@@ -331,7 +331,7 @@ func _help(me: Node, phase: int) -> String:
 	if me.team == PH.Team.HUNTER:
 		return "Find the props! Left click to shoot. Shooting a fake prop hurts you."
 	if me.armed:
-		return "LAST STAND - Left click: shoot (one shot downs a hunter)  -  Right click: zoom  -  E: change disguise"
+		return "LAST STAND - Left click: shoot  -  Right click: zoom  -  Shift: steady aim  -  E: disguise"
 	if me.team == PH.Team.PROP:
 		return "E: become what you look at  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck" % PH.SCORE_TAUNT
 	return ""
@@ -345,6 +345,8 @@ func _status(me: Node, phase: int) -> String:
 	var s := "%s  -  Health %d / %d  -  Score %d" % [PH.team_name(me.team), me.health, me.max_health, me.score]
 	if me.team == PH.Team.PROP:
 		s += "\nDisguise: %s%s" % [PropLibrary.prop_name(me.current_form()), "  (locked)" if me.rotation_locked else ""]
+	if me.armed:
+		s += "\nSteady aim: %.1f s left (hold Shift while scoped)" % me.steady_time_left()
 	return s
 
 

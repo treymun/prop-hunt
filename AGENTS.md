@@ -134,7 +134,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   scoped. Hunters see the rifle on the prop. Smoke scenario C checks it.
 
 ### Phase 1 - Last Stand polish (the owner's favourite feature - make it great)
-- [ ] Scope sway: the scoped view drifts slowly (small sine on head rotation); holding Shift steadies it for 3 s.
+- [x] Scope sway: the scoped view drifts slowly (small sine on the camera); holding Shift steadies it for 3 s.
+  `ph.gd` `SCOPE_SWAY_*`; the 3 s budget refills each time you scope in. Smoke C's bots use `--bot-zoom` and check the log.
 - [ ] Sniper ammo: 5 rounds, shown on the HUD ("Rifle 5/5"); no more shots at 0. Tune in `ph.gd`.
 - [ ] Hunters get a red arrow/marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
   reveals you). Done = screenshot as a hunter shows the marker after a sniper shot.

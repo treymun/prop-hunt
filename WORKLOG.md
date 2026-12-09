@@ -18,3 +18,9 @@ New `weapons.gd`: detailed AK-47 for hunters (automatic fire, rebalanced to 10 d
 detailed sniper for Last Stand, both with metal/wood/polymer materials and muzzle markers. Real scope
 overlay (shader), smooth zoom, slower scoped aim, muzzle flashes, recoil, view bob, new sounds.
 `tools/gun_preview.gd` renders guns for checking. Smoke C now ends by round (`--quit-after-rounds`).
+
+## 2026-12-08 - Scope sway (DeepSeek)
+Scoped sniper view now drifts on two slow sines (camera-space, so aim and view move together).
+Hold Shift while scoped to steady it; a 3 s budget refills each time you scope in. HUD shows the
+budget and the help line. Smoke C clients run `--bot-zoom`, the armed bot holds Shift, and the test
+checks the "steady aim" log line.

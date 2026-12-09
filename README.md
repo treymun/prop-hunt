@@ -25,6 +25,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | Mouse | look (click the window to capture the mouse) |
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
+| Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) |
 | R | lock / unlock your rotation (props) |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
@@ -41,7 +42,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - 30 s hiding phase: hunters are blindfolded and frozen. Then 3 minutes of hunting.
 - Hunters win if every prop is found; props win if the time runs out or all hunters die.
 - **Last Stand:** when only one prop is left, it gets a sniper rifle (one shot downs a hunter,
-  hold right click to look through the scope) and can fight back. If it takes out every hunter, the props win.
+  hold right click to look through the scope) and can fight back. Through the scope the view sways
+  gently; hold Shift to steady it for up to 3 s. If it takes out every hunter, the props win.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that

@@ -92,3 +92,9 @@ const SNIPER_DAMAGE := 100 # one shot takes down a full-health hunter
 const SNIPER_COOLDOWN := 1.5
 const SNIPER_ZOOM_FOV := 25.0
 const SCORE_SNIPE := 2
+
+# Scope sway: while scoped in, the view drifts slowly. Hold Shift to steady it for a limited time.
+const SCOPE_SWAY_DEG := 0.9 # maximum drift amplitude at the scope edge
+const SCOPE_SWAY_SPEED := 1.1 # how fast the drift wanders
+const SCOPE_STEADY_TIME := 3.0 # seconds of steady aim available per time scoping in
+const SCOPE_STEADY_SCALE := 0.05 # residual drift while steadying (not fully still)

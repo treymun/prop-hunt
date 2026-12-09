@@ -63,6 +63,10 @@ const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
 const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
 var zoomed := false # owner: looking through the sniper scope
 var _bob_t := 0.0 # view model walk bob phase
+var _sway_t := 0.0 # scope sway noise phase
+var _sway_scale := 1.0 # 1 = normal drift, ~0 = steadied
+var _steady_left := PH.SCOPE_STEADY_TIME # remaining steady aim this scope session
+var _steadying := false
 
 var rotation_locked := false
 var _fire_cd := 0.0
@@ -309,6 +313,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_ui(self, "scope", -8.0)
 	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else Settings.fov, 1.0 - exp(-delta * 20.0))
 	sniper_view.visible = armed and alive and camera.fov > PH.SNIPER_ZOOM_FOV + 12.0
+	_update_scope_sway(delta)
 	_view_bob(delta)
 	_footsteps(true)
 	_publish()
@@ -346,6 +351,9 @@ func _move_input() -> Vector2:
 
 func _wants(action: String) -> bool:
 	if is_bot:
+		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
+		if action == "sprint" and Net.args.has("bot-zoom") and armed and zoomed:
+			return true
 		return action == "shoot"
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _game().input_blocked():
 		return false
@@ -423,6 +431,42 @@ func _view_bob(delta: float) -> void:
 	var rest := SNIPER_VIEW_POS if armed else AK_VIEW_POS
 	gun.position.x = rest.x + sin(_bob_t) * 0.008 * amount
 	gun.position.y = rest.y - absf(cos(_bob_t)) * 0.007 * amount
+
+
+## Owner: the scoped view drifts slowly. Holding Shift steadies it for a few seconds.
+## The drift is applied to the camera (not the head), so the aim and the view move together.
+func _update_scope_sway(delta: float) -> void:
+	if not armed or not alive:
+		_steady_left = PH.SCOPE_STEADY_TIME
+		_steadying = false
+		_sway_scale = 1.0
+		camera.rotation = Vector3.ZERO
+		return
+	if not zoomed:
+		_steady_left = PH.SCOPE_STEADY_TIME # refills each time you scope in
+		_steadying = false
+		_sway_scale = 1.0
+		camera.rotation = Vector3.ZERO
+		return
+	var steady_held := _wants("sprint")
+	var target := 1.0
+	if steady_held and _steady_left > 0.0:
+		_steady_left = maxf(_steady_left - delta, 0.0)
+		target = PH.SCOPE_STEADY_SCALE
+		if not _steadying:
+			_steadying = true
+			print("[PH] %s: steady aim (scope sway suppressed)" % Net.local_name)
+	elif _steadying:
+		_steadying = false
+		print("[PH] %s: steady aim ran out - scope sway is back" % Net.local_name)
+	_sway_scale = lerpf(_sway_scale, target, 1.0 - exp(-delta * 10.0))
+	_sway_t += delta * PH.SCOPE_SWAY_SPEED
+	var amp := deg_to_rad(PH.SCOPE_SWAY_DEG) * _sway_scale
+	# Two slow sines each, so the drift doesn't look like an obvious loop.
+	var sx := sin(_sway_t) * 0.6 + sin(_sway_t * 0.37 + 1.7) * 0.4
+	var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
+	camera.rotation.x = amp * sy
+	camera.rotation.y = amp * sx
 
 
 func _shoot() -> void:
@@ -603,9 +647,19 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	position = pos
 	velocity = Vector3.ZERO
 	head.rotation = Vector3(0, yaw, 0)
+	camera.rotation = Vector3.ZERO
+	zoomed = false
+	_steady_left = PH.SCOPE_STEADY_TIME
+	_steadying = false
+	_sway_scale = 1.0
 	rotation_locked = false
 	prop_id = -1
 	_publish()
+
+
+## Owner/HUD: seconds of steady aim left in this scope session.
+func steady_time_left() -> float:
+	return _steady_left
 
 
 ## Where shots appear to come from (the gun), for tracers.

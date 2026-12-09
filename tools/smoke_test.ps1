@@ -93,7 +93,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Start-Sleep -Seconds 2
     # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=100")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
     $c1 = Start-Godot "C_hunter" (@("--name=Hunter") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
@@ -105,6 +105,8 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
     Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
+    $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
+    Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }
