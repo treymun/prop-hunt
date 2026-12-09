@@ -28,7 +28,7 @@ static var _grain: Texture2D
 
 static func defs() -> Array:
 	if _defs.is_empty():
-		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket()]
+		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket(), _def_playground()]
 	return _defs
 
 
@@ -339,6 +339,107 @@ static func _def_supermarket() -> Dictionary:
 			[Vector3(17, 3.4, 0), Color(1.0, 0.9, 0.72), 9.0],
 			[Vector3(0, 3.6, 14), Color(1.0, 0.95, 0.85), 10.0],
 			[Vector3(-3, 3.4, -14), Color(0.8, 0.92, 1.0), 8.0],
+		],
+	}
+
+
+# ---------------------------------------------------------------- map 4: Playground park
+
+static func _def_playground() -> Dictionary:
+	var grass := Color(0.32, 0.52, 0.28)
+	var wood := Color(0.55, 0.4, 0.24)
+	var metal := Color(0.55, 0.57, 0.6)
+	var restroom := Color(0.85, 0.85, 0.78)
+	var leaf := Color(0.2, 0.46, 0.2)
+	var blocks := [
+		# toilet block walls (door on the south side)
+		{"r": Vector4(14, -19, 0.4, 6), "h": 2.6, "color": restroom},
+		{"r": Vector4(22, -19, 0.4, 6), "h": 2.6, "color": restroom},
+		{"r": Vector4(18, -22, 8.4, 0.4), "h": 2.6, "color": restroom},
+		{"r": Vector4(15.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
+		{"r": Vector4(20.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
+		# sandbox border
+		{"r": Vector4(6, -2, 4.2, 0.2), "h": 0.3, "color": wood},
+		{"r": Vector4(6, 2, 4.2, 0.2), "h": 0.3, "color": wood},
+		{"r": Vector4(4, 0, 0.2, 4.2), "h": 0.3, "color": wood},
+		{"r": Vector4(8, 0, 0.2, 4.2), "h": 0.3, "color": wood},
+		# slide tower
+		{"r": Vector4(12, 2, 2.2, 2.2), "h": 2.2, "color": Color(0.7, 0.35, 0.2)},
+		# swing frame posts
+		{"r": Vector4(4.8, 8, 0.18, 0.18), "h": 3.0, "color": metal},
+		{"r": Vector4(9.2, 8, 0.18, 0.18), "h": 3.0, "color": metal},
+	]
+	var platforms := [
+		{"r": Vector4(18, -19, 8.4, 6.4), "y": 2.65, "t": 0.2, "color": Color(0.5, 0.52, 0.55)}, # toilet roof
+		{"r": Vector4(12, 2, 2.6, 2.6), "y": 2.35, "t": 0.15, "color": Color(0.25, 0.45, 0.65)}, # slide roof
+		{"r": Vector4(7, 8, 4.8, 0.22), "y": 3.0, "t": 0.15, "color": metal}, # swing bar
+	]
+	var trees := [
+		Vector2(-22, -12), Vector2(-15, 6), Vector2(-6, 16), Vector2(-25, 20),
+		Vector2(20, -4), Vector2(24, 12), Vector2(2, -22), Vector2(-2, 24), Vector2(21, 24),
+	]
+	for t: Vector2 in trees:
+		blocks.append({"r": Vector4(t.x, t.y, 0.7, 0.7), "h": 5.0, "color": Color(0.42, 0.28, 0.16)})
+		platforms.append({"r": Vector4(t.x, t.y, 5.0, 5.0), "y": 5.2, "t": 0.9, "color": leaf})
+		platforms.append({"r": Vector4(t.x, t.y, 3.6, 3.6), "y": 6.0, "t": 0.9, "color": leaf})
+		platforms.append({"r": Vector4(t.x, t.y, 2.2, 2.2), "y": 6.8, "t": 0.9, "color": leaf})
+	var fixed := [
+		# benches / seats
+		[37, Vector3(-8, 0, -2), 90], [37, Vector3(8, 0, -10), 0], [37, Vector3(0, 0, 12), 0],
+		[37, Vector3(-14, 0, 6), 90], [37, Vector3(20, 0, 6), 270],
+		[37, Vector3(5.8, 0.7, 8), 0], [37, Vector3(8.2, 0.7, 8), 0],
+		# stumps
+		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7), 0], [38, Vector3(20, 0, -3), 0],
+		[38, Vector3(1, 0, -13), 0], [38, Vector3(21, 0, 15), 0],
+		# picnic tables
+		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90], [39, Vector3(-20, 0, 16), 0],
+		# signs
+		[40, Vector3(-4, 0, 22), 0], [40, Vector3(4, 0, -20), 90], [40, Vector3(18, 0, 4), 270],
+		[40, Vector3(-20, 0, -2), 90],
+		# hydrants
+		[41, Vector3(0, 0, 16), 0], [41, Vector3(-10, 0, -2), 90], [41, Vector3(10, 0, 18), 0],
+		[41, Vector3(24, 0, -14), 0],
+		# bins
+		[6, Vector3(-6.5, 0, -2), 0], [6, Vector3(8.5, 0, -9.5), 0], [6, Vector3(-11, 0, 5.5), 0],
+		# toilet block interior
+		[25, Vector3(15.5, 0, -20.5), 180], [26, Vector3(20.5, 0, -20.5), 0],
+		[25, Vector3(15.5, 0, -17.5), 180],
+		# sandbox toys
+		[4, Vector3(6, 0, 0), 0], [13, Vector3(7, 0, 1), 0], [1, Vector3(5, 0, -1), 0],
+	]
+	return {
+		"name": "Playground",
+		"half": 30.0, "seed": 20261211, "wall_h": 2.6,
+		"floor_color": grass, "wall_color": Color(0.24, 0.42, 0.2),
+		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
+		"sun_rot": Vector3(-35, 40, 0), "sun_color": Color(1.0, 0.92, 0.78),
+		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(18, 1, -19),
+		"tints": [
+			[Rect2(-2.5, -30, 5, 60), Color(0.62, 0.6, 0.55)], # main path
+			[Rect2(-30, -2, 60, 4), Color(0.62, 0.6, 0.55)], # cross path
+			[Rect2(0, -8, 18, 20), Color(0.45, 0.38, 0.28)], # playground woodchips
+			[Rect2(4, -2, 4, 4), Color(0.8, 0.7, 0.45)], # sandbox sand
+			[Rect2(-24, -20, 20, 14), Color(0.3, 0.48, 0.25)], # picnic lawn
+			[Rect2(-28, 8, 12, 20), Color(0.26, 0.45, 0.24)], # garden beds
+			[Rect2(14, -22, 8, 6), Color(0.7, 0.72, 0.68)], # toilet tiles
+		],
+		"walls": [],
+		"blocks": blocks,
+		"platforms": platforms,
+		"ramps": [
+			{"pos": Vector3(12, 1.1, 4.2), "size": Vector3(1.1, 0.15, 4.6),
+				"rot": Vector3(27.6, 0, 0), "color": Color(0.25, 0.55, 0.75)},
+		],
+		"fixed_decoys": fixed,
+		"rooms": [
+			[Rect2(0, -8, 18, 20), 25, [37, 38, 40, 41, 3, 4, 6, 1, 15, 20]], # playground
+			[Rect2(-24, -20, 20, 14), 25, [39, 37, 38, 6, 15, 1, 0]], # picnic
+			[Rect2(-28, 8, 12, 20), 15, [15, 38, 3, 13, 6, 1]], # garden
+			[Rect2(15, -21, 6, 4), 3, [25, 26, 13]], # toilet
+			[Rect2(-28, -28, 56, 56), 40, [3, 41, 40, 37, 38, 6, 15, 1, 13, 4, 20]], # park lawn
+		],
+		"lights": [
+			[Vector3(18, 2.2, -19), Color(1.0, 0.95, 0.85), 5.0],
 		],
 	}
 

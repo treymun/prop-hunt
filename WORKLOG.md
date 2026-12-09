@@ -171,3 +171,10 @@ cash registers, a freezer row, a storage room (hunter spawn), produce and bakery
 125 decoys. Added six props (ids 31-36): Shopping Cart, Cereal Box, Can Stack, Watermelon, Freezer,
 Cash Register (append-only). Extended map-vote keys from 1-3 to 1-6 so every map is votable. Screenshots
 from above, aisles, checkout, freezers, storage, bakery and a cart; smoke I covers the map.
+
+## 2026-12-09 - Playground park map (DeepSeek)
+Map 4: an outdoor park enclosed by a hedge, with crossing paths, nine layered block trees, a slide
+tower and ramp, a swing frame with hanging bench seats, a bordered sandbox with toys, a picnic lawn,
+garden beds and a small roofed toilet block (hunter spawn). Added five props (ids 37-41): Bench,
+Tree Stump, Picnic Table, Traffic Sign, Hydrant (append-only). 137 decoys; screenshots from above and
+inside the playground/picnic/path; smoke J covers the map on every peer and a round.

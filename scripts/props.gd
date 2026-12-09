@@ -274,6 +274,48 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.36, 0.16, 0.01), "pos": Vector3(0, 0.36, -0.09), "rot": Vector3(-15, 0, 0), "color": Color(0.3, 0.8, 0.5), "emit": true},
 		{"s": "box", "size": Vector3(0.3, 0.05, 0.04), "pos": Vector3(0, 0.28, 0.22), "color": METAL},
 	]},
+	# --- added in 0.6 (playground map) ---
+	{"name": "Bench", "shape": "box", "size": Vector3(1.8, 0.9, 0.6), "color": WOOD, "parts": [
+		{"s": "box", "size": Vector3(1.8, 0.08, 0.5), "pos": Vector3(0, 0.45, 0), "color": WOOD},
+		{"s": "box", "size": Vector3(1.8, 0.4, 0.06), "pos": Vector3(0, 0.72, -0.24), "color": WOOD},
+		{"s": "box", "size": Vector3(0.06, 0.45, 0.5), "pos": Vector3(-0.72, 0.225, 0), "color": DARK},
+		{"s": "box", "size": Vector3(0.06, 0.45, 0.5), "pos": Vector3(0.72, 0.225, 0), "color": DARK},
+		{"s": "box", "size": Vector3(1.8, 0.012, 0.02), "pos": Vector3(0, 0.5, 0.1), "color": Color(0.4, 0.26, 0.14)},
+		{"s": "box", "size": Vector3(1.8, 0.012, 0.02), "pos": Vector3(0, 0.63, -0.2), "color": Color(0.4, 0.26, 0.14)},
+	]},
+	{"name": "Tree Stump", "shape": "cyl", "size": Vector3(0.8, 0.7, 0.8), "color": Color(0.45, 0.3, 0.16), "parts": [
+		{"s": "cyl", "size": Vector3(0.75, 0.7, 0.7), "pos": Vector3(0, 0.35, 0), "color": Color(0.45, 0.3, 0.16)},
+		{"s": "cyl", "size": Vector3(0.62, 0.03, 0.62), "pos": Vector3(0, 0.7, 0), "color": Color(0.7, 0.55, 0.3)},
+		{"s": "box", "size": Vector3(0.4, 0.14, 0.22), "pos": Vector3(0.35, 0.07, 0.2), "color": Color(0.35, 0.22, 0.12)},
+		{"s": "box", "size": Vector3(0.32, 0.12, 0.2), "pos": Vector3(-0.32, 0.06, -0.24), "color": Color(0.35, 0.22, 0.12)},
+		{"s": "box", "size": Vector3(0.24, 0.1, 0.3), "pos": Vector3(-0.1, 0.05, 0.38), "color": Color(0.35, 0.22, 0.12)},
+	]},
+	{"name": "Picnic Table", "shape": "box", "size": Vector3(2.0, 0.9, 1.8), "color": WOOD, "parts": [
+		{"s": "box", "size": Vector3(2.0, 0.08, 0.9), "pos": Vector3(0, 0.75, 0), "color": WOOD},
+		{"s": "box", "size": Vector3(2.0, 0.06, 0.35), "pos": Vector3(0, 0.45, 0.7), "color": WOOD},
+		{"s": "box", "size": Vector3(2.0, 0.06, 0.35), "pos": Vector3(0, 0.45, -0.7), "color": WOOD},
+		{"s": "box", "size": Vector3(0.08, 0.75, 0.08), "pos": Vector3(-0.8, 0.375, 0.3), "color": Color(0.4, 0.26, 0.14)},
+		{"s": "box", "size": Vector3(0.08, 0.75, 0.08), "pos": Vector3(0.8, 0.375, 0.3), "color": Color(0.4, 0.26, 0.14)},
+		{"s": "box", "size": Vector3(0.08, 0.75, 0.08), "pos": Vector3(-0.8, 0.375, -0.3), "color": Color(0.4, 0.26, 0.14)},
+		{"s": "box", "size": Vector3(0.08, 0.75, 0.08), "pos": Vector3(0.8, 0.375, -0.3), "color": Color(0.4, 0.26, 0.14)},
+		{"s": "box", "size": Vector3(1.7, 0.06, 0.3), "pos": Vector3(0, 0.35, 0), "color": Color(0.4, 0.26, 0.14)},
+	]},
+	{"name": "Traffic Sign", "shape": "box", "size": Vector3(0.6, 2.2, 0.15), "color": Color(0.85, 0.2, 0.18), "parts": [
+		{"s": "cyl", "size": Vector3(0.07, 2.0, 0.07), "pos": Vector3(0, 1.0, 0), "color": METAL},
+		{"s": "cyl", "size": Vector3(0.22, 0.06, 0.22), "pos": Vector3(0, 0.03, 0), "color": DARK},
+		{"s": "box", "size": Vector3(0.52, 0.52, 0.05), "pos": Vector3(0, 1.9, 0), "rot": Vector3(0, 0, 45), "color": Color(0.85, 0.2, 0.18)},
+		{"s": "box", "size": Vector3(0.32, 0.32, 0.01), "pos": Vector3(0, 1.9, 0.03), "rot": Vector3(0, 0, 45), "color": WHITE},
+		{"s": "box", "size": Vector3(0.08, 0.2, 0.01), "pos": Vector3(0, 1.9, 0.04), "color": Color(0.2, 0.2, 0.2)},
+	]},
+	{"name": "Hydrant", "shape": "box", "size": Vector3(0.4, 0.8, 0.4), "color": Color(0.8, 0.15, 0.12), "parts": [
+		{"s": "cyl", "size": Vector3(0.36, 0.08, 0.36), "pos": Vector3(0, 0.04, 0), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.3, 0.55, 0.3), "pos": Vector3(0, 0.32, 0), "color": Color(0.8, 0.15, 0.12)},
+		{"s": "sphere", "size": Vector3(0.34, 0.34, 0.34), "pos": Vector3(0, 0.64, 0), "color": Color(0.8, 0.15, 0.12)},
+		{"s": "cyl", "size": Vector3(0.12, 0.2, 0.12), "pos": Vector3(0.23, 0.45, 0), "rot": Vector3(0, 0, 90), "color": Color(0.8, 0.15, 0.12)},
+		{"s": "cyl", "size": Vector3(0.12, 0.2, 0.12), "pos": Vector3(-0.23, 0.45, 0), "rot": Vector3(0, 0, 90), "color": Color(0.8, 0.15, 0.12)},
+		{"s": "cyl", "size": Vector3(0.15, 0.06, 0.15), "pos": Vector3(0, 0.78, 0), "color": METAL},
+		{"s": "cyl", "size": Vector3(0.31, 0.04, 0.31), "pos": Vector3(0, 0.5, 0), "color": Color(0.9, 0.85, 0.8)},
+	]},
 ]
 
 static var _meshes := {}

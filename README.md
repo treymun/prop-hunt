@@ -12,8 +12,8 @@ real, innocent object hurts the hunter.
      share the public IP, or (easier) everyone installs a free virtual LAN such as Tailscale,
      ZeroTier or Radmin VPN and uses the host's VPN IP.
 3. When everyone is in, the host presses **Enter** to start a round.
-4. The host picks the map (Warehouse Block, Office, the two-storey House or the Supermarket),
-   hiding/hunting time, match length and team split in the **Esc** menu.
+4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket or the
+   Playground park), hiding/hunting time, match length and team split in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.

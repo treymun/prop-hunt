@@ -11,7 +11,8 @@
 #   Scenario M: a 1-round match ends in the MVP summary and resets the scores.
 #   Scenario H: the two-storey House map builds on all peers and a round runs there.
 #   Scenario I: the Supermarket map builds on all peers and a round runs there.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I]
+#   Scenario J: the Playground park map builds on all peers and a round runs there.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -295,6 +296,26 @@ if ($Only -eq "" -or $Only -eq "I") {
     Check ($st -match "built map Supermarket") "I: the server never built the Supermarket map"
     Check ((Read-Log $c1) -match "built map Supermarket") "I: the client never built the Supermarket map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "I: round was not 1 hunter vs 2 props"
+}
+
+# ---------------- Scenario J: Playground park map
+if ($Only -eq "" -or $Only -eq "J") {
+    $port = 27600 + (Get-Random -Maximum 200)
+    $s = Start-Godot "J_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
+        "--map=4", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter",
+        "--quit-after=30")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
+    $c1 = Start-Godot "J_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "J_propA" (@("--name=PropA") + $opts)
+    $c3 = Start-Godot "J_propB" (@("--name=PropB") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 40
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "built map Playground") "J: the server never built the Playground map"
+    Check ((Read-Log $c1) -match "built map Playground") "J: the client never built the Playground map"
+    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "J: round was not 1 hunter vs 2 props"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

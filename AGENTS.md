@@ -43,9 +43,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer and a round runs.
-   Scenario I: the Supermarket map builds on every peer and a round runs. Fails on any engine error. Run one
-   scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` /
-   `-Only G` / `-Only M` / `-Only H` / `-Only I` while iterating. Add checks for new features.
+   Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
+   builds on every peer and a round runs. Fails on any engine error. Run one scenario with `-Only A` /
+   `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` /
+   `-Only H` / `-Only I` / `-Only J` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -242,8 +243,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Map 3: 4 long shelved aisles (3 board levels + fixed goods), 3 checkout lanes with registers, 4
   freezers, storage room + hunter spawn, produce/bakery corners, 4 carts; 125 decoys; new props ids
   31-36 appended. Screenshots from above/inside/checkout/freezers/storage/cart. Smoke I covers it.
-- [ ] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
+- [x] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
+  Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging
+  benches, sandbox border/toys, picnic lawn, toilet block (hunter spawn, roof+light); 137 decoys; new
+  props ids 37-41 appended. Screenshots from above/playground/picnic/path; smoke J covers it.
 - [ ] **School**: classrooms with desks and chairs, hallway with lockers, gym with mats and balls,
   cafeteria. New props: locker, school desk, globe, basketball, lunch tray.
 - [ ] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
