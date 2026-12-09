@@ -40,6 +40,10 @@ static func stream(kind: String) -> AudioStreamWAV:
 	match kind:
 		"shot":
 			samples = _noise(0.12, 0.9)
+		"ak": # short punchy crack + thump
+			samples = _mix([_noise(0.08, 0.85), _sweep(190.0, 55.0, 0.11, 0.75, "sine", 0.0)])
+		"scope": # click
+			samples = _mix([_tone(2400.0, 0.015, 0.3, true), _noise(0.01, 0.3)])
 		"sniper": # big crack + low boom tail
 			samples = _mix([_noise(0.35, 1.0), _sweep(140.0, 45.0, 0.35, 0.8, "sine", 0.0)])
 		"laststand": # rising alarm

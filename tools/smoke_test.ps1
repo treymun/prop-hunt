@@ -89,16 +89,19 @@ if ($Only -eq "" -or $Only -eq "B") {
 if ($Only -eq "" -or $Only -eq "C") {
     $port = 25000 + (Get-Random -Maximum 200)
     $s = Start-Godot "C_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
-        "--hide-time=3", "--hunt-time=40", "--first-hunter=Hunter", "--quit-after=30")
+        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=90")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-after=40")
+    # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
+    # and the clients quit when the server goes away.
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=100")
     $c1 = Start-Godot "C_hunter" (@("--name=Hunter") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
-    Wait-All @($s, $c1, $c2, $c3) 70
+    Wait-All @($s, $c1, $c2, $c3) 110
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
+    Check ($st -match "quitting after 1 round") "C: round 1 never finished"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
     Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"

@@ -90,6 +90,11 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_disconnected() -> void:
+	if args.has("quit-on-disconnect"): # test hook: clients end when the server does
+		print("[PH] server gone - quitting")
+		leave() # drop the dead peer first, or nodes log errors asking it for ids this frame
+		get_tree().quit()
+		return
 	leave()
 	server_disconnected.emit()
 

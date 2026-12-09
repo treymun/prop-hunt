@@ -58,7 +58,11 @@ var collision: CollisionShape3D
 var name_label: Label3D
 var view_gun: Node3D # first-person gun, only shown to the local hunter
 var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
-const MUZZLE_OFFSET := Vector3(0.22, -0.2, -0.75) # from the eye, in head space
+const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
+const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
+const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
+var zoomed := false # owner: looking through the sniper scope
+var _bob_t := 0.0 # view model walk bob phase
 
 var rotation_locked := false
 var _fire_cd := 0.0
@@ -97,23 +101,13 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	camera.name = "Camera"
 	camera.fov = Settings.fov
 	spring.add_child(camera)
-	view_gun = Node3D.new()
-	view_gun.name = "ViewGun"
-	view_gun.position = Vector3(0.24, -0.24, -0.45)
-	view_gun.scale = Vector3(0.75, 0.75, 0.75)
-	for part in [[Vector3(0.08, 0.1, 0.5), Vector3(0, 0, 0), Color(0.15, 0.15, 0.17)],
-			[Vector3(0.06, 0.16, 0.08), Vector3(0, -0.1, 0.14), Color(0.3, 0.2, 0.12)],
-			[Vector3(0.03, 0.03, 0.12), Vector3(0, 0.01, -0.3), Color(0.5, 0.5, 0.55)]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = PropLibrary.part_mesh("box", part[0])
-		mi.material_override = PropLibrary.color_material(part[2])
-		mi.position = part[1]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		view_gun.add_child(mi)
+	view_gun = Weapons.make_ak47(false)
+	view_gun.position = AK_VIEW_POS
+	view_gun.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
 	camera.add_child(view_gun)
-	sniper_view = _make_rifle(false)
-	sniper_view.position = Vector3(0.2, -0.17, -0.55)
-	sniper_view.scale = Vector3(0.55, 0.55, 0.55)
+	sniper_view = Weapons.make_sniper(false)
+	sniper_view.position = SNIPER_VIEW_POS
+	sniper_view.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
 	sniper_view.visible = false
 	camera.add_child(sniper_view)
 
@@ -203,8 +197,8 @@ func _apply_form() -> void:
 		else:
 			model.add_child(PropLibrary.make_visual(form))
 			if armed: # everyone can see the last prop is packing a rifle
-				var rifle := _make_rifle(true)
-				rifle.position = Vector3(0, height + 0.15, 0)
+				var rifle := Weapons.make_sniper(true)
+				rifle.position = Vector3(0, height + 0.12, 0)
 				model.add_child(rifle)
 	if form < 0:
 		head.position = Vector3(0, 1.6, 0)
@@ -226,29 +220,6 @@ func _apply_form() -> void:
 
 
 ## Server: a prop changed shape -> rescale its health to the new size, keeping the same percentage.
-## A long sniper rifle (barrel, scope, stock). world=true: the copy others see on the prop.
-func _make_rifle(world: bool) -> Node3D:
-	var rifle := Node3D.new()
-	rifle.name = "Rifle"
-	var dark := Color(0.12, 0.13, 0.12)
-	var green := Color(0.28, 0.36, 0.22)
-	for part in [[Vector3(0.07, 0.09, 0.55), Vector3(0, 0, 0.05), green], # body
-			[Vector3(0.03, 0.03, 0.6), Vector3(0, 0.01, -0.5), dark], # barrel
-			[Vector3(0.05, 0.05, 0.26), Vector3(0, 0.08, -0.02), dark], # scope
-			[Vector3(0.06, 0.13, 0.2), Vector3(0, -0.05, 0.36), green], # stock
-			[Vector3(0.04, 0.1, 0.05), Vector3(0, -0.09, 0.08), dark]]: # grip
-		var mi := MeshInstance3D.new()
-		mi.mesh = PropLibrary.part_mesh("box", part[0])
-		mi.material_override = PropLibrary.color_material(part[2])
-		mi.position = part[1]
-		if not world:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rifle.add_child(mi)
-	if world:
-		rifle.scale = Vector3(1.6, 1.6, 1.6)
-	return rifle
-
-
 func _server_on_form_changed() -> void:
 	if not is_inside_tree() or not multiplayer.is_server() or team != PH.Team.PROP or not alive:
 		return
@@ -270,6 +241,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
+		if zoomed: # slower aim through the scope, scaled with the zoom
+			sens *= camera.fov / Settings.fov
 		head.rotation.y -= event.relative.x * sens
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * sens, -1.45, 1.45)
 	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (
@@ -328,10 +301,15 @@ func _physics_process(delta: float) -> void:
 	var can_fire := team == PH.Team.HUNTER or armed
 	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
-	# Armed props zoom with right click.
-	var zoom := armed and not is_bot and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")
-	camera.fov = PH.SNIPER_ZOOM_FOV if zoom else Settings.fov
-	sniper_view.visible = armed and alive and not zoom
+	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
+	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
+			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))
+	if want_zoom != zoomed:
+		zoomed = want_zoom
+		Sfx.play_ui(self, "scope", -8.0)
+	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else Settings.fov, 1.0 - exp(-delta * 20.0))
+	sniper_view.visible = armed and alive and camera.fov > PH.SNIPER_ZOOM_FOV + 12.0
+	_view_bob(delta)
 	_footsteps(true)
 	_publish()
 
@@ -436,14 +414,28 @@ func _footsteps(is_self: bool) -> void:
 	Sfx.play_at(_game(), "scrape" if is_prop else "step", p, vol)
 
 
+## Owner: view model sway while walking (x/y only; recoil animates z).
+func _view_bob(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_bob_t += delta * speed * 1.6
+	var amount := clampf(speed / SPRINT_SPEED, 0.0, 1.0) * (1.0 if is_on_floor() else 0.3)
+	var gun := sniper_view if armed else view_gun
+	var rest := SNIPER_VIEW_POS if armed else AK_VIEW_POS
+	gun.position.x = rest.x + sin(_bob_t) * 0.008 * amount
+	gun.position.y = rest.y - absf(cos(_bob_t)) * 0.007 * amount
+
+
 func _shoot() -> void:
 	_fire_cd = PH.SNIPER_COOLDOWN if armed else PH.FIRE_COOLDOWN
-	# Recoil kick on the view model.
+	# Recoil: kick the view model back and the aim up a little.
 	var gun := sniper_view if armed else view_gun
-	var rest := gun.position.z
+	var rest := (SNIPER_VIEW_POS if armed else AK_VIEW_POS).z
 	var tw := gun.create_tween()
-	tw.tween_property(gun, "position:z", rest + (0.2 if armed else 0.09), 0.04)
-	tw.tween_property(gun, "position:z", rest, 0.3 if armed else 0.12)
+	tw.tween_property(gun, "position:z", rest + (0.12 if armed else 0.035), 0.03)
+	tw.tween_property(gun, "position:z", rest, 0.35 if armed else 0.08)
+	if not is_bot:
+		head.rotation.x += 0.035 if armed else randf_range(0.004, 0.009)
+		head.rotation.y += randf_range(-0.004, 0.004)
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
 	_server_shoot.rpc_id(1, origin, dir)
@@ -618,7 +610,10 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 
 ## Where shots appear to come from (the gun), for tracers.
 func muzzle_position() -> Vector3:
-	return head.global_transform * (Vector3(0.22, -0.2, -1.1) if armed else MUZZLE_OFFSET)
+	var gun := sniper_view if armed else view_gun
+	if armed and zoomed and is_multiplayer_authority():
+		return camera.global_position - camera.global_transform.basis.y * 0.08 # from the scope's centre
+	return gun.get_node("Muzzle").global_position
 
 
 func _game() -> Node:

@@ -336,6 +336,10 @@ func _set_phase(p: int, duration: float) -> void:
 func _end_round(winner: int, text: String) -> void:
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
 		return
+	if Net.args.has("quit-after-rounds") and round_num >= int(Net.args["quit-after-rounds"]): # test hook
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			print("[PH] quitting after %d round(s)" % round_num)
+			get_tree().quit())
 	var survivors := PackedStringArray()
 	for p in all_players():
 		if winner == PH.Team.HUNTER and p.team == PH.Team.HUNTER:
@@ -445,7 +449,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	var now := Time.get_ticks_msec()
 	var cooldown := PH.SNIPER_COOLDOWN if sniper else PH.FIRE_COOLDOWN
-	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 700.0):
+	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 500.0): # slack for network jitter
 		return
 	_last_shot_ms[shooter.peer_id] = now
 	var eye: Vector3 = shooter.head.global_position
@@ -624,15 +628,36 @@ func _death_fx(pos: Vector3) -> void:
 	parts.finished.connect(parts.queue_free)
 
 
+func _muzzle_flash(at: Vector3, big: bool) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.75, 0.4)
+	light.light_energy = 4.0 if big else 2.5
+	light.omni_range = 5.0 if big else 3.0
+	add_child(light)
+	light.global_position = at
+	var flash := MeshInstance3D.new()
+	flash.mesh = PropLibrary.part_mesh("sphere", Vector3.ONE * (0.16 if big else 0.09))
+	flash.material_override = PropLibrary.color_material(Color(1.0, 0.8, 0.35), true)
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flash)
+	flash.global_position = at
+	flash.scale = Vector3(1, 1, 1.8)
+	for n: Node in [light, flash]: # tweens die with their node, so nothing fires after a shutdown
+		var tw := n.create_tween()
+		tw.tween_interval(0.045)
+		tw.tween_callback(n.queue_free)
+
+
 @rpc("authority", "call_local", "unreliable")
 func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> void:
 	var shooter := get_player(shooter_id)
 	var sniper: bool = shooter != null and shooter.armed
-	Sfx.play_at(self, "sniper" if sniper else "shot", from, 0.0 if sniper else -4.0)
+	Sfx.play_at(self, "sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", to)
 	if shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
+		_muzzle_flash(from, sniper)
 	var length := from.distance_to(to)
 	if length < 0.2:
 		return

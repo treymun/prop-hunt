@@ -18,7 +18,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--autostart=N` (start rounds once N players are in)
-  - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-chat=TEXT` (bot says it once; `_` = space),
+  - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
+    (an armed bot looks through the scope - for scope screenshots), `--quit-after-rounds=N` (server quits
+    3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu).
@@ -34,6 +36,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
    with `-Only A` / `-Only B` / `-Only C` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
+   Scenario C depends on the hunter bot finding a prop within 35 s; that is very likely but random.
+   If C fails only with "never got the sniper", run `-Only C` again before assuming a bug.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -49,6 +53,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`): walls, furniture blocks, decoy rooms/surfaces, spawns, sky/sun; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
+| `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
@@ -118,15 +123,18 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Smoothing, hit/kill markers, damage flash, confetti, prop health by size, hunter heal on hit.
 - [x] Disguise with room check, unstuck (U), rotation lock (R), 6 taunts + "?" marker, auto-taunt.
 - [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
-- [x] First-person gun with recoil; 23 multi-part props; maps Warehouse Block and Office; footsteps.
+- [x] 23 multi-part props; maps Warehouse Block and Office; footsteps.
+- [x] Guns (`weapons.gd`): hunters carry a detailed **AK-47** (curved mag, wood furniture, sights, gas
+  tube) with automatic fire (hold left click, `FIRE_COOLDOWN` 0.12 s, 10 damage per bullet), recoil kick,
+  view-model bob, muzzle flash + light. Others see hunters holding it.
 - [x] **Last Stand** (owner's idea): when one prop is left in a round that started with 2+ props, it
-  gets a one-shot sniper rifle (`armed`, synced in StateSync), full health, first-person view,
-  right-click zoom, and the clock tops up to `LAST_STAND_MIN_TIME`. Hunters see a rifle on the prop.
-  Smoke scenario C checks it. Ideas to extend it are in Phase 1.
+  gets a detailed one-shot sniper rifle (`armed`, synced in StateSync), full health, first-person
+  view, and the clock tops up to `LAST_STAND_MIN_TIME`. Hold right click to scope in: smooth zoom,
+  full scope overlay (black ring, reticle, mil dots, red dot - shader in `hud.gd`), slower aim while
+  scoped. Hunters see the rifle on the prop. Smoke scenario C checks it.
 
 ### Phase 1 - Last Stand polish (the owner's favourite feature - make it great)
-- [ ] Scope overlay when zoomed: black vignette ring + thin crosshair lines (a `TextureRect` or `ColorRect`
-  shader in `hud.gd`), slight mouse-sensitivity reduction while zoomed. Done = screenshot shows the scope.
+- [ ] Scope sway: the scoped view drifts slowly (small sine on head rotation); holding Shift steadies it for 3 s.
 - [ ] Sniper ammo: 5 rounds, shown on the HUD ("Rifle 5/5"); no more shots at 0. Tune in `ph.gd`.
 - [ ] Hunters get a red arrow/marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
   reveals you). Done = screenshot as a hunter shows the marker after a sniper shot.
@@ -145,7 +153,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [ ] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,
   damages props in 4 m (falloff), small self-penalty if it hits only decoys. Visible explosion particles + sound.
 - [ ] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.
-  Server does the pellet rays. View model changes per weapon.
+  Server does the pellet rays. Build the model in `weapons.gd` with the same detail as the AK
+  (check it with `tools/gun_preview.gd`). View model changes per weapon.
+- [ ] AK magazine: 30 rounds, R to reload (1.8 s, mag drops/re-inserts animation on the view model),
+  ammo on the HUD. Make sure R still locks rotation for props.
 - [ ] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise
   where you stand (spawned by the server, group `decoy`, removed at round end).
 - [ ] Props: short speed burst when hit (1 s, once per 10 s) so a found prop can try to escape.

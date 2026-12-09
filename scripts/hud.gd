@@ -9,6 +9,38 @@ var _center: Label
 var _info: Label
 var _roster: Label
 var _cross: Label
+var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
+const SCOPE_SHADER := """
+shader_type canvas_item;
+void fragment() {
+	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	vec2 uv = UV * 2.0 - 1.0;
+	uv.x *= aspect;
+	float d = length(uv);
+	float r = 0.94;
+	float outside = smoothstep(r - 0.004, r + 0.004, d);
+	float ax = abs(uv.x);
+	float ay = abs(uv.y);
+	// thin lines in the middle, thick posts towards the edge, a small gap at the centre
+	float v = step(ax, ay > 0.45 ? 0.011 : 0.0016) * step(0.035, ay);
+	float h = step(ay, ax > 0.45 ? 0.011 : 0.0016) * step(0.035, ax);
+	float lines = max(v, h);
+	float dots = 0.0;
+	for (int i = 1; i <= 4; i++) {
+		float k = float(i) * 0.09;
+		dots = max(dots, 1.0 - step(0.0075, length(uv - vec2(k, 0.0))));
+		dots = max(dots, 1.0 - step(0.0075, length(uv + vec2(k, 0.0))));
+		dots = max(dots, 1.0 - step(0.0075, length(uv - vec2(0.0, k))));
+		dots = max(dots, 1.0 - step(0.0075, length(uv + vec2(0.0, k))));
+	}
+	float centre = 1.0 - smoothstep(0.004, 0.007, d);
+	float vignette = smoothstep(r - 0.3, r, d) * 0.55;
+	float a = max(outside, max(max(lines, dots) * (1.0 - outside), vignette));
+	vec3 col = vec3(0.0);
+	if (centre > 0.0) { col = mix(col, vec3(1.0, 0.12, 0.1), centre); a = max(a, centre); }
+	COLOR = vec4(col, a);
+}
+"""
 var _blind: ColorRect
 var _blind_label: Label
 var _feed: VBoxContainer
@@ -53,6 +85,16 @@ func _ready() -> void:
 	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_notice.offset_top = 140
 
+	_scope = ColorRect.new()
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = SCOPE_SHADER
+	sm.shader = sh
+	_scope.material = sm
+	_scope.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scope.visible = false
+	add_child(_scope)
+	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cross = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
 	_cross.text = "+"
 	add_child(_cross)
@@ -227,6 +269,7 @@ func _process(_delta: float) -> void:
 		_info.text = ""
 		_roster.text = ""
 		_cross.visible = false
+		_scope.visible = false
 		_blind.visible = false
 		_center.text = "Connecting..."
 		return
@@ -268,7 +311,8 @@ func _process(_delta: float) -> void:
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
-	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible
+	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
+	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
 	if _blind.visible:
 		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
 

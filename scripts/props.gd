@@ -280,11 +280,9 @@ static func make_human_visual(color: Color, with_gun: bool) -> Node3D:
 	visor.material_override = color_material(Color(0.1, 0.12, 0.16))
 	visor.position = Vector3(0, 1.5, -0.3)
 	root.add_child(visor)
-	if with_gun:
-		var gun := MeshInstance3D.new()
-		gun.mesh = part_mesh("box", Vector3(0.1, 0.12, 0.6))
-		gun.material_override = color_material(DARK)
-		gun.position = Vector3(0.32, 1.15, -0.45)
+	if with_gun: # hunters carry an AK-47
+		var gun := Weapons.make_ak47(true)
+		gun.position = Vector3(0.3, 1.18, -0.5)
 		root.add_child(gun)
 	return root
 
