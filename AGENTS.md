@@ -32,7 +32,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint),
-    `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H)
+    `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H),
+    `--bot-freecam` (a dead bot flies the spectator free camera; smoke E)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
@@ -47,7 +48,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
    Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
-   killed via `--kill-player`, its line must not reach the living hunter. Scenario L: Last Stand disabled
+   killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
+   free camera (`--bot-freecam`) and the camera resets on respawn. Scenario L: Last Stand disabled
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
@@ -79,7 +81,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`) |
-| `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
+| `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
@@ -412,7 +414,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   `user://settings.cfg` like the other options; the HUD crosshair (hunters and the armed Last Stand prop)
   restyles live when the preset changes. `--crosshair=red,1.5` is the screenshot hook (never saves);
   smoke A checks the preset reaches the client HUD. Screenshots checked red 1.5x in game and the Esc menu.
-- [ ] Spectator free-cam speed boost (hold Shift) and a small speed readout.
+- [x] Spectator free camera (V, rebindable): a dead player toggles between following someone and flying
+  the camera. WASD flies, Space/Ctrl rise/sink, mouse looks and holding Shift flies 3x faster
+  (`PH.FREE_CAM_SPEED`/`FREE_CAM_FAST_MULT`); purely local, no new synced state. The HUD shows
+  "Free cam - N m/s (Shift: fast)" and the controls; respawning next round switches back to follow-cam.
+  `--bot-freecam` makes a dead bot toggle it and climb; smoke E checks on, fast flight and respawn reset.
 - [ ] Weather toggle for outdoor maps (rain/snow GPUParticles3D) with a matching sky tint.
 - [ ] Lobby welcome/MOTD line (host editable) and a "How to play" reminder for new players.
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and

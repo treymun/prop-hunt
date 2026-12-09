@@ -55,7 +55,7 @@ ends with an MVP summary, then scores reset.
 [font_size=19][color=#9fd4ff]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
 Y - chat.  Enter - start the round (host).  Esc - menu.  F10 - leave.
-When you are out: click / right click to watch players, Space for the free camera."""
+When you are out: click / right click to watch players, V toggles the free camera (Shift: fast)."""
 
 
 func _ready() -> void:

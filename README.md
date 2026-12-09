@@ -62,7 +62,8 @@ the clients go back to the main menu with a "Lost connection" message.
 | U | unstuck - move to the nearest free spot |
 | Tab | scoreboard |
 | Y | chat |
-| Click / Right click / Space | when you're out: watch next / previous player, free camera |
+| Click / Right click | when you're out: watch next / previous player |
+| V | when you're out: toggle follow-cam / free-cam (WASD/Space/Ctrl fly, hold Shift: 3x faster) |
 | Enter | start round (host) |
 | Esc | menu: sensitivity, FOV, volume/music, display options, change keys, host settings, leave |
 | F10 | leave to menu |

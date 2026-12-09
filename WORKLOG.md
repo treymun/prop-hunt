@@ -430,3 +430,14 @@ crosshair_rgb(); the HUD restyles its "+" (used by hunters and the armed Last St
 preset changes, defaults stay white/1x. New `--crosshair=red,1.5` screenshot hook previews a preset
 without saving; smoke A's client runs it and checks both the arg and the HUD log line. Screenshots
 checked a red 1.5x crosshair in game and the Esc menu with Cyan/0.8x selected. Full smoke test passed.
+
+## 2026-12-09 - Spectator free camera (DeepSeek)
+Dead players now toggle follow-cam / free-cam with V (rebindable, new "Free camera (spectator)" row in
+the Esc controls panel). In free-cam WASD flies, Space/Ctrl rise/sink, mouse looks, and holding Shift
+flies 3x faster (12 -> 36 m/s); it is purely local (no new synced state). The HUD shows
+"Free cam - N m/s - WASD/Space/Ctrl: fly - Shift: fast (3x) - V: follow cam" plus a persistent
+"Free cam - N m/s (Shift: fast)" line in the bottom status, and the watching hint uses the bound key.
+Respawning next round switches back to follow-cam automatically. New PH.FREE_CAM_SPEED /
+FREE_CAM_FAST_MULT; --bot-freecam makes a dead bot toggle free-cam and climb at the fast speed for the
+smoke hook. Scenario E now checks "free cam on", the fast flight distance/speed, and the respawn reset.
+Full smoke test passed. Screenshots checked the free-cam HUD in a live round and the new controls row.

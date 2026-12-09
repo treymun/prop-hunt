@@ -4,6 +4,7 @@
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
 #   Scenario E: dead chat - a prop is killed with the --kill-player hook; its line must not reach the hunter.
+#               The dead bot also flies the spectator free camera (--bot-freecam).
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
@@ -102,7 +103,7 @@ if ($Only -eq "" -or $Only -eq "E") {
         "--kill-player=ClientBot") + $opts)
     Start-Sleep -Seconds 2
     $c = Start-Godot "E_client" (@("--join=127.0.0.1", "--name=ClientBot", "--dead-chat=deadsecret",
-        "--quit-on-disconnect") + $opts)
+        "--bot-freecam", "--quit-on-disconnect") + $opts)
     Wait-All @($h, $c) 30
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
@@ -110,6 +111,9 @@ if ($Only -eq "" -or $Only -eq "E") {
     Check ((Read-Log $h) -match "DEAD chat from ClientBot") "E: the server never saw the dead chat"
     Check ((Read-Log $h) -cnotmatch "deadsecret") "E: dead chat leaked to the living hunter"
     Check ((Read-Log $c) -match "\[DEAD\].*deadsecret") "E: the dead prop never saw its own dead chat"
+    Check ((Read-Log $c) -match "free cam on") "E: the dead prop never toggled the free camera"
+    Check ((Read-Log $c) -match "free cam flew \d+\.\d m at \d+ m/s \(fast\)") "E: the free camera never flew fast"
+    Check ((Read-Log $c) -match "free cam reset \(respawn\)") "E: the free camera did not reset on respawn"
 }
 
 # ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command

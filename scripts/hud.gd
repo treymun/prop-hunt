@@ -593,9 +593,10 @@ func _help(me: Node, phase: int) -> String:
 			return "Spectating - you will join the next round."
 		var target: Node = me.spectate_target()
 		if target:
-			return "Watching %s (%s)  -  Click / Right click: next / previous  -  Space: free camera" % [
-				target.display_name, PH.team_name(target.team)]
-		return "Free camera: WASD to fly, Space to go up / follow players again"
+			return "Watching %s (%s)  -  Click / Right click: next / previous  -  %s: free camera" % [
+				target.display_name, PH.team_name(target.team), Net.key_text("free_cam")]
+		return "Free cam - %d m/s  -  WASD/Space/Ctrl: fly  -  Shift: fast (3x)  -  %s: follow cam" % [
+			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
 	if me.team == PH.Team.HUNTER:
 		return "Left click: shoot  -  1/2: AK/shotgun  -  R: reload  -  Q: scanner  -  G: grenade  -  Ctrl: crouch  -  Fake props hurt you." + (
 			"\nNight: L toggles your flashlight - watch the battery." if game.night else "")
@@ -610,7 +611,10 @@ func _status(me: Node, phase: int) -> String:
 	if phase == PH.Phase.LOBBY:
 		return "%s\nRoom: %s" % [Net.player_name(me.peer_id), me.room_name]
 	if not me.alive:
-		return "Room: %s\n%s  -  OUT" % [me.room_name, PH.team_name(me.team)]
+		var mode := "Spectating"
+		if me.free_cam or me.spectate_target() == null:
+			mode = "Free cam - %d m/s (Shift: fast)" % roundi(me.free_cam_speed())
+		return "Room: %s\n%s  -  %s  -  OUT" % [me.room_name, PH.team_name(me.team), mode]
 	var s := "Room: %s\n%s  -  Health %d / %d  -  Score %d" % [
 		me.room_name, PH.team_name(me.team), me.health, me.max_health, me.score]
 	if me.team == PH.Team.HUNTER:

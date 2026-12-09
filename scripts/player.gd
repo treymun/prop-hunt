@@ -13,7 +13,6 @@ const SPRINT_SPEED := 9.5
 const JUMP_VELOCITY := 5.5
 const BASE_MOUSE_SENS := 0.0025
 const HUMAN_HEIGHT := 1.8
-const SPECTATOR_SPEED := 12.0
 const PROP_CAMERA_DISTANCE := 3.5
 
 var peer_id := 0
@@ -46,6 +45,10 @@ var max_health: int = PH.PLAYER_HEALTH
 var alive := true:
 	set(v):
 		alive = v
+		if alive and free_cam: # next round: always respawn in follow-cam
+			free_cam = false
+			free_cam_fast = false
+			print("[PH] %s: free cam reset (respawn)" % Net.local_name)
 		_apply_form()
 var score := 0
 var finds := 0 # match stats shown on the Tab scoreboard (server-owned, synced)
@@ -155,6 +158,11 @@ var _unstuck_cd := 0.0
 var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
 var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
 var free_cam := false # owner, when out: fly around instead of following someone
+var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x faster
+var _bot_freecam_state := 0 # --bot-freecam test hook: 0 waiting, 1 flying, 2 done
+var _bot_freecam_left := 0.0
+var _bot_freecam_time := 0.0
+var _bot_freecam_start := Vector3.ZERO
 var _last_step_pos := Vector3.ZERO
 var _step_dist := 0.0
 var _bot_timer := 0.0
@@ -481,8 +489,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _kill_cam_left <= 0.0 and (
 			event.is_action_pressed("shoot") or event.is_action_pressed("spectate_prev")):
 		_cycle_spectate(-1 if event.is_action_pressed("spectate_prev") else 1)
-	elif not alive and event.is_action_pressed("jump") and _kill_cam_left <= 0.0 and not _game().input_blocked():
-		free_cam = not free_cam
+	elif not alive and event.is_action_pressed("free_cam") and _kill_cam_left <= 0.0 \
+			and not _game().input_blocked():
+		_toggle_free_cam()
 	elif _game().input_blocked():
 		return
 	elif event.is_action_pressed("flashlight"):
@@ -835,14 +844,43 @@ func _spectate(delta: float) -> void:
 		position = target.global_position
 		head.position.y = target.head.position.y
 		spring.spring_length = 4.0
+		free_cam_fast = false
 		return
 	spring.spring_length = 0.0
+	head.position.y = 1.6
 	var input := _move_input()
 	var dir := head.global_transform.basis * Vector3(input.x, 0, input.y)
+	var up := 0.0
 	if _wants("jump"):
-		dir.y += 1.0
+		up += 1.0
+	if _wants("crouch"):
+		up -= 1.0
+	if is_bot and _bot_freecam_state == 1:
+		up = 1.0 # test hook: climb, so the smoke screenshot sees the map from above
+	dir.y += up
+	free_cam_fast = _wants("sprint") or (is_bot and _bot_freecam_state == 1)
+	var speed := PH.FREE_CAM_SPEED * (PH.FREE_CAM_FAST_MULT if free_cam_fast else 1.0)
 	if dir.length() > 0.01:
-		position += dir.normalized() * SPECTATOR_SPEED * delta
+		position += dir.normalized() * speed * delta
+
+
+## Owner, when out: switch between following a player and flying the camera yourself.
+func _toggle_free_cam() -> void:
+	if alive:
+		return
+	free_cam = not free_cam
+	free_cam_fast = false
+	if free_cam:
+		head.position.y = 1.6
+		spring.spring_length = 0.0
+		camera.fov = Settings.fov
+		camera.rotation = Vector3.ZERO
+	print("[PH] %s: free cam %s" % [Net.local_name, "on" if free_cam else "off"])
+
+
+## HUD: the free camera's fly speed (Shift triples it).
+func free_cam_speed() -> float:
+	return PH.FREE_CAM_SPEED * (PH.FREE_CAM_FAST_MULT if free_cam_fast else 1.0)
 
 
 ## Owner, when out: who we're following, or null for the free camera.
@@ -1470,6 +1508,7 @@ func _bot_think(delta: float, game: Node) -> void:
 		if randf() < 0.1:
 			_try_unstuck()
 	if not alive:
+		_bot_freecam_tick(delta)
 		return
 	if armed and game.phase == PH.Phase.HUNTING:
 		var hunter: Node3D = game.nearest_living(global_position, PH.Team.HUNTER)
@@ -1496,3 +1535,28 @@ func _bot_think(delta: float, game: Node) -> void:
 			var d := decoy.global_position + Vector3.UP * 0.6 - camera.global_position
 			head.rotation.y = atan2(-d.x, -d.z)
 			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+
+
+## --bot-freecam test hook: a dead prop toggles the free camera and climbs at the fast speed.
+func _bot_freecam_tick(delta: float) -> void:
+	if not Net.args.has("bot-freecam") or team != PH.Team.PROP or _kill_cam_left > 0.0:
+		return
+	match _bot_freecam_state:
+		0:
+			_bot_freecam_state = 1
+			_bot_freecam_left = PH.FREE_CAM_BOT_FLIGHT
+			_bot_freecam_time = 0.0
+			_bot_freecam_start = global_position
+			head.rotation.x = 0.0
+			_bot_move = Vector2.ZERO
+			_toggle_free_cam()
+		1:
+			_bot_freecam_left = maxf(_bot_freecam_left - delta, 0.0)
+			_bot_freecam_time += delta
+			_bot_move = Vector2.ZERO
+			if _bot_freecam_left <= 0.0:
+				_bot_freecam_state = 2
+				var dist := global_position.distance_to(_bot_freecam_start)
+				print("[PH] %s: free cam flew %.1f m at %.0f m/s (fast)" % [
+					Net.local_name, dist, dist / maxf(_bot_freecam_time, 0.001)])
+				Net.args.erase("bot-freecam")

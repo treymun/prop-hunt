@@ -61,6 +61,10 @@ const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
 const KILL_CAM_TIME := 2.5 # a dead prop sees the killer's view of its hiding spot
+# Spectator free camera (V when out): fly speed and the Shift boost.
+const FREE_CAM_SPEED := 12.0
+const FREE_CAM_FAST_MULT := 3.0
+const FREE_CAM_BOT_FLIGHT := 0.8 # --bot-freecam test hook: seconds of fast climbing
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
 const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
 const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from
