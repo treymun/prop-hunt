@@ -352,7 +352,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Round intro card for props: "YOU ARE A PROP / Press E on an object to disguise" for 2.5 s at the start
   of hiding, fading out; hunters already get the blindfold screen. Logs "intro (prop)"; smoke A checks it.
 - [ ] Crouch for hunters (Ctrl): slower and quieter movement, lower camera; props can hide under desks.
-- [ ] Kill-feed weapon prefixes ("AK", "shotgun", "grenade", "sniper") so the feed shows how a find happened.
+- [x] Kill-feed weapon prefixes: finds/kills read "[AK]", "[shotgun]", "[grenade]" or "[sniper]", fake-prop
+  penalties "[fake]", and non-lethal grenade hits "[grenade]". Existing feed colors unchanged; smoke C checks
+  a weapon prefix.
 - [ ] Recent-hit health readout above a prop for the hunter who hit it (2 s, shooter only).
 - [ ] Random map rotation when nobody votes in ROUND_OVER.
 - [ ] F1 HUD hide toggle for clean screenshots and videos.

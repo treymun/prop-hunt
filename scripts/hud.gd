@@ -446,8 +446,8 @@ func _process(_delta: float) -> void:
 		_intro.modulate.a = clampf(_intro_left / 0.5, 0.0, 1.0)
 		if _intro_left <= 0.0:
 			_intro.visible = false
-	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 and not show_board \
-		and not me.kill_cam_active()
+	_vote.visible = phase == PH.Phase.ROUND_OVER and game.time_left <= 5.0 and MapBuilder.count() > 1 \
+		and not show_board and not me.kill_cam_active()
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
 		for i in mini(6, MapBuilder.count()):
@@ -457,6 +457,7 @@ func _process(_delta: float) -> void:
 				line += "  <- your vote"
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
+		_recap.text = "" # the vote replaces the recap for the last 5 s
 	_timer_warnings(phase, t, game.time_left)
 	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
@@ -466,7 +467,7 @@ func _process(_delta: float) -> void:
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
 	_update_sniper_marker(me)
-	var dying: bool = me.kill_cam_active()
+	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	_death_label.visible = dying or Net.args.has("hold-death")
 	if dying:
 		_death_label.text = "FOUND BY %s\nwith the %s" % [me.kill_cam_killer_name(), me.kill_cam_weapon()]
@@ -509,7 +510,8 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 
 
 func _help(me: Node, phase: int) -> String:
-	if not me.alive and me.kill_cam_active():
+	if phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER and phase != PH.Phase.LOBBY \
+			and not me.alive and me.kill_cam_active():
 		return "KILL CAM - killed by %s  (%.1fs)" % [me.kill_cam_killer_name(), me.kill_cam_time_left()]
 	if phase == PH.Phase.MATCH_OVER:
 		return "Match over - MVP and stats above. Scores reset when the summary ends."

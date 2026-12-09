@@ -940,7 +940,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					_snipes += 1
 					_notify.rpc_id(shooter.peer_id, "kill")
 					_death_fx.rpc(c.global_position)
-					_feed.rpc("%s (the %s) sniped %s!" % [shooter.display_name,
+					_feed.rpc("[sniper] %s (the %s) sniped %s!" % [shooter.display_name,
 							PropLibrary.prop_name(shooter.current_form()), c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
@@ -957,7 +957,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
-				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
+				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 			else:
 				_maybe_boost(c)
@@ -973,7 +973,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				print("[PH] decoy sprayed")
 			if shooter.server_damage(PH.DECOY_PENALTY):
 				_death_fx.rpc(shooter.global_position)
-				_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
+				_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 	_shot_fx.rpc(shooter.peer_id, origin, to, hit_prop)
 	_check_win()
 
@@ -1024,7 +1024,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			shooter.finds += 1
 			_notify.rpc_id(shooter.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
-			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
+			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
 		else:
@@ -1039,7 +1039,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_notify.rpc_id(shooter.peer_id, "hurt")
 		if shooter.server_damage(PH.DECOY_PENALTY * decoy_hits):
 			_death_fx.rpc(shooter.global_position)
-			_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
+			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any)
 	print("[PH] %s fired the shotgun (%d prop(s) hit)" % [shooter.display_name, prop_damage.size()])
 
@@ -1199,14 +1199,14 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				thrower.finds += 1
 				_notify.rpc_id(thrower.peer_id, "kill")
 			_death_fx.rpc(p.global_position)
-			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,
+			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
 		else:
 			hits.append("%s (%d)" % [p.display_name, dmg])
 			_maybe_boost(p)
 	if not hits.is_empty():
-		_feed.rpc("%s's grenade hit %s." % [who, ", ".join(hits)])
+		_feed.rpc("[grenade] %s's grenade hit %s." % [who, ", ".join(hits)])
 	if hit_props == 0:
 		var decoy_hit := false
 		for d in get_tree().get_nodes_in_group("decoy"):
@@ -1214,7 +1214,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				decoy_hit = true
 				break
 		if decoy_hit and thrower and thrower.alive:
-			_feed.rpc("%s's grenade only hit fake props!" % who)
+			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
 			_notify.rpc_id(thrower.peer_id, "hurt")
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):

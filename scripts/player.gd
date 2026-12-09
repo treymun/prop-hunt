@@ -1219,6 +1219,8 @@ func _taunt_marker(game: Node) -> void:
 func reset_to(pos: Vector3, yaw: float) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
+	if _kill_cam_left > 0.0 or _kill_cam_killer != null:
+		_end_kill_cam() # round over/lobby: drop any leftover kill cam and restore the killer's model
 	if not multiplayer.is_server() and _teleport_started and not _teleport_hack_done:
 		_teleport_hack_done = true
 		print("[PH] %s: teleport hack stopped by the server" % Net.local_name)

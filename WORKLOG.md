@@ -344,3 +344,13 @@ fading out over the last 0.5 s; hunters already have the blindfold screen. It lo
 round and smoke A checks the combined host/client logs. Also wrapped the roadmap: marked wall-sticking and
 custom lobby modifiers [~] (physics risk / needs a vote UI), and added six new Agent ideas (crouch,
 weapon prefixes in the feed, recent-hit health, random rotation, F1 HUD hide, Last Stand heartbeat).
+
+## 2026-12-09 - Kill-feed weapon prefixes (DeepSeek)
+Kill-feed lines now show how a prop was found: "[AK] X found Y", "[shotgun] ...", "[grenade] ...",
+"[sniper] X sniped Y" and "[fake] ..." for decoy penalties (also non-lethal grenade hits). Colors are
+unchanged (yellow finds, red snipes). Smoke C checks for a weapon prefix.
+
+Round-over touch-ups in the same batch: the map vote now replaces the recap for the last 5 s of
+ROUND_OVER (the recap gets the first 3 s, no more overlapping text), the death screen is limited to
+hiding/hunting so it cannot cover the recap, and reset_to clears any leftover kill cam (restoring the
+killer's model). Screenshots checked both stages of the round-over screen.
