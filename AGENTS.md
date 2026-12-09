@@ -344,7 +344,19 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   the map/quit lines. `builds/` stays gitignored.
 
 ### Agent ideas (add your own here when the phases above are done)
-- [ ] Props can stick to walls (hold Ctrl near a wall) - careful with physics; skip if it gets messy.
+- [~] Props can stick to walls (hold Ctrl near a wall) - skipped: it would fight CharacterBody3D collision,
+  the server movement check and remote smoothing for little gain; the freeze mode covers the "stay still"
+  idea without new physics.
+- [~] Custom round modifiers voted in the lobby: deferred (needs a lobby vote UI and synced modifier state);
+  the host already controls map/times/Last Stand/night, which covers most of the variety.
+- [x] Round intro card for props: "YOU ARE A PROP / Press E on an object to disguise" for 2.5 s at the start
+  of hiding, fading out; hunters already get the blindfold screen. Logs "intro (prop)"; smoke A checks it.
+- [ ] Crouch for hunters (Ctrl): slower and quieter movement, lower camera; props can hide under desks.
+- [ ] Kill-feed weapon prefixes ("AK", "shotgun", "grenade", "sniper") so the feed shows how a find happened.
+- [ ] Recent-hit health readout above a prop for the hunter who hit it (2 s, shooter only).
+- [ ] Random map rotation when nobody votes in ROUND_OVER.
+- [ ] F1 HUD hide toggle for clean screenshots and videos.
+- [ ] Last Stand heartbeat audio for hunters while the sniper is scoped, faster as the scope sweeps near them.
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and
   shown as the first line of the bottom status ("Room: Kitchen"). Smoke A checks the room log; screenshot
@@ -361,7 +373,6 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Taunt master (most player taunts this round) and Decoy magnet (most fake props shot this round). Round
   stats are server-side (`_round_hits`/`_round_taunts`/`_round_decoys`), printed as `[PH] badge: ...` and
   appended to the round recap. Smoke A checks the Round MVP badge.
-- [ ] Custom round modifiers voted in the lobby: low gravity, tiny props only, one-hit hunters.
 
 ## Known limitations (now)
 - Client-authoritative movement (fine for friends, trivially cheatable).

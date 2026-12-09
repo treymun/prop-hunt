@@ -11,6 +11,9 @@ var _roster: Label
 var _scoreboard_label: Label
 var _mono_font: SystemFont
 var _death_label: Label
+var _intro: Label
+var _intro_left := 0.0
+var _intro_phase := -1
 var _cross: Label
 var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
 const SCOPE_SHADER := """
@@ -158,6 +161,14 @@ func _ready() -> void:
 	add_child(_death_label)
 	_death_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_death_label.offset_top = -120
+
+	_intro = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
+	_intro.modulate = Color(1.0, 0.86, 0.5)
+	_intro.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_intro.visible = false
+	add_child(_intro)
+	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_intro.offset_top = -60
 
 	_recap = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
 	_recap.modulate = Color(1, 1, 1, 0.92)
@@ -422,6 +433,19 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 
+	if phase == PH.Phase.HIDING and me.team == PH.Team.PROP and _intro_phase != phase:
+		_intro_phase = phase
+		_intro_left = 2.5
+		_intro.text = "YOU ARE A PROP\nPress E on an object to disguise"
+		print("[PH] %s: intro (prop)" % Net.local_name)
+	elif phase != PH.Phase.HIDING:
+		_intro_phase = -1
+	if _intro_left > 0.0:
+		_intro_left = maxf(_intro_left - _delta, 0.0)
+		_intro.visible = true
+		_intro.modulate.a = clampf(_intro_left / 0.5, 0.0, 1.0)
+		if _intro_left <= 0.0:
+			_intro.visible = false
 	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 and not show_board \
 		and not me.kill_cam_active()
 	if _vote.visible:

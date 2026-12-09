@@ -337,3 +337,10 @@ Hunters now have a 5 s sprint stamina bar: holding Shift drains it, it refills 0
 0.9/s, and you need 30% to sprint again. The HUD shows "Stamina: N%" (with "(recovering)" at zero). Heavy
 props sprint slower by footprint (up to 28% slower for the biggest ones). The --bot-sprint hook makes a
 bot hold Shift; smoke G checks the "stamina empty" log. Screenshot showed the HUD at 67% while sprinting.
+
+## 2026-12-09 - Round intro card (DeepSeek)
+Props now see a 2.5 s "YOU ARE A PROP / Press E on an object to disguise" card at the start of hiding,
+fading out over the last 0.5 s; hunters already have the blindfold screen. It logs "intro (prop)" once per
+round and smoke A checks the combined host/client logs. Also wrapped the roadmap: marked wall-sticking and
+custom lobby modifiers [~] (physics risk / needs a vote UI), and added six new Agent ideas (crouch,
+weapon prefixes in the feed, recent-hit health, random rotation, F1 HUD hide, Last Stand heartbeat).

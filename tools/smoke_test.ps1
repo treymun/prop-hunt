@@ -87,6 +87,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
+    Check (((Read-Log $h) + (Read-Log $c)) -match "intro \(prop\)") "A: no prop round-intro card"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead
