@@ -8,6 +8,7 @@ const PATH := "user://settings.cfg"
 var mouse_sensitivity := 1.0 # multiplier on the base sensitivity
 var fov := 80.0
 var volume := 0.8 # 0..1 master volume
+var music_volume := 0.5 # 0..1 phase music, separate from the master volume
 var player_name := ""
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
 var last_port := PH.DEFAULT_PORT
@@ -27,6 +28,7 @@ func _ready() -> void:
 		mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 		fov = float(cfg.get_value("video", "fov", fov))
 		volume = float(cfg.get_value("audio", "volume", volume))
+		music_volume = float(cfg.get_value("audio", "music_volume", music_volume))
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
@@ -45,6 +47,7 @@ func save() -> void:
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("audio", "volume", volume)
+	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("network", "last_ip", last_ip)
 	cfg.set_value("network", "last_port", last_port)

@@ -242,6 +242,8 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.fov = v)
 	_slider(body, "Volume", 0.0, 1.0, 0.05, Settings.volume,
 		func(v: float) -> void: Settings.volume = v)
+	_slider(body, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
+		func(v: float) -> void: Settings.music_volume = v)
 
 	# Host-only match settings.
 	_host_box = VBoxContainer.new()

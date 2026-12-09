@@ -42,7 +42,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | Y | chat |
 | Click / Right click / Space | when you're out: watch next / previous player, free camera |
 | Enter | start round (host) |
-| Esc | menu: mouse sensitivity, field of view, volume, leave |
+| Esc | menu: mouse sensitivity, field of view, volume sliders, host match settings, leave |
 | F10 | leave to menu |
 
 ## Rules

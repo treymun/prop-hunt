@@ -63,16 +63,16 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume, name, the host's match settings; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions, CLI args (`Net.args`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player settings + host match settings, scrollable), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
-| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
+| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`) |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
-| `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, Last Stand loop, ...) |
+| `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Networking rules (breaking these causes desyncs - be careful)
@@ -286,7 +286,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Added `land` (owner lands after a fall; props scrape) and menu `ui_click` on buttons/pickers, a two-note
   `horn` when the hunt starts, and `win`/`lose` jingles via the `_round_jingle` RPC (picked from the local
   team vs the winner). Existing layered AK/sniper/shotgun cracks kept; smoke A checks the jingle log.
-- [ ] Background music per phase (calm lobby loop, tense hunting loop) with its own volume slider.
+- [x] Background music per phase: `Sfx` synthesizes a calm 8 s `lobby_loop` (soft chords + plucked melody)
+  and a tense 8 s `hunt_loop` (low pulse, ticks, quiet motif); Game `_update_music` picks by phase, stops
+  for the Last Stand loop, and follows `Settings.music_volume` (Esc "Music volume" slider, saved under
+  `audio/music_volume`). Smoke A checks the lobby loop and C checks the hunt loop.
 - [ ] Hit feedback: camera shake for the shooter, small knockback/flash on the prop that was hit.
 - [ ] Settings: key rebinding screen (saved), invert-Y, fullscreen toggle, vsync, render scale.
 - [ ] Scoreboard: columns (score, finds, survived, taunts, ping), highlight yourself.

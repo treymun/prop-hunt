@@ -230,3 +230,10 @@ quiet `ui_click` on the main/Esc menu buttons and pickers, a two-note `horn` whe
 `win`/`lose` jingles at round end. The jingle is a reliable RPC from the server; each peer compares its
 team with the winner and plays the right one (the print is checked by smoke A). The existing layered AK,
 sniper and shotgun cracks stay. Volumes: horn -6 dB, jingles -5, landing -3, clicks -12.
+
+## 2026-12-09 - Phase music (DeepSeek)
+`Sfx` now synthesizes two 8-second loops: a calm `lobby_loop` (four soft chords, quiet plucked melody)
+and a tense `hunt_loop` (low D-minor pulse, ticks, quiet motif). Game `_update_music` plays the lobby
+loop in the lobby/round over and the hunt loop during hiding/hunting; it stops while the Last Stand loop is
+active and resumes afterwards. Settings gained `music_volume` with its own Esc slider (saved as
+audio/music_volume, default 0.5). Smoke A checks the lobby loop; C checks the hunt loop.

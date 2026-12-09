@@ -63,6 +63,8 @@ var grenade_spawner: MultiplayerSpawner
 var hud: CanvasLayer
 var _map: Node3D
 var _last_stand_music: AudioStreamPlayer
+var _music: AudioStreamPlayer # calm lobby / tense hunt phase loops
+var _music_kind := ""
 var _grenade_seq := 0
 
 # --- Server-only bookkeeping ---
@@ -148,6 +150,9 @@ func _ready() -> void:
 		_last_stand_music.stream = Sfx.stream("laststand_loop")
 		_last_stand_music.volume_db = -14.0
 		add_child(_last_stand_music)
+		_music = AudioStreamPlayer.new()
+		_music.name = "Music"
+		add_child(_music)
 
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
@@ -183,6 +188,7 @@ func _add_phase_sync() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_music()
 	_update_last_stand_music()
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
@@ -232,6 +238,28 @@ func _process(delta: float) -> void:
 			time_left -= delta
 			if time_left <= 0.0:
 				_return_to_lobby()
+
+
+## Calm lobby loop, tense hunt loop; the Last Stand loop replaces the hunt music while it runs.
+func _update_music() -> void:
+	if _music == null:
+		return
+	_music.volume_db = -6.0 + linear_to_db(maxf(Settings.music_volume, 0.0001))
+	var kind := "lobby_loop"
+	if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
+		kind = "hunt_loop"
+	if last_stand_id != 0 and phase == PH.Phase.HUNTING:
+		kind = "" # the Last Stand loop takes the mix
+	if kind == _music_kind:
+		return
+	_music_kind = kind
+	if kind == "":
+		_music.stop()
+		print("[PH] %s: music off (last stand)" % Net.local_name)
+		return
+	_music.stream = Sfx.stream(kind)
+	_music.play()
+	print("[PH] %s: music -> %s" % [Net.local_name, kind])
 
 
 ## Everyone (including spectators) hears the tense loop only while the Last Stand is running.

@@ -80,6 +80,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
+    Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead
@@ -163,6 +164,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
+    Check ($clients -match "music -> hunt_loop") "C: the hunting music never started"
     Check ($st -match "Last Stand: Prop\w* sniped \d+ hunter\(s\)") "C: missing the Last Stand recap line"
 }
 

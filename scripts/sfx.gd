@@ -51,6 +51,10 @@ static func stream(kind: String) -> AudioStreamWAV:
 				samples.append_array(_sweep(300.0 + i * 120.0, 900.0 + i * 120.0, 0.22, 0.45, "square", 0.0))
 		"laststand_loop": # tense 4 s synth loop (8 beats at 120 BPM)
 			samples = _last_stand_loop()
+		"lobby_loop": # calm 8 s lounge loop for the lobby
+			samples = _lobby_loop()
+		"hunt_loop": # tense 8 s pulse while the props hide and the hunt runs
+			samples = _hunt_loop()
 		"scan": # hunter scanner ping
 			samples = _sweep(420.0, 1400.0, 0.22, 0.25, "sine", 0.0)
 		"grenade": # explosion boom
@@ -125,7 +129,7 @@ static func stream(kind: String) -> AudioStreamWAV:
 	wav.mix_rate = RATE
 	wav.stereo = false
 	wav.data = data
-	if kind == "laststand_loop":
+	if kind.ends_with("_loop"):
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = samples.size()
@@ -146,6 +150,47 @@ static func _last_stand_loop() -> PackedFloat32Array:
 		_add_at(out, _noise(0.02, 0.18), at)
 		if i % 2 == 1:
 			_add_at(out, _tone(lead[i], beat * 0.35, 0.1, true), at + int(beat * 0.5 * RATE))
+	return out
+
+
+## Calm lobby loop: four soft chords over eight slow beats with a quiet plucked melody.
+static func _lobby_loop() -> PackedFloat32Array:
+	var beat := 1.0 # 60 BPM, 8 beats = 8 s
+	var out := PackedFloat32Array()
+	out.resize(int(beat * 8.0 * RATE))
+	var chords := [
+		[146.83, 174.61, 220.0], # D minor
+		[116.54, 146.83, 174.61], # B flat major
+		[87.31, 110.0, 130.81], # F major
+		[98.0, 123.47, 146.83], # G major
+	]
+	var melody := [293.66, 349.23, 440.0, 392.0, 349.23, 440.0, 523.25, 440.0]
+	for i in 4:
+		var at := int(i * 2.0 * beat * RATE)
+		for f in chords[i]:
+			_add_at(out, _sweep(f * 0.997, f, beat * 1.9, 0.08, "sine", 0.0), at)
+		for j in 2:
+			var f: float = melody[i * 2 + j]
+			_add_at(out, _sweep(f, f, beat * 0.45, 0.035, "sine", 0.0), at + int(j * beat * RATE))
+	return out
+
+
+## Tense hunting loop: 16 fast beats of low pulse, ticks and a quiet two-note motif.
+static func _hunt_loop() -> PackedFloat32Array:
+	var beat := 0.5 # 120 BPM, 16 beats = 8 s
+	var out := PackedFloat32Array()
+	out.resize(int(beat * 16.0 * RATE))
+	var bass := [73.42, 73.42, 87.31, 73.42, 98.0, 87.31, 73.42, 110.0] # D2 D2 F2 D2 G2 F2 D2 A2
+	for i in 8:
+		var at := int(i * 2.0 * beat * RATE)
+		_add_at(out, _sweep(bass[i], bass[i] * 0.985, beat * 0.42, 0.15, "sine", 0.0), at)
+		_add_at(out, _noise(0.025, 0.06), at)
+		_add_at(out, _noise(0.02, 0.035), at + int(beat * RATE))
+	for i in 16: # ticking hi-hat
+		_add_at(out, _tone(1900.0, 0.02, 0.025, false), int(i * beat * RATE))
+	var lead := [293.66, 349.23, 440.0, 349.23] # D4 F4 A4 F4
+	for i in 4:
+		_add_at(out, _sweep(lead[i], lead[i], beat * 0.35, 0.03, "sine", 0.0), int((6 + i * 3) * beat * RATE))
 	return out
 
 
