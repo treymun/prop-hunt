@@ -32,7 +32,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint),
-    `--bot-crouch` (bot crouches)
+    `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
@@ -400,7 +400,12 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Low-gravity host modifier: synced `low_gravity` (Esc "Low gravity (moon jumps)" checkbox,
   `/gravity on|off`, `--low-gravity=1`); player gravity is scaled to 45% and new grenades get
   `gravity_scale = 0.45`. Smoke A checks the server flag. The full lobby modifier vote is still deferred.
-- [ ] Night flashlight battery: hunters' flashlights drain while on and recharge when off; HUD battery bar.
+- [x] Night flashlight battery: hunters' flashlights drain at 1.2%/s while on (~83 s), recharge at
+  2%/s while off, and an empty light switches off until it reaches 12% (then it comes back by itself;
+  L, rebindable, also toggles it to save battery). `flashlight_on` is synced in InputSync so everyone
+  sees the beam go dark; the HUD shows a small bottom-right battery bar plus "Flashlight: on/off N% (L)".
+  `--bot-flashlight` drains the bot's battery 60x faster; smoke H checks "flashlight empty" on the
+  hunter and "flashlight beam off" on the server.
 - [ ] Custom crosshair color and size in the Esc settings, saved.
 - [ ] Spectator free-cam speed boost (hold Shift) and a small speed readout.
 - [ ] Weather toggle for outdoor maps (rain/snow GPUParticles3D) with a matching sky tint.

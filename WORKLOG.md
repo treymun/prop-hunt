@@ -411,3 +411,13 @@ headphones (cups, pads, sliders, an arc band) and the slogan tee print as a deca
 `_apply_form` treats the prop as a human body: the character model with the sniper on ArmR replaces the
 prop look and the rifle that used to float above it, the collision becomes the human capsule, the camera
 height and walk cycle follow, and the prop wobble stops. Smoke C checks the client log line.
+
+## 2026-12-09 - Night flashlight battery (DeepSeek)
+Night hunters now have a flashlight battery: it drains at 1.2%/s while on (~83 s), recharges at 2%/s
+while off. When empty it switches off until it recharges to 12% (or the hunter presses L again after
+that). L (rebindable) toggles it manually so hunters can save battery; `flashlight_on` is synced in
+InputSync so every peer sees the beam go dark, while the charge is local. The HUD shows a small
+bottom-right battery bar plus "Flashlight: on/off N% (L)". --bot-flashlight drains a bot's battery 60x
+faster; smoke H checks "flashlight empty" on the hunter and "flashlight beam off" on the server.
+Full smoke test passed. Screenshots checked the bar at 80% while hunting, the red 4% "OFF" state right
+after the battery ran out, and the new "Flashlight (night) - L" row in the key rebinding panel.

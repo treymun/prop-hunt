@@ -111,6 +111,9 @@ var view_gun: Node3D # first-person gun, only shown to the local hunter
 var shotgun_view: Node3D # first-person shotgun for hunters (weapon 1)
 var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
 var flashlight: SpotLight3D # hunters carry one at night
+var flashlight_on := true # owner: toggle with L; synced so the beam hides for everyone
+var flashlight_depleted := false # owner: the battery ran out, waiting to recharge enough to come back
+var battery := 1.0 # owner: flashlight charge, local HUD only
 const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
 const SHOTGUN_VIEW_POS := Vector3(0.2, -0.21, -0.55)
 const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
@@ -237,9 +240,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -390,16 +393,41 @@ func _update_heartbeat() -> void:
 
 ## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
 func _update_flashlight() -> void:
-	var on: bool = _game().night and team == PH.Team.HUNTER and alive
+	var on: bool = _game().night and team == PH.Team.HUNTER and alive and flashlight_on
 	if flashlight.visible == on:
 		return
 	flashlight.visible = on
 	if on and is_multiplayer_authority():
 		print("[PH] %s: flashlight on" % Net.local_name)
+	elif not on and not is_multiplayer_authority() \
+			and not flashlight_on and team == PH.Team.HUNTER and alive:
+		print("[PH] %s: flashlight beam off" % display_name)
+
+
+## Owner: drain the battery while the night flashlight is on, recharge it while off.
+## An empty light comes back on by itself once it reaches FLASHLIGHT_MIN_RESTART.
+func _update_flashlight_battery(delta: float) -> void:
+	if not is_multiplayer_authority() or team != PH.Team.HUNTER:
+		return
+	var night_on: bool = _game().night and alive
+	if flashlight_on and night_on:
+		var drain := PH.FLASHLIGHT_DRAIN * (60.0 if is_bot and Net.args.has("bot-flashlight") else 1.0)
+		battery = maxf(battery - drain * delta, 0.0)
+		if battery <= 0.0:
+			flashlight_on = false
+			flashlight_depleted = true
+			print("[PH] %s: flashlight empty" % Net.local_name)
+	else:
+		battery = minf(battery + PH.FLASHLIGHT_RECHARGE * delta, 1.0)
+		if flashlight_depleted and battery >= PH.FLASHLIGHT_MIN_RESTART:
+			flashlight_depleted = false
+			flashlight_on = true
+			print("[PH] %s: flashlight recharged" % Net.local_name)
 
 
 func _process(_delta: float) -> void:
 	_update_flashlight()
+	_update_flashlight_battery(_delta)
 	_update_heartbeat()
 	if is_multiplayer_authority():
 		var room := MapBuilder.room_at(_game().map_id, global_position)
@@ -457,6 +485,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		free_cam = not free_cam
 	elif _game().input_blocked():
 		return
+	elif event.is_action_pressed("flashlight"):
+		if team == PH.Team.HUNTER and alive and _game().night:
+			if flashlight_on:
+				flashlight_on = false
+				flashlight_depleted = false # player's choice: stay dark until pressed again
+			elif battery >= PH.FLASHLIGHT_MIN_RESTART:
+				flashlight_on = true
+				flashlight_depleted = false
 	elif event.is_action_pressed("use"):
 		_try_disguise()
 	elif event.is_action_pressed("scanner"):
@@ -1326,6 +1362,9 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
 	crouching = false
+	battery = 1.0
+	flashlight_on = true
+	flashlight_depleted = false
 	stamina = PH.STAMINA_MAX
 	_stamina_regen = 0.0
 	_stamina_exhausted = false

@@ -53,6 +53,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
 | Ctrl | hunter: crouch - slower, quieter and a smaller target |
+| L | night: toggle the hunter flashlight |
 | Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) |
 | F | drop a frozen decoy copy of your disguise (props, once per round) |
@@ -83,7 +84,9 @@ the clients go back to the main menu with a "Lost connection" message.
   round recap credits how many hunters the sniper took out. If it takes out every hunter, the props win.
   The host can turn Last Stand off for a more classic round in the Esc menu or with `/laststand off`.
 - The host can turn on **Night** (Esc menu or `/night on`) on any map: the sky goes dark, the map lamps
-  glow and extra lamp posts light the paths, and every hunter carries a flashlight. A night switch made
+  glow and extra lamp posts light the paths, and every hunter carries a flashlight. The flashlight
+  battery drains while the beam is on and recharges while it is off; when it runs out the light stays
+  dark until it has recharged a little. Press **L** to switch it off and save power. A night switch made
   during a round applies when everyone is back in the lobby.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it

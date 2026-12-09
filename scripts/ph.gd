@@ -157,6 +157,9 @@ const SCORE_SNIPE := 2
 const FLASHLIGHT_RANGE := 26.0
 const FLASHLIGHT_ENERGY := 1.45
 const FLASHLIGHT_ANGLE := 33.0
+const FLASHLIGHT_DRAIN := 0.012 # battery fraction per second while on (~83 s)
+const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
+const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)
 const NIGHT_LIGHT_ENERGY := 2.6 # extra brightness for the map's own lamps at night
 const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use 0.75)
 

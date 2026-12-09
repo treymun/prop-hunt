@@ -78,6 +78,9 @@ var _sniper_until_ms := 0
 var _timer_phase := -1 # round timer warning state
 var _timer_prev_sec := -1
 var _timer_final := false
+var _battery_box: ColorRect # night hunter flashlight charge (background)
+var _battery_fill: ColorRect
+var _battery_label: Label
 
 
 func _ready() -> void:
@@ -228,6 +231,32 @@ func _ready() -> void:
 	_info.offset_bottom = -20
 	_info.offset_left = 24
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+
+	# Small night-only flashlight charge bar in the bottom-right corner.
+	_battery_box = ColorRect.new()
+	_battery_box.color = Color(0, 0, 0, 0.45)
+	_battery_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battery_box.visible = false
+	add_child(_battery_box)
+	_battery_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_battery_box.offset_left = -238
+	_battery_box.offset_top = -60
+	_battery_box.offset_right = -24
+	_battery_box.offset_bottom = -40
+	_battery_fill = ColorRect.new()
+	_battery_fill.color = Color(1.0, 0.85, 0.3)
+	_battery_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battery_box.add_child(_battery_fill)
+	_battery_fill.position = Vector2(3, 3)
+	_battery_fill.size = Vector2(208, 14)
+	_battery_label = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
+	_battery_label.visible = false
+	add_child(_battery_label)
+	_battery_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_battery_label.offset_left = -238
+	_battery_label.offset_top = -82
+	_battery_label.offset_right = -24
+	_battery_label.offset_bottom = -62
 
 	_roster = _label(20, HORIZONTAL_ALIGNMENT_LEFT)
 	add_child(_roster)
@@ -395,6 +424,8 @@ func _process(_delta: float) -> void:
 		_blind.visible = false
 		_sniper_marker.visible = false
 		_vote.visible = false
+		_battery_box.visible = false
+		_battery_label.visible = false
 		_center.text = "Connecting..."
 		return
 
@@ -472,6 +503,16 @@ func _process(_delta: float) -> void:
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
+	var show_battery: bool = game.night and me.team == PH.Team.HUNTER and me.alive \
+		and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
+	_battery_box.visible = show_battery
+	_battery_label.visible = show_battery
+	if show_battery:
+		var charge := clampf(me.battery, 0.0, 1.0)
+		_battery_fill.size = Vector2((_battery_box.size.x - 6.0) * charge, 14.0)
+		_battery_fill.color = Color(1.0, 0.32, 0.24) if charge <= 0.25 else Color(1.0, 0.85, 0.3)
+		_battery_label.text = "FLASHLIGHT %s  %d%%" % ["ON" if me.flashlight_on else "OFF",
+			roundi(charge * 100.0)]
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
@@ -539,7 +580,7 @@ func _help(me: Node, phase: int) -> String:
 		return "Free camera: WASD to fly, Space to go up / follow players again"
 	if me.team == PH.Team.HUNTER:
 		return "Left click: shoot  -  1/2: AK/shotgun  -  R: reload  -  Q: scanner  -  G: grenade  -  Ctrl: crouch  -  Fake props hurt you." + (
-			"\nNight: your flashlight is on." if game.night else "")
+			"\nNight: L toggles your flashlight - watch the battery." if game.night else "")
 	if me.armed:
 		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
 	if me.team == PH.Team.PROP:
@@ -563,6 +604,9 @@ func _status(me: Node, phase: int) -> String:
 			"ready (G)" if me.grenades_left > 0 else "used"]
 		s += "\nStamina: %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
 			" (recovering)" if me.stamina <= 0.0 else ""]
+		if game.night:
+			s += "\nFlashlight: %s %d%% (L)" % ["on" if me.flashlight_on else "off",
+				roundi(me.battery * 100.0)]
 		if me.crouching:
 			s += "\nCrouching - smaller and quieter"
 	if me.team == PH.Team.PROP:

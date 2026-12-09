@@ -287,7 +287,7 @@ if ($Only -eq "" -or $Only -eq "H") {
         "--quit-after=30")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
-    $c1 = Start-Godot "H_hunter" (@("--name=Hunter") + $opts)
+    $c1 = Start-Godot "H_hunter" (@("--name=Hunter", "--bot-flashlight") + $opts)
     $c2 = Start-Godot "H_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "H_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 40
@@ -300,6 +300,8 @@ if ($Only -eq "" -or $Only -eq "H") {
     Check ($st -match "night on") "H: the --night=1 flag was not applied"
     Check ((Read-Log $c1) -match "decoys, night") "H: the client never built the House map at night"
     Check ((Read-Log $c1) -match "flashlight on") "H: the night hunter never got a flashlight"
+    Check ((Read-Log $c1) -match "flashlight empty") "H: the night flashlight battery never ran out"
+    Check ($st -match "flashlight beam off") "H: the other peers never saw the flashlight turn off"
 }
 
 # ---------------- Scenario I: Supermarket map
