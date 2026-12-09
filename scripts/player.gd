@@ -928,6 +928,9 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)
 		game.send_chat(str(Net.args["bot-chat"]).replace("_", " "))
 		Net.args.erase("bot-chat")
+	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
+		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
+		Net.args.erase("dead-chat")
 	if Net.args.has("bot-scan") and alive and team == PH.Team.HUNTER \
 			and scanner_uses > 0 and game.phase == PH.Phase.HUNTING: # test hook: scan once
 		Net.args.erase("bot-scan")

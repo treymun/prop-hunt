@@ -63,6 +63,9 @@ var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _auto_taunt_timer := 0.0
+var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
+var _kill_done := false
+var _kill_timer := 1.0
 
 
 func _ready() -> void:
@@ -73,6 +76,7 @@ func _ready() -> void:
 		hide_time = float(Net.args.get("hide-time", Settings.host_hide_time))
 		hunt_time = float(Net.args.get("hunt-time", Settings.host_hunt_time))
 		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
+		_kill_player_name = str(Net.args.get("kill-player", ""))
 		if Net.args.has("last-stand"):
 			var v: Variant = Net.args["last-stand"]
 			last_stand_on = v is bool or str(v).to_lower() not in ["0", "false", "off", "no"]
@@ -174,6 +178,16 @@ func _process(delta: float) -> void:
 			if _round_props_start == 1 and _round_had_hunters and last_stand_id == 0 \
 					and time_left <= PH.LAST_STAND_SOLO_TIME:
 				_start_last_stand(true) # 2-3 player games: the lone prop gets a fighting chance
+			if _kill_player_name != "" and not _kill_done: # test hook for dead-chat checks
+				_kill_timer -= delta
+				if _kill_timer <= 0.0:
+					_kill_done = true
+					for p in all_players():
+						if p.alive and p.display_name == _kill_player_name:
+							p.alive = false
+							print("[PH] test hook: killed %s" % p.display_name)
+							_check_win()
+							break
 			if time_left <= 0.0:
 				_end_round(PH.Team.PROP, "Time's up - the props survived!")
 		PH.Phase.ROUND_OVER:
@@ -868,7 +882,16 @@ func _chat_request(text: String) -> void:
 	if text.begins_with("/"):
 		_chat_command(sender, text)
 		return
-	_chat.rpc(Net.player_name(sender), text)
+	var sender_p := get_player(sender)
+	var dead: bool = sender_p != null and not sender_p.alive and sender_p.team != PH.Team.NONE
+	if dead:
+		# Only other spectators (and the sender) see dead chat; the living never do.
+		print("[PH] DEAD chat from %s" % Net.player_name(sender))
+		for q in all_players():
+			if not q.alive:
+				_chat.rpc_id(q.peer_id, "[DEAD] " + Net.player_name(sender), text)
+	else:
+		_chat.rpc(Net.player_name(sender), text)
 
 
 ## Server: chat commands. The host (or anyone, on a dedicated server) can run them.

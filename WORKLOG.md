@@ -110,3 +110,10 @@ A prop that survives AK/shotgun/grenade damage gets a 1 s 1.6x speed burst, rate
 once per 10 s (`PH.SPEED_BURST_*`). The server sends a personal "boost" notify; the owner gets a whoosh,
 the "Hit! Speed burst - run!" notice and an "Adrenaline!" HUD line while it lasts. Smoke A checks the
 server log; a windowed prop screenshot showed the notice right after taking a hit.
+
+## 2026-12-08 - Dead-only chat (DeepSeek)
+Chat from a player who is out now goes only to other dead/spectating players, prefixed "[DEAD]" and
+shown grey in the HUD; the living never receive it, while living chat still reaches everyone. The server
+checks the sender's alive flag and `rpc_id`s the dead list. New smoke scenario E uses `--kill-player=NAME`
+(server test hook) to kill a prop after the hunt starts and checks its `--dead-chat` token reaches the dead
+prop but not the living hunter. E is also listed in the smoke docs; A stays unchanged.

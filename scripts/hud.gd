@@ -290,7 +290,7 @@ func add_chat(from: String, text: String) -> void:
 	var l := _label(20, HORIZONTAL_ALIGNMENT_LEFT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = "%s: %s" % [from, text]
-	l.label_settings.font_color = Color(0.85, 0.95, 1.0)
+	l.label_settings.font_color = Color(0.65, 0.65, 0.68) if from.begins_with("[DEAD]") else Color(0.85, 0.95, 1.0)
 	_chat_box.add_child(l)
 	_chat_lines.append([l, Time.get_ticks_msec() + 10000])
 	while _chat_lines.size() > 8:

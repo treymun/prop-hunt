@@ -59,6 +59,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
   costs the hunter health like any other decoy, and it vanishes at the end of the round.
 - A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s.
+- When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
 - Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with

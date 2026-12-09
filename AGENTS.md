@@ -22,7 +22,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
     `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
-    `--bot-clone` (a prop drops its decoy clone),
+    `--bot-clone` (a prop drops its decoy clone), `--dead-chat=TEXT` (sends a chat after the bot dies),
+    `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
@@ -35,12 +36,13 @@ and shoot props; props disguise themselves as objects on the map and hide.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~2.5 min).
    Scenario A: listen host + 1 client, two rounds, `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
-   Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario L: Last Stand disabled
+   Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
+   killed via `--kill-player`, its line must not reach the living hunter. Scenario L: Last Stand disabled
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Fails on any engine error. Run one scenario
-   with `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` / `-Only T` / `-Only G` while iterating.
-   Add checks for new features.
+   with `-Only A` / `-Only B` / `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G`
+   while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -195,8 +197,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   `PH.SPEED_BURST_*`; server `_maybe_boost` (rate-limited, after surviving AK/shotgun/grenade damage) sends
   a "boost" notify; the owner gets 1.6x speed for 1 s, a notice, a sound and an "Adrenaline!" HUD line.
   Smoke A checks the server log.
-- [ ] Dead chat: players who are out only chat with other spectators (tag lines "[DEAD]"); the living
-  still see everyone who is alive. Smoke test: a dead bot's line must not reach a living client.
+- [x] Dead chat: players who are out only chat with other spectators (tag lines "[DEAD]"); the living
+  still see everyone who is alive. Server `_chat_request` checks the sender's alive flag and `_chat.rpc_id`
+  only to dead players. Smoke E kills a prop with `--kill-player` and checks its `--dead-chat` token
+  reaches the dead prop but not the living hunter.
 - [ ] Map vote: after a round, players vote with 1/2/3 keys for the next map during ROUND_OVER;
   most votes wins (ties random), host can still force with `/map`.
 - [ ] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.

@@ -3,11 +3,12 @@
 #   Scenario B: a dedicated server + 3 clients; one client switches the map to Office
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
+#   Scenario E: dead chat - a prop is killed with the --kill-player hook; its line must not reach the hunter.
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S|T|G]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -70,6 +71,24 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
     Check ((Read-Log $c) -match "timer warnings - last 10 s") "A: client never got the last-10s timer warning"
     Check ((Read-Log $h) -match "got a speed burst") "A: a hit prop never got its speed burst"
+}
+
+# ---------------- Scenario E: dead chat stays with the dead
+if ($Only -eq "" -or $Only -eq "E") {
+    $port = 24400 + (Get-Random -Maximum 200)
+    $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=20", "--quit-after=18")
+    $h = Start-Godot "E_host" (@("--host", "--name=HostBot", "--autostart=2", "--first-hunter=HostBot",
+        "--kill-player=ClientBot") + $opts)
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "E_client" (@("--join=127.0.0.1", "--name=ClientBot", "--dead-chat=deadsecret",
+        "--quit-on-disconnect") + $opts)
+    Wait-All @($h, $c) 30
+    Show @($h, $c)
+    Check-Rounds $h; Check-Rounds $c
+    Check ((Read-Log $h) -match "test hook: killed ClientBot") "E: the kill test hook never fired"
+    Check ((Read-Log $h) -match "DEAD chat from ClientBot") "E: the server never saw the dead chat"
+    Check ((Read-Log $h) -cnotmatch "deadsecret") "E: dead chat leaked to the living hunter"
+    Check ((Read-Log $c) -match "\[DEAD\].*deadsecret") "E: the dead prop never saw its own dead chat"
 }
 
 # ---------------- Scenario B: dedicated server + 3 clients, map switch by chat command
