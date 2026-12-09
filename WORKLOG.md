@@ -627,3 +627,30 @@ Owner asked for freeze to really freeze without holding the key, and a better se
   built from `_tab`/`_header`/`_slider`/`_check`/`_option` helpers. New settings: scoped sensitivity,
   freeze toggle/hold, frame rate limit, anti-aliasing (MSAA), FPS counter, mute in background.
   AGENTS.md has a short "Adding a player setting" recipe. `--open-menu=N` screenshots tab N.
+
+## 2026-12-09 - Procedural materials, ACES lighting and graphics quality (DeepSeek)
+All six maps now share `scripts/materials.gd`: 14 surface kinds (concrete, plaster, wood_floor,
+wood, tile, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt), each with a
+generated 128 px seamless texture and a cached StandardMaterial3D per kind+colour (+quality/world/
+emission). Maps use world-space triplanar UVs so any box tiles; props use object-space triplanar so
+their texture moves with them. Existing colours stay the albedo tint.
+- Map defs gained `floor_mat`/`wall_mat`; blocks/platforms/ramps accept `mat`; solids, wall panels,
+  checker and tint entries accept an optional trailing mat. Missing kinds are guessed from colour
+  (brown = wood, grey = metal; floors: green grass, brown wood, red/pink carpet, neutral bright tile,
+  neutral dark concrete). Props accept an optional per-part `mat` (crate, barrel, couch, bed, rug,
+  piano, TV, car, gym mat, ...); sizes, ids and part layout are unchanged. The old single-grain map
+  material and the flat per-call prop material are gone.
+- Lighting: ACES tone mapping with tuned exposure/ambient, SSAO, subtle additive glow, colour grading,
+  procedural sky curves and soft 4-split sun shadows. Daytime point lamps are scaled to 75% so the
+  supermarket ceiling stops blowing out. Checked day, night and rain.
+- Settings: `graphics_quality` (default Medium) saved under `[video]`; Esc > Video > Graphics quality.
+  Low = flat colours, no SSAO/glow, one cheap shadow split; Medium = textures + 55% normal maps;
+  High = full normals, stronger SSAO, more glow levels, blended 4-split shadows. Dedicated servers
+  force Low (no texture work); changing the setting in the lobby rebuilds the local map, otherwise it
+  applies on the next map build. `--graphics=low|medium|high` is the screenshot hook.
+- Checked before/after at the same cameras on all six maps (above + inside), day and night, plus
+  playground/warehouse rain, the school classroom, house kitchen, office conference room, warehouse
+  break room and supermarket produce. Iterated exposure and texture contrast and blurred the normal
+  maps (removed shadow-stripe artefacts). `--import` clean and the full smoke test passed
+  (A/B/C/E/L/S/T/G/M/H/I/J/W/K/Q/R/U).
+- FPS was 120 (V-Sync cap) at the Warehouse spawn before and after; High also held 120.

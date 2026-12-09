@@ -19,6 +19,7 @@ var freeze_toggle := true # true: the freeze key toggles; false: hold it (old be
 var scope_sensitivity := 1.0 # extra multiplier on mouse speed while scoped (0.3 .. 1.5)
 var max_fps := 0 # frame cap, one of PH.MAX_FPS_CHOICES (0 = unlimited)
 var msaa := 0 # 3D anti-aliasing: 0 off, 1 = 2x, 2 = 4x
+var graphics_quality := 1 # 0 low, 1 medium, 2 high (materials + lighting quality)
 var show_fps := false # small FPS counter in the HUD corner
 var mute_unfocused := false # silence the game while its window is in the background
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
@@ -61,6 +62,7 @@ func _ready() -> void:
 		if not PH.MAX_FPS_CHOICES.has(max_fps):
 			max_fps = 0
 		msaa = clampi(int(cfg.get_value("video", "msaa", msaa)), 0, 2)
+		graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", graphics_quality)), 0, 2)
 		show_fps = bool(cfg.get_value("hud", "show_fps", show_fps))
 		mute_unfocused = bool(cfg.get_value("audio", "mute_unfocused", mute_unfocused))
 		player_name = str(cfg.get_value("player", "name", player_name))
@@ -95,6 +97,7 @@ func save() -> void:
 	cfg.set_value("controls", "scope_sensitivity", scope_sensitivity)
 	cfg.set_value("video", "max_fps", max_fps)
 	cfg.set_value("video", "msaa", msaa)
+	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("audio", "mute_unfocused", mute_unfocused)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)

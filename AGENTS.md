@@ -40,7 +40,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
     `--hide-hud` (start with the HUD hidden; F1 toggles it), `--crosshair=red,1.5` (crosshair preset for
-    screenshots; never saves).
+    screenshots; never saves), `--graphics=low|medium|high` (preview a quality level for screenshots; never saves).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -81,14 +81,15 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu = SETTINGS with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
-| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
+| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
+| `materials.gd` (`Materials`) | Shared procedural surface library: 14 kinds (concrete, plaster, wood_floor, wood, tile, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
@@ -156,6 +157,26 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
+- **Rendering and materials:** every map/prop surface goes through `Materials.surface(kind, color)`
+  (`scripts/materials.gd`), which caches one `StandardMaterial3D` per kind+colour+quality and shares a
+  generated 128 px texture per kind. Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
+  carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt. Map surfaces use
+  world-space triplanar UVs (boxes of any size tile correctly); props use object-space triplanar so the
+  texture moves with them. Colours are still the map's albedo tint, so the maps keep their look.
+  A map def can name `floor_mat`/`wall_mat`, and blocks/platforms/ramps accept a `"mat"` key; `solids`,
+  `wall_panels` and tint entries accept an optional trailing mat (tints: `[rect, color, "tile"]` or
+  `[rect, color, y, thickness, "tile"]`; checker: a 5th mat). Without a mat the block kind is guessed
+  from the colour (brown = wood, grey = metal/painted metal) and floors from the tint (green = grass,
+  brown = wood, pink/red = carpet, neutral bright = tile, neutral dark = concrete). Props can add an
+  optional `"mat"` to any part; the default prop look is a light noise/painted surface. Do not change a
+  prop's collision or part layout when adding a mat - Tripo GLBs will replace the look later.
+  The map environment uses ACES tone mapping with tuned exposure, SSAO, subtle additive glow, colour
+  grading, a sky/ambient balance and soft 4-split sun shadows. Esc > Video > Graphics quality:
+  Low = flat colours, no SSAO/glow, one cheap shadow split; Medium = textures + 55%-strength normal
+  maps (default); High = full normal maps, stronger SSAO and more glow levels. Quality is per player,
+  never synced. It applies immediately when changed in the lobby (the local map rebuilds) and otherwise
+  on the next map build; dedicated servers always use Low so they generate no textures. Check with
+  `--graphics=low|medium|high` and `--map=N --camera=... --screenshot=...`, day, night and rain.
 - **Hunter character models** live in `assets/hunters/*.glb`, built by `tools/blender/build_hunters.py`
   (`blender --background --python tools/blender/build_hunters.py -- C:/PropHunt/assets/hunters [preview_dir]`).
   Textures come from `tools/blender/prep_hunter_textures.py <frames_dir> <tex_dir>` (the owner's reference
@@ -224,6 +245,14 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   tee) holding the sniper in the raised right hand. In `player._apply_form`, `armed` forces the human
   body form (visual, capsule collision so hunters can hit what they see, head height, walk cycle) while
   team/prop logic is unchanged. `PropLibrary.make_laststand_visual()`; smoke C checks "Last Stand character".
+
+- [x] **Rendering and materials upgrade** (owner's request): shared procedural material library
+  (`materials.gd`) with 14 surface kinds, cached per kind+colour, world-space triplanar UVs for maps and
+  object-space for props, plus ACES tone mapping, SSAO, subtle glow, colour grading and soft 4-split sun
+  shadows. All six maps use map defaults and colour-guessed kinds without a re-layout (concrete/plaster/
+  wood/tile/carpet/grass/asphalt), props have an optional per-part `mat`, and Esc > Video > Graphics
+  quality (Low/Medium/High, default Medium) controls textures/normals/SSAO/glow/shadows. Checked
+  before/after screenshots on all six maps, day/night/rain, and 120 FPS (vsync cap) at Medium and High.
 
 ### Phase 1 - Last Stand polish (the owner's favourite feature - make it great)
 - [x] Scope sway: the scoped view drifts slowly (small sine on the camera); holding Shift steadies it for 3 s.
@@ -580,4 +609,5 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Client-authoritative movement (fine for friends, trivially cheatable).
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
-- Props are built from primitive shapes (no imported models yet); most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+- Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
+  most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.

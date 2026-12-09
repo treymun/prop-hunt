@@ -199,7 +199,19 @@ const FLASHLIGHT_DRAIN := 0.012 # battery fraction per second while on (~83 s)
 const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
 const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)
 const NIGHT_LIGHT_ENERGY := 2.6 # extra brightness for the map's own lamps at night
-const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use 0.75)
+const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use PH.GRAPHICS_AMBIENT_DAY)
+
+# Graphics quality (Esc > Video): Low = flat colours, no SSAO/glow; Medium = textures, soft normal
+# maps, SSAO/glow; High = full-strength normal maps and stronger SSAO/glow. Rendering only, never synced.
+const GRAPHICS_QUALITY_NAMES := ["Low", "Medium", "High"]
+const GRAPHICS_EXPOSURE_DAY := 0.75
+const GRAPHICS_EXPOSURE_NIGHT := 1.05
+const GRAPHICS_EXPOSURE_WEATHER_DAY := 0.76
+const GRAPHICS_EXPOSURE_WEATHER_NIGHT := 1.0
+const GRAPHICS_AMBIENT_DAY := 0.58
+const GRAPHICS_GLOW_DAY := 0.28
+const GRAPHICS_GLOW_NIGHT := 0.5
+const GRAPHICS_LAMP_DAY_SCALE := 0.75 # daytime point lamps are fill only, so they don't blow out ceilings
 
 # Weather (host setting): rain/snow falls around the local camera, with a grey sky and a dimmer sun.
 const WEATHER_OFF := 0

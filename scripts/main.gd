@@ -73,6 +73,14 @@ func _ready() -> void:
 		if cross.size() > 1:
 			Settings.crosshair_size = clampf(float(cross[1]), PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX)
 		print("[PH] crosshair preset: %s %.2fx (test arg)" % [Settings.crosshair_color, Settings.crosshair_size])
+	# Debug hook: --graphics=low|medium|high previews a quality level for screenshots (never saves it).
+	if Net.args.has("graphics"):
+		var gname := str(Net.args["graphics"]).to_lower().capitalize()
+		var gidx := PH.GRAPHICS_QUALITY_NAMES.find(gname)
+		if gidx >= 0:
+			Settings.graphics_quality = gidx
+			MapBuilder.refresh_graphics()
+			print("[PH] graphics quality: %s (test arg)" % PH.GRAPHICS_QUALITY_NAMES[gidx])
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
 	_build_menu()
@@ -316,6 +324,12 @@ func _build_pause_menu() -> void:
 	_slider(video, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
 		func(v: float) -> void: Settings.fov = v)
 	_header(video, "Quality")
+	_option(video, "Graphics quality", PH.GRAPHICS_QUALITY_NAMES, Settings.graphics_quality, func(i: int) -> void:
+		Settings.graphics_quality = i
+		MapBuilder.refresh_graphics()
+		if game != null and game.phase == PH.Phase.LOBBY:
+			game._build_map() # safe only before a round starts; otherwise it applies on the next map
+		print("[PH] graphics quality: %s" % PH.GRAPHICS_QUALITY_NAMES[i]))
 	_option(video, "Anti-aliasing", ["Off", "2x MSAA", "4x MSAA"], Settings.msaa, func(i: int) -> void:
 		Settings.msaa = i
 		Settings.apply_display())

@@ -9,7 +9,9 @@ extends RefCounted
 ##   color            -> the COLLISION shape and the fallback look
 ##   parts (optional) -> what it LOOKS like: a list of pieces, each
 ##       {"s": "box"|"cyl"|"frustum"|"sphere", "size": Vector3, "pos": Vector3 (piece centre,
-##        y up from the floor), "color": Color, "rot": Vector3 degrees (opt), "emit": bool (opt)}
+##        y up from the floor), "color": Color, "rot": Vector3 degrees (opt), "emit": bool (opt),
+##        "mat": String (opt)}. "mat" picks a surface kind from scripts/materials.gd (wood,
+##        metal, glass, fabric, ...); when omitted a light generic noise material is used.
 ##       "cyl" size = (diameter, height, diameter); "frustum" size = (bottom diameter, height, top diameter).
 ##   Keep the parts inside `size` so what you see matches what hunters can hit.
 
@@ -20,21 +22,21 @@ const WHITE := Color(0.92, 0.92, 0.94)
 
 const PROPS := [
 	{"name": "Crate", "shape": "box", "size": Vector3(1.0, 1.0, 1.0), "color": WOOD, "parts": [
-		{"s": "box", "size": Vector3(0.96, 0.96, 0.96), "pos": Vector3(0, 0.5, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.08, 0), "color": Color(0.42, 0.28, 0.14)},
-		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.92, 0), "color": Color(0.42, 0.28, 0.14)},
-		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(-0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14)},
-		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14)},
+		{"s": "box", "size": Vector3(0.96, 0.96, 0.96), "pos": Vector3(0, 0.5, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.08, 0), "color": Color(0.42, 0.28, 0.14), "mat": "wood"},
+		{"s": "box", "size": Vector3(1.0, 0.1, 1.0), "pos": Vector3(0, 0.92, 0), "color": Color(0.42, 0.28, 0.14), "mat": "wood"},
+		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(-0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14), "mat": "wood"},
+		{"s": "box", "size": Vector3(0.1, 0.96, 1.0), "pos": Vector3(0.45, 0.5, 0), "color": Color(0.42, 0.28, 0.14), "mat": "wood"},
 	]},
 	{"name": "Small Box", "shape": "box", "size": Vector3(0.6, 0.45, 0.6), "color": Color(0.78, 0.62, 0.4), "parts": [
 		{"s": "box", "size": Vector3(0.6, 0.44, 0.6), "pos": Vector3(0, 0.22, 0), "color": Color(0.78, 0.62, 0.4)},
 		{"s": "box", "size": Vector3(0.12, 0.01, 0.6), "pos": Vector3(0, 0.445, 0), "color": Color(0.9, 0.85, 0.7)},
 	]},
 	{"name": "Barrel", "shape": "cyl", "size": Vector3(0.8, 1.1, 0.8), "color": Color(0.2, 0.35, 0.6), "parts": [
-		{"s": "cyl", "size": Vector3(0.76, 1.1, 0.76), "pos": Vector3(0, 0.55, 0), "color": Color(0.2, 0.35, 0.6)},
-		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.25, 0), "color": DARK},
-		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.85, 0), "color": DARK},
-		{"s": "cyl", "size": Vector3(0.12, 0.03, 0.12), "pos": Vector3(0.2, 1.1, 0.1), "color": DARK},
+		{"s": "cyl", "size": Vector3(0.76, 1.1, 0.76), "pos": Vector3(0, 0.55, 0), "color": Color(0.2, 0.35, 0.6), "mat": "painted_metal"},
+		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.25, 0), "color": DARK, "mat": "metal"},
+		{"s": "cyl", "size": Vector3(0.8, 0.07, 0.8), "pos": Vector3(0, 0.85, 0), "color": DARK, "mat": "metal"},
+		{"s": "cyl", "size": Vector3(0.12, 0.03, 0.12), "pos": Vector3(0.2, 1.1, 0.1), "color": DARK, "mat": "metal"},
 	]},
 	{"name": "Traffic Cone", "shape": "cone", "size": Vector3(0.5, 0.8, 0.5), "color": Color(1.0, 0.45, 0.1), "parts": [
 		{"s": "box", "size": Vector3(0.5, 0.05, 0.5), "pos": Vector3(0, 0.025, 0), "color": DARK},
@@ -47,10 +49,10 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.705, 0.12, 0.705), "pos": Vector3(0, 0.35, 0), "color": Color(0.2, 0.5, 0.95), "rot": Vector3(90, 0, 0)},
 	]},
 	{"name": "Fridge", "shape": "box", "size": Vector3(0.9, 1.9, 0.8), "color": WHITE, "parts": [
-		{"s": "box", "size": Vector3(0.9, 1.9, 0.76), "pos": Vector3(0, 0.95, -0.02), "color": WHITE},
+		{"s": "box", "size": Vector3(0.9, 1.9, 0.76), "pos": Vector3(0, 0.95, -0.02), "color": WHITE, "mat": "painted_metal"},
 		{"s": "box", "size": Vector3(0.88, 0.02, 0.02), "pos": Vector3(0, 1.3, 0.37), "color": DARK},
-		{"s": "box", "size": Vector3(0.05, 0.3, 0.04), "pos": Vector3(0.36, 1.55, 0.38), "color": METAL},
-		{"s": "box", "size": Vector3(0.05, 0.5, 0.04), "pos": Vector3(0.36, 0.95, 0.38), "color": METAL},
+		{"s": "box", "size": Vector3(0.05, 0.3, 0.04), "pos": Vector3(0.36, 1.55, 0.38), "color": METAL, "mat": "metal"},
+		{"s": "box", "size": Vector3(0.05, 0.5, 0.04), "pos": Vector3(0.36, 0.95, 0.38), "color": METAL, "mat": "metal"},
 	]},
 	{"name": "Trash Can", "shape": "cyl", "size": Vector3(0.6, 0.9, 0.6), "color": Color(0.35, 0.42, 0.35), "parts": [
 		{"s": "frustum", "size": Vector3(0.5, 0.84, 0.58), "pos": Vector3(0, 0.42, 0), "color": Color(0.35, 0.42, 0.35)},
@@ -73,12 +75,12 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.42, 0.31, 0.42), "pos": Vector3(0, 0.15, 0), "color": METAL},
 	]},
 	{"name": "Couch", "shape": "box", "size": Vector3(2.0, 0.8, 0.9), "color": Color(0.3, 0.48, 0.32), "parts": [
-		{"s": "box", "size": Vector3(2.0, 0.4, 0.9), "pos": Vector3(0, 0.2, 0), "color": Color(0.3, 0.48, 0.32)},
-		{"s": "box", "size": Vector3(2.0, 0.4, 0.22), "pos": Vector3(0, 0.6, -0.34), "color": Color(0.27, 0.43, 0.29)},
-		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(-0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29)},
-		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29)},
-		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(-0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38)},
-		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38)},
+		{"s": "box", "size": Vector3(2.0, 0.4, 0.9), "pos": Vector3(0, 0.2, 0), "color": Color(0.3, 0.48, 0.32), "mat": "fabric"},
+		{"s": "box", "size": Vector3(2.0, 0.4, 0.22), "pos": Vector3(0, 0.6, -0.34), "color": Color(0.27, 0.43, 0.29), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(-0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.2, 0.25, 0.9), "pos": Vector3(0.9, 0.52, 0), "color": Color(0.27, 0.43, 0.29), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(-0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.76, 0.12, 0.62), "pos": Vector3(0.4, 0.46, 0.1), "color": Color(0.36, 0.56, 0.38), "mat": "fabric"},
 	]},
 	{"name": "Floor Lamp", "shape": "cyl", "size": Vector3(0.35, 1.6, 0.35), "color": Color(0.95, 0.85, 0.5), "parts": [
 		{"s": "cyl", "size": Vector3(0.3, 0.05, 0.3), "pos": Vector3(0, 0.025, 0), "color": DARK},
@@ -156,14 +158,14 @@ const PROPS := [
 	]},
 	# --- added in 0.4 (house map) ---
 	{"name": "Bed", "shape": "box", "size": Vector3(2.0, 0.75, 1.6), "color": WOOD, "parts": [
-		{"s": "box", "size": Vector3(1.95, 0.24, 1.55), "pos": Vector3(0, 0.15, 0), "color": Color(0.45, 0.3, 0.18)},
-		{"s": "box", "size": Vector3(1.85, 0.24, 1.45), "pos": Vector3(0, 0.39, 0), "color": WHITE},
-		{"s": "box", "size": Vector3(1.85, 0.08, 1.0), "pos": Vector3(0, 0.55, 0.2), "color": Color(0.35, 0.5, 0.8)},
-		{"s": "box", "size": Vector3(0.62, 0.13, 0.35), "pos": Vector3(-0.52, 0.57, -0.5), "color": Color(0.95, 0.95, 0.9)},
-		{"s": "box", "size": Vector3(0.62, 0.13, 0.35), "pos": Vector3(0.52, 0.57, -0.5), "color": Color(0.95, 0.95, 0.9)},
-		{"s": "box", "size": Vector3(2.0, 0.5, 0.1), "pos": Vector3(0, 0.45, -0.75), "color": WOOD},
-		{"s": "box", "size": Vector3(0.08, 0.18, 0.08), "pos": Vector3(-0.9, 0.09, 0.65), "color": Color(0.35, 0.22, 0.12)},
-		{"s": "box", "size": Vector3(0.08, 0.18, 0.08), "pos": Vector3(0.9, 0.09, 0.65), "color": Color(0.35, 0.22, 0.12)},
+		{"s": "box", "size": Vector3(1.95, 0.24, 1.55), "pos": Vector3(0, 0.15, 0), "color": Color(0.45, 0.3, 0.18), "mat": "wood"},
+		{"s": "box", "size": Vector3(1.85, 0.24, 1.45), "pos": Vector3(0, 0.39, 0), "color": WHITE, "mat": "fabric"},
+		{"s": "box", "size": Vector3(1.85, 0.08, 1.0), "pos": Vector3(0, 0.55, 0.2), "color": Color(0.35, 0.5, 0.8), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.62, 0.13, 0.35), "pos": Vector3(-0.52, 0.57, -0.5), "color": Color(0.95, 0.95, 0.9), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.62, 0.13, 0.35), "pos": Vector3(0.52, 0.57, -0.5), "color": Color(0.95, 0.95, 0.9), "mat": "fabric"},
+		{"s": "box", "size": Vector3(2.0, 0.5, 0.1), "pos": Vector3(0, 0.45, -0.75), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.08, 0.18, 0.08), "pos": Vector3(-0.9, 0.09, 0.65), "color": Color(0.35, 0.22, 0.12), "mat": "wood"},
+		{"s": "box", "size": Vector3(0.08, 0.18, 0.08), "pos": Vector3(0.9, 0.09, 0.65), "color": Color(0.35, 0.22, 0.12), "mat": "wood"},
 	]},
 	{"name": "Bathtub", "shape": "box", "size": Vector3(1.7, 0.6, 0.8), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(1.7, 0.55, 0.8), "pos": Vector3(0, 0.275, 0), "color": WHITE},
@@ -192,17 +194,17 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.8, 0.05, 0.3), "pos": Vector3(0, 0.025, 0), "color": DARK},
 		{"s": "box", "size": Vector3(0.16, 0.12, 0.12), "pos": Vector3(0, 0.11, 0), "color": DARK},
 		{"s": "box", "size": Vector3(1.2, 0.68, 0.08), "pos": Vector3(0, 0.46, 0), "color": DARK},
-		{"s": "box", "size": Vector3(1.1, 0.58, 0.01), "pos": Vector3(0, 0.46, 0.045), "color": Color(0.15, 0.3, 0.5), "emit": true},
+		{"s": "box", "size": Vector3(1.1, 0.58, 0.01), "pos": Vector3(0, 0.46, 0.045), "color": Color(0.15, 0.3, 0.5), "emit": true, "mat": "glass"},
 	]},
 	{"name": "Bookshelf", "shape": "box", "size": Vector3(1.0, 1.9, 0.35), "color": WOOD, "parts": [
-		{"s": "box", "size": Vector3(1.0, 1.9, 0.06), "pos": Vector3(0, 0.95, -0.14), "color": Color(0.4, 0.26, 0.14)},
-		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(-0.475, 0.95, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(0.475, 0.95, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 0.2, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 0.6, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.0, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.4, 0), "color": WOOD},
-		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.78, 0), "color": WOOD},
+		{"s": "box", "size": Vector3(1.0, 1.9, 0.06), "pos": Vector3(0, 0.95, -0.14), "color": Color(0.4, 0.26, 0.14), "mat": "wood"},
+		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(-0.475, 0.95, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(0.475, 0.95, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 0.2, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 0.6, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.0, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.4, 0), "color": WOOD, "mat": "wood"},
+		{"s": "box", "size": Vector3(0.9, 0.04, 0.3), "pos": Vector3(0, 1.78, 0), "color": WOOD, "mat": "wood"},
 		{"s": "box", "size": Vector3(0.08, 0.3, 0.2), "pos": Vector3(-0.35, 0.38, 0.02), "color": Color(0.7, 0.2, 0.18)},
 		{"s": "box", "size": Vector3(0.08, 0.32, 0.2), "pos": Vector3(-0.23, 0.39, 0.02), "color": Color(0.2, 0.4, 0.7)},
 		{"s": "box", "size": Vector3(0.08, 0.28, 0.2), "pos": Vector3(-0.11, 0.37, 0.02), "color": Color(0.85, 0.75, 0.3)},
@@ -215,12 +217,12 @@ const PROPS := [
 		{"s": "frustum", "size": Vector3(0.4, 0.25, 0.24), "pos": Vector3(0, 0.62, 0), "color": Color(0.98, 0.9, 0.6), "emit": true},
 	]},
 	{"name": "Rug", "shape": "box", "size": Vector3(2.0, 0.06, 1.4), "color": Color(0.55, 0.18, 0.2), "parts": [
-		{"s": "box", "size": Vector3(2.0, 0.04, 1.4), "pos": Vector3(0, 0.02, 0), "color": Color(0.55, 0.18, 0.2)},
-		{"s": "box", "size": Vector3(1.4, 0.005, 0.9), "pos": Vector3(0, 0.045, 0), "color": Color(0.7, 0.3, 0.28)},
-		{"s": "box", "size": Vector3(2.0, 0.006, 0.08), "pos": Vector3(0, 0.047, -0.66), "color": Color(0.9, 0.75, 0.4)},
-		{"s": "box", "size": Vector3(2.0, 0.006, 0.08), "pos": Vector3(0, 0.047, 0.66), "color": Color(0.9, 0.75, 0.4)},
-		{"s": "box", "size": Vector3(0.08, 0.006, 1.3), "pos": Vector3(-0.92, 0.047, 0), "color": Color(0.9, 0.75, 0.4)},
-		{"s": "box", "size": Vector3(0.08, 0.006, 1.3), "pos": Vector3(0.92, 0.047, 0), "color": Color(0.9, 0.75, 0.4)},
+		{"s": "box", "size": Vector3(2.0, 0.04, 1.4), "pos": Vector3(0, 0.02, 0), "color": Color(0.55, 0.18, 0.2), "mat": "fabric"},
+		{"s": "box", "size": Vector3(1.4, 0.005, 0.9), "pos": Vector3(0, 0.045, 0), "color": Color(0.7, 0.3, 0.28), "mat": "fabric"},
+		{"s": "box", "size": Vector3(2.0, 0.006, 0.08), "pos": Vector3(0, 0.047, -0.66), "color": Color(0.9, 0.75, 0.4), "mat": "fabric"},
+		{"s": "box", "size": Vector3(2.0, 0.006, 0.08), "pos": Vector3(0, 0.047, 0.66), "color": Color(0.9, 0.75, 0.4), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.08, 0.006, 1.3), "pos": Vector3(-0.92, 0.047, 0), "color": Color(0.9, 0.75, 0.4), "mat": "fabric"},
+		{"s": "box", "size": Vector3(0.08, 0.006, 1.3), "pos": Vector3(0.92, 0.047, 0), "color": Color(0.9, 0.75, 0.4), "mat": "fabric"},
 	]},
 	# --- added in 0.5 (supermarket map) ---
 	{"name": "Shopping Cart", "shape": "box", "size": Vector3(0.9, 1.0, 1.3), "color": METAL, "parts": [
@@ -374,12 +376,12 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.12, 0.11, 1.0), "pos": Vector3(0.5, 0.285, 0), "color": Color(0.45, 0.3, 0.15)},
 	]},
 	{"name": "Metal Crate", "shape": "box", "size": Vector3(0.8, 0.8, 0.8), "color": Color(0.38, 0.42, 0.35), "parts": [
-		{"s": "box", "size": Vector3(0.76, 0.76, 0.76), "pos": Vector3(0, 0.38, 0), "color": Color(0.38, 0.42, 0.35)},
-		{"s": "box", "size": Vector3(0.8, 0.06, 0.8), "pos": Vector3(0, 0.76, 0), "color": Color(0.3, 0.34, 0.28)},
-		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(-0.36, 0.38, -0.36), "color": Color(0.3, 0.34, 0.28)},
-		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(0.36, 0.38, -0.36), "color": Color(0.3, 0.34, 0.28)},
-		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(-0.36, 0.38, 0.36), "color": Color(0.3, 0.34, 0.28)},
-		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(0.36, 0.38, 0.36), "color": Color(0.3, 0.34, 0.28)},
+		{"s": "box", "size": Vector3(0.76, 0.76, 0.76), "pos": Vector3(0, 0.38, 0), "color": Color(0.38, 0.42, 0.35), "mat": "metal"},
+		{"s": "box", "size": Vector3(0.8, 0.06, 0.8), "pos": Vector3(0, 0.76, 0), "color": Color(0.3, 0.34, 0.28), "mat": "metal"},
+		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(-0.36, 0.38, -0.36), "color": Color(0.3, 0.34, 0.28), "mat": "metal"},
+		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(0.36, 0.38, -0.36), "color": Color(0.3, 0.34, 0.28), "mat": "metal"},
+		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(-0.36, 0.38, 0.36), "color": Color(0.3, 0.34, 0.28), "mat": "metal"},
+		{"s": "box", "size": Vector3(0.08, 0.76, 0.08), "pos": Vector3(0.36, 0.38, 0.36), "color": Color(0.3, 0.34, 0.28), "mat": "metal"},
 		{"s": "box", "size": Vector3(0.3, 0.12, 0.01), "pos": Vector3(0, 0.56, 0.383), "color": Color(0.82, 0.8, 0.7)},
 		{"s": "box", "size": Vector3(0.16, 0.05, 0.02), "pos": Vector3(0, 0.68, 0.38), "color": DARK},
 	]},
@@ -684,10 +686,10 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.22, 0.14, 0.005), "pos": Vector3(0.3, 1.5, 0.212), "color": Color(0.92, 0.9, 0.82)},
 	]},
 	{"name": "Gym Mat", "shape": "box", "size": Vector3(1.3, 0.55, 0.55), "color": Color(0.24, 0.45, 0.72), "parts": [
-		{"s": "cyl", "size": Vector3(0.52, 1.22, 0.52), "pos": Vector3(0, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.24, 0.45, 0.72)},
-		{"s": "cyl", "size": Vector3(0.4, 1.24, 0.4), "pos": Vector3(0, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.32, 0.55, 0.8)},
-		{"s": "cyl", "size": Vector3(0.54, 0.06, 0.54), "pos": Vector3(-0.36, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.75, 0.24, 0.2)},
-		{"s": "cyl", "size": Vector3(0.54, 0.06, 0.54), "pos": Vector3(0.36, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.75, 0.24, 0.2)},
+		{"s": "cyl", "size": Vector3(0.52, 1.22, 0.52), "pos": Vector3(0, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.24, 0.45, 0.72), "mat": "fabric"},
+		{"s": "cyl", "size": Vector3(0.4, 1.24, 0.4), "pos": Vector3(0, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.32, 0.55, 0.8), "mat": "fabric"},
+		{"s": "cyl", "size": Vector3(0.54, 0.06, 0.54), "pos": Vector3(-0.36, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.75, 0.24, 0.2), "mat": "fabric"},
+		{"s": "cyl", "size": Vector3(0.54, 0.06, 0.54), "pos": Vector3(0.36, 0.28, 0), "rot": Vector3(0, 0, 90), "color": Color(0.75, 0.24, 0.2), "mat": "fabric"},
 		{"s": "box", "size": Vector3(0.1, 0.55, 0.2), "pos": Vector3(-0.36, 0.28, 0.19), "color": Color(0.2, 0.22, 0.26)},
 		{"s": "box", "size": Vector3(0.1, 0.55, 0.2), "pos": Vector3(0.36, 0.28, 0.19), "color": Color(0.2, 0.22, 0.26)},
 	]},
@@ -727,9 +729,9 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.32, 0.04, 0.18), "pos": Vector3(0, 1.58, 0.02), "color": Color(0.5, 0.37, 0.22)},
 	]},
 	{"name": "Upright Piano", "shape": "box", "size": Vector3(1.5, 1.25, 0.8), "color": Color(0.24, 0.16, 0.12), "parts": [
-		{"s": "box", "size": Vector3(1.5, 1.02, 0.55), "pos": Vector3(0, 0.56, -0.03), "color": Color(0.24, 0.16, 0.12)},
-		{"s": "box", "size": Vector3(1.52, 0.08, 0.62), "pos": Vector3(0, 1.11, -0.01), "color": Color(0.18, 0.12, 0.1)},
-		{"s": "box", "size": Vector3(1.38, 0.09, 0.2), "pos": Vector3(0, 0.72, 0.3), "color": Color(0.3, 0.2, 0.14)},
+		{"s": "box", "size": Vector3(1.5, 1.02, 0.55), "pos": Vector3(0, 0.56, -0.03), "color": Color(0.24, 0.16, 0.12), "mat": "wood"},
+		{"s": "box", "size": Vector3(1.52, 0.08, 0.62), "pos": Vector3(0, 1.11, -0.01), "color": Color(0.18, 0.12, 0.1), "mat": "wood"},
+		{"s": "box", "size": Vector3(1.38, 0.09, 0.2), "pos": Vector3(0, 0.72, 0.3), "color": Color(0.3, 0.2, 0.14), "mat": "wood"},
 		{"s": "box", "size": Vector3(1.16, 0.025, 0.13), "pos": Vector3(0, 0.77, 0.32), "color": Color(0.93, 0.92, 0.86)},
 		{"s": "box", "size": Vector3(0.05, 0.04, 0.09), "pos": Vector3(-0.42, 0.785, 0.31), "color": DARK},
 		{"s": "box", "size": Vector3(0.05, 0.04, 0.09), "pos": Vector3(-0.24, 0.785, 0.31), "color": DARK},
@@ -859,15 +861,15 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.3, 0.02, 0.3), "pos": Vector3(0, 0.86, 0), "color": Color(0.12, 0.12, 0.13)},
 	]},
 	{"name": "Car", "shape": "box", "size": Vector3(1.9, 1.55, 4.2), "color": Color(0.5, 0.62, 0.6), "parts": [
-		{"s": "box", "size": Vector3(1.86, 0.55, 4.1), "pos": Vector3(0, 0.62, 0), "color": Color(0.5, 0.62, 0.6)},
-		{"s": "box", "size": Vector3(1.76, 0.16, 0.9), "pos": Vector3(0, 0.95, 1.55), "color": Color(0.5, 0.62, 0.6)},
-		{"s": "box", "size": Vector3(1.76, 0.14, 0.8), "pos": Vector3(0, 0.92, -1.6), "color": Color(0.5, 0.62, 0.6)},
-		{"s": "box", "size": Vector3(1.66, 0.55, 1.9), "pos": Vector3(0, 1.15, -0.25), "color": Color(0.5, 0.62, 0.6)},
-		{"s": "box", "size": Vector3(1.7, 0.06, 2.0), "pos": Vector3(0, 1.44, -0.25), "color": Color(0.45, 0.56, 0.54)},
-		{"s": "box", "size": Vector3(0.06, 0.06, 1.8), "pos": Vector3(-0.7, 1.5, -0.25), "color": METAL},
-		{"s": "box", "size": Vector3(0.06, 0.06, 1.8), "pos": Vector3(0.7, 1.5, -0.25), "color": METAL},
-		{"s": "box", "size": Vector3(0.01, 0.32, 1.45), "pos": Vector3(-0.84, 1.2, -0.25), "color": Color(0.12, 0.18, 0.22)},
-		{"s": "box", "size": Vector3(0.01, 0.32, 1.45), "pos": Vector3(0.84, 1.2, -0.25), "color": Color(0.12, 0.18, 0.22)},
+		{"s": "box", "size": Vector3(1.86, 0.55, 4.1), "pos": Vector3(0, 0.62, 0), "color": Color(0.5, 0.62, 0.6), "mat": "painted_metal"},
+		{"s": "box", "size": Vector3(1.76, 0.16, 0.9), "pos": Vector3(0, 0.95, 1.55), "color": Color(0.5, 0.62, 0.6), "mat": "painted_metal"},
+		{"s": "box", "size": Vector3(1.76, 0.14, 0.8), "pos": Vector3(0, 0.92, -1.6), "color": Color(0.5, 0.62, 0.6), "mat": "painted_metal"},
+		{"s": "box", "size": Vector3(1.66, 0.55, 1.9), "pos": Vector3(0, 1.15, -0.25), "color": Color(0.5, 0.62, 0.6), "mat": "painted_metal"},
+		{"s": "box", "size": Vector3(1.7, 0.06, 2.0), "pos": Vector3(0, 1.44, -0.25), "color": Color(0.45, 0.56, 0.54), "mat": "painted_metal"},
+		{"s": "box", "size": Vector3(0.06, 0.06, 1.8), "pos": Vector3(-0.7, 1.5, -0.25), "color": METAL, "mat": "metal"},
+		{"s": "box", "size": Vector3(0.06, 0.06, 1.8), "pos": Vector3(0.7, 1.5, -0.25), "color": METAL, "mat": "metal"},
+		{"s": "box", "size": Vector3(0.01, 0.32, 1.45), "pos": Vector3(-0.84, 1.2, -0.25), "color": Color(0.12, 0.18, 0.22), "mat": "glass"},
+		{"s": "box", "size": Vector3(0.01, 0.32, 1.45), "pos": Vector3(0.84, 1.2, -0.25), "color": Color(0.12, 0.18, 0.22), "mat": "glass"},
 		{"s": "box", "size": Vector3(1.5, 0.34, 0.04), "pos": Vector3(0, 1.2, 0.72), "color": Color(0.12, 0.18, 0.22)},
 		{"s": "box", "size": Vector3(1.5, 0.32, 0.04), "pos": Vector3(0, 1.2, -1.22), "color": Color(0.12, 0.18, 0.22)},
 		{"s": "cyl", "size": Vector3(0.7, 0.28, 0.7), "pos": Vector3(-0.8, 0.38, 1.35), "rot": Vector3(0, 0, 90), "color": DARK},
@@ -976,7 +978,6 @@ const PROPS := [
 
 static var _meshes := {}
 static var _shapes := {}
-static var _materials := {}
 
 
 static func count() -> int:
@@ -1017,7 +1018,7 @@ static func make_visual(id: int) -> Node3D:
 	for part: Dictionary in parts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = part_mesh(str(part["s"]), part["size"])
-		mi.material_override = color_material(part["color"], bool(part.get("emit", false)))
+		mi.material_override = color_material(part["color"], bool(part.get("emit", false)), str(part.get("mat", "")))
 		mi.position = part["pos"]
 		if part.has("rot"):
 			mi.rotation_degrees = part["rot"]
@@ -1078,19 +1079,9 @@ static func shape(id: int) -> Shape3D:
 	return out
 
 
-static func color_material(color: Color, emit := false) -> Material:
-	var key := color.to_html() + ("e" if emit else "")
-	if _materials.has(key):
-		return _materials[key]
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.75
-	if emit:
-		mat.emission_enabled = true
-		mat.emission = color
-		mat.emission_energy_multiplier = 1.2
-	_materials[key] = mat
-	return mat
+static func color_material(color: Color, emit := false, mat := "") -> Material:
+	var kind := mat if mat != "" else "painted"
+	return Materials.surface(kind, color, false, 1.2 if emit else 0.0)
 
 
 ## Hunter character models (built by tools/blender/build_hunters.py). Each GLB has the same top-level

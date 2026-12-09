@@ -8,17 +8,23 @@ extends RefCounted
 ##
 ## Definition keys:
 ##   name, half (map is 2*half square), seed, wall_h, floor_color, wall_color
+##   floor_mat, wall_mat: surface kind from scripts/materials.gd (concrete, plaster,
+##     wood_floor, wood, tile, carpet, grass, asphalt, metal, painted_metal, glass,
+##     fabric, ...). Defaults are picked per map, so a map improves without listing them.
 ##   boundary_h: height of the outer map-edge walls only (defaults to wall_h)
-##   tints:  [[Rect2(x, z, w, d), Color]]          coloured floor areas (visual only)
-##   checker: [[Rect2, tile, Color, Color]]         chequered floor tiles (visual only)
+##   tints:  [[Rect2(x, z, w, d), Color, y?, thickness?, mat?]]  coloured floor areas (visual only);
+##           the optional trailing `mat` overrides the guessed floor kind (a String may also
+##           stand in for y when no y is needed: [Rect2, Color, "tile"])
+##   checker: [[Rect2, tile, Color, Color, mat?]]   chequered floor tiles (visual only)
 ##   floor_marks: [[Rect2(x, z, w, d), Color, y?]]  painted floor stripes (visual only)
-##   walls:  [Vector4(cx, cz, size_x, size_z)]       full-height walls
-##   blocks: [{"r": Vector4(cx, cz, sx, sz), "h": height, "color": Color,
-##             "top": [prop ids], "n": count}]      solid furniture; "top"/"n" put decoys on it
+##   walls:  [Vector4(cx, cz, size_x, size_z)]       full-height walls (use wall_mat)
+##   blocks: [{"r": Vector4(cx, cz, sx, sz), "h": height, "color": Color, "mat": String?,
+##             "top": [prop ids], "n": count}]      solid furniture; "top"/"n" put decoys on it;
+##             without "mat" a surface kind is guessed from the colour (brown = wood, grey = metal)
 ##   rooms:  [[Rect2(x, z, w, d), count, [prop ids]]]   decoys scattered on the floor
 ##   platforms: [{"r": Vector4(cx, cz, sx, sz), "y": centre height, "t": thickness,
-##                "color": Color}]                    upper floors / raised slabs
-##   ramps: [{"pos": Vector3, "size": Vector3, "rot": Vector3 degrees, "color": Color}]
+##                "color": Color, "mat": String?}]     upper floors / raised slabs
+##   ramps: [{"pos": Vector3, "size": Vector3, "rot": Vector3 degrees, "color": Color, "mat": String?}]
 ##   upper_rooms: [[Rect2, count, [prop ids], y]]         decoys on upper floors
 ##   fixed_decoys: [[prop id, Vector3 pos, yaw degrees]]  guaranteed placements
 ##   shelf_dressing: [[prop id, Vector3 pos, yaw degrees]]  non-interactive look-alike stock (visual only)
@@ -28,8 +34,8 @@ extends RefCounted
 ##   ceiling_lights: [[Vector3 pos (ceiling), Color, range, energy]]  flush ceiling lamps
 ##   night_lamps: [[Vector3 pos, Color, range, energy]] (optional; replaces the generic night lamp grid; [] = none)
 ##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
-##   wall_panels: [[Vector3 center, Vector3 size, Color]]  non-colliding accent panels
-##   solids: [[Vector3 center, Vector3 size, Color]]        extra solid boxes (headers, upper infill)
+##   wall_panels: [[Vector3 center, Vector3 size, Color, mat?]]  non-colliding accent panels
+##   solids: [[Vector3 center, Vector3 size, Color, mat?]]        extra solid boxes (headers, upper infill)
 ##   windows: [[Vector3 center, Vector3 size, yaw]]  high strip windows with frames
 ##   hoops: [[Vector3 center, yaw]]                  wall-mounted basketball hoops (visual only)
 ##   trees: [[Vector3 base, height]]                 leafy yard trees (solid trunk, round canopy)
@@ -40,7 +46,6 @@ extends RefCounted
 ##   railings: [[Vector3 a, Vector3 b, Color]]        solid waist-high balustrade between floor points
 
 static var _defs: Array = []
-static var _grain: Texture2D
 static var _lamp_mat: StandardMaterial3D
 static var _window_mat: StandardMaterial3D
 
@@ -53,6 +58,13 @@ static func defs() -> Array:
 
 static func count() -> int:
 	return defs().size()
+
+
+## Drop all cached visual materials so the next map build uses the new graphics quality.
+## Window glass lives in this class rather than Materials, so clear it here too.
+static func refresh_graphics() -> void:
+	_window_mat = null
+	Materials.refresh()
 
 
 static func map_name(id: int) -> String:
@@ -407,6 +419,7 @@ static func _def_warehouse() -> Dictionary:
 		"outside_name": "Warehouse floor",
 		"half": 30.0, "seed": 20261208, "wall_h": 4.0,
 		"floor_color": concrete, "wall_color": Color(0.84, 0.82, 0.75),
+		"floor_mat": "concrete", "wall_mat": "plaster",
 		"wainscot_color": Color(0.36, 0.45, 0.46), "trim_color": Color(0.17, 0.19, 0.2),
 		"sky_top": Color(0.35, 0.55, 0.85), "sky_horizon": Color(0.75, 0.82, 0.9),
 		"sun_rot": Vector3(-55, -35, 0), "sun_color": Color(1.0, 0.96, 0.88),
@@ -414,7 +427,7 @@ static func _def_warehouse() -> Dictionary:
 		"tints": [
 			[Rect2(-30, 10, 20, 20), Color(0.44, 0.31, 0.21)], # rec room boards
 			[Rect2(-30, -30, 20, 20), Color(0.35, 0.36, 0.37)], # storage concrete
-			[Rect2(10, -30, 20, 20), Color(0.44, 0.2, 0.18)], # hunter staging
+			[Rect2(10, -30, 20, 20), Color(0.44, 0.2, 0.18), 0.01, 0.02, "concrete"], # hunter staging
 			[Rect2(-30, -10, 20, 20), Color(0.4, 0.41, 0.41)], # west bay
 			[Rect2(10, -10, 20, 20), Color(0.49, 0.48, 0.45)], # loading bay
 			[Rect2(-10, -30, 20, 60), Color(0.47, 0.46, 0.43)], # central aisle
@@ -880,19 +893,20 @@ static func _def_office() -> Dictionary:
 		"outside_name": "Office floor",
 		"half": 24.0, "seed": 777, "wall_h": 4.0,
 		"floor_color": Color(0.36, 0.4, 0.48), "wall_color": Color(0.88, 0.87, 0.84),
+		"floor_mat": "carpet", "wall_mat": "plaster",
 		"wainscot_color": Color(0.55, 0.6, 0.64), "trim_color": Color(0.17, 0.19, 0.2),
 		"sky_top": Color(0.2, 0.3, 0.55), "sky_horizon": Color(0.85, 0.65, 0.5),
 		"sun_rot": Vector3(-35, 60, 0), "sun_color": Color(1.0, 0.82, 0.62),
 		"prop_spawn": Vector3(0, 1, 13), "hunter_spawn": Vector3(0, 1, -20),
 		"tints": [
-			[Rect2(-24, -24, 48, 8), Color(0.62, 0.54, 0.45)], # reception stone
-			[Rect2(14, -16, 10, 18), Color(0.44, 0.33, 0.27)], # conference carpet
+			[Rect2(-24, -24, 48, 8), Color(0.62, 0.54, 0.45), "tile"], # reception stone
+			[Rect2(14, -16, 10, 18), Color(0.44, 0.33, 0.27), "carpet"], # conference carpet
 			[Rect2(-24, -16, 10, 18), Color(0.44, 0.45, 0.44)], # storage concrete
 			[Rect2(-24, 8, 10, 16), Color(0.82, 0.79, 0.7)], # break room tiles
-			[Rect2(14, 8, 10, 16), Color(0.22, 0.25, 0.3)], # server room
+			[Rect2(14, 8, 10, 16), Color(0.22, 0.25, 0.3), "tile"], # server room
 			[Rect2(-12, 10, 24, 14), Color(0.45, 0.32, 0.3)], # lounge carpet
-			[Rect2(-14, -12, 28, 18), Color(0.37, 0.42, 0.5)], # cubicle carpet
-			[Rect2(-24, 2, 10, 6), Color(0.55, 0.52, 0.45)], # mail room
+			[Rect2(-14, -12, 28, 18), Color(0.37, 0.42, 0.5), "carpet"], # cubicle carpet
+			[Rect2(-24, 2, 10, 6), Color(0.55, 0.52, 0.45), "tile"], # mail room
 			[Rect2(14, 2, 10, 6), Color(0.48, 0.54, 0.55)], # copy room
 			[Rect2(-14, 6, 28, 4), Color(0.56, 0.56, 0.53)], # central corridor
 		],
@@ -1552,6 +1566,7 @@ static func _def_house() -> Dictionary:
 		"outside_name": "Outside",
 		"half": 24.0, "seed": 20261209, "wall_h": 6.6, "boundary_h": 2.6,
 		"floor_color": Color(0.34, 0.46, 0.3), "wall_color": wall,
+		"floor_mat": "grass", "wall_mat": "plaster",
 		"wainscot_color": Color(0.76, 0.7, 0.6), "trim_color": trim,
 		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
 		"sun_rot": Vector3(-42, 55, 0), "sun_color": Color(1.0, 0.88, 0.7),
@@ -1562,7 +1577,7 @@ static func _def_house() -> Dictionary:
 			[Rect2(-2, -10, 4, 20), Color(0.56, 0.42, 0.3)], # hall
 			[Rect2(-8, 10, 16, 7), Color(0.48, 0.48, 0.5)], # garage
 			[Rect2(-21, -12, 9, 24), Color(0.3, 0.52, 0.28)], # garden lawn
-			[Rect2(-4.5, 17, 9, 7), Color(0.6, 0.58, 0.54)], # driveway
+			[Rect2(-4.5, 17, 9, 7), Color(0.6, 0.58, 0.54), "concrete"], # driveway
 		],
 		"checker": [
 			[Rect2(-12, -10, 10, 12), 1.0, Color(0.82, 0.79, 0.7), Color(0.55, 0.38, 0.28)],
@@ -1986,6 +2001,7 @@ static func _def_supermarket() -> Dictionary:
 		"outside_name": "Store floor",
 		"half": 26.0, "seed": 20261210, "wall_h": 4.8,
 		"floor_color": Color(0.66, 0.69, 0.71), "wall_color": Color(0.86, 0.85, 0.8),
+		"floor_mat": "tile", "wall_mat": "plaster",
 		"wainscot_color": Color(0.55, 0.64, 0.58), "trim_color": Color(0.18, 0.2, 0.21),
 		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
 		"sun_rot": Vector3(-70, 20, 0), "sun_color": Color(1.0, 0.95, 0.85),
@@ -1994,11 +2010,11 @@ static func _def_supermarket() -> Dictionary:
 			[Rect2(-22, -18, 10, 9), Color(0.5, 0.5, 0.52)], # storage concrete
 			[Rect2(-12, -18, 24, 6), Color(0.58, 0.67, 0.71)], # freezer aisle
 			[Rect2(-22, -9, 10, 17), Color(0.59, 0.64, 0.63)], # dairy aisle
-			[Rect2(-22, 8, 10, 10), Color(0.5, 0.62, 0.42)], # produce
+			[Rect2(-22, 8, 10, 10), Color(0.5, 0.62, 0.42), "tile"], # produce
 			[Rect2(-12, 8, 24, 7), Color(0.63, 0.64, 0.65)], # checkout
 			[Rect2(12, -18, 10, 6), Color(0.53, 0.54, 0.55)], # stock corner
-			[Rect2(12, -12, 10, 20), Color(0.68, 0.6, 0.47)], # bakery & deli
-			[Rect2(12, 8, 10, 10), Color(0.66, 0.6, 0.52)], # customer service
+			[Rect2(12, -12, 10, 20), Color(0.68, 0.6, 0.47), "tile"], # bakery & deli
+			[Rect2(12, 8, 10, 10), Color(0.66, 0.6, 0.52), "tile"], # customer service
 		],
 		"checker": [[Rect2(-12, 15, 24, 3), 1.0, Color(0.7, 0.72, 0.73), Color(0.45, 0.47, 0.49)]],
 		"walls": walls,
@@ -2524,19 +2540,20 @@ static func _def_playground() -> Dictionary:
 		"outside_name": "Park lawn",
 		"half": 30.0, "seed": 20261211, "wall_h": 2.6,
 		"floor_color": grass, "wall_color": Color(0.24, 0.42, 0.2),
+		"floor_mat": "grass", "wall_mat": "grass",
 		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
 		"sun_rot": Vector3(-35, 40, 0), "sun_color": Color(1.0, 0.92, 0.78),
 		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(18, 1, -19),
 		"tints": [
-			[Rect2(-2.5, -30, 5, 60), path_grey], # main path
-			[Rect2(-30, -2, 27.5, 4), path_grey], # west cross path
-			[Rect2(2.5, -2, 27.5, 4), path_grey], # east cross path
-			[Rect2(2.5, 24, 13.5, 2.5), path_grey], # spur to the duck pond
-			[Rect2(2.5, 2.5, 15.5, 13.5), Color(0.45, 0.38, 0.28)], # playground woodchips
+			[Rect2(-2.5, -30, 5, 60), path_grey, "concrete"], # main path
+			[Rect2(-30, -2, 27.5, 4), path_grey, "concrete"], # west cross path
+			[Rect2(2.5, -2, 27.5, 4), path_grey, "concrete"], # east cross path
+			[Rect2(2.5, 24, 13.5, 2.5), path_grey, "concrete"], # spur to the duck pond
+			[Rect2(2.5, 2.5, 15.5, 13.5), Color(0.45, 0.38, 0.28), "dirt"], # playground woodchips
 			[Rect2(-24, -20, 20, 14), Color(0.3, 0.48, 0.25)], # picnic lawn
 			[Rect2(-28, 8, 12, 20), Color(0.26, 0.45, 0.24)], # garden beds
-			[Rect2(19.6, 2, 9.2, 16), asphalt], # sports court
-			[Rect2(22.5, -28.5, 7, 14), Color(0.58, 0.58, 0.54)], # maintenance yard
+			[Rect2(19.6, 2, 9.2, 16), asphalt, "asphalt"], # sports court
+			[Rect2(22.5, -28.5, 7, 14), Color(0.58, 0.58, 0.54), "concrete"], # maintenance yard
 		],
 		"checker": [
 			[Rect2(14.2, -21.8, 7.6, 5.6), 1.0, Color(0.76, 0.78, 0.76), Color(0.64, 0.7, 0.74)],
@@ -3088,6 +3105,7 @@ static func _def_school() -> Dictionary:
 		"outside_name": "School yard",
 		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
 		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
+		"floor_mat": "grass", "wall_mat": "plaster",
 		"wainscot_color": Color(0.38, 0.5, 0.58), "trim_color": Color(0.14, 0.19, 0.27),
 		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),
 		"sun_rot": Vector3(-50, 35, 0), "sun_color": Color(1.0, 0.95, 0.85),
@@ -3095,14 +3113,14 @@ static func _def_school() -> Dictionary:
 		"tints": [
 			[Rect2(-24, -20, 16, 16), Color(0.6, 0.5, 0.39)], # classroom A wood floor
 			[Rect2(-8, -20, 16, 16), Color(0.58, 0.52, 0.44)], # classroom B
-			[Rect2(8, -20, 16, 16), Color(0.47, 0.47, 0.51)], # staff carpet
+			[Rect2(8, -20, 16, 16), Color(0.47, 0.47, 0.51), "carpet"], # staff carpet
 			[Rect2(-24, -4, 48, 8), Color(0.7, 0.72, 0.74)], # hallway tiles
 			[Rect2(-24, 4, 23, 16), Color(0.66, 0.7, 0.64)], # cafeteria
 			[Rect2(-1, 4, 25, 16), Color(0.64, 0.53, 0.34)], # gym wood
-			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7), 0.03, 0.012], # blue mat
-			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28), 0.03, 0.012], # red mat
-			[Rect2(24.2, -3.5, 3.6, 7.0), Color(0.62, 0.63, 0.6), 0.012, 0.018], # entrance path
-			[Rect2(-14, 20.2, 28, 3.6), Color(0.62, 0.63, 0.6), 0.012, 0.018], # south apron
+			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7), 0.03, 0.012, "fabric"], # blue mat
+			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28), 0.03, 0.012, "fabric"], # red mat
+			[Rect2(24.2, -3.5, 3.6, 7.0), Color(0.62, 0.63, 0.6), 0.012, 0.018, "concrete"], # entrance path
+			[Rect2(-14, 20.2, 28, 3.6), Color(0.62, 0.63, 0.6), 0.012, 0.018, "concrete"], # south apron
 		],
 		"checker": [
 			[Rect2(-23.8, -3.8, 47.6, 7.6), 1.5, Color(0.72, 0.73, 0.72), Color(0.58, 0.61, 0.63)],
@@ -3154,31 +3172,33 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	_environment(map, d, night)
 	var half: float = d["half"]
 	var wall_h: float = d["wall_h"]
+	var floor_kind := str(d.get("floor_mat", _default_floor_mat(map_id)))
+	var wall_kind := str(d.get("wall_mat", _default_wall_mat(map_id)))
 
-	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"])
+	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"], floor_kind)
 	for t in d["tints"]:
-		var ty: float = float(t[2]) if t.size() > 2 else 0.01
+		var ty: float = float(t[2]) if t.size() > 2 and not (t[2] is String) else 0.01
 		var tt: float = float(t[3]) if t.size() > 3 else 0.02
-		_floor_tint(map, t[0], t[1], ty, tt)
+		_floor_tint(map, t[0], t[1], ty, tt, _tint_mat(t))
 	for ch in d.get("checker", []):
-		_checker(map, ch[0], float(ch[1]), ch[2], ch[3])
+		_checker(map, ch[0], float(ch[1]), ch[2], ch[3], str(ch[4]) if ch.size() > 4 else "tile")
 	for fm in d.get("floor_marks", []):
-		_floor_tint(map, fm[0], fm[1], float(fm[2]) if fm.size() > 2 else 0.034, 0.012)
+		_floor_tint(map, fm[0], fm[1], float(fm[2]) if fm.size() > 2 else 0.034, 0.012, "painted_metal")
 
 	var wall_color: Color = d["wall_color"]
 	var boundary_h: float = float(d.get("boundary_h", wall_h))
-	_solid(map, Vector3(0, boundary_h / 2, -half), Vector3(half * 2, boundary_h, 0.5), wall_color)
-	_solid(map, Vector3(0, boundary_h / 2, half), Vector3(half * 2, boundary_h, 0.5), wall_color)
-	_solid(map, Vector3(-half, boundary_h / 2, 0), Vector3(0.5, boundary_h, half * 2), wall_color)
-	_solid(map, Vector3(half, boundary_h / 2, 0), Vector3(0.5, boundary_h, half * 2), wall_color)
+	_solid(map, Vector3(0, boundary_h / 2, -half), Vector3(half * 2, boundary_h, 0.5), wall_color, wall_kind)
+	_solid(map, Vector3(0, boundary_h / 2, half), Vector3(half * 2, boundary_h, 0.5), wall_color, wall_kind)
+	_solid(map, Vector3(-half, boundary_h / 2, 0), Vector3(0.5, boundary_h, half * 2), wall_color, wall_kind)
+	_solid(map, Vector3(half, boundary_h / 2, 0), Vector3(0.5, boundary_h, half * 2), wall_color, wall_kind)
 	for w: Vector4 in d["walls"]:
-		_solid(map, Vector3(w.x, wall_h / 2, w.y), Vector3(w.z, wall_h, w.w), wall_color)
+		_solid(map, Vector3(w.x, wall_h / 2, w.y), Vector3(w.z, wall_h, w.w), wall_color, wall_kind)
 	if d.has("wainscot_color"):
 		_wall_trim(map, d)
 	for p in d.get("wall_panels", []):
-		_visual_box(map, p[0], p[1], p[2])
+		_visual_box(map, p[0], p[1], p[2], str(p[3]) if p.size() > 3 else "")
 	for s in d.get("solids", []):
-		_solid(map, s[0], s[1], s[2])
+		_solid(map, s[0], s[1], s[2], str(s[3]) if s.size() > 3 else "")
 	for win in d.get("windows", []):
 		_window(map, win[0], win[1], float(win[2]))
 	for hp in d.get("hoops", []):
@@ -3190,7 +3210,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for rl in d.get("railings", []):
 		_railing(map, rl[0], rl[1], rl[2])
 	for bm in d.get("beams", []):
-		_visual_box(map, bm[0], bm[1], bm[2])
+		_visual_box(map, bm[0], bm[1], bm[2], str(bm[3]) if bm.size() > 3 else "metal")
 
 	for l in d.get("lights", []):
 		var light := OmniLight3D.new()
@@ -3198,7 +3218,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		light.light_color = l[1]
 		light.omni_range = float(l[2]) * (1.25 if night else 1.0)
 		var night_scale := float(l[3]) if l.size() > 3 else 1.0
-		light.light_energy = PH.NIGHT_LIGHT_ENERGY * night_scale if night else 1.5
+		light.light_energy = PH.NIGHT_LIGHT_ENERGY * night_scale if night else 1.5 * PH.GRAPHICS_LAMP_DAY_SCALE
 		map.add_child(light)
 		if night:
 			_lamp_fixture(map, l[0])
@@ -3212,9 +3232,10 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for pf: Dictionary in d.get("platforms", []):
 		var pr: Vector4 = pf["r"]
 		_solid(map, Vector3(pr.x, float(pf["y"]), pr.y), Vector3(pr.z, float(pf.get("t", 0.3)), pr.w),
-			pf.get("color", Color(0.5, 0.4, 0.3)))
+			pf.get("color", Color(0.5, 0.4, 0.3)), str(pf.get("mat", "")))
 	for rp: Dictionary in d.get("ramps", []):
-		_ramp(map, rp["pos"], rp["size"], rp.get("rot", Vector3.ZERO), rp.get("color", Color(0.5, 0.4, 0.3)))
+		_ramp(map, rp["pos"], rp["size"], rp.get("rot", Vector3.ZERO), rp.get("color", Color(0.5, 0.4, 0.3)),
+			str(rp.get("mat", "")))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(d["seed"])
@@ -3223,7 +3244,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for b: Dictionary in d["blocks"]:
 		var r: Vector4 = b["r"]
 		var h: float = b["h"]
-		_solid(map, Vector3(r.x, h / 2, r.y), Vector3(r.z, h, r.w), b.get("color", Color(0.4, 0.32, 0.25)))
+		_solid(map, Vector3(r.x, h / 2, r.y), Vector3(r.z, h, r.w), b.get("color", Color(0.4, 0.32, 0.25)),
+			str(b.get("mat", "")))
 		occupied.append(Rect2(r.x - r.z / 2, r.y - r.w / 2, r.z, r.w))
 		# Decoys on top of the block.
 		if b.has("top"):
@@ -3334,6 +3356,16 @@ static func _free(occupied: Array, pos: Vector2, radius: float) -> bool:
 	return true
 
 
+## Current player quality (0 low, 1 medium, 2 high); safe in preview tools with no autoloads.
+static func _gfx_quality() -> int:
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree:
+		var n := (loop as SceneTree).root.get_node_or_null("Settings")
+		if n != null:
+			return clampi(int(n.get("graphics_quality")), 0, 2)
+	return 1
+
+
 static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	var sky := Sky.new()
@@ -3342,20 +3374,61 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
-	env.glow_enabled = true
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# Filmic ACES keeps highlights from blowing out (the old FILMIC curve washed walls out).
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = PH.GRAPHICS_EXPOSURE_DAY
+	env.tonemap_white = 1.2
+	var q := _gfx_quality()
+	env.ssao_enabled = q >= 1
+	if q >= 1:
+		env.ssao_radius = 0.9 if q == 1 else 1.25
+		env.ssao_intensity = 1.7 if q == 1 else 2.2
+		env.ssao_power = 1.8
+		env.ssao_detail = 0.4 if q == 1 else 0.6
+		env.ssao_light_affect = 0.12
+	env.glow_enabled = q >= 1
+	if q >= 1:
+		env.glow_intensity = 0.35
+		env.glow_strength = 1.0
+		env.glow_bloom = 0.04
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		env.glow_hdr_threshold = 1.25
+		env.glow_hdr_scale = 1.6
+		for i in range(1, 8):
+			env.set("glow_levels/%d" % i, 0.0)
+		if q >= 2:
+			env.set("glow_levels/2", 0.15)
+			env.set("glow_levels/3", 0.7)
+			env.set("glow_levels/4", 0.4)
+			env.set("glow_levels/5", 0.35)
+			env.set("glow_levels/6", 0.18)
+		else:
+			env.set("glow_levels/3", 0.5)
+			env.set("glow_levels/4", 0.2)
+			env.set("glow_levels/5", 0.28)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	map.add_child(we)
 
 	var sun := DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 70.0
+	# Soft, long-range sun shadows; Low uses one cheap orthogonal split.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 90.0 if q >= 2 else (70.0 if q >= 1 else 45.0)
+	sun.directional_shadow_split_1 = 0.1
+	sun.directional_shadow_split_2 = 0.25
+	sun.directional_shadow_split_3 = 0.55
+	sun.directional_shadow_blend_splits = q >= 2
+	sun.shadow_blur = 1.6 if q >= 2 else (0.8 if q >= 1 else 0.0)
+	sun.light_angular_distance = 0.7 if q >= 2 else (0.35 if q >= 1 else 0.0)
+	sun.shadow_bias = 0.1
+	sun.shadow_normal_bias = 2.0
 	map.add_child(sun)
 	_style_environment(env, sky_mat, sun, d, night, PH.WEATHER_OFF)
 
@@ -3369,9 +3442,10 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	var ground_horizon := horizon
 	var sky_energy := 1.0
 	var ground_energy := 1.0
-	var ambient := 0.75
-	var glow := 0.4
-	var glow_threshold := 1.2
+	var ambient := PH.GRAPHICS_AMBIENT_DAY
+	var glow := PH.GRAPHICS_GLOW_DAY
+	var glow_threshold := 1.25
+	var exposure := PH.GRAPHICS_EXPOSURE_DAY
 	var fog_color := Color(0, 0, 0, 0)
 	var fog_density := 0.0
 	var sun_rot: Vector3 = d["sun_rot"]
@@ -3384,8 +3458,9 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		sky_energy = 0.5
 		ground_energy = 0.4
 		ambient = PH.NIGHT_AMBIENT
-		glow = 0.85
-		glow_threshold = 1.0
+		glow = PH.GRAPHICS_GLOW_NIGHT
+		glow_threshold = 1.15
+		exposure = PH.GRAPHICS_EXPOSURE_NIGHT
 		fog_color = Color(0.05, 0.07, 0.13) # thin blue haze so the dark corners still read as depth
 		fog_density = 0.004
 		sun_rot = Vector3(-62, -40, 0)
@@ -3399,17 +3474,25 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		ground_energy *= 0.72
 		ambient = PH.WEATHER_AMBIENT_NIGHT if night else PH.WEATHER_AMBIENT_DAY
 		glow = 0.3
+		glow_threshold = 1.0
+		exposure = PH.GRAPHICS_EXPOSURE_WEATHER_NIGHT if night else PH.GRAPHICS_EXPOSURE_WEATHER_DAY
 		fog_color = PH.WEATHER_FOG_NIGHT if night else PH.WEATHER_FOG_COLOR
 		fog_density = PH.WEATHER_FOG_DENSITY
 		sun_energy = PH.WEATHER_SUN_NIGHT if night else PH.WEATHER_SUN_DAY
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = horizon
 	sky_mat.ground_horizon_color = ground_horizon
+	sky_mat.ground_bottom_color = ground_horizon.darkened(0.35)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_curve = 0.08
+	sky_mat.sun_angle_max = 22.0
+	sky_mat.sun_curve = 0.12
 	sky_mat.sky_energy_multiplier = sky_energy
 	sky_mat.ground_energy_multiplier = ground_energy
 	env.ambient_light_energy = ambient
 	env.glow_intensity = glow
 	env.glow_hdr_threshold = glow_threshold
+	env.tonemap_exposure = exposure
 	env.fog_enabled = fog_density > 0.0
 	if env.fog_enabled:
 		env.fog_light_color = fog_color
@@ -3486,7 +3569,7 @@ static func _ceiling_lamp(map: Node3D, pos: Vector3, color: Color, range_m: floa
 	light.position = pos + Vector3(0, -0.18, 0)
 	light.light_color = color
 	light.omni_range = range_m * (1.2 if night else 1.0)
-	light.light_energy = energy * (1.35 if night else 1.0)
+	light.light_energy = energy * (1.35 if night else PH.GRAPHICS_LAMP_DAY_SCALE)
 	light.shadow_enabled = false
 	map.add_child(light)
 
@@ -3538,33 +3621,43 @@ static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energ
 	map.add_child(post)
 
 
-## Subtle world-space grain so walls and floors aren't flat colour.
-static func _surface_material(color: Color) -> Material:
-	if _grain == null:
-		var noise := FastNoiseLite.new()
-		noise.frequency = 0.08
-		noise.fractal_octaves = 3
-		var ramp := Gradient.new() # squeeze the noise into a narrow, light range
-		ramp.set_color(0, Color(0.86, 0.86, 0.86))
-		ramp.set_color(1, Color(1.0, 1.0, 1.0))
-		var tex := NoiseTexture2D.new()
-		tex.noise = noise
-		tex.color_ramp = ramp
-		tex.seamless = true
-		tex.width = 256
-		tex.height = 256
-		_grain = tex
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.albedo_texture = _grain
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(0.3, 0.3, 0.3)
-	mat.roughness = 0.9
-	return mat
+## One shared, procedurally textured material for a surface kind. "kind" is a
+## Materials.KINDS entry (concrete, plaster, wood, tile, ...); when empty it is
+## guessed from the colour so every existing map entry improves automatically.
+static func _surface_material(color: Color, kind := "") -> Material:
+	var k := kind
+	if k == "":
+		k = Materials.guess_block(color)
+	return Materials.surface(k, color)
 
 
-static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color) -> void:
+static func _default_floor_mat(map_id: int) -> String:
+	match map_id:
+		0:
+			return "concrete"
+		1:
+			return "carpet"
+		3:
+			return "tile"
+		_:
+			return "grass"
+
+
+static func _default_wall_mat(map_id: int) -> String:
+	return "grass" if map_id == 4 else "plaster"
+
+
+## Optional surface kind on a tint entry: [rect, color, y, thickness, mat] or
+## [rect, color, "mat"] (a String in the y slot).
+static func _tint_mat(t: Array) -> String:
+	if t.size() >= 5:
+		return str(t[4])
+	if t.size() == 3 and t[2] is String:
+		return str(t[2])
+	return ""
+
+
+static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color, kind := "") -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = PH.LAYER_WORLD
 	body.collision_mask = 0
@@ -3578,13 +3671,13 @@ static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color) ->
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _surface_material(color)
+	mi.material_override = _surface_material(color, kind)
 	body.add_child(mi)
 	map.add_child(body)
 
 
-## A rotated solid slab (stairs), with the same grain material as walls.
-static func _ramp(map: Node3D, pos: Vector3, size: Vector3, rot: Vector3, color: Color) -> void:
+## A rotated solid slab (stairs), with the same kind rules as walls.
+static func _ramp(map: Node3D, pos: Vector3, size: Vector3, rot: Vector3, color: Color, kind := "") -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = PH.LAYER_WORLD
 	body.collision_mask = 0
@@ -3599,34 +3692,37 @@ static func _ramp(map: Node3D, pos: Vector3, size: Vector3, rot: Vector3, color:
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _surface_material(color)
+	mi.material_override = _surface_material(color, kind)
 	body.add_child(mi)
 	map.add_child(body)
 
 
-static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thickness := 0.02) -> void:
+static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thickness := 0.02, kind := "") -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(rect.size.x, thickness, rect.size.y)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _surface_material(color)
+	var k := kind
+	if k == "":
+		k = Materials.guess_floor(color)
+	mi.material_override = Materials.surface(k, color)
 	mi.position = Vector3(rect.get_center().x, y, rect.get_center().y)
 	map.add_child(mi)
 
 
 ## A flat, non-colliding decorative box: trim, beams, accent panels and signs.
-static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Color) -> void:
+static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Color, kind := "") -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = PropLibrary.color_material(color)
+	mi.material_override = PropLibrary.color_material(color, false, kind)
 	mi.position = center
 	map.add_child(mi)
 
 
 ## Chequered floor tiles (visual only), e.g. the warehouse break room.
-static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, color_b: Color) -> void:
+static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, color_b: Color, kind := "tile") -> void:
 	tile = maxf(tile, 0.5)
 	var cols := maxi(1, roundi(rect.size.x / tile))
 	var rows := maxi(1, roundi(rect.size.y / tile))
@@ -3634,8 +3730,8 @@ static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, colo
 	var sz := rect.size.y / float(rows)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(sx - 0.01, 0.024, sz - 0.01)
-	var mat_a := PropLibrary.color_material(color_a)
-	var mat_b := PropLibrary.color_material(color_b)
+	var mat_a := Materials.surface(kind, color_a)
+	var mat_b := Materials.surface(kind, color_b)
 	for ix in cols:
 		for iz in rows:
 			var mi := MeshInstance3D.new()
@@ -3659,10 +3755,10 @@ static func _wall_trim(map: Node3D, d: Dictionary) -> void:
 	_wall_band(map, "x", 0.0, half * 2.0 - 0.5, -half + 0.25, 1.0, wh, wain, trim)
 	_wall_band(map, "z", 0.0, half * 2.0 - 0.5, half - 0.25, -1.0, wh, wain, trim)
 	_wall_band(map, "z", 0.0, half * 2.0 - 0.5, -half + 0.25, 1.0, wh, wain, trim)
-	_visual_box(map, Vector3(0, boundary_h + 0.035, half), Vector3(half * 2.0, 0.07, 0.6), trim)
-	_visual_box(map, Vector3(0, boundary_h + 0.035, -half), Vector3(half * 2.0, 0.07, 0.6), trim)
-	_visual_box(map, Vector3(half, boundary_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
-	_visual_box(map, Vector3(-half, boundary_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
+	_visual_box(map, Vector3(0, boundary_h + 0.035, half), Vector3(half * 2.0, 0.07, 0.6), trim, "metal")
+	_visual_box(map, Vector3(0, boundary_h + 0.035, -half), Vector3(half * 2.0, 0.07, 0.6), trim, "metal")
+	_visual_box(map, Vector3(half, boundary_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim, "metal")
+	_visual_box(map, Vector3(-half, boundary_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim, "metal")
 	# Interior partitions, both faces. `inward` must point from each face into its room,
 	# otherwise the trim ends up buried inside the wall.
 	for w: Vector4 in d["walls"]:
@@ -3674,7 +3770,7 @@ static func _wall_trim(map: Node3D, d: Dictionary) -> void:
 		else:
 			_wall_band(map, "z", w.y, sz, w.x + sx * 0.5, 1.0, wh, wain, trim)
 			_wall_band(map, "z", w.y, sz, w.x - sx * 0.5, -1.0, wh, wain, trim)
-		_visual_box(map, Vector3(w.x, wall_h + 0.03, w.y), Vector3(sx + 0.04, 0.06, sz + 0.04), trim)
+		_visual_box(map, Vector3(w.x, wall_h + 0.03, w.y), Vector3(sx + 0.04, 0.06, sz + 0.04), trim, "metal")
 
 
 ## One wall face: wainscot panel and a protruding baseboard. `inward` points into the room.
@@ -3682,14 +3778,14 @@ static func _wall_band(map: Node3D, axis: String, along_center: float, along_len
 		face: float, inward: float, wh: float, wain: Color, trim: Color) -> void:
 	if axis == "x":
 		_visual_box(map, Vector3(along_center, wh * 0.5, face + inward * 0.02),
-			Vector3(along_len, wh, 0.02), wain)
+			Vector3(along_len, wh, 0.02), wain, "painted_metal")
 		_visual_box(map, Vector3(along_center, 0.09, face + inward * 0.045),
-			Vector3(along_len, 0.18, 0.03), trim)
+			Vector3(along_len, 0.18, 0.03), trim, "wood")
 	else:
 		_visual_box(map, Vector3(face + inward * 0.02, wh * 0.5, along_center),
-			Vector3(0.02, wh, along_len), wain)
+			Vector3(0.02, wh, along_len), wain, "painted_metal")
 		_visual_box(map, Vector3(face + inward * 0.045, 0.09, along_center),
-			Vector3(0.03, 0.18, along_len), trim)
+			Vector3(0.03, 0.18, along_len), trim, "wood")
 
 
 ## A steel door frame with a wall infill above the opening (visual only; the wall gap
@@ -3697,6 +3793,7 @@ static func _wall_band(map: Node3D, axis: String, along_center: float, along_len
 static func _door_frame(map: Node3D, center: Vector2, width: float, axis: String, d: Dictionary) -> void:
 	var wall_h: float = d["wall_h"]
 	var wall_color: Color = d["wall_color"]
+	var wall_kind := str(d.get("wall_mat", "plaster"))
 	var trim: Color = d.get("trim_color", Color(0.17, 0.19, 0.2))
 	var h := minf(2.9, wall_h - 0.8)
 	var post := 0.2
@@ -3704,17 +3801,17 @@ static func _door_frame(map: Node3D, center: Vector2, width: float, axis: String
 	if axis == "x":
 		for s: float in [-1.0, 1.0]:
 			_visual_box(map, Vector3(center.x + s * (width * 0.5 + post * 0.5), h * 0.5, center.y),
-				Vector3(post, h, depth), trim)
-		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(width + post * 2.0, 0.14, depth), trim)
+				Vector3(post, h, depth), trim, "metal")
+		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(width + post * 2.0, 0.14, depth), trim, "metal")
 		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
-			Vector3(width + post * 2.0, wall_h - (h + 0.14), 0.4), wall_color)
+			Vector3(width + post * 2.0, wall_h - (h + 0.14), 0.4), wall_color, wall_kind)
 	else:
 		for s: float in [-1.0, 1.0]:
 			_visual_box(map, Vector3(center.x, h * 0.5, center.y + s * (width * 0.5 + post * 0.5)),
-				Vector3(depth, h, post), trim)
-		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(depth, 0.14, width + post * 2.0), trim)
+				Vector3(depth, h, post), trim, "metal")
+		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(depth, 0.14, width + post * 2.0), trim, "metal")
 		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
-			Vector3(0.4, wall_h - (h + 0.14), width + post * 2.0), wall_color)
+			Vector3(0.4, wall_h - (h + 0.14), width + post * 2.0), wall_color, wall_kind)
 
 
 ## A solid waist-high balustrade between two floor points, with a protruding top rail.
@@ -3772,12 +3869,8 @@ static func _window(map: Node3D, center: Vector3, size: Vector3, yaw_deg: float)
 	var w := size.x
 	var h := size.y
 	if _window_mat == null:
-		_window_mat = StandardMaterial3D.new()
-		_window_mat.albedo_color = Color(0.62, 0.78, 0.92)
-		_window_mat.emission_enabled = true
-		_window_mat.emission = Color(0.45, 0.65, 0.9)
-		_window_mat.emission_energy_multiplier = 0.7
-		_window_mat.roughness = 0.2
+		_window_mat = Materials.surface("glass", Color(0.62, 0.78, 0.92), true, 0.45)
+		_window_mat.roughness = 0.12
 	var glass := MeshInstance3D.new()
 	var gm := BoxMesh.new()
 	gm.size = Vector3(w, h, 0.03)
@@ -3881,7 +3974,7 @@ static func _tree(map: Node3D, base: Vector3, height: float) -> void:
 	cm.height = trunk_h
 	cm.radial_segments = 12
 	tm.mesh = cm
-	tm.material_override = PropLibrary.color_material(Color(0.42, 0.3, 0.18))
+	tm.material_override = Materials.surface("wood", Color(0.42, 0.3, 0.18))
 	trunk.add_child(tm)
 	map.add_child(trunk)
 	var crowns: Array = [
@@ -3897,7 +3990,7 @@ static func _tree(map: Node3D, base: Vector3, height: float) -> void:
 		sm.radial_segments = 16
 		sm.rings = 8
 		mi.mesh = sm
-		mi.material_override = PropLibrary.color_material(cr[3])
+		mi.material_override = Materials.surface("grass", cr[3])
 		var offset: Vector3 = cr[0]
 		mi.position = base + offset
 		map.add_child(mi)
@@ -3946,7 +4039,7 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	light.position = pos + Vector3(0, -0.12, 0)
 	light.light_color = color
 	light.omni_range = range_m * (1.25 if night else 1.0)
-	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy
+	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy * PH.GRAPHICS_LAMP_DAY_SCALE
 	light.shadow_enabled = false
 	map.add_child(light)
 
