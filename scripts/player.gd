@@ -65,6 +65,7 @@ var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
+var my_vote := -1 # local: map id chosen this ROUND_OVER
 var _dry_notified := false
 var _ak_dry_notified := false
 var _speed_burst_left := 0.0 # owner: seconds of escape burst left
@@ -298,9 +299,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("grenade"):
 		_use_grenade()
 	elif event.is_action_pressed("weapon_1"):
-		_select_weapon(0)
+		if _game().phase == PH.Phase.ROUND_OVER:
+			_vote_map(0)
+		else:
+			_select_weapon(0)
 	elif event.is_action_pressed("weapon_2"):
-		_select_weapon(1)
+		if _game().phase == PH.Phase.ROUND_OVER:
+			_vote_map(1)
+		else:
+			_select_weapon(1)
+	elif event.is_action_pressed("weapon_3"):
+		_vote_map(2)
 	elif event.is_action_pressed("lock_rotation"):
 		if team == PH.Team.PROP:
 			rotation_locked = not rotation_locked # props: lock/unlock facing
@@ -547,6 +556,18 @@ func _update_scope_sway(delta: float) -> void:
 	var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
 	camera.rotation.x = amp * sy
 	camera.rotation.y = amp * sx
+
+
+## ROUND_OVER: vote for the next map (1/2/3). Host /map still forces a map.
+func _vote_map(id: int) -> void:
+	var game := _game()
+	if game.phase != PH.Phase.ROUND_OVER:
+		return
+	if id < 0 or id >= MapBuilder.count():
+		return
+	my_vote = id
+	game._vote_request.rpc_id(1, id)
+	Sfx.play_ui(self, "scope", -8.0)
 
 
 func _select_weapon(w: int) -> void:
@@ -894,6 +915,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_dry_notified = false
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
+	my_vote = -1
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
 	var mag := view_gun.get_node_or_null("Mag") as Node3D
@@ -931,6 +953,10 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
 		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
 		Net.args.erase("dead-chat")
+	if Net.args.has("bot-vote") and game.phase == PH.Phase.ROUND_OVER:
+		var v := int(Net.args["bot-vote"]) - 1 # 1-based map number
+		Net.args.erase("bot-vote")
+		_vote_map(v)
 	if Net.args.has("bot-scan") and alive and team == PH.Team.HUNTER \
 			and scanner_uses > 0 and game.phase == PH.Phase.HUNTING: # test hook: scan once
 		Net.args.erase("bot-scan")

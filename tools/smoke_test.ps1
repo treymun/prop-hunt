@@ -60,23 +60,26 @@ function Show($runs) {
 # ---------------- Scenario A: listen server
 if ($Only -eq "" -or $Only -eq "A") {
     $port = 24600 + (Get-Random -Maximum 200)
-    $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
-    $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off") + $opts)
+    $opts = @("--port=$port", "--bot", "--map=0", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
+    $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off",
+        "--bot-vote=2") + $opts)
     Start-Sleep -Seconds 2
-    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot") + $opts)
+    $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2") + $opts)
     Wait-All @($h, $c) 60
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
     Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
     Check ((Read-Log $c) -match "timer warnings - last 10 s") "A: client never got the last-10s timer warning"
-    Check ((Read-Log $h) -match "got a speed burst") "A: a hit prop never got its speed burst"
+    Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
+    Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
+    Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead
 if ($Only -eq "" -or $Only -eq "E") {
     $port = 24400 + (Get-Random -Maximum 200)
-    $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=20", "--quit-after=18")
+    $opts = @("--port=$port", "--bot", "--hide-time=3", "--hunt-time=20", "--last-stand=0", "--quit-after=18")
     $h = Start-Godot "E_host" (@("--host", "--name=HostBot", "--autostart=2", "--first-hunter=HostBot",
         "--kill-player=ClientBot") + $opts)
     Start-Sleep -Seconds 2
@@ -143,6 +146,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "reloading the AK") "C: the hunter bot never reloaded the AK"
     Check ($st -match "reloaded the AK") "C: the AK reload never completed"
     Check ($st -match "dropped a decoy clone") "C: the prop bot never dropped a decoy clone"
+    Check ($st -match "got a speed burst") "C: a hit prop never got its speed burst"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"

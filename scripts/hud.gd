@@ -48,6 +48,7 @@ var _hitmarker: Label
 var _damage: ColorRect
 var _notice: Label
 var _recap: Label
+var _vote: Label
 var _chat_box: VBoxContainer
 var _chat_edit: LineEdit
 var _chat_lines: Array = [] # [Label, expire_msec]
@@ -119,6 +120,14 @@ func _ready() -> void:
 	_recap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_recap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_recap.offset_top = 40
+
+	_vote = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	_vote.modulate = Color(1.0, 0.9, 0.5)
+	_vote.visible = false
+	add_child(_vote)
+	_vote.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vote.offset_top = 310
 
 	_chat_box = VBoxContainer.new()
 	_chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -320,6 +329,7 @@ func _process(_delta: float) -> void:
 		_scope.visible = false
 		_blind.visible = false
 		_sniper_marker.visible = false
+		_vote.visible = false
 		_center.text = "Connecting..."
 		return
 
@@ -357,6 +367,14 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 
+	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1
+	if _vote.visible:
+		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(3, MapBuilder.count())])
+		for i in mini(3, MapBuilder.count()):
+			var n := int(game.vote_counts.get(i, 0))
+			vote_lines.append("[%d] %s: %d%s" % [i + 1, MapBuilder.map_name(i), n,
+				"  <- your vote" if me.my_vote == i else ""])
+		_vote.text = "\n".join(vote_lines)
 	_timer_warnings(phase, t, game.time_left)
 	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
@@ -399,7 +417,8 @@ func _help(me: Node, phase: int) -> String:
 	if phase == PH.Phase.LOBBY:
 		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
 	if phase == PH.Phase.ROUND_OVER:
-		return "Back to the lobby in a moment..."
+		return "Back to the lobby in a moment...  -  1/2/3: vote for the next map" if MapBuilder.count() > 1 \
+			else "Back to the lobby in a moment..."
 	if not me.alive:
 		var target: Node = me.spectate_target()
 		if target:

@@ -117,3 +117,10 @@ shown grey in the HUD; the living never receive it, while living chat still reac
 checks the sender's alive flag and `rpc_id`s the dead list. New smoke scenario E uses `--kill-player=NAME`
 (server test hook) to kill a prop after the hunt starts and checks its `--dead-chat` token reaches the dead
 prop but not the living hunter. E is also listed in the smoke docs; A stays unchanged.
+
+## 2026-12-08 - Map vote (DeepSeek)
+During ROUND_OVER players vote with 1/2/3 for the next map. The server records one vote per player and
+publishes synced `vote_counts`; the HUD shows the counts and highlights your vote. Most votes wins, ties
+are random, and a host `/map` / Esc-menu choice still overrides. The winner is applied when returning to
+the lobby. Smoke A votes both bots to Office and checks the log + map rebuild; a screenshot verified the
+vote UI (moved below the recap). E now disables the solo Last Stand so its test kill is deterministic.

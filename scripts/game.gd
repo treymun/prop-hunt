@@ -22,6 +22,10 @@ var phase: int = PH.Phase.LOBBY:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
+			if v == PH.Phase.ROUND_OVER:
+				var me := local_player()
+				if me:
+					me.my_vote = -1
 var time_left := 0.0
 var round_num := 0
 var status_text := "" # round result + recap lines, shown at ROUND_OVER
@@ -38,6 +42,7 @@ var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
 var last_stand_on := true # host setting: allow the Last Stand sniper
+var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
 
 var players_root: Node3D
@@ -62,6 +67,7 @@ var _round_finds := {} # peer id -> props found this round
 var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
+var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
 var _auto_taunt_timer := 0.0
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
 var _kill_done := false
@@ -140,7 +146,7 @@ func _build_map() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "last_stand_on", "dedicated"]:
+			"players_per_hunter", "last_stand_on", "vote_counts", "dedicated"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -512,6 +518,8 @@ func _end_round(winner: int, text: String) -> void:
 	if leader:
 		lines.append("Leader: %s with %d points" % [leader.display_name, leader.score])
 	status_text = "\n".join(lines)
+	_votes.clear()
+	vote_counts = {}
 	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME)
 	_feed.rpc(text)
 	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
@@ -522,9 +530,18 @@ func _end_round(winner: int, text: String) -> void:
 
 
 func _return_to_lobby() -> void:
-	if _pending_map >= 0:
-		map_id = _pending_map
+	if _pending_map >= 0: # host force beats the vote
+		var forced := _pending_map
 		_pending_map = -1
+		_change_map(forced)
+	elif not _votes.is_empty():
+		var winner := _pick_vote_winner()
+		if winner >= 0:
+			_feed.rpc("Map vote: %s wins!" % MapBuilder.map_name(winner))
+			if winner != map_id:
+				_change_map(winner)
+	_votes.clear()
+	vote_counts = {}
 	var i := 0
 	for p in all_players():
 		p.team = PH.Team.NONE
@@ -544,6 +561,47 @@ func _return_to_lobby() -> void:
 	last_stand_id = 0
 	_last_boost_ms.clear()
 	_set_phase(PH.Phase.LOBBY, 0.0)
+
+
+## Server: most votes wins; ties are broken randomly.
+func _pick_vote_winner() -> int:
+	var counts := {}
+	for id in _votes.values():
+		counts[id] = int(counts.get(id, 0)) + 1
+	var best := 0
+	var tied: Array = []
+	for id in counts:
+		var n := int(counts[id])
+		if n > best:
+			best = n
+			tied = [int(id)]
+		elif n == best:
+			tied.append(int(id))
+	if tied.is_empty():
+		return -1
+	return int(tied.pick_random())
+
+
+## Clients vote with 1/2/3 during ROUND_OVER; the server keeps one vote per player.
+@rpc("any_peer", "call_local", "reliable")
+func _vote_request(id: int) -> void:
+	if not multiplayer.is_server() or phase != PH.Phase.ROUND_OVER:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not Net.players.has(sender):
+		return
+	if id < 0 or id >= MapBuilder.count() or id >= 3: # keys 1-3
+		return
+	_votes[sender] = id
+	_publish_votes()
+	print("[PH] %s voted for %s" % [Net.player_name(sender), MapBuilder.map_name(id)])
+
+
+func _publish_votes() -> void:
+	var counts := {}
+	for id in _votes.values():
+		counts[id] = int(counts.get(id, 0)) + 1
+	vote_counts = counts # new dictionary so ON_CHANGE replication fires
 
 
 func _check_win() -> void:

@@ -25,7 +25,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | WASD / Space / Shift | move / jump / sprint |
 | Mouse | look (click the window to capture the mouse) |
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
-| 1 / 2 | switch hunter weapon: AK-47 / shotgun |
+| 1 / 2 | hunter: switch AK-47 / shotgun - round over: vote for the next map |
+| 3 | round over: vote for the third map |
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
@@ -60,6 +61,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   costs the hunter health like any other decoy, and it vanishes at the end of the round.
 - A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s.
 - When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
+- After each round, vote for the next map with 1/2/3 during the round-over screen (most votes wins,
+  ties are random). The host can still force a map with `/map` or the Esc menu.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
 - Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with
