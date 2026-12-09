@@ -582,3 +582,37 @@ checking (garden path junctions, garage lines/stain, upper runners at floor heig
 New generic map keys: `boundary_h`, `ceiling_lights`, `solids`, `railings`, optional floor-mark height,
 optional light night scale. Checked 20+ before/after first-person spots plus night views. `--import`
 clean and the full smoke test passed (all scenarios, including H).
+## 2026-12-09 - Supermarket quality/density pass (DeepSeek)
+Heavy pass on map 3 only. Decoys went from 173 to 219. Added a drop ceiling (platform slab) with a
+light panel grid, vents and 23 hanging lamps, so the store now reads as an interior instead of an
+open-air shed; wainscot/baseboards, trim, high strip windows, storefront windows, a blue SUPERMARKET
+sign, red awning, door frames and 20+ wall/lane/aisle signs finish the shell. Fixed the z-fighting
+floor: the old tints overlapped the full-store tint, now each department has a disjoint tint plus a
+chequered entrance. Areas were rebuilt/dressed: grocery aisles (108 shelf goods on both faces, yellow
+price strips, SALE endcaps, hanging signs), checkout (3 lanes with belts, counter fronts and TODAY'S
+DEALS posters, baskets, queue lines, lane signs), entrance (trolley bay, nested carts, basket stacks,
+promotion table, mat), produce (two display tables with green fronts, low bin, scale, crates and
+watermelons, FRESH PRODUCE sign), bakery/deli (glass service counter, menu board, bread island, two
+bakery racks, stool), freezer aisle (6 wall freezers, detailed chest freezer, blue chiller band,
+FROZEN sign), storage (wall shelving with boards, packing table, lockers, pallet, barrels,
+mop bucket, wet-floor sign, painted H), dairy wall (stocked chiller, promo island, bench, bin) and
+customer service (desk with monitor/printer, two-plant flower table, bench, vending machine). Added
+8 props (Wet Floor Sign, Produce Crate, Soda Crate, Shopping Basket, Bakery Rack, Mop Bucket, Produce
+Scale, Bread Loaf), appended to PropLibrary and placed by `PropLibrary.id_of(name)`. New optional
+`night_lamps` map key; the supermarket passes [] so the generic night lamp posts do not spawn inside
+the entrance, and the store's own lamps light night rounds. Checked 11 before/after spots (spawns,
+aisles, freezer, produce, bakery, storage, checkout, entrance, exterior), day and night. --import
+clean; smoke scenario I and the full suite passed with the map at 219 decoys.
+
+## 2026-12-09 - Supermarket shelf fill (DeepSeek)
+Follow-up to the review of 2e53ac6: the aisle screenshots still showed 1-3 goods per shelf board. Added
+a new optional `shelf_dressing` map key and `MapBuilder._shelf_row`: it builds non-interactive rows of
+look-alike goods using the exact same `PropLibrary.make_visual` models, placed at ~0.5 m spacing with
+grouped 3-facings, skipping the real decoy slots. The stock has no body, no "decoy" group and no shadow
+casting, so it cannot be shot, copied, collided with or counted as a decoy. The four grocery gondolas
+are now section-coloured - cereal/bread (yellow boxes/brown loaves), cans (multicolour stacks), drinks
+(red soda crates/green bottles) and cleaning (yellow/white buckets/cans) - on both faces and all three
+boards. The dairy wall and east stock chiller get the same treatment. Decoy count stays 219; the new
+`[PH] shelf stock: N look-alike goods` log reports 659 items, and smoke I now checks for 300+ stock on
+both the server and a client. Checked the two review angles (0,1.7,0 looking along and across an aisle)
+plus the cereal and cleaning aisles; --import clean; smoke scenario I and the full suite passed.
