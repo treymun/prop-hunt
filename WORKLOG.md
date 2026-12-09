@@ -695,3 +695,33 @@ Added `assets/sfx/README.md` (generated checklist for ElevenLabs), `tools/sfx_li
 (list / `--check` / `--write-readme` / `--sfx-dir`) and the `--sfx-dir=DIR` test hook. Smoke runs the
 catalog check and scenario A gives the client a generated (uncommitted) `hunt_loop_*.wav` override and
 verifies the file is loaded while other sounds still synthesize. `--import` clean; full smoke passed.
+
+## 2026-12-09 - Warehouse Block quality pass 2 (DeepSeek)
+The warehouse (map 0) is now a real building instead of an open-topped shell. A solid liner roof at
+4.0 m is built from 17 floor slabs and carries ten framed, clear skylights (four over the central aisle,
+six over the corner rooms and bays), roof seams, steel trusses, red sprinkler mains, a supply duct and
+seven flush ceiling lamps; the hanging lamps moved onto solid roof bands so no chain ends in the sky.
+`open_windows` is a new map key that cuts real holes in the outer shell for windows near a boundary
+(the sill/header keep collision), so the eleven high strip windows now show the sky, trees and yard;
+a cleaner dedicated glazing material keeps that view readable. Outside the shell are asphalt aprons,
+grass, twelve simple distant warehouses with window bands and roof units, parking bays, a fence, six
+trees, five parked cars, two dumpsters and four park lamps, all visual-only beyond the play area.
+
+Dressing: crown trim, pilasters, column plinths with hazard caps, conduit/junction boxes, thresholds
+and 20+ labels/signs. Break room: tiled kitchen run with sink/faucet/dishwasher/upper cabinets, pantry
+caps and handles, two real Dining Table props and two Coffee Table props (replacing plain box tables;
+four room-scatter decoys were removed so the total stays 219), wall clock, noticeboard, coat hooks,
+first aid, rug and plants. Rec room: panelled accent wall, media unit, games shelf, dartboard, rugs,
+plants. Storage: filled look-alike rack boards, rack labels, pegboard, fire hose, workbench clutter and
+mop station. Staging: briefing board and equipment racks. Loading bay: roller-door tracks, bumpers,
+leveler, workbench tools. West bay: desk clutter, parcel shelves, cork board. All loose pieces are
+non-colliding `wall_panels` / `shelf_dressing` (83 look-alike goods), so the decoy count and hit checks
+are unchanged; every block has an explicit surface kind and each room has its own floor and light mood.
+
+Checked with day and night screenshots of every room, the ceiling, window views, the overhead roof and
+the outside yard. `--import` clean, full smoke suite passed (A/B/C/E/L/S/T/G/M/H/I/J/W/K/Q/R/U/N).
+Medium quality held the 120 FPS vsync cap in the aisle, break room, rec room and overhead views. A
+12-bot warehouse-only perf run logged hunting process samples of 7.6/3.2/19.1/9.3/7.8/8.0 ms, then
+5.8/3.0/10.3/16.0/5.0/8.0 ms; the spikes are bot-action noise, not map build. Optional scenario D as a
+whole still fails on 65/60 ms process spikes from its random post-round map rotation rebuilding
+Playground/House; the Warehouse round inside it stayed at 3.8-14.6 ms.

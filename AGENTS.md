@@ -173,6 +173,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
+- **Open windows and outside views:** a map def can set `"open_windows": true`; every window listed
+  within 1 m of an outer boundary then gets a real hole in the shell (the sill/header keep collision),
+  so the window glass shows the actual sky. Add the outside scene as visual-only `wall_panels` beyond
+  `half` (ground/aprons, distant buildings) plus `shelf_dressing` props (cars, bins), because that area
+  is not playable. Keep window sills above player height so nobody can walk or jump out.
+
 - **Rendering and materials:** every map/prop surface goes through `Materials.surface(kind, color)`
   (`scripts/materials.gd`), which caches one `StandardMaterial3D` per kind+colour+quality and shares a
   generated 128 px texture per kind. Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
@@ -462,6 +468,27 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   `wainscot_color`/`trim_color` (baseboards, wainscot, wall caps, door frames, high windows, roof trusses).
   New props 47-55 appended to `PropLibrary`; all placed by id. Smoke A guards the 150-220 decoy range.
   Screenshots checked all areas, above view, day and night before/after.
+- [x] **Warehouse Block quality pass 2** (1.2): the warehouse is now a real building instead of an
+  open-topped box. A solid liner roof at 4.0 m (17 `platforms` pieces) carries ten clear skylights with
+  steel frames (four over the central aisle, six over the corner rooms/bays), roof seams, trusses,
+  sprinkler mains, a supply duct and flush ceiling lamps; the hanging lamps were moved onto solid roof
+  bands so no chain hangs into the sky. The outer walls now cut real window holes (`open_windows`) so
+  the glass shows sky, trees and the yard; a cleaner dedicated window material keeps the view readable.
+  Added a roof/yard backdrop (asphalt aprons, grass, twelve distant warehouses, parking bays, a fence,
+  six trees, five cars, dumpsters, park lamps) and a furnished wall treatment: crown trim, pilasters,
+  column plinths/hazard caps, conduit/junction boxes, thresholds and 20+ wall signs. Room dressing:
+  checkered break room with a tiled kitchen run (sink, faucet, upper cabinets, dishwasher, pantry
+  caps/handles, dining tables with legs, clock, noticeboard, coat hooks, first aid, rug), warm
+  wood-floor rec room (panelled accent wall, media unit, games shelf, dartboard, rugs, plants), cool
+  storage room (filled rack boards, rack labels, pegboard, fire hose, workbench clutter, mop station),
+  red hunter staging (briefing board, equipment racks), loading bay
+  (roller-door tracks/bumpers/leveler, workbench tools, dock clutter) and west bay (desk, parcel
+  shelves, cork board, packing clutter). All new loose detail is non-colliding `wall_panels` /
+  `shelf_dressing` (83 look-alike goods), so decoys stay at 219. Block mats are explicit (concrete,
+  painted metal, wood, tile, fabric, steel); floors are distinct per area and ceilings/lights are
+  attached. Checked with day and night screenshots of every room, the ceiling, a window view, the
+  overhead roof and the outside yard; `--import` clean, full smoke suite passed, Medium quality holds
+  the 120 FPS vsync cap in all views.
 - [x] **Office quality/density pass** (0.9): 219 decoys (from 153) across ten areas - Reception (feature
   wall, main/second desk, waiting area, copiers), Cubicle farm (12 desks with chairs, printer station,
   filing cabinets), Conference room (chairs around the table, credenza, coffee station, whiteboard,
@@ -656,6 +683,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
-  most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+  the House and Warehouse Block have solid roofs and ceiling lights, while the other maps are still open
+  to the sky.
 - LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.
