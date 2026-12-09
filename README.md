@@ -12,12 +12,13 @@ real, innocent object hurts the hunter.
 3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
    main menu lists the rules and every control.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
-   Playground park or the School), hiding/hunting time, match length, team split, night mode and low gravity in the **Esc** menu.
+   Playground park or the School), hiding/hunting time, match length, team split, night mode, rain or
+   snow weather, and low gravity in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.
 Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
-`/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`.
+`/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
 
 ## Playing over the internet
 The host's PC must be reachable by the other players. There are two ways to do it.
@@ -89,6 +90,11 @@ the clients go back to the main menu with a "Lost connection" message.
   battery drains while the beam is on and recharges while it is off; when it runs out the light stays
   dark until it has recharged a little. Press **L** to switch it off and save power. A night switch made
   during a round applies when everyone is back in the lobby.
+- The host can also pick **Rain** or **Snow** weather on any map (Esc menu, `/weather rain`, or the
+  `--weather=rain|snow` server flag). Rain streaks (with a quiet rain loop) or snowflakes fall around
+  each player's camera, and the sky turns grey with a dimmer sun. Weather changes apply immediately,
+  even mid-round, because only the sky tint and the local particles change (maps have no ceilings, so
+  indoor maps show it too).
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
   costs the hunter health like any other decoy, and it vanishes at the end of the round.

@@ -441,3 +441,15 @@ Respawning next round switches back to follow-cam automatically. New PH.FREE_CAM
 FREE_CAM_FAST_MULT; --bot-freecam makes a dead bot toggle free-cam and climb at the fast speed for the
 smoke hook. Scenario E now checks "free cam on", the fast flight distance/speed, and the respawn reset.
 Full smoke test passed. Screenshots checked the free-cam HUD in a live round and the new controls row.
+
+## 2026-12-09 - Rain and snow weather (DeepSeek)
+Host weather option: Off / Rain / Snow in the Esc host settings (under Night), `/weather off|rain|snow`
+and `--weather=rain|snow` (server flag). Synced as Game `weather` in PhaseSync and saved as
+`Settings.host_weather`; unlike Night it applies live in any phase. `MapBuilder.apply_weather` re-tints
+the existing sky/sun/fog (no map rebuild, so decoys survive), and each non-dedicated peer gets its own
+GPUParticles3D drum (1600 rain streaks with a synthesized quiet `rain_loop`, or 1800 snowflakes) that
+follows the local camera; changes back to off restore the map's normal sky. Dedicated servers create no
+particles or audio. New smoke scenario W runs the Playground with `--weather=rain` (client checks the
+rain view + sound) then a client sends `/weather snow` and every client must switch live. Full smoke test
+passed. Screenshots checked rain and snow on the Playground from a fixed camera plus night+rain; the Esc
+menu showed the weather picker on Snow.

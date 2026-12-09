@@ -126,6 +126,25 @@ static func phase_name(p: int) -> String:
 	return "?"
 
 
+## Weather name for a synced weather id ("off", "rain" or "snow").
+static func weather_name(id: int) -> String:
+	if id >= 0 and id < WEATHER_NAMES.size():
+		return WEATHER_NAMES[id]
+	return "off"
+
+
+## Weather id for a chat/CLI word; -1 when the word is unknown ("off", "rain", "snow").
+static func weather_from_name(word: String) -> int:
+	var w := word.strip_edges().to_lower()
+	if w in ["off", "none", "clear", "0", "false", "no"]:
+		return WEATHER_OFF
+	if w in ["rain", "rainy", "1"]:
+		return WEATHER_RAIN
+	if w in ["snow", "snowy", "2"]:
+		return WEATHER_SNOW
+	return -1
+
+
 static func prop_max_health(prop_id: int) -> int:
 	var s := PropLibrary.size(prop_id)
 	var volume := s.x * s.y * s.z
@@ -179,6 +198,37 @@ const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
 const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)
 const NIGHT_LIGHT_ENERGY := 2.6 # extra brightness for the map's own lamps at night
 const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use 0.75)
+
+# Weather (host setting): rain/snow falls around the local camera, with a grey sky and a dimmer sun.
+const WEATHER_OFF := 0
+const WEATHER_RAIN := 1
+const WEATHER_SNOW := 2
+const WEATHER_NAMES := ["off", "rain", "snow"]
+const WEATHER_SKY_GREY := Color(0.42, 0.47, 0.55) # map sky colours fade into this
+const WEATHER_SKY_BLEND := 0.85 # how far the sky moves towards the grey
+const WEATHER_AMBIENT_DAY := 0.55 # ambient light energy on a rainy day (clear day maps use 0.75)
+const WEATHER_AMBIENT_NIGHT := 0.26
+const WEATHER_SUN_DAY := 0.52 # directional light energy on a rainy day (clear day maps use 1.1)
+const WEATHER_SUN_NIGHT := 0.1
+const WEATHER_FOG_COLOR := Color(0.52, 0.57, 0.64)
+const WEATHER_FOG_NIGHT := Color(0.1, 0.12, 0.16)
+const WEATHER_FOG_DENSITY := 0.006 # light haze, thinner than night fog
+const WEATHER_RADIUS := 13.0 # particles are emitted in this drum around the local camera
+const WEATHER_RAIN_HEIGHT := 8.0 # rain is emitted this far above the camera
+const WEATHER_SNOW_HEIGHT := 6.0
+const RAIN_AMOUNT := 1600
+const RAIN_LIFETIME := 1.1
+const RAIN_SPEED_MIN := 15.0
+const RAIN_SPEED_MAX := 20.0
+const RAIN_STREAK := Vector3(0.016, 0.55, 0.016) # thin vertical box, reads as a streak
+const RAIN_COLOR := Color(0.7, 0.78, 0.9, 0.34)
+const RAIN_VOLUME_DB := -18.0
+const SNOW_AMOUNT := 1800
+const SNOW_LIFETIME := 5.5
+const SNOW_SPEED_MIN := 1.0
+const SNOW_SPEED_MAX := 2.2
+const SNOW_FLAKE := 0.022 # sphere radius
+const SNOW_COLOR := Color(1.0, 1.0, 1.0, 0.9)
 
 # Scope sway: while scoped in, the view drifts slowly. Hold Shift to steady it for a limited time.
 const SCOPE_SWAY_DEG := 0.9 # maximum drift amplitude at the scope edge

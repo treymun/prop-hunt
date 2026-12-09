@@ -46,6 +46,13 @@ var night := false: # host setting: dark map, lamps lit, hunter flashlights
 		night = v
 		if changed and is_inside_tree() and _ready_to_build:
 			_build_map()
+var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow each camera)
+	set(v):
+		var w := clampi(int(v), 0, PH.WEATHER_NAMES.size() - 1)
+		var changed := w != weather
+		weather = w
+		if changed and is_inside_tree() and _ready_to_build:
+			_apply_weather()
 var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
@@ -66,6 +73,9 @@ var _map: Node3D
 var _last_stand_music: AudioStreamPlayer
 var _music: AudioStreamPlayer # calm lobby / tense hunt phase loops
 var _music_kind := ""
+var _weather_fx: GPUParticles3D # rain/snow around the local camera (local peers only)
+var _weather_audio: AudioStreamPlayer # quiet rain loop (local peers only)
+var _weather_count := 0
 var _grenade_seq := 0
 
 # --- Server-only bookkeeping ---
@@ -124,6 +134,14 @@ func _ready() -> void:
 			night = vn is bool or str(vn).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			night = Settings.host_night
+		if Net.args.has("weather"):
+			var ww := PH.weather_from_name(str(Net.args["weather"]))
+			if ww >= 0:
+				weather = ww
+			else:
+				print("[PH] unknown --weather value '%s', using off" % str(Net.args["weather"]))
+		else:
+			weather = Settings.host_weather
 		if Net.args.has("low-gravity"):
 			var vg: Variant = Net.args["low-gravity"]
 			low_gravity = vg is bool or str(vg).to_lower() not in ["0", "false", "off", "no"]
@@ -170,14 +188,21 @@ func _ready() -> void:
 		_music = AudioStreamPlayer.new()
 		_music.name = "Music"
 		add_child(_music)
+		_weather_audio = AudioStreamPlayer.new()
+		_weather_audio.name = "WeatherAudio"
+		_weather_audio.stream = Sfx.stream("rain_loop")
+		_weather_audio.volume_db = PH.RAIN_VOLUME_DB
+		add_child(_weather_audio)
+
+	_apply_weather() # tint the sky and start the local rain/snow view (if the host had it on)
 
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
-		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s, low gravity %s%s" % [
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s, low gravity %s, weather %s%s" % [
 			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
 			"on" if last_stand_on else "off", "on" if night else "off", "on" if low_gravity else "off",
-			" (dedicated)" if dedicated else ""])
+			PH.weather_name(weather), " (dedicated)" if dedicated else ""])
 
 
 ## --perf-log: every 5 s log the server's frame rate and CPU process time (optional smoke D).
@@ -207,12 +232,13 @@ func _build_map() -> void:
 	move_child(_map, 0)
 	print("[PH] %s: built map %s (%d decoys%s)" % [Net.local_name, MapBuilder.map_name(map_id),
 		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else ""])
+	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 
 
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night", "low_gravity"]:
+			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night", "low_gravity", "weather"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -226,6 +252,7 @@ func _add_phase_sync() -> void:
 func _process(delta: float) -> void:
 	_update_music()
 	_update_last_stand_music()
+	_update_weather_fx()
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
 		if phase != PH.Phase.LOBBY:
@@ -511,6 +538,10 @@ func set_match_setting(key: String, value: Variant) -> void:
 			else: # rebuilding the map mid-round would wipe the decoys; wait for the lobby
 				_pending_night = 1 if want else 0
 				_feed.rpc("Night %s: next round" % ("on" if want else "off"))
+		"weather": # sky tint and local particles only, so this applies live in any phase
+			weather = clampi(int(value), 0, PH.WEATHER_NAMES.size() - 1)
+			Settings.host_weather = weather
+			_feed.rpc("Weather: %s" % PH.weather_name(weather))
 		"low_gravity":
 			low_gravity = bool(value)
 			Settings.host_low_gravity = low_gravity
@@ -535,6 +566,104 @@ func _change_night(on: bool) -> void:
 		return
 	night = on # the setter rebuilds the map on every peer
 	print("[PH] night: %s" % ("on" if night else "off"))
+
+
+## Tint the sky for the host's weather and rebuild this peer's rain/snow view. Safe mid-round:
+## it only touches the environment and local particles, never the map geometry or decoys.
+func _apply_weather() -> void:
+	if _map:
+		MapBuilder.apply_weather(_map, map_id, weather, night)
+	_refresh_weather_fx()
+	if weather != PH.WEATHER_OFF:
+		var view := ""
+		if _weather_fx:
+			view = ", %d particles%s" % [_weather_count,
+				", rain sound" if weather == PH.WEATHER_RAIN and _weather_audio else ""]
+		print("[PH] %s: weather: %s%s" % [Net.local_name, PH.weather_name(weather), view])
+
+
+## Local peers only (dedicated servers have no camera): build the rain or snow particle drum.
+func _refresh_weather_fx() -> void:
+	if _weather_fx:
+		remove_child(_weather_fx)
+		_weather_fx.queue_free()
+		_weather_fx = null
+	_weather_count = 0
+	if _weather_audio:
+		_weather_audio.stop()
+	if hud == null or weather == PH.WEATHER_OFF:
+		return
+	_weather_fx = _make_weather_fx(weather)
+	if _weather_fx == null:
+		return
+	add_child(_weather_fx)
+	_weather_count = _weather_fx.amount
+	_update_weather_fx()
+	if weather == PH.WEATHER_RAIN and _weather_audio:
+		_weather_audio.play()
+
+
+## Keep the weather volume around whatever camera this peer is looking through (debug cam too).
+func _update_weather_fx() -> void:
+	if _weather_fx == null or not _weather_fx.is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		_weather_fx.visible = false
+		return
+	_weather_fx.visible = true
+	var height := PH.WEATHER_RAIN_HEIGHT if weather == PH.WEATHER_RAIN else PH.WEATHER_SNOW_HEIGHT
+	_weather_fx.global_position = cam.global_position + Vector3(0, height, 0)
+
+
+## A GPUParticles3D drum of rain streaks or snowflakes that follows the local camera.
+func _make_weather_fx(kind: int) -> GPUParticles3D:
+	var rain := kind == PH.WEATHER_RAIN
+	var fx := GPUParticles3D.new()
+	fx.name = "Weather"
+	fx.local_coords = true # the whole drum follows the camera, so density stays the same on the move
+	fx.amount = PH.RAIN_AMOUNT if rain else PH.SNOW_AMOUNT
+	fx.lifetime = PH.RAIN_LIFETIME if rain else PH.SNOW_LIFETIME
+	fx.preprocess = 1.0 if rain else 4.0 # start with the air already full
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var reach := PH.WEATHER_RADIUS * 2.0
+	fx.visibility_aabb = AABB(Vector3(-reach, -30.0, -reach), Vector3(reach * 2.0, 45.0, reach * 2.0))
+
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(PH.WEATHER_RADIUS, 2.0, PH.WEATHER_RADIUS)
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 3.0 if rain else 35.0
+	pm.initial_velocity_min = PH.RAIN_SPEED_MIN if rain else PH.SNOW_SPEED_MIN
+	pm.initial_velocity_max = PH.RAIN_SPEED_MAX if rain else PH.SNOW_SPEED_MAX
+	pm.gravity = Vector3.ZERO if rain else Vector3(0, -0.35, 0)
+	pm.scale_min = 1.0
+	pm.scale_max = 1.0
+	pm.color = Color(1, 1, 1, 1)
+	fx.process_material = pm
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = PH.RAIN_COLOR if rain else PH.SNOW_COLOR
+	if rain:
+		var streak := BoxMesh.new()
+		streak.size = PH.RAIN_STREAK
+		streak.material = mat
+		fx.draw_pass_1 = streak
+	else:
+		mat.emission_enabled = true # snowflakes stay visible against the grey sky
+		mat.emission = Color(1, 1, 1)
+		mat.emission_energy_multiplier = 0.35
+		var flake := SphereMesh.new()
+		flake.radius = PH.SNOW_FLAKE
+		flake.height = PH.SNOW_FLAKE * 2.0
+		flake.radial_segments = 6
+		flake.rings = 3
+		flake.material = mat
+		fx.draw_pass_1 = flake
+	return fx
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1346,8 +1475,14 @@ func _chat_command(sender: int, text: String) -> void:
 				set_match_setting("low_gravity", false)
 			else:
 				_chat_reply(sender, "Use /gravity on or /gravity off.")
+		"weather":
+			var id := PH.weather_from_name(arg)
+			if id < 0:
+				_chat_reply(sender, "Use /weather off, /weather rain or /weather snow.")
+			else:
+				set_match_setting("weather", id)
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow")
 
 
 func _chat_reply(to: int, text: String) -> void:

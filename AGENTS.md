@@ -18,7 +18,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
-    lit, hunter flashlights), `--low-gravity=1` (moon gravity), `--autostart=N` (start rounds once N players are in)
+    lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
+    `--low-gravity=1` (moon gravity), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -56,13 +57,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
    (`--night=1`, hunter flashlights) and a round runs.
    Scenario I: the Supermarket map builds on every peer and a round runs. Scenario J: the Playground park
-   builds on every peer and a round runs. Scenario K: the School map builds on every peer and a round
+   builds on every peer and a round runs. Scenario W: `--weather=rain` gives a client the rain view and
+   sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
    the client returns to the menu with a clear message. Fails on any engine error.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
-   `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
+   `-Only W` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
@@ -80,10 +82,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, crosshair colour/size, key bindings, name, last join IP/port, the host's match settings; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
-| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`) |
+| `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
@@ -91,7 +93,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
-  `map_id`, `night`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
+  `map_id`, `night`, `weather`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
   `dedicated` (Game `PhaseSync`; changing
   `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed`, `look` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
@@ -419,7 +421,13 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   (`PH.FREE_CAM_SPEED`/`FREE_CAM_FAST_MULT`); purely local, no new synced state. The HUD shows
   "Free cam - N m/s (Shift: fast)" and the controls; respawning next round switches back to follow-cam.
   `--bot-freecam` makes a dead bot toggle it and climb; smoke E checks on, fast flight and respawn reset.
-- [ ] Weather toggle for outdoor maps (rain/snow GPUParticles3D) with a matching sky tint.
+- [x] Weather host option: off / rain / snow (Esc host settings, `/weather off|rain|snow`, `--weather=rain|snow`),
+  synced as Game `weather` in PhaseSync and saved as `Settings.host_weather`. Unlike night it applies live in
+  any phase: only the map's sky/sun/fog are restyled (`MapBuilder.apply_weather`) and each non-dedicated peer
+  gets its own GPUParticles3D drum (1600 rain streaks with a synthesized `rain_loop`, or 1800 snowflakes)
+  that follows the local camera, so no decoys are wiped. Indoor maps show it too (no ceilings). Smoke W checks
+  the rain CLI view + sound on a client and the `/weather snow` command switching a client live; screenshots
+  checked rain and snow on the Playground.
 - [ ] Lobby welcome/MOTD line (host editable) and a "How to play" reminder for new players.
 - [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
   an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and

@@ -452,8 +452,12 @@ func _process(_delta: float) -> void:
 	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
 
 	if phase == PH.Phase.LOBBY:
-		_top.text = "LOBBY  -  %s%s  -  %d player(s)" % [MapBuilder.map_name(game.map_id),
-		"  -  NIGHT" if game.night else "", Net.players.size()]
+		var tags := ""
+		if game.night:
+			tags += "  -  NIGHT"
+		if game.weather != PH.WEATHER_OFF:
+			tags += "  -  " + PH.weather_name(game.weather).to_upper()
+		_top.text = "LOBBY  -  %s%s  -  %d player(s)" % [MapBuilder.map_name(game.map_id), tags, Net.players.size()]
 		var lines := PackedStringArray(["Players:"])
 		for id in Net.players:
 			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))

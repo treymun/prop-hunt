@@ -759,47 +759,106 @@ static func _free(occupied: Array, pos: Vector2, radius: float) -> bool:
 
 static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	if night:
-		sky_mat.sky_top_color = Color(0.015, 0.02, 0.06)
-		sky_mat.sky_horizon_color = Color(0.05, 0.07, 0.14)
-		sky_mat.ground_horizon_color = Color(0.03, 0.04, 0.09)
-		sky_mat.sky_energy_multiplier = 0.5
-		sky_mat.ground_energy_multiplier = 0.4
-	else:
-		sky_mat.sky_top_color = d["sky_top"]
-		sky_mat.sky_horizon_color = d["sky_horizon"]
-		sky_mat.ground_horizon_color = d["sky_horizon"]
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = PH.NIGHT_AMBIENT if night else 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.85 if night else 0.4
-	env.glow_hdr_threshold = 1.0 if night else 1.2
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.1
-	if night: # thin blue haze so the dark corners still read as depth
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.05, 0.07, 0.13)
-		env.fog_density = 0.004
 	var we := WorldEnvironment.new()
 	we.environment = env
 	map.add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-62, -40, 0) if night else d["sun_rot"]
-	sun.light_color = Color(0.62, 0.72, 1.0) if night else d["sun_color"]
-	sun.light_energy = 0.16 if night else 1.1 # moonlight
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	map.add_child(sun)
+	_style_environment(env, sky_mat, sun, d, night, PH.WEATHER_OFF)
+
+
+## Sky, sun, fog and glow for a map at night and/or in rain or snow. Called at build time and
+## again live when the host changes the weather, so the grey sky needs no map rebuild.
+static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial, sun: DirectionalLight3D,
+		d: Dictionary, night: bool, weather: int) -> void:
+	var top: Color = d["sky_top"]
+	var horizon: Color = d["sky_horizon"]
+	var ground_horizon := horizon
+	var sky_energy := 1.0
+	var ground_energy := 1.0
+	var ambient := 0.75
+	var glow := 0.4
+	var glow_threshold := 1.2
+	var fog_color := Color(0, 0, 0, 0)
+	var fog_density := 0.0
+	var sun_rot: Vector3 = d["sun_rot"]
+	var sun_color: Color = d["sun_color"]
+	var sun_energy := 1.1
+	if night:
+		top = Color(0.015, 0.02, 0.06)
+		horizon = Color(0.05, 0.07, 0.14)
+		ground_horizon = Color(0.03, 0.04, 0.09)
+		sky_energy = 0.5
+		ground_energy = 0.4
+		ambient = PH.NIGHT_AMBIENT
+		glow = 0.85
+		glow_threshold = 1.0
+		fog_color = Color(0.05, 0.07, 0.13) # thin blue haze so the dark corners still read as depth
+		fog_density = 0.004
+		sun_rot = Vector3(-62, -40, 0)
+		sun_color = Color(0.62, 0.72, 1.0)
+		sun_energy = 0.16 # moonlight
+	if weather != PH.WEATHER_OFF: # grey, wet sky and a dimmer sun
+		top = top.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND).darkened(0.12)
+		horizon = horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)
+		ground_horizon = ground_horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)
+		sky_energy *= 0.72
+		ground_energy *= 0.72
+		ambient = PH.WEATHER_AMBIENT_NIGHT if night else PH.WEATHER_AMBIENT_DAY
+		glow = 0.3
+		fog_color = PH.WEATHER_FOG_NIGHT if night else PH.WEATHER_FOG_COLOR
+		fog_density = PH.WEATHER_FOG_DENSITY
+		sun_energy = PH.WEATHER_SUN_NIGHT if night else PH.WEATHER_SUN_DAY
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = horizon
+	sky_mat.ground_horizon_color = ground_horizon
+	sky_mat.sky_energy_multiplier = sky_energy
+	sky_mat.ground_energy_multiplier = ground_energy
+	env.ambient_light_energy = ambient
+	env.glow_intensity = glow
+	env.glow_hdr_threshold = glow_threshold
+	env.fog_enabled = fog_density > 0.0
+	if env.fog_enabled:
+		env.fog_light_color = fog_color
+		env.fog_density = fog_density
+	sun.rotation_degrees = sun_rot
+	sun.light_color = sun_color
+	sun.light_energy = sun_energy
+
+
+## Restyles an already built map for the host's weather (sky/sun/fog only; no geometry changes).
+static func apply_weather(map: Node3D, map_id: int, weather: int, night: bool) -> void:
+	if map == null:
+		return
+	var we: WorldEnvironment = null
+	var sun: DirectionalLight3D = null
+	for c: Node in map.get_children():
+		if we == null and c is WorldEnvironment:
+			we = c as WorldEnvironment
+		elif sun == null and c is DirectionalLight3D:
+			sun = c as DirectionalLight3D
+	if we == null or we.environment == null or sun == null:
+		return
+	var env: Environment = we.environment
+	if env.sky == null or not (env.sky.sky_material is ProceduralSkyMaterial):
+		return
+	_style_environment(env, env.sky.sky_material as ProceduralSkyMaterial, sun, _def(map_id), night, weather)
 
 
 ## Warm glowing bulb for the map's own lamps (visual only).

@@ -57,6 +57,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 			samples = _hunt_loop()
 		"heartbeat_loop": # hunter's heartbeat when the sniper's scope is near
 			samples = _heartbeat_loop()
+		"rain_loop": # quiet rain hiss while the host's weather is rain
+			samples = _rain_loop()
 		"scan": # hunter scanner ping
 			samples = _sweep(420.0, 1400.0, 0.22, 0.25, "sine", 0.0)
 		"grenade": # explosion boom
@@ -202,6 +204,28 @@ static func _heartbeat_loop() -> PackedFloat32Array:
 	out.resize(int(1.0 * RATE))
 	_add_at(out, _sweep(95.0, 45.0, 0.14, 0.55, "sine", 0.0), 0)
 	_add_at(out, _sweep(85.0, 40.0, 0.12, 0.4, "sine", 0.0), int(0.28 * RATE))
+	return out
+
+
+## Quiet 2 s rain loop: filtered noise with a slow swell, crossfaded at the seam so it never clicks.
+static func _rain_loop() -> PackedFloat32Array:
+	var fade := int(0.15 * RATE)
+	var n := int(2.0 * RATE) + fade
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	var mid := 0.0
+	for i in n:
+		var white := randf_range(-1.0, 1.0)
+		low = low * 0.94 + white * 0.06
+		mid = mid * 0.6 + white * 0.4
+		var t := float(i) / RATE
+		var swell := 0.9 + 0.1 * sin(TAU * 0.5 * t)
+		out[i] = clampf((low * 3.0 + mid * 0.16) * 0.4 * swell, -1.0, 1.0)
+	for i in fade:
+		var a := float(i) / float(fade)
+		out[i] = lerpf(out[n - fade + i], out[i], a)
+	out.resize(n - fade)
 	return out
 
 

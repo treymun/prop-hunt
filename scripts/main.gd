@@ -18,6 +18,7 @@ var _map_desc: Label
 var _last_stand_check: CheckButton
 var _night_check: CheckButton
 var _low_gravity_check: CheckButton
+var _weather_pick: OptionButton
 var _host_sliders := {} # setting key -> HSlider
 var _menu_world: Node3D # slowly orbiting map behind the main menu
 var _menu_cam: Camera3D
@@ -45,6 +46,7 @@ The last prop gets a sniper rifle (Last Stand): right click to zoom, Shift to st
 Left click - shoot the AK-47.  1/2 - AK/shotgun.  R - reload.  Q - scanner (2/round).
 G - grenade (1/round). Fake props damage you when shot, so look before firing.
 The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
+The host can also pick rain or snow weather for any map (Esc menu).
 
 [font_size=19][color=#9fd4ff]Rounds and scoring[/color][/font_size]
 30 s hiding, then 3 minutes of hunting by default (the host can change both).
@@ -376,6 +378,18 @@ func _build_pause_menu() -> void:
 		if game:
 			game.set_match_setting("low_gravity", on))
 	_host_box.add_child(_low_gravity_check)
+	var weather_label := Label.new()
+	weather_label.text = "Weather (rain/snow; changes apply live)"
+	_host_box.add_child(weather_label)
+	_weather_pick = OptionButton.new()
+	for i in PH.WEATHER_NAMES.size():
+		_weather_pick.add_item(str(PH.WEATHER_NAMES[i]).capitalize(), i)
+	_weather_pick.selected = Settings.host_weather
+	_weather_pick.item_selected.connect(func(i: int) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
+		if game:
+			game.set_match_setting("weather", i))
+	_host_box.add_child(_weather_pick)
 	var sep2 := HSeparator.new()
 	body.add_child(sep2)
 
@@ -530,6 +544,7 @@ func _refresh_host_box() -> void:
 	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
 	_night_check.set_pressed_no_signal(game.night)
 	_low_gravity_check.set_pressed_no_signal(game.low_gravity)
+	_weather_pick.select(game.weather)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label
