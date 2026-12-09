@@ -384,3 +384,10 @@ Added a host "Low gravity (moon jumps)" checkbox, synced low_gravity in PhaseSyn
 --low-gravity=1. Players use 45% gravity (higher jumps) and new grenades get gravity_scale 0.45. The Esc
 host box refreshes the checkbox; smoke A runs with the flag and checks the server log. The full lobby
 modifier vote is still deferred, but this covers the fun part of the custom-modifier idea.
+
+## 2026-12-09 - Review pass: Supermarket shelves (Claude)
+Reviewed the overnight DeepSeek run (about 55 commits); full smoke test passed twice. Screenshots of all
+six maps from above and in first person: layouts are sound. The Supermarket was the weak one - its
+shelves were open boards below eye level, so a hunter could see across every aisle at once. Each shelf
+unit now has a solid 2.25 m back panel and a top board, goods alternate between both faces, and there are
+8 slots per shelf (decoys 125 -> 173, inside the 120-180 target).

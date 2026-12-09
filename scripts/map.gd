@@ -331,12 +331,15 @@ static func _def_supermarket() -> Dictionary:
 		blocks.append({"r": Vector4(sx, -2, 1.2, 20), "h": 0.4, "color": shelf})
 		blocks.append({"r": Vector4(sx, -12, 1.2, 0.3), "h": 2.4, "color": steel})
 		blocks.append({"r": Vector4(sx, 8, 1.2, 0.3), "h": 2.4, "color": steel})
-		for level_y: float in [1.0, 1.6]:
+		# solid back panel down the middle, so each aisle is its own corridor (no seeing across the store)
+		blocks.append({"r": Vector4(sx, -2, 0.1, 20), "h": 2.25, "color": shelf})
+		for level_y: float in [1.0, 1.6, 2.25]:
 			platforms.append({"r": Vector4(sx, -2, 1.2, 20), "y": level_y, "t": 0.08, "color": steel})
-		for slot: float in [-9.0, -5.0, -1.0, 3.0]:
+		for slot: float in [-10.5, -8.0, -5.5, -3.0, -0.5, 2.0, 4.5, 6.8]:
 			for ly: float in [0.4, 1.04, 1.64]:
 				var id: int = goods_top[gi % goods_top.size()] if ly > 1.5 else goods_low[gi % goods_low.size()]
-				fixed.append([id, Vector3(sx, ly, slot), 0.0])
+				var side := -0.33 if gi % 2 == 0 else 0.33 # alternate faces of the shelf
+				fixed.append([id, Vector3(sx + side, ly, slot), 0.0])
 				gi += 1
 	# checkout lanes + fixed registers and carts
 	for cx: float in [-9.0, 0.0, 9.0]:

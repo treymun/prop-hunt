@@ -259,8 +259,11 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] **Supermarket**: long shelf aisles with goods on the shelves, checkout lanes, freezers, storage
   room, carts. New props: shopping cart, cereal box, can stack, watermelon, freezer, cash register.
   Map 3: 4 long shelved aisles (3 board levels + fixed goods), 3 checkout lanes with registers, 4
-  freezers, storage room + hunter spawn, produce/bakery corners, 4 carts; 125 decoys; new props ids
+  freezers, storage room + hunter spawn, produce/bakery corners, 4 carts; new props ids
   31-36 appended. Screenshots from above/inside/checkout/freezers/storage/cart. Smoke I covers it.
+  Polish (Claude review): each shelf unit now has a solid 2.25 m back panel and a top board, so the
+  aisles are separate corridors instead of see-through rails, and goods sit on both faces (8 slots per
+  shelf, 173 decoys).
 - [x] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
   Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging
