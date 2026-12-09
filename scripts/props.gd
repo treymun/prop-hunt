@@ -544,3 +544,12 @@ static func human_shape() -> Shape3D:
 		c.height = 1.8
 		_shapes["human"] = c
 	return _shapes["human"]
+
+
+static func human_crouch_shape() -> Shape3D:
+	if not _shapes.has("human_crouch"):
+		var c := CapsuleShape3D.new()
+		c.radius = 0.4
+		c.height = 1.1
+		_shapes["human_crouch"] = c
+	return _shapes["human_crouch"]

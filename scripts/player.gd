@@ -124,6 +124,19 @@ var _knockback := Vector3.ZERO # owner: short push away from the shooter when hi
 
 var rotation_locked := false
 var freezing := false # owner: holding C makes a prop perfectly still (synced in InputSync)
+var crouching := false: # owner: hunters crouch to move quietly (synced in InputSync)
+	set(v):
+		if v == crouching:
+			return
+		crouching = v
+		if _built and is_inside_tree() and current_form() < 0:
+			var h := 1.1 if crouching else HUMAN_HEIGHT
+			collision.shape = _form_shape(-1)
+			collision.position = Vector3(0, h * 0.5, 0)
+			head.position = Vector3(0, 1.1 if crouching else 1.6, 0)
+			model.scale.y = 0.72 if crouching else 1.0
+			if is_multiplayer_authority():
+				print("[PH] %s: %s" % [Net.local_name, "crouched" if crouching else "stood up"])
 var stamina := PH.STAMINA_MAX # owner: hunter sprint stamina
 var _stamina_regen := 0.0
 var _stamina_exhausted := false
@@ -219,9 +232,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -258,7 +271,9 @@ func current_form() -> int:
 
 
 func _form_shape(form: int) -> Shape3D:
-	return PropLibrary.human_shape() if form < 0 else PropLibrary.shape(form)
+	if form < 0:
+		return PropLibrary.human_crouch_shape() if crouching else PropLibrary.human_shape()
+	return PropLibrary.shape(form)
 
 
 func _form_height(form: int) -> float:
@@ -269,7 +284,10 @@ func _apply_form() -> void:
 	if not _built or not is_inside_tree():
 		return
 	var form := current_form()
+	if form >= 0 and crouching:
+		crouching = false
 	var height := _form_height(form)
+	var coll_height := (1.1 if crouching else height) if form < 0 else height
 	var key := "%d/%d/%s" % [form, team, armed]
 	if key != _visual_key:
 		_visual_key = key
@@ -298,14 +316,15 @@ func _apply_form() -> void:
 				rifle.position = Vector3(0, height + 0.12, 0)
 				model.add_child(rifle)
 	if form < 0:
-		head.position = Vector3(0, 1.6, 0)
+		head.position = Vector3(0, 1.1 if crouching else 1.6, 0)
+		model.scale.y = 0.72 if crouching else 1.0
 		spring.spring_length = 0.0
 	else:
 		head.position = Vector3(0, height + 0.4, 0)
 		spring.spring_length = PROP_CAMERA_DISTANCE
 	collision.shape = _form_shape(form)
-	collision.position = Vector3(0, height * 0.5, 0)
-	name_label.position = Vector3(0, height + 0.5, 0)
+	collision.position = Vector3(0, coll_height * 0.5, 0)
+	name_label.position = Vector3(0, coll_height + 0.5, 0)
 	collision.disabled = not alive
 	if not alive or armed:
 		spring.spring_length = 0.0 # armed props aim in first person
@@ -459,6 +478,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	freezing = team == PH.Team.PROP and (_wants("freeze") or (is_bot and Net.args.has("bot-freeze")))
+	crouching = team == PH.Team.HUNTER and is_on_floor() \
+		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")))
 	var frozen: bool = game.is_frozen(self)
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
@@ -490,6 +511,8 @@ func _physics_process(delta: float) -> void:
 		var prop_size := PropLibrary.size(current_form())
 		var bulk := clampf((maxf(prop_size.x, prop_size.z) - 0.6) / 1.4, 0.0, 1.0)
 		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
+	if crouching:
+		speed *= 0.55
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	if not is_on_floor():
@@ -785,6 +808,8 @@ func _footsteps(is_self: bool) -> void:
 		return
 	_step_dist = 0.0
 	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
+	if crouching:
+		vol -= 5.0
 	Sfx.play_at(_game(), "scrape" if is_prop else "step", p, vol)
 
 
@@ -1258,6 +1283,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_dry_notified = false
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
+	crouching = false
 	stamina = PH.STAMINA_MAX
 	_stamina_regen = 0.0
 	_stamina_exhausted = false

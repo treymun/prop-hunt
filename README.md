@@ -52,6 +52,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
+| Ctrl | hunter: crouch - slower, quieter and a smaller target |
 | Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) |
 | F | drop a frozen decoy copy of your disguise (props, once per round) |

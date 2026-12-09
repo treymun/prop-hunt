@@ -31,7 +31,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
-    `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint)
+    `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint),
+    `--bot-crouch` (bot crouches)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
@@ -352,7 +353,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   the host already controls map/times/Last Stand/night, which covers most of the variety.
 - [x] Round intro card for props: "YOU ARE A PROP / Press E on an object to disguise" for 2.5 s at the start
   of hiding, fading out; hunters already get the blindfold screen. Logs "intro (prop)"; smoke A checks it.
-- [ ] Crouch for hunters (Ctrl): slower and quieter movement, lower camera; props can hide under desks.
+- [x] Crouch for hunters (Ctrl, rebindable): holds only on the floor, drops the collision capsule from 1.8
+  to 1.1 m, lowers the head/camera and squashes the human model, moves at 55% speed and quieter footsteps.
+  `crouching` is synced in InputSync; the HUD shows "Crouching - smaller and quieter". `--bot-crouch` is the
+  test hook; smoke G checks the crouch log.
 - [x] Kill-feed weapon prefixes: finds/kills read "[AK]", "[shotgun]", "[grenade]" or "[sniper]", fake-prop
   penalties "[fake]", and non-lethal grenade hits "[grenade]". Existing feed colors unchanged; smoke C checks
   a weapon prefix.
