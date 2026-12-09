@@ -566,11 +566,12 @@ func _auto_taunt() -> void:
 			p.server_taunt(false)
 
 
-## Server: a hunter asked to fire. Ray is cast in the server's world.
-func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
+## Server: a hunter asked to fire. Ray(s) cast in the server's world.
+func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> void:
 	if phase != PH.Phase.HUNTING or not shooter.alive:
 		return
 	var sniper: bool = shooter.armed
+	var shotgun: bool = not sniper and weapon == 1
 	if shooter.team != PH.Team.HUNTER and not sniper:
 		return
 	if sniper and shooter.ammo <= 0:
@@ -578,7 +579,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	var now := Time.get_ticks_msec()
-	var cooldown := PH.SNIPER_COOLDOWN if sniper else PH.FIRE_COOLDOWN
+	var cooldown := PH.SNIPER_COOLDOWN if sniper else (PH.SHOTGUN_COOLDOWN if shotgun else PH.FIRE_COOLDOWN)
 	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 500.0): # slack for network jitter
 		return
 	_last_shot_ms[shooter.peer_id] = now
@@ -589,6 +590,10 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var eye: Vector3 = shooter.head.global_position
 	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
 		origin = eye
+	if shotgun:
+		_fire_shotgun(shooter, origin, dir)
+		_check_win()
+		return
 	var to := origin + dir * PH.SHOT_RANGE
 	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS, [shooter.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -626,6 +631,58 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 				_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
 	_shot_fx.rpc(shooter.peer_id, origin, to, hit_prop)
 	_check_win()
+
+
+## Server: 8 shotgun pellet rays. Damage is pooled per prop (one hurt flash, one kill feed).
+func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
+	var basis := Basis.looking_at(dir, Vector3.UP)
+	var max_offset := tan(deg_to_rad(PH.SHOTGUN_SPREAD_DEG))
+	var ends: Array = []
+	var prop_damage := {} # peer id -> pooled damage
+	var prop_nodes := {}
+	var prop_pellets := 0
+	var decoy_hits := 0
+	for i in PH.SHOTGUN_PELLETS:
+		var ang := randf() * TAU
+		var spread := sqrt(randf()) * max_offset
+		var pellet_dir := (dir + basis.x * cos(ang) * spread + basis.y * sin(ang) * spread).normalized()
+		var to := origin + pellet_dir * PH.SHOTGUN_RANGE
+		var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS, [shooter.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			ends.append(to)
+			continue
+		ends.append(hit["position"])
+		var c: Object = hit["collider"]
+		if c is PlayerScript and c.alive and c.team == PH.Team.PROP:
+			var id: int = c.peer_id
+			prop_damage[id] = int(prop_damage.get(id, 0)) + PH.SHOTGUN_DAMAGE
+			prop_nodes[id] = c
+			prop_pellets += 1
+		elif c is Node and c.is_in_group("decoy"):
+			decoy_hits += 1
+	var hit_any := false
+	for id in prop_damage:
+		var p: Node = prop_nodes[id]
+		hit_any = true
+		_notify.rpc_id(p.peer_id, "hurt")
+		if p.server_damage(int(prop_damage[id])):
+			shooter.score += PH.SCORE_FIND
+			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
+			_notify.rpc_id(shooter.peer_id, "kill")
+			_death_fx.rpc(p.global_position)
+			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
+					PropLibrary.prop_name(p.current_form())], "find")
+	if hit_any:
+		_notify.rpc_id(shooter.peer_id, "hitmarker")
+		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
+	if decoy_hits > 0:
+		_notify.rpc_id(shooter.peer_id, "hurt")
+		if shooter.server_damage(PH.DECOY_PENALTY * decoy_hits):
+			_death_fx.rpc(shooter.global_position)
+			_feed.rpc("%s shot one fake prop too many." % shooter.display_name)
+	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any)
+	print("[PH] %s fired the shotgun (%d prop(s) hit)" % [shooter.display_name, prop_damage.size()])
 
 
 ## Server: a hunter used the scanner. Decrement its uses and tell only that hunter which
@@ -969,15 +1026,33 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> vo
 	if shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
 		_muzzle_flash(from, sniper)
+	_tracer(from, to, Color(1.0, 0.3, 0.25) if sniper else Color(1.0, 0.85, 0.35),
+			0.035 if sniper else 0.018, 0.5 if sniper else 0.15)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool) -> void:
+	var shooter := get_player(shooter_id)
+	Sfx.play_at(self, "shotgun", from, -3.0)
+	if hit_prop:
+		Sfx.play_at(self, "hit", from, -2.0)
+	if shooter:
+		from = shooter.muzzle_position()
+		_muzzle_flash(from, false)
+	for e in ends:
+		_tracer(from, e, Color(1.0, 0.78, 0.32), 0.018, 0.12)
+
+
+func _tracer(from: Vector3, to: Vector3, color: Color, width: float, fade: float) -> void:
 	var length := from.distance_to(to)
 	if length < 0.2:
 		return
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.035, 0.035, length) if sniper else Vector3(0.018, 0.018, length)
+	mesh.size = Vector3(width, width, length)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.3, 0.25, 0.95) if sniper else Color(1.0, 0.85, 0.35, 0.9)
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.9)
 	var tracer := MeshInstance3D.new()
 	tracer.mesh = mesh
 	tracer.material_override = mat
@@ -987,5 +1062,5 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> vo
 	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
 	tracer.look_at_from_position((from + to) * 0.5, to, up)
 	var tw := tracer.create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5 if sniper else 0.15)
+	tw.tween_property(mat, "albedo_color:a", 0.0, fade)
 	tw.tween_callback(tracer.queue_free)

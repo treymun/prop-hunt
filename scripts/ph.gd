@@ -22,6 +22,14 @@ const HUNTER_HEAL_ON_HIT := 4 # hunters regain this much health per bullet that 
 const DECOY_PENALTY := 2 # damage a hunter takes per bullet that hits a fake (world) prop
 const FIRE_COOLDOWN := 0.12 # AK-47: automatic fire (hold left click), ~8 shots per second
 const SHOT_RANGE := 200.0
+
+# Shotgun (hunter weapon 2): 8 pellets in a cone, slower, short range.
+const SHOTGUN_PELLETS := 8
+const SHOTGUN_SPREAD_DEG := 6.0
+const SHOTGUN_RANGE := 35.0
+const SHOTGUN_DAMAGE := 7
+const SHOTGUN_HEAL := 1 # health per pellet that hits a real prop
+const SHOTGUN_COOLDOWN := 0.8
 const MAX_SHOT_ORIGIN_OFFSET := 3.0 # server ignores shot origins further than this from the shooter's eyes
 
 # Hunter scanner (Q): a short faint glow on real props nearby, visible only to the hunter who scanned.

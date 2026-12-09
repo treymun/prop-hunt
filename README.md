@@ -25,6 +25,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | WASD / Space / Shift | move / jump / sprint |
 | Mouse | look (click the window to capture the mouse) |
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
+| 1 / 2 | switch hunter weapon: AK-47 / shotgun |
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
@@ -58,6 +59,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
 - Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with
   falloff. If it only catches fake props, the thrower takes a small self-damage penalty.
+- Hunters can swap to a shotgun (2, back to the AK with 1): 8 pellets in a spread, 35 m range, slower
+  fire. It is deadly up close; the spread makes it weaker at distance (each pellet does its own damage).
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that
   hits a fake object - so don't just spray everything.

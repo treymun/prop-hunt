@@ -35,9 +35,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario L: Last Stand disabled
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
-   prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Fails on any
-   engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` / `-Only T`
-   while iterating. Add checks for new features.
+   prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
+   a hunter bot switches to the shotgun and fires its pellets. Fails on any engine error. Run one scenario
+   with `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` / `-Only T` / `-Only G` while iterating.
+   Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -58,7 +59,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`): walls, furniture blocks, decoy rooms/surfaces, spawns, sky/sun; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
-| `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|hunter]` |
+| `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, Last Stand loop, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
@@ -175,9 +176,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   damages props in 4 m (falloff), small self-penalty if it hits only decoys. Visible explosion particles + sound.
   `PH.GRENADE_*`, synced `grenades_left`; server spawner `Game/GrenadeSpawner` + frozen client bodies with a
   position sync. Bots throw at random with a `--bot-grenade` test hook; smoke C checks throw + explosion.
-- [ ] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.
-  Server does the pellet rays. Build the model in `weapons.gd` with the same detail as the AK
-  (check it with `tools/gun_preview.gd`). View model changes per weapon.
+- [x] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.
+  Server does the pellet rays (`game._fire_shotgun`, pooled damage per prop). `PH.SHOTGUN_*`; owner-synced
+  `weapon` in InputSync; detailed `Weapons.make_shotgun` (preview `--view=shotgun`). Bots swap with a
+  `--bot-shotgun` hook; smoke G checks the server log.
 - [ ] AK magazine: 30 rounds, R to reload (1.8 s, mag drops/re-inserts animation on the view model),
   ammo on the HUD. Make sure R still locks rotation for props.
 - [ ] Props: "decoy clone" ability (F, once per round) drops a frozen copy of your current disguise

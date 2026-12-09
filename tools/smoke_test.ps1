@@ -6,7 +6,8 @@
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S|T]
+#   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S|T|G]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -177,6 +178,25 @@ if ($Only -eq "" -or $Only -eq "T") {
     Show @($s, $c1)
     Check ((Read-Log $c1) -match "phase -> Hunting") "T: the client never saw the hunt start"
     Check ((Read-Log $c1) -match "round timer at 30 s") "T: the client never got the 30 s timer warning"
+}
+
+# ---------------- Scenario G: shotgun pellet rays
+if ($Only -eq "" -or $Only -eq "G") {
+    $port = 26200 + (Get-Random -Maximum 200)
+    $s = Start-Godot "G_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
+        "--last-stand=0", "--hide-time=3", "--hunt-time=15", "--first-hunter=Hunter",
+        "--quit-after-rounds=1", "--quit-after=30")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
+    $c1 = Start-Godot "G_hunter" (@("--name=Hunter", "--bot-shotgun") + $opts)
+    $c2 = Start-Godot "G_propA" (@("--name=PropA") + $opts)
+    $c3 = Start-Godot "G_propB" (@("--name=PropB") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 40
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "G: round was not 1 hunter vs 2 props"
+    Check ($st -match "fired the shotgun") "G: the hunter bot never fired the shotgun"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

@@ -112,6 +112,41 @@ const SNIPER := [
 ]
 const SNIPER_MUZZLE := Vector3(0, 0.045, -0.87)
 
+const SHOTGUN := [
+	# receiver, top rib, ejection port
+	["box", Vector3(0.055, 0.075, 0.28), Vector3(0, 0, -0.02), Vector3.ZERO, "blued"],
+	["box", Vector3(0.058, 0.012, 0.24), Vector3(0, 0.038, -0.02), Vector3.ZERO, "steel"],
+	["box", Vector3(0.06, 0.022, 0.08), Vector3(0.002, 0.005, 0.0), Vector3.ZERO, "steel"],
+	# barrel + muzzle ring
+	["cyl", Vector3(0.032, 0.62, 0.032), Vector3(0, 0.03, -0.43), R90X, "blued"],
+	["cyl", Vector3(0.036, 0.04, 0.036), Vector3(0, 0.03, -0.75), R90X, "steel"],
+	# magazine tube + cap
+	["cyl", Vector3(0.026, 0.52, 0.026), Vector3(0, -0.018, -0.4), R90X, "blued"],
+	["cyl", Vector3(0.03, 0.05, 0.03), Vector3(0, -0.018, -0.67), R90X, "steel"],
+	# wooden pump forend with grooves and action bars
+	["box", Vector3(0.06, 0.06, 0.24), Vector3(0, -0.018, -0.36), Vector3.ZERO, "wood"],
+	["box", Vector3(0.062, 0.008, 0.22), Vector3(0, 0.008, -0.36), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.062, 0.008, 0.22), Vector3(0, -0.045, -0.36), Vector3.ZERO, "wood_dark"],
+	["box", Vector3(0.006, 0.012, 0.22), Vector3(-0.034, -0.018, -0.2), Vector3.ZERO, "steel"],
+	["box", Vector3(0.006, 0.012, 0.22), Vector3(0.034, -0.018, -0.2), Vector3.ZERO, "steel"],
+	# front bead + rear notch
+	["box", Vector3(0.012, 0.018, 0.012), Vector3(0, 0.055, -0.72), Vector3.ZERO, "steel"],
+	["box", Vector3(0.02, 0.008, 0.012), Vector3(0, 0.052, 0.06), Vector3.ZERO, "blued"],
+	# trigger guard + trigger
+	["box", Vector3(0.012, 0.006, 0.09), Vector3(0, -0.06, 0.02), Vector3.ZERO, "blued"],
+	["box", Vector3(0.008, 0.03, 0.006), Vector3(0, -0.045, -0.015), Vector3.ZERO, "steel"],
+	# wooden grip + stock + rubber butt plate
+	["box", Vector3(0.04, 0.06, 0.16), Vector3(0, -0.02, 0.15), Vector3(10, 0, 0), "wood"],
+	["box", Vector3(0.045, 0.09, 0.3), Vector3(0, -0.03, 0.33), Vector3(8, 0, 0), "wood"],
+	["box", Vector3(0.048, 0.13, 0.015), Vector3(0, -0.04, 0.49), Vector3(5, 0, 0), "rubber"],
+	# side saddle with three red shells
+	["box", Vector3(0.016, 0.045, 0.15), Vector3(0.036, -0.01, -0.08), Vector3.ZERO, "poly_dark"],
+	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.13), R90Z, "shell"],
+	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.08), R90Z, "shell"],
+	["cyl", Vector3(0.014, 0.035, 0.014), Vector3(0.046, -0.01, -0.03), R90Z, "shell"],
+]
+const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.78)
+
 static var _materials := {}
 
 
@@ -121,6 +156,10 @@ static func make_ak47(world: bool) -> Node3D:
 
 static func make_sniper(world: bool) -> Node3D:
 	return _build("Sniper", SNIPER, SNIPER_MUZZLE, world)
+
+
+static func make_shotgun(world: bool) -> Node3D:
+	return _build("Shotgun", SHOTGUN, SHOTGUN_MUZZLE, world)
 
 
 ## world = true: a copy other players see (casts shadows). false: first-person view model.
@@ -178,6 +217,9 @@ static func material(key: String) -> Material:
 		"rubber":
 			mat.albedo_color = Color(0.05, 0.05, 0.055)
 			mat.roughness = 0.95
+		"shell": # red shotgun shells
+			mat.albedo_color = Color(0.65, 0.13, 0.09)
+			mat.roughness = 0.55
 		"scope": # matte black anodised
 			mat.albedo_color = Color(0.07, 0.07, 0.08)
 			mat.metallic = 0.5

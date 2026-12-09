@@ -31,6 +31,10 @@ var prop_id := -1:
 		_apply_form()
 		if v != old:
 			_server_on_form_changed()
+var weapon := 0: # hunter choice: 0 = AK-47, 1 = shotgun (owner-synced)
+	set(v):
+		weapon = clampi(v, 0, 1)
+		_apply_form()
 
 # --- StateSync (server) ---
 var team: int = PH.Team.NONE:
@@ -62,8 +66,10 @@ var _visual_key := ""
 var collision: CollisionShape3D
 var name_label: Label3D
 var view_gun: Node3D # first-person gun, only shown to the local hunter
+var shotgun_view: Node3D # first-person shotgun for hunters (weapon 1)
 var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
 const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
+const SHOTGUN_VIEW_POS := Vector3(0.2, -0.21, -0.55)
 const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
 const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
 var zoomed := false # owner: looking through the sniper scope
@@ -116,6 +122,11 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	view_gun.position = AK_VIEW_POS
 	view_gun.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
 	camera.add_child(view_gun)
+	shotgun_view = Weapons.make_shotgun(false)
+	shotgun_view.position = SHOTGUN_VIEW_POS
+	shotgun_view.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
+	shotgun_view.visible = false
+	camera.add_child(shotgun_view)
 	sniper_view = Weapons.make_sniper(false)
 	sniper_view.position = SNIPER_VIEW_POS
 	sniper_view.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
@@ -147,9 +158,10 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon"]:
 		input_cfg.add_property(NodePath(path))
-	input_cfg.property_set_replication_mode(NodePath(".:prop_id"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	for prop in [".:prop_id", ".:weapon"]:
+		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
 	input_sync.replication_config = input_cfg
@@ -226,9 +238,12 @@ func _apply_form() -> void:
 		spring.spring_length = 0.0 # armed props aim in first person
 	var first_person_self := is_multiplayer_authority() and spring.spring_length == 0.0
 	model.visible = alive and not first_person_self
-	view_gun.visible = is_multiplayer_authority() and alive and team == PH.Team.HUNTER
+	var local_view := is_multiplayer_authority() and alive
+	view_gun.visible = local_view and team == PH.Team.HUNTER and weapon == 0
+	if shotgun_view:
+		shotgun_view.visible = local_view and team == PH.Team.HUNTER and weapon == 1
 	if sniper_view:
-		sniper_view.visible = is_multiplayer_authority() and alive and armed
+		sniper_view.visible = local_view and armed
 
 
 ## Server: a prop changed shape -> rescale its health to the new size, keeping the same percentage.
@@ -270,6 +285,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_scanner()
 	elif event.is_action_pressed("grenade"):
 		_use_grenade()
+	elif event.is_action_pressed("weapon_1"):
+		_select_weapon(0)
+	elif event.is_action_pressed("weapon_2"):
+		_select_weapon(1)
 	elif event.is_action_pressed("lock_rotation"):
 		rotation_locked = not rotation_locked
 	elif event.is_action_pressed("taunt"):
@@ -444,12 +463,24 @@ func _footsteps(is_self: bool) -> void:
 
 
 ## Owner: view model sway while walking (x/y only; recoil animates z).
+func _view_model() -> Node3D:
+	if armed:
+		return sniper_view
+	return shotgun_view if weapon == 1 else view_gun
+
+
+func _view_rest_pos() -> Vector3:
+	if armed:
+		return SNIPER_VIEW_POS
+	return SHOTGUN_VIEW_POS if weapon == 1 else AK_VIEW_POS
+
+
 func _view_bob(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_bob_t += delta * speed * 1.6
 	var amount := clampf(speed / SPRINT_SPEED, 0.0, 1.0) * (1.0 if is_on_floor() else 0.3)
-	var gun := sniper_view if armed else view_gun
-	var rest := SNIPER_VIEW_POS if armed else AK_VIEW_POS
+	var gun := _view_model()
+	var rest := _view_rest_pos()
 	gun.position.x = rest.x + sin(_bob_t) * 0.008 * amount
 	gun.position.y = rest.y - absf(cos(_bob_t)) * 0.007 * amount
 
@@ -490,27 +521,40 @@ func _update_scope_sway(delta: float) -> void:
 	camera.rotation.y = amp * sx
 
 
+func _select_weapon(w: int) -> void:
+	if team != PH.Team.HUNTER or not alive or armed:
+		return
+	var game := _game()
+	if game.phase == PH.Phase.LOBBY or game.phase == PH.Phase.ROUND_OVER:
+		return
+	if weapon == w:
+		return
+	weapon = w
+	Sfx.play_ui(self, "scope", -8.0)
+
+
 func _shoot() -> void:
-	_fire_cd = PH.SNIPER_COOLDOWN if armed else PH.FIRE_COOLDOWN
+	_fire_cd = PH.SNIPER_COOLDOWN if armed \
+			else (PH.SHOTGUN_COOLDOWN if weapon == 1 else PH.FIRE_COOLDOWN)
 	# Recoil: kick the view model back and the aim up a little.
-	var gun := sniper_view if armed else view_gun
-	var rest := (SNIPER_VIEW_POS if armed else AK_VIEW_POS).z
+	var gun := _view_model()
+	var rest := _view_rest_pos().z
 	var tw := gun.create_tween()
-	tw.tween_property(gun, "position:z", rest + (0.12 if armed else 0.035), 0.03)
-	tw.tween_property(gun, "position:z", rest, 0.35 if armed else 0.08)
+	tw.tween_property(gun, "position:z", rest + (0.12 if armed else (0.07 if weapon == 1 else 0.035)), 0.03)
+	tw.tween_property(gun, "position:z", rest, 0.35 if armed else (0.22 if weapon == 1 else 0.08))
 	if not is_bot:
-		head.rotation.x += 0.035 if armed else randf_range(0.004, 0.009)
+		head.rotation.x += 0.035 if armed else (0.025 if weapon == 1 else randf_range(0.004, 0.009))
 		head.rotation.y += randf_range(-0.004, 0.004)
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
-	_server_shoot.rpc_id(1, origin, dir)
+	_server_shoot.rpc_id(1, origin, dir, weapon)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_shoot(origin: Vector3, dir: Vector3) -> void:
+func _server_shoot(origin: Vector3, dir: Vector3, requested_weapon: int = 0) -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
 		return
-	_game().handle_shot(self, origin, dir.normalized())
+	_game().handle_shot(self, origin, dir.normalized(), clampi(requested_weapon, 0, 1))
 
 
 ## Server only. Returns true if this hit killed the player.
@@ -757,7 +801,7 @@ func steady_time_left() -> float:
 
 ## Where shots appear to come from (the gun), for tracers.
 func muzzle_position() -> Vector3:
-	var gun := sniper_view if armed else view_gun
+	var gun := _view_model()
 	if armed and zoomed and is_multiplayer_authority():
 		return camera.global_position - camera.global_transform.basis.y * 0.08 # from the scope's centre
 	return gun.get_node("Muzzle").global_position
@@ -795,6 +839,10 @@ func _bot_think(delta: float, game: Node) -> void:
 		_bot_scan_timer = randf_range(4.0, 9.0)
 		if randf() < 0.35:
 			_use_scanner()
+	if Net.args.has("bot-shotgun") and alive and team == PH.Team.HUNTER \
+			and game.phase == PH.Phase.HUNTING: # test hook: use the shotgun for this round
+		Net.args.erase("bot-shotgun")
+		_select_weapon(1)
 	if Net.args.has("bot-grenade") and alive and team == PH.Team.HUNTER \
 			and grenades_left > 0 and game.phase == PH.Phase.HUNTING: # test hook: throw once
 		Net.args.erase("bot-grenade")

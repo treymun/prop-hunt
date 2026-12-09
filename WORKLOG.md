@@ -83,3 +83,10 @@ within 4 m with falloff (70 at the centre), and deals a small self-penalty when 
 props. Orange particle burst, expanding flash, light and boom sound; `grenades_left` is synced. Clients get
 frozen bodies moved by a position synchronizer. Bots throw at random plus a `--bot-grenade` hook; smoke C
 checks throw + explosion, and a top-down windowed run confirmed the visual burst.
+
+## 2026-12-08 - Shotgun (second hunter weapon) (DeepSeek)
+Hunter weapon 2 (1 = AK) with an owner-synced `weapon` in InputSync and a detailed pump-action shotgun
+in `weapons.gd` (`--view=shotgun` preview). The server fires 8 pellet rays (35 m, 6 deg spread, 7 dmg
+each, pooled per prop, 0.8 s cooldown, 1 heal per pellet on a real prop, decoy self-damage per pellet).
+The first-person model swaps and the HUD shows the weapon. New smoke scenario G checks the pellet path;
+windowed screenshots verified the model and in-game view.

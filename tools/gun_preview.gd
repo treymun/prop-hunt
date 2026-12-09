@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the gun models side by side and saves a PNG (windowed run, not --headless):
 ##   godot --path . -s tools/gun_preview.gd -- --out=C:/path/guns.png [--yaw=deg] [--dist=m]
-##   ... -- --out=... --view=ak|sniper   first-person view exactly as placed in player.gd
+##   ... -- --out=... --view=ak|sniper|shotgun   first-person view exactly as placed in player.gd
 ##   ... -- --out=... --view=hunter      a hunter holding the AK (third person)
 ## Use it to check weapon model changes in scripts/weapons.gd.
 
@@ -60,10 +60,19 @@ func _initialize() -> void:
 		vcam.fov = 80
 		root.add_child(vcam)
 		vcam.make_current()
-		var gun := Weapons.make_ak47(false) if view == "ak" else Weapons.make_sniper(false)
 		var player_script: GDScript = load("res://scripts/player.gd")
 		var consts := player_script.get_script_constant_map()
-		gun.position = consts["AK_VIEW_POS"] if view == "ak" else consts["SNIPER_VIEW_POS"]
+		var gun: Node3D
+		match view:
+			"ak":
+				gun = Weapons.make_ak47(false)
+				gun.position = consts["AK_VIEW_POS"]
+			"sniper":
+				gun = Weapons.make_sniper(false)
+				gun.position = consts["SNIPER_VIEW_POS"]
+			_:
+				gun = Weapons.make_shotgun(false)
+				gun.position = consts["SHOTGUN_VIEW_POS"]
 		gun.rotation_degrees = Vector3(0, consts["VIEW_GUN_YAW"], -2)
 		vcam.add_child(gun)
 		var cross := Label.new()
