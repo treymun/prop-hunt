@@ -8,6 +8,15 @@ enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER, MATCH_OVER }
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 16
 
+# LAN discovery: hosts broadcast a small JSON beacon on a fixed UDP port, so friends on the
+# same network can click their game in the main menu instead of typing an IP.
+const LAN_APP := "prophunt" # beacon "app" tag, so unrelated UDP traffic is ignored
+const LAN_PROTOCOL := 1 # bump when the beacon JSON changes shape
+const DISCOVERY_PORT := DEFAULT_PORT + 1
+const LAN_BEACON_INTERVAL := 1.0 # seconds between beacons
+const LAN_GAME_EXPIRE := 4.0 # a game disappears from the list after this long without a beacon
+const LAN_DISCOVERY_TIMEOUT := 20.0 # --discover-join gives up logging after this long
+
 # Round timing (seconds). Can be overridden with --hide-time= / --hunt-time= on the command line.
 const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0

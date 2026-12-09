@@ -654,3 +654,18 @@ their texture moves with them. Existing colours stay the albedo tint.
   maps (removed shadow-stripe artefacts). `--import` clean and the full smoke test passed
   (A/B/C/E/L/S/T/G/M/H/I/J/W/K/Q/R/U).
 - FPS was 120 (V-Sync cap) at the Warehouse spawn before and after; High also held 120.
+## 2026-12-09 - LAN game discovery (DeepSeek)
+Hosts and dedicated servers now broadcast a small JSON UDP beacon every 1 s on `PH.DISCOVERY_PORT`
+(default port + 1 = 24566) with the app/protocol tags, a per-process id, host name, map, players/max,
+phase, the real game port and version. It goes to `255.255.255.255` and `127.0.0.1` (a second socket, so
+same-PC discovery works even when broadcast is dropped), and stops in `Net.leave()` / at process end.
+Menu-only clients bind the discovery port and show a live "GAMES ON YOUR NETWORK" list in the main
+menu, one row per host with name/map/players/phase and a Join button that fills the address box and
+uses the normal join path; entries expire after 4 s. Manual IP joining stays for internet play. The
+listener is opened only from the menu or `--discover-join`, so test clients and hosts never fight over
+the port; a busy discovery port logs one line and is otherwise ignored (smoke R hit this on a shared PC
+and it stayed clean). `--discover-join[=NAME]` waits for a matching beacon and joins through it.
+Smoke scenario N starts a dedicated server on a random game port, checks the beacon log, the client's
+"LAN found game"/"LAN join" lines (including the beacon's port) and the real connection. New constants
+live in `ph.gd`; docs in README/AGENTS. Screenshot checked the menu with a live LanHost row
+(Warehouse Block, 1/16, Lobby). `--import` clean and the full smoke suite passed (all scenarios + N).

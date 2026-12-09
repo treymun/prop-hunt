@@ -16,6 +16,21 @@ var dedicated := false # hosting without a local player (--dedicated)
 var args: Dictionary = {}
 var _default_events := {} # action -> default InputEvents, for resetting the key bindings
 
+# LAN discovery (main menu list). The server broadcasts a beacon; menu clients listen on
+# PH.DISCOVERY_PORT and keep fresh games in `lan_games`.
+var lan_games: Dictionary = {} # beacon id -> {name, map, players, max, phase, port, version, ip, seen}
+var lan_unavailable := false # true when the fixed discovery port is already taken on this PC
+## Game sets this to a method returning its beacon fields (name, map, players, max, phase).
+var lan_info_provider := Callable()
+var _lan_id := "" # unique per host process, so two hosts on one PC stay apart
+var _lan_game_port := 0
+var _lan_beacon: PacketPeerUDP = null # broadcast copy (other PCs)
+var _lan_beacon_loop: PacketPeerUDP = null # 127.0.0.1 copy (same PC, or no LAN interface)
+var _lan_beacon_timer := 0.0
+var _lan_listener: PacketPeerUDP = null
+var _lan_expire_timer := 0.0
+var _lan_warned := false
+
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"use", "lock_rotation", "scanner", "grenade", "clone", "taunt", "unstuck", "freeze", "crouch",
@@ -34,6 +49,7 @@ const ACTION_LABELS := {
 func _ready() -> void:
 	_parse_args()
 	_register_inputs()
+	_lan_id = "%d-%d" % [Time.get_ticks_usec(), randi()]
 	if args.has("name"):
 		local_name = clean_name(str(args["name"]), 0)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -42,11 +58,26 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
 
+func _process(delta: float) -> void:
+	if _lan_beacon != null:
+		_lan_beacon_timer -= delta
+		if _lan_beacon_timer <= 0.0:
+			_lan_beacon_timer = PH.LAN_BEACON_INTERVAL
+			_send_lan_beacon()
+	if _lan_listener != null:
+		_poll_lan_beacon()
+		_lan_expire_timer -= delta
+		if _lan_expire_timer <= 0.0:
+			_lan_expire_timer = 0.5
+			_expire_lan_games()
+
+
 func host(port: int, as_dedicated := false) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, PH.MAX_PLAYERS)
 	if err != OK:
 		return err
+	lan_stop_discovery() # free the fixed discovery port; a host has no menu list to show
 	multiplayer.multiplayer_peer = peer
 	dedicated = as_dedicated
 	players = {} if dedicated else {1: {"name": local_name}}
@@ -54,6 +85,7 @@ func host(port: int, as_dedicated := false) -> Error:
 		print("[PH] dedicated server on port %d" % port)
 	else:
 		print("[PH] hosting on port %d as %s" % [port, local_name])
+	lan_start_beacon(port)
 	roster_changed.emit()
 	return OK
 
@@ -63,6 +95,7 @@ func join(address: String, port: int) -> Error:
 	var err := peer.create_client(address, port)
 	if err != OK:
 		return err
+	lan_stop_discovery() # done looking; the game window does not need the list
 	multiplayer.multiplayer_peer = peer
 	print("[PH] joining %s:%d as %s" % [address, port, local_name])
 	return OK
@@ -72,6 +105,8 @@ func leave() -> void:
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	lan_stop_beacon()
+	lan_stop_discovery()
 	players = {}
 	dedicated = false
 	roster_changed.emit()
@@ -79,6 +114,152 @@ func leave() -> void:
 
 func is_online() -> bool:
 	return not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+
+
+# --- LAN discovery -------------------------------------------------------------------------
+# A host/dedicated server broadcasts a JSON beacon every ~1 s on PH.DISCOVERY_PORT. Menu
+# clients listen on that port and show the fresh games in a list. The beacon carries the
+# real game port, so random --port values (and two games on one PC) work.
+
+func lan_start_beacon(port: int) -> void:
+	lan_stop_beacon()
+	var udp := PacketPeerUDP.new()
+	udp.set_broadcast_enabled(true)
+	udp.set_dest_address("255.255.255.255", PH.DISCOVERY_PORT)
+	var loop := PacketPeerUDP.new()
+	loop.set_dest_address("127.0.0.1", PH.DISCOVERY_PORT)
+	_lan_game_port = port
+	_lan_beacon = udp
+	_lan_beacon_loop = loop
+	_lan_beacon_timer = 0.0 # send right away, not one interval later
+	print("[PH] LAN beacon: broadcasting on UDP %d (game port %d)" % [PH.DISCOVERY_PORT, port])
+
+
+func lan_stop_beacon() -> void:
+	if _lan_beacon == null and _lan_beacon_loop == null:
+		return
+	if _lan_beacon != null:
+		_lan_beacon.close()
+		_lan_beacon = null
+	if _lan_beacon_loop != null:
+		_lan_beacon_loop.close()
+		_lan_beacon_loop = null
+	_lan_game_port = 0
+	print("[PH] LAN beacon stopped")
+
+
+func lan_start_discovery() -> void:
+	if _lan_listener != null:
+		return
+	var udp := PacketPeerUDP.new()
+	var err := udp.bind(PH.DISCOVERY_PORT)
+	if err != OK:
+		lan_unavailable = true
+		if not _lan_warned:
+			_lan_warned = true # once, so a busy port does not spam the log
+			print("[PH] LAN discovery unavailable (UDP %d is busy) - join by IP instead" % PH.DISCOVERY_PORT)
+		return
+	udp.set_broadcast_enabled(true)
+	_lan_listener = udp
+	lan_unavailable = false
+	lan_games.clear()
+	print("[PH] LAN discovery listening on UDP %d" % PH.DISCOVERY_PORT)
+
+
+func lan_stop_discovery() -> void:
+	if _lan_listener == null:
+		return
+	_lan_listener.close()
+	_lan_listener = null
+	lan_games.clear()
+
+
+func lan_entry_list() -> Array:
+	var list: Array = []
+	for id in lan_games:
+		var e: Dictionary = lan_games[id]
+		list.append(e.duplicate())
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var an := str(a.get("name", "")).to_lower()
+		var bn := str(b.get("name", "")).to_lower()
+		if an == bn:
+			return int(a.get("port", 0)) < int(b.get("port", 0))
+		return an < bn)
+	return list
+
+
+func _send_lan_beacon() -> void:
+	if _lan_beacon == null or _lan_beacon_loop == null:
+		return
+	var info: Dictionary = {
+		"app": PH.LAN_APP,
+		"protocol": PH.LAN_PROTOCOL,
+		"id": _lan_id,
+		"name": local_name,
+		"map": "",
+		"players": players.size(),
+		"max": PH.MAX_PLAYERS,
+		"phase": "Lobby",
+		"port": _lan_game_port,
+		"version": str(ProjectSettings.get_setting("application/config/version", "")),
+	}
+	if lan_info_provider.is_valid():
+		var extra: Variant = lan_info_provider.call()
+		if extra is Dictionary:
+			for key in extra:
+				info[key] = extra[key]
+	# These must always match this host, whatever the game reported.
+	info["app"] = PH.LAN_APP
+	info["protocol"] = PH.LAN_PROTOCOL
+	info["id"] = _lan_id
+	info["port"] = _lan_game_port
+	var data := JSON.stringify(info).to_utf8_buffer()
+	# The broadcast reaches other PCs; the loopback copy also works on this PC and when a
+	# router/OS drops the local broadcast copy.
+	_lan_beacon.put_packet(data)
+	_lan_beacon_loop.put_packet(data)
+
+
+func _poll_lan_beacon() -> void:
+	while _lan_listener != null and _lan_listener.get_available_packet_count() > 0:
+		var pkt := _lan_listener.get_packet()
+		var ip := _lan_listener.get_packet_ip()
+		if pkt.is_empty():
+			continue
+		var parsed: Variant = JSON.parse_string(pkt.get_string_from_utf8())
+		if not (parsed is Dictionary):
+			continue # not ours / malformed
+		var d: Dictionary = parsed
+		if str(d.get("app", "")) != PH.LAN_APP:
+			continue
+		var game_port := int(d.get("port", 0))
+		if game_port <= 0 or game_port > 65535:
+			continue
+		var id := str(d.get("id", ""))
+		if id.is_empty():
+			id = "%s:%d" % [ip, game_port]
+		var entry: Dictionary = {
+			"id": id,
+			"name": str(d.get("name", "Player")).strip_edges().substr(0, 24),
+			"map": str(d.get("map", "Unknown")).substr(0, 40),
+			"players": clampi(int(d.get("players", 0)), 0, 999),
+			"max": clampi(int(d.get("max", PH.MAX_PLAYERS)), 1, 999),
+			"phase": str(d.get("phase", "Lobby")).substr(0, 24),
+			"port": game_port,
+			"version": str(d.get("version", "")).substr(0, 24),
+			"ip": ip,
+			"seen": Time.get_ticks_msec(),
+		}
+		if entry["name"].is_empty():
+			entry["name"] = "Player"
+		lan_games[id] = entry
+
+
+func _expire_lan_games() -> void:
+	var now := Time.get_ticks_msec()
+	for id in lan_games.keys():
+		if now - int(lan_games[id].get("seen", 0)) > int(PH.LAN_GAME_EXPIRE * 1000.0):
+			lan_games.erase(id)
 
 
 func player_name(id: int) -> String:

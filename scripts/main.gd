@@ -31,6 +31,14 @@ var _controls_panel: PanelContainer
 var _rebind_buttons := {} # action -> Button in the controls panel
 var _rebind_action := "" # action waiting for the next key press
 var _rebind_button: Button
+var _lan_list: VBoxContainer # "Games on your network" rows
+var _lan_hint: Label
+var _lan_sig := "" # what the list currently shows, to avoid rebuilding it every frame
+var _lan_timer := 0.0
+var _discover_pending := false # --discover-join: wait for a beacon, then join it
+var _discover_name := ""
+var _discover_wait := 0.0
+var _discover_timeout_logged := false
 const MENU_ORBIT_SPEED := 0.07 # radians per second
 const MENU_ORBIT_RADIUS := 27.0
 const MENU_ORBIT_HEIGHT := 22.0
@@ -86,6 +94,15 @@ func _ready() -> void:
 	_build_menu()
 	_build_pause_menu()
 	_build_menu_world.call_deferred()
+	# A menu client listens for LAN game beacons. `--discover-join[=NAME]` waits for one and
+	# joins through it (the beacon carries the real game port).
+	if Net.args.has("discover-join"):
+		Net.lan_start_discovery()
+		_discover_pending = true
+		var want: Variant = Net.args["discover-join"]
+		_discover_name = "" if want is bool else str(want)
+	elif not (Net.args.has("host") or Net.args.has("join") or Net.args.has("dedicated")):
+		Net.lan_start_discovery()
 	if Net.args.has("open-help"): # debug: screenshot the How to play panel
 		_show_help.call_deferred()
 	Net.connection_failed.connect(_back_to_menu)
@@ -222,6 +239,7 @@ func _back_to_menu(message: String) -> void:
 	_menu_help.hide()
 	_menu.show()
 	_build_menu_world.call_deferred()
+	Net.lan_start_discovery() # look for LAN games again (the game window had the port closed)
 	_status.text = message
 	_set_captured(false)
 
@@ -757,10 +775,25 @@ func _build_menu() -> void:
 	box.add_child(help_btn)
 	_click(help_btn)
 
+	var lan_title := Label.new()
+	lan_title.text = "GAMES ON YOUR NETWORK"
+	lan_title.add_theme_font_size_override("font_size", 13)
+	lan_title.add_theme_color_override("font_color", Color(0.8, 0.87, 1.0, 0.8))
+	box.add_child(lan_title)
+	_lan_list = VBoxContainer.new()
+	_lan_list.add_theme_constant_override("separation", 6)
+	box.add_child(_lan_list)
+	_lan_hint = Label.new()
+	_lan_hint.text = "Searching your network..."
+	_lan_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lan_hint.add_theme_font_size_override("font_size", 13)
+	_lan_hint.modulate = Color(1, 1, 1, 0.55)
+	box.add_child(_lan_hint)
+
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.text = "Host shares their IP; friends join it. UDP port %d." % PH.DEFAULT_PORT
+	_status.text = "LAN games appear above. For the internet, type the host's IP. UDP port %d." % PH.DEFAULT_PORT
 	_status.modulate = Color(1, 1, 1, 0.7)
 	box.add_child(_status)
 
@@ -845,9 +878,112 @@ func _update_menu_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	if _discover_pending:
+		_discover_wait += delta
+		var found := _pick_lan_game(_discover_name)
+		if not found.is_empty():
+			_discover_pending = false
+			_join_lan(found)
+		elif _discover_wait >= PH.LAN_DISCOVERY_TIMEOUT and not _discover_timeout_logged:
+			_discover_timeout_logged = true
+			print("[PH] LAN discovery: no game found after %d s" % int(PH.LAN_DISCOVERY_TIMEOUT))
+	if _menu != null and _menu.visible and game == null:
+		_lan_timer -= delta
+		if _lan_timer <= 0.0:
+			_lan_timer = 0.4
+			_refresh_lan_list()
 	if _menu_world != null and _menu.visible and not _pause.visible:
 		_menu_orbit += delta * MENU_ORBIT_SPEED
 		_update_menu_camera()
+
+
+## Pick the freshest matching beacon (only present games are in Net.lan_games; expired ones drop out).
+func _pick_lan_game(name_filter: String) -> Dictionary:
+	var entries := Net.lan_entry_list()
+	if not name_filter.is_empty():
+		for e: Dictionary in entries:
+			if str(e["name"]).to_lower() == name_filter.to_lower():
+				return e
+		return {}
+	return entries[0] if not entries.is_empty() else {}
+
+
+## Fill the address/port from a beacon entry and use the normal join path.
+func _join_lan(entry: Dictionary) -> void:
+	if entry.is_empty():
+		return
+	var ip := str(entry.get("ip", "127.0.0.1"))
+	var lan_port := int(entry.get("port", PH.DEFAULT_PORT))
+	_addr_edit.text = ip
+	_port_edit.text = str(lan_port)
+	print("[PH] LAN found game: %s - %s - %d/%d - %s at %s:%d (v%s)" % [
+		str(entry.get("name", "?")), str(entry.get("map", "?")), int(entry.get("players", 0)),
+		int(entry.get("max", PH.MAX_PLAYERS)), str(entry.get("phase", "?")), ip, lan_port,
+		str(entry.get("version", ""))])
+	print("[PH] LAN join: %s at %s:%d" % [str(entry.get("name", "?")), ip, lan_port])
+	_status.text = "Joining %s..." % str(entry.get("name", "host"))
+	_join()
+
+
+## Keep the LAN list live: rebuild the rows only when what they show changes.
+func _refresh_lan_list() -> void:
+	if _lan_list == null:
+		return
+	var entries := Net.lan_entry_list()
+	var sig := ""
+	for e: Dictionary in entries:
+		sig += "%s|%s|%s|%d|%d|%s|%s|%d\n" % [e["id"], e["name"], e["map"], e["players"],
+			e["max"], e["phase"], e["ip"], e["port"]]
+	if sig == _lan_sig:
+		return
+	_lan_sig = sig
+	for child in _lan_list.get_children():
+		_lan_list.remove_child(child)
+		child.queue_free()
+	if entries.is_empty():
+		_lan_hint.visible = true
+		_lan_hint.text = "Searching your network..." if not Net.lan_unavailable \
+			else "LAN discovery is unavailable on this PC - join by IP instead."
+		return
+	_lan_hint.visible = false
+	for e: Dictionary in entries:
+		_lan_list.add_child(_lan_row(e))
+
+
+func _lan_row(entry: Dictionary) -> Control:
+	var row := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.12, 0.14, 0.19, 0.95)
+	st.set_corner_radius_all(6)
+	st.set_content_margin_all(8)
+	row.add_theme_stylebox_override("panel", st)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	row.add_child(h)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 0)
+	h.add_child(col)
+	var name_label := Label.new()
+	name_label.text = str(entry.get("name", "Player"))
+	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	col.add_child(name_label)
+	var info := Label.new()
+	info.text = "%s  -  %d/%d  -  %s" % [str(entry.get("map", "Unknown")),
+		int(entry.get("players", 0)), int(entry.get("max", PH.MAX_PLAYERS)),
+		str(entry.get("phase", "Lobby"))]
+	info.add_theme_font_size_override("font_size", 13)
+	info.modulate = Color(1, 1, 1, 0.7)
+	col.add_child(info)
+	var join := Button.new()
+	join.text = "Join"
+	join.custom_minimum_size = Vector2(74, 34)
+	join.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	join.pressed.connect(_join_lan.bind(entry))
+	h.add_child(join)
+	_click(join)
+	return row
 
 
 func _field(parent: Control, label_text: String, value: String) -> LineEdit:
