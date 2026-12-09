@@ -397,6 +397,7 @@ if ($Only -eq "" -or $Only -eq "K") {
     $st = Read-Log $s
     Check ($st -match "built map School") "K: the server never built the School map"
     Check ((Read-Log $c1) -match "built map School") "K: the client never built the School map"
+    Check ($st -match "built map School \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "K: School decoy density is outside 150-220"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "K: round was not 1 hunter vs 2 props"
 }
 

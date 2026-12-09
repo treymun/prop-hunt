@@ -26,6 +26,8 @@ extends RefCounted
 ##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
 ##   wall_panels: [[Vector3 center, Vector3 size, Color]]  non-colliding accent panels
 ##   windows: [[Vector3 center, Vector3 size, yaw]]  high strip windows with frames
+##   hoops: [[Vector3 center, yaw]]                  wall-mounted basketball hoops (visual only)
+##   trees: [[Vector3 base, height]]                 leafy yard trees (solid trunk, round canopy)
 ##   beams: [[Vector3 center, Vector3 size, Color]]  non-colliding roof trusses
 ##   hang_lights: [[Vector3 pos, Color, range, energy]] hanging lamps with chains
 ##   signs: [[Vector3 pos, yaw, String text, width, Color]] wall signs
@@ -1700,11 +1702,29 @@ static func _def_playground() -> Dictionary:
 # ---------------------------------------------------------------- map 5: School
 
 static func _def_school() -> Dictionary:
-	var wall := Color(0.85, 0.84, 0.78)
-	var metal := Color(0.55, 0.57, 0.6)
+	var wall := Color(0.88, 0.86, 0.8)
+	var desk := Color(0.74, 0.62, 0.44)
+	var wood := Color(0.52, 0.38, 0.24)
+	var dark_wood := Color(0.34, 0.23, 0.14)
+	var steel := Color(0.55, 0.57, 0.6)
+	var cream := Color(0.86, 0.85, 0.8)
+	var chalk := Color(0.93, 0.94, 0.9)
+	# School-pass props are looked up by name so parallel prop additions can never shift an id.
+	var school_chair := PropLibrary.id_of("School Chair")
+	var textbooks := PropLibrary.id_of("Textbook Stack")
+	var pencil_cup := PropLibrary.id_of("Pencil Cup")
+	var book_bag := PropLibrary.id_of("Book Bag")
+	var trophy_case := PropLibrary.id_of("Trophy Cabinet")
+	var gym_mat := PropLibrary.id_of("Gym Mat")
+	var hurdle := PropLibrary.id_of("Hurdle")
+	var fountain := PropLibrary.id_of("Water Fountain")
+	var easel := PropLibrary.id_of("Art Easel")
+	var piano := PropLibrary.id_of("Upright Piano")
+	var bike_rack := PropLibrary.id_of("Bike Rack")
 	var walls := [
 		# school shell (entrance on the east)
-		Vector4(-24, 0, 0.4, 40), Vector4(0, -20, 48, 0.4), Vector4(0, 20, 48, 0.4),
+		Vector4(-24, 0, 0.4, 40), Vector4(0, -20, 48, 0.4),
+		Vector4(-19, 20, 10, 0.4), Vector4(6, 20, 36, 0.4), # cafeteria back door at -14..-12
 		Vector4(24, -11, 0.4, 18), Vector4(24, 11, 0.4, 18),
 		# hallway north wall: classroom A door -16..-14, classroom B -2..0, staff 12..14
 		Vector4(-20, -4, 8, 0.4), Vector4(-8, -4, 12, 0.4), Vector4(6, -4, 12, 0.4), Vector4(19, -4, 10, 0.4),
@@ -1713,78 +1733,516 @@ static func _def_school() -> Dictionary:
 		# classroom dividers and cafeteria/gym divider
 		Vector4(-8, -12, 0.4, 16), Vector4(8, -12, 0.4, 16), Vector4(-1, 12, 0.4, 16),
 	]
-	var blocks := [
-		{"r": Vector4(-21, 8, 2, 10), "h": 1.0, "color": Color(0.7, 0.72, 0.74), "top": [46, 13, 1, 6], "n": 3}, # cafeteria counter
-		{"r": Vector4(23, 10, 0.4, 3), "h": 2.6, "color": Color(0.35, 0.38, 0.42)}, # gym backboard post
+	var blocks: Array = []
+	var fixed: Array = []
+	var panels: Array = []
+	var windows: Array = []
+	var marks: Array = []
+	var hang: Array = []
+	var signs: Array = []
+	var doorways := [
+		[Vector2(-15, -4), 2.0, "x"], [Vector2(-1, -4), 2.0, "x"], [Vector2(13, -4), 2.0, "x"],
+		[Vector2(-13, 4), 2.0, "x"], [Vector2(3, 4), 2.0, "x"],
+		[Vector2(-13, 20), 2.0, "x"], # cafeteria back door to the school yard
+		[Vector2(24, 0), 4.0, "z"],
 	]
-	var fixed := [
-		# hallway lockers (north)
-		[42, Vector3(-22, 0, -3.6), 0], [42, Vector3(-20, 0, -3.6), 0], [42, Vector3(-18, 0, -3.6), 0],
-		[42, Vector3(-12, 0, -3.6), 0], [42, Vector3(-10, 0, -3.6), 0], [42, Vector3(-8, 0, -3.6), 0],
-		[42, Vector3(-6, 0, -3.6), 0], [42, Vector3(-4, 0, -3.6), 0],
-		[42, Vector3(2, 0, -3.6), 0], [42, Vector3(4, 0, -3.6), 0], [42, Vector3(6, 0, -3.6), 0],
-		[42, Vector3(8, 0, -3.6), 0], [42, Vector3(10, 0, -3.6), 0],
-		[42, Vector3(16, 0, -3.6), 0], [42, Vector3(18, 0, -3.6), 0], [42, Vector3(20, 0, -3.6), 0],
-		# hallway lockers (south)
-		[42, Vector3(-22, 0, 3.6), 180], [42, Vector3(-20, 0, 3.6), 180], [42, Vector3(-18, 0, 3.6), 180],
-		[42, Vector3(-16, 0, 3.6), 180], [42, Vector3(-10, 0, 3.6), 180], [42, Vector3(-8, 0, 3.6), 180],
-		[42, Vector3(-6, 0, 3.6), 180], [42, Vector3(-4, 0, 3.6), 180], [42, Vector3(-2, 0, 3.6), 180],
-		[42, Vector3(0, 0, 3.6), 180], [42, Vector3(6, 0, 3.6), 180], [42, Vector3(8, 0, 3.6), 180],
-		[42, Vector3(10, 0, 3.6), 180], [42, Vector3(12, 0, 3.6), 180], [42, Vector3(14, 0, 3.6), 180],
-		[42, Vector3(16, 0, 3.6), 180], [42, Vector3(18, 0, 3.6), 180], [42, Vector3(20, 0, 3.6), 180],
-		# classroom A desks + chairs + teacher desk + globe
-		[43, Vector3(-20, 0, -10), 0], [43, Vector3(-16, 0, -10), 0], [43, Vector3(-12, 0, -10), 0],
-		[43, Vector3(-20, 0, -14), 0], [43, Vector3(-16, 0, -14), 0], [43, Vector3(-12, 0, -14), 0],
-		[19, Vector3(-20, 0, -8.9), 0], [19, Vector3(-16, 0, -8.9), 0], [19, Vector3(-12, 0, -8.9), 0],
-		[19, Vector3(-20, 0, -12.9), 0], [19, Vector3(-16, 0, -12.9), 0], [19, Vector3(-12, 0, -12.9), 0],
-		[43, Vector3(-22, 0, -18), 0], [44, Vector3(-22, 0.75, -18), 0],
-		# classroom B desks + chairs + teacher desk + globe
-		[43, Vector3(-4, 0, -10), 0], [43, Vector3(0, 0, -10), 0], [43, Vector3(4, 0, -10), 0],
-		[43, Vector3(-4, 0, -14), 0], [43, Vector3(0, 0, -14), 0], [43, Vector3(4, 0, -14), 0],
-		[19, Vector3(-4, 0, -8.9), 0], [19, Vector3(0, 0, -8.9), 0], [19, Vector3(4, 0, -8.9), 0],
-		[19, Vector3(-4, 0, -12.9), 0], [19, Vector3(0, 0, -12.9), 0], [19, Vector3(4, 0, -12.9), 0],
-		[43, Vector3(6, 0, -18), 0], [44, Vector3(6, 0.75, -18), 0],
-		# staff room
-		[43, Vector3(16, 0, -12), 0], [19, Vector3(16, 0, -10.9), 0], [6, Vector3(22, 0, -18), 0],
-		# cafeteria picnic tables + trays
-		[39, Vector3(-18, 0, 8), 0], [39, Vector3(-18, 0, 14), 0],
-		[39, Vector3(-8, 0, 8), 0], [39, Vector3(-8, 0, 14), 0],
-		[46, Vector3(-18, 0.75, 8), 0], [46, Vector3(-18, 0.75, 14), 0],
-		[46, Vector3(-8, 0.75, 8), 0], [46, Vector3(-8, 0.75, 14), 0],
-		# gym balls
-		[45, Vector3(4, 0, 8), 0], [45, Vector3(8, 0, 14), 0], [45, Vector3(14, 0, 8), 0],
-		[45, Vector3(20, 0, 12), 0], [45, Vector3(16, 0, 18), 0], [45, Vector3(6, 0, 18), 0],
-		[4, Vector3(10, 0, 6), 0], [4, Vector3(18, 0, 6), 0],
+
+	# --- Classroom A (general classroom): whiteboard and teacher corner at the north,
+	# three rows of desks, a reading nook by the south-east wall and cubbies by the door.
+	blocks.append({"r": Vector4(-15.5, -18.1, 2.4, 0.95), "h": 0.78, "color": desk, "top": [18, textbooks, pencil_cup], "n": 2})
+	blocks.append({"r": Vector4(-21.3, -4.9, 4.6, 0.85), "h": 1.35, "color": wood, "top": [book_bag, textbooks, pencil_cup], "n": 2})
+	blocks.append({"r": Vector4(-8.85, -16.8, 0.7, 3.4), "h": 1.9, "color": wood})
+	var rows_a: Array[float] = [-14.6, -11.2, -7.8]
+	var cols_a: Array[float] = [-21.0, -16.5, -12.0]
+	for cz: float in rows_a:
+		for cx: float in cols_a:
+			fixed.append([43, Vector3(cx, 0, cz), 0])
+			fixed.append([school_chair, Vector3(cx, 0, cz + 0.9), 180])
+	fixed.append([14, Vector3(-15.5, 0, -19.05), 0]) # teacher chair
+	fixed.append([book_bag, Vector3(-22.4, 0, -6.1), 10])
+	fixed.append([book_bag, Vector3(-20.9, 0, -6.0), -18])
+	fixed.append([30, Vector3(-11.0, 0, -6.4), 0]) # reading rug
+	fixed.append([37, Vector3(-11.0, 0, -5.7), 180]) # reading bench
+	fixed.append([11, Vector3(-9.3, 0, -5.3), 0]) # floor lamp
+	fixed.append([15, Vector3(-13.3, 0, -5.2), 0])
+	fixed.append([6, Vector3(-18.9, 0, -18.9), 0])
+	fixed.append([44, Vector3(-22.8, 0, -17.2), 0]) # globe
+	fixed.append([textbooks, Vector3(-21.0, 0.75, -14.6), 12])
+	fixed.append([pencil_cup, Vector3(-16.5, 0.75, -11.2), 0])
+
+	# --- Classroom B (art / reading room): six desks, teacher corner, two easels,
+	# an upright piano on the east wall and a soft reading corner by the door.
+	blocks.append({"r": Vector4(4.5, -18.1, 2.4, 0.95), "h": 0.78, "color": desk, "top": [18, textbooks, pencil_cup], "n": 2})
+	blocks.append({"r": Vector4(5.0, -4.9, 4.6, 0.85), "h": 1.35, "color": wood, "top": [book_bag, textbooks, pencil_cup], "n": 2})
+	var rows_b: Array[float] = [-14.6, -11.2, -7.8]
+	var cols_b: Array[float] = [-4.8, 1.8]
+	for cz2: float in rows_b:
+		for cx2: float in cols_b:
+			fixed.append([43, Vector3(cx2, 0, cz2), 0])
+			fixed.append([school_chair, Vector3(cx2, 0, cz2 + 0.9), 180])
+	fixed.append([14, Vector3(4.5, 0, -19.05), 0])
+	fixed.append([piano, Vector3(7.1, 0, -11.6), 270])
+	fixed.append([easel, Vector3(-7.0, 0, -17.7), 20])
+	fixed.append([easel, Vector3(-7.0, 0, -13.4), -15])
+	fixed.append([28, Vector3(-7.15, 0, -9.6), 90])
+	fixed.append([10, Vector3(-5.2, 0, -5.5), 180]) # reading couch
+	fixed.append([30, Vector3(-5.2, 0, -6.6), 0]) # rug
+	fixed.append([11, Vector3(-7.1, 0, -5.3), 0]) # floor lamp
+	fixed.append([15, Vector3(-3.0, 0, -5.2), 0])
+	fixed.append([6, Vector3(-2.6, 0, -18.9), 0])
+	fixed.append([book_bag, Vector3(3.4, 0, -5.95), 15])
+	fixed.append([book_bag, Vector3(5.6, 0, -5.95), -12])
+	fixed.append([44, Vector3(-7.2, 0, -19.0), 0])
+	fixed.append([59, Vector3(6.9, 0, -6.3), 20])
+	fixed.append([textbooks, Vector3(1.8, 0.75, -14.6), -8])
+	fixed.append([pencil_cup, Vector3(-4.8, 0.75, -11.2), 0])
+
+	# --- Staff room (hunter spawn): kitchen run and pantry on the north wall,
+	# a six-seat dining table, a lounge corner and lockers by the west wall.
+	blocks.append({"r": Vector4(20.0, -19.15, 7.2, 0.9), "h": 0.95, "color": cream, "top": [53, 12, 33, 46], "n": 3})
+	blocks.append({"r": Vector4(12.1, -19.2, 3.6, 0.8), "h": 1.8, "color": Color(0.78, 0.76, 0.7), "top": [59, 33], "n": 2})
+	blocks.append({"r": Vector4(17.5, -11.6, 2.8, 1.4), "h": 0.75, "color": wood, "top": [46, 46, 33], "n": 2})
+	blocks.append({"r": Vector4(17.4, -8.0, 3.0, 0.7), "h": 0.55, "color": dark_wood})
+	blocks.append({"r": Vector4(10.4, -8.4, 2.0, 1.1), "h": 0.75, "color": wood, "top": [53, 46], "n": 1})
+	fixed.append([19, Vector3(16.2, 0, -12.6), 0])
+	fixed.append([19, Vector3(17.5, 0, -12.6), 0])
+	fixed.append([19, Vector3(18.8, 0, -12.6), 0])
+	fixed.append([19, Vector3(16.2, 0, -10.6), 180])
+	fixed.append([19, Vector3(17.5, 0, -10.6), 180])
+	fixed.append([19, Vector3(18.8, 0, -10.6), 180])
+	fixed.append([5, Vector3(9.0, 0, -19.05), 0]) # fridge
+	fixed.append([26, Vector3(14.9, 0, -19.2), 0]) # sink
+	for lz: float in [-13.4, -14.0, -14.6]:
+		fixed.append([42, Vector3(8.55, 0, lz), 90])
+	fixed.append([57, Vector3(22.9, 0, -16.8), 270]) # copier
+	fixed.append([10, Vector3(22.9, 0, -7.4), 270]) # couch
+	fixed.append([56, Vector3(20.6, 0, -7.4), 0]) # coffee table
+	fixed.append([8, Vector3(9.0, 0, -9.8), 90]) # water cooler
+	fixed.append([28, Vector3(8.8, 0, -5.6), 90])
+	fixed.append([15, Vector3(9.2, 0, -17.4), 0])
+	fixed.append([15, Vector3(23.0, 0, -4.8), 0])
+	fixed.append([6, Vector3(15.2, 0, -4.9), 0])
+	fixed.append([6, Vector3(15.6, 0, -18.4), 0])
+	fixed.append([54, Vector3(11.0, 0, -4.8), 0])
+	fixed.append([59, Vector3(22.8, 0, -13.4), 12])
+	fixed.append([27, Vector3(17.4, 0.55, -8.0), 90]) # TV faces the couch
+	fixed.append([14, Vector3(9.1, 0, -8.4), 90])
+	fixed.append([14, Vector3(11.7, 0, -8.4), 270])
+
+	# --- Hallway: six locker banks with noticeboards above, the trophy cabinet and a
+	# drinking fountain on the south wall, plants and bags along the run.
+	for bank: Array in [[-22.8, -3.6, 0.0], [-13.0, -3.6, 0.0], [15.2, -3.6, 0.0],
+			[-22.8, 3.6, 180.0], [-10.8, 3.6, 180.0], [6.8, 3.6, 180.0]]:
+		for i in 6:
+			fixed.append([42, Vector3(float(bank[0]) + float(i) * 0.7, 0, float(bank[1])), float(bank[2])])
+	fixed.append([trophy_case, Vector3(-1.5, 0, 3.55), 180])
+	fixed.append([fountain, Vector3(5.2, 0, 3.5), 180])
+	fixed.append([book_bag, Vector3(-20.2, 0, -2.9), 15])
+	fixed.append([book_bag, Vector3(-9.2, 0, 2.9), 200])
+	fixed.append([15, Vector3(-23.0, 0, 2.7), 0])
+	fixed.append([15, Vector3(22.8, 0, -2.7), 0])
+	fixed.append([6, Vector3(-23.2, 0, -2.7), 0])
+	fixed.append([6, Vector3(13.0, 0, 2.5), 0])
+	fixed.append([54, Vector3(22.8, 0, -3.55), 0])
+	fixed.append([59, Vector3(-3.8, 0, 2.95), 20])
+
+	# --- Cafeteria: serving counter along the west wall, eight picnic tables in
+	# two columns, a kitchen corner, vending machine and drinking water.
+	blocks.append({"r": Vector4(-21.4, 10.0, 2.0, 10.0), "h": 0.95, "color": Color(0.62, 0.65, 0.66)})
+	var table_x: Array[float] = [-17.5, -8.5]
+	var table_z: Array[float] = [7.6, 10.8, 14.0, 17.2]
+	var caf_food: Array[int] = [32, 33, 34]
+	var caf_i := 0
+	for tz: float in table_z:
+		for tx: float in table_x:
+			fixed.append([39, Vector3(tx, 0, tz), 0])
+			fixed.append([46, Vector3(tx - 0.32, 0.79, tz), 0])
+			if caf_i < 7:
+				fixed.append([caf_food[caf_i % 3], Vector3(tx + 0.38, 0.79, tz + 0.02), float(caf_i * 17)])
+				caf_i += 1
+	fixed.append([46, Vector3(-21.4, 0.95, 6.2), 0]) # serving line
+	fixed.append([53, Vector3(-21.4, 0.95, 7.3), 90])
+	fixed.append([46, Vector3(-21.4, 0.95, 9.0), 0])
+	fixed.append([33, Vector3(-21.4, 0.95, 10.4), 0])
+	fixed.append([46, Vector3(-21.4, 0.95, 12.4), 0])
+	fixed.append([35, Vector3(-22.8, 0, 18.8), 0]) # freezer
+	fixed.append([5, Vector3(-22.9, 0, 16.2), 0]) # fridge
+	fixed.append([55, Vector3(-2.1, 0, 8.0), 270]) # vending machine
+	fixed.append([8, Vector3(-2.0, 0, 11.5), 270]) # water cooler
+	fixed.append([6, Vector3(-3.0, 0, 18.8), 0])
+	fixed.append([6, Vector3(-20.0, 0, 5.0), 0])
+	fixed.append([15, Vector3(-2.5, 0, 5.2), 0])
+	fixed.append([15, Vector3(-23.2, 0, 5.8), 0])
+
+	# --- Gym: stepped bleachers on the south wall, court lines, two hoops, balls,
+	# rolled mats, hurdles and a small equipment stack in the north-east corner.
+	blocks.append({"r": Vector4(11.8, 18.0, 24.0, 1.2), "h": 0.6, "color": Color(0.62, 0.45, 0.28), "top": [45, 1], "n": 2})
+	blocks.append({"r": Vector4(11.8, 19.1, 24.0, 1.0), "h": 1.2, "color": Color(0.55, 0.4, 0.25), "top": [45, 4, 1], "n": 3})
+	var hoops := [
+		[Vector3(23.72, 2.75, 10.0), 270.0],
+		[Vector3(-0.72, 2.75, 10.0), 90.0],
+	]
+	fixed.append([45, Vector3(3.0, 0, 16.0), 0])
+	fixed.append([45, Vector3(8.0, 0, 7.0), 0])
+	fixed.append([45, Vector3(15.0, 0, 9.0), 0])
+	fixed.append([45, Vector3(20.0, 0, 15.0), 0])
+	fixed.append([45, Vector3(6.0, 0, 13.0), 0])
+	fixed.append([45, Vector3(12.0, 0, 17.0), 0])
+	fixed.append([gym_mat, Vector3(0.0, 0, 6.5), 90])
+	fixed.append([gym_mat, Vector3(0.0, 0, 8.0), 90])
+	fixed.append([gym_mat, Vector3(0.0, 0, 12.0), 90])
+	fixed.append([hurdle, Vector3(18.5, 0, 6.5), 0])
+	fixed.append([hurdle, Vector3(20.5, 0, 6.5), 0])
+	fixed.append([37, Vector3(14.5, 0, 4.7), 180])
+	fixed.append([37, Vector3(19.5, 0, 4.7), 180])
+	fixed.append([49, Vector3(22.5, 0, 5.0), 10])
+	fixed.append([49, Vector3(23.0, 0, 6.0), -12])
+	fixed.append([6, Vector3(5.0, 0, 5.0), 0])
+	fixed.append([6, Vector3(22.8, 0, 13.0), 0])
+
+	# --- School yard: benches and picnic tables along the strips, planters against
+	# the building, a bike rack by the entrance and two blocky trees in the south lawn.
+	var trees := [
+		[Vector3(-18.0, 0, 24.0), 5.2], [Vector3(18.0, 0, 24.0), 5.2],
+		[Vector3(-18.0, 0, -24.0), 5.0], [Vector3(18.0, 0, -24.0), 5.0],
+	]
+	fixed.append([37, Vector3(26.2, 0, -7.0), 270])
+	fixed.append([37, Vector3(26.2, 0, 7.0), 270])
+	fixed.append([39, Vector3(-8.0, 0, 24.5), 0])
+	fixed.append([39, Vector3(8.0, 0, 24.5), 0])
+	fixed.append([46, Vector3(-8.32, 0.79, 24.5), 0])
+	fixed.append([46, Vector3(7.68, 0.79, 24.5), 0])
+	fixed.append([PropLibrary.id_of("Planter Box"), Vector3(-18.0, 0, 20.7), 0])
+	fixed.append([PropLibrary.id_of("Planter Box"), Vector3(-2.0, 0, 20.7), 0])
+	fixed.append([PropLibrary.id_of("Planter Box"), Vector3(14.0, 0, 20.7), 0])
+	fixed.append([PropLibrary.id_of("Flower Pot"), Vector3(25.4, 0, -4.8), 0])
+	fixed.append([PropLibrary.id_of("Flower Pot"), Vector3(25.4, 0, 4.8), 0])
+	fixed.append([6, Vector3(26.4, 0, -11.0), 0])
+	fixed.append([bike_rack, Vector3(26.3, 0, 11.5), 90])
+
+	# --- Painted walls, whiteboards, noticeboards and room colour accents ---------
+	# Classroom A: sage feature wall, whiteboard with marker strokes, corkboard.
+	panels.append([Vector3(-15.5, 2.25, -19.76), Vector3(8.2, 2.6, 0.02), Color(0.55, 0.62, 0.48)])
+	panels.append([Vector3(-15.5, 2.1, -19.72), Vector3(6.4, 1.65, 0.04), Color(0.22, 0.25, 0.27)])
+	panels.append([Vector3(-15.5, 2.1, -19.69), Vector3(6.2, 1.48, 0.02), chalk])
+	for stroke: Array in [[-17.0, 2.3, 1.4, Color(0.2, 0.45, 0.8)], [-13.6, 2.2, 1.2, Color(0.8, 0.25, 0.2)], [-15.0, 1.85, 2.0, Color(0.2, 0.6, 0.3)]]:
+		panels.append([Vector3(float(stroke[0]), float(stroke[1]), -19.67), Vector3(float(stroke[2]), 0.035, 0.008), stroke[3]])
+	panels.append([Vector3(-15.5, 1.05, -19.67), Vector3(6.2, 0.16, 0.03), Color(0.32, 0.36, 0.34)])
+	panels.append([Vector3(-8.18, 2.0, -11.5), Vector3(0.02, 1.1, 3.0), Color(0.45, 0.32, 0.2)])
+	for paper: Array in [[-8.21, 2.25, -12.1, Color(0.95, 0.95, 0.88)], [-8.21, 1.85, -11.5, Color(0.92, 0.85, 0.55)], [-8.21, 2.2, -10.8, Color(0.8, 0.9, 0.95)]]:
+		panels.append([Vector3(float(paper[0]), float(paper[1]), float(paper[2])), Vector3(0.02, 0.34, 0.26), paper[3]])
+	panels.append([Vector3(-20.0, 2.2, -4.24), Vector3(2.6, 1.2, 0.02), Color(0.84, 0.78, 0.58)])
+	for alpha: Array in [[-20.8, 2.4, Color(0.8, 0.25, 0.2)], [-20.0, 2.1, Color(0.2, 0.45, 0.75)], [-19.2, 2.35, Color(0.25, 0.6, 0.3)]]:
+		panels.append([Vector3(float(alpha[0]), float(alpha[1]), -4.27), Vector3(0.3, 0.3, 0.02), alpha[2]])
+	# Classroom B: teal feature wall, whiteboard, and framed art (it doubles as the art room).
+	panels.append([Vector3(0.0, 2.25, -19.76), Vector3(8.0, 2.6, 0.02), Color(0.38, 0.55, 0.58)])
+	panels.append([Vector3(0.5, 2.1, -19.72), Vector3(6.0, 1.65, 0.04), Color(0.22, 0.25, 0.27)])
+	panels.append([Vector3(0.5, 2.1, -19.69), Vector3(5.8, 1.48, 0.02), chalk])
+	for stroke2: Array in [[-1.0, 2.3, 1.6, Color(0.8, 0.4, 0.2)], [2.1, 2.15, 1.4, Color(0.2, 0.5, 0.75)], [-0.2, 1.8, 1.0, Color(0.55, 0.3, 0.65)]]:
+		panels.append([Vector3(float(stroke2[0]), float(stroke2[1]), -19.67), Vector3(float(stroke2[2]), 0.035, 0.008), stroke2[3]])
+	panels.append([Vector3(0.5, 1.05, -19.67), Vector3(5.8, 0.16, 0.03), Color(0.32, 0.36, 0.34)])
+	for art2: Array in [[-17.2, Color(0.75, 0.35, 0.25)], [-15.4, Color(0.25, 0.5, 0.7)]]:
+		panels.append([Vector3(7.76, 2.1, float(art2[0])), Vector3(0.03, 0.95, 1.1), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(7.73, 2.1, float(art2[0])), Vector3(0.02, 0.78, 0.92), art2[1]])
+	panels.append([Vector3(-5.5, 2.2, -4.24), Vector3(2.8, 1.1, 0.02), Color(0.82, 0.74, 0.56)])
+	for poster2: Array in [[-6.4, 2.3, Color(0.85, 0.45, 0.2)], [-5.5, 2.05, Color(0.25, 0.55, 0.75)], [-4.6, 2.3, Color(0.55, 0.3, 0.65)]]:
+		panels.append([Vector3(float(poster2[0]), float(poster2[1]), -4.27), Vector3(0.5, 0.4, 0.02), poster2[2]])
+	# Staff room: warm backsplash, upper cabinets, noticeboard and a wall clock.
+	panels.append([Vector3(20.0, 1.45, -19.62), Vector3(7.2, 0.8, 0.02), Color(0.4, 0.56, 0.55)])
+	for cz3: float in [17.0, 19.0, 21.0, 23.0]:
+		panels.append([Vector3(cz3, 2.35, -19.53), Vector3(1.7, 0.75, 0.4), cream])
+		panels.append([Vector3(cz3, 2.0, -19.32), Vector3(0.18, 0.05, 0.03), Color(0.2, 0.22, 0.24)])
+	panels.append([Vector3(16.5, 2.2, -4.24), Vector3(3.4, 1.2, 0.02), Color(0.45, 0.32, 0.2)])
+	for paper2: Array in [[15.6, 2.4, Color(0.95, 0.95, 0.88)], [16.7, 2.1, Color(0.92, 0.85, 0.55)], [17.7, 2.35, Color(0.8, 0.9, 0.95)]]:
+		panels.append([Vector3(float(paper2[0]), float(paper2[1]), -4.27), Vector3(0.55, 0.4, 0.02), paper2[2]])
+	panels.append([Vector3(8.24, 2.7, -10.0), Vector3(0.02, 0.7, 0.7), Color(0.93, 0.93, 0.9)])
+	panels.append([Vector3(8.26, 2.7, -10.0), Vector3(0.03, 0.06, 0.2), Color(0.2, 0.2, 0.22)])
+	panels.append([Vector3(8.27, 2.62, -9.96), Vector3(0.03, 0.16, 0.05), Color(0.2, 0.2, 0.22)])
+	# Hallway: noticeboards above the locker banks, an entrance mural and framed art.
+	for board: Array in [[-21.05, -3.76], [-11.25, -3.76], [16.95, -3.76], [-21.05, 3.76], [-9.05, 3.76], [8.55, 3.76]]:
+		panels.append([Vector3(float(board[0]), 2.55, float(board[1])), Vector3(4.2, 0.9, 0.03), Color(0.42, 0.3, 0.18)])
+		panels.append([Vector3(float(board[0]), 2.55, float(board[1]) + (0.02 if float(board[1]) < 0 else -0.02)),
+			Vector3(3.9, 0.72, 0.02), Color(0.78, 0.68, 0.5)])
+		var board_front: float = float(board[1]) + (0.04 if float(board[1]) < 0 else -0.04)
+		for paper_i in 2:
+			panels.append([Vector3(float(board[0]) - 0.9 + paper_i * 1.8, 2.55, board_front),
+				Vector3(0.68, 0.34, 0.01), Color(0.93, 0.9, 0.8) if paper_i == 0 else Color(0.86, 0.78, 0.55)])
+	panels.append([Vector3(-23.75, 2.25, 0.0), Vector3(0.03, 2.3, 6.2), Color(0.22, 0.38, 0.58)])
+	panels.append([Vector3(-23.72, 2.75, 0.0), Vector3(0.03, 0.75, 2.8), Color(0.94, 0.76, 0.25)])
+	panels.append([Vector3(-23.69, 2.75, 0.0), Vector3(0.02, 0.56, 2.2), Color(0.16, 0.3, 0.5)])
+	for art3: Array in [[-17.0, Color(0.65, 0.38, 0.22)], [9.0, Color(0.28, 0.5, 0.62)]]:
+		panels.append([Vector3(float(art3[0]), 2.55, -3.76), Vector3(1.6, 0.85, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(art3[0]), 2.55, -3.73), Vector3(1.4, 0.67, 0.02), art3[1]])
+	# Cafeteria: tiled backsplash and menu boards behind the counter, a bright south wall.
+	panels.append([Vector3(-23.78, 1.6, 10.0), Vector3(0.02, 1.4, 10.4), Color(0.65, 0.72, 0.7)])
+	for mz: float in [6.6, 8.4, 10.2, 12.0, 13.8]:
+		panels.append([Vector3(-23.72, 2.55, mz), Vector3(0.03, 0.8, 1.4), Color(0.16, 0.22, 0.26)])
+		panels.append([Vector3(-23.69, 2.55, mz), Vector3(0.02, 0.64, 1.24), Color(0.2, 0.3, 0.26)])
+		for line_i in 2:
+			panels.append([Vector3(-23.675, 2.66 - line_i * 0.22, mz), Vector3(0.01, 0.035, 0.82), Color(0.9, 0.86, 0.7)])
+	panels.append([Vector3(-12.0, 2.35, 19.76), Vector3(20.0, 2.5, 0.02), Color(0.72, 0.55, 0.38)])
+	for art4: Array in [[-20.0, Color(0.2, 0.45, 0.7)], [-12.0, Color(0.85, 0.4, 0.2)], [-4.0, Color(0.3, 0.6, 0.3)]]:
+		panels.append([Vector3(float(art4[0]), 2.45, 19.73), Vector3(1.6, 0.9, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(art4[0]), 2.45, 19.7), Vector3(1.4, 0.72, 0.02), art4[1]])
+	# Gym: safety padding strips, a red/blue wall band and a scoreboard backing.
+	panels.append([Vector3(23.78, 0.75, 10.0), Vector3(0.02, 1.3, 12.0), Color(0.28, 0.42, 0.66)])
+	panels.append([Vector3(-0.78, 0.75, 10.0), Vector3(0.02, 1.3, 12.0), Color(0.62, 0.3, 0.28)])
+	panels.append([Vector3(23.78, 2.9, 10.0), Vector3(0.02, 0.28, 15.0), Color(0.92, 0.83, 0.55)])
+	panels.append([Vector3(-0.78, 2.9, 10.0), Vector3(0.02, 0.28, 15.0), Color(0.92, 0.83, 0.55)])
+	for banner: Array in [[2.0, Color(0.8, 0.3, 0.25)], [12.0, Color(0.25, 0.45, 0.7)], [22.0, Color(0.3, 0.6, 0.3)]]:
+		panels.append([Vector3(float(banner[0]), 3.55, 4.24), Vector3(2.2, 0.7, 0.04), banner[1]])
+	panels.append([Vector3(12.0, 3.15, 4.22), Vector3(5.0, 1.2, 0.02), Color(0.12, 0.14, 0.16)])
+	# Yard: a blue entrance canopy band and school sign backing on the east wall.
+	panels.append([Vector3(24.21, 3.35, 0.0), Vector3(0.01, 0.16, 5.4), Color(0.18, 0.3, 0.5)])
+	panels.append([Vector3(24.21, 2.95, 0.0), Vector3(0.01, 1.3, 4.6), Color(0.12, 0.18, 0.26)])
+	panels.append([Vector3(24.21, 2.95, 0.0), Vector3(0.012, 1.1, 4.2), Color(0.2, 0.34, 0.56)])
+	# --- Furniture fronts so big solid blocks read as real desks, counters and shelves ---
+	# Classroom A built-in bookcase (west face of the solid shelf block).
+	for sy: float in [0.22, 0.62, 1.02, 1.42, 1.82]:
+		panels.append([Vector3(-9.22, sy, -16.8), Vector3(0.03, 0.035, 3.3), Color(0.44, 0.3, 0.18)])
+	for sz2: float in [-18.35, -16.8, -15.25]:
+		panels.append([Vector3(-9.22, 0.95, sz2), Vector3(0.03, 1.86, 0.045), Color(0.44, 0.3, 0.18)])
+	var book_cols: Array[Color] = [Color(0.7, 0.25, 0.22), Color(0.22, 0.42, 0.68), Color(0.86, 0.7, 0.24),
+		Color(0.24, 0.56, 0.3), Color(0.55, 0.3, 0.62), Color(0.85, 0.55, 0.25)]
+	for shelf_i in 4:
+		for book_i in 4:
+			panels.append([Vector3(-9.25, 0.24 + shelf_i * 0.4 + 0.11, -18.1 + book_i * 0.78 + shelf_i * 0.1),
+				Vector3(0.03, 0.2, 0.14), book_cols[(book_i + shelf_i) % book_cols.size()]])
+	# Cubby fronts for both classrooms.
+	for cub: float in [-21.3, 5.0]:
+		panels.append([Vector3(cub, 0.73, -5.34), Vector3(4.5, 1.22, 0.02), Color(0.34, 0.23, 0.14)])
+		for sy2: float in [0.32, 0.72, 1.12]:
+			panels.append([Vector3(cub, sy2, -5.36), Vector3(4.5, 0.04, 0.03), Color(0.46, 0.32, 0.19)])
+		for dx2: float in [-2.2, -1.1, 0.0, 1.1, 2.2]:
+			panels.append([Vector3(cub + dx2, 0.7, -5.36), Vector3(0.045, 1.25, 0.03), Color(0.46, 0.32, 0.19)])
+		for bin_i in 4:
+			panels.append([Vector3(cub - 1.65 + bin_i * 1.1, 0.2, -5.37), Vector3(0.62, 0.26, 0.05),
+				book_cols[bin_i % book_cols.size()]])
+	# Teacher desk fronts (drawers, kick and handles).
+	for dx3: float in [-15.5, 4.5]:
+		panels.append([Vector3(dx3, 0.42, -17.6), Vector3(2.36, 0.52, 0.03), Color(0.57, 0.43, 0.28)])
+		panels.append([Vector3(dx3, 0.1, -17.6), Vector3(2.36, 0.14, 0.03), Color(0.3, 0.21, 0.13)])
+		for ox2: float in [-0.58, 0.58]:
+			panels.append([Vector3(dx3 + ox2, 0.48, -17.58), Vector3(0.5, 0.035, 0.02), Color(0.28, 0.3, 0.32)])
+	# Staff kitchen run: cabinet fronts, handles, countertop lip and kick.
+	panels.append([Vector3(20.0, 0.48, -18.68), Vector3(7.12, 0.72, 0.03), Color(0.8, 0.79, 0.74)])
+	panels.append([Vector3(20.0, 0.08, -18.68), Vector3(7.12, 0.13, 0.03), Color(0.34, 0.34, 0.33)])
+	panels.append([Vector3(20.0, 0.96, -19.15), Vector3(7.28, 0.045, 1.0), Color(0.9, 0.89, 0.84)])
+	for seam_x: float in [16.8, 18.2, 19.6, 21.0, 22.4, 23.4]:
+		panels.append([Vector3(seam_x, 0.48, -18.66), Vector3(0.03, 0.66, 0.02), Color(0.66, 0.65, 0.61)])
+	for handle_x: float in [17.3, 18.7, 20.1, 21.5, 22.9]:
+		panels.append([Vector3(handle_x, 0.67, -18.64), Vector3(0.22, 0.045, 0.025), Color(0.3, 0.32, 0.34)])
+	panels.append([Vector3(12.1, 0.9, -18.78), Vector3(3.52, 1.62, 0.03), Color(0.75, 0.73, 0.67)])
+	panels.append([Vector3(12.1, 0.08, -18.78), Vector3(3.52, 0.13, 0.03), Color(0.32, 0.32, 0.31)])
+	for seam_x2: float in [10.9, 12.1, 13.3]:
+		panels.append([Vector3(seam_x2, 0.9, -18.76), Vector3(0.03, 1.5, 0.02), Color(0.6, 0.59, 0.54)])
+	for handle_x2: float in [11.5, 12.7]:
+		panels.append([Vector3(handle_x2, 1.2, -18.74), Vector3(0.2, 0.045, 0.025), Color(0.3, 0.32, 0.34)])
+	# Staff dining table, TV stand and meeting table: tops, aprons and legs.
+	panels.append([Vector3(17.5, 0.77, -11.6), Vector3(2.92, 0.045, 1.52), Color(0.45, 0.32, 0.21)])
+	panels.append([Vector3(17.5, 0.62, -10.88), Vector3(2.68, 0.22, 0.03), Color(0.4, 0.28, 0.18)])
+	for leg_x: float in [16.3, 18.7]:
+		panels.append([Vector3(leg_x, 0.35, -10.88), Vector3(0.13, 0.7, 0.09), Color(0.4, 0.28, 0.18)])
+	panels.append([Vector3(17.4, 0.56, -7.64), Vector3(2.94, 0.44, 0.03), Color(0.27, 0.18, 0.12)])
+	panels.append([Vector3(17.4, 0.3, -7.63), Vector3(2.7, 0.03, 0.02), Color(0.5, 0.38, 0.25)])
+	panels.append([Vector3(17.4, 0.58, -8.0), Vector3(3.04, 0.045, 0.74), Color(0.45, 0.32, 0.21)])
+	panels.append([Vector3(10.4, 0.77, -8.4), Vector3(2.08, 0.045, 1.18), Color(0.45, 0.32, 0.21)])
+	panels.append([Vector3(10.4, 0.6, -7.84), Vector3(1.86, 0.22, 0.03), Color(0.4, 0.28, 0.18)])
+	# Staff lounge art on the south wall.
+	for art5: Array in [[19.2, 2.4, Color(0.35, 0.5, 0.65)], [21.6, 2.4, Color(0.7, 0.45, 0.25)]]:
+		panels.append([Vector3(float(art5[0]), float(art5[1]), -4.24), Vector3(1.9, 1.1, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(art5[0]), float(art5[1]), -4.27), Vector3(1.7, 0.9, 0.02), art5[2]])
+	# Cafeteria serving counter front, lip and sneeze guard.
+	panels.append([Vector3(-20.38, 0.48, 10.0), Vector3(0.03, 0.72, 9.9), Color(0.82, 0.82, 0.78)])
+	panels.append([Vector3(-20.38, 0.08, 10.0), Vector3(0.03, 0.13, 9.9), Color(0.34, 0.34, 0.33)])
+	panels.append([Vector3(-21.4, 0.96, 10.0), Vector3(2.1, 0.045, 10.2), Color(0.9, 0.9, 0.86)])
+	for seam_z: float in [5.5, 7.0, 8.5, 10.0, 11.5, 13.0, 14.5]:
+		panels.append([Vector3(-20.36, 0.48, seam_z), Vector3(0.02, 0.66, 0.03), Color(0.68, 0.68, 0.64)])
+	for handle_z: float in [6.2, 9.2, 12.2]:
+		panels.append([Vector3(-20.34, 0.67, handle_z), Vector3(0.025, 0.045, 0.22), Color(0.3, 0.32, 0.34)])
+	# Cafeteria / gym divider: deep blue band with framed lunch posters.
+	panels.append([Vector3(-1.22, 2.25, 12.0), Vector3(0.02, 2.4, 15.4), Color(0.32, 0.44, 0.58)])
+	for art6: Array in [[7.5, Color(0.9, 0.55, 0.25)], [12.0, Color(0.35, 0.62, 0.4)], [16.5, Color(0.75, 0.35, 0.3)]]:
+		panels.append([Vector3(-1.23, 2.35, float(art6[0])), Vector3(0.04, 1.1, 1.4), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(-1.25, 2.35, float(art6[0])), Vector3(0.02, 0.9, 1.2), art6[1]])
+	# Gym bleacher fronts and painted section stripes.
+	panels.append([Vector3(11.8, 0.56, 17.38), Vector3(24.0, 0.09, 0.05), Color(0.72, 0.54, 0.33)])
+	panels.append([Vector3(11.8, 1.16, 18.58), Vector3(24.0, 0.09, 0.05), Color(0.72, 0.54, 0.33)])
+	for stripe: Array in [[4.0, Color(0.25, 0.45, 0.7)], [12.0, Color(0.75, 0.3, 0.26)], [20.0, Color(0.25, 0.45, 0.7)]]:
+		panels.append([Vector3(float(stripe[0]), 0.32, 17.36), Vector3(2.2, 0.42, 0.04), stripe[1]])
+	# Gym banners on the south wall.
+	for banner2: Array in [[1.0, Color(0.78, 0.28, 0.24)], [10.0, Color(0.25, 0.45, 0.7)], [21.0, Color(0.3, 0.58, 0.32)]]:
+		panels.append([Vector3(float(banner2[0]), 3.35, 19.74), Vector3(2.2, 0.7, 0.04), banner2[1]])
+	# Hallway posters on the blank wall stretches.
+	for poster: Array in [[-17.0, 1.5, Color(0.85, 0.6, 0.25)], [2.5, 2.45, Color(0.62, 0.78, 0.82)], [15.5, 2.45, Color(0.75, 0.45, 0.35)]]:
+		panels.append([Vector3(float(poster[0]), float(poster[1]), -3.76), Vector3(1.5, 0.9, 0.04), Color(0.23, 0.18, 0.14)])
+		panels.append([Vector3(float(poster[0]), float(poster[1]), -3.73), Vector3(1.3, 0.7, 0.02), poster[2]])
+
+	# --- Windows: strip windows high on the outside walls and above the counters ---
+	windows = [
+		[Vector3(-21.5, 3.25, -19.7), Vector3(3.0, 0.9, 0.06), 0.0],
+		[Vector3(-9.5, 3.25, -19.7), Vector3(2.6, 0.9, 0.06), 0.0],
+		[Vector3(-23.7, 3.25, -16.0), Vector3(3.0, 0.9, 0.06), 90.0],
+		[Vector3(-23.7, 3.25, -8.0), Vector3(3.0, 0.9, 0.06), 90.0],
+		[Vector3(-6.5, 3.25, -19.7), Vector3(2.4, 0.9, 0.06), 0.0],
+		[Vector3(6.0, 3.25, -19.7), Vector3(2.4, 0.9, 0.06), 0.0],
+		[Vector3(7.7, 3.25, -16.0), Vector3(2.8, 0.9, 0.06), 270.0],
+		[Vector3(11.5, 3.25, -19.7), Vector3(3.0, 0.9, 0.06), 0.0],
+		[Vector3(20.0, 3.25, -19.7), Vector3(3.4, 0.9, 0.06), 0.0],
+		[Vector3(23.7, 3.25, -12.0), Vector3(3.2, 0.9, 0.06), 270.0],
+		[Vector3(-23.7, 3.25, 17.0), Vector3(3.2, 0.9, 0.06), 90.0],
+		[Vector3(-18.0, 3.25, 19.7), Vector3(3.4, 0.9, 0.06), 180.0],
+		[Vector3(-6.0, 3.25, 19.7), Vector3(3.4, 0.9, 0.06), 180.0],
+		[Vector3(5.0, 3.25, 19.7), Vector3(3.0, 0.9, 0.06), 180.0],
+		[Vector3(15.0, 3.25, 19.7), Vector3(3.0, 0.9, 0.06), 180.0],
+		[Vector3(23.7, 3.25, 8.0), Vector3(3.0, 0.9, 0.06), 270.0],
+		[Vector3(23.7, 3.25, 15.0), Vector3(3.0, 0.9, 0.06), 270.0],
+	]
+	# Gym roof trusses and gym hoops.
+	var beams: Array = []
+	for bz: float in [6.0, 9.5, 13.0, 16.5, 19.0]:
+		beams.append([Vector3(11.5, 3.95, bz), Vector3(25.0, 0.22, 0.22), Color(0.3, 0.33, 0.35)])
+
+	# --- Floor paint: hallway guide line and thresholds, cafeteria queue line and
+	# crosswalk, gym court lines and free-throw lanes.
+	marks.append([Rect2(-23.6, -0.06, 47.2, 0.12), Color(0.24, 0.42, 0.68)])
+	marks.append([Rect2(-15.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-1.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(12.8, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-13.2, 3.88, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(1.8, 3.88, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(23.88, -2.0, 0.24, 4.0), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-14.2, 20.3, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-20.0, 5.2, 0.12, 9.6), Color(0.9, 0.78, 0.28)])
+	marks.append([Rect2(-23.6, 5.0, 2.0, 0.12), Color(0.9, 0.78, 0.28)])
+	for i in 3:
+		marks.append([Rect2(24.4, -1.6 + i * 1.2, 3.4, 0.45), Color(0.9, 0.9, 0.86)])
+	# Painted playground games on the south apron: hopscotch and a four-square court.
+	for hop: Array in [[-13.8, 20.8, Color(0.88, 0.4, 0.3)], [-12.75, 20.8, Color(0.94, 0.78, 0.25)],
+			[-13.25, 21.75, Color(0.3, 0.58, 0.9)], [-13.8, 22.7, Color(0.35, 0.65, 0.35)],
+			[-12.75, 22.7, Color(0.8, 0.35, 0.65)]]:
+		marks.append([Rect2(float(hop[0]), float(hop[1]), 0.85, 0.85), hop[2]])
+	for quad: Array in [[9.9, 20.9, Color(0.35, 0.58, 0.88)], [10.9, 20.9, Color(0.85, 0.4, 0.32)],
+			[9.9, 21.9, Color(0.35, 0.65, 0.38)], [10.9, 21.9, Color(0.9, 0.75, 0.25)]]:
+		marks.append([Rect2(float(quad[0]), float(quad[1]), 0.9, 0.9), quad[2]])
+	marks.append([Rect2(9.9, 21.82, 1.9, 0.06), Color(0.94, 0.94, 0.9)])
+	marks.append([Rect2(10.81, 20.9, 0.06, 1.9), Color(0.94, 0.94, 0.9)])
+	marks.append([Rect2(1.0, 6.0, 22.0, 0.1), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(1.0, 15.9, 22.0, 0.1), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(1.0, 6.0, 0.1, 10.0), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(22.9, 6.0, 0.1, 10.0), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(11.95, 6.0, 0.12, 10.0), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(1.0, 9.4, 3.0, 0.1), Color(0.92, 0.92, 0.88)])
+	marks.append([Rect2(20.0, 9.4, 3.0, 0.1), Color(0.92, 0.92, 0.88)])
+
+	# --- Ceiling lights -----------------------------------------------------------------
+	hang = [
+		[Vector3(-19.0, 3.1, -16.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(-13.0, 3.1, -16.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(-19.0, 3.1, -8.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(-13.0, 3.1, -8.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(-4.0, 3.1, -16.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(2.0, 3.1, -16.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(-4.0, 3.1, -8.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(2.0, 3.1, -8.0), Color(1.0, 0.95, 0.84), 9.0, 1.4],
+		[Vector3(12.0, 3.1, -18.0), Color(1.0, 0.93, 0.8), 9.0, 1.4],
+		[Vector3(20.0, 3.1, -18.0), Color(1.0, 0.93, 0.8), 9.0, 1.4],
+		[Vector3(12.0, 3.1, -11.0), Color(1.0, 0.93, 0.8), 9.0, 1.3],
+		[Vector3(20.0, 3.1, -11.0), Color(1.0, 0.93, 0.8), 9.0, 1.3],
+		[Vector3(-21.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(-14.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(-7.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(0.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(7.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(14.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(21.0, 3.1, 0.0), Color(0.9, 0.94, 1.0), 9.0, 1.3],
+		[Vector3(-16.0, 3.1, 8.0), Color(1.0, 0.93, 0.82), 9.0, 1.4],
+		[Vector3(-8.0, 3.1, 8.0), Color(1.0, 0.93, 0.82), 9.0, 1.4],
+		[Vector3(-16.0, 3.1, 15.0), Color(1.0, 0.93, 0.82), 9.0, 1.4],
+		[Vector3(-8.0, 3.1, 15.0), Color(1.0, 0.93, 0.82), 9.0, 1.4],
+		[Vector3(4.0, 3.3, 8.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+		[Vector3(12.0, 3.3, 8.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+		[Vector3(20.0, 3.3, 8.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+		[Vector3(4.0, 3.3, 15.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+		[Vector3(12.0, 3.3, 15.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+		[Vector3(20.0, 3.3, 15.0), Color(1.0, 0.9, 0.76), 10.0, 1.5],
+	]
+
+	# --- Signs --------------------------------------------------------------------------
+	signs = [
+		[Vector3(-15.5, 3.3, -4.24), 180.0, "CLASSROOM A", 2.8, Color(0.18, 0.3, 0.48)],
+		[Vector3(-1.0, 3.3, -4.24), 180.0, "CLASSROOM B", 2.8, Color(0.18, 0.36, 0.38)],
+		[Vector3(13.0, 3.3, -4.24), 180.0, "STAFF ROOM", 2.6, Color(0.32, 0.24, 0.16)],
+		[Vector3(-13.0, 3.3, 4.24), 0.0, "CAFETERIA", 2.6, Color(0.32, 0.24, 0.16)],
+		[Vector3(3.0, 3.3, 4.24), 0.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
+		[Vector3(-15.0, 3.3, -3.72), 0.0, "CLASSROOM A", 2.8, Color(0.18, 0.3, 0.48)],
+		[Vector3(-1.0, 3.3, -3.72), 0.0, "CLASSROOM B", 2.8, Color(0.18, 0.36, 0.38)],
+		[Vector3(13.0, 3.3, -3.72), 0.0, "STAFF ROOM", 2.6, Color(0.32, 0.24, 0.16)],
+		[Vector3(-13.0, 3.3, 3.72), 180.0, "CAFETERIA", 2.6, Color(0.32, 0.24, 0.16)],
+		[Vector3(3.0, 3.3, 3.72), 180.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
+		[Vector3(-13.0, 3.3, 20.24), 0.0, "CAFETERIA", 2.6, Color(0.32, 0.24, 0.16)],
+		[Vector3(10.0, 3.3, 20.24), 0.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
+		[Vector3(-13.0, 3.3, 19.72), 180.0, "TO YARD", 2.0, Color(0.24, 0.32, 0.2)],
+		[Vector3(23.72, 3.4, 0.0), 270.0, "WELCOME", 2.4, Color(0.18, 0.26, 0.4)],
+		[Vector3(24.28, 3.35, 0.0), 90.0, "PROP HUNT HIGH", 4.2, Color(0.14, 0.22, 0.34)],
+		[Vector3(12.0, 3.15, 4.28), 0.0, "HOME  0  -  0  GUEST", 4.6, Color(0.1, 0.12, 0.14)],
+		[Vector3(-20.0, 2.75, 19.7), 180.0, "LUNCH", 2.2, Color(0.35, 0.24, 0.16)],
+		[Vector3(-1.5, 3.3, 3.72), 180.0, "TROPHIES", 1.8, Color(0.3, 0.24, 0.15)],
+		[Vector3(6.0, 3.4, -3.72), 0.0, "HALLWAY", 2.2, Color(0.18, 0.26, 0.4)],
+	]
+
+	var lights: Array = [
+		[Vector3(23.0, 2.9, 10.0), Color(0.35, 0.6, 1.0), 5.0],
+		[Vector3(-0.2, 2.9, 10.0), Color(1.0, 0.4, 0.3), 5.0],
+		[Vector3(-22.8, 2.7, 10.0), Color(1.0, 0.72, 0.42), 5.5],
+		[Vector3(20.0, 2.6, -18.9), Color(1.0, 0.82, 0.55), 4.5],
+		[Vector3(8.9, 2.5, -12.0), Color(0.45, 0.7, 1.0), 4.0],
 	]
 	return {
 		"name": "School",
-		"desc": "Classrooms, a locker hallway, gym and cafeteria.",
+		"desc": "Two classrooms, a locker hallway, staff room, cafeteria, gym and school yard.",
 		"outside_name": "School yard",
 		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
 		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
+		"wainscot_color": Color(0.38, 0.5, 0.58), "trim_color": Color(0.14, 0.19, 0.27),
 		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),
 		"sun_rot": Vector3(-50, 35, 0), "sun_color": Color(1.0, 0.95, 0.85),
 		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(16, 1, -16),
 		"tints": [
-			[Rect2(-24, -20, 16, 16), Color(0.6, 0.5, 0.4)], # classroom A
+			[Rect2(-24, -20, 16, 16), Color(0.6, 0.5, 0.39)], # classroom A wood floor
 			[Rect2(-8, -20, 16, 16), Color(0.58, 0.52, 0.44)], # classroom B
-			[Rect2(8, -20, 16, 16), Color(0.5, 0.45, 0.52)], # staff room
+			[Rect2(8, -20, 16, 16), Color(0.47, 0.47, 0.51)], # staff carpet
 			[Rect2(-24, -4, 48, 8), Color(0.7, 0.72, 0.74)], # hallway tiles
 			[Rect2(-24, 4, 23, 16), Color(0.66, 0.7, 0.64)], # cafeteria
 			[Rect2(-1, 4, 25, 16), Color(0.64, 0.53, 0.34)], # gym wood
-			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7)], # blue mat
-			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28)], # red mat
+			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7), 0.03, 0.012], # blue mat
+			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28), 0.03, 0.012], # red mat
+			[Rect2(24.2, -3.5, 3.6, 7.0), Color(0.62, 0.63, 0.6), 0.012, 0.018], # entrance path
+			[Rect2(-14, 20.2, 28, 3.6), Color(0.62, 0.63, 0.6), 0.012, 0.018], # south apron
+		],
+		"checker": [
+			[Rect2(-23.8, -3.8, 47.6, 7.6), 1.5, Color(0.72, 0.73, 0.72), Color(0.58, 0.61, 0.63)],
+			[Rect2(-23.8, 4.3, 22.6, 15.4), 1.5, Color(0.74, 0.68, 0.56), Color(0.5, 0.44, 0.36)],
 		],
 		"walls": walls,
 		"blocks": blocks,
 		"fixed_decoys": fixed,
+		"floor_marks": marks,
+		"wall_panels": panels,
+		"windows": windows,
+		"hoops": hoops,
+		"trees": trees,
+		"beams": beams,
+		"hang_lights": hang,
+		"signs": signs,
+		"doorways": doorways,
 		"rooms": [
-			[Rect2(-23, -19, 14, 14), 10, [43, 19, 44, 1, 6, 32]], # classroom A
-			[Rect2(-7, -19, 14, 14), 10, [43, 19, 44, 1, 6, 32]], # classroom B
-			[Rect2(9, -19, 14, 14), 6, [43, 19, 1, 6, 32]], # staff room
-			[Rect2(-22, -3.2, 44, 6.4), 15, [1, 6, 13, 42, 19, 32]], # hallway
-			[Rect2(-23, 5, 21, 14), 15, [39, 46, 19, 6, 1, 32]], # cafeteria
-			[Rect2(0, 5, 23, 14), 12, [45, 4, 3, 1, 6]], # gym
+			[Rect2(-22.8, -18.8, 13.6, 13.6), 1, [43, 19, 44, 1, 6, 32]], # classroom A
+			[Rect2(-6.8, -18.8, 13.6, 13.6), 0, [43, 19, 44, 1, 6, 32]], # classroom B
+			[Rect2(9.2, -18.8, 13.6, 13.6), 0, [43, 19, 1, 6, 32]], # staff room
+			[Rect2(-21.8, -3.0, 43.6, 6.0), 0, [1, 6, 13, 42, 19, 32]], # hallway
+			[Rect2(-22.8, 5.2, 20.6, 13.6), 0, [39, 46, 19, 6, 1, 32]], # cafeteria
+			[Rect2(0.2, 5.2, 22.6, 13.6), 2, [45, 4, 3, 1, 6]], # gym
 		],
 		"room_names": [
 			[Rect2(-23, -19, 14, 14), "Classroom A", -1.0, 10.0],
@@ -1795,14 +2253,7 @@ static func _def_school() -> Dictionary:
 			[Rect2(0, 5, 23, 14), "Gym", -1.0, 10.0],
 			[Rect2(-28, -28, 56, 56), "School yard", -1.0, 10.0],
 		],
-		"lights": [
-			[Vector3(0, 3.4, 0), Color(1.0, 0.95, 0.85), 14.0],
-			[Vector3(-16, 3.4, -12), Color(1.0, 0.95, 0.85), 10.0],
-			[Vector3(0, 3.4, -12), Color(1.0, 0.95, 0.85), 10.0],
-			[Vector3(16, 3.4, -12), Color(1.0, 0.9, 0.8), 9.0],
-			[Vector3(-12, 3.4, 12), Color(1.0, 0.95, 0.85), 11.0],
-			[Vector3(12, 3.4, 12), Color(1.0, 0.92, 0.8), 12.0],
-		],
+		"lights": lights,
 	}
 
 
@@ -1822,7 +2273,9 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 
 	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"])
 	for t in d["tints"]:
-		_floor_tint(map, t[0], t[1])
+		var ty: float = float(t[2]) if t.size() > 2 else 0.01
+		var tt: float = float(t[3]) if t.size() > 3 else 0.02
+		_floor_tint(map, t[0], t[1], ty, tt)
 	for ch in d.get("checker", []):
 		_checker(map, ch[0], float(ch[1]), ch[2], ch[3])
 	for fm in d.get("floor_marks", []):
@@ -1841,6 +2294,10 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_visual_box(map, p[0], p[1], p[2])
 	for win in d.get("windows", []):
 		_window(map, win[0], win[1], float(win[2]))
+	for hp in d.get("hoops", []):
+		_hoop(map, hp[0], float(hp[1]))
+	for tr in d.get("trees", []):
+		_tree(map, tr[0], float(tr[1]))
 	for dw in d.get("doorways", []):
 		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d)
 	for bm in d.get("beams", []):
@@ -2246,16 +2703,17 @@ static func _wall_trim(map: Node3D, d: Dictionary) -> void:
 	_visual_box(map, Vector3(0, wall_h + 0.035, -half), Vector3(half * 2.0, 0.07, 0.6), trim)
 	_visual_box(map, Vector3(half, wall_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
 	_visual_box(map, Vector3(-half, wall_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
-	# Interior partitions, both faces.
+	# Interior partitions, both faces. `inward` must point from each face into its room,
+	# otherwise the trim ends up buried inside the wall.
 	for w: Vector4 in d["walls"]:
 		var sx := w.z
 		var sz := w.w
 		if sx >= sz:
-			_wall_band(map, "x", w.x, sx, w.y + sz * 0.5, -1.0, wh, wain, trim)
-			_wall_band(map, "x", w.x, sx, w.y - sz * 0.5, 1.0, wh, wain, trim)
+			_wall_band(map, "x", w.x, sx, w.y + sz * 0.5, 1.0, wh, wain, trim)
+			_wall_band(map, "x", w.x, sx, w.y - sz * 0.5, -1.0, wh, wain, trim)
 		else:
-			_wall_band(map, "z", w.y, sz, w.x + sx * 0.5, -1.0, wh, wain, trim)
-			_wall_band(map, "z", w.y, sz, w.x - sx * 0.5, 1.0, wh, wain, trim)
+			_wall_band(map, "z", w.y, sz, w.x + sx * 0.5, 1.0, wh, wain, trim)
+			_wall_band(map, "z", w.y, sz, w.x - sx * 0.5, -1.0, wh, wain, trim)
 		_visual_box(map, Vector3(w.x, wall_h + 0.03, w.y), Vector3(sx + 0.04, 0.06, sz + 0.04), trim)
 
 
@@ -2342,6 +2800,103 @@ static func _window(map: Node3D, center: Vector3, size: Vector3, yaw_deg: float)
 		g.add_child(mi)
 
 
+## A wall-mounted gym hoop: backboard, painted target square, support arm, rim and net.
+## The group's local +Z points out of the wall into the court.
+static func _hoop(map: Node3D, center: Vector3, yaw_deg: float) -> void:
+	var g := Node3D.new()
+	g.position = center
+	g.rotation_degrees.y = yaw_deg
+	map.add_child(g)
+	var frame := PropLibrary.color_material(Color(0.18, 0.2, 0.22))
+	var board := PropLibrary.color_material(Color(0.93, 0.94, 0.9))
+	var orange := PropLibrary.color_material(Color(0.95, 0.48, 0.14))
+	var net := PropLibrary.color_material(Color(0.9, 0.9, 0.86))
+	var parts: Array = [
+		[Vector3(0, 0, 0), Vector3(1.8, 1.1, 0.06), board],
+		[Vector3(0, 0.57, 0.02), Vector3(1.92, 0.08, 0.08), frame],
+		[Vector3(0, -0.57, 0.02), Vector3(1.92, 0.08, 0.08), frame],
+		[Vector3(-0.92, 0, 0.02), Vector3(0.08, 1.1, 0.08), frame],
+		[Vector3(0.92, 0, 0.02), Vector3(0.08, 1.1, 0.08), frame],
+		[Vector3(0, -0.1, 0.035), Vector3(0.62, 0.05, 0.02), orange],
+		[Vector3(0, -0.48, 0.035), Vector3(0.62, 0.05, 0.02), orange],
+		[Vector3(-0.29, -0.29, 0.035), Vector3(0.05, 0.44, 0.02), orange],
+		[Vector3(0.29, -0.29, 0.035), Vector3(0.05, 0.44, 0.02), orange],
+		[Vector3(0, -0.32, -0.24), Vector3(0.14, 0.14, 0.48), frame],
+	]
+	for p: Array in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = p[1]
+		mi.mesh = bm
+		mi.material_override = p[2]
+		mi.position = p[0]
+		g.add_child(mi)
+	# Rim: twelve small boxes around a circle, plus four net strands.
+	var rim_y := -0.55
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.1, 0.045, 0.045)
+		mi.mesh = bm
+		mi.material_override = orange
+		mi.position = Vector3(sin(a) * 0.22, rim_y, 0.33 + cos(a) * 0.22)
+		mi.rotation.y = a
+		g.add_child(mi)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.025, 0.36, 0.025)
+			mi.mesh = bm
+			mi.material_override = net
+			mi.position = Vector3(sx * 0.17, rim_y - 0.2, 0.33 + sz * 0.17)
+			g.add_child(mi)
+
+
+## A leafy yard tree: a solid trunk plus three layered low-poly crowns. Round crowns give a
+## soft shadow instead of the ugly stair-step shade a stack of boxes would cast.
+static func _tree(map: Node3D, base: Vector3, height: float) -> void:
+	var trunk_h := height * 0.62
+	var trunk := StaticBody3D.new()
+	trunk.collision_layer = PH.LAYER_WORLD
+	trunk.collision_mask = 0
+	trunk.position = base + Vector3(0, trunk_h * 0.5, 0)
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.3
+	shape.height = trunk_h
+	cs.shape = shape
+	trunk.add_child(cs)
+	var tm := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.18
+	cm.bottom_radius = 0.3
+	cm.height = trunk_h
+	cm.radial_segments = 12
+	tm.mesh = cm
+	tm.material_override = PropLibrary.color_material(Color(0.42, 0.3, 0.18))
+	trunk.add_child(tm)
+	map.add_child(trunk)
+	var crowns: Array = [
+		[Vector3(0, height * 0.72, 0), 1.6, 2.6, Color(0.22, 0.44, 0.24)],
+		[Vector3(0.28, height * 0.88, 0.18), 1.25, 2.0, Color(0.28, 0.52, 0.27)],
+		[Vector3(-0.2, height * 1.0, -0.22), 0.9, 1.5, Color(0.34, 0.58, 0.3)],
+	]
+	for cr: Array in crowns:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = float(cr[1])
+		sm.height = float(cr[2])
+		sm.radial_segments = 16
+		sm.rings = 8
+		mi.mesh = sm
+		mi.material_override = PropLibrary.color_material(cr[3])
+		var offset: Vector3 = cr[0]
+		mi.position = base + offset
+		map.add_child(mi)
+
+
 ## A hanging warehouse lamp: chain, shade, glowing bulb and an omni light.
 static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energy: float, night: bool) -> void:
 	var lamp := Node3D.new()
@@ -2357,6 +2912,7 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	chain.mesh = cm
 	chain.material_override = PropLibrary.color_material(Color(0.3, 0.31, 0.32))
 	chain.position.y = 0.38 + chain_h * 0.5
+	chain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp.add_child(chain)
 	var shade := MeshInstance3D.new()
 	var sm := CylinderMesh.new()
@@ -2367,6 +2923,7 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	shade.mesh = sm
 	shade.material_override = PropLibrary.color_material(Color(0.25, 0.28, 0.3))
 	shade.position.y = 0.25
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # no big discs on the floor
 	lamp.add_child(shade)
 	var bulb := MeshInstance3D.new()
 	var bm := SphereMesh.new()
@@ -2377,12 +2934,14 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	bulb.mesh = bm
 	bulb.material_override = PropLibrary.color_material(color, true)
 	bulb.position.y = 0.02
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp.add_child(bulb)
 	var light := OmniLight3D.new()
 	light.position = pos + Vector3(0, -0.12, 0)
 	light.light_color = color
 	light.omni_range = range_m * (1.25 if night else 1.0)
 	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy
+	light.shadow_enabled = false
 	map.add_child(light)
 
 

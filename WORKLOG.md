@@ -534,3 +534,28 @@ the 150-220 Playground decoy range. Checked before/after screenshots of the play
 lawn, gazebo/kiosk, garden, pond, court, toilet (outside/inside/side), yard, north meadow and night
 lighting. `--import` clean and the full smoke test passed (one earlier full run hit the documented C
 bot-luck flake; C passed on rerun).
+
+## 2026-12-09 - School quality/density pass (DeepSeek)
+Heavy pass on map 5 only. Decoys went from 152 to 218 across nine dressed areas: Classroom A (three
+rows of desks with matching School Chairs, teacher desk with monitor/books, cubby wall, built-in
+bookcase, reading nook with rug/bench/lamp), Classroom B (six desks, two art easels, upright piano,
+teal feature wall, reading couch and art frames), Staff room (kitchen run with upper cabinets,
+backsplash, pantry, fridge/sink/coffee maker, six-seat dining table, lounge with TV/couch/coffee table,
+small meeting table, lockers, copier, noticeboard and wall clock), Hallway (six locker banks with
+noticeboards and papers, trophy cabinet with cups, water fountain, framed art/posters, blue guide line,
+door thresholds and room signs), Cafeteria (eight picnic tables with trays/food, detailed serving
+counter with menu boards and cabinet fronts, kitchen corner, vending machine, checker floor and queue
+line), Gym (two-tier bleachers with painted risers, two wall hoops, court markings, wall padding,
+banners, scoreboard, balls/hurdles/rolled mats and equipment crates), and the School yard (four leafy
+round-crown trees, picnic tables, benches, planters, bike rack, PROP HUNT HIGH entrance sign, painted
+hopscotch/four-square, concrete apron and a new cafeteria back door into the yard). Added wainscot,
+baseboards, door frames, whiteboards, cubby inserts, furniture fronts, colour accents and accent
+lights; fixed the interior-wall trim direction (baseboards were buried inside partitions on every map),
+fixed gym-mat/tint z-fighting with optional per-tint layer heights, stopped lamp shades casting floor
+discs, and added generic `hoops` and `trees` map keys. New props 60-70 (School Chair, Textbook
+Stack, Pencil Cup, Book Bag, Trophy Cabinet, Gym Mat, Hurdle, Water Fountain, Art Easel, Upright Piano,
+Bike Rack) are appended to PropLibrary and referenced only through PropLibrary.id_of, so each model
+stays swappable in one place. Smoke scenario K now also guards the 150-220 School decoy range.
+Checked before/after screenshots from the spawns, classrooms, staff room, hallway, cafeteria, gym,
+yard, entrance, overhead views and night lighting. `--import` clean; the full smoke test passed on
+the final code (an earlier full run hit the documented L bot-luck flake, and L passed on rerun).

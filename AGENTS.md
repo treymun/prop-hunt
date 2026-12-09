@@ -87,7 +87,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
@@ -132,8 +132,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
   Chair, Coffee Maker, Fire Extinguisher, Vending Machine), the office props added in 0.9 (ids 56-59:
   Coffee Table, Copier, Flipchart, Archive Box) and the playground props added in 1.0 (Park Grill,
   Picnic Basket, Planter Box, Bird Bath, Garden Gnome, Flower Pot, Dumpster, Spring Rider, Sand Pail,
-  Cooler, Park Lamp, Wheelbarrow, Rubber Duck) follow that rule, so their models can be swapped for
-  Tripo GLBs by editing only their `parts` entry.
+  Cooler, Park Lamp, Wheelbarrow, Rubber Duck) and the school props added in 1.1 (ids 60-70: School
+  Chair, Textbook Stack, Pencil Cup, Book Bag, Trophy Cabinet, Gym Mat, Hurdle, Water Fountain, Art
+  Easel, Upright Piano, Bike Rack) follow that rule, so their models can be swapped for Tripo GLBs by
+  editing only their `parts` entry.
 - When several agents append props in parallel, refer to your own additions by name with
   `PropLibrary.id_of("Prop Name")` in map definitions, never by a numeric index.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
@@ -313,6 +315,23 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Map 5: 2 classrooms + staff room (hunter spawn), long hallway with 35 lockers, cafeteria with picnic
   tables/trays/counter, gym with blue/red mats and balls, yard; 152 decoys; new props ids 42-46 appended.
   Screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers it.
+- [x] **School quality/density pass** (1.1): 218 decoys (from 152) over nine dressed areas -
+  Classroom A (three desk rows with chairs, teacher desk, cubby wall, built-in bookcase, reading nook),
+  Classroom B (six desks, easels, piano, art/teal feature wall, reading couch), Staff room (kitchen
+  run with upper cabinets, pantry, six-seat dining set, lounge with TV/couch/coffee table, small
+  meeting table, lockers, copier), Hallway (six locker banks with noticeboards/papers, trophy cabinet,
+  water fountain, posted art, painted blue guide line and thresholds), Cafeteria (eight picnic tables
+  with trays/food, detailed serving counter with menu boards and kitchen corner, vending machine,
+  checker floor and queue line), Gym (two-tier bleachers with painted risers, two hoops, court lines,
+  wall padding, banners, scoreboard, balls/hurdles/rolled mats and equipment crates), School yard
+  (leafy round-crown trees, picnic tables, benches, planters, bike rack, entrance canopy sign, painted
+  hopscotch/four-square, south apron and a new cafeteria back door into the yard). Added wainscot,
+  baseboards, door frames, whiteboards, cubbies, furniture fronts, colour accents and accent lights;
+  fixed the interior-wall trim direction so baseboards are visible instead of buried (all maps), fixed
+  mat/tint z-fighting with per-tint layer heights, removed lamp-shade floor discs, and added generic
+  `hoops` and `trees` map keys. New props appended ids 60-70, all placed through `PropLibrary.id_of`
+  and swappable per id. Smoke K guards the 150-220 decoy range; screenshots checked every area day and
+  night before/after.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with
