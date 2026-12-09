@@ -96,6 +96,8 @@ var _round_finds := {} # peer id -> props found this round
 var _round_hits := {} # peer id -> times a real prop was hit this round
 var _round_taunts := {} # peer id -> player-triggered taunts this round
 var _round_decoys := {} # display name -> fake props shot this round
+var _round_survival := {} # peer id -> seconds alive as a prop this round (Best hider award)
+var _round_clone_fooled := {} # peer id -> times a hunter shot this prop's decoy clone (Decoy master award)
 var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
@@ -288,6 +290,7 @@ func _process(delta: float) -> void:
 			for p in all_players():
 				if p.alive and p.team == PH.Team.PROP:
 					_match_survival[p.display_name] = float(_match_survival.get(p.display_name, 0.0)) + delta
+					_round_survival[p.peer_id] = float(_round_survival.get(p.peer_id, 0.0)) + delta
 					p.survived += delta
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
@@ -303,6 +306,7 @@ func _process(delta: float) -> void:
 					for p in all_players():
 						if p.alive and p.display_name == _kill_player_name:
 							p.alive = false
+							p.deaths += 1
 							print("[PH] test hook: killed %s" % p.display_name)
 							_check_win()
 							break
@@ -721,6 +725,8 @@ func start_round() -> void:
 	_round_hits.clear()
 	_round_taunts.clear()
 	_round_decoys.clear()
+	_round_survival.clear()
+	_round_clone_fooled.clear()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
@@ -832,6 +838,9 @@ func _end_round(winner: int, text: String) -> void:
 	for b in badges:
 		lines.append(b)
 		print("[PH] badge: %s" % b)
+	# End-of-round award cards (the server decides; the HUD shows them during ROUND_OVER).
+	var awards := _round_award_list()
+	_round_awards.rpc(awards)
 	if round_num >= match_rounds: # final round: show the match summary instead
 		var summary := _match_summary_lines(text)
 		status_text = "\n".join(summary)
@@ -856,6 +865,64 @@ func _end_round(winner: int, text: String) -> void:
 	for p in all_players():
 		scores.append("%s=%d" % [p.display_name, p.score])
 	print("[PH] scores: " + ", ".join(scores))
+
+
+## Server: this round's award cards. Only categories with a qualifying player are included.
+func _round_award_list() -> Array:
+	var awards: Array = []
+	var hider: Node = null
+	var hider_t := 0.0
+	for id in _round_survival:
+		var p: Node = get_player(int(id))
+		if p == null or p.team != PH.Team.PROP:
+			continue
+		var t := float(_round_survival[id])
+		if t > hider_t:
+			hider_t = t
+			hider = p
+	if hider and hider_t >= 0.5:
+		awards.append({"award": "best_hider", "title": "Best hider", "name": hider.display_name,
+			"detail": "alive for %d s" % roundi(hider_t)})
+	var shooter: Node = null
+	var most_finds := 0
+	for id in _round_finds:
+		var p: Node = get_player(int(id))
+		if p == null:
+			continue
+		var n := int(_round_finds[id])
+		if n > most_finds:
+			most_finds = n
+			shooter = p
+	if shooter and most_finds > 0:
+		awards.append({"award": "sharpshooter", "title": "Sharpshooter", "name": shooter.display_name,
+			"detail": "%d prop%s found" % [most_finds, "" if most_finds == 1 else "s"]})
+	var loud: Node = null
+	var most_taunts := 0
+	for id in _round_taunts:
+		var p: Node = get_player(int(id))
+		if p == null:
+			continue
+		var n := int(_round_taunts[id])
+		if n > most_taunts:
+			most_taunts = n
+			loud = p
+	if loud and most_taunts > 0:
+		awards.append({"award": "loudmouth", "title": "Loudmouth", "name": loud.display_name,
+			"detail": "%d taunt%s" % [most_taunts, "" if most_taunts == 1 else "s"]})
+	var decoy: Node = null
+	var most_fooled := 0
+	for id in _round_clone_fooled:
+		var p: Node = get_player(int(id))
+		if p == null:
+			continue
+		var n := int(_round_clone_fooled[id])
+		if n > most_fooled:
+			most_fooled = n
+			decoy = p
+	if decoy and most_fooled > 0:
+		awards.append({"award": "decoy_master", "title": "Decoy master", "name": decoy.display_name,
+			"detail": "a clone fooled a hunter" if most_fooled == 1 else "%d clones fooled hunters" % most_fooled})
+	return awards
 
 
 func _match_summary_lines(text: String) -> PackedStringArray:
@@ -923,6 +990,7 @@ func _return_to_lobby() -> void:
 			p.score = 0
 			p.finds = 0
 			p.taunts = 0
+			p.deaths = 0
 			p.survived = 0.0
 		_saved_scores.clear()
 		_reset_match_stats()
@@ -1137,6 +1205,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		elif c is Node and c.is_in_group("decoy"):
 			_notify.rpc_id(shooter.peer_id, "hurt")
 			_note_decoy(shooter.display_name)
+			if c is Node:
+				_note_clone_fooled(c)
 			if not c.has_meta("sprayed"): # mark it for hunters so the team doesn't re-shoot it
 				c.set_meta("sprayed", true)
 				for hunter in all_players():
@@ -1161,6 +1231,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var puff_at := {} # peer id -> first hit position
 	var prop_pellets := 0
 	var decoy_hits := 0
+	var clone_fooled := {} # clone owner id -> true, counted once per shotgun blast
 	for i in PH.SHOTGUN_PELLETS:
 		var ang := randf() * TAU
 		var spread := sqrt(randf()) * max_offset
@@ -1182,7 +1253,11 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			prop_pellets += 1
 		elif c is Node and c.is_in_group("decoy"):
 			decoy_hits += 1
+			if c.is_in_group("clone") and c.has_meta("owner_id"):
+				clone_fooled[int(c.get_meta("owner_id"))] = true
 	var hit_any := false
+	for owner_id in clone_fooled:
+		_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
 	for id in prop_damage:
 		var p: Node = prop_nodes[id]
 		hit_any = true
@@ -1274,6 +1349,17 @@ func _note_find(pname: String) -> void:
 func _note_decoy(pname: String, n := 1) -> void:
 	_match_decoys[pname] = int(_match_decoys.get(pname, 0)) + n
 	_round_decoys[pname] = int(_round_decoys.get(pname, 0)) + n
+
+
+## Server: a hunter shot a prop's decoy clone. Counts once per shot for the Decoy master award.
+func _note_clone_fooled(decoy: Node) -> void:
+	if not decoy.is_in_group("clone") or not decoy.has_meta("owner_id"):
+		return
+	var owner_id := int(decoy.get_meta("owner_id"))
+	_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
+	var owner := get_player(owner_id)
+	if owner:
+		print("[PH] %s: a decoy clone fooled a hunter" % owner.display_name)
 
 
 ## Server: a surviving prop gets a short escape burst, at most once per cooldown.
@@ -1387,10 +1473,14 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		_feed.rpc("[grenade] %s's grenade hit %s." % [who, ", ".join(hits)])
 	if hit_props == 0:
 		var decoy_hit := false
+		var clone_fooled := {} # clone owner id -> true
 		for d in get_tree().get_nodes_in_group("decoy"):
 			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS:
 				decoy_hit = true
-				break
+				if d.is_in_group("clone") and d.has_meta("owner_id"):
+					clone_fooled[int(d.get_meta("owner_id"))] = true
+		for owner_id in clone_fooled:
+			_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
 		if decoy_hit and thrower and thrower.alive:
 			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
@@ -1563,6 +1653,18 @@ func _round_jingle(winner: int) -> void:
 	print("[PH] %s: round jingle (%s)" % [Net.local_name, "win" if won else "lose"])
 
 
+## Server -> everyone: this round's award cards (an empty list means nobody qualified).
+@rpc("authority", "call_local", "reliable")
+func _round_awards(items: Array) -> void:
+	var parts := PackedStringArray()
+	for a in items:
+		var d: Dictionary = a
+		parts.append("%s: %s (%s)" % [str(d.get("title", "")), str(d.get("name", "")), str(d.get("detail", ""))])
+	print("[PH] %s: round awards: %s" % [Net.local_name, ", ".join(parts) if not parts.is_empty() else "none"])
+	if hud:
+		hud.set_awards(items)
+
+
 ## Server -> one player: personal feedback ("hitmarker", "kill", "hurt").
 @rpc("authority", "call_local", "reliable")
 func _notify(kind: String) -> void:
@@ -1613,6 +1715,7 @@ func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
 	body.position = pos
 	body.rotation.y = yaw
 	body.set_meta("prop_id", form)
+	body.set_meta("owner_id", owner_id)
 	body.add_to_group("decoy")
 	body.add_to_group("clone")
 	var cs := CollisionShape3D.new()

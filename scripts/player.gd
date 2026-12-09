@@ -53,6 +53,7 @@ var alive := true:
 var score := 0
 var finds := 0 # match stats shown on the Tab scoreboard (server-owned, synced)
 var taunts := 0
+var deaths := 0 # times this match the player was killed (server-owned, synced)
 var survived := 0.0 # seconds alive during hunts this match
 var armed := false: # Last Stand: the last prop has a sniper rifle
 	set(v):
@@ -263,7 +264,7 @@ func _add_synchronizers() -> void:
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
 			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left",
-			".:finds", ".:taunts", ".:survived"]:
+			".:finds", ".:taunts", ".:deaths", ".:survived"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -1138,6 +1139,7 @@ func server_damage(amount: int) -> bool:
 	health = maxi(health - amount, 0)
 	if health == 0 and alive:
 		alive = false
+		deaths += 1
 		return true
 	return false
 

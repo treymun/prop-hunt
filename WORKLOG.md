@@ -627,3 +627,20 @@ Owner asked for freeze to really freeze without holding the key, and a better se
   built from `_tab`/`_header`/`_slider`/`_check`/`_option` helpers. New settings: scoped sensitivity,
   freeze toggle/hold, frame rate limit, anti-aliasing (MSAA), FPS counter, mute in background.
   AGENTS.md has a short "Adding a player setting" recipe. `--open-menu=N` screenshots tab N.
+
+## 2026-12-09 - Scoreboard redesign, round awards, weapon feed tags (DeepSeek)
+- Tab scoreboard is now a real HUD table instead of one monospaced label: team colour bar, alive/dead
+  marker, name (HOST/YOU chips), team, score, finds, deaths, taunts and ping, sorted by score, with the
+  local row highlighted. It is rebuilt from the live player list at ~4 Hz and checked at 2 and 12 players.
+- New server-owned synced `deaths` match stat (incremented on kills and the kill test hook, reset with
+  the other match stats). Scoreboard no longer shows the old "survived" column.
+- Round awards: the server picks up to four cards from per-round stats - Best hider (new
+  `_round_survival`), Sharpshooter (`_round_finds`), Loudmouth (`_round_taunts`) and Decoy master (new
+  `_round_clone_fooled`, set when a hunter shoots a prop's clone; clones now store their owner id).
+  Empty categories are skipped; the `_round_awards` RPC syncs the list and the HUD draws cards above the
+  recap/map vote during ROUND_OVER. Every peer logs `round awards: ...` (or `none`).
+- Kill feed: weapon prefixes are drawn as coloured tags (AK orange, shotgun blue, sniper red, grenade
+  green, fake grey) with the message text still right-aligned and wrapping, using RichTextLabel.
+- Smoke A now checks the client's `round awards:` log. Screenshots checked the scoreboard with 2 and 12
+  players, the dead-player row, the award cards and the coloured feed tags. --import clean; full smoke
+  test passed.
