@@ -40,6 +40,10 @@ static func map_name(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)]["name"])
 
 
+static func desc(id: int) -> String:
+	return str(defs()[clampi(id, 0, count() - 1)].get("desc", ""))
+
+
 static func _def(id: int) -> Dictionary:
 	return defs()[clampi(id, 0, count() - 1)]
 
@@ -49,6 +53,7 @@ static func _def(id: int) -> Dictionary:
 static func _def_warehouse() -> Dictionary:
 	return {
 		"name": "Warehouse Block",
+		"desc": "Open warehouse with corner rooms, crates and a hunter yard.",
 		"half": 30.0, "seed": 20261208, "wall_h": 4.0,
 		"floor_color": Color(0.42, 0.47, 0.4), "wall_color": Color(0.82, 0.8, 0.74),
 		"sky_top": Color(0.35, 0.55, 0.85), "sky_horizon": Color(0.75, 0.82, 0.9),
@@ -118,6 +123,7 @@ static func _def_office() -> Dictionary:
 			blocks.append({"r": Vector4(cx + 0.2, cz - 1.45, 3.0, 0.8), "h": 0.75, "color": desk, "top": [18, 18, 16, 13], "n": 2})
 	return {
 		"name": "Office",
+		"desc": "Cubicle farm, conference room, server room and break room.",
 		"half": 24.0, "seed": 777, "wall_h": 3.4,
 		"floor_color": Color(0.36, 0.4, 0.48), "wall_color": Color(0.88, 0.87, 0.84),
 		"sky_top": Color(0.2, 0.3, 0.55), "sky_horizon": Color(0.85, 0.65, 0.5),
@@ -190,6 +196,7 @@ static func _def_house() -> Dictionary:
 	]
 	return {
 		"name": "House",
+		"desc": "Two floors, kitchen, bathroom, bedroom, garage and fenced garden.",
 		"half": 24.0, "seed": 20261209, "wall_h": 6.6,
 		"floor_color": Color(0.34, 0.46, 0.3), "wall_color": wall,
 		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
@@ -307,6 +314,7 @@ static func _def_supermarket() -> Dictionary:
 	fixed.append([34, Vector3(17, 1.0, 2.5), 0])
 	return {
 		"name": "Supermarket",
+		"desc": "Long shelf aisles, checkout lanes, freezers and a storage room.",
 		"half": 26.0, "seed": 20261210, "wall_h": 4.8,
 		"floor_color": Color(0.3, 0.31, 0.33), "wall_color": Color(0.82, 0.83, 0.8),
 		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
@@ -409,6 +417,7 @@ static func _def_playground() -> Dictionary:
 	]
 	return {
 		"name": "Playground",
+		"desc": "Outdoor park with slide, swings, sandbox and picnic lawn.",
 		"half": 30.0, "seed": 20261211, "wall_h": 2.6,
 		"floor_color": grass, "wall_color": Color(0.24, 0.42, 0.2),
 		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
@@ -505,6 +514,7 @@ static func _def_school() -> Dictionary:
 	]
 	return {
 		"name": "School",
+		"desc": "Classrooms, a locker hallway, gym and cafeteria.",
 		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
 		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
 		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),

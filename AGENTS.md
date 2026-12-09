@@ -254,7 +254,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Map 5: 2 classrooms + staff room (hunter spawn), long hallway with 35 lockers, cafeteria with picnic
   tables/trays/counter, gym with blue/red mats and balls, yard; 152 decoys; new props ids 42-46 appended.
   Screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers it.
-- [ ] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
+- [x] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
+  Each map def has `desc`; `MapBuilder.desc(id)`. The Esc menu shows the selected map's description under
+  the picker; the ROUND_OVER vote screen lists every map + description. Screenshots checked both.
 - [ ] Night variant option for any map (darker sky, lamps lit, hunters get a flashlight).
 
 ### Phase 4 - feel and presentation

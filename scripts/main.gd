@@ -14,6 +14,7 @@ var _status: Label
 var _pause: CanvasLayer
 var _host_box: VBoxContainer
 var _map_pick: OptionButton
+var _map_desc: Label
 var _last_stand_check: CheckButton
 var _host_sliders := {} # setting key -> HSlider
 
@@ -203,8 +204,15 @@ func _build_pause_menu() -> void:
 		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
 		if game:
-			game.set_match_setting("map", i))
+			game.set_match_setting("map", i)
+		_map_desc.text = MapBuilder.desc(i))
 	_host_box.add_child(_map_pick)
+	_map_desc = Label.new()
+	_map_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_map_desc.modulate = Color(1, 1, 1, 0.65)
+	_map_desc.add_theme_font_size_override("font_size", 14)
+	_map_desc.text = MapBuilder.desc(Settings.host_map)
+	_host_box.add_child(_map_desc)
 	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
 		_host_setting.bind("hide_time"))
 	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s)", 60.0, 600.0, 30.0, Settings.host_hunt_time,
@@ -247,6 +255,7 @@ func _refresh_host_box() -> void:
 	if not _host_box.visible:
 		return
 	_map_pick.select(game.map_id)
+	_map_desc.text = MapBuilder.desc(game.map_id)
 	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))

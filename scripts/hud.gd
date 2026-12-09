@@ -121,13 +121,13 @@ func _ready() -> void:
 	_recap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_recap.offset_top = 40
 
-	_vote = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	_vote = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
 	_vote.modulate = Color(1.0, 0.9, 0.5)
 	_vote.visible = false
 	add_child(_vote)
 	_vote.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_vote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_vote.offset_top = 310
+	_vote.offset_top = 295
 
 	_chat_box = VBoxContainer.new()
 	_chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -378,8 +378,10 @@ func _process(_delta: float) -> void:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
 		for i in mini(6, MapBuilder.count()):
 			var n := int(game.vote_counts.get(i, 0))
-			vote_lines.append("[%d] %s: %d%s" % [i + 1, MapBuilder.map_name(i), n,
-				"  <- your vote" if me.my_vote == i else ""])
+			var line := "[%d] %s: %d - %s" % [i + 1, MapBuilder.map_name(i), n, MapBuilder.desc(i)]
+			if me.my_vote == i:
+				line += "  <- your vote"
+			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
 	_timer_warnings(phase, t, game.time_left)
 	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \

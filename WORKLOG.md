@@ -185,3 +185,8 @@ Map 5: two classrooms (desks, chairs, globes, teacher desks), a long locker-line
 balls, plus a school yard. Added five props (ids 42-46): Locker, School Desk, Globe, Basketball, Lunch
 Tray (append-only). 152 decoys; screenshots from above/hall/classroom/gym/cafeteria/staff; smoke K covers
 the map on every peer and a round.
+
+## 2026-12-09 - Map previews (DeepSeek)
+Every map def now carries a one-line `desc` (`MapBuilder.desc(id)`). The Esc menu shows the selected
+map's description under the picker, and the ROUND_OVER vote screen lists every map with its description
+next to the vote count. Screenshots checked both places.
