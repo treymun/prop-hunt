@@ -573,9 +573,14 @@ func start_round() -> void:
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
+	var look_offset := randi() % PropLibrary.HUNTER_MODELS.size() # random, but two hunters never match
 	for i in n:
 		var p: Node = players[i]
 		var is_hunter := i < hunters
+		if is_hunter:
+			p.look = (i + look_offset) % PropLibrary.HUNTER_MODELS.size()
+			print("[PH] hunter look: %s -> %s" % [p.display_name,
+				PropLibrary.HUNTER_MODELS[p.look].get_file().get_basename()])
 		p.team = PH.Team.HUNTER if is_hunter else PH.Team.PROP
 		p.max_health = PH.PLAYER_HEALTH if is_hunter else PH.prop_max_health(0)
 		p.health = p.max_health

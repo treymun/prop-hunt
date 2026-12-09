@@ -79,6 +79,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $c) -match "connected, my id is") "A_client never connected"
     Check ((Read-Log $h) -match "Last Stand: off") "A: the /laststand off chat command did not work"
+    Check ((Read-Log $h) -match "hunter look: \S+ -> hunter_t(ie|ee)") "A: no hunter character model was picked"
     Check ((Read-Log $c) -match "timer warnings - last 10 s") "A: client never got the last-10s timer warning"
     Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
@@ -151,6 +152,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
     Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
+    Check ((Read-Log $c1) -match "Prop.: Last Stand character") "C: the armed prop never turned into the Last Stand character"
     Check ($st -match "LAST STAND: Prop. is armed \(rifle 5/5\)") "C: the rifle did not start with 5 rounds"
     Check ($st -match "sniper shot 1/5") "C: the armed bot never fired the rifle"
     Check ((Read-Log $c1) -match "sniper revealed by the shot") "C: the hunter never got the sniper reveal marker"

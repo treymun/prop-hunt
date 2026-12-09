@@ -81,7 +81,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`; `build(root, map_id, night)` darkens the sky, lights lamps and adds night lamp posts; built in code with a fixed seed per map |
-| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
+| `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; `HUNTER_MODELS` (GLB character models) and `make_human_visual` |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, taunts, footsteps, lobby/hunt/last-stand loops, horn, jingles, ...) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
@@ -90,7 +90,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
   `map_id`, `night`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
   `dedicated` (Game `PhaseSync`; changing
-  `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed` (player `StateSync`).
+  `map_id` or `night` rebuilds the map on every peer via its setter), and per player `team`, `health`, `max_health`, `alive`, `score`, `armed`, `look` (player `StateSync`).
   Only change these on the server (`if multiplayer.is_server()`).
 - **Each player's own peer** owns `sync_pos`, `sync_look`, `sync_model_yaw`, `prop_id`
   (player `InputSync`). The owner writes them in `_publish()`; every other peer glides the body
@@ -121,6 +121,15 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
+- **Hunter character models** live in `assets/hunters/*.glb`, built by `tools/blender/build_hunters.py`
+  (`blender --background --python tools/blender/build_hunters.py -- C:/PropHunt/assets/hunters [preview_dir]`).
+  Textures come from `tools/blender/prep_hunter_textures.py <frames_dir> <tex_dir>` (the owner's reference
+  frames and the cut textures live outside the repo in `C:\PropHuntBoss\hunters`; the GLBs embed them).
+  Each GLB must keep the top-level nodes `Torso`, `Hips`, `Neck`, `Head` and the limb pivots `ArmL`/`ArmR`
+  (shoulder, y 1.4) and `LegL`/`LegR` (hip, y 0.86): the walk cycle swings them and the AK goes on `ArmR`.
+  Front = Blender +Y (= Godot -Z). Register a new one by **appending** to `PropLibrary.HUNTER_MODELS`
+  (the index is synced as player `look`; the server picks looks per round in `start_round` so two hunters
+  differ). Check with `godot --path . -s tools/gun_preview.gd -- --out=X.png --view=hunters`.
 - New synced property? Add it to the right SceneReplicationConfig and give it a setter that
   updates visuals, like `team`/`prop_id` do.
 
@@ -168,6 +177,18 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   view, and the clock tops up to `LAST_STAND_MIN_TIME`. Hold right click to scope in: smooth zoom,
   full scope overlay (black ring, reticle, mil dots, red dot - shader in `hud.gd`), slower aim while
   scoped. Hunters see the rifle on the prop. Smoke scenario C checks it.
+
+- [x] **Hunter character models** (owner's request): two characters modelled on the owner's friends, with
+  photo-textured heads cut from their turntable videos (real face, hair and ears from front/back/side) and
+  modelled clothes in sampled colours, incl. the real shirt print (`hunter_tie`: short brown hair, black dress shirt, red tie, slacks; `hunter_tee`: blond
+  hair, glasses, red "Haymaker Basketball" tee, joggers, sneakers), built in Blender from code. The server
+  picks a random look per hunter each round (synced `look`); smoke A checks "hunter look". A realistic
+  Tripo 3D version can replace the GLBs later (same node layout).
+- [x] **Last Stand character** (owner's request): when the lone prop is armed it drops its disguise and
+  becomes `assets/hunters/laststand.glb` (a third friend: photo head, 3D over-ear headphones, black slogan
+  tee) holding the sniper in the raised right hand. In `player._apply_form`, `armed` forces the human
+  body form (visual, capsule collision so hunters can hit what they see, head height, walk cycle) while
+  team/prop logic is unchanged. `PropLibrary.make_laststand_visual()`; smoke C checks "Last Stand character".
 
 ### Phase 1 - Last Stand polish (the owner's favourite feature - make it great)
 - [x] Scope sway: the scoped view drifts slowly (small sine on the camera); holding Shift steadies it for 3 s.

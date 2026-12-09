@@ -391,3 +391,23 @@ six maps from above and in first person: layouts are sound. The Supermarket was 
 shelves were open boards below eye level, so a hunter could see across every aisle at once. Each shelf
 unit now has a solid 2.25 m back panel and a top board, goods alternate between both faces, and there are
 8 slots per shelf (decoys 125 -> 173, inside the 120-180 target).
+
+## 2026-12-09 - Hunter character models (Claude)
+Update: v2 uses photo-textured heads (front/back/side crops from the turntable frames, background keyed
+out, UV-projected on a rounded box head sized from the photos), rounder bodies and the real tee print.
+
+The owner sent turnaround videos and photos of two friends to use as hunter models. Tripo credits ran out,
+so both were built as stylized low-poly characters in Blender from a script (`tools/blender/build_hunters.py`
+-> `assets/hunters/hunter_tie.glb`, `hunter_tee.glb`): faces with eyes, brows, nose, smile and ears; hair
+shapes, glasses, the red tie and collar, the "HAYMAKER BASKETBALL" tee text and net, belts, joggers and
+sneakers. They keep the box human's node layout, so the walk cycle and the AK in the raised right hand work
+unchanged. Player `look` is synced in StateSync; the server assigns looks in `start_round` with a random
+offset so two hunters never share a model. `gun_preview.gd --view=hunters` renders them; smoke A checks it.
+
+## 2026-12-09 - Last Stand character (Claude)
+The owner sent a third friend's turntable video + photo for the Last Stand. Same pipeline as the hunters
+(prep_hunter_textures.py entry "laststand", build_hunters.py `laststand()`), plus modelled over-ear
+headphones (cups, pads, sliders, an arc band) and the slogan tee print as a decal. When `armed` turns on,
+`_apply_form` treats the prop as a human body: the character model with the sniper on ArmR replaces the
+prop look and the rifle that used to float above it, the collision becomes the human capsule, the camera
+height and walk cycle follow, and the prop wobble stops. Smoke C checks the client log line.

@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path . -s tools/gun_preview.gd -- --out=C:/path/guns.png [--yaw=deg] [--dist=m]
 ##   ... -- --out=... --view=ak|sniper|shotgun   first-person view exactly as placed in player.gd
 ##   ... -- --out=... --view=hunter      a hunter holding the AK (third person)
+##   ... -- --out=... --view=hunters     every hunter character model + the Last Stand character
 ## Use it to check weapon model changes in scripts/weapons.gd.
 
 var _frames := 0
@@ -42,6 +43,21 @@ func _initialize() -> void:
 	fill.rotation_degrees = Vector3(-20, -150, 0)
 	fill.light_energy = 0.5
 	root.add_child(fill)
+	if view == "hunters": # every hunter character + the Last Stand sniper side by side, from the front
+		var n := PropLibrary.HUNTER_MODELS.size() + 1
+		for i in n:
+			var hm: Node3D
+			if i < n - 1:
+				hm = PropLibrary.make_human_visual(Color(0.85, 0.25, 0.2), true, i)
+			else:
+				hm = PropLibrary.make_laststand_visual()
+			hm.position.x = (i - (n - 1) * 0.5) * 1.3
+			root.add_child(hm)
+		var fcam := Camera3D.new()
+		root.add_child(fcam)
+		fcam.look_at_from_position(Vector3(-0.6, 1.5, -3.6), Vector3(0, 1.15, 0))
+		fcam.make_current()
+		return
 	if view == "hunter": # third-person hunter holding the AK, seen from the front-left
 		var h := PropLibrary.make_human_visual(Color(0.85, 0.25, 0.2), true)
 		root.add_child(h)

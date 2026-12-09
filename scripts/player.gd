@@ -55,6 +55,10 @@ var armed := false: # Last Stand: the last prop has a sniper rifle
 	set(v):
 		armed = v
 		_apply_form()
+var look := 0: # hunter character model (index into PropLibrary.HUNTER_MODELS), picked by the server each round
+	set(v):
+		look = v
+		_apply_form()
 var ammo := 0 # Last Stand rifle rounds left (server-owned, synced)
 var ak_ammo := 0 # AK magazine rounds left (server-owned, synced)
 var reloading := false: # server-owned: AK reload in progress
@@ -243,7 +247,7 @@ func _add_synchronizers() -> void:
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
-	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo",
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
 			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left",
 			".:finds", ".:taunts", ".:survived"]:
 		var np := NodePath(path)
@@ -291,9 +295,11 @@ func _apply_form() -> void:
 	var form := current_form()
 	if form >= 0 and crouching:
 		crouching = false
+	if armed: # Last Stand: the lone prop drops its disguise and becomes the sniper character
+		form = -1
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
-	var key := "%d/%d/%s" % [form, team, armed]
+	var key := "%d/%d/%s/%d" % [form, team, armed, look]
 	if key != _visual_key:
 		_visual_key = key
 		_walk_parts.clear()
@@ -306,9 +312,14 @@ func _apply_form() -> void:
 		if form < 0:
 			var hunter := team == PH.Team.HUNTER
 			var color := Color(0.85, 0.25, 0.2) if hunter else Color(0.6, 0.62, 0.7)
-			var vis: Node3D = PropLibrary.make_human_visual(color, hunter)
+			var vis: Node3D
+			if armed:
+				vis = PropLibrary.make_laststand_visual()
+				print("[PH] %s: Last Stand character" % display_name)
+			else:
+				vis = PropLibrary.make_human_visual(color, hunter, look if hunter else -1)
 			model.add_child(vis)
-			_walk_gun_arm = hunter
+			_walk_gun_arm = hunter or armed
 			for n in ["ArmL", "ArmR", "LegL", "LegR"]:
 				var part: Node3D = vis.get_node_or_null(n)
 				if part:
@@ -316,10 +327,6 @@ func _apply_form() -> void:
 			_anim_prev_pos = global_position
 		else:
 			model.add_child(PropLibrary.make_visual(form))
-			if armed: # everyone can see the last prop is packing a rifle
-				var rifle := Weapons.make_sniper(true)
-				rifle.position = Vector3(0, height + 0.12, 0)
-				model.add_child(rifle)
 	if form < 0:
 		head.position = Vector3(0, 1.1 if crouching else 1.6, 0)
 		model.scale.y = 0.72 if crouching else 1.0
@@ -662,7 +669,7 @@ func _animate_walk(delta: float) -> void:
 	var speed := Vector2(moved.x, moved.z).length() / maxf(delta, 0.0001)
 	if not alive:
 		speed = 0.0
-	if team == PH.Team.PROP and current_form() >= 0:
+	if team == PH.Team.PROP and current_form() >= 0 and not armed:
 		_animate_prop_wobble(delta, speed)
 	if _walk_parts.is_empty():
 		return

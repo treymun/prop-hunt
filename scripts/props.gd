@@ -463,8 +463,46 @@ static func color_material(color: Color, emit := false) -> Material:
 	return mat
 
 
-## Lobby / hunter look: a capsule body with a visor, and a gun for hunters.
-static func make_human_visual(color: Color, with_gun: bool) -> Node3D:
+## Hunter character models (built by tools/blender/build_hunters.py). Each GLB has the same top-level
+## layout as the box human below (Torso, Hips, Neck, Head, ArmL/ArmR/LegL/LegR pivots). Only append:
+## the index is synced as player `look`.
+const HUNTER_MODELS := [
+	"res://assets/hunters/hunter_tie.glb",
+	"res://assets/hunters/hunter_tee.glb",
+]
+static var _hunter_scenes := {}
+## The Last Stand character the lone armed prop turns into (same node layout as the hunters).
+const LASTSTAND_MODEL := "res://assets/hunters/laststand.glb"
+static var _laststand_scene: PackedScene
+
+
+## The Last Stand sniper character, holding the rifle in the raised right hand.
+static func make_laststand_visual() -> Node3D:
+	if _laststand_scene == null:
+		_laststand_scene = load(LASTSTAND_MODEL)
+	var model: Node3D = _laststand_scene.instantiate()
+	model.name = "Visual"
+	var arm: Node3D = model.get_node("ArmR")
+	var rifle := Weapons.make_sniper(true)
+	rifle.position = Vector3(0, -0.55, 0)
+	rifle.rotation.x = -1.05
+	arm.add_child(rifle)
+	arm.rotation.x = 1.05
+	return model
+
+
+## Lobby / hunter look. Hunters with a valid `look` get that character model; otherwise a box body
+## (visor for hunters, eyes in the lobby). Hunters carry the AK in the raised right hand.
+static func make_human_visual(color: Color, with_gun: bool, look := -1) -> Node3D:
+	if with_gun and look >= 0 and look < HUNTER_MODELS.size():
+		if not _hunter_scenes.has(look):
+			_hunter_scenes[look] = load(HUNTER_MODELS[look])
+		var scene: PackedScene = _hunter_scenes[look]
+		if scene:
+			var model: Node3D = scene.instantiate()
+			model.name = "Visual"
+			_attach_hunter_gun(model)
+			return model
 	var root := Node3D.new()
 	root.name = "Visual"
 	var pants := Color(0.16, 0.18, 0.23)
@@ -528,13 +566,19 @@ static func make_human_visual(color: Color, with_gun: bool) -> Node3D:
 		shoe.material_override = color_material(shoes)
 		shoe.position = Vector3(0, -0.79, -0.04)
 		leg.add_child(shoe)
-	if with_gun: # held in the right hand, so props see hunters carrying their gun
-		var gun := Weapons.make_ak47(true)
-		gun.position = Vector3(0, -0.55, 0) # at the right hand, level in front
-		gun.rotation.x = -1.05
-		root.get_node("ArmR").add_child(gun)
-		root.get_node("ArmR").rotation.x = 1.05 # arm raised so the hand holds the rifle
+	if with_gun:
+		_attach_hunter_gun(root)
 	return root
+
+
+## Held in the right hand, so props see hunters carrying their gun.
+static func _attach_hunter_gun(root: Node3D) -> void:
+	var arm: Node3D = root.get_node("ArmR")
+	var gun := Weapons.make_ak47(true)
+	gun.position = Vector3(0, -0.55, 0) # at the right hand, level in front
+	gun.rotation.x = -1.05
+	arm.add_child(gun)
+	arm.rotation.x = 1.05 # arm raised so the hand holds the rifle
 
 
 static func human_shape() -> Shape3D:
