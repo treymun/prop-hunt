@@ -18,6 +18,39 @@ var _map_desc: Label
 var _last_stand_check: CheckButton
 var _night_check: CheckButton
 var _host_sliders := {} # setting key -> HSlider
+var _menu_world: Node3D # slowly orbiting map behind the main menu
+var _menu_cam: Camera3D
+var _menu_orbit := 0.4
+var _menu_help: PanelContainer
+const MENU_ORBIT_SPEED := 0.07 # radians per second
+const MENU_ORBIT_RADIUS := 27.0
+const MENU_ORBIT_HEIGHT := 22.0
+const MENU_HELP_TEXT := """[font_size=19][color=#9fd4ff]Goal[/color][/font_size]
+Most players are props: press E while looking at an object to become it, then hide.
+Hunters must find and shoot every prop before the clock runs out. Shooting a real prop
+hurts the hunter, so watch for the objects that move.
+
+[font_size=19][color=#9fd4ff]Props[/color][/font_size]
+E - disguise as the object you're looking at (up to 6 m).
+F - drop a frozen decoy copy (once per round).  T - taunt (+1).  R - lock facing.  U - unstuck.
+If you survive a hit you get a 1 s speed burst to escape.
+The last prop gets a sniper rifle (Last Stand): right click to zoom, Shift to steady.
+
+[font_size=19][color=#9fd4ff]Hunters[/color][/font_size]
+Left click - shoot the AK-47.  1/2 - AK/shotgun.  R - reload.  Q - scanner (2/round).
+G - grenade (1/round). Fake props damage you when shot, so look before firing.
+The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
+
+[font_size=19][color=#9fd4ff]Rounds and scoring[/color][/font_size]
+30 s hiding, then 3 minutes of hunting by default (the host can change both).
+Hunters win by finding every prop; props win by surviving or taking out all hunters.
+After each round vote for the next map with 1-6. A match is 6 rounds by default,
+ends with an MVP summary, then scores reset.
+
+[font_size=19][color=#9fd4ff]Controls[/color][/font_size]
+WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
+Y - chat.  Enter - start the round (host).  Esc - menu.  F10 - leave.
+When you are out: click / right click to watch players, Space for the free camera."""
 
 
 func _ready() -> void:
@@ -25,6 +58,9 @@ func _ready() -> void:
 		Net.local_name = Settings.player_name
 	_build_menu()
 	_build_pause_menu()
+	_build_menu_world.call_deferred()
+	if Net.args.has("open-help"): # debug: screenshot the How to play panel
+		_show_help.call_deferred()
 	Net.connection_failed.connect(_back_to_menu)
 	Net.server_disconnected.connect(func() -> void: _back_to_menu("Lost connection to the host."))
 	if Net.args.has("quit-after"):
@@ -49,6 +85,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if game == null:
+		if _menu_help.visible and event.is_action_pressed("ui_cancel"):
+			_menu_help.visible = false
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
 		_set_pause(not _pause.visible)
@@ -78,6 +117,7 @@ func _host_dedicated() -> void:
 		print("[PH] could not start dedicated server (error %d)" % err)
 		get_tree().quit(1)
 		return
+	_destroy_menu_world()
 	game = GameScript.new()
 	game.name = "Game"
 	add_child(game)
@@ -86,6 +126,9 @@ func _host_dedicated() -> void:
 
 func _join() -> void:
 	Net.local_name = Net.clean_name(_name_edit.text, 0)
+	if not Net.args.has("name"): # remember where this player likes to join, but never during test runs
+		Settings.last_ip = _addr_edit.text.strip_edges()
+		Settings.last_port = int(_port_edit.text)
 	var err := Net.join(_addr_edit.text.strip_edges(), int(_port_edit.text))
 	if err != OK:
 		_status.text = "Could not start connecting (error %d)." % err
@@ -98,6 +141,7 @@ func _start_game() -> void:
 	if not Net.args.has("name"): # test runs pass --name; don't overwrite the player's saved name
 		Settings.player_name = Net.local_name
 		Settings.save()
+	_destroy_menu_world()
 	game = GameScript.new()
 	game.name = "Game"
 	add_child(game)
@@ -122,7 +166,9 @@ func _back_to_menu(message: String) -> void:
 	if Net.is_online():
 		Net.leave()
 	_pause.hide()
+	_menu_help.hide()
 	_menu.show()
+	_build_menu_world.call_deferred()
 	_status.text = message
 	_set_captured(false)
 
@@ -177,20 +223,30 @@ func _build_pause_menu() -> void:
 	var title := Label.new()
 	title.text = "MENU"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 36)
 	box.add_child(title)
 
-	_slider(box, "Mouse sensitivity", 0.2, 3.0, 0.05, Settings.mouse_sensitivity,
+	# The settings live in a scroll area so the menu always fits, even on short screens.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(382, 500)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.custom_minimum_size = Vector2(380, 0)
+	body.add_theme_constant_override("separation", 10)
+	scroll.add_child(body)
+
+	_slider(body, "Mouse sensitivity", 0.2, 3.0, 0.05, Settings.mouse_sensitivity,
 		func(v: float) -> void: Settings.mouse_sensitivity = v)
-	_slider(box, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
+	_slider(body, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
 		func(v: float) -> void: Settings.fov = v)
-	_slider(box, "Volume", 0.0, 1.0, 0.05, Settings.volume,
+	_slider(body, "Volume", 0.0, 1.0, 0.05, Settings.volume,
 		func(v: float) -> void: Settings.volume = v)
 
 	# Host-only match settings.
 	_host_box = VBoxContainer.new()
 	_host_box.add_theme_constant_override("separation", 8)
-	box.add_child(_host_box)
+	body.add_child(_host_box)
 	var sep := HSeparator.new()
 	_host_box.add_child(sep)
 	var host_title := Label.new()
@@ -239,7 +295,7 @@ func _build_pause_menu() -> void:
 			game.set_match_setting("night", on))
 	_host_box.add_child(_night_check)
 	var sep2 := HSeparator.new()
-	box.add_child(sep2)
+	body.add_child(sep2)
 
 	var resume := Button.new()
 	resume.text = "Resume"
@@ -303,7 +359,7 @@ func _build_menu() -> void:
 	add_child(_menu)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.09, 0.1, 0.14)
+	bg.color = Color(0.02, 0.03, 0.05, 0.45) # the orbiting map stays visible behind the menu
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(bg)
 
@@ -311,26 +367,38 @@ func _build_menu() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(center)
 
+	var panel := PanelContainer.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.07, 0.08, 0.12, 0.9)
+	panel_style.set_corner_radius_all(14)
+	panel_style.set_content_margin_all(26)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	center.add_child(panel)
+
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
+	box.custom_minimum_size = Vector2(430, 0)
 	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
+	panel.add_child(box)
 
 	var title := Label.new()
 	title.text = "PROP HUNT"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_constant_override("shadow_offset_y", 3)
 	box.add_child(title)
 
 	var sub := Label.new()
 	sub.text = "Hide as furniture. Find the furniture that moves."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.modulate = Color(1, 1, 1, 0.7)
+	sub.modulate = Color(1, 1, 1, 0.78)
 	box.add_child(sub)
 
 	_name_edit = _field(box, "Your name", Net.local_name)
-	_addr_edit = _field(box, "Host address (to join)", "127.0.0.1")
-	_port_edit = _field(box, "Port", str(Net.args.get("port", PH.DEFAULT_PORT)))
+	_addr_edit = _field(box, "Host address (to join)", Settings.last_ip)
+	_port_edit = _field(box, "Port", str(Net.args.get("port", Settings.last_port)))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -348,12 +416,102 @@ func _build_menu() -> void:
 	join_btn.pressed.connect(_join)
 	row.add_child(join_btn)
 
+	var help_btn := Button.new()
+	help_btn.text = "How to play"
+	help_btn.custom_minimum_size.y = 38
+	help_btn.pressed.connect(_show_help)
+	box.add_child(help_btn)
+
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.text = "Host shares their IP; friends join it. UDP port %d." % PH.DEFAULT_PORT
 	_status.modulate = Color(1, 1, 1, 0.7)
 	box.add_child(_status)
+
+	_build_help_panel()
+
+
+func _build_help_panel() -> void:
+	_menu_help = PanelContainer.new()
+	_menu_help.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_help.visible = false
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.04, 0.06, 1.0)
+	st.set_content_margin_all(44)
+	_menu_help.add_theme_stylebox_override("panel", st)
+	_menu.add_child(_menu_help)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	_menu_help.add_child(col)
+
+	var title := Label.new()
+	title.text = "HOW TO PLAY"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	col.add_child(title)
+
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.text = MENU_HELP_TEXT
+	text.scroll_active = true
+	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	text.add_theme_font_size_override("normal_font_size", 15)
+	text.add_theme_color_override("default_color", Color(0.9, 0.92, 0.96))
+	col.add_child(text)
+
+	var close := Button.new()
+	close.text = "Back"
+	close.custom_minimum_size.y = 40
+	close.pressed.connect(_show_help.bind(false))
+	col.add_child(close)
+
+
+func _show_help(on := true) -> void:
+	_menu_help.visible = on
+
+
+## Slowly orbit a real map behind the main menu (windowed, menu only).
+func _build_menu_world() -> void:
+	if _menu_world != null or game != null or DisplayServer.get_name() == "headless":
+		return
+	if Net.args.has("host") or Net.args.has("join") or Net.args.has("dedicated"):
+		return
+	_menu_world = Node3D.new()
+	_menu_world.name = "MenuWorld"
+	add_child(_menu_world)
+	MapBuilder.build(_menu_world, 0)
+	_menu_cam = Camera3D.new()
+	_menu_cam.fov = 70.0
+	_menu_world.add_child(_menu_cam)
+	_menu_cam.make_current()
+	_update_menu_camera()
+	print("[PH] menu: orbiting the %s map" % MapBuilder.map_name(0))
+
+
+func _destroy_menu_world() -> void:
+	if _menu_world == null:
+		return
+	remove_child(_menu_world)
+	_menu_world.queue_free()
+	_menu_world = null
+	_menu_cam = null
+
+
+func _update_menu_camera() -> void:
+	if _menu_cam == null:
+		return
+	_menu_cam.position = Vector3(cos(_menu_orbit) * MENU_ORBIT_RADIUS, MENU_ORBIT_HEIGHT,
+		sin(_menu_orbit) * MENU_ORBIT_RADIUS)
+	_menu_cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+
+
+func _process(delta: float) -> void:
+	if _menu_world != null and _menu.visible and not _pause.visible:
+		_menu_orbit += delta * MENU_ORBIT_SPEED
+		_update_menu_camera()
 
 
 func _field(parent: Control, label_text: String, value: String) -> LineEdit:

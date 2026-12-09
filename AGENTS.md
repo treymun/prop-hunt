@@ -29,7 +29,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
-    windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu).
+    windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu),
+    `--open-help` (opens the main menu's How to play panel).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -64,7 +65,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 |---|---|
 | `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume, name, the host's match settings; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions, CLI args (`Net.args`) |
-| `main.gd` | Main menu, Esc menu (player settings + host match settings), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player settings + host match settings, scrollable), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
@@ -267,8 +268,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   first person at night.
 
 ### Phase 4 - feel and presentation
-- [ ] Main menu: big title, background camera slowly orbiting a map, remember last IP and name,
-  "How to play" panel with the rules and controls.
+- [x] Main menu: big gold title over a camera that slowly orbits the Warehouse Block, remembered
+  name/host address/port (`Settings.last_ip`/`last_port`), and a "How to play" panel with the rules and
+  controls. Press Esc there to close it; `--open-help` is the screenshot hook. The Esc menu is now
+  scrollable so it fits short screens. Screenshots checked the menu and the help panel.
 - [ ] Hunter player model: simple low-poly human made of parts (head, torso, arms, legs) with a walk
   cycle (bobbing legs) driven by speed; props see hunters holding their gun.
 - [ ] Prop movement wobble: props tilt/squash slightly when moving so hunters can spot a moving prop.

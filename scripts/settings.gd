@@ -9,6 +9,8 @@ var mouse_sensitivity := 1.0 # multiplier on the base sensitivity
 var fov := 80.0
 var volume := 0.8 # 0..1 master volume
 var player_name := ""
+var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
+var last_port := PH.DEFAULT_PORT
 # Host's match settings (used when this PC hosts)
 var host_map := 0
 var host_hide_time := PH.HIDE_TIME
@@ -26,6 +28,8 @@ func _ready() -> void:
 		fov = float(cfg.get_value("video", "fov", fov))
 		volume = float(cfg.get_value("audio", "volume", volume))
 		player_name = str(cfg.get_value("player", "name", player_name))
+		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
+		last_port = int(cfg.get_value("network", "last_port", last_port))
 		host_map = int(cfg.get_value("host", "map", host_map))
 		host_hide_time = float(cfg.get_value("host", "hide_time", host_hide_time))
 		host_hunt_time = float(cfg.get_value("host", "hunt_time", host_hunt_time))
@@ -42,6 +46,8 @@ func save() -> void:
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("player", "name", player_name)
+	cfg.set_value("network", "last_ip", last_ip)
+	cfg.set_value("network", "last_port", last_port)
 	cfg.set_value("host", "map", host_map)
 	cfg.set_value("host", "hide_time", host_hide_time)
 	cfg.set_value("host", "hunt_time", host_hunt_time)

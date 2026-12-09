@@ -199,3 +199,12 @@ upper floor). Living hunters get a SpotLight3D flashlight on their camera; every
 mid-round is deferred to the lobby because a rebuild would wipe the decoys. Smoke H now runs the House at
 night and checks the server flag, the client's night build and the hunter's flashlight; screenshots from
 above and in first person verified the dark scene, lamps and beam.
+
+## 2026-12-09 - Main menu (DeepSeek)
+The main menu now shows a big gold PROP HUNT title over a slowly orbiting Warehouse Block map (built
+only in windowed menu runs, removed when a game starts), with a translucent panel so the map stays
+visible. Added a solid "How to play" panel (rules, props, hunters, rounds, controls; Esc closes it) and
+the screenshot hook `--open-help`. The join address and port are remembered (`Settings.last_ip` /
+`last_port`, saved only outside `--name` test runs), and the name was already remembered. The Esc
+menu's settings now live in a scroll area so the extra Night row still fits short screens; screenshots
+checked the menu, the help panel and the Esc menu.

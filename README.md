@@ -6,12 +6,13 @@ real, innocent object hurts the hunter.
 
 ## Playing with friends
 1. One person hosts: open the game, type a name, click **Host game**.
-2. Friends type the host's address and click **Join game**.
+2. Friends type the host's address and click **Join game** (the menu remembers the last address you used).
    - Same house / LAN: the host's local IP (run `ipconfig`, look for IPv4, e.g. `192.168.1.20`).
    - Over the internet: either forward **UDP port 24565** on the host's router to the host PC and
      share the public IP, or (easier) everyone installs a free virtual LAN such as Tailscale,
      ZeroTier or Radmin VPN and uses the host's VPN IP.
-3. When everyone is in, the host presses **Enter** to start a round.
+3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
+   main menu lists the rules and every control.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
    Playground park or the School), hiding/hunting time, match length, team split and night mode in the **Esc** menu.
 
