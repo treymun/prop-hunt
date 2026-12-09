@@ -138,8 +138,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   `ph.gd` `SCOPE_SWAY_*`; the 3 s budget refills each time you scope in. Smoke C's bots use `--bot-zoom` and check the log.
 - [x] Sniper ammo: 5 rounds, shown on the HUD ("Rifle N/5"); no more shots at 0. `PH.SNIPER_AMMO`,
   synced as player `ammo` in StateSync, enforced in `game.handle_shot`. Smoke C checks 5/5 and first shot.
-- [ ] Hunters get a red arrow/marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
-  reveals you). Done = screenshot as a hunter shows the marker after a sniper shot.
+- [x] Hunters get a red marker on the HUD for 2 s each time the sniper fires (counterplay: shooting
+  reveals you). `hud.show_sniper_reveal` projects the shot position (also for dead hunters); `game.handle_shot`
+  broadcasts it. Smoke C checks the hunter log; screenshot verified (red "SNIPER! 8 m").
 - [ ] Last Stand music sting: a short tense looping synth pattern in `sfx.gd` that plays only during the
   Last Stand and stops at round end.
 - [ ] Recap line: "Last Stand: <name> sniped N hunter(s)" (use `_snipes`). Smoke C checks the line.

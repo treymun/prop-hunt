@@ -43,8 +43,9 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - Hunters win if every prop is found; props win if the time runs out or all hunters die.
 - **Last Stand:** when only one prop is left, it gets a sniper rifle (5 rounds, one shot downs a
   hunter, hold right click to look through the scope) and can fight back. Through the scope the view
-  sways gently; hold Shift to steady it for up to 3 s. The HUD shows the rounds left. If it takes
-  out every hunter, the props win.
+  sways gently; hold Shift to steady it for up to 3 s. The HUD shows the rounds left. Every shot
+  reveals the sniper's position to the hunters for 2 s (red "SNIPER!" warning), so make them count.
+  If it takes out every hunter, the props win.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that

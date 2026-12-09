@@ -29,3 +29,8 @@ checks the "steady aim" log line.
 The Last Stand rifle has 5 rounds (`PH.SNIPER_AMMO`), synced from the server as player `ammo`. The
 HUD shows "Rifle N/5" plus a dry-fire notice at 0; the server refuses shots without a round and logs
 each shot. Smoke C checks the 5/5 start and the first shot.
+
+## 2026-12-08 - Sniper shot reveal marker (DeepSeek)
+Every accepted Last Stand shot broadcasts the sniper's position to hunters. Their HUD projects a red
+"SNIPER! N m" marker onto the screen (clamped to the edge, mirrored when behind, also while dead) for
+2 s. Smoke C checks the hunter received it; a windowed test screenshot showed the marker after a shot.

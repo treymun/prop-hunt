@@ -52,6 +52,9 @@ var _chat_box: VBoxContainer
 var _chat_edit: LineEdit
 var _chat_lines: Array = [] # [Label, expire_msec]
 var chat_open := false
+var _sniper_marker: Label # red warning for hunters after a sniper shot
+var _sniper_pos := Vector3.ZERO
+var _sniper_until_ms := 0
 
 
 func _ready() -> void:
@@ -162,6 +165,13 @@ func _ready() -> void:
 	add_child(_roster)
 	_roster.position = Vector2(24, 24)
 
+	_sniper_marker = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
+	_sniper_marker.modulate = Color(1.0, 0.12, 0.08, 0.0)
+	_sniper_marker.size = Vector2(220, 76)
+	_sniper_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sniper_marker.visible = false
+	add_child(_sniper_marker)
+
 	_feed = VBoxContainer.new()
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feed)
@@ -218,6 +228,36 @@ func flash(kind: String) -> void:
 			tw.tween_property(_damage, "color:a", 0.0, 0.4)
 
 
+## A Last Stand sniper fired: mark where the shot came from for a couple of seconds.
+func show_sniper_reveal(pos: Vector3) -> void:
+	var me: Node = game.local_player()
+	if me == null or me.team != PH.Team.HUNTER:
+		return
+	_sniper_pos = pos
+	_sniper_until_ms = Time.get_ticks_msec() + int(PH.SNIPER_REVEAL_TIME * 1000.0)
+	_sniper_marker.modulate.a = 1.0
+	_sniper_marker.visible = true
+	print("[PH] %s: sniper revealed by the shot" % Net.local_name)
+
+
+func _update_sniper_marker(me: Node) -> void:
+	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER:
+		_sniper_marker.visible = false
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var aim: Vector3 = _sniper_pos + Vector3.UP * 1.2
+	var p: Vector2 = me.camera.unproject_position(aim)
+	if me.camera.is_position_behind(aim):
+		p = vp - p # mirror to the correct edge when the sniper is behind us
+	p.x = clampf(p.x, 70.0, vp.x - 70.0)
+	p.y = clampf(p.y, 50.0, vp.y - 50.0)
+	_sniper_marker.position = p - Vector2(110, 38)
+	_sniper_marker.text = "SNIPER!\n%d m" % roundi(me.global_position.distance_to(_sniper_pos))
+	var left := (_sniper_until_ms - Time.get_ticks_msec()) / 1000.0
+	_sniper_marker.modulate.a = clampf(left / 0.4, 0.0, 1.0)
+	_sniper_marker.visible = true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not chat_open and event.is_action_pressed("chat") and game.local_player() != null:
 		chat_open = true
@@ -271,6 +311,7 @@ func _process(_delta: float) -> void:
 		_cross.visible = false
 		_scope.visible = false
 		_blind.visible = false
+		_sniper_marker.visible = false
 		_center.text = "Connecting..."
 		return
 
@@ -313,6 +354,7 @@ func _process(_delta: float) -> void:
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
+	_update_sniper_marker(me)
 	if _blind.visible:
 		_blind_label.text = "You are blindfolded.\nThe props are hiding...  %s" % clock
 

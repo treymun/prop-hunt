@@ -461,6 +461,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	if sniper:
 		shooter.ammo -= 1
 		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, PH.SNIPER_AMMO - shooter.ammo, PH.SNIPER_AMMO])
+		_sniper_reveal.rpc(shooter.global_position) # firing reveals the sniper to the hunters
 	var eye: Vector3 = shooter.head.global_position
 	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
 		origin = eye
@@ -608,6 +609,12 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "hurt", -6.0)
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand")
+
+
+@rpc("authority", "call_local", "reliable")
+func _sniper_reveal(pos: Vector3) -> void:
+	if hud:
+		hud.show_sniper_reveal(pos)
 
 
 @rpc("authority", "call_local", "reliable")
