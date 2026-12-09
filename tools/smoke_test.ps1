@@ -85,6 +85,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
+    Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead

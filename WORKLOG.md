@@ -305,3 +305,16 @@ needed. D is not part of the default smoke run; it fails if the worst process ti
 README gained a "Playing over the internet" section: UDP port forwarding (default 24565), the Windows
 firewall prompt, finding the public IP, LAN vs public IP, CGNAT, and virtual LAN options (Tailscale,
 ZeroTier, Radmin VPN) with the host's VPN address, plus dedicated-server sharing and the host-leave message.
+
+## 2026-12-09 - Export check (DeepSeek)
+Ran --headless --export-release "Windows Desktop" builds/PropHunt.exe with the installed 4.7.2 templates;
+the export completed. The exported exe started a dedicated server with --headless -- --dedicated
+--name=ExeTest --quit-after=4: it logged "dedicated server on port 24565", built the Warehouse map and quit
+on schedule. builds/ remains gitignored.
+
+## 2026-12-09 - Room names on the HUD (DeepSeek)
+Each map def now carries room_names (Rect2, label, y range) plus an outside_name. MapBuilder.room_at names
+the local player's room; the owner logs "room -> X" on changes and the bottom HUD status starts with
+"Room: X" (lobby, alive and dead/spectating). Named Warehouse/Office/House/Supermarket/Playground/School
+rooms; fallbacks keep indoor maps from saying "Outside". Smoke A checks the room log; a screenshot showed
+"Room: East yard".

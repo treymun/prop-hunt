@@ -45,6 +45,15 @@ static func desc(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)].get("desc", ""))
 
 
+## Name of the named room containing `pos` on this map, or "Outside".
+static func room_at(map_id: int, pos: Vector3) -> String:
+	for r in _def(map_id).get("room_names", []):
+		var rect: Rect2 = r[0]
+		if pos.y >= float(r[2]) and pos.y <= float(r[3]) and rect.has_point(Vector2(pos.x, pos.z)):
+			return str(r[1])
+	return str(_def(map_id).get("outside_name", "Outside"))
+
+
 static func _def(id: int) -> Dictionary:
 	return defs()[clampi(id, 0, count() - 1)]
 
@@ -55,6 +64,7 @@ static func _def_warehouse() -> Dictionary:
 	return {
 		"name": "Warehouse Block",
 		"desc": "Open warehouse with corner rooms, crates and a hunter yard.",
+		"outside_name": "Warehouse floor",
 		"half": 30.0, "seed": 20261208, "wall_h": 4.0,
 		"floor_color": Color(0.42, 0.47, 0.4), "wall_color": Color(0.82, 0.8, 0.74),
 		"sky_top": Color(0.35, 0.55, 0.85), "sky_horizon": Color(0.75, 0.82, 0.9),
@@ -87,6 +97,13 @@ static func _def_warehouse() -> Dictionary:
 			[Rect2(-30, -30, 20, 20), 30, [0, 1, 2, 9, 3, 13]], # storage
 			[Rect2(-10, -30, 20, 60), 26, [3, 9, 2, 6, 0, 4]], # middle yard strip
 			[Rect2(10, -10, 20, 20), 12, [3, 2, 0, 9]], # east yard
+		],
+		"room_names": [
+			[Rect2(10, 10, 20, 20), "North-east room", -1.0, 10.0],
+			[Rect2(-30, 10, 20, 20), "North-west room", -1.0, 10.0],
+			[Rect2(-30, -30, 20, 20), "Storage room", -1.0, 10.0],
+			[Rect2(10, -10, 20, 20), "East yard", -1.0, 10.0],
+			[Rect2(-10, -30, 20, 60), "Central yard", -1.0, 10.0],
 		],
 	}
 
@@ -125,6 +142,7 @@ static func _def_office() -> Dictionary:
 	return {
 		"name": "Office",
 		"desc": "Cubicle farm, conference room, server room and break room.",
+		"outside_name": "Office floor",
 		"half": 24.0, "seed": 777, "wall_h": 3.4,
 		"floor_color": Color(0.36, 0.4, 0.48), "wall_color": Color(0.88, 0.87, 0.84),
 		"sky_top": Color(0.2, 0.3, 0.55), "sky_horizon": Color(0.85, 0.65, 0.5),
@@ -147,6 +165,15 @@ static func _def_office() -> Dictionary:
 			[Rect2(14, 8, 10, 16), 14, [22, 22, 22, 17, 1, 0]], # server room
 			[Rect2(-12, 10, 24, 14), 18, [10, 11, 15, 20, 4, 19]], # lounge
 			[Rect2(-24, -24, 48, 8), 6, [15, 8, 6, 14]], # reception
+		],
+		"room_names": [
+			[Rect2(-12, -12, 24, 18), "Cubicle farm", -1.0, 10.0],
+			[Rect2(14, -16, 10, 18), "Conference room", -1.0, 10.0],
+			[Rect2(-24, -16, 10, 18), "Storage room", -1.0, 10.0],
+			[Rect2(-24, 8, 10, 16), "Break room", -1.0, 10.0],
+			[Rect2(14, 8, 10, 16), "Server room", -1.0, 10.0],
+			[Rect2(-12, 10, 24, 14), "Lounge", -1.0, 10.0],
+			[Rect2(-24, -24, 48, 8), "Reception", -1.0, 10.0],
 		],
 		"lights": [
 			[Vector3(19, 2.8, 16), Color(0.3, 1.0, 0.5), 9.0],
@@ -198,6 +225,7 @@ static func _def_house() -> Dictionary:
 	return {
 		"name": "House",
 		"desc": "Two floors, kitchen, bathroom, bedroom, garage and fenced garden.",
+		"outside_name": "Outside",
 		"half": 24.0, "seed": 20261209, "wall_h": 6.6,
 		"floor_color": Color(0.34, 0.46, 0.3), "wall_color": wall,
 		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
@@ -227,6 +255,18 @@ static func _def_house() -> Dictionary:
 			[Rect2(-1.4, -9, 2.8, 7), 4, [1, 11, 15, 19]], # hall (north of the stairs)
 			[Rect2(-7.5, 10.5, 15, 6), 10, [9, 2, 0, 1, 13, 3, 17, 20]], # garage
 			[Rect2(-20.5, -11, 8, 22), 18, [15, 3, 9, 1, 6, 4, 20, 2]], # garden
+		],
+		"room_names": [
+			[Rect2(-11.5, -9.5, 9, 19), "Study", 3.2, 8.0],
+			[Rect2(2.5, -9.5, 9, 19), "Upstairs bedroom", 3.2, 8.0],
+			[Rect2(-1.6, -9.5, 3.2, 10), "Upstairs landing", 3.2, 8.0],
+			[Rect2(2.5, -9.5, 9, 11), "Living room", -1.0, 3.2],
+			[Rect2(-11.5, -9.5, 9, 11), "Kitchen", -1.0, 3.2],
+			[Rect2(-11.5, 2.5, 9, 7), "Bathroom", -1.0, 3.2],
+			[Rect2(2.5, 2.5, 9, 7), "Bedroom", -1.0, 3.2],
+			[Rect2(-1.4, -9, 2.8, 7), "Hallway", -1.0, 3.2],
+			[Rect2(-7.5, 10.5, 15, 6), "Garage", -1.0, 3.2],
+			[Rect2(-20.5, -11, 8, 22), "Garden", -1.0, 3.2],
 		],
 		"upper_rooms": [
 			[Rect2(-11.5, -9.5, 9, 19), 18, [28, 29, 30, 27, 14, 19, 18, 16, 17, 7, 15], 3.4], # study
@@ -316,6 +356,7 @@ static func _def_supermarket() -> Dictionary:
 	return {
 		"name": "Supermarket",
 		"desc": "Long shelf aisles, checkout lanes, freezers and a storage room.",
+		"outside_name": "Store floor",
 		"half": 26.0, "seed": 20261210, "wall_h": 4.8,
 		"floor_color": Color(0.3, 0.31, 0.33), "wall_color": Color(0.82, 0.83, 0.8),
 		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
@@ -338,6 +379,14 @@ static func _def_supermarket() -> Dictionary:
 			[Rect2(-21, -17, 8, 7), 12, [0, 1, 2, 17, 13, 6]], # storage
 			[Rect2(-11, -17, 22, 4), 8, [1, 32, 33, 34, 13]], # freezer aisle
 			[Rect2(12.5, -11, 8, 15), 10, [32, 33, 34, 1, 13, 6]], # bakery/produce side
+		],
+		"room_names": [
+			[Rect2(-11.5, -11.5, 23, 19), "Aisles", -1.0, 10.0],
+			[Rect2(-11.5, 9, 23, 3), "Entrance", -1.0, 10.0],
+			[Rect2(-13, 10.5, 26, 2), "Checkout", -1.0, 10.0],
+			[Rect2(-21, -17, 8, 7), "Storage room", -1.0, 10.0],
+			[Rect2(-11, -17, 22, 4), "Freezer aisle", -1.0, 10.0],
+			[Rect2(12.5, -11, 8, 15), "Bakery & produce", -1.0, 10.0],
 		],
 		"fixed_decoys": fixed,
 		"lights": [
@@ -419,6 +468,7 @@ static func _def_playground() -> Dictionary:
 	return {
 		"name": "Playground",
 		"desc": "Outdoor park with slide, swings, sandbox and picnic lawn.",
+		"outside_name": "Park lawn",
 		"half": 30.0, "seed": 20261211, "wall_h": 2.6,
 		"floor_color": grass, "wall_color": Color(0.24, 0.42, 0.2),
 		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
@@ -447,6 +497,13 @@ static func _def_playground() -> Dictionary:
 			[Rect2(-28, 8, 12, 20), 15, [15, 38, 3, 13, 6, 1]], # garden
 			[Rect2(15, -21, 6, 4), 3, [25, 26, 13]], # toilet
 			[Rect2(-28, -28, 56, 56), 40, [3, 41, 40, 37, 38, 6, 15, 1, 13, 4, 20]], # park lawn
+		],
+		"room_names": [
+			[Rect2(0, -8, 18, 20), "Playground", -1.0, 10.0],
+			[Rect2(-24, -20, 20, 14), "Picnic lawn", -1.0, 10.0],
+			[Rect2(-28, 8, 12, 20), "Garden beds", -1.0, 10.0],
+			[Rect2(15, -21, 6, 4), "Toilet block", -1.0, 10.0],
+			[Rect2(-28, -28, 56, 56), "Park lawn", -1.0, 10.0],
 		],
 		"lights": [
 			[Vector3(18, 2.2, -19), Color(1.0, 0.95, 0.85), 5.0],
@@ -516,6 +573,7 @@ static func _def_school() -> Dictionary:
 	return {
 		"name": "School",
 		"desc": "Classrooms, a locker hallway, gym and cafeteria.",
+		"outside_name": "School yard",
 		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
 		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
 		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),
@@ -541,6 +599,15 @@ static func _def_school() -> Dictionary:
 			[Rect2(-22, -3.2, 44, 6.4), 15, [1, 6, 13, 42, 19, 32]], # hallway
 			[Rect2(-23, 5, 21, 14), 15, [39, 46, 19, 6, 1, 32]], # cafeteria
 			[Rect2(0, 5, 23, 14), 12, [45, 4, 3, 1, 6]], # gym
+		],
+		"room_names": [
+			[Rect2(-23, -19, 14, 14), "Classroom A", -1.0, 10.0],
+			[Rect2(-7, -19, 14, 14), "Classroom B", -1.0, 10.0],
+			[Rect2(9, -19, 14, 14), "Staff room", -1.0, 10.0],
+			[Rect2(-22, -3.2, 44, 6.4), "Hallway", -1.0, 10.0],
+			[Rect2(-23, 5, 21, 14), "Cafeteria", -1.0, 10.0],
+			[Rect2(0, 5, 23, 14), "Gym", -1.0, 10.0],
+			[Rect2(-28, -28, 56, 56), "School yard", -1.0, 10.0],
 		],
 		"lights": [
 			[Vector3(0, 3.4, 0), Color(1.0, 0.95, 0.85), 14.0],

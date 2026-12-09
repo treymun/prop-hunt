@@ -509,10 +509,11 @@ func _help(me: Node, phase: int) -> String:
 
 func _status(me: Node, phase: int) -> String:
 	if phase == PH.Phase.LOBBY:
-		return Net.player_name(me.peer_id)
+		return "%s\nRoom: %s" % [Net.player_name(me.peer_id), me.room_name]
 	if not me.alive:
-		return "%s  -  OUT" % PH.team_name(me.team)
-	var s := "%s  -  Health %d / %d  -  Score %d" % [PH.team_name(me.team), me.health, me.max_health, me.score]
+		return "Room: %s\n%s  -  OUT" % [me.room_name, PH.team_name(me.team)]
+	var s := "Room: %s\n%s  -  Health %d / %d  -  Score %d" % [
+		me.room_name, PH.team_name(me.team), me.health, me.max_health, me.score]
 	if me.team == PH.Team.HUNTER:
 		var weapon_text := "Shotgun" if me.weapon == 1 else "AK-47 %d/%d" % [me.ak_ammo, PH.AK_MAG]
 		if me.weapon == 0 and me.reloading:

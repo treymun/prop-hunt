@@ -338,12 +338,16 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   not part of the default run; it fails above 16 ms.
 - [x] Internet play guide in README: port forwarding (UDP, firewall, public IP), virtual LAN options
   (Tailscale, ZeroTier, Radmin VPN), CGNAT note, dedicated server sharing, and the host-leave message.
-- [ ] Export check: `--export-release "Windows Desktop" builds/PropHunt.exe` works and the exe
-  starts a dedicated server (`--headless -- --dedicated --quit-after=3`). Don't commit builds/.
+- [x] Export check: `--export-release "Windows Desktop" builds/PropHunt.exe` succeeds with the 4.7.2
+  templates; the exported exe runs a dedicated server (`--headless -- --dedicated --quit-after=4`) and logs
+  the map/quit lines. `builds/` stays gitignored.
 
 ### Agent ideas (add your own here when the phases above are done)
 - [ ] Props can stick to walls (hold Ctrl near a wall) - careful with physics; skip if it gets messy.
-- [ ] Room name labels on the HUD from map data ("Kitchen", "Server room").
+- [x] Room name labels on the HUD from map data: each map def has `room_names` (rect, name, y range) and
+  an `outside_name`; `MapBuilder.room_at(map_id, pos)` names the local player's room, printed on changes and
+  shown as the first line of the bottom status ("Room: Kitchen"). Smoke A checks the room log; screenshot
+  showed "Room: East yard".
 - [ ] Prop "freeze" mode: hold C to become perfectly still (no wobble), can't move while held.
 - [ ] Hunter stamina for sprinting; big props sprint slower.
 - [ ] Achievements/badges in the recap ("Never moved", "Taunt master", "Couch potato").

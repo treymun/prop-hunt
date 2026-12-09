@@ -90,6 +90,8 @@ var _check_bad := 0
 var _teleport_hack_done := false
 var _teleport_started := false
 var _late_join_logged := false
+var room_name := "" # local owner: named map room at our position (HUD label)
+var _last_room := ""
 
 var head: Node3D
 var spring: SpringArm3D
@@ -332,6 +334,12 @@ func _update_flashlight() -> void:
 
 func _process(_delta: float) -> void:
 	_update_flashlight()
+	if is_multiplayer_authority():
+		var room := MapBuilder.room_at(_game().map_id, global_position)
+		if room != _last_room:
+			_last_room = room
+			room_name = room
+			print("[PH] %s: room -> %s" % [Net.local_name, room])
 	if is_multiplayer_authority() and not alive and team == PH.Team.NONE and not _late_join_logged \
 			and _game().phase != PH.Phase.LOBBY:
 		_late_join_logged = true
