@@ -355,7 +355,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - [x] Kill-feed weapon prefixes: finds/kills read "[AK]", "[shotgun]", "[grenade]" or "[sniper]", fake-prop
   penalties "[fake]", and non-lethal grenade hits "[grenade]". Existing feed colors unchanged; smoke C checks
   a weapon prefix.
-- [ ] Recent-hit health readout above a prop for the hunter who hit it (2 s, shooter only).
+- [x] Recent-hit health readout above a prop for the hunter who hit it: the server sends `_health_tag` to
+  the shooter on AK, shotgun and grenade hits; the victim's local copy gets a billboard Label3D "hp/max"
+  (yellow above half health, red below) for 2 s, refreshed by each hit. Smoke C checks the tag log;
+  screenshot showed "30/90" above a barrel while firing.
 - [ ] Random map rotation when nobody votes in ROUND_OVER.
 - [ ] F1 HUD hide toggle for clean screenshots and videos.
 - [ ] Last Stand heartbeat audio for hunters while the sniper is scoped, faster as the scope sweeps near them.

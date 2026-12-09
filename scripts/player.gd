@@ -79,6 +79,8 @@ var _kill_cam_target := Vector3.ZERO
 var _kill_cam_weapon := ""
 var _kill_cam_hidden_model: Node3D
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
+var _health_tag: Label3D # local-only health readout above a prop the local hunter hit
+var _health_tag_left := 0.0
 var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
 var _walk_phase := 0.0
 var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
@@ -349,6 +351,10 @@ func _process(_delta: float) -> void:
 			and _game().phase != PH.Phase.LOBBY:
 		_late_join_logged = true
 		print("[PH] %s: late join - spectating until the next round" % Net.local_name)
+	if _health_tag_left > 0.0:
+		_health_tag_left = maxf(_health_tag_left - _delta, 0.0)
+		if _health_tag_left <= 0.0 and _health_tag:
+			_health_tag.visible = false
 	# Names are only shown to teammates (or spectators) so they don't give props away.
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
@@ -866,6 +872,23 @@ func apply_knockback(dir: Vector3) -> void:
 	_knockback = flat.normalized() * PH.HIT_KNOCKBACK
 	add_camera_shake(PH.HIT_SHAKE_DEG, 0.18)
 	print("[PH] %s: hit knockback" % Net.local_name)
+
+
+## Local-only health readout above a prop, shown to the hunter who just hit it.
+func show_health_tag(hp: int, max_hp: int) -> void:
+	if _health_tag == null:
+		_health_tag = Label3D.new()
+		_health_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_health_tag.font_size = 64
+		_health_tag.outline_size = 18
+		_health_tag.pixel_size = 0.005
+		add_child(_health_tag)
+	_health_tag.text = "%d/%d" % [hp, max_hp]
+	_health_tag.modulate = Color(1.0, 0.85, 0.35) if hp * 2 >= max_hp else Color(1.0, 0.35, 0.3)
+	_health_tag.position = Vector3(0, _form_height(current_form()) + 0.8, 0)
+	_health_tag.visible = true
+	_health_tag_left = 2.0
+	print("[PH] %s: health tag %d/%d" % [Net.local_name, hp, max_hp])
 
 
 ## ROUND_OVER: vote for the next map (1/2/3). Host /map still forces a map.

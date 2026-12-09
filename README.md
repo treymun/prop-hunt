@@ -69,6 +69,7 @@ the clients go back to the main menu with a "Lost connection" message.
 - About 1 in 3 players are hunters (at least 1).
 - Hunters can sprint for about 5 seconds before stamina runs out; it refills after a short pause. Heavy
   props also sprint slower than small ones.
+- A hunter who hits a prop sees its remaining health above it for 2 seconds.
 - 30 s hiding phase: hunters are blindfolded and frozen. Then 3 minutes of hunting. The clock beeps
   at 1:00 and 0:30 left and every second for the last 10 s, turning red.
 - Hunters win if every prop is found; props win if the time runs out or all hunters die.

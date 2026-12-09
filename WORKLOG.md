@@ -354,3 +354,9 @@ Round-over touch-ups in the same batch: the map vote now replaces the recap for 
 ROUND_OVER (the recap gets the first 3 s, no more overlapping text), the death screen is limited to
 hiding/hunting so it cannot cover the recap, and reset_to clears any leftover kill cam (restoring the
 killer's model). Screenshots checked both stages of the round-over screen.
+
+## 2026-12-09 - Hit health readout (DeepSeek)
+The server sends a reliable _health_tag to the shooter after AK, shotgun and grenade hits (health is
+already applied). On the shooter's client, the victim's local player node shows a billboard Label3D
+"hp/max" above the prop for 2 seconds, yellow above half health and red below; every hit refreshes it.
+Smoke C checks the "health tag" log; a windowed hunter screenshot showed "30/90" above a barrel mid-fight.

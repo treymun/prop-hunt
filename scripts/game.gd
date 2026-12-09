@@ -950,7 +950,9 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			_notify.rpc_id(c.peer_id, "hurt")
 			_hit_knockback.rpc_id(c.peer_id, to - origin)
 			_note_hit(c.peer_id)
-			if c.server_damage(PH.HUNTER_DAMAGE):
+			var killed: bool = c.server_damage(PH.HUNTER_DAMAGE)
+			_health_tag.rpc_id(shooter.peer_id, c.peer_id, c.health, c.max_health)
+			if killed:
 				shooter.score += PH.SCORE_FIND
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
 				_note_find(shooter.display_name)
@@ -1017,7 +1019,9 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		var hit_pos: Vector3 = puff_at[id]
 		_hit_knockback.rpc_id(p.peer_id, hit_pos - origin)
 		_note_hit(p.peer_id)
-		if p.server_damage(int(prop_damage[id])):
+		var killed: bool = p.server_damage(int(prop_damage[id]))
+		_health_tag.rpc_id(shooter.peer_id, p.peer_id, p.health, p.max_health)
+		if killed:
 			shooter.score += PH.SCORE_FIND
 			_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
 			_note_find(shooter.display_name)
@@ -1191,7 +1195,10 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		_notify.rpc_id(p.peer_id, "hurt")
 		_hit_knockback.rpc_id(p.peer_id, p.global_position - g.global_position)
 		_note_hit(p.peer_id)
-		if p.server_damage(dmg):
+		var killed: bool = p.server_damage(dmg)
+		if thrower:
+			_health_tag.rpc_id(thrower.peer_id, p.peer_id, p.health, p.max_health)
+		if killed:
 			if thrower:
 				thrower.score += PH.SCORE_FIND
 				_round_finds[thrower.peer_id] = int(_round_finds.get(thrower.peer_id, 0)) + 1
@@ -1349,6 +1356,14 @@ func _hit_knockback(dir: Vector3) -> void:
 	var me: Node = local_player()
 	if me and me.has_method("apply_knockback"):
 		me.apply_knockback(dir)
+
+
+## Server -> the shooter: show the prop's remaining health above it for a moment.
+@rpc("authority", "call_local", "reliable")
+func _health_tag(peer_id: int, hp: int, max_hp: int) -> void:
+	var p: Node = get_player(peer_id)
+	if p and p.has_method("show_health_tag"):
+		p.show_health_tag(hp, max_hp)
 
 
 ## Server -> everyone: a win or lose jingle depending on the round winner.
