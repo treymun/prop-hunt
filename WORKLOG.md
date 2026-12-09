@@ -465,3 +465,21 @@ the shotgun in the default AK/sniper side-by-side view (camera pulled back a lit
 changes. Checked with `--view=shotgun`, the side-by-side from both sides, 3/4 and rear angles, and an
 in-game Hunter bot screenshot (shotgun equipped, shells and rib visible). `--import` clean and smoke
 scenario A passed; the full test was left to the parallel worker.
+
+## 2026-12-09 - Warehouse Block quality/density pass (DeepSeek)
+Heavy pass on map 0 only. Decoys went from 139 to 219 and every area got a purpose: Break room
+(chequered floor, L-counter with appliances/cabinet fronts, pantry wall, dining table with four chairs,
+island and stools, vending machine, lockers), Rec room (three-couch set around a coffee table, TV wall,
+bookshelves, card table with folding chairs, two arcade cabinets, rug), Storage room (three loaded
+pallet racks with shelf goods, workbench, stacked crates, barrels, yellow aisle lines), Hunter staging
+(red floor, painted spawn H and border, staging table, lockers, bench, supply shelf), West bay (dispatch
+desk with monitors, filing cabinets, packing table, pallets), Loading bay (roller door, workbench,
+parking border, tires/barrels/pallets) and the Central aisle (cargo stack, two pallet rows, columns,
+hanging lamps, lane markings). New generic map keys add baseboards/wainscot and wall caps, door frames
+with infill, high framed windows, roof trusses, hanging lamps, wall signs, accent panels, floor markings
+and chequer tiles; all are visual only and optional, so other maps are unchanged. Added props 47-55
+(Cardboard Box, Pallet Stack, Metal Crate, Toolbox, Arcade Cabinet, Folding Chair, Coffee Maker, Fire
+Extinguisher, Vending Machine), appended in PropLibrary and placed by id only. Smoke scenario A now
+guards the 150-220 decoy range. Checked 12 before/after first-person spots, an overhead view and day/night
+lighting. --import clean and the full smoke test passed (an earlier C run hit the documented
+bot-luck "last prop never got the sniper" flake; C reran clean and the final full run passed).

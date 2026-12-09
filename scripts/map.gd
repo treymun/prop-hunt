@@ -9,6 +9,8 @@ extends RefCounted
 ## Definition keys:
 ##   name, half (map is 2*half square), seed, wall_h, floor_color, wall_color
 ##   tints:  [[Rect2(x, z, w, d), Color]]          coloured floor areas (visual only)
+##   checker: [[Rect2, tile, Color, Color]]         chequered floor tiles (visual only)
+##   floor_marks: [[Rect2(x, z, w, d), Color]]      painted floor stripes (visual only)
 ##   walls:  [Vector4(cx, cz, size_x, size_z)]       full-height walls
 ##   blocks: [{"r": Vector4(cx, cz, sx, sz), "h": height, "color": Color,
 ##             "top": [prop ids], "n": count}]      solid furniture; "top"/"n" put decoys on it
@@ -21,10 +23,18 @@ extends RefCounted
 ##   prop_spawn, hunter_spawn: Vector3 (feet position)
 ##   sky_top, sky_horizon: Color;  sun_rot: Vector3 degrees;  sun_color: Color
 ##   lights: [[Vector3 pos, Color, range]] (optional)
+##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
+##   wall_panels: [[Vector3 center, Vector3 size, Color]]  non-colliding accent panels
+##   windows: [[Vector3 center, Vector3 size, yaw]]  high strip windows with frames
+##   beams: [[Vector3 center, Vector3 size, Color]]  non-colliding roof trusses
+##   hang_lights: [[Vector3 pos, Color, range, energy]] hanging lamps with chains
+##   signs: [[Vector3 pos, yaw, String text, width, Color]] wall signs
+##   doorways: [[Vector2 centre, width, "x"|"z"]]    door frames with infill above
 
 static var _defs: Array = []
 static var _grain: Texture2D
 static var _lamp_mat: StandardMaterial3D
+static var _window_mat: StandardMaterial3D
 
 
 static func defs() -> Array:
@@ -61,49 +71,383 @@ static func _def(id: int) -> Dictionary:
 # ---------------------------------------------------------------- map 0: Warehouse Block
 
 static func _def_warehouse() -> Dictionary:
+	var concrete := Color(0.4, 0.41, 0.39)
+	var steel := Color(0.52, 0.54, 0.56)
+	var steel_dark := Color(0.29, 0.31, 0.33)
+	var wood := Color(0.58, 0.42, 0.25)
+	var cream := Color(0.84, 0.82, 0.75)
+	var warm := Color(1.0, 0.92, 0.76)
+	var cool := Color(0.82, 0.92, 1.0)
+	var purple := Color(0.85, 0.5, 1.0)
+	var amber := Color(1.0, 0.68, 0.34)
+	var hud_yellow := Color(0.94, 0.74, 0.16)
+	var walls := [
+		Vector4(10, 14, 0.4, 8), Vector4(10, 26, 0.4, 8), Vector4(14, 10, 8, 0.4), Vector4(26, 10, 8, 0.4),
+		Vector4(-10, 14, 0.4, 8), Vector4(-10, 26, 0.4, 8), Vector4(-14, 10, 8, 0.4), Vector4(-26, 10, 8, 0.4),
+		Vector4(-10, -14, 0.4, 8), Vector4(-10, -26, 0.4, 8), Vector4(-14, -10, 8, 0.4), Vector4(-26, -10, 8, 0.4),
+	]
+	var blocks: Array = []
+	var platforms: Array = []
+	var fixed: Array = []
+	var doorways: Array = []
+	var marks: Array = []
+	var panels: Array = []
+	var windows: Array = []
+	var beams: Array = []
+	var hang: Array = []
+	var signs: Array = []
+
+	# Doorways: two per corner room. Widths stay 4 m, so paths are never tight.
+	doorways = [
+		[Vector2(20, 10), 4.0, "x"], [Vector2(10, 20), 4.0, "z"], # break room
+		[Vector2(-20, 10), 4.0, "x"], [Vector2(-10, 20), 4.0, "z"], # rec room
+		[Vector2(-20, -10), 4.0, "x"], [Vector2(-10, -20), 4.0, "z"], # storage
+	]
+
+	# --- break room (NE): kitchen run, pantry wall, dining set, island and lockers
+	blocks.append({"r": Vector4(28.9, 19, 1.6, 14), "h": 0.95, "color": cream})
+	for px: float in [13.0, 17.0, 21.0, 25.0]:
+		blocks.append({"r": Vector4(px, 29.0, 3.2, 1.4), "h": 2.3, "color": Color(0.52, 0.42, 0.32)})
+	blocks.append({"r": Vector4(16, 16, 4, 2.2), "h": 0.75, "color": wood})
+	blocks.append({"r": Vector4(24, 22, 4, 1.6), "h": 0.95, "color": steel})
+
+	# --- rec room (NW): couch set, TV wall, card table and two arcade cabinets
+	blocks.append({"r": Vector4(-20, 20.5, 3.6, 2.0), "h": 0.7, "color": Color(0.46, 0.32, 0.2)})
+	blocks.append({"r": Vector4(-20, 29.25, 3.0, 0.7), "h": 0.5, "color": wood})
+	blocks.append({"r": Vector4(-26.5, 16.5, 2.2, 1.4), "h": 0.75, "color": wood})
+
+	# --- storage (SW): three long pallet racks with open shelf levels
+	var rack_slots: Array[float] = [-26.2, -24.3, -22.4, -19.6, -17.7, -15.8]
+	var rack_z: Array[float] = [-15.0, -22.0, -29.0]
+	for rz: float in rack_z:
+		blocks.append({"r": Vector4(-21, rz, 13, 1.2), "h": 0.15, "color": steel_dark})
+		for px: float in [-27.4, -21.0, -14.6]:
+			blocks.append({"r": Vector4(px, rz, 0.18, 1.2), "h": 2.6, "color": steel})
+		for ly: float in [0.85, 1.55, 2.25]:
+			platforms.append({"r": Vector4(-21, rz, 13, 1.2), "y": ly, "t": 0.08, "color": steel})
+	blocks.append({"r": Vector4(-26.5, -10.9, 6.5, 1.2), "h": 1.0, "color": steel}) # workbench
+
+	# --- central aisle: one tarped cargo stack and a column line down both sides
+	blocks.append({"r": Vector4(-6.5, -26.6, 3.0, 2.2), "h": 1.8, "color": Color(0.28, 0.36, 0.32)})
+	for cx: float in [-9.45, 9.45]:
+		for cz: float in [-24.0, -12.0, 0.0, 12.0, 24.0]:
+			blocks.append({"r": Vector4(cx, cz, 0.35, 0.35), "h": 4.0, "color": steel_dark})
+
+	# --- loading bay (east) and hunter staging (SE)
+	blocks.append({"r": Vector4(28.9, 0, 1.6, 8), "h": 1.0, "color": steel})
+	blocks.append({"r": Vector4(24, 6, 3.0, 1.6), "h": 0.95, "color": wood})
+	blocks.append({"r": Vector4(14, -24, 3.4, 1.6), "h": 0.95, "color": steel_dark})
+	blocks.append({"r": Vector4(29.0, -20, 1.4, 8), "h": 2.0, "color": steel})
+
+	# --- west bay: dispatch desk and a packing table
+	blocks.append({"r": Vector4(-26, 7.2, 4.2, 1.5), "h": 1.0, "color": wood})
+	blocks.append({"r": Vector4(-20, 2, 2.6, 1.5), "h": 0.9, "color": steel})
+
+	# --- break room dressing
+	fixed.append([53, Vector3(28.9, 0.98, 14.0), 270]) # coffee maker
+	fixed.append([12, Vector3(28.9, 0.98, 16.0), 270]) # microwave
+	fixed.append([33, Vector3(28.9, 0.98, 18.0), 0]) # cans
+	fixed.append([46, Vector3(28.9, 0.98, 20.0), 0]) # lunch tray
+	fixed.append([32, Vector3(28.9, 0.98, 22.0), 270]) # cereal
+	fixed.append([33, Vector3(28.9, 0.98, 24.0), 0]) # more cans
+	fixed.append([5, Vector3(28.85, 0, 27.6), 270]) # fridge
+	fixed.append([55, Vector3(10.7, 0, 26.2), 90]) # vending machine
+	fixed.append([8, Vector3(26.8, 0, 10.8), 0]) # water cooler
+	fixed.append([37, Vector3(25.5, 0, 10.7), 0]) # bench
+	fixed.append([15, Vector3(28.9, 0, 10.8), 0]) # plant
+	fixed.append([54, Vector3(17.2, 0, 10.7), 0]) # fire extinguisher
+	fixed.append([19, Vector3(13.6, 0, 16.0), 90]) # dining chairs
+	fixed.append([19, Vector3(18.4, 0, 16.0), 270])
+	fixed.append([19, Vector3(16.0, 0, 13.7), 0])
+	fixed.append([19, Vector3(16.0, 0, 18.3), 180])
+	fixed.append([46, Vector3(15.0, 0.78, 16.0), 0]) # table tray
+	fixed.append([33, Vector3(17.0, 0.78, 16.0), 0]) # table cans
+	fixed.append([20, Vector3(23.2, 0, 23.4), 0]) # island stools
+	fixed.append([20, Vector3(24.6, 0, 23.4), 0])
+	fixed.append([53, Vector3(24.0, 0.98, 22.0), 270]) # island coffee maker
+	fixed.append([33, Vector3(23.2, 0.98, 22.0), 0]) # island cans
+	fixed.append([42, Vector3(10.6, 0, 12.4), 90]) # lockers
+	fixed.append([42, Vector3(10.6, 0, 13.0), 90])
+	fixed.append([42, Vector3(10.6, 0, 13.6), 90])
+	fixed.append([47, Vector3(13.0, 2.3, 29.0), 0]) # boxes on the pantry units
+	fixed.append([47, Vector3(21.0, 2.3, 29.0), 0])
+
+	# --- rec room dressing
+	fixed.append([10, Vector3(-20, 0, 23.4), 180]) # couch facing the coffee table
+	fixed.append([10, Vector3(-24, 0, 20.5), 90])
+	fixed.append([10, Vector3(-16, 0, 20.5), 270])
+	fixed.append([29, Vector3(-21, 0.74, 20.5), 0]) # table lamp
+	fixed.append([33, Vector3(-19, 0.74, 20.5), 0]) # cans
+	fixed.append([27, Vector3(-20, 0.5, 29.1), 180]) # TV on its stand
+	fixed.append([28, Vector3(-27, 0, 29.3), 180]) # bookshelves
+	fixed.append([28, Vector3(-13, 0, 29.3), 180])
+	fixed.append([11, Vector3(-28.7, 0, 26.5), 0]) # floor lamps
+	fixed.append([11, Vector3(-11.2, 0, 28.9), 0])
+	fixed.append([51, Vector3(-10.65, 0, 13.2), 270]) # arcades
+	fixed.append([51, Vector3(-10.65, 0, 14.2), 270])
+	fixed.append([20, Vector3(-12.1, 0, 13.2), 90]) # arcade stool
+	fixed.append([44, Vector3(-26.5, 0.75, 16.5), 0]) # globe on the card table
+	for cz: float in [14.9, 18.1]:
+		fixed.append([52, Vector3(-26.5, 0, cz), 0 if cz < 16.0 else 180]) # folding chairs
+	for cx: float in [-28.6, -24.4]:
+		fixed.append([52, Vector3(cx, 0, 16.5), 90 if cx < -26.0 else 270])
+	fixed.append([7, Vector3(-28, 0, 10.7), 0]) # sideboards
+	fixed.append([7, Vector3(-12.5, 0, 10.7), 0])
+	fixed.append([30, Vector3(-20, 0, 17.6), 0]) # rug
+	fixed.append([15, Vector3(-28.8, 0, 12.2), 0]) # plant
+
+	# --- storage racks: short goods on the lower levels, crates up top
+	var goods_a: Array[int] = [47, 1, 50, 13, 47, 48]
+	var goods_b: Array[int] = [1, 50, 47, 13, 48, 1]
+	var goods_c: Array[int] = [13, 47, 1, 50, 47, 48]
+	var slot_i := 0
+	for ly: float in [0.15, 0.89, 1.59]:
+		for sx: float in rack_slots:
+			fixed.append([goods_a[slot_i % goods_a.size()], Vector3(sx, ly, -15.0), 0.0])
+			slot_i += 1
+	for ly: float in [0.15, 0.89]:
+		for sx: float in rack_slots:
+			fixed.append([goods_b[slot_i % goods_b.size()], Vector3(sx, ly, -22.0), 0.0])
+			slot_i += 1
+	for sx: float in rack_slots:
+		fixed.append([goods_c[slot_i % goods_c.size()], Vector3(sx, 0.15, -29.0), 0.0])
+		slot_i += 1
+	for i in 4:
+		fixed.append([49 if i % 2 == 0 else 0, Vector3(rack_slots[i], 2.29, -29.0), 0.0])
+	fixed.append([50, Vector3(-28.5, 1.0, -10.9), 0]) # workbench tools
+	fixed.append([1, Vector3(-26.8, 1.0, -10.9), 0])
+	fixed.append([13, Vector3(-25.2, 1.0, -10.9), 0])
+	fixed.append([49, Vector3(-23.8, 1.0, -10.9), 0])
+	fixed.append([0, Vector3(-12.6, 0, -11.8), 0]) # crate stack by the door
+	fixed.append([0, Vector3(-12.6, 1.0, -11.8), 0])
+	fixed.append([1, Vector3(-12.6, 2.0, -11.8), 0])
+	fixed.append([2, Vector3(-12.4, 0, -27.5), 0]) # barrels
+	fixed.append([2, Vector3(-11.4, 0, -27.5), 0])
+	fixed.append([54, Vector3(-10.5, 0, -17.6), 270]) # extinguisher by the door
+
+	# --- central aisle props
+	fixed.append([0, Vector3(-7.1, 1.8, -27.0), 20]) # cargo top crates
+	fixed.append([0, Vector3(-5.9, 1.8, -26.2), 70])
+	for pz: float in [12.8, 14.1, 15.4, 16.7]:
+		fixed.append([48, Vector3(7.6, 0, pz), 0]) # pallet row
+	fixed.append([2, Vector3(-7.4, 0, 4.0), 0]) # barrels
+	fixed.append([2, Vector3(-7.4, 0, 5.0), 0])
+	fixed.append([2, Vector3(-6.4, 0, 4.5), 0])
+	fixed.append([9, Vector3(7.5, 0, -14.0), 0]) # tire stack
+	fixed.append([9, Vector3(7.5, 0.3, -14.0), 0])
+	fixed.append([9, Vector3(8.7, 0, -14.5), 0])
+	fixed.append([3, Vector3(4.4, 0, -6.0), 0]) # cones
+	fixed.append([3, Vector3(5.0, 0, -6.8), 0])
+	for pz: float in [19.2, 20.5, 21.8]:
+		fixed.append([48, Vector3(-7.7, 0, pz), 0]) # west pallet row
+	fixed.append([0, Vector3(-7.1, 0, -7.8), 0]) # cargo stack by the west door
+	fixed.append([0, Vector3(-7.1, 1.0, -7.8), 0])
+	fixed.append([1, Vector3(-7.1, 2.0, -7.8), 0])
+
+	# --- loading bay dressing
+	fixed.append([50, Vector3(28.9, 1.0, -2.5), 0])
+	fixed.append([49, Vector3(28.9, 1.0, 0.0), 0])
+	fixed.append([1, Vector3(28.9, 1.0, 2.0), 0])
+	fixed.append([49, Vector3(24.0, 0.95, 6.0), 0])
+	fixed.append([50, Vector3(23.2, 0.95, 6.0), 0])
+	fixed.append([47, Vector3(24.8, 0.95, 6.0), 0])
+	fixed.append([9, Vector3(28.6, 0, -8.0), 0])
+	fixed.append([9, Vector3(28.6, 0.3, -8.0), 0])
+	fixed.append([9, Vector3(28.6, 0.6, -8.0), 0])
+	fixed.append([2, Vector3(12.4, 0, 8.6), 0])
+	fixed.append([2, Vector3(13.4, 0, 8.6), 0])
+	fixed.append([48, Vector3(12.2, 0, -6.0), 0])
+	fixed.append([48, Vector3(13.4, 0, -6.0), 0])
+	fixed.append([3, Vector3(11.2, 0, -9.2), 0])
+
+	# --- hunter staging dressing
+	fixed.append([49, Vector3(13.2, 0.95, -24.0), 0])
+	fixed.append([50, Vector3(14.4, 0.95, -24.0), 0])
+	fixed.append([1, Vector3(15.4, 0.95, -24.0), 0])
+	for lx: float in [14.2, 14.8, 15.4, 16.0]:
+		fixed.append([42, Vector3(lx, 0, -29.2), 0]) # lockers
+	fixed.append([37, Vector3(26.5, 0, -29.2), 0]) # bench
+	fixed.append([2, Vector3(28.3, 0, -27.0), 0])
+	fixed.append([2, Vector3(28.3, 0, -26.0), 0])
+	fixed.append([54, Vector3(29.45, 0, -15.0), 270])
+	fixed.append([3, Vector3(12, 0, -12), 0])
+	fixed.append([47, Vector3(28.9, 2.0, -22.0), 0])
+	fixed.append([49, Vector3(28.9, 2.0, -20.0), 0])
+	fixed.append([1, Vector3(28.9, 2.0, -18.0), 0])
+
+	# --- west bay dressing
+	fixed.append([18, Vector3(-27.2, 1.0, 7.0), 180]) # monitors
+	fixed.append([18, Vector3(-25.6, 1.0, 7.0), 180])
+	fixed.append([16, Vector3(-24.4, 1.0, 7.2), 0]) # printer
+	fixed.append([14, Vector3(-26, 0, 5.9), 0]) # office chair
+	fixed.append([17, Vector3(-29.05, 0, 1.6), 90]) # filing cabinets
+	fixed.append([17, Vector3(-29.05, 0, 2.4), 90])
+	fixed.append([48, Vector3(-14.2, 0, -9.2), 0]) # pallets
+	fixed.append([48, Vector3(-15.5, 0, -9.2), 0])
+	fixed.append([15, Vector3(-28.8, 0, 9.0), 0]) # plant
+	fixed.append([8, Vector3(-22.5, 0, 7.8), 0]) # water cooler
+	fixed.append([9, Vector3(-28.6, 0, -6.0), 0]) # tire
+	fixed.append([1, Vector3(-20.7, 0.9, 2.0), 0]) # packing table boxes
+	fixed.append([47, Vector3(-19.3, 0.9, 2.0), 0])
+
+	# --- floor markings: main aisle, loading bay, staging pad, rack aisles
+	marks.append([Rect2(-3.55, -29.5, 0.16, 59.0), hud_yellow])
+	marks.append([Rect2(3.39, -29.5, 0.16, 59.0), hud_yellow])
+	marks.append([Rect2(12, -9.2, 16, 0.16), hud_yellow])
+	marks.append([Rect2(12, 9.04, 16, 0.16), hud_yellow])
+	marks.append([Rect2(11.84, -9.2, 0.16, 18.4), hud_yellow])
+	marks.append([Rect2(27.84, -9.2, 0.16, 18.4), hud_yellow])
+	marks.append([Rect2(11.5, -29.3, 16.5, 0.16), amber])
+	marks.append([Rect2(11.5, -11.4, 16.5, 0.16), amber])
+	marks.append([Rect2(11.5, -29.3, 0.16, 17.9), amber])
+	marks.append([Rect2(27.85, -29.3, 0.16, 17.9), amber])
+	marks.append([Rect2(16.0, -24.1, 8.0, 0.14), Color(0.95, 0.55, 0.2)])
+	marks.append([Rect2(16.0, -16.0, 8.0, 0.14), Color(0.95, 0.55, 0.2)])
+	marks.append([Rect2(16.0, -24.1, 0.14, 8.1), Color(0.95, 0.55, 0.2)])
+	marks.append([Rect2(23.9, -24.1, 0.14, 8.1), Color(0.95, 0.55, 0.2)])
+	# Painted "H" inside the hunter spawn ring.
+	marks.append([Rect2(17.6, -21.7, 0.35, 3.4), Color(0.95, 0.78, 0.3)])
+	marks.append([Rect2(22.05, -21.7, 0.35, 3.4), Color(0.95, 0.78, 0.3)])
+	marks.append([Rect2(17.6, -20.15, 4.8, 0.35), Color(0.95, 0.78, 0.3)])
+	for rz: float in rack_z:
+		marks.append([Rect2(-27.7, rz - 0.84, 13.2, 0.12), hud_yellow])
+		marks.append([Rect2(-27.7, rz + 0.72, 13.2, 0.12), hud_yellow])
+	marks.append([Rect2(-29.7, -11.65, 6.4, 0.12), hud_yellow])
+
+	# --- accent walls, pegboard and the roller door on the loading bay
+	panels = [
+		[Vector3(29.70, 1.35, 19.0), Vector3(0.02, 0.9, 14.0), Color(0.55, 0.72, 0.72)], # backsplash
+		[Vector3(-20.0, 1.2, 29.70), Vector3(18.0, 2.0, 0.02), Color(0.34, 0.17, 0.18)], # rec accent wall
+		[Vector3(20.0, 1.1, -29.70), Vector3(16.0, 1.7, 0.02), Color(0.22, 0.25, 0.28)], # staging wall
+		[Vector3(-29.70, 1.25, -20.0), Vector3(0.02, 0.35, 18.0), Color(0.95, 0.75, 0.2)], # storage stripe
+		[Vector3(-26.5, 1.9, -10.26), Vector3(6.4, 1.0, 0.02), Color(0.52, 0.42, 0.3)], # pegboard
+		[Vector3(29.745, 1.6, 0.0), Vector3(0.008, 3.1, 8.0), Color(0.52, 0.54, 0.55)], # roller door
+	]
+	for sy: float in [0.55, 0.95, 1.35, 1.75, 2.15, 2.55]:
+		panels.append([Vector3(29.735, sy, 0.0), Vector3(0.008, 0.06, 8.0), Color(0.4, 0.42, 0.44)])
+	panels.append([Vector3(29.70, 3.22, 0.0), Vector3(0.02, 0.28, 8.4), hud_yellow])
+	# Counter cabinets, pantry doors and table tops so the large furniture slabs read as furniture.
+	panels.append([Vector3(28.08, 0.45, 19.0), Vector3(0.02, 0.8, 13.8), Color(0.72, 0.7, 0.62)])
+	for hz: float in [13.2, 16.4, 19.6, 22.8]:
+		panels.append([Vector3(28.06, 0.62, hz), Vector3(0.03, 0.04, 0.28), steel])
+	panels.append([Vector3(28.9, 0.965, 19.0), Vector3(1.7, 0.03, 14.1), Color(0.6, 0.62, 0.6)])
+	for pax: float in [13.0, 17.0, 21.0, 25.0]:
+		panels.append([Vector3(pax - 0.79, 1.35, 28.28), Vector3(1.44, 1.95, 0.02), Color(0.6, 0.49, 0.37)])
+		panels.append([Vector3(pax + 0.79, 1.35, 28.28), Vector3(1.44, 1.95, 0.02), Color(0.6, 0.49, 0.37)])
+		panels.append([Vector3(pax - 0.22, 1.35, 28.26), Vector3(0.05, 0.22, 0.03), steel])
+		panels.append([Vector3(pax + 0.22, 1.35, 28.26), Vector3(0.05, 0.22, 0.03), steel])
+	panels.append([Vector3(16, 0.765, 16), Vector3(4.1, 0.03, 2.3), Color(0.68, 0.5, 0.3)])
+	panels.append([Vector3(24, 0.965, 22), Vector3(4.1, 0.03, 1.7), Color(0.72, 0.74, 0.75)])
+	panels.append([Vector3(-20, 0.715, 20.5), Vector3(3.8, 0.03, 2.2), Color(0.5, 0.35, 0.22)])
+	panels.append([Vector3(-20, 0.735, 20.5), Vector3(2.6, 0.01, 0.4), Color(0.48, 0.16, 0.18)])
+
+	# --- high strip windows on all outer walls (the loading bay keeps its roller door)
+	windows = [
+		[Vector3(20, 2.9, 29.69), Vector3(13, 1.0, 0.06), 180.0],
+		[Vector3(-20, 2.9, 29.69), Vector3(13, 1.0, 0.06), 180.0],
+		[Vector3(0, 2.9, 29.69), Vector3(14, 1.0, 0.06), 180.0],
+		[Vector3(-20, 2.9, -29.69), Vector3(13, 1.0, 0.06), 0.0],
+		[Vector3(20, 2.9, -29.69), Vector3(13, 1.0, 0.06), 0.0],
+		[Vector3(0, 2.9, -29.69), Vector3(14, 1.0, 0.06), 0.0],
+		[Vector3(29.69, 2.9, 20), Vector3(13, 1.0, 0.06), 270.0],
+		[Vector3(29.69, 2.9, -20), Vector3(13, 1.0, 0.06), 270.0],
+		[Vector3(-29.69, 2.9, 20), Vector3(13, 1.0, 0.06), 90.0],
+		[Vector3(-29.69, 2.9, 0), Vector3(14, 1.0, 0.06), 90.0],
+		[Vector3(-29.69, 2.9, -20), Vector3(13, 1.0, 0.06), 90.0],
+	]
+
+	# --- exposed roof trusses and hanging lamps
+	for bz: float in [-24.0, -12.0, 0.0, 12.0, 24.0]:
+		beams.append([Vector3(0, 4.12, bz), Vector3(59.6, 0.18, 0.22), steel_dark])
+	for bx: float in [-20.0, -6.0, 6.0, 20.0]:
+		beams.append([Vector3(bx, 4.28, 0.0), Vector3(0.16, 0.14, 59.6), steel_dark])
+	hang = [
+		[Vector3(20, 2.9, 20), warm, 12.0, 1.6],
+		[Vector3(26, 2.9, 13.5), warm, 8.0, 1.2],
+		[Vector3(-20, 2.9, 20), warm, 12.0, 1.6],
+		[Vector3(-13, 2.9, 14), purple, 6.0, 1.0],
+		[Vector3(-20, 2.9, -16), cool, 11.0, 1.5],
+		[Vector3(-20, 2.9, -26), cool, 11.0, 1.4],
+		[Vector3(-26, 2.7, -10.7), amber, 6.0, 1.1],
+		[Vector3(0, 2.9, -24), warm, 13.0, 1.5],
+		[Vector3(0, 2.9, -8), warm, 13.0, 1.5],
+		[Vector3(0, 2.9, 8), warm, 13.0, 1.5],
+		[Vector3(0, 2.9, 24), warm, 13.0, 1.5],
+		[Vector3(20, 2.9, 0), cool, 12.0, 1.5],
+		[Vector3(20, 2.9, -20), warm, 13.0, 1.6],
+		[Vector3(27.5, 2.8, -26), amber, 8.0, 1.2],
+		[Vector3(-20, 2.9, 0), warm, 12.0, 1.5],
+		[Vector3(-26, 2.75, 7.2), warm, 7.0, 1.2],
+	]
+
+	# --- room signs mounted above the door frames and on the long walls
+	signs = [
+		[Vector3(20, 3.45, 10.26), 0.0, "BREAK ROOM", 2.8, Color(0.1, 0.3, 0.28)],
+		[Vector3(10.26, 3.45, 20), 90.0, "BREAK ROOM", 2.8, Color(0.1, 0.3, 0.28)],
+		[Vector3(-20, 3.45, 10.26), 0.0, "REC ROOM", 2.4, Color(0.36, 0.12, 0.14)],
+		[Vector3(-10.26, 3.45, 20), 270.0, "REC ROOM", 2.4, Color(0.36, 0.12, 0.14)],
+		[Vector3(-20, 3.45, -10.26), 180.0, "STORAGE", 2.4, Color(0.2, 0.22, 0.2)],
+		[Vector3(-10.26, 3.45, -20), 270.0, "STORAGE", 2.4, Color(0.2, 0.22, 0.2)],
+		[Vector3(29.70, 2.5, -9.0), 270.0, "LOADING BAY 1", 3.0, Color(0.42, 0.25, 0.08)],
+		[Vector3(20, 3.7, -29.70), 0.0, "HUNTER STAGING", 3.2, Color(0.3, 0.1, 0.1)],
+		[Vector3(-29.70, 2.5, 8.5), 90.0, "DISPATCH", 2.4, Color(0.1, 0.16, 0.3)],
+	]
+
 	return {
 		"name": "Warehouse Block",
-		"desc": "Open warehouse with corner rooms, crates and a hunter yard.",
+		"desc": "Break room, rec room, pallet racks and a loading dock under one roof.",
 		"outside_name": "Warehouse floor",
 		"half": 30.0, "seed": 20261208, "wall_h": 4.0,
-		"floor_color": Color(0.42, 0.47, 0.4), "wall_color": Color(0.82, 0.8, 0.74),
+		"floor_color": concrete, "wall_color": Color(0.84, 0.82, 0.75),
+		"wainscot_color": Color(0.36, 0.45, 0.46), "trim_color": Color(0.17, 0.19, 0.2),
 		"sky_top": Color(0.35, 0.55, 0.85), "sky_horizon": Color(0.75, 0.82, 0.9),
 		"sun_rot": Vector3(-55, -35, 0), "sun_color": Color(1.0, 0.96, 0.88),
 		"prop_spawn": Vector3(0, 1, 2), "hunter_spawn": Vector3(20, 1, -20),
 		"tints": [
-			[Rect2(10, 10, 20, 20), Color(0.75, 0.72, 0.62)], # kitchen tiles
-			[Rect2(-30, 10, 20, 20), Color(0.55, 0.38, 0.3)], # living room wood
-			[Rect2(-30, -30, 20, 20), Color(0.5, 0.5, 0.52)], # storage concrete
-			[Rect2(10, -30, 20, 20), Color(0.5, 0.25, 0.22)], # hunter yard
+			[Rect2(-30, 10, 20, 20), Color(0.44, 0.31, 0.21)], # rec room boards
+			[Rect2(-30, -30, 20, 20), Color(0.35, 0.36, 0.37)], # storage concrete
+			[Rect2(10, -30, 20, 20), Color(0.44, 0.2, 0.18)], # hunter staging
+			[Rect2(-30, -10, 20, 20), Color(0.4, 0.41, 0.41)], # west bay
+			[Rect2(10, -10, 20, 20), Color(0.49, 0.48, 0.45)], # loading bay
+			[Rect2(-10, -30, 20, 60), Color(0.47, 0.46, 0.43)], # central aisle
 		],
-		"walls": [
-			Vector4(10, 14, 0.4, 8), Vector4(10, 26, 0.4, 8), Vector4(14, 10, 8, 0.4), Vector4(26, 10, 8, 0.4),
-			Vector4(-10, 14, 0.4, 8), Vector4(-10, 26, 0.4, 8), Vector4(-14, 10, 8, 0.4), Vector4(-26, 10, 8, 0.4),
-			Vector4(-10, -14, 0.4, 8), Vector4(-10, -26, 0.4, 8), Vector4(-14, -10, 8, 0.4), Vector4(-26, -10, 8, 0.4),
-		],
-		"blocks": [
-			{"r": Vector4(-24, -16, 0.8, 6), "h": 2.6, "top": [1, 13], "n": 3}, # storage shelves
-			{"r": Vector4(-20, -16, 0.8, 6), "h": 2.6, "top": [1, 13], "n": 3},
-			{"r": Vector4(-16, -24, 6, 0.8), "h": 2.6, "top": [1, 0], "n": 2},
-			{"r": Vector4(27, 20, 1.5, 8), "h": 1.0, "color": Color(0.85, 0.85, 0.82), "top": [12, 13], "n": 4}, # kitchen counter
-			{"r": Vector4(-20, 20, 3, 2), "h": 0.75, "top": [13, 18], "n": 2}, # living room table
-			{"r": Vector4(0, 18, 4, 4), "h": 1.4, "color": Color(0.35, 0.5, 0.3), "top": [15], "n": 1}, # yard planter
-			{"r": Vector4(-4, -18, 3, 3), "h": 2.0}, # yard shed
-			{"r": Vector4(18, 0, 2, 6), "h": 1.2, "top": [1, 13], "n": 2}, # bench row
-		],
+		"checker": [[Rect2(10, 10, 20, 20), 2.0, Color(0.76, 0.75, 0.7), Color(0.46, 0.55, 0.52)]],
+		"walls": walls,
+		"blocks": blocks,
+		"platforms": platforms,
+		"fixed_decoys": fixed,
+		"floor_marks": marks,
+		"wall_panels": panels,
+		"windows": windows,
+		"beams": beams,
+		"hang_lights": hang,
+		"signs": signs,
+		"doorways": doorways,
 		"rooms": [
-			[Rect2(10, 10, 20, 20), 28, [5, 6, 7, 8, 1, 11, 12, 13, 20, 21]], # kitchen
-			[Rect2(-30, 10, 20, 20), 26, [10, 11, 4, 7, 1, 13, 15, 19, 20]], # living room
-			[Rect2(-30, -30, 20, 20), 30, [0, 1, 2, 9, 3, 13]], # storage
-			[Rect2(-10, -30, 20, 60), 26, [3, 9, 2, 6, 0, 4]], # middle yard strip
-			[Rect2(10, -10, 20, 20), 12, [3, 2, 0, 9]], # east yard
+			[Rect2(10, 10, 20, 20), 12, [32, 33, 46, 19, 20, 6, 1, 13, 15, 53]], # break room
+			[Rect2(-30, 10, 20, 20), 12, [4, 15, 19, 20, 29, 10, 11, 16, 33, 6, 1, 7]], # rec room
+			[Rect2(-30, -30, 20, 20), 4, [0, 1, 2, 13, 47, 49, 50, 48]], # storage aisles
+			[Rect2(-10, -30, 20, 60), 12, [0, 1, 2, 3, 9, 13, 47, 48, 49, 50]], # central aisle
+			[Rect2(10, -10, 20, 20), 6, [0, 1, 2, 3, 9, 47, 48, 49, 50]], # loading bay
+			[Rect2(10, -30, 20, 20), 6, [0, 1, 2, 3, 47, 48, 49, 50]], # hunter staging
+			[Rect2(-30, -10, 20, 20), 6, [0, 1, 2, 9, 3, 47, 48, 49]], # west bay
 		],
 		"room_names": [
-			[Rect2(10, 10, 20, 20), "North-east room", -1.0, 10.0],
-			[Rect2(-30, 10, 20, 20), "North-west room", -1.0, 10.0],
+			[Rect2(10, 10, 20, 20), "Break room", -1.0, 10.0],
+			[Rect2(-30, 10, 20, 20), "Rec room", -1.0, 10.0],
 			[Rect2(-30, -30, 20, 20), "Storage room", -1.0, 10.0],
-			[Rect2(10, -10, 20, 20), "East yard", -1.0, 10.0],
-			[Rect2(-10, -30, 20, 60), "Central yard", -1.0, 10.0],
+			[Rect2(10, -30, 20, 20), "Hunter staging", -1.0, 10.0],
+			[Rect2(-30, -10, 20, 20), "West bay", -1.0, 10.0],
+			[Rect2(10, -10, 20, 20), "Loading bay", -1.0, 10.0],
+			[Rect2(-10, -30, 20, 60), "Central aisle", -1.0, 10.0],
+		],
+		"lights": [
+			[Vector3(27.8, 2.1, 23), Color(1.0, 0.55, 0.3), 5.0],
+			[Vector3(-11.2, 2.3, 13.7), Color(0.7, 0.35, 1.0), 4.5],
+			[Vector3(-11.3, 2.3, -18.5), Color(1.0, 0.7, 0.35), 5.0],
+			[Vector3(28.5, 2.2, -6), Color(0.5, 0.75, 1.0), 5.0],
+			[Vector3(11.5, 2.2, -28), Color(1.0, 0.4, 0.25), 4.5],
+			[Vector3(-28.8, 2.2, 7), Color(1.0, 0.85, 0.65), 4.5],
 		],
 	}
 
@@ -640,6 +984,10 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"])
 	for t in d["tints"]:
 		_floor_tint(map, t[0], t[1])
+	for ch in d.get("checker", []):
+		_checker(map, ch[0], float(ch[1]), ch[2], ch[3])
+	for fm in d.get("floor_marks", []):
+		_floor_tint(map, fm[0], fm[1], 0.034, 0.012)
 
 	var wall_color: Color = d["wall_color"]
 	_solid(map, Vector3(0, wall_h / 2, -half), Vector3(half * 2, wall_h, 0.5), wall_color)
@@ -648,6 +996,16 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	_solid(map, Vector3(half, wall_h / 2, 0), Vector3(0.5, wall_h, half * 2), wall_color)
 	for w: Vector4 in d["walls"]:
 		_solid(map, Vector3(w.x, wall_h / 2, w.y), Vector3(w.z, wall_h, w.w), wall_color)
+	if d.has("wainscot_color"):
+		_wall_trim(map, d)
+	for p in d.get("wall_panels", []):
+		_visual_box(map, p[0], p[1], p[2])
+	for win in d.get("windows", []):
+		_window(map, win[0], win[1], float(win[2]))
+	for dw in d.get("doorways", []):
+		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d)
+	for bm in d.get("beams", []):
+		_visual_box(map, bm[0], bm[1], bm[2])
 
 	for l in d.get("lights", []):
 		var light := OmniLight3D.new()
@@ -658,6 +1016,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		map.add_child(light)
 		if night:
 			_lamp_fixture(map, l[0])
+	for hl in d.get("hang_lights", []):
+		_hang_lamp(map, hl[0], hl[1], float(hl[2]), float(hl[3]), night)
 	if night:
 		_night_lamps(map, d)
 
@@ -701,6 +1061,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		n += _scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, n, 1.0)
 	for room in d.get("upper_rooms", []):
 		n += _scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, n, 1.0)
+	for sg in d.get("signs", []):
+		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
 	return map
 
 
@@ -987,14 +1349,234 @@ static func _ramp(map: Node3D, pos: Vector3, size: Vector3, rot: Vector3, color:
 	map.add_child(body)
 
 
-static func _floor_tint(map: Node3D, rect: Rect2, color: Color) -> void:
+static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thickness := 0.02) -> void:
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(rect.size.x, 0.02, rect.size.y)
+	mesh.size = Vector3(rect.size.x, thickness, rect.size.y)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = _surface_material(color)
-	mi.position = Vector3(rect.get_center().x, 0.01, rect.get_center().y)
+	mi.position = Vector3(rect.get_center().x, y, rect.get_center().y)
 	map.add_child(mi)
+
+
+## A flat, non-colliding decorative box: trim, beams, accent panels and signs.
+static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Color) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = PropLibrary.color_material(color)
+	mi.position = center
+	map.add_child(mi)
+
+
+## Chequered floor tiles (visual only), e.g. the warehouse break room.
+static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, color_b: Color) -> void:
+	tile = maxf(tile, 0.5)
+	var cols := maxi(1, roundi(rect.size.x / tile))
+	var rows := maxi(1, roundi(rect.size.y / tile))
+	var sx := rect.size.x / float(cols)
+	var sz := rect.size.y / float(rows)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(sx - 0.01, 0.024, sz - 0.01)
+	var mat_a := PropLibrary.color_material(color_a)
+	var mat_b := PropLibrary.color_material(color_b)
+	for ix in cols:
+		for iz in rows:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = mat_a if (ix + iz) % 2 == 0 else mat_b
+			mi.position = Vector3(rect.position.x + (ix + 0.5) * sx, 0.012, rect.position.y + (iz + 0.5) * sz)
+			map.add_child(mi)
+
+
+## Baseboards and wainscot on both faces of every wall, plus the inner faces of the
+## outer shell and a dark cap along the wall tops. Called when a map defines wainscot_color.
+static func _wall_trim(map: Node3D, d: Dictionary) -> void:
+	var wall_h: float = d["wall_h"]
+	var half: float = d["half"]
+	var wain: Color = d.get("wainscot_color", Color(0.4, 0.46, 0.47))
+	var trim: Color = d.get("trim_color", Color(0.17, 0.19, 0.2))
+	var wh := minf(0.95, wall_h * 0.28)
+	# Outer shell, inner faces only.
+	_wall_band(map, "x", 0.0, half * 2.0 - 0.5, half - 0.25, -1.0, wh, wain, trim)
+	_wall_band(map, "x", 0.0, half * 2.0 - 0.5, -half + 0.25, 1.0, wh, wain, trim)
+	_wall_band(map, "z", 0.0, half * 2.0 - 0.5, half - 0.25, -1.0, wh, wain, trim)
+	_wall_band(map, "z", 0.0, half * 2.0 - 0.5, -half + 0.25, 1.0, wh, wain, trim)
+	_visual_box(map, Vector3(0, wall_h + 0.035, half), Vector3(half * 2.0, 0.07, 0.6), trim)
+	_visual_box(map, Vector3(0, wall_h + 0.035, -half), Vector3(half * 2.0, 0.07, 0.6), trim)
+	_visual_box(map, Vector3(half, wall_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
+	_visual_box(map, Vector3(-half, wall_h + 0.035, 0), Vector3(0.6, 0.07, half * 2.0), trim)
+	# Interior partitions, both faces.
+	for w: Vector4 in d["walls"]:
+		var sx := w.z
+		var sz := w.w
+		if sx >= sz:
+			_wall_band(map, "x", w.x, sx, w.y + sz * 0.5, -1.0, wh, wain, trim)
+			_wall_band(map, "x", w.x, sx, w.y - sz * 0.5, 1.0, wh, wain, trim)
+		else:
+			_wall_band(map, "z", w.y, sz, w.x + sx * 0.5, -1.0, wh, wain, trim)
+			_wall_band(map, "z", w.y, sz, w.x - sx * 0.5, 1.0, wh, wain, trim)
+		_visual_box(map, Vector3(w.x, wall_h + 0.03, w.y), Vector3(sx + 0.04, 0.06, sz + 0.04), trim)
+
+
+## One wall face: wainscot panel and a protruding baseboard. `inward` points into the room.
+static func _wall_band(map: Node3D, axis: String, along_center: float, along_len: float,
+		face: float, inward: float, wh: float, wain: Color, trim: Color) -> void:
+	if axis == "x":
+		_visual_box(map, Vector3(along_center, wh * 0.5, face + inward * 0.02),
+			Vector3(along_len, wh, 0.02), wain)
+		_visual_box(map, Vector3(along_center, 0.09, face + inward * 0.045),
+			Vector3(along_len, 0.18, 0.03), trim)
+	else:
+		_visual_box(map, Vector3(face + inward * 0.02, wh * 0.5, along_center),
+			Vector3(0.02, wh, along_len), wain)
+		_visual_box(map, Vector3(face + inward * 0.045, 0.09, along_center),
+			Vector3(0.03, 0.18, along_len), trim)
+
+
+## A steel door frame with a wall infill above the opening (visual only; the wall gap
+## already has collision-free air, the frame just makes the opening read as a doorway).
+static func _door_frame(map: Node3D, center: Vector2, width: float, axis: String, d: Dictionary) -> void:
+	var wall_h: float = d["wall_h"]
+	var wall_color: Color = d["wall_color"]
+	var trim: Color = d.get("trim_color", Color(0.17, 0.19, 0.2))
+	var h := minf(2.9, wall_h - 0.8)
+	var post := 0.2
+	var depth := 0.54
+	if axis == "x":
+		for s: float in [-1.0, 1.0]:
+			_visual_box(map, Vector3(center.x + s * (width * 0.5 + post * 0.5), h * 0.5, center.y),
+				Vector3(post, h, depth), trim)
+		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(width + post * 2.0, 0.14, depth), trim)
+		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
+			Vector3(width + post * 2.0, wall_h - (h + 0.14), 0.4), wall_color)
+	else:
+		for s: float in [-1.0, 1.0]:
+			_visual_box(map, Vector3(center.x, h * 0.5, center.y + s * (width * 0.5 + post * 0.5)),
+				Vector3(depth, h, post), trim)
+		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(depth, 0.14, width + post * 2.0), trim)
+		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
+			Vector3(0.4, wall_h - (h + 0.14), width + post * 2.0), wall_color)
+
+
+## A high strip window: dark frame, mullions, lit glass and a sill that faces the room.
+static func _window(map: Node3D, center: Vector3, size: Vector3, yaw_deg: float) -> void:
+	var g := Node3D.new()
+	g.position = center
+	g.rotation_degrees.y = yaw_deg
+	map.add_child(g)
+	var w := size.x
+	var h := size.y
+	if _window_mat == null:
+		_window_mat = StandardMaterial3D.new()
+		_window_mat.albedo_color = Color(0.62, 0.78, 0.92)
+		_window_mat.emission_enabled = true
+		_window_mat.emission = Color(0.45, 0.65, 0.9)
+		_window_mat.emission_energy_multiplier = 0.7
+		_window_mat.roughness = 0.2
+	var glass := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(w, h, 0.03)
+	glass.mesh = gm
+	glass.material_override = _window_mat
+	g.add_child(glass)
+	var frame_mat := PropLibrary.color_material(Color(0.22, 0.24, 0.26))
+	var pieces: Array = [
+		[Vector3(0, h * 0.5 + 0.07, 0.02), Vector3(w + 0.28, 0.14, 0.1)],
+		[Vector3(0, -h * 0.5 - 0.07, 0.02), Vector3(w + 0.28, 0.14, 0.1)],
+		[Vector3(-w * 0.5 - 0.07, 0, 0.02), Vector3(0.14, h + 0.28, 0.1)],
+		[Vector3(w * 0.5 + 0.07, 0, 0.02), Vector3(0.14, h + 0.28, 0.1)],
+		[Vector3(0, -h * 0.5 - 0.2, 0.06), Vector3(w + 0.5, 0.08, 0.24)],
+	]
+	var mullions := maxi(1, roundi(w / 1.6))
+	for i in range(1, mullions):
+		var mx := -w * 0.5 + w * float(i) / float(mullions)
+		pieces.append([Vector3(mx, 0, 0.035), Vector3(0.05, h, 0.08)])
+	for p: Array in pieces:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = p[1]
+		mi.mesh = bm
+		mi.material_override = frame_mat
+		mi.position = p[0]
+		g.add_child(mi)
+
+
+## A hanging warehouse lamp: chain, shade, glowing bulb and an omni light.
+static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energy: float, night: bool) -> void:
+	var lamp := Node3D.new()
+	lamp.position = pos
+	map.add_child(lamp)
+	var chain_h := maxf(4.1 - (pos.y + 0.38), 0.2)
+	var chain := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.011
+	cm.bottom_radius = 0.011
+	cm.height = chain_h
+	cm.radial_segments = 8
+	chain.mesh = cm
+	chain.material_override = PropLibrary.color_material(Color(0.3, 0.31, 0.32))
+	chain.position.y = 0.38 + chain_h * 0.5
+	lamp.add_child(chain)
+	var shade := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.1
+	sm.bottom_radius = 0.34
+	sm.height = 0.26
+	sm.radial_segments = 24
+	shade.mesh = sm
+	shade.material_override = PropLibrary.color_material(Color(0.25, 0.28, 0.3))
+	shade.position.y = 0.25
+	lamp.add_child(shade)
+	var bulb := MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.11
+	bm.height = 0.22
+	bm.radial_segments = 16
+	bm.rings = 8
+	bulb.mesh = bm
+	bulb.material_override = PropLibrary.color_material(color, true)
+	bulb.position.y = 0.02
+	lamp.add_child(bulb)
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3(0, -0.12, 0)
+	light.light_color = color
+	light.omni_range = range_m * (1.25 if night else 1.0)
+	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy
+	map.add_child(light)
+
+
+## A wall sign: dark backing board with a white label facing into the room.
+static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width: float, bg: Color) -> void:
+	var g := Node3D.new()
+	g.position = pos
+	g.rotation_degrees.y = yaw_deg
+	map.add_child(g)
+	var border := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width + 0.08, 0.63, 0.04)
+	border.mesh = bm
+	border.material_override = PropLibrary.color_material(Color(0.09, 0.1, 0.1))
+	border.position.z = -0.02
+	g.add_child(border)
+	var back := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(width, 0.55, 0.06)
+	back.mesh = rm
+	back.material_override = PropLibrary.color_material(bg)
+	g.add_child(back)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 48
+	label.pixel_size = 0.0055
+	label.modulate = Color(0.98, 0.96, 0.9)
+	label.outline_size = 8
+	label.outline_modulate = Color(0.06, 0.06, 0.06)
+	label.position = Vector3(0, 0, 0.04)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g.add_child(label)
 
 
 ## A world prop that prop players can copy (and hunters get punished for shooting).

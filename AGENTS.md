@@ -46,7 +46,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
-   Scenario A: listen host + 1 client, two rounds, map vote to Office and the `/laststand off` command. Scenario B: dedicated server
+   Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command and the Warehouse
+   decoy-density guard (150-220). Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
@@ -123,6 +124,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ### Adding content
 - **New prop:** append to `PropLibrary.PROPS` with `shape`/`size` (collision) and `parts` (look), then add
   its index to some map rooms/blocks. Check it with a `--camera` screenshot.
+- Every prop's look and collision live only in `PropLibrary` (`parts` + `size`/`shape`); maps place props
+  by id and never build their own prop meshes. A prop model is therefore swappable in one place (for
+  example a Tripo GLB replacing `make_visual` for that id) without touching maps. The warehouse props
+  added in 0.8 (ids 47-55: Cardboard Box, Pallet Stack, Metal Crate, Toolbox, Arcade Cabinet, Folding
+  Chair, Coffee Maker, Fire Extinguisher, Vending Machine) follow that rule.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
@@ -309,6 +315,16 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   gets a `SpotLight3D` flashlight on the camera. Toggling mid-round waits for the lobby (rebuilding would
   wipe decoys). Smoke H runs the House at night and checks the flashlight; screenshots from above and in
   first person at night.
+- [x] **Warehouse Block quality/density pass** (0.8): 219 decoys (from 139) and a full dressing pass over
+  seven named areas - Break room (chequered floor, kitchen counter/appliances, pantry wall, dining set and
+  island), Rec room (couch set, TV wall, card table, arcade cabinets), Storage room (three loaded pallet
+  racks, workbench, stacked crates), Hunter staging (spawn "H" floor mark, staging table, lockers, supply
+  shelf), West bay (dispatch desk, packing table), Loading bay (roller door, workbench, parking markings)
+  and the Central aisle (cargo stack, pallet rows, columns, hanging lamps). New generic map keys:
+  `checker`, `floor_marks`, `wall_panels`, `windows`, `beams`, `hang_lights`, `signs`, `doorways`,
+  `wainscot_color`/`trim_color` (baseboards, wainscot, wall caps, door frames, high windows, roof trusses).
+  New props 47-55 appended to `PropLibrary`; all placed by id. Smoke A guards the 150-220 decoy range.
+  Screenshots checked all areas, above view, day and night before/after.
 
 ### Phase 4 - feel and presentation
 - [x] Main menu: big gold title over a camera that slowly orbits the Warehouse Block, remembered
