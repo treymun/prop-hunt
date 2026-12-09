@@ -55,6 +55,7 @@ const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
 const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
+const KILL_CAM_TIME := 2.5 # a dead prop sees the killer's view of its hiding spot
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
 const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
 const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from

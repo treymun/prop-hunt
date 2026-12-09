@@ -69,6 +69,10 @@ var my_vote := -1 # local: map id chosen this ROUND_OVER
 var _dry_notified := false
 var _ak_dry_notified := false
 var _speed_burst_left := 0.0 # owner: seconds of escape burst left
+var _kill_cam_left := 0.0 # owner, when dead: seconds of killer-view camera left
+var _kill_cam_killer: Node3D
+var _kill_cam_target := Vector3.ZERO
+var _kill_cam_hidden_model: Node3D
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 
 var head: Node3D
@@ -285,10 +289,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			sens *= camera.fov / Settings.fov
 		head.rotation.y -= event.relative.x * sens
 		head.rotation.x = clampf(head.rotation.x - event.relative.y * sens, -1.45, 1.45)
-	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (
+	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _kill_cam_left <= 0.0 and (
 			event.is_action_pressed("shoot") or event.is_action_pressed("spectate_prev")):
 		_cycle_spectate(-1 if event.is_action_pressed("spectate_prev") else 1)
-	elif not alive and event.is_action_pressed("jump") and not _game().input_blocked():
+	elif not alive and event.is_action_pressed("jump") and _kill_cam_left <= 0.0 and not _game().input_blocked():
 		free_cam = not free_cam
 	elif _game().input_blocked():
 		return
@@ -336,7 +340,10 @@ func _physics_process(delta: float) -> void:
 	if is_bot:
 		_bot_think(delta, game)
 	if not alive:
-		_spectate(delta)
+		if _kill_cam_left > 0.0:
+			_kill_cam_update(delta)
+		else:
+			_spectate(delta)
 		_publish()
 		return
 
@@ -435,6 +442,65 @@ func _wants(action: String) -> bool:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _game().input_blocked():
 		return false
 	return Input.is_action_pressed(action)
+
+
+## Server told us who killed us: look through their eyes at the spot we died for a moment.
+func start_kill_cam(killer_id: int, target: Vector3) -> void:
+	var killer := _game().get_player(killer_id) as Node3D
+	if killer == null:
+		return
+	_kill_cam_killer = killer
+	_kill_cam_target = target
+	_kill_cam_left = PH.KILL_CAM_TIME
+	free_cam = false
+	camera.fov = Settings.fov
+	camera.rotation = Vector3.ZERO
+	if killer.model:
+		_kill_cam_hidden_model = killer.model
+		killer.model.visible = false
+	print("[PH] %s: kill cam (killed by %s)" % [Net.local_name, killer.display_name])
+
+
+func _kill_cam_update(delta: float) -> void:
+	_kill_cam_left = maxf(_kill_cam_left - delta, 0.0)
+	if _kill_cam_left <= 0.0 or _kill_cam_killer == null or not is_instance_valid(_kill_cam_killer):
+		_kill_cam_left = 0.0
+		_end_kill_cam()
+		return
+	var killer := _kill_cam_killer
+	var eye: Vector3 = killer.camera.global_position
+	position = eye - killer.head.position
+	head.position = killer.head.position
+	spring.spring_length = 0.0
+	var to: Vector3 = _kill_cam_target + Vector3.UP * 0.7 - eye
+	head.rotation.y = atan2(-to.x, -to.z)
+	head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	velocity = Vector3.ZERO
+
+
+func _end_kill_cam() -> void:
+	if _kill_cam_hidden_model and is_instance_valid(_kill_cam_hidden_model):
+		var visible := false
+		if _kill_cam_killer and is_instance_valid(_kill_cam_killer):
+			visible = bool(_kill_cam_killer.alive)
+		_kill_cam_hidden_model.visible = visible
+	_kill_cam_hidden_model = null
+	_kill_cam_killer = null
+	_kill_cam_left = 0.0
+
+
+func kill_cam_active() -> bool:
+	return _kill_cam_left > 0.0
+
+
+func kill_cam_time_left() -> float:
+	return _kill_cam_left
+
+
+func kill_cam_killer_name() -> String:
+	if _kill_cam_killer and is_instance_valid(_kill_cam_killer):
+		return str(_kill_cam_killer.display_name)
+	return "?"
 
 
 func _spectate(delta: float) -> void:
@@ -916,6 +982,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
 	my_vote = -1
+	_end_kill_cam()
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
 	var mag := view_gun.get_node_or_null("Mag") as Node3D

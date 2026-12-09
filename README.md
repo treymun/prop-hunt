@@ -61,6 +61,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
   costs the hunter health like any other decoy, and it vanishes at the end of the round.
 - A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s.
 - When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
+- A dead prop gets a 2.5 s kill cam: its screen looks from the killer's eyes at the hiding spot.
 - After each round, vote for the next map with 1/2/3 during the round-over screen (most votes wins,
   ties are random). The host can still force a map with `/map` or the Esc menu.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through

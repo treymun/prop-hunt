@@ -717,6 +717,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
 				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
+				_send_kill_cam(c, shooter.peer_id, c.global_position)
 			else:
 				_maybe_boost(c)
 		elif c is Node and c.is_in_group("decoy"):
@@ -768,6 +769,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
+			_send_kill_cam(p, shooter.peer_id, p.global_position)
 		else:
 			_maybe_boost(p)
 	if hit_any:
@@ -802,6 +804,19 @@ func _finish_reload(p: Node) -> void:
 	if p.alive and p.team == PH.Team.HUNTER:
 		p.ak_ammo = PH.AK_MAG
 		print("[PH] %s reloaded the AK" % p.display_name)
+
+
+## Server -> dead prop: show a short kill cam from the killer's eyes.
+func _send_kill_cam(victim: Node, killer_id: int, pos: Vector3) -> void:
+	_kill_cam.rpc_id(victim.peer_id, killer_id, pos)
+	print("[PH] kill cam for %s" % victim.display_name)
+
+
+@rpc("authority", "call_local", "reliable")
+func _kill_cam(killer_id: int, target: Vector3) -> void:
+	var me := local_player()
+	if me:
+		me.start_kill_cam(killer_id, target)
 
 
 ## Server: a surviving prop gets a short escape burst, at most once per cooldown.
@@ -900,6 +915,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_death_fx.rpc(p.global_position)
 			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
+			_send_kill_cam(p, thrower_id, p.global_position)
 		else:
 			hits.append("%s (%d)" % [p.display_name, dmg])
 			_maybe_boost(p)

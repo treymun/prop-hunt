@@ -124,3 +124,10 @@ publishes synced `vote_counts`; the HUD shows the counts and highlights your vot
 are random, and a host `/map` / Esc-menu choice still overrides. The winner is applied when returning to
 the lobby. Smoke A votes both bots to Office and checks the log + map rebuild; a screenshot verified the
 vote UI (moved below the recap). E now disables the solo Last Stand so its test kill is deterministic.
+
+## 2026-12-08 - Kill cam (DeepSeek)
+When a prop dies to an AK, shotgun or grenade, the server sends a personal `_kill_cam` RPC. For 2.5 s the
+victim's camera sits at the killer's eyes and tracks the death spot; the killer's model is hidden locally
+so the view isn't inside it, and the HUD help shows "KILL CAM - killed by X (x.xs)". The camera returns
+to normal spectator mode afterwards. Smoke C checks the server + victim client logs; windowed screenshots
+verified the killer-eye view and the countdown.

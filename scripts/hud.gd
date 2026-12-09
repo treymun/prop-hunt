@@ -414,6 +414,8 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 
 
 func _help(me: Node, phase: int) -> String:
+	if not me.alive and me.kill_cam_active():
+		return "KILL CAM - killed by %s  (%.1fs)" % [me.kill_cam_killer_name(), me.kill_cam_time_left()]
 	if phase == PH.Phase.LOBBY:
 		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
 	if phase == PH.Phase.ROUND_OVER:

@@ -206,7 +206,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   most votes wins (ties random), host can still force with `/map`. Server `_vote_request` (one vote per
   player, keys 1-3) publishes synced `vote_counts`; `_return_to_lobby` applies the winner unless a host
   `_pending_map` is set. HUD shows counts and your vote; smoke A votes both bots to Office and checks the switch.
-- [ ] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.
+- [x] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.
+  `PH.KILL_CAM_TIME`; server `_send_kill_cam` on AK/shotgun/grenade kills sends `_kill_cam` to the victim
+  only. The victim's camera duplicates the killer's eye and aims at the death spot; the killer's model is
+  hidden locally so the view isn't inside it. HUD notice/help. Smoke C checks the server + client logs.
 - [ ] Spectators see hunters' names and props' disguise names above them.
 - [ ] Hunters' hits on a prop leave a brief "puff" particle so teammates notice the spot.
 - [ ] Spray-paint decal on decoys a hunter already shot (only visible to hunters) so teams don't re-shoot.
