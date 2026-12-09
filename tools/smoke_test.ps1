@@ -9,7 +9,8 @@
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
 #   Scenario M: a 1-round match ends in the MVP summary and resets the scores.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M]
+#   Scenario H: the two-storey House map builds on all peers and a round runs there.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -253,6 +254,26 @@ if ($Only -eq "" -or $Only -eq "M") {
     Check ($st -match "Most fake props shot:") "M: no most-fake-props line"
     Check ($st -match "scores reset") "M: the scores were never reset after the summary"
     Check ((Read-Log $c) -match "phase -> Match over") "M: the client missed the match summary"
+}
+
+# ---------------- Scenario H: two-storey House map
+if ($Only -eq "" -or $Only -eq "H") {
+    $port = 27200 + (Get-Random -Maximum 200)
+    $s = Start-Godot "H_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
+        "--map=2", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter",
+        "--quit-after=30")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
+    $c1 = Start-Godot "H_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "H_propA" (@("--name=PropA") + $opts)
+    $c3 = Start-Godot "H_propB" (@("--name=PropB") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 40
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "built map House") "H: the server never built the House map"
+    Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
+    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "H: round was not 1 hunter vs 2 props"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

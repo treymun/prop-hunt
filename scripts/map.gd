@@ -13,6 +13,11 @@ extends RefCounted
 ##   blocks: [{"r": Vector4(cx, cz, sx, sz), "h": height, "color": Color,
 ##             "top": [prop ids], "n": count}]      solid furniture; "top"/"n" put decoys on it
 ##   rooms:  [[Rect2(x, z, w, d), count, [prop ids]]]   decoys scattered on the floor
+##   platforms: [{"r": Vector4(cx, cz, sx, sz), "y": centre height, "t": thickness,
+##                "color": Color}]                    upper floors / raised slabs
+##   ramps: [{"pos": Vector3, "size": Vector3, "rot": Vector3 degrees, "color": Color}]
+##   upper_rooms: [[Rect2, count, [prop ids], y]]         decoys on upper floors
+##   fixed_decoys: [[prop id, Vector3 pos, yaw degrees]]  guaranteed placements
 ##   prop_spawn, hunter_spawn: Vector3 (feet position)
 ##   sky_top, sky_horizon: Color;  sun_rot: Vector3 degrees;  sun_color: Color
 ##   lights: [[Vector3 pos, Color, range]] (optional)
@@ -23,7 +28,7 @@ static var _grain: Texture2D
 
 static func defs() -> Array:
 	if _defs.is_empty():
-		_defs = [_def_warehouse(), _def_office()]
+		_defs = [_def_warehouse(), _def_office(), _def_house()]
 	return _defs
 
 
@@ -142,6 +147,111 @@ static func _def_office() -> Dictionary:
 		],
 	}
 
+# ---------------------------------------------------------------- map 2: House
+
+static func _def_house() -> Dictionary:
+	var wall := Color(0.9, 0.86, 0.78)
+	var wood := Color(0.6, 0.44, 0.28)
+	var wood_floor := Color(0.5, 0.37, 0.26)
+	var desk := Color(0.72, 0.62, 0.46)
+	var fence := Color(0.45, 0.32, 0.2)
+	var walls := [
+		# outer shell (garden door west, hall + living doors south)
+		Vector4(0, -10, 24, 0.4), Vector4(12, 0, 0.4, 20),
+		Vector4(-12, -6, 0.4, 8), Vector4(-12, 6, 0.4, 8),
+		Vector4(-7, 10, 10, 0.4), Vector4(4.5, 10, 5, 0.4), Vector4(10.5, 10, 3, 0.4),
+		# central hall walls: doors at z -4..-2 (north rooms) and z 6..8 (south rooms)
+		Vector4(2, -7, 0.4, 6), Vector4(2, 0, 0.4, 4), Vector4(2, 4, 0.4, 4), Vector4(2, 9, 0.4, 2),
+		Vector4(-2, -7, 0.4, 6), Vector4(-2, 0, 0.4, 4), Vector4(-2, 4, 0.4, 4), Vector4(-2, 9, 0.4, 2),
+		# north/south room dividers
+		Vector4(7, 2, 10, 0.4), Vector4(-7, 2, 10, 0.4),
+		# garage (open door at the front)
+		Vector4(-8, 13.5, 0.4, 7), Vector4(8, 13.5, 0.4, 7),
+		Vector4(-6, 17, 4, 0.4), Vector4(6, 17, 4, 0.4),
+	]
+	var blocks := [
+		# garden fence
+		{"r": Vector4(-21, 0, 0.25, 24), "h": 1.3, "color": fence},
+		{"r": Vector4(-16.5, -12, 9, 0.25), "h": 1.3, "color": fence},
+		{"r": Vector4(-16.5, 12, 9, 0.25), "h": 1.3, "color": fence},
+		# furniture with decoys on top
+		{"r": Vector4(-7, -9, 8, 1), "h": 0.9, "color": desk, "top": [13, 12, 26, 7, 5], "n": 3}, # kitchen counter
+		{"r": Vector4(7, -5, 3, 2), "h": 0.45, "color": desk, "top": [1, 18, 29], "n": 2}, # coffee table
+		{"r": Vector4(9, 3.5, 2, 0.8), "h": 0.9, "color": wood, "top": [29, 27, 1], "n": 2}, # dresser
+		{"r": Vector4(0, 15, 4, 1), "h": 0.9, "color": METAL_SHELF, "top": [0, 1, 13, 9], "n": 2}, # workbench
+	]
+	var platforms := [
+		{"r": Vector4(-6.9, 0, 10.2, 20), "y": 3.25, "t": 0.3, "color": wood_floor},
+		{"r": Vector4(6.9, 0, 10.2, 20), "y": 3.25, "t": 0.3, "color": wood_floor},
+		{"r": Vector4(0, -4.5, 3.6, 11), "y": 3.25, "t": 0.3, "color": wood_floor}, # back landing
+		{"r": Vector4(0, 9.5, 3.6, 1), "y": 3.25, "t": 0.3, "color": wood_floor}, # front lip
+		{"r": Vector4(-1.4, 5, 0.8, 8), "y": 3.25, "t": 0.3, "color": wood_floor}, # side strips
+		{"r": Vector4(1.4, 5, 0.8, 8), "y": 3.25, "t": 0.3, "color": wood_floor},
+	]
+	return {
+		"name": "House",
+		"half": 24.0, "seed": 20261209, "wall_h": 6.6,
+		"floor_color": Color(0.34, 0.46, 0.3), "wall_color": wall,
+		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
+		"sun_rot": Vector3(-42, 55, 0), "sun_color": Color(1.0, 0.88, 0.7),
+		"prop_spawn": Vector3(7, 1, -4), "hunter_spawn": Vector3(0, 1, 14),
+		"tints": [
+			[Rect2(2, -10, 10, 12), Color(0.6, 0.45, 0.32)], # living room wood
+			[Rect2(-12, -10, 10, 12), Color(0.78, 0.75, 0.68)], # kitchen tiles
+			[Rect2(-12, 2, 10, 8), Color(0.55, 0.67, 0.72)], # bathroom tiles
+			[Rect2(2, 2, 10, 8), Color(0.62, 0.45, 0.48)], # bedroom carpet
+			[Rect2(-2, -10, 4, 20), Color(0.56, 0.42, 0.3)], # hall
+			[Rect2(-8, 10, 16, 7), Color(0.48, 0.48, 0.5)], # garage
+			[Rect2(-21, -12, 9, 24), Color(0.3, 0.52, 0.28)], # garden lawn
+		],
+		"walls": walls,
+		"blocks": blocks,
+		"platforms": platforms,
+		"ramps": [
+			{"pos": Vector3(0, 1.6, 5.0), "size": Vector3(1.8, 0.3, 8.7),
+				"rot": Vector3(23, 0, 0), "color": wood_floor},
+		],
+		"rooms": [
+			[Rect2(2.5, -9.5, 9, 11), 24, [10, 27, 28, 29, 30, 11, 15, 19, 0, 18]], # living
+			[Rect2(-11.5, -9.5, 9, 11), 18, [5, 7, 12, 13, 26, 20, 19, 8, 6, 2]], # kitchen
+			[Rect2(-11.5, 2.5, 9, 7), 10, [24, 25, 26, 21, 13, 6]], # bathroom
+			[Rect2(2.5, 2.5, 9, 7), 14, [23, 28, 29, 30, 27, 7, 14, 15]], # bedroom
+			[Rect2(-1.4, -9, 2.8, 7), 4, [1, 11, 15, 19]], # hall (north of the stairs)
+			[Rect2(-7.5, 10.5, 15, 6), 10, [9, 2, 0, 1, 13, 3, 17, 20]], # garage
+			[Rect2(-20.5, -11, 8, 22), 18, [15, 3, 9, 1, 6, 4, 20, 2]], # garden
+		],
+		"upper_rooms": [
+			[Rect2(-11.5, -9.5, 9, 19), 18, [28, 29, 30, 27, 14, 19, 18, 16, 17, 7, 15], 3.4], # study
+			[Rect2(2.5, -9.5, 9, 19), 16, [23, 28, 29, 30, 27, 7, 15, 14], 3.4], # upper bedroom
+			[Rect2(-1.6, -9.5, 3.2, 10), 4, [1, 15, 29, 11], 3.4], # upper landing
+		],
+		"fixed_decoys": [
+			[23, Vector3(9, 0, 7.5), 0], # bed
+			[24, Vector3(-9.5, 0, 8.5), 90], # bathtub
+			[25, Vector3(-4.5, 0, 9.0), 180], # toilet
+			[26, Vector3(-11.0, 0, 5.0), 90], # sink
+			[27, Vector3(11.0, 0, -5.0), 90], # TV
+			[28, Vector3(11.0, 0, -1.5), 90], # bookshelf
+			[29, Vector3(4.5, 0, -3.5), 0], # table lamp
+			[30, Vector3(6, 0, 6), 0], # rug
+			[23, Vector3(9, 3.4, 5.5), 0], # upper bed
+			[27, Vector3(11, 3.4, -4.0), 90], # upper TV
+			[28, Vector3(-11, 3.4, -5.0), 90], # upper bookshelf
+			[29, Vector3(9, 3.4, 0.5), 0], # upper lamp
+			[30, Vector3(6, 3.4, 0), 0], # upper rug
+		],
+		"lights": [
+			[Vector3(-7, 2.6, -5), Color(1.0, 0.9, 0.72), 9.0],
+			[Vector3(7, 2.6, -4), Color(1.0, 0.86, 0.65), 10.0],
+			[Vector3(0, 2.6, -5), Color(1.0, 0.9, 0.75), 8.0],
+			[Vector3(-7, 2.6, 6), Color(0.8, 0.9, 1.0), 8.0],
+			[Vector3(7, 2.6, 6), Color(1.0, 0.85, 0.7), 8.0],
+			[Vector3(0, 2.4, 13), Color(0.85, 0.92, 1.0), 9.0],
+			[Vector3(0, 2.6, 5), Color(1.0, 0.9, 0.7), 7.0],
+		],
+	}
+
+
 const METAL_SHELF := Color(0.45, 0.47, 0.5)
 
 
@@ -176,6 +286,13 @@ static func build(root: Node3D, map_id: int) -> Node3D:
 		light.light_energy = 1.5
 		map.add_child(light)
 
+	for pf: Dictionary in d.get("platforms", []):
+		var pr: Vector4 = pf["r"]
+		_solid(map, Vector3(pr.x, float(pf["y"]), pr.y), Vector3(pr.z, float(pf.get("t", 0.3)), pr.w),
+			pf.get("color", Color(0.5, 0.4, 0.3)))
+	for rp: Dictionary in d.get("ramps", []):
+		_ramp(map, rp["pos"], rp["size"], rp.get("rot", Vector3.ZERO), rp.get("color", Color(0.5, 0.4, 0.3)))
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(d["seed"])
 	var n := 0
@@ -194,8 +311,21 @@ static func build(root: Node3D, map_id: int) -> Node3D:
 	var hs: Vector3 = d["hunter_spawn"]
 	occupied.append([Vector2(ps.x, ps.z), 4.0])
 	occupied.append([Vector2(hs.x, hs.z), 4.0])
+	var upper_occupied: Array = [] # separate list: the upper floor may overlap lower rooms
+	for fd in d.get("fixed_decoys", []):
+		var id: int = int(fd[0])
+		var pos: Vector3 = fd[1]
+		_decoy(map, id, pos, deg_to_rad(float(fd[2])), n)
+		var rad := maxf(PropLibrary.size(id).x, PropLibrary.size(id).z) * 0.5
+		if pos.y > 1.0:
+			upper_occupied.append([Vector2(pos.x, pos.z), rad])
+		else:
+			occupied.append([Vector2(pos.x, pos.z), rad])
+		n += 1
 	for room in d["rooms"]:
 		n += _scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, n, 1.0)
+	for room in d.get("upper_rooms", []):
+		n += _scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, n, 1.0)
 	return map
 
 
@@ -317,6 +447,27 @@ static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color) ->
 	body.collision_layer = PH.LAYER_WORLD
 	body.collision_mask = 0
 	body.position = center
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _surface_material(color)
+	body.add_child(mi)
+	map.add_child(body)
+
+
+## A rotated solid slab (stairs), with the same grain material as walls.
+static func _ramp(map: Node3D, pos: Vector3, size: Vector3, rot: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = PH.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = pos
+	body.rotation_degrees = rot
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var cs := CollisionShape3D.new()

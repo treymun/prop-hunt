@@ -42,8 +42,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
    with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
-   MVP summary and score reset. Fails on any engine error. Run one scenario with `-Only A` / `-Only B` /
-   `-Only C` / `-Only E` / `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` while iterating.
+   MVP summary and score reset. Scenario H: the two-storey House map builds on every peer and a round runs.
+   Fails on any engine error. Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
+   `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` while iterating.
    Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
@@ -63,7 +64,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, kill feed, effects |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`): walls, furniture blocks, decoy rooms/surfaces, spawns, sky/sun; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`): walls, furniture blocks, platforms/ramps (upper floors), decoy rooms/surfaces/fixed placements, spawns, sky/sun; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Placeholder synthesized sounds (shots, hits, 6 taunts, footsteps, Last Stand loop, ...) |
@@ -232,8 +233,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 ### Phase 3 - maps (biggest visible improvement; each map is a separate commit)
 Follow "Adding content". Every map: 120-180 decoys, 6+ distinct rooms or areas, several props that
 appear ONLY on that map, a hunter spawn room, clear paths, screenshots from above and from inside.
-- [ ] **House**: two floors with stairs (ramps or step blocks), kitchen, living room, bedrooms, bathroom,
+- [x] **House**: two floors with stairs (ramps or step blocks), kitchen, living room, bedrooms, bathroom,
   garage, garden with a fence. Needs new props: bed, bathtub, toilet, sink, TV, bookshelf, lamp, rug.
+  New MapBuilder keys `platforms`/`ramps`/`upper_rooms`/`fixed_decoys`; 8 new props (ids 23-30, appended);
+  127 decoys; 3 screenshots from above/inside. Smoke H checks the map on all peers and a round.
 - [ ] **Supermarket**: long shelf aisles with goods on the shelves, checkout lanes, freezers, storage
   room, carts. New props: shopping cart, cereal box, can stack, watermelon, freezer, cash register.
 - [ ] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,

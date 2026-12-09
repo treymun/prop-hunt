@@ -156,3 +156,11 @@ The final round skips ROUND_OVER and shows a 12 s summary: MVP, most taunts/find
 fake props shot and the final scores (top 8). Stats are tracked server-side by display name; afterwards
 scores, round_num, saved scores and stats reset and the lobby returns. Smoke M runs a 1-round match and checks
 every summary line plus "scores reset"; a windowed screenshot verified the layout.
+
+## 2026-12-08 - House map (DeepSeek)
+New map 2, a two-storey house: living room, kitchen, bathroom, bedroom, central hall + stairs, garage,
+fenced garden and upper study/bedroom/landing. MapBuilder gained `platforms`, `ramps`, `upper_rooms` and
+`fixed_decoys`; the stairs are a rotated solid ramp through a stairwell hole in the upper floor. Added 8
+props (ids 23-30): Bed, Bathtub, Toilet, Sink, TV, Bookshelf, Table Lamp, Rug (append-only). 127 decoys,
+fixed placements guarantee the new props appear. Screenshots from above and in the living room, kitchen,
+bedroom, bathroom, stairs, upstairs and garden. Smoke H builds it on all peers and runs a round.
