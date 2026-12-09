@@ -493,3 +493,27 @@ Extinguisher, Vending Machine), appended in PropLibrary and placed by id only. S
 guards the 150-220 decoy range. Checked 12 before/after first-person spots, an overhead view and day/night
 lighting. --import clean and the full smoke test passed (an earlier C run hit the documented
 bot-luck "last prop never got the sniper" flake; C reran clean and the final full run passed).
+
+## 2026-12-09 - House quality/density pass (DeepSeek)
+Heavy pass on map 2 only. Decoys went from 127 to 208. Kitchen: checkered floor, L-shaped counter with
+sink/stove/microwave/coffee maker, upper cabinets with doors/handles, island with cabinet fronts and
+three stools, pantry cupboard, a dining table with four chairs and goods. Living room: teal TV accent
+wall, sideboard with TV/plant, couch + two facing armchairs around a coffee table and rug, reading nook
+with bookshelf/chair/floor lamp, brick fireplace with mantel, art, hearth and glowing firebox. Bathroom:
+white/blue checker floor, tiled walls with a border, tub, toilet, basin + mirror, glass shower corner,
+washer pair with a linen shelf, towels. Ground bedroom: bed wall with headboard accent/art, nightstands,
+wardrobe, desk, dresser, rug, curtains. Garage: lowered single-storey roof and front opening, a new Car,
+workbench + pegboard, shelf, tyres, drums, crates, extinguisher, parking lines/oil stain. Hall: red
+runner, console, coat wall, bench, framed art. Upstairs study and bedroom are furnished (desks, computer
+monitors, bookshelves, armchairs, beds, wardrobes, lamps, globes); the landing/catwalk has runners, art,
+console and solid railings. Stairs moved to the west wall (1.6 m wide) with a 2 m catwalk, so both
+floors keep >=1.4 m routes; the stair top now meets the upper floor exactly. The house has a solid roof
+with flush ceiling lamps, exterior windows on both faces, lower 2.6 m map boundary walls, and a garden
+pass: shed with tools and a window, raised veg beds, patio table/chairs, barbecue, flower bed, gate with
+open leaves, two trees and a wall lantern. Ten prop types appended (56-65: Dining Table, Wardrobe,
+Nightstand, Armchair, Stove, Kitchen Sink, Flower Pot, Garden Gnome, Barbecue, Car); maps look them up by
+name via the new `PropLibrary.id_of`. Fixed z-fighting/coplanar floors and panel overlaps found while
+checking (garden path junctions, garage lines/stain, upper runners at floor height, window/accent walls).
+New generic map keys: `boundary_h`, `ceiling_lights`, `solids`, `railings`, optional floor-mark height,
+optional light night scale. Checked 20+ before/after first-person spots plus night views. `--import`
+clean and the full smoke test passed (all scenarios, including H).
