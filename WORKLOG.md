@@ -50,3 +50,9 @@ New synced `last_stand_on` (saved in Settings): CheckButton in the Esc menu, `/l
 command and `--last-stand=0`. Turning it off mid-round also disarms the current sniper and stops the music.
 Smoke A checks the chat command; new smoke scenario L runs with the flag off and verifies no sniper
 ever appears. Esc menu screenshot checked.
+
+## 2026-12-08 - Solo Last Stand (DeepSeek)
+Rounds that start with exactly one prop (2-3 player games) now arm it when the hunt clock is at
+`LAST_STAND_SOLO_TIME` (30 s), using the same host switch and sniper rules. The server checks
+`_round_props_start == 1` in HUNTING and logs "SOLO LAST STAND"; new smoke scenario S verifies it.
+Scenario B (1 prop round) now also gets a Last Stand; its checks still pass.

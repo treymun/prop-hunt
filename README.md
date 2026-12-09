@@ -43,7 +43,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - 30 s hiding phase: hunters are blindfolded and frozen. Then 3 minutes of hunting.
 - Hunters win if every prop is found; props win if the time runs out or all hunters die.
 - **Last Stand:** when only one prop is left, it gets a sniper rifle (5 rounds, one shot downs a
-  hunter, hold right click to look through the scope) and can fight back. Through the scope the view
+  hunter, hold right click to look through the scope) and can fight back. In small games that start with
+  a single prop, it is armed when 30 s are left. Through the scope the view
   sways gently; hold Shift to steady it for up to 3 s. The HUD shows the rounds left. Every shot
   reveals the sniper's position to the hunters for 2 s (red "SNIPER!" warning), so make them count.
   A tense synth loop plays for everyone during the Last Stand and stops when the round ends; the

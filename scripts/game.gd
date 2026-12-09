@@ -149,6 +149,9 @@ func _process(delta: float) -> void:
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
 				_auto_taunt()
+			if _round_props_start == 1 and _round_had_hunters and last_stand_id == 0 \
+					and time_left <= PH.LAST_STAND_SOLO_TIME:
+				_start_last_stand(true) # 2-3 player games: the lone prop gets a fighting chance
 			if time_left <= 0.0:
 				_end_round(PH.Team.PROP, "Time's up - the props survived!")
 		PH.Phase.ROUND_OVER:
@@ -464,7 +467,8 @@ func _check_win() -> void:
 
 
 ## Server: the last prop standing gets a sniper rifle and full health.
-func _start_last_stand() -> void:
+## `solo` = the round started with only one prop (2-3 players); used for the log/smoke test.
+func _start_last_stand(solo := false) -> void:
 	if not last_stand_on:
 		return
 	for p in all_players():
@@ -474,7 +478,8 @@ func _start_last_stand() -> void:
 			p.ammo = PH.SNIPER_AMMO
 			p.health = p.max_health
 			time_left = maxf(time_left, PH.LAST_STAND_MIN_TIME)
-			print("[PH] LAST STAND: %s is armed (rifle %d/%d)" % [p.display_name, PH.SNIPER_AMMO, PH.SNIPER_AMMO])
+			var tag := "SOLO LAST STAND" if solo else "LAST STAND"
+			print("[PH] %s: %s is armed (rifle %d/%d)" % [tag, p.display_name, PH.SNIPER_AMMO, PH.SNIPER_AMMO])
 			_feed.rpc("LAST STAND! %s is the last prop and got a sniper rifle!" % p.display_name)
 			for q in all_players(): # own message per player (the armed flag may not have synced yet)
 				_notify.rpc_id(q.peer_id, "laststand_you" if q == p else "laststand")

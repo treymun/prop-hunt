@@ -33,8 +33,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
    Scenario A: listen host + 1 client, two rounds, `/laststand off` command. Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario L: Last Stand disabled
-   with `--last-stand=0`, the last prop must never get a sniper. Fails on any engine error. Run one
-   scenario with `-Only A` / `-Only B` / `-Only C` / `-Only L` while iterating. Add checks for new features.
+   with `--last-stand=0`, the last prop must never get a sniper. Scenario S: 1 hunter vs 1 prop, the lone
+   prop is armed at 30 s left. Fails on any engine error. Run one scenario with
+   `-Only A` / `-Only B` / `-Only C` / `-Only L` / `-Only S` while iterating. Add checks for new features.
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
    Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
@@ -151,8 +152,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
   `last_stand_on` (synced, saved as `Settings.host_last_stand`); turning it off mid-round disarms the current sniper.
   Smoke A checks the chat command, L checks the CLI flag.
-- [ ] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
-  games get the feature too. Host setting toggles it with the main switch.
+- [x] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
+  games get the feature too. Host setting toggles it with the main switch. Server `_process` HUNTING checks
+  `_round_props_start == 1`; logs "SOLO LAST STAND". Smoke S covers it.
 - [ ] Kill-feed icons/colors: sniper kills in red, finds in yellow (use BBCode `RichTextLabel` or modulate).
 
 ### Phase 2 - core fun for a group of friends

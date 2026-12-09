@@ -4,7 +4,8 @@
 #               with the chat command "/map 2" before the first round, another chats.
 #   Scenario C: Last Stand - 1 hunter vs 2 props; after one prop is found the last one is armed.
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L]
+#   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|L|S]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -137,6 +138,23 @@ if ($Only -eq "" -or $Only -eq "L") {
     Check ($st -match "Hunter found Prop") "L: the hunter never found a prop (cannot verify the disabled Last Stand)"
     Check ($st -cnotmatch "LAST STAND") "L: Last Stand happened even though it was disabled"
     Check ($st -cnotmatch "sniper") "L: a sniper rifle appeared even though Last Stand was disabled"
+}
+
+# ---------------- Scenario S: solo prop Last Stand (2 players, hunt clock starts below 30 s)
+if ($Only -eq "" -or $Only -eq "S") {
+    $port = 25400 + (Get-Random -Maximum 200)
+    $s = Start-Godot "S_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--ratio=2",
+        "--hide-time=3", "--hunt-time=5", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=60")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=65")
+    $c1 = Start-Godot "S_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "S_prop" (@("--name=Prop") + $opts)
+    Wait-All @($s, $c1, $c2) 70
+    Show @($s, $c1, $c2)
+    foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
+    $st = Read-Log $s
+    Check ($st -match "1 hunter\(s\) vs 1 prop\(s\)") "S: round was not 1 hunter vs 1 prop"
+    Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\)") "S: the lone prop never got the sniper at 30 s"
 }
 
 if ($fail.Count -gt 0) { Write-Host "SMOKE TEST FAILED:`n - $($fail -join "`n - ")"; exit 1 }

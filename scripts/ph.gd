@@ -88,6 +88,7 @@ static func team_name(t: int) -> String:
 
 # Last Stand: when one prop is left (in a round that started with 2+), it gets a sniper rifle.
 const LAST_STAND_MIN_TIME := 45.0 # hunt clock is topped up to at least this, so the fight can happen
+const LAST_STAND_SOLO_TIME := 30.0 # in a round that started with 1 prop, arm it when this much hunt time is left
 const SNIPER_DAMAGE := 100 # one shot takes down a full-health hunter
 const SNIPER_COOLDOWN := 1.5
 const SNIPER_ZOOM_FOV := 25.0
