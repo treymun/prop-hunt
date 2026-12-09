@@ -17,6 +17,7 @@ var _map_pick: OptionButton
 var _map_desc: Label
 var _last_stand_check: CheckButton
 var _night_check: CheckButton
+var _low_gravity_check: CheckButton
 var _host_sliders := {} # setting key -> HSlider
 var _menu_world: Node3D # slowly orbiting map behind the main menu
 var _menu_cam: Camera3D
@@ -338,6 +339,14 @@ func _build_pause_menu() -> void:
 		if game:
 			game.set_match_setting("night", on))
 	_host_box.add_child(_night_check)
+	_low_gravity_check = CheckButton.new()
+	_low_gravity_check.text = "Low gravity (moon jumps)"
+	_low_gravity_check.button_pressed = Settings.host_low_gravity
+	_low_gravity_check.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
+		if game:
+			game.set_match_setting("low_gravity", on))
+	_host_box.add_child(_low_gravity_check)
 	var sep2 := HSeparator.new()
 	body.add_child(sep2)
 
@@ -491,6 +500,7 @@ func _refresh_host_box() -> void:
 	_map_desc.text = MapBuilder.desc(game.map_id)
 	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
 	_night_check.set_pressed_no_signal(game.night)
+	_low_gravity_check.set_pressed_no_signal(game.low_gravity)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label

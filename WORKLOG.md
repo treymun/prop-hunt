@@ -378,3 +378,9 @@ synced look to itself, setting volume (-32..-8 dB) and pitch (0.8..1.55) as the 
 degrees and 70 m. The local AudioStreamPlayer starts/stops with the scope and logs it; smoke C checks
 "heartbeat on". Also added six new Agent ideas (low gravity, flashlight battery, crosshair settings,
 spectator boost, weather, lobby MOTD).
+
+## 2026-12-09 - Low-gravity modifier (DeepSeek)
+Added a host "Low gravity (moon jumps)" checkbox, synced low_gravity in PhaseSync, /gravity on|off and
+--low-gravity=1. Players use 45% gravity (higher jumps) and new grenades get gravity_scale 0.45. The Esc
+host box refreshes the checkbox; smoke A runs with the flag and checks the server log. The full lobby
+modifier vote is still deferred, but this covers the fun part of the custom-modifier idea.

@@ -71,7 +71,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     $port = 24600 + (Get-Random -Maximum 200)
     $opts = @("--port=$port", "--bot", "--map=0", "--hide-time=3", "--hunt-time=8", "--quit-after=30")
     $h = Start-Godot "A_host" (@("--host", "--name=HostBot", "--autostart=2", "--bot-chat=/laststand_off",
-        "--bot-vote=2") + $opts)
+        "--bot-vote=2", "--low-gravity=1") + $opts)
     Start-Sleep -Seconds 2
     $c = Start-Godot "A_client" (@("--join=127.0.0.1", "--name=ClientBot", "--bot-vote=2") + $opts)
     Wait-All @($h, $c) 60
@@ -83,6 +83,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
+    Check ((Read-Log $h) -match "low gravity on") "A: the --low-gravity flag was not applied"
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"

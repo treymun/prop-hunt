@@ -25,6 +25,7 @@ var host_players_per_hunter := PH.PLAYERS_PER_HUNTER
 var host_match_rounds := PH.MATCH_ROUNDS
 var host_last_stand := true
 var host_night := false
+var host_low_gravity := false
 
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func _ready() -> void:
 		host_match_rounds = int(cfg.get_value("host", "match_rounds", host_match_rounds))
 		host_last_stand = bool(cfg.get_value("host", "last_stand", host_last_stand))
 		host_night = bool(cfg.get_value("host", "night", host_night))
+		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 	_apply()
 
 
@@ -73,6 +75,7 @@ func save() -> void:
 	cfg.set_value("host", "match_rounds", host_match_rounds)
 	cfg.set_value("host", "last_stand", host_last_stand)
 	cfg.set_value("host", "night", host_night)
+	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.save(PATH)
 	_apply()
 

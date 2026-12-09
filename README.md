@@ -12,7 +12,7 @@ real, innocent object hurts the hunter.
 3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
    main menu lists the rules and every control.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
-   Playground park or the School), hiding/hunting time, match length, team split and night mode in the **Esc** menu.
+   Playground park or the School), hiding/hunting time, match length, team split, night mode and low gravity in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - then any player can press Enter or type `/start` in chat.

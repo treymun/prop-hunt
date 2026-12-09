@@ -353,7 +353,6 @@ func _server_on_form_changed() -> void:
 	print("[PH] %s is now a %s (%d/%d hp)" % [display_name, PropLibrary.prop_name(current_form()), health, max_health])
 
 
-## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
 ## Local hunter: the sniper's heartbeat gets louder/faster when its scope points near us.
 func _update_heartbeat() -> void:
 	if _heartbeat == null:
@@ -382,6 +381,7 @@ func _update_heartbeat() -> void:
 		print("[PH] %s: heartbeat off" % Net.local_name)
 
 
+## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
 func _update_flashlight() -> void:
 	var on: bool = _game().night and team == PH.Team.HUNTER and alive
 	if flashlight.visible == on:
@@ -549,8 +549,9 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.55
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
+	var gravity_scale := 0.45 if game.low_gravity else 1.0
 	if not is_on_floor():
-		velocity.y -= _gravity * delta
+		velocity.y -= _gravity * gravity_scale * delta
 	elif _wants("jump") and not frozen:
 		velocity.y = JUMP_VELOCITY
 	velocity.x = dir.x * speed + _knockback.x

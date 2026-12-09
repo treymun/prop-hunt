@@ -18,7 +18,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
-    lit, hunter flashlights), `--autostart=N` (start rounds once N players are in)
+    lit, hunter flashlights), `--low-gravity=1` (moon gravity), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -373,8 +373,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   hunters while the armed prop is scoped; volume/pitch rise as the sniper's forward direction gets within
   25° and 70 m of them. `zoomed` is synced in InputSync, the audio is a local AudioStreamPlayer, and the
   start/stop is logged; smoke C checks "heartbeat on".
-- [ ] Low-gravity host modifier: a synced checkbox that scales player gravity and grenade gravity, so props
-  can make longer jumps (the small first step of the deferred custom-modifier vote).
+- [x] Low-gravity host modifier: synced `low_gravity` (Esc "Low gravity (moon jumps)" checkbox,
+  `/gravity on|off`, `--low-gravity=1`); player gravity is scaled to 45% and new grenades get
+  `gravity_scale = 0.45`. Smoke A checks the server flag. The full lobby modifier vote is still deferred.
 - [ ] Night flashlight battery: hunters' flashlights drain while on and recharge when off; HUD battery bar.
 - [ ] Custom crosshair color and size in the Esc settings, saved.
 - [ ] Spectator free-cam speed boost (hold Shift) and a small speed readout.

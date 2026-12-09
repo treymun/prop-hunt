@@ -51,6 +51,7 @@ var hunt_time := PH.HUNT_TIME
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
 var match_rounds := PH.MATCH_ROUNDS # host setting: rounds per match
 var last_stand_on := true # host setting: allow the Last Stand sniper
+var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
 
@@ -123,6 +124,11 @@ func _ready() -> void:
 			night = vn is bool or str(vn).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			night = Settings.host_night
+		if Net.args.has("low-gravity"):
+			var vg: Variant = Net.args["low-gravity"]
+			low_gravity = vg is bool or str(vg).to_lower() not in ["0", "false", "off", "no"]
+		else:
+			low_gravity = Settings.host_low_gravity
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -168,9 +174,9 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
-		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s%s" % [
+		print("[PH] map: %s, hide %ds, hunt %ds, 1 hunter per %d, %d round(s)/match, last stand %s, night %s, low gravity %s%s" % [
 			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
-			"on" if last_stand_on else "off", "on" if night else "off",
+			"on" if last_stand_on else "off", "on" if night else "off", "on" if low_gravity else "off",
 			" (dedicated)" if dedicated else ""])
 
 
@@ -206,7 +212,7 @@ func _build_map() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time",
-			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night"]:
+			"players_per_hunter", "match_rounds", "last_stand_on", "vote_counts", "dedicated", "night", "low_gravity"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -350,6 +356,7 @@ func _spawn_grenade(data: Variant) -> Node:
 	g.collision_layer = 0
 	g.collision_mask = PH.LAYER_WORLD
 	g.mass = 0.4
+	g.gravity_scale = 0.45 if low_gravity else 1.0
 	g.continuous_cd = true
 	var col := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -504,6 +511,10 @@ func set_match_setting(key: String, value: Variant) -> void:
 			else: # rebuilding the map mid-round would wipe the decoys; wait for the lobby
 				_pending_night = 1 if want else 0
 				_feed.rpc("Night %s: next round" % ("on" if want else "off"))
+		"low_gravity":
+			low_gravity = bool(value)
+			Settings.host_low_gravity = low_gravity
+			_feed.rpc("Low gravity: %s" % ("on" if low_gravity else "off"))
 	if not Net.args.has("name"): # test runs don't touch the player's saved settings
 		Settings.save()
 
@@ -1322,8 +1333,16 @@ func _chat_command(sender: int, text: String) -> void:
 				set_match_setting("night", false)
 			else:
 				_chat_reply(sender, "Use /night on or /night off.")
+		"gravity":
+			var a := arg.to_lower()
+			if a in ["on", "low", "moon", "1", "true", "yes"]:
+				set_match_setting("low_gravity", true)
+			elif a in ["off", "normal", "0", "false", "no"]:
+				set_match_setting("low_gravity", false)
+			else:
+				_chat_reply(sender, "Use /gravity on or /gravity off.")
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off")
 
 
 func _chat_reply(to: int, text: String) -> void:
