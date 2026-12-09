@@ -155,7 +155,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Also arm the single prop in 1-prop rounds when 30 s are left (`LAST_STAND_SOLO_TIME`), so 2-3 player
   games get the feature too. Host setting toggles it with the main switch. Server `_process` HUNTING checks
   `_round_props_start == 1`; logs "SOLO LAST STAND". Smoke S covers it.
-- [ ] Kill-feed icons/colors: sniper kills in red, finds in yellow (use BBCode `RichTextLabel` or modulate).
+- [x] Kill-feed colors: sniper kills in red, finds in yellow (per-label modulate in `hud.add_feed`).
+  `game._feed` takes an optional kind ("find"/"snipe"); everything else stays white. Screenshots verified both colors.
 
 ### Phase 2 - core fun for a group of friends
 - [ ] Round timer warnings: beep at 60 s, 30 s, and every second for the last 10 s; timer text turns red.

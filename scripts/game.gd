@@ -535,7 +535,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 					_notify.rpc_id(shooter.peer_id, "kill")
 					_death_fx.rpc(c.global_position)
 					_feed.rpc("%s (the %s) sniped %s!" % [shooter.display_name,
-							PropLibrary.prop_name(shooter.current_form()), c.display_name])
+							PropLibrary.prop_name(shooter.current_form()), c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
@@ -546,7 +546,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 				_round_finds[shooter.peer_id] = int(_round_finds.get(shooter.peer_id, 0)) + 1
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position)
-				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())])
+				_feed.rpc("%s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
 		elif c is Node and c.is_in_group("decoy"):
 			_notify.rpc_id(shooter.peer_id, "hurt")
 			if shooter.server_damage(PH.DECOY_PENALTY):
@@ -643,10 +643,10 @@ func _chat(from: String, text: String) -> void:
 # ---------------------------------------------------------------- events (server -> everyone)
 
 @rpc("authority", "call_local", "reliable")
-func _feed(text: String) -> void:
+func _feed(text: String, kind := "info") -> void:
 	print("[PH] %s: feed: %s" % [Net.local_name, text])
 	if hud:
-		hud.add_feed(text)
+		hud.add_feed(text, kind)
 
 
 ## Local only: a short message for this player (not networked).

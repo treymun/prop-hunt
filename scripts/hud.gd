@@ -193,9 +193,14 @@ func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	return l
 
 
-func add_feed(text: String) -> void:
+func add_feed(text: String, kind := "info") -> void:
 	var l := _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
 	l.text = text
+	match kind: # finds are yellow, sniper kills red, everything else stays white
+		"find":
+			l.modulate = Color(1.0, 0.85, 0.3)
+		"snipe":
+			l.modulate = Color(1.0, 0.28, 0.22)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feed.add_child(l)
 	while _feed.get_child_count() > 6:

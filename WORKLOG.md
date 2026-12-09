@@ -56,3 +56,8 @@ Rounds that start with exactly one prop (2-3 player games) now arm it when the h
 `LAST_STAND_SOLO_TIME` (30 s), using the same host switch and sniper rules. The server checks
 `_round_props_start == 1` in HUNTING and logs "SOLO LAST STAND"; new smoke scenario S verifies it.
 Scenario B (1 prop round) now also gets a Last Stand; its checks still pass.
+
+## 2026-12-08 - Colored kill feed (DeepSeek)
+`game._feed` takes an optional kind; finds use "find" (yellow) and sniper kills "snipe" (red), highlighted
+in `hud.add_feed` by modulating the label. Other feed lines stay white. Verified both colors in windowed
+screenshots. (One full smoke run hit a known random Last Stand flake; the rerun passed.)
