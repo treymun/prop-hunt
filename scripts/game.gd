@@ -40,9 +40,12 @@ var dedicated := false # true when the server has no local player
 
 var players_root: Node3D
 var spawner: MultiplayerSpawner
+var grenades_root: Node3D
+var grenade_spawner: MultiplayerSpawner
 var hud: CanvasLayer
 var _map: Node3D
 var _last_stand_music: AudioStreamPlayer
+var _grenade_seq := 0
 
 # --- Server-only bookkeeping ---
 var _autostart := 0 # start automatically once this many players are in (0 = off)
@@ -82,6 +85,16 @@ func _ready() -> void:
 	spawner.spawn_path = NodePath("../Players")
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+
+	grenades_root = Node3D.new()
+	grenades_root.name = "Grenades"
+	add_child(grenades_root)
+
+	grenade_spawner = MultiplayerSpawner.new()
+	grenade_spawner.name = "GrenadeSpawner"
+	grenade_spawner.spawn_path = NodePath("../Grenades")
+	grenade_spawner.spawn_function = _spawn_grenade
+	add_child(grenade_spawner)
 
 	_add_phase_sync()
 
@@ -205,6 +218,49 @@ func _spawn_player(data: Variant) -> Node:
 	var p := PlayerScript.new()
 	p.setup(int(data["id"]), str(data["name"]), data["pos"])
 	return p
+
+
+## Built on every peer by the grenade spawner; the server simulates the RigidBody3D and the
+## other peers get its transform through the synchronizer (their bodies are frozen).
+func _spawn_grenade(data: Variant) -> Node:
+	var g := RigidBody3D.new()
+	g.name = "G%d" % int(data["id"])
+	g.collision_layer = 0
+	g.collision_mask = PH.LAYER_WORLD
+	g.mass = 0.4
+	g.continuous_cd = true
+	var col := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.17
+	col.shape = shape
+	g.add_child(col)
+	var shell := MeshInstance3D.new()
+	shell.mesh = PropLibrary.part_mesh("sphere", Vector3(0.3, 0.3, 0.3))
+	shell.material_override = PropLibrary.color_material(Color(0.16, 0.3, 0.16))
+	g.add_child(shell)
+	var cap := MeshInstance3D.new()
+	cap.mesh = PropLibrary.part_mesh("cyl", Vector3(0.18, 0.08, 0.18))
+	cap.position = Vector3(0, 0.17, 0)
+	cap.material_override = PropLibrary.color_material(Color(0.5, 0.5, 0.48))
+	g.add_child(cap)
+	g.position = data["pos"]
+	if multiplayer.is_server():
+		g.linear_velocity = data["vel"]
+	else:
+		g.freeze = true
+		g.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	var cfg := SceneReplicationConfig.new()
+	for prop in [".:position", ".:rotation"]:
+		var np := NodePath(prop)
+		cfg.add_property(np)
+		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "Sync"
+	sync.replication_config = cfg
+	sync.delta_interval = 0.05
+	g.add_child(sync)
+	g.set_multiplayer_authority(1)
+	return g
 
 
 ## Server: make the spawned players match the roster.
@@ -366,6 +422,7 @@ func start_round() -> void:
 		p.armed = false
 		p.ammo = 0
 		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
+		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -447,6 +504,7 @@ func _return_to_lobby() -> void:
 		p.armed = false
 		p.ammo = 0
 		p.scanner_uses = 0
+		p.grenades_left = 0
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
@@ -588,6 +646,77 @@ func handle_scanner(hunter: Node) -> void:
 		hunter.display_name, hunter.scanner_uses, ids.size(), roundi(PH.SCANNER_RANGE)])
 
 
+## Server: a hunter throws a grenade. The server owns the RigidBody3D and the fuse.
+func throw_grenade(hunter: Node) -> void:
+	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
+		return
+	if hunter.grenades_left <= 0:
+		return
+	hunter.grenades_left -= 1
+	var dir: Vector3 = -hunter.camera.global_transform.basis.z
+	var pos: Vector3 = hunter.camera.global_position + dir * 0.6 - Vector3.UP * 0.15
+	var vel: Vector3 = dir * PH.GRENADE_THROW_SPEED + Vector3.UP * PH.GRENADE_THROW_UP
+	_grenade_seq += 1
+	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel}) as Node3D
+	get_tree().create_timer(PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id))
+	print("[PH] %s threw a grenade (%d left)" % [hunter.display_name, hunter.grenades_left])
+
+
+## Server: the grenade went off. Damage props in the radius with falloff; if the blast only
+## caught world decoys, the thrower takes a small penalty instead.
+func _explode_grenade(g: Node3D, thrower_id: int) -> void:
+	if not multiplayer.is_server() or not is_instance_valid(g):
+		return
+	var pos := g.global_position
+	g.queue_free()
+	_grenade_fx.rpc(pos)
+	var thrower := get_player(thrower_id)
+	var who := "The grenade"
+	if thrower:
+		who = str(thrower.display_name)
+	if phase != PH.Phase.HUNTING:
+		print("[PH] grenade exploded after the round")
+		return
+	var hits := PackedStringArray()
+	var hit_props := 0
+	for p in all_players():
+		if not p.alive or p.team != PH.Team.PROP:
+			continue
+		var dist: float = pos.distance_to(p.global_position + Vector3.UP * 0.4)
+		if dist > PH.GRENADE_RADIUS:
+			continue
+		var dmg := roundi(PH.GRENADE_DAMAGE * (1.0 - dist / PH.GRENADE_RADIUS))
+		if dmg <= 0:
+			continue
+		hit_props += 1
+		_notify.rpc_id(p.peer_id, "hurt")
+		if p.server_damage(dmg):
+			if thrower:
+				thrower.score += PH.SCORE_FIND
+				_round_finds[thrower.peer_id] = int(_round_finds.get(thrower.peer_id, 0)) + 1
+				_notify.rpc_id(thrower.peer_id, "kill")
+			_death_fx.rpc(p.global_position)
+			_feed.rpc("%s's grenade blew up %s (a %s)!" % [who, p.display_name,
+					PropLibrary.prop_name(p.current_form())], "find")
+		else:
+			hits.append("%s (%d)" % [p.display_name, dmg])
+	if not hits.is_empty():
+		_feed.rpc("%s's grenade hit %s." % [who, ", ".join(hits)])
+	if hit_props == 0:
+		var decoy_hit := false
+		for d in get_tree().get_nodes_in_group("decoy"):
+			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS:
+				decoy_hit = true
+				break
+		if decoy_hit and thrower and thrower.alive:
+			_feed.rpc("%s's grenade only hit fake props!" % who)
+			_notify.rpc_id(thrower.peer_id, "hurt")
+			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
+				_death_fx.rpc(thrower.global_position)
+	print("[PH] grenade exploded: %d prop(s) hit" % hit_props)
+	_check_win()
+
+
 # ---------------------------------------------------------------- chat
 
 ## Local: send a chat line (or a command like /start).
@@ -722,6 +851,65 @@ func _scanner_result(ids: Array) -> void:
 		var p := get_player(int(id))
 		if p:
 			p.show_scanner_glow(PH.SCANNER_TIME)
+
+
+@rpc("authority", "call_local", "reliable")
+func _grenade_fx(pos: Vector3) -> void:
+	Sfx.play_at(self, "grenade", pos, 2.0)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.6, 0.2)
+	light.light_energy = 10.0
+	light.omni_range = 14.0
+	add_child(light)
+	light.global_position = pos + Vector3.UP * 0.5
+	var tw := light.create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.4)
+	tw.tween_callback(light.queue_free)
+	var sphere := MeshInstance3D.new()
+	sphere.mesh = PropLibrary.part_mesh("sphere", Vector3.ONE)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.55, 0.15, 0.9)
+	sphere.material_override = mat
+	sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sphere)
+	sphere.global_position = pos + Vector3.UP * 0.4
+	sphere.scale = Vector3.ONE * 0.5
+	var tw2 := sphere.create_tween()
+	tw2.set_parallel(true)
+	tw2.tween_property(sphere, "scale", Vector3.ONE * 5.0, 0.4)
+	tw2.tween_property(mat, "albedo_color:a", 0.0, 0.4)
+	tw2.chain().tween_callback(sphere.queue_free)
+	var parts := CPUParticles3D.new()
+	parts.one_shot = true
+	parts.amount = 90
+	parts.lifetime = 1.2
+	parts.explosiveness = 1.0
+	parts.direction = Vector3.UP
+	parts.spread = 180.0
+	parts.initial_velocity_min = 3.0
+	parts.initial_velocity_max = 9.0
+	parts.gravity = Vector3(0, -10, 0)
+	parts.scale_amount_min = 0.6
+	parts.scale_amount_max = 1.8
+	var ember := SphereMesh.new()
+	ember.radius = 0.11
+	ember.height = 0.22
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ember_mat.vertex_color_use_as_albedo = true
+	ember.material = ember_mat
+	parts.mesh = ember
+	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.9, 0.35))
+	ramp.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
+	parts.color_ramp = ramp
+	add_child(parts)
+	parts.global_position = pos + Vector3.UP * 0.4
+	parts.emitting = true
+	parts.finished.connect(parts.queue_free)
 
 
 @rpc("authority", "call_local", "reliable")

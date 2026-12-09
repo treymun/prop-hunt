@@ -101,7 +101,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
-    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan") + $opts)
+    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 110
@@ -117,6 +117,8 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ((Read-Log $c1) -match "sniper revealed by the shot") "C: the hunter never got the sniper reveal marker"
     Check ($st -match "used the scanner") "C: the hunter bot never used the scanner"
     Check ((Read-Log $c1) -match "scanner result:") "C: the hunter never got a scanner result"
+    Check ($st -match "threw a grenade") "C: the hunter bot never threw a grenade"
+    Check ($st -match "grenade exploded") "C: the thrown grenade never exploded"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "steady aim \(scope sway suppressed\)") "C: scoped bot never used steady aim (scope sway)"
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"

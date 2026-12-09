@@ -29,6 +29,15 @@ const SCANNER_USES := 2
 const SCANNER_RANGE := 12.0
 const SCANNER_TIME := 1.5
 
+# Hunter grenade (G): one per round, thrown by the server, 2 s fuse, falls off to the edge of its radius.
+const GRENADE_USES := 1
+const GRENADE_FUSE := 2.0
+const GRENADE_RADIUS := 4.0
+const GRENADE_DAMAGE := 70
+const GRENADE_THROW_SPEED := 10.0
+const GRENADE_THROW_UP := 3.0
+const GRENADE_DECOY_PENALTY := 12 # damage the hunter takes if the blast only hits fake props
+
 # Props
 const TAUNT_COOLDOWN := 4.0
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically

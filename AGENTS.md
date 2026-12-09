@@ -19,8 +19,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--last-stand=0` (disable the Last Stand), `--autostart=N` (start rounds once N players are in)
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
-    (an armed bot looks through the scope - for scope screenshots), `--quit-after-rounds=N` (server quits
-    3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
+    (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
+    `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
+    `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu).
@@ -76,6 +77,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   applies them. One-off effects go out as `call_local` RPCs (`_feed`, `_shot_fx`, `_taunt`).
 - Players are spawned only by the server through `Game/Spawner` (`spawn_function = _spawn_player`).
   Node name = peer id. Anything a peer needs to build a player must be in the spawn data.
+- Grenades are spawned only by the server through `Game/GrenadeSpawner` (`_spawn_grenade`): the server
+  simulates the RigidBody3D, clients build a frozen copy whose position/rotation is synced. The fuse
+  timer and damage run on the server; the explosion is an RPC (`_grenade_fx`).
 - The map must be identical on every peer (same code + same seed). Decoys are not networked.
 - `PropLibrary.PROPS` indexes and `MapBuilder.defs()` indexes are sent over the network: only **append**.
 - On a dedicated server peer 1 has no player: never assume `get_player(1)` exists.
@@ -167,8 +171,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   for that hunter only. `PH.SCANNER_*`, synced `scanner_uses` (StateSync), server `game.handle_scanner`
   sends ids to that hunter only; `player.show_scanner_glow` draws a no-depth-test sphere. Bots scan at
   random plus a `--bot-scan` test hook. Smoke C checks the server use and the hunter's result.
-- [ ] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,
+- [x] Hunter grenade (G): 1 per round, thrown arc (RigidBody3D owned by the server), explodes after 2 s,
   damages props in 4 m (falloff), small self-penalty if it hits only decoys. Visible explosion particles + sound.
+  `PH.GRENADE_*`, synced `grenades_left`; server spawner `Game/GrenadeSpawner` + frozen client bodies with a
+  position sync. Bots throw at random with a `--bot-grenade` test hook; smoke C checks throw + explosion.
 - [ ] Shotgun as a second hunter weapon (1/2 to switch): 8 pellets with spread, short range, slower fire.
   Server does the pellet rays. Build the model in `weapons.gd` with the same detail as the AK
   (check it with `tools/gun_preview.gd`). View model changes per weapon.

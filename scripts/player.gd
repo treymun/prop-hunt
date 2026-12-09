@@ -50,6 +50,7 @@ var armed := false: # Last Stand: the last prop has a sniper rifle
 		_apply_form()
 var ammo := 0 # Last Stand rifle rounds left (server-owned, synced)
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
+var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var _dry_notified := false
 var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
 
@@ -84,6 +85,7 @@ var _step_dist := 0.0
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
 var _bot_scan_timer := 0.0
+var _bot_grenade_timer := 0.0
 var _built := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
@@ -154,7 +156,8 @@ func _add_synchronizers() -> void:
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
-	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo", ".:scanner_uses"]:
+	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:ammo",
+			".:scanner_uses", ".:grenades_left"]:
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -265,6 +268,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_disguise()
 	elif event.is_action_pressed("scanner"):
 		_use_scanner()
+	elif event.is_action_pressed("grenade"):
+		_use_grenade()
 	elif event.is_action_pressed("lock_rotation"):
 		rotation_locked = not rotation_locked
 	elif event.is_action_pressed("taunt"):
@@ -572,6 +577,26 @@ func show_scanner_glow(duration: float) -> void:
 	tw.tween_callback(glow.queue_free)
 
 
+# ---------------------------------------------------------------- hunter grenade
+
+## Owner: ask the server to throw a grenade from our view. The server owns the body and the blast.
+func _use_grenade() -> void:
+	var game := _game()
+	if team != PH.Team.HUNTER or not alive or game.phase != PH.Phase.HUNTING:
+		return
+	if grenades_left <= 0:
+		return
+	_server_grenade.rpc_id(1)
+	Sfx.play_ui(self, "scope", -8.0) # pin click
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_grenade() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().throw_grenade(self)
+
+
 # ---------------------------------------------------------------- disguise / unstuck
 
 func _try_disguise() -> void:
@@ -770,6 +795,16 @@ func _bot_think(delta: float, game: Node) -> void:
 		_bot_scan_timer = randf_range(4.0, 9.0)
 		if randf() < 0.35:
 			_use_scanner()
+	if Net.args.has("bot-grenade") and alive and team == PH.Team.HUNTER \
+			and grenades_left > 0 and game.phase == PH.Phase.HUNTING: # test hook: throw once
+		Net.args.erase("bot-grenade")
+		_use_grenade()
+	_bot_grenade_timer -= delta
+	if team == PH.Team.HUNTER and alive and grenades_left > 0 and game.phase == PH.Phase.HUNTING \
+			and _bot_grenade_timer <= 0.0:
+		_bot_grenade_timer = randf_range(8.0, 15.0)
+		if randf() < 0.25:
+			_use_grenade()
 	_bot_timer -= delta
 	if _bot_timer <= 0.0:
 		_bot_timer = randf_range(0.8, 2.0)

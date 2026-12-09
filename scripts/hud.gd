@@ -407,7 +407,7 @@ func _help(me: Node, phase: int) -> String:
 				target.display_name, PH.team_name(target.team)]
 		return "Free camera: WASD to fly, Space to go up / follow players again"
 	if me.team == PH.Team.HUNTER:
-		return "Find the props! Left click: shoot  -  Q: scanner (%d uses)  -  Fake props hurt you." % PH.SCANNER_USES
+		return "Left click: shoot  -  Q: scanner (%d uses)  -  G: grenade  -  Fake props hurt you." % PH.SCANNER_USES
 	if me.armed:
 		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
 	if me.team == PH.Team.PROP:
@@ -422,7 +422,8 @@ func _status(me: Node, phase: int) -> String:
 		return "%s  -  OUT" % PH.team_name(me.team)
 	var s := "%s  -  Health %d / %d  -  Score %d" % [PH.team_name(me.team), me.health, me.max_health, me.score]
 	if me.team == PH.Team.HUNTER:
-		s += "\nScanner: %d/%d (Q)" % [me.scanner_uses, PH.SCANNER_USES]
+		s += "\nScanner: %d/%d (Q)  -  Grenade: %s" % [
+			me.scanner_uses, PH.SCANNER_USES, "ready (G)" if me.grenades_left > 0 else "used"]
 	if me.team == PH.Team.PROP:
 		s += "\nDisguise: %s%s" % [PropLibrary.prop_name(me.current_form()), "  (locked)" if me.rotation_locked else ""]
 	if me.armed:

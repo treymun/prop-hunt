@@ -27,6 +27,7 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
 | Right click (hold) | scope in with the sniper rifle (Last Stand) |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
+| G | throw a grenade (hunters, 1 per round) |
 | Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) |
 | R | lock / unlock your rotation (props) |
@@ -55,6 +56,8 @@ Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
+- Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with
+  falloff. If it only catches fake props, the thrower takes a small self-damage penalty.
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
   Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that
   hits a fake object - so don't just spray everything.

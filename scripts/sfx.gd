@@ -53,6 +53,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 			samples = _last_stand_loop()
 		"scan": # hunter scanner ping
 			samples = _sweep(420.0, 1400.0, 0.22, 0.25, "sine", 0.0)
+		"grenade": # explosion boom
+			samples = _mix([_noise(0.7, 1.0), _sweep(110.0, 32.0, 0.7, 0.9, "sine", 0.0)])
 		"timer": # round timer threshold beep
 			samples = _mix([_tone(1250.0, 0.14, 0.4, true), _tone(1875.0, 0.08, 0.2, true)])
 		"tick": # every second in the last 10 s

@@ -76,3 +76,10 @@ through walls) plus a notice and synced uses on the HUD. Bots scan at random, wi
 around the prop. Also fixed a Last Stand music race: a one-shot kill could end the round before the synced
 `last_stand_id` reached clients, so music never started; the reliable laststand notify now starts it and
 the state loop no longer stops it while waiting for the sync.
+
+## 2026-12-08 - Hunter grenade (DeepSeek)
+G throws one grenade per round: a server-owned RigidBody3D arcs forward, explodes after 2 s, damages props
+within 4 m with falloff (70 at the centre), and deals a small self-penalty when the blast only catches fake
+props. Orange particle burst, expanding flash, light and boom sound; `grenades_left` is synced. Clients get
+frozen bodies moved by a position synchronizer. Bots throw at random plus a `--bot-grenade` hook; smoke C
+checks throw + explosion, and a top-down windowed run confirmed the visual burst.
