@@ -173,6 +173,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
+- **Real window openings:** `_wall_with_openings(walls, solids, panels, axis, fixed, a, b, thick, base,
+  top, holes, color, kind, inward, wain, trim, to_walls)` slices a straight wall into pieces around
+  `[along, width, y0, y1]` holes (stacked upper/ground holes work), and `_window_row(windows, axis, fixed,
+  holes)` adds matching double-sided window planes (`_window`'s 4th value = 2). Put ground-anchored,
+  trimmed pieces in `walls` (`to_walls = true`) and low garage/shed walls in `solids`; the holes show the
+  real outside, so dress the exterior. `floor_marks` takes an optional 4th mat kind.
 - **Rendering and materials:** every map/prop surface goes through `Materials.surface(kind, color)`
   (`scripts/materials.gd`), which caches one `StandardMaterial3D` per kind+colour+quality and shares a
   generated 128 px texture per kind. Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
@@ -486,6 +492,26 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Armchair, Stove, Kitchen Sink, Flower Pot, Garden Gnome, Barbecue, Car), looked up by name with
   `PropLibrary.id_of`. New generic map keys: `boundary_h`, `ceiling_lights`, `solids`, `railings`, an
   optional floor-mark height and an optional light night scale. Smoke H passes.
+- [x] **House pass 2 (1.2)** (owner's quality review): 214 decoys, same layout. Real window openings cut by
+  the new `_wall_with_openings`/`_window_row` helpers (walls are sliced around ground **and** stacked upper
+  holes; the double-sided `_window(..., sides=2)` frame/sill is visible from inside and outside), a shallow
+  pitched roof with ridge, gutters, downpipes and stepped gable ends, a continuous exterior plinth hiding
+  the per-slice baseboards, and exterior shutters/window boxes. Every room got a painted ceiling panel,
+  crown moulding and beams (the old platform undersides read as dark wood), per-room floor materials/tints
+  and rugs (oak living, warm carpet bedrooms, matte checker kitchen, pale checker bathroom, concrete
+  garage, asphalt drive), and stronger warm/cool lighting (a kitchen pendant, reading/desk/bedside
+  lamps, five garage lamps, wall lanterns, path lamps, custom `night_lamps` list instead of the tall
+  generic grid). Outside: 2.6 m boundary hedges, picket fence/gate, mailbox, garden/street lamp posts,
+  a "No. 12" sign, flower boxes, a bench/wheelbarrow, 20+ yard and horizon trees, a far tree line, an
+  asphalt road with markings/sidewalks and seven simple neighbour houses beyond the boundary, plus a
+  neighbour car on a distant drive (`shelf_dressing`). Lived-in detail is all non-colliding
+  `wall_panels`/`shelf_dressing`: gallery walls/clocks/mirror/towels/pegboard, books and jars on desks,
+  shelves and sills, a stone fireplace surround and logs, and an upstairs reading nook (armchair, floor
+  lamp, coffee table). Furniture materials: Wardrobe/Nightstand/Dining Table/Wooden Chair/Stool/Armchair
+  now use the shared wood/fabric/metal kinds (same collision and part layout). `floor_marks` accepts a
+  mat kind as its 4th entry. FPS on Medium (VSync off, same views): 545/441/298/462 vs 810/688/556/604
+  before (the extra lights and dressing cost some uncapped headroom, but every view stays far above the
+  120 Hz cap); smoke H now guards the House decoy count (150-220) and passes.
 
 ### Phase 4 - feel and presentation
 - [x] Main menu: big gold title over a camera that slowly orbits the Warehouse Block, remembered
@@ -656,6 +682,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
-  most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+  most maps have no ceilings (sunlit) - the House now has a solid pitched roof, painted ceilings,
+  crown moulding and ceiling lights.
 - LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.
