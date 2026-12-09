@@ -331,3 +331,9 @@ Round recaps now show fun badges: Round MVP (always, top points), Ghost (a survi
 hit), Taunt master (most player taunts this round) and Decoy magnet (most fake props shot). Round hits,
 taunts and decoys are tracked server-side and reset each round; each badge is printed as "[PH] badge: ..."
 for the smoke test and appended to the recap lines. Smoke A checks the MVP badge.
+
+## 2026-12-09 - Sprint stamina and heavy props (DeepSeek)
+Hunters now have a 5 s sprint stamina bar: holding Shift drains it, it refills 0.6 s after you stop at
+0.9/s, and you need 30% to sprint again. The HUD shows "Stamina: N%" (with "(recovering)" at zero). Heavy
+props sprint slower by footprint (up to 28% slower for the biggest ones). The --bot-sprint hook makes a
+bot hold Shift; smoke G checks the "stamina empty" log. Screenshot showed the HUD at 67% while sprinting.

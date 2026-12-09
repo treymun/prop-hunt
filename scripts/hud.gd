@@ -526,6 +526,8 @@ func _status(me: Node, phase: int) -> String:
 		s += "\nWeapon: %s  -  Scanner: %d/%d (Q)  -  Grenade: %s" % [
 			weapon_text, me.scanner_uses, PH.SCANNER_USES,
 			"ready (G)" if me.grenades_left > 0 else "used"]
+		s += "\nStamina: %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
+			" (recovering)" if me.stamina <= 0.0 else ""]
 	if me.team == PH.Team.PROP:
 		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]

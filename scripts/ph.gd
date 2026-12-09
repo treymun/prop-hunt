@@ -123,6 +123,14 @@ static func team_name(t: int) -> String:
 			return "Prop"
 	return "Lobby"
 
+# Sprint stamina (hunters) and heavy props: a couch cannot sprint as fast as a paint bucket.
+const STAMINA_MAX := 5.0
+const STAMINA_DRAIN := 1.0 # per second while sprinting
+const STAMINA_REGEN := 0.9 # per second while not sprinting
+const STAMINA_REGEN_DELAY := 0.6 # seconds after sprinting before regen starts
+const STAMINA_RECOVER_AT := 0.3 # fraction of the bar needed to sprint again after emptying
+const BIG_PROP_SPRINT := 0.72 # sprint multiplier for the biggest props
+
 # Hit feedback: a short camera shake for the shooter and a small knockback for a hit prop.
 const SHOOT_SHAKE_DEG := 0.25 # AK shot
 const SHOOT_SHAKE_SHOTGUN := 0.9

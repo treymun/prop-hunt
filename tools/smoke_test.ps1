@@ -237,7 +237,7 @@ if ($Only -eq "" -or $Only -eq "G") {
         "--quit-after-rounds=1", "--quit-after=30")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
-    $c1 = Start-Godot "G_hunter" (@("--name=Hunter", "--bot-shotgun") + $opts)
+    $c1 = Start-Godot "G_hunter" (@("--name=Hunter", "--bot-shotgun", "--bot-sprint") + $opts)
     $c2 = Start-Godot "G_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "G_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 40
@@ -246,6 +246,7 @@ if ($Only -eq "" -or $Only -eq "G") {
     $st = Read-Log $s
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "G: round was not 1 hunter vs 2 props"
     Check ($st -match "fired the shotgun") "G: the hunter bot never fired the shotgun"
+    Check ((Read-Log $c1) -match "stamina empty") "G: the sprinting hunter never ran out of stamina"
 }
 
 # ---------------- Scenario M: match summary + score reset (a 1-round match)

@@ -122,6 +122,10 @@ var _knockback := Vector3.ZERO # owner: short push away from the shooter when hi
 
 var rotation_locked := false
 var freezing := false # owner: holding C makes a prop perfectly still (synced in InputSync)
+var stamina := PH.STAMINA_MAX # owner: hunter sprint stamina
+var _stamina_regen := 0.0
+var _stamina_exhausted := false
+var _stamina_notified := false
 var _fire_cd := 0.0
 var _taunt_cd := 0.0
 var _unstuck_cd := 0.0
@@ -453,9 +457,33 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
-	var speed := SPRINT_SPEED if _wants("sprint") else WALK_SPEED
+	var want_sprint := _wants("sprint") and not frozen
+	var sprinting := want_sprint
+	if team == PH.Team.HUNTER:
+		if _stamina_exhausted and stamina >= PH.STAMINA_MAX * PH.STAMINA_RECOVER_AT:
+			_stamina_exhausted = false
+		if want_sprint and not _stamina_exhausted and stamina > 0.0:
+			stamina = maxf(stamina - PH.STAMINA_DRAIN * delta, 0.0)
+			_stamina_regen = PH.STAMINA_REGEN_DELAY
+			if stamina <= 0.0:
+				_stamina_exhausted = true
+				if not _stamina_notified:
+					_stamina_notified = true
+					print("[PH] %s: stamina empty" % Net.local_name)
+		else:
+			sprinting = false
+			_stamina_regen = maxf(_stamina_regen - delta, 0.0)
+			if _stamina_regen <= 0.0:
+				stamina = minf(stamina + PH.STAMINA_REGEN * delta, PH.STAMINA_MAX)
+		if stamina > 0.0:
+			_stamina_notified = false
+	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if team == PH.Team.PROP and _speed_burst_left > 0.0:
 		speed *= PH.SPEED_BURST_MULT
+	if team == PH.Team.PROP and want_sprint: # heavy disguises sprint slower
+		var prop_size := PropLibrary.size(current_form())
+		var bulk := clampf((maxf(prop_size.x, prop_size.z) - 0.6) / 1.4, 0.0, 1.0)
+		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	if not is_on_floor():
@@ -614,7 +642,7 @@ func _move_input() -> Vector2:
 func _wants(action: String) -> bool:
 	if is_bot:
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
-		if action == "sprint" and Net.args.has("bot-zoom") and armed and zoomed:
+		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
 			return true
 		if action == "shoot":
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
@@ -1205,6 +1233,10 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_dry_notified = false
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
+	stamina = PH.STAMINA_MAX
+	_stamina_regen = 0.0
+	_stamina_exhausted = false
+	_stamina_notified = false
 	my_vote = -1
 	_end_kill_cam()
 	if _reload_tween and _reload_tween.is_valid():
