@@ -15,6 +15,12 @@ var vsync := true
 var render_scale := 1.0 # 3D render scale (0.5 .. 1.5)
 var crosshair_color := "white" # preset name in PH.CROSSHAIR_COLORS
 var crosshair_size := 1.0 # multiplier on PH.CROSSHAIR_BASE_SIZE (0.5 .. 2.0)
+var freeze_toggle := true # true: the freeze key toggles; false: hold it (old behaviour)
+var scope_sensitivity := 1.0 # extra multiplier on mouse speed while scoped (0.3 .. 1.5)
+var max_fps := 0 # frame cap, one of PH.MAX_FPS_CHOICES (0 = unlimited)
+var msaa := 0 # 3D anti-aliasing: 0 off, 1 = 2x, 2 = 4x
+var show_fps := false # small FPS counter in the HUD corner
+var mute_unfocused := false # silence the game while its window is in the background
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
@@ -49,6 +55,14 @@ func _ready() -> void:
 		if not PH.CROSSHAIR_COLORS.has(crosshair_color):
 			crosshair_color = "white"
 		crosshair_size = clampf(crosshair_size, PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX)
+		freeze_toggle = bool(cfg.get_value("controls", "freeze_toggle", freeze_toggle))
+		scope_sensitivity = clampf(float(cfg.get_value("controls", "scope_sensitivity", scope_sensitivity)), 0.3, 1.5)
+		max_fps = int(cfg.get_value("video", "max_fps", max_fps))
+		if not PH.MAX_FPS_CHOICES.has(max_fps):
+			max_fps = 0
+		msaa = clampi(int(cfg.get_value("video", "msaa", msaa)), 0, 2)
+		show_fps = bool(cfg.get_value("hud", "show_fps", show_fps))
+		mute_unfocused = bool(cfg.get_value("audio", "mute_unfocused", mute_unfocused))
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
@@ -76,6 +90,12 @@ func save() -> void:
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("hud", "crosshair_color", crosshair_color)
 	cfg.set_value("hud", "crosshair_size", crosshair_size)
+	cfg.set_value("hud", "show_fps", show_fps)
+	cfg.set_value("controls", "freeze_toggle", freeze_toggle)
+	cfg.set_value("controls", "scope_sensitivity", scope_sensitivity)
+	cfg.set_value("video", "max_fps", max_fps)
+	cfg.set_value("video", "msaa", msaa)
+	cfg.set_value("audio", "mute_unfocused", mute_unfocused)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("player", "name", player_name)
@@ -103,15 +123,25 @@ func apply_display() -> void:
 	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
+	Engine.max_fps = max_fps
 	var vp := get_viewport()
 	if vp:
 		vp.scaling_3d_scale = clampf(render_scale, 0.5, 1.5)
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(msaa, 0, 2)]
 
 
 func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	apply_display()
 	changed.emit()
+
+
+## Mute the master bus while the window is in the background (when the player asked for it).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		AudioServer.set_bus_mute(0, mute_unfocused)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		AudioServer.set_bus_mute(0, false)
 
 
 ## The HUD crosshair colour preset the player picked (white if the name is unknown).

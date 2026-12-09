@@ -60,13 +60,14 @@ the clients go back to the main menu with a "Lost connection" message.
 | F | drop a frozen decoy copy of your disguise (props, once per round) |
 | R | props: lock / unlock rotation - hunters: reload the AK-47 |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
+| C | props: freeze in place - no moving, jumping or turning until you press C again (hold mode in Esc > Controls) |
 | U | unstuck - move to the nearest free spot |
 | Tab | scoreboard |
 | Y | chat |
 | Click / Right click | when you're out: watch next / previous player |
 | V | when you're out: toggle follow-cam / free-cam (WASD/Space/Ctrl fly, hold Shift: 3x faster) |
 | Enter | start round (host) |
-| Esc | menu: sensitivity, FOV, volume/music, display options, change keys, host settings, leave |
+| Esc | settings (tabs): Controls, Video, Audio, HUD and Match (host) - plus change keys and leave |
 | F10 | leave to menu |
 
 ## Rules

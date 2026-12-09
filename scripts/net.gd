@@ -24,7 +24,7 @@ const ACTION_LABELS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
 	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint", "use": "Disguise / use",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade",
-	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "freeze": "Freeze (prop)",
+	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
 	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD",
 	"leave": "Leave game",

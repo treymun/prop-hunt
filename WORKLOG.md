@@ -616,3 +616,14 @@ boards. The dairy wall and east stock chiller get the same treatment. Decoy coun
 `[PH] shelf stock: N look-alike goods` log reports 659 items, and smoke I now checks for 300+ stock on
 both the server and a client. Checked the two review angles (0,1.7,0 looking along and across an aisle)
 plus the cereal and cleaning aisles; --import clean; smoke scenario I and the full suite passed.
+
+## 2026-12-09 - Freeze toggle + tabbed settings menu (Claude)
+Owner asked for freeze to really freeze without holding the key, and a better settings menu.
+- Freeze: C now toggles (`Settings.freeze_toggle`, default on; off = old hold mode). While frozen a prop
+  can't move, jump or turn its model (camera still looks around) and knockback is ignored; it clears on
+  death and in `reset_to`. HUD: "FROZEN - cannot move, jump or turn (C to unfreeze)". Smoke T now checks
+  the toggle with `--bot-freeze-toggle` (bot keeps walking while frozen; moved 0.00 m).
+- Esc menu is now SETTINGS with tabs Controls / Video / Audio / HUD / Match (host; hidden for clients),
+  built from `_tab`/`_header`/`_slider`/`_check`/`_option` helpers. New settings: scoped sensitivity,
+  freeze toggle/hold, frame rate limit, anti-aliasing (MSAA), FPS counter, mute in background.
+  AGENTS.md has a short "Adding a player setting" recipe. `--open-menu=N` screenshots tab N.

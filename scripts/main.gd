@@ -21,6 +21,8 @@ var _low_gravity_check: CheckButton
 var _weather_pick: OptionButton
 var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
+var _tabs: TabContainer # Esc menu pages: Controls, Video, Audio, HUD, Match (host)
+var _host_tab: Control # the Match tab page, hidden for clients
 var _menu_world: Node3D # slowly orbiting map behind the main menu
 var _menu_cam: Camera3D
 var _menu_orbit := 0.4
@@ -92,8 +94,10 @@ func _ready() -> void:
 		_host_dedicated()
 	elif Net.args.has("host"):
 		_host()
-		if Net.args.has("open-menu"): # debug: for screenshots of the Esc menu
+		if Net.args.has("open-menu"): # debug: for screenshots of the Esc menu (--open-menu=N picks a tab)
 			_set_pause(true)
+			if str(Net.args["open-menu"]).is_valid_int():
+				_tabs.current_tab = int(Net.args["open-menu"])
 	elif Net.args.has("join"):
 		var a = Net.args["join"]
 		_addr_edit.text = "127.0.0.1" if a is bool else str(a)
@@ -260,76 +264,94 @@ func _build_pause_menu() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(380, 0)
+	box.custom_minimum_size = Vector2(600, 0)
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
 	var title := Label.new()
-	title.text = "MENU"
+	title.text = "SETTINGS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 34)
 	box.add_child(title)
 
-	# The settings live in a scroll area so the menu always fits, even on short screens.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(382, 500)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.custom_minimum_size = Vector2(380, 0)
-	body.add_theme_constant_override("separation", 10)
-	scroll.add_child(body)
+	# One tab per topic. To add a setting: a var + load/save line in settings.gd, then one
+	# _slider/_check/_option call in the right tab below (they save automatically).
+	_tabs = TabContainer.new()
+	_tabs.custom_minimum_size = Vector2(600, 470)
+	box.add_child(_tabs)
 
-	_slider(body, "Mouse sensitivity", 0.2, 3.0, 0.05, Settings.mouse_sensitivity,
+	var controls := _tab("Controls")
+	_header(controls, "Mouse")
+	_slider(controls, "Mouse sensitivity", 0.2, 3.0, 0.05, Settings.mouse_sensitivity,
 		func(v: float) -> void: Settings.mouse_sensitivity = v)
-	_slider(body, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
-		func(v: float) -> void: Settings.fov = v)
-	_slider(body, "Volume", 0.0, 1.0, 0.05, Settings.volume,
-		func(v: float) -> void: Settings.volume = v)
-	_slider(body, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
-		func(v: float) -> void: Settings.music_volume = v)
-
-	# Crosshair look (used by hunters and the armed Last Stand prop).
-	var cross_label := Label.new()
-	cross_label.text = "Crosshair colour"
-	body.add_child(cross_label)
-	var cross_pick := OptionButton.new()
-	var cross_names: Array = PH.CROSSHAIR_COLORS.keys()
-	for i in cross_names.size():
-		cross_pick.add_item(str(cross_names[i]).capitalize(), i)
-	var picked := cross_names.find(Settings.crosshair_color)
-	cross_pick.select(picked if picked >= 0 else 0)
-	cross_pick.item_selected.connect(func(i: int) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
-		Settings.crosshair_color = str(cross_names[i])
-		if not Net.args.has("name"):
-			Settings.save())
-	body.add_child(cross_pick)
-	_slider(body, "Crosshair size", PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX, 0.05, Settings.crosshair_size,
-		func(v: float) -> void: Settings.crosshair_size = v, "x")
-
-	_check(body, "Invert mouse Y", Settings.invert_y,
+	_slider(controls, "Scoped sensitivity (sniper)", 0.3, 1.5, 0.05, Settings.scope_sensitivity,
+		func(v: float) -> void: Settings.scope_sensitivity = v, "x")
+	_check(controls, "Invert mouse Y", Settings.invert_y,
 		func(on: bool) -> void: Settings.invert_y = on)
-	_check(body, "Fullscreen", Settings.fullscreen, func(on: bool) -> void:
+	_header(controls, "Props")
+	_check(controls, "Freeze key toggles (off = hold to freeze)", Settings.freeze_toggle,
+		func(on: bool) -> void: Settings.freeze_toggle = on)
+	_header(controls, "Keys")
+	var keys_btn := Button.new()
+	keys_btn.text = "Change key bindings..."
+	keys_btn.custom_minimum_size.y = 38
+	keys_btn.pressed.connect(_show_controls.bind(true))
+	controls.add_child(keys_btn)
+	_click(keys_btn)
+
+	var video := _tab("Video")
+	_header(video, "Display")
+	_check(video, "Fullscreen", Settings.fullscreen, func(on: bool) -> void:
 		Settings.fullscreen = on
 		Settings.apply_display())
-	_check(body, "V-Sync", Settings.vsync, func(on: bool) -> void:
+	_check(video, "V-Sync", Settings.vsync, func(on: bool) -> void:
 		Settings.vsync = on
 		Settings.apply_display())
-	_slider(body, "Render scale", 0.5, 1.25, 0.05, Settings.render_scale, func(v: float) -> void:
+	var fps_names: Array = []
+	for f: int in PH.MAX_FPS_CHOICES:
+		fps_names.append("Unlimited" if f == 0 else "%d FPS" % f)
+	_option(video, "Frame rate limit", fps_names, PH.MAX_FPS_CHOICES.find(Settings.max_fps), func(i: int) -> void:
+		Settings.max_fps = PH.MAX_FPS_CHOICES[i]
+		Settings.apply_display())
+	_slider(video, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
+		func(v: float) -> void: Settings.fov = v)
+	_header(video, "Quality")
+	_option(video, "Anti-aliasing", ["Off", "2x MSAA", "4x MSAA"], Settings.msaa, func(i: int) -> void:
+		Settings.msaa = i
+		Settings.apply_display())
+	_slider(video, "Render scale (lower = faster)", 0.5, 1.25, 0.05, Settings.render_scale, func(v: float) -> void:
 		Settings.render_scale = v
 		Settings.apply_display())
 
+	var audio := _tab("Audio")
+	_header(audio, "Volume")
+	_slider(audio, "Master volume", 0.0, 1.0, 0.05, Settings.volume,
+		func(v: float) -> void: Settings.volume = v)
+	_slider(audio, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
+		func(v: float) -> void: Settings.music_volume = v)
+	_check(audio, "Mute when the game is in the background", Settings.mute_unfocused,
+		func(on: bool) -> void: Settings.mute_unfocused = on)
+
+	var hud := _tab("HUD")
+	_header(hud, "Crosshair (hunters and the Last Stand sniper)")
+	var cross_names: Array = PH.CROSSHAIR_COLORS.keys()
+	var cross_labels: Array = []
+	for c in cross_names:
+		cross_labels.append(str(c).capitalize())
+	_option(hud, "Crosshair colour", cross_labels, cross_names.find(Settings.crosshair_color), func(i: int) -> void:
+		Settings.crosshair_color = str(cross_names[i]))
+	_slider(hud, "Crosshair size", PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX, 0.05, Settings.crosshair_size,
+		func(v: float) -> void: Settings.crosshair_size = v, "x")
+	_header(hud, "Info")
+	_check(hud, "Show FPS counter", Settings.show_fps,
+		func(on: bool) -> void: Settings.show_fps = on)
+
+	var body := _tab("Match (host)")
+	_host_tab = body.get_parent().get_parent() # the tab page is the ScrollContainer
 	# Host-only match settings.
 	_host_box = VBoxContainer.new()
 	_host_box.add_theme_constant_override("separation", 8)
 	body.add_child(_host_box)
-	var sep := HSeparator.new()
-	_host_box.add_child(sep)
-	var host_title := Label.new()
-	host_title.text = "Match settings (host)"
-	host_title.add_theme_font_size_override("font_size", 22)
-	_host_box.add_child(host_title)
 	var map_label := Label.new()
 	map_label.text = "Map (changes now in the lobby, otherwise next round)"
 	_host_box.add_child(map_label)
@@ -408,26 +430,22 @@ func _build_pause_menu() -> void:
 		if game and _motd_edit.text != str(game.motd):
 			game.set_match_setting("motd", _motd_edit.text))
 	_host_box.add_child(_motd_edit)
-	var sep2 := HSeparator.new()
-	body.add_child(sep2)
-
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
 	var resume := Button.new()
 	resume.text = "Resume"
 	resume.custom_minimum_size.y = 44
+	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume.pressed.connect(_set_pause.bind(false))
-	box.add_child(resume)
+	row.add_child(resume)
 	_click(resume)
-	var keys_btn := Button.new()
-	keys_btn.text = "Change keys"
-	keys_btn.custom_minimum_size.y = 38
-	keys_btn.pressed.connect(_show_controls.bind(true))
-	box.add_child(keys_btn)
-	_click(keys_btn)
 	var leave := Button.new()
 	leave.text = "Leave game"
 	leave.custom_minimum_size.y = 44
+	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	leave.pressed.connect(func() -> void: _back_to_menu("You left the game."))
-	box.add_child(leave)
+	row.add_child(leave)
 	_click(leave)
 	_build_controls_panel()
 
@@ -444,6 +462,55 @@ func _check(parent: Control, text: String, value: bool, apply: Callable) -> Chec
 			Settings.save())
 	parent.add_child(c)
 	return c
+
+
+## A scrollable settings page in the Esc menu's tab bar; returns the column to fill.
+func _tab(tab_name: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = tab_name
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	scroll.add_child(margin)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 8)
+	margin.add_child(col)
+	return col
+
+
+## Small gold section heading inside a settings tab.
+func _header(parent: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	parent.add_child(l)
+
+
+## A labelled drop-down setting; saved outside --name test runs.
+func _option(parent: Control, text: String, items: Array, selected: int, apply: Callable) -> OptionButton:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var l := Label.new()
+	l.text = text
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var o := OptionButton.new()
+	o.custom_minimum_size.x = 200
+	for i in items.size():
+		o.add_item(str(items[i]), i)
+	o.select(maxi(selected, 0))
+	o.item_selected.connect(func(i: int) -> void:
+		Sfx.play_ui(self, "ui_click", -12.0)
+		apply.call(i)
+		if not Net.args.has("name"):
+			Settings.save())
+	row.add_child(o)
+	return o
 
 
 ## Full-screen key rebinding panel, opened from the Esc menu.
@@ -555,6 +622,10 @@ func _host_setting(value: Variant, key: String) -> void:
 
 func _refresh_host_box() -> void:
 	_host_box.visible = game != null and multiplayer.is_server() and Net.is_online()
+	var host_idx := _tabs.get_tab_idx_from_control(_host_tab)
+	if not _host_box.visible and _tabs.current_tab == host_idx:
+		_tabs.current_tab = 0
+	_tabs.set_tab_hidden(host_idx, not _host_box.visible)
 	if not _host_box.visible:
 		return
 	_map_pick.select(game.map_id)

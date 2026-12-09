@@ -194,6 +194,7 @@ const SCORE_SNIPE := 2
 const FLASHLIGHT_RANGE := 26.0
 const FLASHLIGHT_ENERGY := 1.45
 const FLASHLIGHT_ANGLE := 33.0
+const MAX_FPS_CHOICES := [0, 30, 60, 120, 144, 240] # Esc menu frame caps (0 = unlimited)
 const FLASHLIGHT_DRAIN := 0.012 # battery fraction per second while on (~83 s)
 const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
 const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)

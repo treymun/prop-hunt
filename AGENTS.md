@@ -33,7 +33,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
-    `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-sprint` (bot holds sprint),
+    `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-freeze-toggle` (prop bot toggles freeze in the hunt and logs how far it moved; smoke T), `--bot-sprint` (bot holds sprint),
     `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H),
     `--bot-freecam` (a dead bot flies the spectator free camera; smoke E)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
@@ -81,9 +81,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse sensitivity, FOV, volume + music volume, invert-Y, fullscreen/vsync/render scale, crosshair colour/size, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`) |
-| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu (player/display settings + host match settings incl. the MOTD text field, scrollable, key rebinding panel), debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `main.gd` | Main menu (big title over a slowly orbiting real map, name/address/port, How to play panel), Esc menu = SETTINGS with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
@@ -122,7 +122,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
   with `/` are commands (`_chat_command`), allowed for the host or anyone on a dedicated server.
 - Scores and hunter turns are kept by player name on the server, so rejoining keeps them.
 
-### Adding content
+### Adding a player setting
+- Add a `var` with a default in `settings.gd`, one `cfg.get_value` line in `_ready` (clamp/validate it) and one
+  `cfg.set_value` line in `save()`. If it changes the window/renderer, apply it in `apply_display()`.
+- Add ONE control in the right tab of `main.gd` `_build_pause_menu` with `_slider`, `_check` or `_option`; they
+  play the click sound and save (never during `--name` test runs). Use a new tab only for a new topic.
+- Read the value where it is used (`Settings.x`). Screenshot the tab with `--host --open-menu=N`.
+
+## Adding content
 - **New prop:** append to `PropLibrary.PROPS` with `shape`/`size` (collision) and `parts` (look), then add
   its index to some map rooms/blocks. Give it a unique display name. In map defs, refer to props added in
   the same pass with `PropLibrary.id_of("Name")` instead of a raw number, so two branches appending props
@@ -557,6 +564,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   movement wobble stops and the server skips auto-taunt while `freezing` is set. The flag rides in the player
   InputSync; the HUD shows "Freezing - perfectly still (hold C)". `--bot-freeze` keeps a prop bot frozen for
   screenshots. Screenshot checked the HUD line and still pose.
+  Update: freeze is now a toggle by default (`Settings.freeze_toggle`, Esc > Controls; off = old hold mode). While
+  `freezing` the prop cannot move, jump or turn its model (the camera still looks around) and ignores knockback;
+  it clears on death and in `reset_to`. Smoke T checks it with `--bot-freeze-toggle` (moved 0.00 m).
 - [x] Hunter stamina for sprinting; big props sprint slower: hunters have a 5 s sprint bar (drains while
   Shift is held and not frozen, refills after 0.6 s at 0.9/s, needs 30% to sprint again) shown as
   "Stamina: N%" on the HUD; heavy props multiply sprint speed down to 72% by footprint (`PH.STAMINA_*`,

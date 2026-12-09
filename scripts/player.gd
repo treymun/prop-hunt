@@ -134,7 +134,7 @@ var _shake_t := 0.0
 var _knockback := Vector3.ZERO # owner: short push away from the shooter when hit
 
 var rotation_locked := false
-var freezing := false # owner: holding C makes a prop perfectly still (synced in InputSync)
+var freezing := false # owner: C toggles (or holds, see Settings.freeze_toggle) a prop perfectly still: no move, jump, turn or knockback (synced in InputSync)
 var crouching := false: # owner: hunters crouch to move quietly (synced in InputSync)
 	set(v):
 		if v == crouching:
@@ -159,6 +159,9 @@ var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
 var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
 var free_cam := false # owner, when out: fly around instead of following someone
 var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x faster
+var _bot_freeze_state := 0 # --bot-freeze-toggle hook: 0 waiting, 1 frozen, 2 done
+var _bot_freeze_left := 0.0
+var _bot_freeze_pos := Vector3.ZERO
 var _bot_freecam_state := 0 # --bot-freecam test hook: 0 waiting, 1 flying, 2 done
 var _bot_freecam_left := 0.0
 var _bot_freecam_time := 0.0
@@ -480,7 +483,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
 		if zoomed: # slower aim through the scope, scaled with the zoom
-			sens *= camera.fov / Settings.fov
+			sens *= camera.fov / Settings.fov * Settings.scope_sensitivity
 		head.rotation.y -= event.relative.x * sens
 		var dy: float = event.relative.y * sens
 		if Settings.invert_y:
@@ -494,6 +497,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_free_cam()
 	elif _game().input_blocked():
 		return
+	elif event.is_action_pressed("freeze") and Settings.freeze_toggle:
+		_toggle_freeze()
 	elif event.is_action_pressed("flashlight"):
 		if team == PH.Team.HUNTER and alive and _game().night:
 			if flashlight_on:
@@ -563,7 +568,12 @@ func _physics_process(delta: float) -> void:
 		_publish()
 		return
 
-	freezing = team == PH.Team.PROP and (_wants("freeze") or (is_bot and Net.args.has("bot-freeze")))
+	if team != PH.Team.PROP or (is_bot and Net.args.has("bot-freeze")):
+		freezing = team == PH.Team.PROP
+	elif not Settings.freeze_toggle and not is_bot:
+		freezing = _wants("freeze") # classic hold-to-freeze mode
+	if freezing:
+		_knockback = Vector3.ZERO # a frozen prop does not get shoved around
 	crouching = team == PH.Team.HUNTER and is_on_floor() \
 		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")))
 	var frozen: bool = game.is_frozen(self)
@@ -604,7 +614,7 @@ func _physics_process(delta: float) -> void:
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
 	if not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
-	elif _wants("jump") and not frozen:
+	elif _wants("jump") and not frozen and not freezing:
 		velocity.y = JUMP_VELOCITY
 	velocity.x = dir.x * speed + _knockback.x
 	velocity.z = dir.z * speed + _knockback.z
@@ -614,7 +624,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_at(self, "scrape" if team == PH.Team.PROP else "land", global_position, -3.0)
 	_animate_walk(delta)
 
-	if team != PH.Team.PROP or not rotation_locked:
+	if team != PH.Team.PROP or not (rotation_locked or freezing): # frozen props keep their facing while you look around
 		model.rotation.y = yaw
 	collision.rotation.y = model.rotation.y
 	if position.y < -20.0:
@@ -1400,6 +1410,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
 	crouching = false
+	freezing = false
 	battery = 1.0
 	flashlight_on = true
 	flashlight_depleted = false
@@ -1439,7 +1450,38 @@ func _game() -> Node:
 
 # ---------------------------------------------------------------- test bot (--bot)
 
+## Owner, props only: lock in place (no move/jump/turn/knockback) or let go again.
+func _toggle_freeze() -> void:
+	if team != PH.Team.PROP or not alive:
+		return
+	freezing = not freezing
+	print("[PH] %s: freeze %s" % [Net.local_name, "on" if freezing else "off"])
+	Sfx.play_ui(self, "ui_click", -14.0)
+
+
+## --bot-freeze-toggle test hook: in the hunt a prop bot toggles freeze on, tries to walk and
+## jump for 3 s, logs how far it moved (must be ~0), then toggles it off.
+func _bot_freeze_tick(delta: float, game: Node) -> void:
+	if team != PH.Team.PROP or not alive or game.phase != PH.Phase.HUNTING:
+		return
+	if _bot_freeze_state == 0:
+		_bot_freeze_state = 1
+		_bot_freeze_left = 3.0
+		_bot_freeze_pos = global_position
+		_toggle_freeze()
+	elif _bot_freeze_state == 1:
+		_bot_move = Vector2(0, -1) # keeps "walking" - the freeze must hold it still
+		_bot_freeze_left -= delta
+		if _bot_freeze_left <= 0.0:
+			_bot_freeze_state = 2
+			var d := Vector2(global_position.x - _bot_freeze_pos.x, global_position.z - _bot_freeze_pos.z).length()
+			print("[PH] %s: frozen 3 s, moved %.2f m" % [Net.local_name, d])
+			_toggle_freeze()
+
+
 func _bot_think(delta: float, game: Node) -> void:
+	if Net.args.has("bot-freeze-toggle"):
+		_bot_freeze_tick(delta, game)
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)
 		game.send_chat(str(Net.args["bot-chat"]).replace("_", " "))
 		Net.args.erase("bot-chat")

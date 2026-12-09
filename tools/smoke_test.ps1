@@ -7,7 +7,8 @@
 #               The dead bot also flies the spectator free camera (--bot-freecam).
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
-#   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning.
+#   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning;
+#               the prop bot toggles freeze and must not move while frozen (--bot-freeze-toggle).
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
 #   Scenario M: a 1-round match ends in the MVP summary and resets the scores.
 #   Scenario H: the two-storey House map builds on all peers and a round runs there (night mode on, flashlights).
@@ -242,11 +243,14 @@ if ($Only -eq "" -or $Only -eq "T") {
         "--hide-time=2", "--hunt-time=32", "--quit-after=12")
     Start-Sleep -Seconds 2
     $c1 = Start-Godot "T_client" @("--join=127.0.0.1", "--port=$port", "--name=Loner", "--bot",
-        "--quit-on-disconnect", "--quit-after=15")
+        "--bot-freeze-toggle", "--quit-on-disconnect", "--quit-after=15")
     Wait-All @($s, $c1) 20
     Show @($s, $c1)
     Check ((Read-Log $c1) -match "phase -> Hunting") "T: the client never saw the hunt start"
     Check ((Read-Log $c1) -match "round timer at 30 s") "T: the client never got the 30 s timer warning"
+    Check ((Read-Log $c1) -match "Loner: freeze on") "T: the prop never toggled freeze on"
+    Check ((Read-Log $c1) -match "frozen 3 s, moved 0\.0\d m") "T: a frozen prop still moved"
+    Check ((Read-Log $c1) -match "Loner: freeze off") "T: the prop never toggled freeze off"
 }
 
 # ---------------- Scenario G: shotgun pellet rays

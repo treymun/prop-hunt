@@ -22,6 +22,7 @@ var _intro_phase := -1
 var _cross: Label
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
+var _fps: Label # optional FPS counter (Settings.show_fps)
 var _scope: ColorRect # sniper scope overlay (black ring, reticle, mil dots)
 const SCOPE_SHADER := """
 shader_type canvas_item;
@@ -149,6 +150,12 @@ func _ready() -> void:
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_apply_crosshair()
+	_fps = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
+	add_child(_fps)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_fps.position = Vector2(-110, 4)
+	_fps.size = Vector2(100, 24)
+	_fps.modulate = Color(0.75, 1.0, 0.75, 0.85)
 
 	_center = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_center)
@@ -453,6 +460,9 @@ func notice(text: String) -> void:
 
 func _process(_delta: float) -> void:
 	_apply_crosshair()
+	_fps.visible = Settings.show_fps
+	if _fps.visible:
+		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	# Chat lines fade after a while unless the chat is open.
 	var now := Time.get_ticks_msec()
 	for entry in _chat_lines:
@@ -683,7 +693,7 @@ func _status(me: Node, phase: int) -> String:
 		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]
 		if me.freezing:
-			s += "\nFreezing - perfectly still (hold C)"
+			s += "\nFROZEN - cannot move, jump or turn (%s %s)" % [Net.key_text("freeze"), "to unfreeze" if Settings.freeze_toggle else "held"]
 		if me.speed_burst_left() > 0.0:
 			s += "\nAdrenaline! %.1fs" % me.speed_burst_left()
 	if me.armed:
