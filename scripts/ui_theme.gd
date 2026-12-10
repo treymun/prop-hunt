@@ -149,6 +149,29 @@ static func build() -> Theme:
 ## A card StyleBox. kind: "kraft" (cardboard, taped corners), "paper" (cream, no tape),
 ## "paper_tape" (cream, taped corners), "sticker" (fluoro sale sticker). small = HUD-sized texture
 ## for short panels. The tape and the drop shadow draw outside the control's rect.
+## Panels "slap" onto the table: they start a little big, tilted and clear, then settle with a small
+## overshoot. Only scale/rotation/alpha move (containers own the position; a re-sort just ends it early).
+static func slap_in(c: Control, delay := 0.0) -> void:
+	if c == null or not c.is_inside_tree() or _headless():
+		return
+	if c.has_meta("slap_tween"):
+		var old: Variant = c.get_meta("slap_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	c.modulate.a = 0.0
+	var t := c.create_tween()
+	c.set_meta("slap_tween", t)
+	if delay > 0.0:
+		t.tween_interval(delay)
+	t.tween_callback(func() -> void:
+		c.pivot_offset = c.size * 0.5
+		c.scale = Vector2(1.12, 1.12)
+		c.rotation = deg_to_rad(randf_range(-2.5, 2.5)))
+	t.tween_property(c, "modulate:a", 1.0, 0.08)
+	t.parallel().tween_property(c, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(c, "rotation", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 static func card(kind: String, small := false, pad_x := 18, pad_y := 14) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
 	var scale := 1 if small else 2

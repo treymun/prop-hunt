@@ -97,7 +97,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt5` | Taunt 6: ba-dum-tss | 0.77 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
-| `ui_click` | Menu or button click | 0.04 s | no |
+| `ui_card` | Scoreboard/recap/results card slides onto the table | 0.27 s | no |
+| `ui_click` | Menu or button click (tap on a cardboard tag) | 0.12 s | no |
+| `ui_close` | Settings/help card closes (cardboard laid down) | 0.35 s | no |
+| `ui_hover` | Pointer moves onto a menu button (paper brush) | 0.14 s | no |
+| `ui_open` | Settings/help card opens (masking tape rip) | 0.44 s | no |
+| `ui_tab` | Settings tab change (paper flick) | 0.25 s | no |
 | `vo_hide` | Announcer: "Props... go hide!" (hiding phase starts) | 1.70 s | no |
 | `vo_hunt` | Announcer: "The hunt is on!" (hunters released) | 1.00 s | no |
 | `vo_hunters_win` | Announcer: "Hunters win!" | 0.80 s | no |

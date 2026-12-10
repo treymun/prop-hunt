@@ -1146,3 +1146,8 @@ gold title and the engine font. Now:
    "double rotation" in the smoke logs was not a server bug: a test client that hit `--quit-after`
    went offline for 0.3 s, where Godot reports it as its own server, so its game loop rotated the map
    locally. `_quit` now disables the game before leaving.
+3. UI sound + motion: 10 new ElevenLabs takes in the garage-sale theme (cardboard-tag clicks x2, paper
+   brush hover x2, masking-tape rip on open, cardboard set-down on close, paper flick tabs x2, cardboard
+   swish for HUD cards), trimmed tight and mastered to -22 dB RMS. Cards now "slap" onto the table
+   (start 12% big, slightly tilted and clear, settle with a back-ease) instead of popping: settings,
+   help, key bindings, scoreboard, recap, vote, award cards (staggered).

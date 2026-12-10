@@ -71,7 +71,12 @@ const CATALOG := {
 	"taunt4": ["Taunt 5: wolf whistle", 0.70, false],
 	"taunt5": ["Taunt 6: ba-dum-tss", 0.77, false],
 	# UI / round flow
-	"ui_click": ["Menu or button click", 0.04, false],
+	"ui_click": ["Menu or button click (tap on a cardboard tag)", 0.12, false],
+	"ui_hover": ["Pointer moves onto a menu button (paper brush)", 0.14, false],
+	"ui_open": ["Settings/help card opens (masking tape rip)", 0.44, false],
+	"ui_close": ["Settings/help card closes (cardboard laid down)", 0.35, false],
+	"ui_tab": ["Settings tab change (paper flick)", 0.25, false],
+	"ui_card": ["Scoreboard/recap/results card slides onto the table", 0.27, false],
 	"timer": ["Round timer warning beep (60 s and 30 s)", 0.14, false],
 	"tick": ["Tick for each of the last 10 seconds", 0.05, false],
 	"horn": ["Hunt start horn", 0.50, false],
@@ -315,6 +320,14 @@ static func stream(kind: String) -> AudioStream:
 				_tone(1230.0, 0.1, 0.06, true)])
 		"ui_click": # menu button
 			samples = _mix([_tone(1600.0, 0.025, 0.22, true), _tone(1000.0, 0.04, 0.14, true)])
+		"ui_hover":
+			samples = _noise(0.03, 0.05)
+		"ui_open":
+			samples = _noise(0.15, 0.3)
+		"ui_close", "ui_card":
+			samples = _lowpass(_noise(0.12, 0.35), 6)
+		"ui_tab":
+			samples = _noise(0.04, 0.25)
 		"horn": # round start: short two-note horn
 			samples = _mix([_tone(196.0, 0.5, 0.32, true), _tone(294.0, 0.5, 0.22, true),
 				_sweep(90.0, 120.0, 0.5, 0.3, "sine", 0.0)])

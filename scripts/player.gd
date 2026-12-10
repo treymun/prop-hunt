@@ -1633,7 +1633,7 @@ func _toggle_freeze() -> void:
 		return
 	freezing = not freezing
 	print("[PH] %s: freeze %s" % [Net.local_name, "on" if freezing else "off"])
-	Sfx.play_ui(self, "ui_click", -14.0)
+	Sfx.play_ui(self, "ui_click", -6.0)
 
 
 ## --bot-freeze-toggle test hook: in the hunt a prop bot toggles freeze on, tries to walk and

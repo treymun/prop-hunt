@@ -125,6 +125,9 @@ void fragment() {
 	COLOR = vec4(0.7, 0.0, 0.02, smoothstep(0.6, 1.45, d) * strength);
 }
 """
+var _shown_last := {} # Control -> visible last frame (slap-in edges)
+var _results_root: Control # MATCH_OVER results screen
+var _results_card: Control
 var _loading: ColorRect # map-change card
 var _loading_name: Label
 var _loading_desc: Label
@@ -1319,6 +1322,27 @@ func _process(_delta: float) -> void:
 		_blind_bar.offset_right = _blind_bar.offset_left + 380.0 * frac
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 4.0), BLIND_TIPS.size())
 		_blind_tip.text = BLIND_TIPS[tip_i]
+	_slap_edges()
+
+
+## Cards that just appeared slap onto the table (with a cardboard swish); award cards one by one.
+func _slap_edges() -> void:
+	var watch := [_board_root.get_child(0), _recap_panel, _vote_panel, _awards_root]
+	if _results_root != null:
+		watch.append(_results_card)
+	for c: Control in watch:
+		var shown := c.is_visible_in_tree()
+		if shown and not _shown_last.get(c, false):
+			if c == _awards_root:
+				var i := 0
+				for card in _awards_cards.get_children():
+					UiTheme.slap_in(card as Control, 0.12 * i)
+					i += 1
+			else:
+				UiTheme.slap_in(c)
+			if c != _vote_panel: # the vote swaps in for the recap mid-screen: no second swish
+				Sfx.play_ui(self, "ui_card", -4.0)
+		_shown_last[c] = shown
 
 
 ## Beeps at 1:00 and 0:30 left, then every second for the last 10 s. The clock turns red too.

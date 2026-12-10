@@ -263,6 +263,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (`PH.IMPACT_SURFACE`) both map kinds to sound groups; a new floor kind needs an entry in each.
 - **Ambience:** two looping beds (`amb_indoor_loop` / `amb_outdoor_loop`) crossfade on a roof ray from
   the camera (`game._update_ambience`). Not created on headless peers.
+- **UI sound + motion (1.12.0):** buttons wired through `main._click()` play `ui_click` (+ a rate-limited
+  `ui_hover`); settings/help/controls cards play `ui_open`/`ui_close` and `UiTheme.slap_in(card)`; tab clicks
+  play `ui_tab`; HUD cards (scoreboard, recap, awards, results) slap in via `hud._slap_edges()` with `ui_card`.
+  `slap_in` only tweens scale/rotation/alpha (containers own position) and is a no-op headless.
 - **Map changes (1.12.0):** the `map_id`/`night` setters call `game._rebuild_with_card()`: windowed peers
   drop the old map, show the HUD's "Setting up..." card for two frames (so it is on screen during the
   build freeze), then build; it fades after `PH.LOADING_CARD_MIN`. Headless peers build synchronously, so

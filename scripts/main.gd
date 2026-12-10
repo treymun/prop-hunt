@@ -12,6 +12,8 @@ var _addr_edit: LineEdit
 var _port_edit: LineEdit
 var _status: Label
 var _pause: CanvasLayer
+var _pause_card: PanelContainer # slapped in when the settings open
+var _last_hover_ms := 0
 var _resume_btn: Button # "Resume" in a game, "Back" when the settings were opened from the main menu
 var _leave_btn: Button
 var _host_box: VBoxContainer
@@ -184,7 +186,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if game == null:
 		if _menu_help.visible and event.is_action_pressed("ui_cancel"):
-			_menu_help.visible = false
+			_show_help(false)
 			get_viewport().set_input_as_handled()
 		elif _pause.visible and event.is_action_pressed("ui_cancel"):
 			_set_pause(false)
@@ -302,7 +304,13 @@ func _set_pause(on: bool) -> void:
 	if not on and game and multiplayer.is_server() and _motd_edit != null \
 			and _motd_edit.text != str(game.motd):
 		game.set_match_setting("motd", _motd_edit.text) # apply what was typed but not submitted
+	var was_open := _pause.visible
 	_pause.visible = on
+	if on and not was_open:
+		Sfx.play_ui(self, "ui_open", -2.0)
+		UiTheme.slap_in(_pause_card)
+	elif was_open and not on:
+		Sfx.play_ui(self, "ui_close", -4.0)
 	if on:
 		_refresh_host_box()
 	_resume_btn.text = "Resume" if game else "Back"
@@ -332,6 +340,7 @@ func _build_pause_menu() -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 30, 24))
 	center.add_child(panel)
+	_pause_card = panel
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(600, 0)
 	box.add_theme_constant_override("separation", 10)
@@ -344,6 +353,7 @@ func _build_pause_menu() -> void:
 	_tabs = TabContainer.new()
 	_tabs.custom_minimum_size = Vector2(600, 470)
 	box.add_child(_tabs)
+	_tabs.tab_clicked.connect(func(_i: int) -> void: Sfx.play_ui(self, "ui_tab", -4.0)) # clicks only, not code
 
 	var controls := _tab("Controls")
 	_header(controls, "Mouse")
@@ -436,7 +446,7 @@ func _build_pause_menu() -> void:
 	for i in MapBuilder.count():
 		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		if game:
 			game.set_match_setting("map", i)
 		_map_desc.text = MapBuilder.desc(i))
@@ -466,7 +476,7 @@ func _build_pause_menu() -> void:
 	_last_stand_check.text = "Last Stand (sniper for the last prop)"
 	_last_stand_check.button_pressed = Settings.host_last_stand
 	_last_stand_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		if game:
 			game.set_match_setting("laststand", on))
 	_host_box.add_child(_last_stand_check)
@@ -474,7 +484,7 @@ func _build_pause_menu() -> void:
 	_night_check.text = "Night (dark map, lamps lit, hunter flashlights)"
 	_night_check.button_pressed = Settings.host_night
 	_night_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		if game:
 			game.set_match_setting("night", on))
 	_host_box.add_child(_night_check)
@@ -482,7 +492,7 @@ func _build_pause_menu() -> void:
 	_low_gravity_check.text = "Low gravity (moon jumps)"
 	_low_gravity_check.button_pressed = Settings.host_low_gravity
 	_low_gravity_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		if game:
 			game.set_match_setting("low_gravity", on))
 	_host_box.add_child(_low_gravity_check)
@@ -495,7 +505,7 @@ func _build_pause_menu() -> void:
 		_weather_pick.add_item(str(PH.WEATHER_NAMES[i]).capitalize(), i)
 	_weather_pick.selected = Settings.host_weather
 	_weather_pick.item_selected.connect(func(i: int) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		if game:
 			game.set_match_setting("weather", i))
 	_host_box.add_child(_weather_pick)
@@ -546,7 +556,7 @@ func _check(parent: Control, text: String, value: bool, apply: Callable) -> Chec
 	c.text = text
 	c.button_pressed = value
 	c.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		apply.call(on)
 		if not Net.args.has("name"):
 			Settings.save())
@@ -595,7 +605,7 @@ func _option(parent: Control, text: String, items: Array, selected: int, apply: 
 		o.add_item(str(items[i]), i)
 	o.select(maxi(selected, 0))
 	o.item_selected.connect(func(i: int) -> void:
-		Sfx.play_ui(self, "ui_click", -12.0)
+		Sfx.play_ui(self, "ui_click", -3.0)
 		apply.call(i)
 		if not Net.args.has("name"):
 			Settings.save())
@@ -667,8 +677,11 @@ func _show_controls(on: bool) -> void:
 			_rebind_button.text = Net.key_text(_rebind_action)
 		_rebind_action = ""
 		_rebind_button = null
+	if on != _controls_panel.visible:
+		Sfx.play_ui(self, "ui_open" if on else "ui_close", -2.0 if on else -4.0)
 	_controls_panel.visible = on
 	if on:
+		UiTheme.slap_in(_overlay_card(_controls_panel))
 		for action in _rebind_buttons:
 			_rebind_buttons[action].text = Net.key_text(action)
 
@@ -691,7 +704,12 @@ func _reset_bindings() -> void:
 
 ## Quiet UI click on a menu button.
 func _click(button: BaseButton) -> void:
-	button.pressed.connect(func() -> void: Sfx.play_ui(self, "ui_click", -12.0))
+	button.pressed.connect(func() -> void: Sfx.play_ui(self, "ui_click", -3.0))
+	button.mouse_entered.connect(func() -> void: # a soft paper brush; rate-limited for fast sweeps
+		var t := Time.get_ticks_msec()
+		if t - _last_hover_ms > 70 and not button.disabled:
+			_last_hover_ms = t
+			Sfx.play_ui(self, "ui_hover", -12.0))
 
 
 func _host_setting(value: Variant, key: String) -> void:
@@ -894,7 +912,16 @@ func _build_help_panel() -> void:
 
 
 func _show_help(on := true) -> void:
+	if on != _menu_help.visible:
+		Sfx.play_ui(self, "ui_open" if on else "ui_close", -2.0 if on else -4.0)
 	_menu_help.visible = on
+	if on:
+		UiTheme.slap_in(_overlay_card(_menu_help))
+
+
+## The card inside a _card_overlay (for the slap-in).
+func _overlay_card(overlay: Control) -> Control:
+	return (overlay.get_meta("column") as Control).get_parent() as Control
 
 
 ## A dimmed full-screen overlay with a centred rounded card (How to play, key bindings).
