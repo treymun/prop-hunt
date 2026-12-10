@@ -63,6 +63,7 @@ extends RefCounted
 ##                                                    trunks, the upstairs House door); floor_y > 1 = upper floor
 
 static var _defs: Array = []
+static var _overlays := {} # map id -> [[Rect2, y, kind], ...] floor tints for surface_kind
 static var _lamp_mat: StandardMaterial3D
 static var _window_mat: StandardMaterial3D
 static var _window_mat_clear: StandardMaterial3D
@@ -5406,30 +5407,8 @@ static func _def_school() -> Dictionary:
 		panels.append([Vector3(float(flower[0]), 0.52, float(flower[1])),
 			Vector3(0.24, 0.16, 0.24), flower[2]])
 	panels.append([Vector3(-25.2, 0.5, 25.2), Vector3(3.3, 0.12, 1.2), Color(0.32, 0.4, 0.24), "dirt"])
-	# Boundary wall treatment: pilasters, a painted band and two schoolyard murals.
-	for px: float in [-21.0, -15.0, -9.0, -3.0, 3.0, 9.0, 15.0, 21.0]:
-		panels.append([Vector3(px, 2.1, 27.72), Vector3(0.35, 4.2, 0.08),
-			Color(0.72, 0.69, 0.62), "plaster"])
-	for pz: float in [-21.0, -15.0, -9.0, 9.0, 15.0, 21.0]:
-		panels.append([Vector3(27.72, 2.1, pz), Vector3(0.08, 4.2, 0.35),
-			Color(0.72, 0.69, 0.62), "plaster"])
-		panels.append([Vector3(-27.72, 2.1, pz), Vector3(0.08, 4.2, 0.35),
-			Color(0.72, 0.69, 0.62), "plaster"])
-	panels.append([Vector3(0.0, 3.35, 27.73), Vector3(53.6, 0.34, 0.05), Color(0.2, 0.34, 0.52), "painted"])
-	panels.append([Vector3(27.73, 3.35, 0.0), Vector3(0.05, 0.34, 53.6), Color(0.2, 0.34, 0.52), "painted"])
-	panels.append([Vector3(-27.73, 3.35, 0.0), Vector3(0.05, 0.34, 53.6), Color(0.2, 0.34, 0.52), "painted"])
-	panels.append([Vector3(-7.0, 2.05, 27.71), Vector3(5.0, 1.9, 0.05), Color(0.24, 0.42, 0.6), "painted"])
-	panels.append([Vector3(-7.0, 1.35, 27.68), Vector3(4.6, 0.12, 0.04), Color(0.35, 0.58, 0.3), "painted"])
-	for hill: Array in [[-8.3, 1.95, 1.1, 0.4], [-7.1, 2.45, 1.5, 0.55], [-5.7, 1.9, 1.0, 0.35]]:
-		panels.append([Vector3(float(hill[0]), float(hill[1]), 27.68),
-			Vector3(float(hill[2]), float(hill[3]), 0.04), Color(0.32, 0.56, 0.3), "painted"])
-	for sunray: Array in [[-5.2, 2.75, 0.3, 0.3], [-5.2, 2.75, 0.55, 0.1], [-5.2, 2.75, 0.1, 0.55]]:
-		panels.append([Vector3(float(sunray[0]), float(sunray[1]), 27.67),
-			Vector3(float(sunray[2]), float(sunray[3]), 0.03), Color(0.96, 0.8, 0.3), "painted"])
-	panels.append([Vector3(10.0, 2.05, 27.71), Vector3(5.2, 1.9, 0.05), Color(0.55, 0.26, 0.22), "painted"])
-	for stripe: Array in [[9.0, 2.3, 0.5, 0.5], [10.3, 1.9, 0.9, 0.35], [11.4, 2.5, 0.4, 0.4]]:
-		panels.append([Vector3(float(stripe[0]), float(stripe[1]), 27.68),
-			Vector3(float(stripe[2]), float(stripe[3]), 0.04), Color(0.9, 0.78, 0.45), "painted"])
+	# The yard boundary is a low brick wall with green railings ("boundary_style"), so the
+	# street and houses outside show through; nothing is mounted on it any more.
 	# Yard lamps (real helpers for night) and a gravel path from the entrance to the south yard.
 	for lamp_pos: Vector3 in [Vector3(27.25, 0, -8.0), Vector3(27.25, 0, 8.0),
 			Vector3(-27.25, 0, -8.0), Vector3(-27.25, 0, 8.0),
@@ -5911,11 +5890,9 @@ static func _def_school() -> Dictionary:
 		[Vector3(-13.0, 3.15, 19.66), 180.0, "EXIT", 1.1, Color(0.12, 0.35, 0.18)],
 		[Vector3(-1.5, 3.3, 3.72), 180.0, "TROPHIES", 1.8, Color(0.3, 0.24, 0.15)],
 		[Vector3(6.0, 3.4, -3.72), 0.0, "HALLWAY", 2.2, Color(0.18, 0.26, 0.4)],
-		[Vector3(-7.0, 3.55, 27.68), 180.0, "PROP HUNT HIGH", 4.4, Color(0.14, 0.22, 0.34)],
-		[Vector3(10.0, 3.55, 27.68), 180.0, "SCHOOLYARD", 4.8, Color(0.42, 0.16, 0.14)],
 		[Vector3(0.0, 3.3, 20.24), 0.0, "PROP HUNT HIGH", 4.6, Color(0.14, 0.22, 0.34)],
 		[Vector3(0.0, 1.78, 20.3), 0.0, "HOME OF THE HORNETS", 3.2, Color(0.12, 0.3, 0.2)],
-		[Vector3(28.34, 3.45, 0.0), 90.0, "PROP HUNT HIGH", 5.0, Color(0.14, 0.22, 0.34)],
+		[Vector3(29.42, 1.75, 0.0), 90.0, "PROP HUNT HIGH", 4.6, Color(0.14, 0.22, 0.34)],
 	]
 
 	# --- Beyond the boundary: a wide grass surround, a street with parked cars, simple
@@ -5972,38 +5949,17 @@ static func _def_school() -> Dictionary:
 		dressing.append([id_car, Vector3(38.2, 0, car_z), 90])
 	dressing.append([id_car, Vector3(44.2, 0, -10.0), 270])
 	dressing.append([id_car, Vector3(44.2, 0, 22.0), 270])
-	# The outside face of the yard wall is a street-facing school facade: buttresses,
-	# high windows, a coping and planted edge, so it is not a blank white slab.
-	for opz: float in [-20.0, -14.0, -8.0, -2.0, 4.0, 10.0, 16.0]:
-		panels.append([Vector3(28.28, 2.1, opz), Vector3(0.07, 4.2, 0.32), Color(0.8, 0.77, 0.69), "plaster"])
-	for opz2: float in [-17.0, -11.0, 7.0, 13.0]:
-		panels.append([Vector3(28.3, 2.7, opz2), Vector3(0.05, 1.5, 2.4), Color(0.25, 0.27, 0.29), "painted_metal"])
-		panels.append([Vector3(28.33, 2.7, opz2), Vector3(0.03, 1.3, 2.2), Color(0.58, 0.74, 0.88, 0.6), "glass"])
-		panels.append([Vector3(28.33, 2.7, opz2), Vector3(0.03, 1.3, 0.08), Color(0.32, 0.34, 0.36), "metal"])
-		panels.append([Vector3(28.32, 1.9, opz2), Vector3(0.08, 0.1, 2.6), Color(0.86, 0.84, 0.78), "painted"])
-	panels.append([Vector3(28.31, 4.12, 0.0), Vector3(0.14, 0.22, 53.6), Color(0.86, 0.84, 0.78), "painted"])
-	panels.append([Vector3(28.31, 0.3, 0.0), Vector3(0.14, 0.6, 53.6), Color(0.62, 0.58, 0.52), "concrete"])
+	# A freestanding school sign by the entrance canopy, outside the fence.
+	panels.append([Vector3(29.35, 1.75, 0.0), Vector3(0.12, 1.1, 5.0), Color(0.86, 0.84, 0.78), "painted"])
+	for sign_z: float in [-2.4, 2.4]:
+		panels.append([Vector3(29.35, 1.1, sign_z), Vector3(0.14, 2.2, 0.14), Color(0.22, 0.24, 0.26), "painted_metal"])
 	panels.append([Vector3(29.4, -0.28, 0.0), Vector3(2.6, 0.6, 70.0), Color(0.6, 0.61, 0.58), "concrete"])
 	for hedge_z: float in [-19.0, -6.0, 7.0, 19.0]:
 		panels.append([Vector3(29.0, 0.37, hedge_z), Vector3(0.7, 0.9, 5.4), Color(0.28, 0.48, 0.27), "grass"])
-	# Frames on the yard side of the east boundary, where the side passage is otherwise plain.
-	for strip_z: float in [2.0, 7.0, 14.0]:
-		panels.append([Vector3(27.71, 2.15, strip_z), Vector3(0.04, 1.0, 1.4), frame, "wood"])
-		panels.append([Vector3(27.69, 2.15, strip_z), Vector3(0.02, 0.82, 1.2),
-			[Color(0.55, 0.72, 0.55), Color(0.85, 0.6, 0.35), Color(0.4, 0.6, 0.8)][int(strip_z / 6.0) % 3]])
 	# Porch lights over the yard doors (fixtures sit outside the walls).
 	for porch: Array in [[-13.0, 20.35], [10.0, 20.35]]:
 		panels.append([Vector3(float(porch[0]), 2.95, float(porch[1])), Vector3(0.2, 0.3, 0.14),
 			Color(0.2, 0.22, 0.24), "painted_metal"])
-	# South and west outer faces get the same slim articulation.
-	for spx: float in [-20.0, -12.0, -4.0, 4.0, 12.0, 20.0]:
-		panels.append([Vector3(spx, 2.1, 28.28), Vector3(0.32, 4.2, 0.07), Color(0.8, 0.77, 0.69), "plaster"])
-		panels.append([Vector3(spx, 2.1, -28.28), Vector3(0.32, 4.2, 0.07), Color(0.8, 0.77, 0.69), "plaster"])
-	for wpz: float in [-18.0, -6.0, 6.0, 18.0]:
-		panels.append([Vector3(-28.28, 2.1, wpz), Vector3(0.07, 4.2, 0.32), Color(0.8, 0.77, 0.69), "plaster"])
-	panels.append([Vector3(-28.31, 4.12, 0.0), Vector3(0.14, 0.22, 53.6), Color(0.86, 0.84, 0.78), "painted"])
-	panels.append([Vector3(0.0, 4.12, 28.31), Vector3(53.6, 0.22, 0.14), Color(0.86, 0.84, 0.78), "painted"])
-	panels.append([Vector3(0.0, 4.12, -28.31), Vector3(53.6, 0.22, 0.14), Color(0.86, 0.84, 0.78), "painted"])
 
 	var ceiling_lights: Array = [
 		[Vector3(-10.5, 3.95, -5.4), warm, 7.0, 1.0],
@@ -6048,6 +6004,8 @@ static func _def_school() -> Dictionary:
 		"desc": "Two classrooms, a locker hallway, staff room, cafeteria, gym and school yard.",
 		"outside_name": "School yard",
 		"half": 28.0, "seed": 20261212, "wall_h": 4.2,
+		# low brick wall + green railings; collision still runs to wall_h (4.2 m)
+		"boundary_style": {"type": "railing", "solid": 1.0, "top": 2.4, "color": Color(0.13, 0.24, 0.17)},
 		"floor_color": Color(0.4, 0.48, 0.34), "wall_color": wall,
 		"floor_mat": "grass", "wall_mat": "plaster",
 		"wainscot_color": Color(0.38, 0.5, 0.58), "trim_color": Color(0.14, 0.19, 0.27),
@@ -6901,6 +6859,38 @@ static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energ
 ## One shared, procedurally textured material for a surface kind. "kind" is a
 ## Materials.KINDS entry (concrete, plaster, wood, tile, ...); when empty it is
 ## guessed from the colour so every existing map entry improves automatically.
+## The surface kind (Materials kind name) under `hit`: the collider's own material, unless a
+## floor tint (grass patch, rug, tiled area...) lies on top of it there. Used for footstep sounds.
+static func surface_kind(map_id: int, collider: Object, hit: Vector3) -> String:
+	var kind := ""
+	if collider is Node:
+		for c in (collider as Node).get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).material_override != null:
+				var n := str((c as MeshInstance3D).material_override.resource_name)
+				if n.begins_with("mat_"):
+					kind = n.substr(4)
+					break
+	if not _overlays.has(map_id):
+		var list: Array = []
+		var d: Dictionary = defs()[clampi(map_id, 0, defs().size() - 1)]
+		for t in d.get("tints", []):
+			var ty: float = float(t[2]) if t.size() > 2 and not (t[2] is String) else 0.01
+			var k := _tint_mat(t)
+			list.append([t[0], ty, k if k != "" else Materials.guess_floor(t[1])])
+		for ch in d.get("checker", []):
+			list.append([ch[0], 0.026, str(ch[4]) if ch.size() > 4 else "tile"])
+		_overlays[map_id] = list
+	var best_y := -INF
+	var at := Vector2(hit.x, hit.z)
+	for o: Array in _overlays[map_id]:
+		var r: Rect2 = o[0]
+		var oy: float = o[1]
+		if oy > best_y and absf(oy - hit.y) < 0.12 and r.has_point(at):
+			best_y = oy
+			kind = str(o[2])
+	return kind
+
+
 static func _surface_material(color: Color, kind := "") -> Material:
 	var k := kind
 	if k == "":

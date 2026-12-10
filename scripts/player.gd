@@ -950,7 +950,22 @@ func _footsteps(is_self: bool) -> void:
 	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
 	if crouching:
 		vol -= 5.0
-	Sfx.play_at(_game(), "scrape" if is_prop else "step", p, vol)
+	var group := str(PH.STEP_SURFACE.get(_surface_under(), ""))
+	var snd := "step" if group == "" else "step_" + group
+	if is_prop:
+		snd = "scrape_soft" if group == "grass" or group == "carpet" else "scrape"
+	Sfx.play_at(_game(), snd, p, vol)
+
+
+## The surface kind under our feet (for footstep sounds), "" when unknown.
+func _surface_under() -> String:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3,
+		global_position + Vector3.DOWN * 0.5, PH.LAYER_WORLD, [get_rid()])
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return ""
+	return MapBuilder.surface_kind(_game().map_id, hit["collider"], hit["position"])
 
 
 ## Owner: view model sway while walking (x/y only; recoil animates z).

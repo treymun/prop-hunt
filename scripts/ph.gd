@@ -22,6 +22,10 @@ const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0
 const ROUND_OVER_TIME := 8.0
 const MATCH_ROUNDS := 6 # default rounds per match (host setting)
+# Footstep sound set per surface kind (Materials kinds); anything else uses the plain "step"
+const STEP_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",
+	"tile": "tile", "vinyl": "tile", "painted": "tile", "plaster": "tile", "carpet": "carpet",
+	"fabric": "carpet", "metal": "metal", "painted_metal": "metal"}
 # Practice bots (BotBrain), indexed by difficulty 0 Easy, 1 Normal, 2 Hard
 const BOT_DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts

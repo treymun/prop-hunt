@@ -37,6 +37,12 @@ const CATALOG := {
 	# movement
 	"step": ["Hunter footstep", 0.07, false],
 	"scrape": ["Prop dragging/scraping footstep", 0.14, false],
+	"step_grass": ["Hunter footstep on grass or dirt", 0.12, false],
+	"step_wood": ["Hunter footstep on a wooden floor", 0.10, false],
+	"step_tile": ["Hunter footstep on tile, vinyl or a hard painted floor", 0.09, false],
+	"step_carpet": ["Hunter footstep on carpet or a rug (soft)", 0.10, false],
+	"step_metal": ["Hunter footstep on metal (decks, plates, racks)", 0.14, false],
+	"scrape_soft": ["Prop shuffling over grass or carpet", 0.16, false],
 	"land": ["Landing thud after a fall or jump", 0.14, false],
 	# taunts (T)
 	"taunt": ["Taunt alias for taunt0 (kept for compatibility)", 0.55, false],
@@ -240,6 +246,19 @@ static func stream(kind: String) -> AudioStream:
 			samples = _mix([_sweep(120.0, 45.0, 0.14, 0.9, "sine", 0.0), _noise(0.06, 0.45)])
 		"scrape":
 			samples = _lowpass(_noise(0.14, 0.5), 6)
+		"scrape_soft":
+			samples = _lowpass(_noise(0.16, 0.35), 12)
+		"step_grass":
+			samples = _lowpass(_noise(0.12, 0.45), 4)
+		"step_wood":
+			samples = _mix([_sweep(170.0, 80.0, 0.09, 0.75, "sine", 0.0), _noise(0.03, 0.2)])
+		"step_tile":
+			samples = _mix([_sweep(240.0, 90.0, 0.06, 0.55, "sine", 0.0), _tone(2100.0, 0.02, 0.12, true)])
+		"step_carpet":
+			samples = _lowpass(_mix([_sweep(90.0, 45.0, 0.09, 0.5, "sine", 0.0), _noise(0.06, 0.15)]), 8)
+		"step_metal":
+			samples = _mix([_sweep(130.0, 60.0, 0.08, 0.6, "sine", 0.0), _tone(820.0, 0.14, 0.12, true),
+				_tone(1230.0, 0.1, 0.06, true)])
 		"ui_click": # menu button
 			samples = _mix([_tone(1600.0, 0.025, 0.22, true), _tone(1000.0, 0.04, 0.14, true)])
 		"horn": # round start: short two-note horn
