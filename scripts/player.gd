@@ -30,6 +30,8 @@ var prop_id := -1:
 		_apply_form()
 		if v != old:
 			_server_on_form_changed()
+			if old >= 0 and v >= 0 and is_inside_tree(): # a disguise swap, not the first spawn
+				Sfx.play_at(self, "morph", global_position + Vector3.UP * 0.5, -4.0)
 var weapon := 0: # hunter choice: 0 = AK-47, 1 = shotgun (owner-synced)
 	set(v):
 		weapon = clampi(v, 0, 1)
@@ -72,6 +74,8 @@ var reloading := false: # server-owned: AK reload in progress
 		reloading = v
 		if is_multiplayer_authority():
 			_animate_reload(v)
+		if v and is_inside_tree():
+			Sfx.play_at(self, "reload", global_position + Vector3.UP * 1.2, -1.0)
 var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
@@ -507,9 +511,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if flashlight_on:
 				flashlight_on = false
 				flashlight_depleted = false # player's choice: stay dark until pressed again
+				Sfx.play_ui(self, "flashlight", -8.0)
 			elif battery >= PH.FLASHLIGHT_MIN_RESTART:
 				flashlight_on = true
 				flashlight_depleted = false
+				Sfx.play_ui(self, "flashlight", -8.0)
 	elif event.is_action_pressed("use"):
 		_try_disguise()
 	elif event.is_action_pressed("scanner"):
@@ -645,12 +651,12 @@ func _physics_process(delta: float) -> void:
 	elif armed and alive and ammo <= 0 and game.phase == PH.Phase.HUNTING and not _dry_notified and _wants("shoot"):
 		_dry_notified = true
 		game.notice("Out of rifle ammo - hide!")
-		Sfx.play_ui(self, "scope", -10.0)
+		Sfx.play_ui(self, "dry", -6.0)
 	elif team == PH.Team.HUNTER and weapon == 0 and alive and not reloading and ak_ammo <= 0 \
 			and game.phase == PH.Phase.HUNTING and not _ak_dry_notified and _wants("shoot"):
 		_ak_dry_notified = true
 		game.notice("AK empty - press R to reload")
-		Sfx.play_ui(self, "scope", -10.0)
+		Sfx.play_ui(self, "dry", -6.0)
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
 			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))

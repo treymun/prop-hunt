@@ -145,6 +145,11 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $c) -match "new-player hint shown") "A: the lobby new-player hint never showed"
     Check ((Read-Log $c) -match "sfx file: hunt_loop <- .*hunt_loop_\d\.wav") "A: the --sfx-dir test override was never loaded"
     Check ((Read-Log $c) -match "sfx synth: lobby_loop") "A: the synthesized sound fallback stopped working"
+    Check ((Read-Log $h) -match "sfx file: lobby_loop <- res://assets/sfx/lobby_loop\.ogg") "A: the committed ElevenLabs music file was not used"
+    Check ((Read-Log $h) -match "sfx file: (step|scrape) <- res://assets/sfx/(step|scrape)_\d\.ogg") "A: the committed ElevenLabs footstep variations were not used"
+    Check ((Read-Log $h) -match "announcer: vo_hide") "A: no announcer line when hiding started"
+    Check ((Read-Log $h) -match "announcer: vo_hunt") "A: no announcer line when the hunt started"
+    Check ((Read-Log $h) -match "announcer: vo_(hunters|props)_win") "A: no announcer winner line"
 }
 
 # ---------------- Scenario E: dead chat stays with the dead

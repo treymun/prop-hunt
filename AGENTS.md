@@ -90,7 +90,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 ## Architecture (all code in `scripts/`, everything is built in code - few .tscn files)
 | File | Role |
 |---|---|
-| `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
+| `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + announcer voice + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`), LAN discovery (host beacon every 1 s on UDP `PH.DISCOVERY_PORT` + menu listener `Net.lan_games`) |
 | `main.gd` | Main menu (big title over a slowly orbiting real map - the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
@@ -281,15 +281,28 @@ and shoot props; props disguise themselves as objects on the map and hide.
   differ). Check with `godot --path . -s tools/gun_preview.gd -- --out=X.png --view=hunters`.
 - **Sound (ElevenLabs) slots:** every sound name lives in `Sfx.CATALOG` (`scripts/sfx.gd`) with its
   purpose, rough length and whether it loops. A file `assets/sfx/<name>.ogg` (lookup order ogg, wav,
-  mp3) or variations `<name>_1.ogg` ... `_8` (one picked at random) replaces the synthesized sound with
-  no code change; `*_loop` files are looped. `Sfx.stream` caches the loaded stream, and the log says
+  mp3) or variations `<name>_1.ogg` ... `_8` (a fresh random pick on every play; loops keep one take)
+  replaces the synthesized sound with no code change; `*_loop` files are looped. `Sfx.stream` caches the loaded streams, and the log says
   `[PH] sfx file: <name> <- <path>` or `[PH] sfx synth: <name>` (fallback), so an owner/test can see
   which one was used. `assets/sfx/README.md` is the owner's checklist; `godot --headless --path . -s
   tools/sfx_list.gd` prints every slot and override, `-- --check` fails when a sound played in
   `scripts/` is missing from the catalog (smoke runs it), and `-- --write-readme` regenerates the
   README. `--sfx-dir=DIR` points the lookup at another folder (smoke A's generated `.wav`, never
   committed). A new sound needs an entry in `CATALOG`, a `match` case in `stream()` (unless it is
-  file-only) and a play call through `Sfx.play_at` / `play_ui` / `stream`.
+  file-only) and a play call through `Sfx.play_at` / `play_ui` / `play_voice` / `stream`.
+- **ElevenLabs audio (1.5):** every slot except the legacy `shot` and the `taunt` alias now has a real
+  ElevenLabs file in `assets/sfx/` (Sound Effects v2 for SFX and the seamless `heartbeat_loop`/`rain_loop`,
+  Eleven Music for the three music loops, TTS voice "Adam" for the announcer). Variations: ak x3,
+  shotgun x2, hit x2, die x2, step x4, scrape x3, land x2. Files are trimmed, mono (music/rain stereo),
+  SFX peak -1 dBFS with variations matched by RMS, music at about -17 dB RMS with a 4 s equal-power
+  crossfade seam (`PH.MUSIC_BASE_DB` sets the level; the Last Stand loop follows the music slider too).
+  New slots: `reload` (3D, on the synced `reloading` setter), `dry` (empty AK/rifle), `morph` (3D, a
+  prop's disguise swap), `flashlight` (L toggle) and the announcer `vo_*` lines played through
+  `Sfx.play_voice` (hide, hunt, Last Stand, winner, 60 s, 30 s; logged as `[PH] announcer: <name>`),
+  which Esc > Audio > Announcer voice (`Settings.announcer`) turns off. `vo_*` without a file stay
+  silent. `sfx.gd` must not name the `Settings` autoload directly (tools/sfx_list.gd runs without
+  autoloads), so `play_voice` looks it up by path. The generator/processing scripts and raw takes live
+  outside the repo in `C:\PropHuntBoss\elevenlabs` (never put the API key in the repo).
 - New synced property? Add it to the right SceneReplicationConfig and give it a setter that
   updates visuals, like `team`/`prop_id` do.
 

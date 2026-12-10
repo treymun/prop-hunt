@@ -21,7 +21,10 @@ var phase: int = PH.Phase.LOBBY:
 		if changed:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
 			if v == PH.Phase.HUNTING and hud:
-				Sfx.play_ui(self, "horn", -6.0)
+				Sfx.play_ui(self, "horn", -8.0)
+				Sfx.play_voice(self, "vo_hunt", 0.45)
+			if v == PH.Phase.HIDING and hud:
+				Sfx.play_voice(self, "vo_hide", 0.3)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
 			if v == PH.Phase.ROUND_OVER:
@@ -196,7 +199,7 @@ func _ready() -> void:
 		add_child(hud)
 		_last_stand_music = AudioStreamPlayer.new()
 		_last_stand_music.stream = Sfx.stream("laststand_loop")
-		_last_stand_music.volume_db = -14.0
+		_last_stand_music.volume_db = PH.MUSIC_BASE_DB
 		add_child(_last_stand_music)
 		_music = AudioStreamPlayer.new()
 		_music.name = "Music"
@@ -344,7 +347,9 @@ func _process(delta: float) -> void:
 func _update_music() -> void:
 	if _music == null:
 		return
-	_music.volume_db = -6.0 + linear_to_db(maxf(Settings.music_volume, 0.0001))
+	_music.volume_db = PH.MUSIC_BASE_DB + linear_to_db(maxf(Settings.music_volume, 0.0001))
+	if _last_stand_music:
+		_last_stand_music.volume_db = PH.MUSIC_BASE_DB + 2.0 + linear_to_db(maxf(Settings.music_volume, 0.0001))
 	var kind := "lobby_loop"
 	if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
 		kind = "hunt_loop"
@@ -797,7 +802,7 @@ func _end_round(winner: int, text: String) -> void:
 	if Net.args.has("quit-after-rounds") and round_num >= int(Net.args["quit-after-rounds"]): # test hook
 		get_tree().create_timer(3.0).timeout.connect(func() -> void:
 			print("[PH] quitting after %d round(s)" % round_num)
-			get_tree().quit())
+			Sfx.quit_clean(get_tree()))
 	var survivors := PackedStringArray()
 	for p in all_players():
 		if winner == PH.Team.HUNTER and p.team == PH.Team.HUNTER:
@@ -1667,7 +1672,8 @@ func _round_jingle(winner: int) -> void:
 	var me: Node = local_player()
 	var won: bool = me != null and me.team == winner
 	if hud:
-		Sfx.play_ui(self, "win" if won else "lose", -5.0)
+		Sfx.play_ui(self, "win" if won else "lose", -7.0)
+		Sfx.play_voice(self, "vo_hunters_win" if winner == PH.Team.HUNTER else "vo_props_win", 0.25)
 	print("[PH] %s: round jingle (%s)" % [Net.local_name, "win" if won else "lose"])
 
 
@@ -1712,7 +1718,8 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("Marked that fake prop with an X for the team.")
 		"laststand", "laststand_you":
-			Sfx.play_ui(self, "laststand")
+			Sfx.play_ui(self, "laststand", -2.0)
+			Sfx.play_voice(self, "vo_laststand", 0.6)
 			_play_last_stand_music()
 
 

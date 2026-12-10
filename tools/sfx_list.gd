@@ -11,7 +11,7 @@ extends SceneTree
 ## Exit code 0 = OK; --check exits 1 when the catalog is out of sync with the code.
 
 const README_PATH := "res://assets/sfx/README.md"
-const CALL_RE := "Sfx\\.(?:play_at|play_ui|stream)\\("
+const CALL_RE := "Sfx\\.(?:play_at|play_ui|play_voice|stream)\\("
 const STRING_RE := "\"([^\"]+)\""
 
 var _failed := false
@@ -126,7 +126,8 @@ func _write_readme(names: Array) -> void:
 	text += "## How files are found\n\n"
 	text += "- Lookup order for the plain file: `<name>.ogg`, then `<name>.wav`, then `<name>.mp3`.\n"
 	text += "- Variations: `<name>_1.ogg`, `<name>_2.ogg`, ... up to `_8` (any of the three extensions).\n"
-	text += "  If any variation exists, one is picked at random for each round/process and the plain\n"
+	text += "  If any variation exists, a fresh one is picked at random every time the sound plays\n"
+	text += "  (loops keep one take per session) and the plain\n"
 	text += "  `<name>.ogg` is ignored. Use variations for footsteps, taunts and gunshots.\n"
 	text += "- Sounds marked **loops** are looped automatically, also when they come from a file.\n"
 	text += "  Make the file seamless (trim silence, match the start and end).\n"

@@ -30,6 +30,10 @@ const CATALOG := {
 	"scan": ["Hunter scanner ping", 0.22, false],
 	"scope": ["Sniper scope in/out click", 0.04, false],
 	"laststand": ["Last Stand start alarm", 0.66, false],
+	"reload": ["AK-47 reload (magazine out/in, bolt)", 1.8, false],
+	"dry": ["Empty gun dry-fire click", 0.1, false],
+	"morph": ["Prop disguise change poof", 0.4, false],
+	"flashlight": ["Flashlight switch click", 0.05, false],
 	# movement
 	"step": ["Hunter footstep", 0.07, false],
 	"scrape": ["Prop dragging/scraping footstep", 0.14, false],
@@ -49,6 +53,14 @@ const CATALOG := {
 	"horn": ["Hunt start horn", 0.50, false],
 	"win": ["Round/match win jingle", 0.60, false],
 	"lose": ["Round/match loss jingle", 0.76, false],
+	# announcer voice lines (Esc > Audio > Announcer voice turns them off)
+	"vo_hide": ["Announcer: \"Props... go hide!\" (hiding phase starts)", 1.7, false],
+	"vo_hunt": ["Announcer: \"The hunt is on!\" (hunters released)", 1.0, false],
+	"vo_laststand": ["Announcer: \"Last stand!\"", 1.0, false],
+	"vo_hunters_win": ["Announcer: \"Hunters win!\"", 0.8, false],
+	"vo_props_win": ["Announcer: \"Props win!\"", 0.7, false],
+	"vo_one_minute": ["Announcer: \"One minute remaining.\"", 0.9, false],
+	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 0.9, false],
 	# music / ambience (looping)
 	"lobby_loop": ["Calm lobby background music", 8.0, true],
 	"hunt_loop": ["Tense hiding/hunting background music", 8.0, true],
@@ -58,6 +70,7 @@ const CATALOG := {
 }
 
 static var _cache := {}
+static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist
 static var _dir := "" # override folder (default SFX_DIR, or --sfx-dir=PATH for tests)
 static var _dir_parsed := false
 
@@ -75,6 +88,42 @@ static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) 
 	p.play()
 
 
+## Drop every cached stream (main.gd calls this on exit, so loaded .ogg files are not reported
+## as resources still in use when the engine shuts down).
+static func clear_cache() -> void:
+	_cache.clear()
+	_variants.clear()
+
+
+## Quit the game cleanly: stop every player, drop the cache, then quit a moment later so the
+## audio thread can release the .ogg playbacks (quitting mid-playback leaks them at exit).
+static func quit_clean(tree: SceneTree, code := 0) -> void:
+	if tree == null:
+		return
+	for t in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for n in tree.root.find_children("*", t, true, false):
+			n.stop()
+			n.stream = null
+	clear_cache()
+	tree.create_timer(0.2).timeout.connect(func() -> void: tree.quit(code))
+
+
+## Announcer voice line (non-positional). Skipped when the player turned the announcer off.
+## `delay` lets the line land just after a horn or jingle instead of on top of it.
+static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var settings := parent.get_node_or_null("/root/Settings") # looked up: tools run sfx.gd without autoloads
+	if settings and not bool(settings.get("announcer")):
+		print("[PH] announcer: %s (muted in settings)" % kind)
+		return
+	print("[PH] announcer: %s" % kind)
+	if delay <= 0.0:
+		play_ui(parent, kind, volume_db)
+		return
+	parent.get_tree().create_timer(delay).timeout.connect(func() -> void: play_ui(parent, kind, volume_db))
+
+
 ## Non-positional sound (UI feedback for the local player).
 static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
 	if parent == null or not parent.is_inside_tree():
@@ -88,21 +137,33 @@ static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
 
 
 static func stream(kind: String) -> AudioStream:
+	if _variants.has(kind): # several files: a fresh random pick for every shot/step
+		var list: Array = _variants[kind]
+		return list[randi() % list.size()]
 	if _cache.has(kind):
 		return _cache[kind]
 	if not CATALOG.has(kind):
 		print("[PH] sfx: unknown sound '%s' - using the default tone (add it to Sfx.CATALOG)" % kind)
-	var file := override_path(kind)
-	if not file.is_empty():
+	var loaded_list: Array = []
+	for file in override_files(kind):
 		var loaded := _load_file(file)
-		if loaded != null:
-			if kind.ends_with("_loop"):
-				_set_loop(loaded) # imported music loops, or the track stops after one pass
-			_cache[kind] = loaded
-			print("[PH] sfx file: %s <- %s" % [kind, file])
-			return loaded
-		print("[PH] sfx: could not load %s - using the synthesized %s" % [file, kind])
+		if loaded == null:
+			print("[PH] sfx: could not load %s" % file)
+			continue
+		if kind.ends_with("_loop"):
+			_set_loop(loaded) # imported music loops, or the track stops after one pass
+		loaded_list.append(loaded)
+		print("[PH] sfx file: %s <- %s" % [kind, file])
+	if loaded_list.size() > 1 and not kind.ends_with("_loop"):
+		_variants[kind] = loaded_list
+		return loaded_list[randi() % loaded_list.size()]
+	if not loaded_list.is_empty(): # loops keep one random take for the whole process
+		var pick: AudioStream = loaded_list[randi() % loaded_list.size()]
+		_cache[kind] = pick
+		return pick
 	var samples := PackedFloat32Array()
+	if kind.begins_with("vo_"): # no announcer file: stay silent rather than beep
+		samples = _silence(0.05)
 	match kind:
 		"shot":
 			samples = _noise(0.12, 0.9)
@@ -188,6 +249,14 @@ static func stream(kind: String) -> AudioStream:
 			for f in [392.0, 349.23, 311.13, 233.08]:
 				samples.append_array(_tone(f, 0.16, 0.32, true))
 				samples.append_array(_silence(0.03))
+		"dry", "flashlight": # small click
+			samples = _mix([_tone(1800.0, 0.012, 0.25, true), _noise(0.008, 0.25)])
+		"reload": # two clicks: magazine in, bolt
+			samples = _mix([_noise(0.03, 0.4)])
+			samples.append_array(_silence(0.5))
+			samples.append_array(_mix([_noise(0.05, 0.5), _tone(900.0, 0.04, 0.3, true)]))
+		"morph": # quick rising puff
+			samples = _mix([_noise(0.25, 0.35), _sweep(300.0, 900.0, 0.25, 0.3, "sine", 0.0)])
 		_:
 			samples = _tone(440.0, 0.1, 0.4, false)
 	var data := PackedByteArray()
@@ -233,6 +302,12 @@ static func set_sfx_dir(path: String) -> void:
 ## The file that replaces `kind`, or "" to use the synthesized sound.
 ## Variations `<name>_1.<ext>`..`<name>_8.<ext>` win over the plain file and are picked randomly.
 static func override_path(kind: String) -> String:
+	var files := override_files(kind)
+	return "" if files.is_empty() else files[randi() % files.size()]
+
+
+## Every file for `kind`: all variations if any exist, else the plain file, else nothing.
+static func override_files(kind: String) -> Array[String]:
 	var dir := sfx_dir()
 	var variants: Array[String] = []
 	for ext in FILE_EXTS:
@@ -241,12 +316,12 @@ static func override_path(kind: String) -> String:
 			if _file_present(p):
 				variants.append(p)
 	if not variants.is_empty():
-		return variants[randi() % variants.size()]
+		return variants
 	for ext in FILE_EXTS:
 		var p := "%s/%s.%s" % [dir, kind, ext]
 		if _file_present(p):
-			return p
-	return ""
+			return [p] as Array[String]
+	return [] as Array[String]
 
 
 static func _file_present(path: String) -> bool:

@@ -9,7 +9,8 @@ and falls back to the built-in synthesized sound when none is found.
 
 - Lookup order for the plain file: `<name>.ogg`, then `<name>.wav`, then `<name>.mp3`.
 - Variations: `<name>_1.ogg`, `<name>_2.ogg`, ... up to `_8` (any of the three extensions).
-  If any variation exists, one is picked at random for each round/process and the plain
+  If any variation exists, a fresh one is picked at random every time the sound plays
+  (loops keep one take per session) and the plain
   `<name>.ogg` is ignored. Use variations for footsteps, taunts and gunshots.
 - Sounds marked **loops** are looped automatically, also when they come from a file.
   Make the file seamless (trim silence, match the start and end).
@@ -37,6 +38,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ak` | AK-47 shot (each hunter bullet) | 0.11 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
+| `dry` | Empty gun dry-fire click | 0.10 s | no |
+| `flashlight` | Flashlight switch click | 0.05 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
 | `hit` | Bullet or pellet hit confirm | 0.07 s | no |
@@ -49,7 +52,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
+| `morph` | Prop disguise change poof | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
+| `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
@@ -67,6 +72,13 @@ override file exists (also in an external `--sfx-dir` folder).
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `ui_click` | Menu or button click | 0.04 s | no |
+| `vo_hide` | Announcer: "Props... go hide!" (hiding phase starts) | 1.70 s | no |
+| `vo_hunt` | Announcer: "The hunt is on!" (hunters released) | 1.00 s | no |
+| `vo_hunters_win` | Announcer: "Hunters win!" | 0.80 s | no |
+| `vo_laststand` | Announcer: "Last stand!" | 1.00 s | no |
+| `vo_one_minute` | Announcer: "One minute remaining." | 0.90 s | no |
+| `vo_props_win` | Announcer: "Props win!" | 0.70 s | no |
+| `vo_thirty` | Announcer: "Thirty seconds!" | 0.90 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 
 Notes:

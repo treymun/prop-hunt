@@ -74,6 +74,16 @@ When you are out: click / right click to watch players, V toggles the free camer
 Every key can be changed in Esc > Controls > Change key bindings."""
 
 
+func _exit_tree() -> void:
+	# Stop every player and release the loaded sound files before the engine checks for leaks:
+	# an .ogg still playing at quit leaves its playback object behind (smoke fails on that).
+	for t in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for n in get_tree().root.find_children("*", t, true, false):
+			n.stop()
+			n.stream = null
+	Sfx.clear_cache()
+
+
 func _ready() -> void:
 	# Debug hook: --crosshair=red,1.5 previews a preset for screenshots (never saves it).
 	if Net.args.has("crosshair"):
@@ -193,7 +203,7 @@ func _host_dedicated() -> void:
 	var err := Net.host(int(_port_edit.text), true)
 	if err != OK:
 		print("[PH] could not start dedicated server (error %d)" % err)
-		get_tree().quit(1)
+		Sfx.quit_clean(get_tree(), 1)
 		return
 	_destroy_menu_world()
 	game = GameScript.new()
@@ -370,6 +380,8 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.volume = v)
 	_slider(audio, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
 		func(v: float) -> void: Settings.music_volume = v)
+	_check(audio, "Announcer voice", Settings.announcer,
+		func(on: bool) -> void: Settings.announcer = on)
 	_check(audio, "Mute when the game is in the background", Settings.mute_unfocused,
 		func(on: bool) -> void: Settings.mute_unfocused = on)
 
@@ -701,9 +713,9 @@ func _quit() -> void:
 	print("[PH] %s: quitting (quit-after)" % Net.local_name)
 	if Net.is_online():
 		Net.leave() # close the peer and switch to offline, so clients see a clean disconnect
-		get_tree().create_timer(0.3).timeout.connect(func() -> void: get_tree().quit())
+		get_tree().create_timer(0.3).timeout.connect(func() -> void: Sfx.quit_clean(get_tree()))
 	else:
-		get_tree().quit()
+		Sfx.quit_clean(get_tree())
 
 
 func _build_menu() -> void:

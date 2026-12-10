@@ -289,7 +289,7 @@ func _on_server_disconnected() -> void:
 	if args.has("quit-on-disconnect"): # test hook: clients end when the server does
 		print("[PH] server gone - quitting")
 		leave() # drop the dead peer first, or nodes log errors asking it for ids this frame
-		get_tree().quit()
+		Sfx.quit_clean(get_tree())
 		return
 	leave()
 	server_disconnected.emit()

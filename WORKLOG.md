@@ -913,7 +913,7 @@ full smoke suite run.
   Playground 217->287, School 218->296. Smoke density guard is now 200-330.
 - `--vsync=0` test flag; `--perf-log` also prints `fps=` and `draws=`. Uncapped FPS at Medium
   (first room view): 766 / 590 / 573 / 502 / 715 / 375.
-- Before/after room shots: C:\PropHuntBoss\mapshotsefore and fter (bash shoot.sh DIR re-shoots).
+- Before/after room shots: C:\PropHuntBoss\mapshots\before and \after (bash shoot.sh DIR re-shoots).
 
 ## 2026-12-09 - Whole-game polish pass (menus + HUD)
 - New `scripts/ui_theme.gd` (UiTheme): one code-built theme merged into the default theme at startup.
@@ -932,3 +932,22 @@ full smoke suite run.
   they no longer print over the recap.
 - The hit health tag above a prop is now fixed-size (it used to fill the screen up close).
 - Found and fixed an exit leak (an orphan Label) before it reached the smoke test.
+
+## 2026-12-10 - ElevenLabs audio (1.5.0)
+- 54 ElevenLabs takes replace the synthesized sounds: 42 sound effects (Sound Effects v2), seamless
+  `heartbeat_loop` and `rain_loop`, three Eleven Music tracks (lobby 56 s, hunt 55 s, Last Stand 39 s)
+  and seven announcer lines (TTS, voice "Adam"). 43 of 45 slots now have files; `shot` (unused)
+  and the `taunt` alias keep the synth.
+- Variations now get a fresh random pick on every play (they used to lock one take per process):
+  ak x3, shotgun x2, hit x2, die x2, step x4, scrape x3, land x2, loudness-matched per group.
+- New sounds: AK reload (3D, everyone near hears it), empty-gun click, disguise poof (3D),
+  flashlight click, and the announcer ("Props... go hide!", "The hunt is on!", "Last stand!",
+  "Hunters win!" / "Props win!", "One minute remaining.", "Thirty seconds!"), with an
+  Esc > Audio > Announcer voice switch (`Settings.announcer`, default on).
+- Music is mastered to one loudness with a 4 s crossfade loop seam; `PH.MUSIC_BASE_DB` (-9 dB)
+  sets the level and the Last Stand loop now follows the Music volume slider too. Rain -14 dB.
+- Five weak first takes (one AK shot, both hits, kill, reload) were spotted on a waveform sheet and
+  regenerated. Generator/processing scripts + raw takes: C:\PropHuntBoss\elevenlabs (no key).
+- Fixed an exit leak the .ogg files introduced (playbacks still running at quit): main.gd stops
+  every audio player and clears the Sfx cache in `_exit_tree`. Smoke A now checks the committed
+  music/footstep files load and the hide/hunt/winner announcer lines fire.

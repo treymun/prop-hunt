@@ -22,6 +22,7 @@ var msaa := 0 # 3D anti-aliasing: 0 off, 1 = 2x, 2 = 4x
 var graphics_quality := 1 # 0 low, 1 medium, 2 high (materials + lighting quality)
 var show_fps := false # small FPS counter in the HUD corner
 var mute_unfocused := false # silence the game while its window is in the background
+var announcer := true # announcer voice lines (hide, hunt, last stand, winner, time left)
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
@@ -65,6 +66,7 @@ func _ready() -> void:
 		graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", graphics_quality)), 0, 2)
 		show_fps = bool(cfg.get_value("hud", "show_fps", show_fps))
 		mute_unfocused = bool(cfg.get_value("audio", "mute_unfocused", mute_unfocused))
+		announcer = bool(cfg.get_value("audio", "announcer", announcer))
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
@@ -99,6 +101,7 @@ func save() -> void:
 	cfg.set_value("video", "msaa", msaa)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("audio", "mute_unfocused", mute_unfocused)
+	cfg.set_value("audio", "announcer", announcer)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("player", "name", player_name)

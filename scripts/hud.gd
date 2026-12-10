@@ -1223,10 +1223,12 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 		_timer_prev_sec = sec
 		return
 	if _timer_prev_sec > 60 and sec <= 60:
-		Sfx.play_ui(self, "timer", -5.0)
+		Sfx.play_ui(self, "timer", -7.0)
+		Sfx.play_voice(self, "vo_one_minute", 0.35)
 		print("[PH] %s: round timer at 60 s" % Net.local_name)
 	if _timer_prev_sec > 30 and sec <= 30:
-		Sfx.play_ui(self, "timer", -5.0)
+		Sfx.play_ui(self, "timer", -7.0)
+		Sfx.play_voice(self, "vo_thirty", 0.35)
 		print("[PH] %s: round timer at 30 s" % Net.local_name)
 	if sec <= 10 and not _timer_final:
 		_timer_final = true
