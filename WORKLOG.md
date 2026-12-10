@@ -1021,3 +1021,8 @@ Owner asked for five quality ideas and then "do all".
   panel to the room. `MapDressing._face_out` also turns any wall-type fixed decoy whose front is
   against something solid (two House dressers).
 - Uncapped Medium FPS: 720 / 488 / 680 / 578 / 557 / 549. Smoke test passes.
+- Owner spotted a notice board sticking out in front of the School hallway lockers: two boards from
+  map pass 3 were placed 0.8 m off the wall (z 3.0 instead of 3.8). Removed (the hallway already has
+  boards above the locker banks). The same sweep fixed two Warehouse frames over a window ledge,
+  a clock on the window glass, a floating Office clock and frame, and the School staff clock 1 m
+  off its wall. `tools/dress_check.gd` now fails thin decor that is not on a wall or covers a window.

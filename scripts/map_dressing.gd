@@ -185,9 +185,8 @@ static func _warehouse(x: Dictionary) -> void:
 	_decoy(x, "Mini Fridge", Vector3(11.0, 0, 28.9), 180.0)
 	_decoy(x, "Bicycle", Vector3(-29.35, 0, 21.0), 90.0)
 	_decoy(x, "Sports Bag", Vector3(-11.0, 0, 10.6), 0.0)
-	_frame(x, Vector3(-29.75, 2.0, 15.5), Vector3.RIGHT, 1.3, 0.9, Color(0.35, 0.55, 0.7))
-	_frame(x, Vector3(29.75, 2.1, 14.5), Vector3.LEFT, 0.9, 0.6, Color(0.85, 0.6, 0.3))
-	_clock(x, Vector3(29.75, 2.6, 20.0), Vector3.LEFT)
+	_frame(x, Vector3(-29.75, 1.6, 15.5), Vector3.RIGHT, 1.3, 0.9, Color(0.35, 0.55, 0.7)) # below the window ledge
+	_frame(x, Vector3(29.75, 1.7, 14.5), Vector3.LEFT, 0.9, 0.6, Color(0.85, 0.6, 0.3))
 	_board(x, Vector3(10.2, 1.7, 26.0), Vector3.RIGHT, 1.8, 1.0, Color(0.72, 0.56, 0.38), 2)
 	_board(x, Vector3(-10.2, 1.7, -26.0), Vector3.LEFT, 2.0, 1.1, Color(0.95, 0.95, 0.93), 5)
 
@@ -216,10 +215,8 @@ static func _office(x: Dictionary) -> void:
 	_decoy(x, "Sports Bag", Vector3(-12.6, 0, 13.0), 70.0)
 	# --- wall decor: clocks, boards and frames on the bare partitions
 	_clock(x, Vector3(-14.2, 2.7, -8.0), Vector3.RIGHT)
-	_clock(x, Vector3(0.0, 3.0, -15.8), Vector3.BACK)
 	_board(x, Vector3(13.8, 1.7, -12.0), Vector3.LEFT, 2.2, 1.1, Color(0.95, 0.95, 0.93), 1)
 	_frame(x, Vector3(-14.2, 1.9, -12.5), Vector3.RIGHT, 1.2, 0.8, Color(0.3, 0.5, 0.62))
-	_frame(x, Vector3(-14.2, 1.9, -3.5), Vector3.RIGHT, 1.2, 0.8, Color(0.7, 0.5, 0.3))
 	_frame(x, Vector3(-6.0, 1.9, -16.2), Vector3.FORWARD, 1.4, 0.9, Color(0.4, 0.6, 0.45))
 	_frame(x, Vector3(6.0, 1.9, -16.2), Vector3.FORWARD, 1.4, 0.9, Color(0.62, 0.4, 0.5))
 
@@ -306,17 +303,15 @@ static func _school(x: Dictionary) -> void:
 	# --- staff room: fridge, coats and a clock
 	_decoy(x, "Mini Fridge", Vector3(22.4, 0, -10.2), 270.0)
 	_decoy(x, "Umbrella Stand", Vector3(9.6, 0, -6.4), 0.0)
-	_clock(x, Vector3(9.2, 2.4, -12.0), Vector3.RIGHT)
+	_clock(x, Vector3(8.2, 2.4, -12.0), Vector3.RIGHT)
 	# --- gym: kit bags along the benches; cafeteria: water stock
 	_decoy(x, "Sports Bag", Vector3(4.0, 0, 6.8), 15.0)
 	_decoy(x, "Sports Bag", Vector3(12.5, 0, 6.6), 200.0)
 	_decoy(x, "Water Pack", Vector3(-21.2, 0, 18.0), 0.0)
 	_decoy(x, "Juice Bottles", Vector3(-21.6, 0.95, 6.8), 90.0)
-	# --- hallway: bikes by the yard door and boards on the long walls
+	# --- hallway: bikes by the yard door (the hallway already has boards above the lockers)
 	_decoy(x, "Bicycle", Vector3(25.05, 0, 9.0), 0.0)
 	_decoy(x, "Bicycle", Vector3(25.05, 0, 9.8), 0.0)
-	_board(x, Vector3(-12.0, 1.7, -3.0), Vector3.BACK, 2.4, 1.0, Color(0.72, 0.56, 0.38), 3)
-	_board(x, Vector3(12.0, 1.7, 3.0), Vector3.FORWARD, 2.4, 1.0, Color(0.72, 0.56, 0.38), 6)
 
 
 ## Props that belong on the floor of each named room (map pass 3). The original lists mixed in

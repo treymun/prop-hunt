@@ -1,7 +1,8 @@
 extends SceneTree
 ## Checks MapDressing additions against each map's own layout: overlaps with walls, blocks,
 ## solids and fixed decoys, doorway clearance (1.3 m each side), spawn clearance (2 m) and
-## the map edge. Prints one line per problem and a per-map summary.
+## the map edge; thin wall decor (frames, boards, clocks) must touch a wall and stay clear of
+## windows. Prints one line per problem and a per-map summary.
 ##   godot --headless --path . -s tools/dress_check.gd
 
 const DOOR_CLEAR := 1.3
@@ -69,10 +70,46 @@ func _initialize() -> void:
 				if a.intersects(items[j][0]):
 					print("[map %d] %s: overlaps new %s" % [m, items[i][1], items[j][1]])
 					bad += 1
+		bad += _wall_decor(m, base, extra)
 		print("[map %d] %s: %d new decoys, %d problems" % [m, base["name"], extra.get("fixed_decoys", []).size(), bad])
 		total += bad
 	print("DRESS CHECK: %d problems" % total)
 	quit()
+
+
+## Thin decor must have a wall (or the outer shell) within 12 cm behind it and must not cover
+## a window or its ledge (window rect grown 25 cm).
+func _wall_decor(m: int, base: Dictionary, extra: Dictionary) -> int:
+	var boxes := MapBuilder._solid_boxes(MapBuilder.defs()[m]) # with the racks and cabinets added
+	var shell := float(base["half"]) - 0.25
+	var bad := 0
+	for key in ["wall_panels", "lit_panels"]:
+		for p in extra.get(key, []):
+			var c: Vector3 = p[0]
+			var s: Vector3 = p[1]
+			var thin_x := s.x <= 0.06 and s.z > 0.1
+			var thin_z := s.z <= 0.06 and s.x > 0.1
+			if not (thin_x or thin_z) or s.y < 0.1:
+				continue # rack beams and other 3D pieces
+			var ok := absf(c.x) >= shell - 0.12 if thin_x else absf(c.z) >= shell - 0.12
+			for dd: float in [0.03, 0.06, 0.09, 0.12]:
+				for sg: float in [-1.0, 1.0]:
+					var q := Vector2(c.x + (sg * dd if thin_x else 0.0), c.z + (sg * dd if thin_z else 0.0))
+					if MapBuilder._blocked(boxes, base, q, c.y - 0.05, c.y + 0.05):
+						ok = true
+			if not ok:
+				print("[map %d] %s @ %s: not on a wall" % [m, key, str(c)])
+				bad += 1
+			var box := AABB(c - s * 0.5, s)
+			for w in base.get("windows", []):
+				var wc: Vector3 = w[0]
+				var ws: Vector3 = w[1]
+				var along_x := int(round(float(w[2]))) % 180 == 0
+				var wsz := Vector3(ws.x + 0.5, ws.y + 0.7, 0.6) if along_x else Vector3(0.6, ws.y + 0.7, ws.x + 0.5)
+				if box.intersects(AABB(wc - wsz * 0.5, wsz)):
+					print("[map %d] %s @ %s: covers a window" % [m, key, str(c)])
+					bad += 1
+	return bad
 
 
 func _prop_box(id: int, pos: Vector3, yaw: float) -> AABB:
