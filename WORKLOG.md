@@ -725,3 +725,20 @@ Medium quality held the 120 FPS vsync cap in the aisle, break room, rec room and
 5.8/3.0/10.3/16.0/5.0/8.0 ms; the spikes are bot-action noise, not map build. Optional scenario D as a
 whole still fails on 65/60 ms process spikes from its random post-round map rotation rebuilding
 Playground/House; the Warehouse round inside it stayed at 3.8-14.6 ms.
+## 2026-12-09 - House pass 2: materials, architecture and outdoor dressing (DeepSeek)
+Second quality pass on the House (map 2), still 214 decoys and the same routes. Added a proper
+architecture layer: real window openings (`_wall_with_openings`/`_window_row`, double-sided frames) that
+look onto a dressed exterior, painted ceilings with crown moulding and beams over the old dark platform
+undersides, a shallow pitched roof with ridge/gutters/downpipes/stepped gables, a continuous exterior
+plinth, shutters and flower boxes. Per-room floors/materials/tints (oak living/hall, warm carpet
+bedrooms, matte checker kitchen, pale checker bathroom, concrete garage, asphalt drive) and much warmer
+room lighting (kitchen pendant, bedside/desk/reading lamps, five garage lamps, lanterns and a custom
+night-lamp list). Outside the house is a neighbourhood: boundary hedges, picket fence and gate, mailbox,
+garden/street lamp posts, a No. 12 sign, yard trees, far tree line, an asphalt road with markings and
+sidewalks, seven simple neighbour houses beyond the wall and a distant parked car. Interior detail is
+non-colliding: gallery walls, clocks, mirror, towels, garage pegboard, shelf stock on sills/desks,
+fireplace logs/stone surround and an upstairs reading nook. Wardrobe/Nightstand/Dining Table/Wooden
+Chair/Stool/Armchair got wood/fabric/metal surface kinds (same collision). FPS on Medium with VSync off
+(same four views): 545/441/298/462 vs 810/688/556/604 before; the extra lights/dressing cost uncapped
+headroom but every view is still far above the 120 Hz cap. Smoke H now guards House decoy density
+(150-220). `--import` clean, scenario H and the full smoke suite passed.
