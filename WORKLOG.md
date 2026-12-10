@@ -1160,3 +1160,36 @@ Full smoke: all pass except E (known tight client quit timer under full-suite lo
    card (name, points, finds/taunts/time hidden), "best of the match" strips (finds, longest hidden,
    taunts, fakes shot) and the final scores (winner on fluoro, your row underlined). The server sends it
    as structured data (`_match_results` RPC); the old text summary remains in `status_text`.
+
+## 2026-12-10 - Map prop rework: School (docs/MAP_PROP_REFERENCE.md)
+Right-sized the School's rooms, then furnished them in clusters from the reference recipes.
+325 -> 997 decoys, 7 -> 33 named rooms. Per room (audit before -> after, decoys / types with 3+ copies):
+- Classroom B 48/7 -> 83/11 (proof room) and Classroom A 47/4 -> 83/11 (now B's mirror, `_mx`/`_mxv`).
+- The old 162 m2 Classroom A space also holds a computer lab 41/7, lost property 37/9, book store
+  20/5, supply room 17/5 and corridor A. B wing: music room 35/8, library 42/10, art store 18/5,
+  science prep 18/5.
+- Hallway 62/5 -> 53/6 (locker runs of 6-7 between doors), freeing the north strip for girls'/boys'
+  toilets 14/3 each (4 stalls, tiled back wall), nurse 17/4, head teacher 21/5, janitor 14/4, school
+  office 15/3 and an entrance lobby 9/2. Prop spawn moved to the lobby (21.5, 0) because the 2 m spawn
+  ring did not fit the 3.2 m hallway.
+- Staff room 45/6 -> 38/6, plus copy room 21/4, meeting room 16/3, resource store 13/4 and staff
+  workroom 36/6. Hunter spawn moved to (16.4, -16.4).
+- Cafeteria 51/7 -> 86/8 (two rows of four block tables, school chairs, lunch, vending pair, bin
+  station of 3), plus kitchen 18/4 and pantry 15/3 (the only room with cereal/cans).
+- Gym 39/6 -> 43/8 (bench row with kit bags and water, equipment corner, hurdles; the court ends at
+  x 19), plus PE store 14/3 (mats stacked x5) and changing room 25/3.
+- School yard 33/7 -> 111/18: activity zones (picnic spots, bike parking, bin stores, garden, play and
+  games corners) in place of the random scatter.
+Tools and code: per-room `rj.seed`; `map_detail.gd` blocks accept `"table": true` (dressed as a table,
+not a desk with drawers); `game.gd _check_win` returns if the game has already left the tree (a
+shutdown race that logged a script error in smoke K); `smoke_test.ps1 -Only D -Map n` (default 0).
+Deviations from the reference: the hallway is about 20% tiny/small (the recipe is mostly lockers);
+the small single-purpose rooms (offices, toilets, lobby) stay under 60% 3+copies on their own, with
+copies shared across neighbouring rooms; the yard is 35% tiny/small (benches and tables lead outdoors).
+Smoke: **K decoy range moved 200-330 -> 900-1100** for this rework (no other check changed). Full
+suite: all pass except E. E is a pre-existing flake: the client's 18 s quit can land before the
+Lobby respawn when the next random map is the House or Supermarket. It failed the same way on a clean
+checkout of 804d1c0 (2 of 6 runs), and here 3 of 7 alone. D on the School: in-play server process time
+3.6-13.2 ms with 12 bots. The check still fails on its first sample, which covers the map build
+(School 454 ms; map 0 also fails it with 56 ms), so a School load is about a 0.45 s hitch behind the
+loading card. The owner said a longer load is fine.

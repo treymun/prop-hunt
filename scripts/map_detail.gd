@@ -4,7 +4,8 @@ extends RefCounted
 ## placed. Everything is visual only (no collision, never a hiding spot) and is batched into
 ## one mesh per surface kind with the colour in vertex colours, so hundreds of pieces cost a
 ## handful of draw calls.
-##  - Box furniture (desks, counters, cabinets built as plain blocks/solids) gets a worktop
+##  - Box furniture (desks, counters, cabinets built as plain blocks/solids; a block with
+##    "table": true is dressed as a table) gets a worktop
 ##    with an overhang, a dark toe kick, door and drawer fronts with handles, and knee spaces
 ##    on desks - on the faces players can actually see.
 ##  - Long blank wall stretches get pictures, posters, notice boards, whiteboards, vents and
@@ -131,7 +132,7 @@ static func _furniture(b: Batch, d: Dictionary, boxes: Array) -> int:
 		var r: Vector4 = blk["r"]
 		var h := float(blk["h"])
 		items.append([Vector3(r.x, h * 0.5, r.y), Vector3(r.z, h, r.w), blk.get("color", Color(0.4, 0.32, 0.25)),
-			str(blk.get("mat", "")), blk.has("top")])
+			str(blk.get("mat", "")), blk.has("top"), bool(blk.get("table", false))])
 	var levels := _floor_levels(d)
 	for s in d.get("solids", []):
 		var c: Vector3 = s[0]
@@ -142,7 +143,7 @@ static func _furniture(b: Batch, d: Dictionary, boxes: Array) -> int:
 			if absf(bottom - lv) < 0.06:
 				on_floor = true
 		if on_floor:
-			items.append([c, sz, s[2], str(s[3]) if s.size() > 3 else "", false])
+			items.append([c, sz, s[2], str(s[3]) if s.size() > 3 else "", false, false])
 	var n := 0
 	for it: Array in items:
 		var c: Vector3 = it[0]
@@ -157,13 +158,13 @@ static func _furniture(b: Batch, d: Dictionary, boxes: Array) -> int:
 			kind = Materials.guess_block(col)
 			if kind != "wood" and kind != "painted":
 				continue
-		_dress_piece(b, d, boxes, c, s, col, kind, bool(it[4]))
+		_dress_piece(b, d, boxes, c, s, col, kind, bool(it[4]), bool(it[5]))
 		n += 1
 	return n
 
 
 static func _dress_piece(b: Batch, d: Dictionary, boxes: Array, c: Vector3, s: Vector3, col: Color,
-		kind: String, has_top: bool) -> void:
+		kind: String, has_top: bool, is_table := false) -> void:
 	var top_y := c.y + s.y * 0.5
 	var bottom := c.y - s.y * 0.5
 	# Worktop: overhangs 2.5 cm, a shade off the body (laminate counters get a stone-grey top).
@@ -178,7 +179,8 @@ static func _dress_piece(b: Batch, d: Dictionary, boxes: Array, c: Vector3, s: V
 	b.box(Vector3(c.x, bottom + kick_h * 0.5, c.z), Vector3(s.x + 0.008, kick_h, s.z + 0.008), KICK, "painted")
 	if low:
 		return # coffee tables, benches and TV units: top and plinth are enough
-	var desk := s.y <= 0.8 and minf(s.x, s.z) <= 1.2
+	# blocks marked "table" (dining and meeting tables) get legs and an apron, never drawers
+	var desk := not is_table and s.y <= 0.8 and minf(s.x, s.z) <= 1.2
 	# Fronts on every face a player can see (a face against a wall or another unit is skipped).
 	for side in 4:
 		var nrm := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][side] as Vector2

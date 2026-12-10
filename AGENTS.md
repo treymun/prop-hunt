@@ -296,6 +296,18 @@ and shoot props; props disguise themselves as objects on the map and hide.
   at yaw 0/90/180/270 before trusting `model_rot` (seven models were 90 degrees off and looked "fine"
   from a corner). Wall-type props listed in `MapDressing.WALL_FACING` are turned round automatically
   when their front is against a wall.
+- **Map density and placement reference (2026-12-10):** before any map or prop-placement work read
+  `docs/MAP_PROP_REFERENCE.md` - measured problems per room (rooms 3-10x too big, even scatter, too few
+  small props and copies), room sizes to build to, density targets, cluster/vacancy rules, a recipe
+  per room type and the doorway-screenshot checklist. Where it disagrees with the older rules below
+  (for example yaw jitter for chairs and boxes), it is the newer guidance.
+- **Room rework conventions (School, 2026-12-10):** each room sets its own `rj.seed` (5121x-5123x)
+  before its jitter, so editing one room never reshuffles the others. Rooms that are reworked by hand
+  drop their `rooms`/`wall_clutter` scatter entries. A block with `"table": true` is dressed by
+  `map_detail.gd` as a table (legs and apron) instead of a desk with drawers. `hunt_audit.gd`'s
+  per10m2 uses walkable area, so densely furnished small rooms read 20-30 (compare gross area against
+  the reference). Check fixed decoys for overlaps against walls, blocks, doorway zones and each other
+  before the screenshots; items standing on a table or bench top are expected to touch it.
 - **Prop placement rules (2026-12):** floor decoys go through `MapBuilder._room_scatter` (anchored to a
   wall/furniture face, back to it, square yaw +-7 degrees, doorways clear) - never back to random spots and
   spins. Each room's floor props come from `MapDressing.FLOOR_PROPS` by room name; when you add a room or
@@ -638,6 +650,18 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   decoy count stays 218. Day/night screenshots of every room, ceiling, window view and the yard;
   `--import` clean, full smoke passed; the Medium gym view kept the same vsync-capped frame time
   (~16.7 ms) as before the pass.
+- [x] **School room rework** (map prop rework, 2026-12-10, `docs/MAP_PROP_REFERENCE.md`): 997 decoys
+  (from ~330) in 33 named rooms instead of 6 big halls. Right-sized and furnished in clusters: Classroom
+  A is now the mirror of Classroom B (`_mx`/`_mxv` mirror x about -8); the A wing gained a computer lab,
+  lost property, book store, supply room and corridor; the hallway strip gained girls'/boys' toilets
+  (4 stalls), nurse, head teacher, janitor, school office and an entrance lobby (prop spawn); the staff
+  room split into staff room (hunter spawn), copy room, meeting room, resource store and staff
+  workroom; the cafeteria gained a kitchen and pantry behind a serving counter, with block tables and
+  school chairs in the dining hall; the gym gained a PE store and changing room (20 m court); the yard
+  got activity zones (picnic spots, bike parking, bin stores, garden, play and games corners) instead
+  of random scatter. New props ids 145-150 (Lunchbox, Pencil Case, Water Bottle, Binders, Music Stand,
+  Snare Drum; Tripo GLBs). Smoke K range moved to 900-1100. Server process frame time in play stays
+  under 16 ms with 12 bots (`smoke_test.ps1 -Only D -Map 5`).
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with

@@ -297,18 +297,18 @@ static func _playground(x: Dictionary) -> void:
 
 static func _school(x: Dictionary) -> void:
 	x["haze"] = 0.0035 # light aerial haze on clear days (outdoor depth)
-	# --- classroom B becomes the science room: microscopes on the side bench
-	for mz: float in [-16.0, -14.0, -12.0]:
-		_decoy(x, "Microscope", Vector3(6.4, 0.97, mz), 270.0)
+	# --- science prep (Classroom B wing): microscopes on the east-wall bench
+	for mz: float in [-15.0, -14.0, -13.0]:
+		_decoy(x, "Microscope", Vector3(7.45, 0.92, mz), 270.0)
 	# --- staff room: fridge, coats and a clock
-	_decoy(x, "Mini Fridge", Vector3(22.4, 0, -10.2), 270.0)
-	_decoy(x, "Umbrella Stand", Vector3(9.6, 0, -6.4), 0.0)
+	_decoy(x, "Mini Fridge", Vector3(17.25, 0, -10.5), 180.0)
+	_decoy(x, "Umbrella Stand", Vector3(11.6, 0, -4.5), 0.0)
 	_clock(x, Vector3(8.2, 2.4, -12.0), Vector3.RIGHT)
 	# --- gym: kit bags along the benches; cafeteria: water stock
-	_decoy(x, "Sports Bag", Vector3(4.0, 0, 6.8), 15.0)
-	_decoy(x, "Sports Bag", Vector3(12.5, 0, 6.6), 200.0)
+	_decoy(x, "Sports Bag", Vector3(4.65, 0, 4.6), 15.0)
+	_decoy(x, "Sports Bag", Vector3(15.8, 0, 16.95), 200.0)
 	_decoy(x, "Water Pack", Vector3(-21.2, 0, 18.0), 0.0)
-	_decoy(x, "Juice Bottles", Vector3(-21.6, 0.95, 6.8), 90.0)
+	_decoy(x, "Juice Bottles", Vector3(-18.0, 0.95, 11.5), 90.0)
 	# --- hallway: bikes by the yard door (the hallway already has boards above the lockers)
 	_decoy(x, "Bicycle", Vector3(25.05, 0, 9.0), 0.0)
 	_decoy(x, "Bicycle", Vector3(25.05, 0, 9.8), 0.0)

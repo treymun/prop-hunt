@@ -1356,7 +1356,8 @@ func _publish_votes() -> void:
 
 
 func _check_win() -> void:
-	if not multiplayer.is_server():
+	# a player can leave while the game is already being torn down (back to menu / quit)
+	if not is_inside_tree() or not multiplayer.is_server():
 		return
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
 		return

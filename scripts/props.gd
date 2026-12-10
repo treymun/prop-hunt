@@ -1019,6 +1019,13 @@ const PROPS := [
 	{"name": "Bicycle", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(1.7, 1.0, 0.6), "color": Color(0.8, 0.15, 0.15)},
 	{"name": "Stroller", "shape": "box", "size": Vector3(0.5, 1.05, 0.9), "color": Color(0.25, 0.3, 0.4)},
 	{"name": "Umbrella Stand", "shape": "box", "size": Vector3(0.33, 0.9, 0.48), "color": Color(0.3, 0.3, 0.32)},
+	# Map prop rework (1.13): small everyday props (docs/MAP_PROP_REFERENCE.md section 5), Tripo models.
+	{"name": "Lunchbox", "shape": "box", "size": Vector3(0.21, 0.24, 0.26), "color": Color(0.2, 0.45, 0.85)},
+	{"name": "Pencil Case", "shape": "box", "size": Vector3(0.25, 0.08, 0.11), "color": Color(0.5, 0.3, 0.7)},
+	{"name": "Water Bottle", "shape": "box", "size": Vector3(0.09, 0.27, 0.09), "color": Color(0.3, 0.7, 0.4)},
+	{"name": "Binders", "shape": "box", "size": Vector3(0.16, 0.32, 0.26), "color": Color(0.75, 0.2, 0.2)},
+	{"name": "Music Stand", "shape": "box", "size": Vector3(0.5, 1.25, 0.56), "color": Color(0.12, 0.12, 0.13)},
+	{"name": "Snare Drum", "shape": "box", "size": Vector3(0.4, 0.3, 0.35), "color": Color(0.75, 0.15, 0.15)},
 ]
 
 static var _meshes := {}

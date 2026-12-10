@@ -23,12 +23,13 @@
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
-#   Scenario D (optional, -Only D): 12-bot dedicated server, two rounds, frame-time samples.
+#   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|K|Q|R|U|N|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
-    [string]$Only = ""
+    [string]$Only = "",
+    [int]$Map = 0
 )
 $ErrorActionPreference = "Stop"
 if (-not $Godot) { $Godot = "C:\Users\treym\OneDrive\Desktop\Tools\Godot_v4.7.2-stable_win64_console.exe" }
@@ -457,7 +458,7 @@ if ($Only -eq "" -or $Only -eq "K") {
     $st = Read-Log $s
     Check ($st -match "built map School") "K: the server never built the School map"
     Check ((Read-Log $c1) -match "built map School") "K: the client never built the School map"
-    Check ($st -match "built map School \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "K: School decoy density is outside 200-330"
+    Check ($st -match "built map School \((9[0-9][0-9]|10[0-9][0-9]|1100) decoys\)") "K: School decoy density is outside 900-1100"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "K: round was not 1 hunter vs 2 props"
 }
 
@@ -538,7 +539,7 @@ if ($Only -eq "D") {
     $port = 29000 + (Get-Random -Maximum 200)
     $runs = @()
     $s = Start-Godot "D_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=12",
-        "--map=0", "--hide-time=5", "--hunt-time=20", "--rounds=2", "--last-stand=0", "--perf-log",
+        "--map=$Map", "--hide-time=5", "--hunt-time=20", "--rounds=2", "--last-stand=0", "--perf-log",
         "--quit-after=110")
     $runs += $s
     Start-Sleep -Seconds 2
