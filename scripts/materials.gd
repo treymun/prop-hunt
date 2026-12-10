@@ -6,8 +6,8 @@ extends RefCounted
 ## any size, so maps never need UVs. Low quality skips textures; Medium uses textures
 ## plus soft normal maps; High uses full-strength normals and stronger post-processing.
 ##
-## Surface kinds: concrete, plaster, wood_floor, wood, tile, carpet, grass, asphalt,
-## metal, painted_metal, painted, glass, fabric, dirt.
+## Surface kinds: concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass,
+## asphalt, metal, painted_metal, painted, glass, fabric, dirt.
 ## Tuning lives here because these are look settings, not gameplay balance.
 
 const TEXTURE_SIZE := 128
@@ -22,6 +22,7 @@ const KINDS := {
 	"wood_floor": {"rough": 0.52, "metal": 0.0, "scale": 0.3, "bump": 0.65, "spec": 0.55},
 	"wood": {"rough": 0.62, "metal": 0.0, "scale": 0.65, "bump": 0.5, "spec": 0.45},
 	"tile": {"rough": 0.22, "metal": 0.0, "scale": 0.5, "bump": 0.7, "spec": 0.65},
+	"vinyl": {"rough": 0.78, "metal": 0.0, "scale": 0.42, "bump": 0.32, "spec": 0.2},
 	"carpet": {"rough": 1.0, "metal": 0.0, "scale": 1.3, "bump": 0.45, "spec": 0.12},
 	"grass": {"rough": 1.0, "metal": 0.0, "scale": 0.17, "bump": 0.55, "spec": 0.18},
 	"asphalt": {"rough": 0.91, "metal": 0.0, "scale": 0.24, "bump": 0.55, "spec": 0.3},
@@ -251,6 +252,20 @@ static func _make_image(kind: String) -> Image:
 					var grout := smoothstep(0.008, 0.045, edge)
 					var shade := 0.8 + 0.1 * _hash2(ix, iy) + _fbm(n, u, v, 24.0, 24.0, 1) * 0.035
 					val = lerpf(0.4, shade, grout)
+				"vinyl":
+					# Large-format vinyl tile: soft seams and gentle mottling, matte enough
+					# that a shop floor reads as floor instead of a mirror.
+					var big := 2.0
+					var vx := u * big
+					var vy := v * big
+					var vix := int(floor(vx))
+					var viy := int(floor(vy))
+					var vfx := vx - float(vix)
+					var vfy := vy - float(viy)
+					var vedge := minf(minf(vfx, 1.0 - vfx), minf(vfy, 1.0 - vfy))
+					var vseam := smoothstep(0.004, 0.032, vedge)
+					var vshade := 0.86 + 0.055 * _hash2(vix, viy) + _fbm(n, u, v, 10.0, 10.0, 2) * 0.035
+					val = lerpf(0.62, vshade, vseam)
 				"carpet":
 					var f := _fbm(n, u, v, 36.0, 36.0, 2)
 					var fib := 0.5 + 0.5 * sin((u * 92.0 + v * 37.0) * TAU)
