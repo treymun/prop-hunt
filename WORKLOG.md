@@ -951,3 +951,47 @@ full smoke suite run.
 - Fixed an exit leak the .ogg files introduced (playbacks still running at quit): main.gd stops
   every audio player and clears the Sfx cache in `_exit_tree`. Smoke A now checks the committed
   music/footstep files load and the hide/hunt/winner announcer lines fire.
+
+
+## 2026-12-10 - Map pass 3: every map, every aspect (1.6.0)
+- Lighting: day ambient is now a neutral warm colour mixed with 40% sky (`ambient_color`,
+  `sky_ambient` map keys) - the pure blue-sky ambient made every grey concrete floor read navy indoors.
+  Night and storms keep 75% sky light. High quality adds SSIL bounce light. Outdoor maps (House,
+  Supermarket, Playground, School) get a light clear-day aerial haze (`haze`, sky unaffected).
+- Materials at real-world scale: tiles ~40 cm (were 1 m) and matte (roughness 0.22 -> 0.42),
+  floor boards ~19 cm wide with one butt joint per board (were 83 cm), vinyl ~60 cm, concrete less
+  specular; tile/wood_floor/vinyl textures are 256 px with 128 px normal maps. Lawns get broad
+  worn/lush patches.
+- Chequered floors are one plane with a generated 2x2-cell texture (`Materials.checker`) instead of a
+  mesh per cell; cells are capped at 0.6 m (the Warehouse break room had 2 m squares).
+- New `scripts/map_dressing.gd` (MapDressing, merged in `defs()`): pallet racks with walkable decks,
+  look-alike stock and real decoys on the base (Warehouse west bay x2, loading bay, Office storage),
+  lit server cabinets, framed pictures, pin boards and clocks, and the new props on every map.
+  `tools/dress_check.gd` checks every addition against walls, blocks, solids, fixed decoys, doorway
+  and spawn clearance and the map edge (must print 0 problems). `tools/map_plan.gd` draws top-down
+  floor plans for planning.
+- 17 new Tripo Smart Mesh props (P1, ids 128-144): Juice Bottles, Detergent Jug, Chip Bags, Pasta
+  Boxes, Toilet Paper, Water Pack, Forklift, Cable Spool, Mini Fridge, Dresser, Floor Mirror, Ironing
+  Board, Microscope, Sports Bag, Bicycle, Stroller, Umbrella Stand (an 18th, a safety cabinet, came out
+  broken and was dropped). Facing checked with prop_preview; six needed a 90 degree model_rot.
+- Supermarket shelves cycle chips, pasta, juice, water packs, detergent and toilet paper instead of
+  one red can model everywhere. Office server racks: the model's near-black texture was lifted
+  (mean 31 -> 78) and the room has two more cool ceiling lights. House upstairs: study desk with
+  monitor, lamp and microscope, coffee table, bean bag, rugs, dressers, mirrors, ironing corner,
+  bookshelf, stroller, framed art.
+- Prop placement (owner: "a lot of it doesn't make sense and just feels random"). Floor decoys no
+  longer land at any spot and any angle: `MapBuilder._room_scatter` samples 14 spots per prop and
+  keeps the one nearest an anchor - indoors a wall or furniture face within 1 m, in the open parks
+  also other decoys within 1.6 m (picnic gear gathers by the tables) - then turns its back to it,
+  square to the room with a few degrees of play, and keeps 1 m clear of doorways. Desk/shelf-top
+  scatter uses square yaws with small jitter instead of full spins.
+- Every room's floor list is now chosen per room (`MapDressing.FLOOR_PROPS`, plus `WALL_PROPS` for
+  the House upstairs) - no printers in the rec room, paint buckets in the bathroom, can stacks on
+  bedroom floors, boxes and stools on park lawns. Hand-placed decoys that did not fit their room are
+  swapped for same-size props that do (`FIXED_SWAP`: cereal and cans in the bathroom become detergent
+  and toilet paper, paint on supermarket shelves becomes detergent, etc.). Office storage got a
+  delivery pallet island in its empty half. Decoys per map 295-324, smoke guard 200-330.
+- Exit leak fix: a delayed announcer line could start inside the 0.2 s `Sfx.quit_clean` window and
+  leave its .ogg in use at exit (flaky "2 resources still in use" in smoke L/G under load). Sfx now
+  refuses new sounds once quitting starts.
+- Uncapped Medium FPS after the pass: 724 / 519 / 710 / 585 / 581 / 554 (all six maps).

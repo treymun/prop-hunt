@@ -1002,6 +1002,23 @@ const PROPS := [
 	{"name": "Road Barrier", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.3, 0.83, 0.45), "color": Color(0.95, 0.45, 0.1)},
 	{"name": "Ball Cart", "shape": "box", "size": Vector3(1.0, 0.76, 0.73), "color": Color(0.6, 0.6, 0.62)},
 	{"name": "Skateboard", "shape": "box", "size": Vector3(0.8, 0.16, 0.26), "color": Color(0.3, 0.5, 0.8)},
+	{"name": "Juice Bottles", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(0.43, 0.21, 0.22), "color": Color(0.95, 0.6, 0.2)},
+	{"name": "Detergent Jug", "shape": "box", "size": Vector3(0.15, 0.36, 0.23), "color": Color(0.2, 0.45, 0.9)},
+	{"name": "Chip Bags", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(0.62, 0.3, 0.14), "color": Color(0.95, 0.75, 0.15)},
+	{"name": "Pasta Boxes", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(0.47, 0.35, 0.13), "color": Color(0.2, 0.35, 0.75)},
+	{"name": "Toilet Paper", "shape": "box", "size": Vector3(0.34, 0.45, 0.32), "color": Color(0.95, 0.95, 0.97)},
+	{"name": "Water Pack", "shape": "box", "size": Vector3(0.37, 0.37, 0.4), "color": Color(0.55, 0.75, 0.95)},
+	{"name": "Forklift", "shape": "box", "size": Vector3(1.05, 2.2, 2.4), "color": Color(0.95, 0.7, 0.1)},
+	{"name": "Cable Spool", "shape": "box", "size": Vector3(1.0, 1.0, 0.52), "color": Color(0.6, 0.45, 0.3)},
+	{"name": "Mini Fridge", "shape": "box", "size": Vector3(0.5, 0.86, 0.5), "color": Color(0.85, 0.85, 0.87)},
+	{"name": "Dresser", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(1.2, 0.92, 0.6), "color": Color(0.55, 0.36, 0.22)},
+	{"name": "Floor Mirror", "shape": "box", "size": Vector3(0.55, 1.6, 0.36), "color": Color(0.8, 0.85, 0.9)},
+	{"name": "Ironing Board", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(1.3, 0.9, 0.4), "color": Color(0.7, 0.75, 0.8)},
+	{"name": "Microscope", "shape": "box", "size": Vector3(0.22, 0.4, 0.16), "color": Color(0.9, 0.9, 0.92)},
+	{"name": "Sports Bag", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(0.65, 0.42, 0.4), "color": Color(0.2, 0.3, 0.6)},
+	{"name": "Bicycle", "model_rot": Vector3(0, 90, 0), "shape": "box", "size": Vector3(1.7, 1.0, 0.6), "color": Color(0.8, 0.15, 0.15)},
+	{"name": "Stroller", "shape": "box", "size": Vector3(0.5, 1.05, 0.9), "color": Color(0.25, 0.3, 0.4)},
+	{"name": "Umbrella Stand", "shape": "box", "size": Vector3(0.33, 0.9, 0.48), "color": Color(0.3, 0.3, 0.32)},
 ]
 
 static var _meshes := {}

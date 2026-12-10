@@ -73,10 +73,11 @@ static var _cache := {}
 static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist
 static var _dir := "" # override folder (default SFX_DIR, or --sfx-dir=PATH for tests)
 static var _dir_parsed := false
+static var _quitting := false # set by quit_clean: nothing new may start playing after it
 
 
 static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if _quitting or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(kind)
@@ -100,6 +101,9 @@ static func clear_cache() -> void:
 static func quit_clean(tree: SceneTree, code := 0) -> void:
 	if tree == null:
 		return
+	# A delayed announcer line or round sound can fire inside the 0.2 s quit window and load a
+	# fresh .ogg that is still playing at exit (seen as "2 resources still in use" under load).
+	_quitting = true
 	for t in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for n in tree.root.find_children("*", t, true, false):
 			n.stop()
@@ -126,7 +130,7 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 
 ## Non-positional sound (UI feedback for the local player).
 static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
-	if parent == null or not parent.is_inside_tree():
+	if _quitting or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)

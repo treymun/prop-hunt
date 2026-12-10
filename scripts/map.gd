@@ -70,6 +70,8 @@ static var _window_mat_clear: StandardMaterial3D
 static func defs() -> Array:
 	if _defs.is_empty():
 		_defs = [_def_warehouse(), _def_office(), _def_house(), _def_supermarket(), _def_playground(), _def_school()]
+		for i in _defs.size():
+			MapDressing.merge(_defs[i], i) # map pass 3 additions (scripts/map_dressing.gd)
 	return _defs
 
 
@@ -3375,17 +3377,24 @@ static func _def_supermarket() -> Dictionary:
 	# ---- four long grocery aisles with stocked boards on both faces
 	var shelf_x: Array[float] = [-9.0, -3.0, 3.0, 9.0]
 	# each shelf row is a section: cereal/snacks, cans, drinks, cleaning
+	# Map pass 3: the new grocery models break up the old wall of identical cans.
+	var chips := PropLibrary.id_of("Chip Bags")
+	var pasta := PropLibrary.id_of("Pasta Boxes")
+	var juice := PropLibrary.id_of("Juice Bottles")
+	var water := PropLibrary.id_of("Water Pack")
+	var detergent := PropLibrary.id_of("Detergent Jug")
+	var tissue := PropLibrary.id_of("Toilet Paper")
 	var shelf_sections: Array = [
-		[32, loaf, 32, 1],
-		[33, 33, 1, 33],
-		[soda_crate, 33, soda_crate, 1],
-		[13, 1, 13, 33],
+		[32, chips, loaf, pasta],
+		[33, pasta, 1, 33],
+		[juice, soda_crate, water, 1],
+		[detergent, tissue, detergent, 33],
 	]
 	var shelf_fill: Array = [
-		[32, loaf],
-		[33],
-		[soda_crate, 33],
-		[13, 33],
+		[32, chips, pasta, loaf],
+		[33, pasta, 33, chips],
+		[juice, soda_crate, water, juice],
+		[detergent, tissue, detergent, tissue],
 	]
 	var slots: Array[float] = [-10.6, -8.4, -6.2, -4.0, -1.8, 0.4, 2.6, 4.8, 7.0]
 	var goods_levels: Array[float] = [0.4, 1.08, 1.80]
@@ -6223,10 +6232,13 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			n += _wall_scatter(map, rng, wc[0], wy, int(wc[1]), wc[2],
 				upper_occupied if wy > 1.0 else occupied, boxes, d, n)
 		print("[PH] wall clutter: %d of %d placed" % [n - wall_n, wall_want])
+	# Floor decoys stand near walls, furniture or other decoys, backs to them (map pass 3:
+	# fully random spots and yaws made rooms look like the props had been thrown in).
+	var anchor_boxes := _solid_boxes(d)
 	for room in d["rooms"]:
-		n += _scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, n, 1.0)
+		n += _room_scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, anchor_boxes, d, n)
 	for room in d.get("upper_rooms", []):
-		n += _scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, n, 1.0)
+		n += _room_scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, anchor_boxes, d, n)
 	for sg in d.get("signs", []):
 		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
 	return map
@@ -6248,11 +6260,95 @@ static func _scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: fl
 		var pos := Vector2(
 			rng.randf_range(rect.position.x + margin, rect.end.x - margin),
 			rng.randf_range(rect.position.y + margin, rect.end.y - margin))
-		var yaw := rng.randf() * TAU
+		# Square to the furniture with a little play, not spun to any angle.
+		var yaw := float(rng.randi() % 4) * PI * 0.5 + rng.randf_range(-0.2, 0.2)
 		if not _free(occupied, pos, radius):
 			continue
 		occupied.append([pos, radius])
 		_decoy(map, id, Vector3(pos.x, y, pos.y), yaw, first_index + placed)
+		placed += 1
+	return placed
+
+
+## Floor decoys for a room: each placement samples candidate spots and keeps the one
+## closest to something it can belong to (a wall, furniture or another decoy, within
+## ANCHOR_REACH), then turns its back to that anchor with a few degrees of play. Doorways
+## keep 1 m clear. Falls back to the nearest-anchored valid spot so counts stay stable.
+const ANCHOR_REACH := 1.6
+static func _room_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: float, want: int,
+		ids: Array, occupied: Array, boxes: Array, d: Dictionary, first_index: int) -> int:
+	var placed := 0
+	var doors: Array = d.get("doorways", [])
+	var dirs: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+	# Indoors a prop belongs against a wall or furniture; only open parks (no walls) may
+	# group props around each other (picnic gear by the tables, toys by the play kit).
+	var outdoor := (d["walls"] as Array).is_empty()
+	var reach := ANCHOR_REACH if outdoor else 1.0
+	var rounds := 0
+	while placed < want and rounds < want * 6:
+		rounds += 1
+		var id: int = ids[rng.randi() % ids.size()]
+		var s := PropLibrary.size(id)
+		var radius := Vector2(s.x, s.z).length() * 0.5
+		var margin := minf(radius + 0.15, minf(rect.size.x, rect.size.y) * 0.5 - 0.01)
+		var best := Vector2.INF
+		var best_dist := INF
+		var best_dir := Vector2.ZERO
+		for c in 14:
+			var pos := Vector2(
+				rng.randf_range(rect.position.x + margin, rect.end.x - margin),
+				rng.randf_range(rect.position.y + margin, rect.end.y - margin))
+			if not _free(occupied, pos, radius):
+				continue
+			var clear := true
+			for g: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				if _blocked(boxes, d, pos + g * radius * 0.7, y + 0.05, y + maxf(s.y, 0.3)):
+					clear = false
+					break
+			if not clear:
+				continue
+			for dw in doors:
+				if pos.distance_to(dw[0]) < float(dw[1]) * 0.5 + radius + 1.0:
+					clear = false
+			if not clear:
+				continue
+			# nearest anchor: a solid face in one of the four room directions...
+			var dist := INF
+			var dir := Vector2.ZERO
+			for dv: Vector2 in dirs:
+				var k := radius
+				while k <= radius + reach:
+					if _blocked(boxes, d, pos + dv * k, y + 0.1, y + 1.0):
+						if k - radius < dist:
+							dist = k - radius
+							dir = dv
+						break
+					k += 0.12
+			# ...or another decoy (props gather in groups instead of standing alone)
+			for o in occupied:
+				if outdoor and o is Array and (o as Array).size() == 2:
+					var gap: float = pos.distance_to(o[0]) - radius - float(o[1])
+					if gap < dist:
+						dist = gap
+						dir = ((o[0] as Vector2) - pos).normalized()
+			if dist < best_dist:
+				best_dist = dist
+				best = pos
+				best_dir = dir
+		if best == Vector2.INF:
+			continue
+		if best_dist > reach and rounds < want * 3:
+			continue # nothing to belong to here yet: try again, accept a loner only late
+		var yaw := rng.randf_range(-0.12, 0.12)
+		if best_dir != Vector2.ZERO:
+			var away := -best_dir
+			if absf(away.x) > absf(away.y):
+				away = Vector2(signf(away.x), 0)
+			else:
+				away = Vector2(0, signf(away.y))
+			yaw += atan2(away.x, away.y)
+		occupied.append([best, radius])
+		_decoy(map, id, Vector3(best.x, y, best.y), yaw, first_index + placed)
 		placed += 1
 	return placed
 
@@ -6458,7 +6554,7 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_sky_contribution = 1.0 # restyled per map/time in _style_environment
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Filmic ACES keeps highlights from blowing out (the old FILMIC curve washed walls out).
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -6472,6 +6568,13 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 		env.ssao_power = 1.8
 		env.ssao_detail = 0.4 if q == 1 else 0.6
 		env.ssao_light_affect = 0.12
+	# Screen-space bounce light on High: floors tint the walls and corners fill in softly.
+	env.ssil_enabled = q >= 2
+	if q >= 2:
+		env.ssil_radius = 3.0
+		env.ssil_intensity = 0.8
+		env.ssil_sharpness = 0.98
+		env.ssil_normal_rejection = 1.0
 	env.glow_enabled = q >= 1
 	if q >= 1:
 		env.glow_intensity = 0.35
@@ -6574,10 +6677,18 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	sky_mat.sky_energy_multiplier = sky_energy
 	sky_mat.ground_energy_multiplier = ground_energy
 	env.ambient_light_energy = ambient
+	# A blue sky as the only ambient source turns every grey floor navy indoors. Mix in a
+	# neutral warm ambient by day; night and storms keep the cooler sky light.
+	env.ambient_light_color = d.get("ambient_color", Color(0.8, 0.77, 0.72))
+	env.ambient_light_sky_contribution = 0.75 if night or weather != PH.WEATHER_OFF else float(d.get("sky_ambient", 0.4))
 	env.glow_intensity = glow
 	env.glow_hdr_threshold = glow_threshold
 	env.tonemap_exposure = exposure
+	if fog_density <= 0.0 and float(d.get("haze", 0.0)) > 0.0: # clear-day aerial haze for depth
+		fog_density = float(d["haze"])
+		fog_color = horizon.lerp(Color(0.85, 0.87, 0.9), 0.3)
 	env.fog_enabled = fog_density > 0.0
+	env.fog_sky_affect = 0.0 if not night and weather == PH.WEATHER_OFF else 1.0
 	if env.fog_enabled:
 		env.fog_light_color = fog_color
 		env.fog_density = fog_density
@@ -6914,22 +7025,19 @@ static func _lit_box(map: Node3D, center: Vector3, size: Vector3, color: Color, 
 
 ## Chequered floor tiles (visual only), e.g. the warehouse break room.
 static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, color_b: Color, kind := "tile") -> void:
-	tile = maxf(tile, 0.5)
+	# Real floor tiles are 30-60 cm; bigger cells read as a giant board game.
+	tile = clampf(tile * 0.5, 0.3, 0.6) if tile > 0.6 else maxf(tile, 0.3)
 	var cols := maxi(1, roundi(rect.size.x / tile))
 	var rows := maxi(1, roundi(rect.size.y / tile))
-	var sx := rect.size.x / float(cols)
-	var sz := rect.size.y / float(rows)
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(sx - 0.01, 0.024, sz - 0.01)
-	var mat_a := Materials.surface(kind, color_a)
-	var mat_b := Materials.surface(kind, color_b)
-	for ix in cols:
-		for iz in rows:
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = mat_a if (ix + iz) % 2 == 0 else mat_b
-			mi.position = Vector3(rect.position.x + (ix + 0.5) * sx, 0.012, rect.position.y + (iz + 0.5) * sz)
-			map.add_child(mi)
+	var mesh := PlaneMesh.new()
+	mesh.size = rect.size
+	var mi := MeshInstance3D.new()
+	mi.name = "Checker"
+	mi.mesh = mesh
+	mi.material_override = Materials.checker(kind, color_a, color_b, Vector2(cols, rows))
+	mi.position = Vector3(rect.get_center().x, 0.026, rect.get_center().y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map.add_child(mi)
 
 
 ## Baseboards and wainscot on both faces of every wall, plus the inner faces of the

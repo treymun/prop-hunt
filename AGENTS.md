@@ -99,6 +99,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `ui_theme.gd` (`UiTheme`) | Shared menu theme built in code (buttons, fields, sliders with a visible track, pill on/off switches, gold-underlined tabs, drop-downs, slim scroll bars); `main.gd` merges it into the default theme once at startup, so every menu and the chat box match |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); real window openings (`_wall_openings`/`_glass_row`) with double-sided frames and collision, invisible `barriers`; `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
+| `map_dressing.gd` (`MapDressing`) | Map pass 3 additions merged into each map definition by `MapBuilder.defs()` (`merge`; `extra(map_id)` returns one map's additions): `_rack` pallet racks (uprights, walkable decks, look-alike stock, real decoys on the base), `_server` lit server cabinets, `_frame` / `_board` / `_clock` wall decor, the 2026-12 Tripo props, per-map `haze`. Same keys as a map definition; arrays are appended. Check every placement with `godot --headless --path . -s tools/dress_check.gd` (overlaps with walls/blocks/solids/fixed decoys, doorway and spawn clearance, map edge) - it must print `DRESS CHECK: 0 problems` |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
@@ -225,11 +226,24 @@ and shoot props; props disguise themselves as objects on the map and hide.
   street stays visible above it.
 - **Rendering and materials:** every map/prop surface goes through `Materials.surface(kind, color)`
   (`scripts/materials.gd`), which caches one `StandardMaterial3D` per kind+colour+quality and shares a
-  generated 128 px texture per kind. Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
+  generated 128 px texture per kind (256 px for the floor kinds tile, wood_floor and vinyl - `HI_RES`). Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
   vinyl (matte large-format shop floor), carpet, grass, asphalt, metal, painted_metal, painted, glass,
   fabric, dirt. Map surfaces use world-space triplanar UVs (boxes of any size tile correctly); props use
   object-space triplanar so the texture moves with them. Colours are still the map's albedo tint, so the
   maps keep their look.
+- **Prop placement rules (2026-12):** floor decoys go through `MapBuilder._room_scatter` (anchored to a
+  wall/furniture face, back to it, square yaw +-7 degrees, doorways clear) - never back to random spots and
+  spins. Each room's floor props come from `MapDressing.FLOOR_PROPS` by room name; when you add a room or
+  a prop, add it to the right room's list there, and only props that would really be in that room.
+  Hand-placed decoys that do not suit the room are swapped in `MapDressing.FIXED_SWAP`.
+- **Map pass 3 look rules (2026-12):** real-world scales - tiles about 40 cm, floor boards about 19 cm
+  wide, vinyl about 60 cm; floors stay matte (tile roughness 0.42). Chequered floors (`checker`) are ONE
+  plane with a generated 2x2-cell texture (`Materials.checker`), cells capped at 0.6 m, never a mesh per
+  cell. Day ambient light mixes a neutral warm colour (`ambient_color`, default (0.8, 0.77, 0.72)) with
+  the sky (`sky_ambient`, default 0.4) because a pure blue-sky ambient turned grey floors navy indoors;
+  night/storms keep 0.75 sky. High quality adds SSIL (bounce light). Outdoor maps set `haze` (clear-day
+  fog density, sky unaffected). Plan room layouts with `tools/map_plan.gd` (top-down PNG with grid,
+  walls, blocks, decoys, doorways, spawns; `--upper` for the House upper floor).
   A map def can name `floor_mat`/`wall_mat`, and blocks/platforms/ramps accept a `"mat"` key; `solids`,
   `wall_panels` and tint entries accept an optional trailing mat (tints: `[rect, color, "tile"]` or
   `[rect, color, y, thickness, "tile"]`; checker: a 5th mat). Without a mat the block kind is guessed
