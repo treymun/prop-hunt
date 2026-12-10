@@ -194,6 +194,23 @@ const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.76)
 static var _materials := {}
 
 
+## A loose AK magazine (the primitive mag parts) for the first-person reload animation.
+static func make_ak_mag() -> Node3D:
+	var root := Node3D.new()
+	root.name = "ReloadMag"
+	for p: Array in AK47:
+		if p[4] != "mag":
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary.part_mesh("box" if p[0] == "box" else "cyl", p[1])
+		mi.material_override = material(p[4])
+		mi.position = p[2]
+		mi.rotation_degrees = p[3]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	return root
+
+
 static func make_ak47(world: bool) -> Node3D:
 	return _build("AK47", AK47, AK47_MUZZLE, world)
 

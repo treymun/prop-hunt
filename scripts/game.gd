@@ -1323,6 +1323,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				hit_prop = true
 				_notify.rpc_id(shooter.peer_id, "hitmarker")
 				_notify.rpc_id(c.peer_id, "hurt")
+				_hit_knockback.rpc_id(c.peer_id, to - origin) # (hunters just get the direction marker)
 				if c.server_damage(PH.SNIPER_DAMAGE):
 					shooter.score += PH.SCORE_SNIPE
 					_snipes += 1
@@ -1332,7 +1333,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 							PropLibrary.prop_name(shooter.current_form()), c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
-			_hit_puff.rpc(to)
+			_hit_puff.rpc(to, c.peer_id, to - origin)
 			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
 			_notify.rpc_id(c.peer_id, "hurt")
@@ -1366,8 +1367,20 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			if shooter.server_damage(PH.DECOY_PENALTY):
 				_death_fx.rpc(shooter.global_position)
 				_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
-	_shot_fx.rpc(shooter.peer_id, origin, to, hit_prop)
+	var impact := ""
+	var normal := Vector3.UP
+	if not hit.is_empty() and not hit_prop and not (hit["collider"] is PlayerScript):
+		impact = _impact_group(hit["collider"], to)
+		normal = hit["normal"]
+	_shot_fx.rpc(shooter.peer_id, origin, to, hit_prop, impact, normal)
 	_check_win()
+
+
+## Server: which bullet-impact set (dust, sparks, splinters...) a world hit uses.
+func _impact_group(c: Object, at: Vector3) -> String:
+	if c is Node and ((c as Node).is_in_group("decoy") or (c as Node).is_in_group("lookalike")):
+		return "prop"
+	return str(PH.IMPACT_SURFACE.get(MapBuilder.surface_kind(map_id, c, at), "concrete"))
 
 
 ## Server: 8 shotgun pellet rays. Damage is pooled per prop (one hurt flash, one kill feed).
@@ -1381,6 +1394,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var prop_pellets := 0
 	var decoy_hits := 0
 	var clone_fooled := {} # clone owner id -> true, counted once per shotgun blast
+	var impacts: Array = [] # [pos, normal, group] for a few world pellet hits (effects only)
 	for i in PH.SHOTGUN_PELLETS:
 		var ang := randf() * TAU
 		var spread := sqrt(randf()) * max_offset
@@ -1393,6 +1407,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			continue
 		ends.append(hit["position"])
 		var c: Object = hit["collider"]
+		if not (c is PlayerScript) and impacts.size() < 5:
+			impacts.append([hit["position"], hit["normal"], _impact_group(c, hit["position"])])
 		if c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			var id: int = c.peer_id
 			prop_damage[id] = int(prop_damage.get(id, 0)) + PH.SHOTGUN_DAMAGE
@@ -1429,7 +1445,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		else:
 			_maybe_boost(p)
 	for id in puff_at:
-		_hit_puff.rpc(puff_at[id])
+		_hit_puff.rpc(puff_at[id], int(id), puff_at[id] - origin)
 	if hit_any:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
@@ -1439,7 +1455,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		if shooter.server_damage(PH.DECOY_PENALTY * decoy_hits):
 			_death_fx.rpc(shooter.global_position)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
-	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any)
+	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any, impacts)
 	print("[PH] %s fired the shotgun (%d prop(s) hit)" % [shooter.display_name, prop_damage.size()])
 
 
@@ -1785,6 +1801,8 @@ func notice(text: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func _hit_knockback(dir: Vector3) -> void:
 	var me: Node = local_player()
+	if hud:
+		hud.damage_from(-dir)
 	if me and me.has_method("apply_knockback"):
 		me.apply_knockback(dir)
 
@@ -1998,9 +2016,12 @@ func _spray_tag(path: String, pos: Vector3, normal: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "unreliable")
-func _hit_puff(pos: Vector3) -> void:
+func _hit_puff(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 	if multiplayer.is_server():
 		print("[PH] hit puff")
+	var victim := get_player(victim_id)
+	if victim:
+		victim.flinch(dir)
 	var parts := CPUParticles3D.new()
 	parts.one_shot = true
 	parts.amount = 14
@@ -2080,30 +2101,75 @@ func _muzzle_flash(at: Vector3, big: bool) -> void:
 
 
 @rpc("authority", "call_local", "unreliable")
-func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> void:
+func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impact := "",
+		normal := Vector3.UP) -> void:
 	var shooter := get_player(shooter_id)
 	var sniper: bool = shooter != null and shooter.armed
-	Sfx.play_at(self, "sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
+	_gun_sound("sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", to)
 	if shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
 		_muzzle_flash(from, sniper)
+		_gun_smoke(from, 5 if sniper else 2)
+		_eject_casing(shooter, Color(0.85, 0.66, 0.3), 0.4)
 	_tracer(from, to, Color(1.0, 0.3, 0.25) if sniper else Color(1.0, 0.85, 0.35),
 			0.035 if sniper else 0.018, 0.5 if sniper else 0.15)
+	if impact != "":
+		GunFx.impact(self, to, normal, impact)
 
 
 @rpc("authority", "call_local", "unreliable")
-func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool) -> void:
+func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, impacts: Array = []) -> void:
 	var shooter := get_player(shooter_id)
-	Sfx.play_at(self, "shotgun", from, -3.0)
+	_gun_sound("shotgun", from, -3.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", from, -2.0)
 	if shooter:
 		from = shooter.muzzle_position()
 		_muzzle_flash(from, false)
+		_gun_smoke(from, 6)
+		_eject_casing(shooter, Color(0.72, 0.16, 0.12), 0.55)
+	for i in impacts.size():
+		var imp: Array = impacts[i]
+		GunFx.impact(self, imp[0], imp[1], str(imp[2]), i == 0) # one impact sound per blast
 	for e in ends:
 		_tracer(from, e, Color(1.0, 0.78, 0.32), 0.018, 0.12)
+
+
+## Gunshot audio in layers: the close report fades into a distant crack with range, plus an
+## indoor slap or an outdoor echo tail depending on whether there is a roof over the shooter.
+func _gun_sound(kind: String, at: Vector3, vol: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(at) if cam else 0.0
+	var far := clampf((d - PH.GUN_DISTANT_NEAR) / (PH.GUN_DISTANT_FAR - PH.GUN_DISTANT_NEAR), 0.0, 1.0)
+	if far < 0.97:
+		Sfx.play_at(self, kind, at, vol + linear_to_db(1.0 - far * 0.85))
+	if far > 0.03:
+		Sfx.play_at(self, kind + "_distant", at, vol + 2.0 + linear_to_db(far), 40.0)
+	var roof := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(at, at + Vector3.UP * 9.0, PH.LAYER_WORLD))
+	Sfx.play_at(self, "gun_tail_indoor" if not roof.is_empty() else "gun_tail_outdoor", at,
+		vol - (10.0 if kind == "ak" else 6.0), 14.0)
+
+
+func _gun_smoke(at: Vector3, puffs: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	GunFx.smoke(self, at, puffs)
+
+
+## A spent case (or shotgun shell) flips out of the shooter's gun and tinkles on the floor.
+func _eject_casing(shooter: Node, color: Color, delay: float) -> void:
+	if DisplayServer.get_name() == "headless" or shooter.camera == null:
+		return
+	var b: Basis = shooter.camera.global_transform.basis
+	var at: Vector3 = shooter.muzzle_position() + b.z * 0.42 + b.x * 0.03 + b.y * 0.04
+	GunFx.casing(self, at, b.x * 1.0 + b.y * 0.9 + b.z * 0.3, color)
+	var floor_at: Vector3 = shooter.global_position + b.x * 0.6
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func() -> void: Sfx.play_at(self, "casing", floor_at, -12.0))
 
 
 func _tracer(from: Vector3, to: Vector3, color: Color, width: float, fade: float) -> void:

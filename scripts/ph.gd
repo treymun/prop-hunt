@@ -28,6 +28,29 @@ const STEP_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_
 	"fabric": "carpet", "metal": "metal", "painted_metal": "metal"}
 const REVEAL_SURVIVED := Color(0.45, 1.0, 0.55) # end-of-round hiding spot markers
 const REVEAL_FOUND := Color(1.0, 0.45, 0.4)
+# Gunplay (quality pass 6). Damage, fire rate and the decoy penalty are unchanged.
+const AK_SPREAD_BASE := 0.22 # degrees: a first shot while standing still
+const AK_SPREAD_MOVING := 1.4 # extra degrees at sprint speed
+const AK_SPREAD_AIR := 2.4 # extra degrees while airborne
+const AK_BLOOM_PER_SHOT := 0.3 # each AK shot widens the cone...
+const AK_BLOOM_MAX := 2.2
+const AK_BLOOM_RECOVER := 6.0 # ...and it closes again at this many degrees per second
+const AK_CROUCH_SPREAD := 0.6 # spread multipliers
+const AK_ADS_SPREAD := 0.4
+const AK_ADS_FOV := 0.72 # aim down sights: x the player's field of view
+const AK_ADS_MOVE := 0.6 # move speed while aiming (no sprinting)
+const AK_ADS_TIME := 0.14 # seconds to raise the sights
+const AK_RECOIL_UP := [0.5, 0.55, 0.6, 0.6, 0.55, 0.5, 0.45, 0.4, 0.36, 0.32, 0.3] # degrees per shot
+const AK_RECOIL_SIDE := 0.3 # degrees of left/right drift once a spray settles in
+const AK_RECOIL_RECOVER := 0.6 # share of the climb pulled back after a burst
+const GUN_DISTANT_NEAR := 14.0 # gun audio blends from the close to the distant layer
+const GUN_DISTANT_FAR := 42.0
+const IMPACT_HOLE_LIFE := 10.0 # seconds a bullet hole stays before fading
+const IMPACT_HOLE_MAX := 48
+# Bullet impact set per surface kind; anything else is "concrete" (decoys use "prop")
+const IMPACT_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",
+	"tile": "tile", "vinyl": "tile", "carpet": "carpet", "fabric": "carpet", "metal": "metal",
+	"painted_metal": "metal", "glass": "glass"}
 # Practice bots (BotBrain), indexed by difficulty 0 Easy, 1 Normal, 2 Hard
 const BOT_DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts

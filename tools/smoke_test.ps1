@@ -236,6 +236,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
     Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
     Check ($clients -match "hit knockback") "C: a hit prop never got its knockback"
+    Check ($clients -match "damage direction marker") "C: a hit prop never got the damage direction marker"
     Check ($clients -match "death screen .*with the") "C: the death screen never got the killer weapon"
     Check ($clients -match "feed: \[(AK|shotgun|grenade)\]") "C: no weapon prefix in the kill feed"
     Check ($clients -match "health tag") "C: no health tag after a prop hit"

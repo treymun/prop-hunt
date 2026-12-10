@@ -80,6 +80,9 @@ var _blind_count: Label
 var _blind_tip: Label
 var _feed: VBoxContainer
 var _hitmarker: Label
+var _spread_view: Control # AK spread ticks around the crosshair
+var _dmg_view: Control # red arcs pointing at whoever just shot us
+var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
 var _notice: Label
 var _recap: Label
@@ -213,6 +216,14 @@ func _ready() -> void:
 	add_child(_cross)
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_spread_view = Control.new()
+	_dmg_view = Control.new()
+	for c: Control in [_spread_view, _dmg_view]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(c)
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_spread_view.draw.connect(_draw_spread)
+	_dmg_view.draw.connect(_draw_damage)
 	_apply_crosshair()
 	_fps = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
 	add_child(_fps)
@@ -821,6 +832,51 @@ func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	return l
 
 
+## Four ticks outside the crosshair that open up with the AK's current spread.
+func _draw_spread() -> void:
+	var me: Node = game.local_player()
+	if me == null or me.camera == null:
+		return
+	var h := _spread_view.size.y
+	var px := tan(deg_to_rad(me.spread_deg())) / tan(deg_to_rad(me.camera.fov * 0.5)) * h * 0.5
+	var arm := PH.CROSSHAIR_BASE_SIZE * _cross_size * 0.3
+	var gap := arm + 3.0 + px
+	var center := _spread_view.size * 0.5
+	var col := Settings.crosshair_rgb()
+	var tick := 6.0 * _cross_size
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		_spread_view.draw_line(center + d * gap, center + d * (gap + tick), Color(0, 0, 0, 0.7), 4.0)
+		_spread_view.draw_line(center + d * gap, center + d * (gap + tick), col, 2.0)
+
+
+## Owner: someone shot us from `dir` (world space, towards the shooter).
+func damage_from(dir: Vector3) -> void:
+	if Vector2(dir.x, dir.z).length() < 0.01:
+		return
+	_dmg_marks.append([dir.normalized(), Time.get_ticks_msec()])
+	print("[PH] damage direction marker")
+
+
+func _draw_damage() -> void:
+	var me: Node = game.local_player()
+	if me == null or me.camera == null:
+		return
+	var now := Time.get_ticks_msec()
+	var center := _dmg_view.size * 0.5
+	var radius := minf(_dmg_view.size.x, _dmg_view.size.y) * 0.17
+	var keep: Array = []
+	for m: Array in _dmg_marks:
+		var a := 1.0 - float(now - int(m[1])) / 1400.0
+		if a <= 0.0:
+			continue
+		keep.append(m)
+		var local: Vector3 = me.camera.global_transform.basis.inverse() * (m[0] as Vector3)
+		var ang := atan2(local.x, -local.z) - PI * 0.5
+		_dmg_view.draw_arc(center, radius, ang - 0.32, ang + 0.32, 20, Color(0, 0, 0, 0.45 * a), 11.0, true)
+		_dmg_view.draw_arc(center, radius, ang - 0.3, ang + 0.3, 20, Color(1.0, 0.2, 0.14, 0.9 * a), 7.0, true)
+	_dmg_marks = keep
+
+
 ## Apply the Esc menu crosshair preset; only restyles when the colour or size changed.
 func _apply_crosshair() -> void:
 	var color_name := Settings.crosshair_color
@@ -1186,7 +1242,13 @@ func _process(_delta: float) -> void:
 			roundi(charge * 100.0)]
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
-	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible
+	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible 		and not _scope.visible and me.ads_amount() < 0.5
+	_spread_view.visible = _cross.visible and me.spread_deg() > 0.0
+	if _spread_view.visible:
+		_spread_view.queue_redraw()
+	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
+	if _dmg_view.visible:
+		_dmg_view.queue_redraw()
 	_update_sniper_marker(me)
 	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	_death_label.visible = dying or Net.args.has("hold-death")

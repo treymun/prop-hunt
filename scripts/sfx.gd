@@ -37,6 +37,24 @@ const CATALOG := {
 	# movement
 	"step": ["Hunter footstep", 0.07, false],
 	"scrape": ["Prop dragging/scraping footstep", 0.14, false],
+	"mag_out": ["AK reload: magazine released and pulled out", 0.35, false],
+	"mag_in": ["AK reload: magazine pushed in and clicking home", 0.3, false],
+	"bolt": ["AK reload: charging handle racked back and released", 0.35, false],
+	"ads": ["Raising a rifle to the shoulder (cloth and gear rustle)", 0.25, false],
+	"casing": ["Spent brass casing bouncing on the floor", 0.35, false],
+	"ak_distant": ["AK-47 shot heard from far away (thin crack and boom)", 0.9, false],
+	"shotgun_distant": ["Shotgun blast heard from far away", 1.0, false],
+	"sniper_distant": ["Rifle shot heard from far away (sharp crack, long echo)", 1.3, false],
+	"gun_tail_indoor": ["Indoor gunshot room slap/reverb tail", 0.6, false],
+	"gun_tail_outdoor": ["Outdoor gunshot echo rolling off buildings", 1.2, false],
+	"impact_concrete": ["Bullet hitting concrete or plaster", 0.25, false],
+	"impact_wood": ["Bullet hitting wood (thunk, splinter)", 0.25, false],
+	"impact_metal": ["Bullet hitting metal (ping, ricochet)", 0.35, false],
+	"impact_grass": ["Bullet hitting dirt or grass (soft thud)", 0.2, false],
+	"impact_tile": ["Bullet hitting ceramic tile", 0.25, false],
+	"impact_carpet": ["Bullet hitting carpet or fabric (muffled)", 0.18, false],
+	"impact_glass": ["Bullet hitting glass (crack, tinkle)", 0.4, false],
+	"impact_prop": ["Bullet hitting a plastic or cardboard object", 0.22, false],
 	"step_grass": ["Hunter footstep on grass or dirt", 0.12, false],
 	"step_wood": ["Hunter footstep on a wooden floor", 0.10, false],
 	"step_tile": ["Hunter footstep on tile, vinyl or a hard painted floor", 0.09, false],
@@ -82,13 +100,13 @@ static var _dir_parsed := false
 static var _quitting := false # set by quit_clean: nothing new may start playing after it
 
 
-static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) -> void:
+static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, unit_size := 6.0) -> void:
 	if _quitting or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(kind)
 	p.volume_db = volume_db
-	p.unit_size = 6.0
+	p.unit_size = unit_size
 	parent.add_child(p)
 	p.global_position = pos
 	p.finished.connect(p.queue_free)
@@ -246,6 +264,36 @@ static func stream(kind: String) -> AudioStream:
 			samples = _mix([_sweep(120.0, 45.0, 0.14, 0.9, "sine", 0.0), _noise(0.06, 0.45)])
 		"scrape":
 			samples = _lowpass(_noise(0.14, 0.5), 6)
+		"mag_out":
+			samples = _mix([_tone(1800.0, 0.02, 0.4, true), _noise(0.12, 0.25)])
+		"mag_in":
+			samples = _mix([_tone(2300.0, 0.025, 0.55, true), _sweep(300.0, 120.0, 0.05, 0.5, "sine", 0.0)])
+		"bolt":
+			samples = _mix([_tone(1500.0, 0.03, 0.5, true), _noise(0.08, 0.3), _tone(2600.0, 0.02, 0.4, true)])
+		"ads":
+			samples = _lowpass(_noise(0.2, 0.25), 10)
+		"casing":
+			samples = _mix([_tone(4200.0, 0.12, 0.25, true), _tone(5600.0, 0.08, 0.15, true)])
+		"ak_distant":
+			samples = _lowpass(_mix([_noise(0.5, 0.6), _sweep(90.0, 40.0, 0.4, 0.5, "sine", 0.0)]), 14)
+		"shotgun_distant":
+			samples = _lowpass(_mix([_noise(0.6, 0.7), _sweep(70.0, 35.0, 0.5, 0.6, "sine", 0.0)]), 16)
+		"sniper_distant":
+			samples = _lowpass(_mix([_noise(0.9, 0.6), _sweep(110.0, 40.0, 0.6, 0.5, "sine", 0.0)]), 10)
+		"gun_tail_indoor":
+			samples = _lowpass(_noise(0.5, 0.25), 8)
+		"gun_tail_outdoor":
+			samples = _lowpass(_noise(1.1, 0.2), 18)
+		"impact_concrete", "impact_tile", "impact_prop":
+			samples = _mix([_noise(0.08, 0.5), _sweep(400.0, 150.0, 0.06, 0.4, "sine", 0.0)])
+		"impact_wood":
+			samples = _mix([_sweep(220.0, 90.0, 0.1, 0.7, "sine", 0.0), _noise(0.05, 0.3)])
+		"impact_metal":
+			samples = _mix([_tone(2400.0, 0.3, 0.35, true), _sweep(3200.0, 1800.0, 0.25, 0.25, "sine", 0.0)])
+		"impact_grass", "impact_carpet":
+			samples = _lowpass(_noise(0.12, 0.5), 6)
+		"impact_glass":
+			samples = _mix([_tone(3800.0, 0.3, 0.3, true), _tone(5200.0, 0.25, 0.2, true), _noise(0.06, 0.4)])
 		"scrape_soft":
 			samples = _lowpass(_noise(0.16, 0.35), 12)
 		"step_grass":

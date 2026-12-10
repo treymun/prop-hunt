@@ -75,8 +75,15 @@ var reloading := false: # server-owned: AK reload in progress
 		reloading = v
 		if is_multiplayer_authority():
 			_animate_reload(v)
-		if v and is_inside_tree():
-			Sfx.play_at(self, "reload", global_position + Vector3.UP * 1.2, -1.0)
+		if _reload_snd and _reload_snd.is_valid():
+			_reload_snd.kill()
+		_reload_snd = null
+		if v and is_inside_tree(): # mag out, mag in, bolt: timed to the view model animation
+			_reload_snd = create_tween()
+			for step: Array in [[0.22, "mag_out", -2.0], [0.88, "mag_in", -1.0], [0.45, "bolt", -1.0]]:
+				_reload_snd.tween_interval(float(step[0]))
+				_reload_snd.tween_callback(func() -> void:
+					Sfx.play_at(self, str(step[1]), global_position + Vector3.UP * 1.2, float(step[2])))
 var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
@@ -126,9 +133,21 @@ var battery := 1.0 # owner: flashlight charge, local HUD only
 const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
 const SHOTGUN_VIEW_POS := Vector3(0.2, -0.21, -0.55)
 const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
+const AK_ADS_POS := Vector3(0.0, -0.118, -0.4) # AK raised to the sights (camera space)
 const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
 var zoomed := false # owner: looking through the sniper scope
 var _bob_t := 0.0 # view model walk bob phase
+var aiming := false # owner: AK aimed down the sights (right click)
+var _ads_t := 0.0 # owner: 0 = hip, 1 = fully aimed
+var _kick := 0.0 # owner: view model recoil push-back (metres, tweened)
+var _reload_off := Vector3.ZERO # owner: reload animation offsets, tweened
+var _reload_rot := Vector3.ZERO
+var _reload_mag: Node3D = null
+var _reload_snd: Tween = null
+var _bloom := 0.0 # owner: AK spread bloom (degrees)
+var _since_shot := 10.0
+var _shot_index := 0 # owner: position in the AK recoil pattern
+var _recoil_back := Vector2.ZERO # owner: recoil (radians) still to pull back after a burst
 var _sway_t := 0.0 # scope sway noise phase
 var _sway_scale := 1.0 # 1 = normal drift, ~0 = steadied
 var _steady_left := PH.SCOPE_STEADY_TIME # remaining steady aim this scope session
@@ -494,6 +513,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
 		if zoomed: # slower aim through the scope, scaled with the zoom
 			sens *= camera.fov / Settings.fov * Settings.scope_sensitivity
+		elif _ads_t > 0.0: # aiming down the AK sights: scaled with the zoom too
+			sens *= camera.fov / Settings.fov
 		head.rotation.y -= event.relative.x * sens
 		var dy: float = event.relative.y * sens
 		if Settings.invert_y:
@@ -564,6 +585,7 @@ func _physics_process(delta: float) -> void:
 		_footsteps(false)
 		return
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	_update_recoil(delta)
 	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
 	_speed_burst_left = maxf(_speed_burst_left - delta, 0.0)
@@ -592,7 +614,7 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
-	var want_sprint := _wants("sprint") and not frozen
+	var want_sprint := _wants("sprint") and not frozen and not aiming
 	var sprinting := want_sprint
 	if team == PH.Team.HUNTER:
 		if _stamina_exhausted and stamina >= PH.STAMINA_MAX * PH.STAMINA_RECOVER_AT:
@@ -621,6 +643,8 @@ func _physics_process(delta: float) -> void:
 		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
 	if crouching:
 		speed *= 0.55
+	if aiming:
+		speed *= PH.AK_ADS_MOVE
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
@@ -666,7 +690,16 @@ func _physics_process(delta: float) -> void:
 	if want_zoom != zoomed:
 		zoomed = want_zoom
 		Sfx.play_ui(self, "scope", -8.0)
-	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else Settings.fov, 1.0 - exp(-delta * 20.0))
+	# Hunters aim the AK down its sights with right click (--ads forces it for screenshots).
+	var want_ads := team == PH.Team.HUNTER and weapon == 0 and alive and not reloading and not armed \
+		and not is_bot and (Net.args.has("ads") or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			and Input.is_action_pressed("spectate_prev")))
+	if want_ads != aiming:
+		aiming = want_ads
+		Sfx.play_ui(self, "ads", -10.0)
+	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, delta / PH.AK_ADS_TIME)
+	var hip_fov := lerpf(Settings.fov, Settings.fov * PH.AK_ADS_FOV, ads_amount())
+	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else hip_fov, 1.0 - exp(-delta * 20.0))
 	sniper_view.visible = armed and alive and camera.fov > PH.SNIPER_ZOOM_FOV + 12.0
 	_update_scope_sway(delta)
 	_view_bob(delta)
@@ -788,6 +821,8 @@ func _wants(action: String) -> bool:
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
 			return not Net.args.has("bot-scan-near")
 		return false
+	if action == "shoot" and Net.args.has("hold-fire"): # test hook: the local hunter sprays
+		return true
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _game().input_blocked():
 		return false
 	return Input.is_action_pressed(action)
@@ -978,7 +1013,41 @@ func _view_model() -> Node3D:
 func _view_rest_pos() -> Vector3:
 	if armed:
 		return SNIPER_VIEW_POS
-	return SHOTGUN_VIEW_POS if weapon == 1 else AK_VIEW_POS
+	return SHOTGUN_VIEW_POS if weapon == 1 else AK_VIEW_POS.lerp(AK_ADS_POS, ads_amount())
+
+
+## Owner/HUD: how far the AK is raised to the sights (eased 0..1).
+func ads_amount() -> float:
+	return ease(_ads_t, -2.0)
+
+
+## Owner/HUD: the AK's current spread cone (degrees); 0 for the shotgun and the sniper.
+func spread_deg() -> float:
+	if team != PH.Team.HUNTER or weapon != 0 or armed:
+		return 0.0
+	var s := PH.AK_SPREAD_BASE + _bloom
+	s += PH.AK_SPREAD_MOVING * clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
+	if not is_on_floor():
+		s += PH.AK_SPREAD_AIR
+	if crouching:
+		s *= PH.AK_CROUCH_SPREAD
+	return s * lerpf(1.0, PH.AK_ADS_SPREAD, ads_amount())
+
+
+## Owner: bloom closes, and after a burst the view drifts back down part of the climb.
+func _update_recoil(delta: float) -> void:
+	_since_shot += delta
+	if _since_shot > 0.12:
+		_bloom = maxf(_bloom - PH.AK_BLOOM_RECOVER * delta, 0.0)
+	if _since_shot > 0.3:
+		_shot_index = 0
+	if _since_shot > 0.14 and _recoil_back.length_squared() > 0.0:
+		var step := _recoil_back * minf(1.0, delta * 9.0)
+		if _recoil_back.length() < 0.0004:
+			step = _recoil_back
+		head.rotation.x -= step.x
+		head.rotation.y -= step.y
+		_recoil_back -= step
 
 
 func _view_bob(delta: float) -> void:
@@ -987,8 +1056,11 @@ func _view_bob(delta: float) -> void:
 	var amount := clampf(speed / SPRINT_SPEED, 0.0, 1.0) * (1.0 if is_on_floor() else 0.3)
 	var gun := _view_model()
 	var rest := _view_rest_pos()
-	gun.position.x = rest.x + sin(_bob_t) * 0.008 * amount
-	gun.position.y = rest.y - absf(cos(_bob_t)) * 0.007 * amount
+	amount *= 1.0 - ads_amount() * 0.8
+	gun.position = rest + _reload_off + Vector3(sin(_bob_t) * 0.008 * amount,
+		-absf(cos(_bob_t)) * 0.007 * amount, _kick)
+	if gun == view_gun:
+		gun.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2).lerp(Vector3.ZERO, ads_amount()) + _reload_rot
 
 
 ## Owner: the scoped view drifts slowly. Holding Shift steadies it for a few seconds.
@@ -1120,41 +1192,101 @@ func _server_reload() -> void:
 func _animate_reload(on: bool) -> void:
 	if view_gun == null or team != PH.Team.HUNTER or weapon != 0:
 		return
-	var mag := view_gun.get_node_or_null("Mag") as Node3D
-	if mag == null:
-		return
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
-	if on:
-		_reload_tween = create_tween()
-		_reload_tween.tween_property(mag, "position", Vector3(0, -0.32, 0.06), 0.25)
-		_reload_tween.parallel().tween_property(mag, "rotation_degrees", Vector3(35, 0, 0), 0.25)
-		_reload_tween.tween_interval(PH.AK_RELOAD_TIME - 0.5)
-		_reload_tween.tween_property(mag, "position", Vector3.ZERO, 0.25)
-		_reload_tween.parallel().tween_property(mag, "rotation_degrees", Vector3.ZERO, 0.25)
-	else:
+	if _reload_mag == null:
+		_reload_mag = Weapons.make_ak_mag()
+		view_gun.add_child(_reload_mag)
+	_reload_mag.visible = false
+	var mag := view_gun.get_node_or_null("Mag") as Node3D # primitive gun only (--no-gun-models)
+	if not on:
 		_reload_tween = null
-		mag.position = Vector3.ZERO
-		mag.rotation_degrees = Vector3.ZERO
+		_reload_off = Vector3.ZERO
+		_reload_rot = Vector3.ZERO
+		if mag:
+			mag.visible = true
+		return
+	# 1.8 s, timed to the mag_out (0.22 s), mag_in (1.10 s) and bolt (1.55 s) sounds.
+	var t := create_tween()
+	_reload_tween = t
+	t.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(self, "_reload_rot", Vector3(-10, -6, 26), 0.2)
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.05, -0.04, 0.03), 0.2)
+	t.tween_callback(func() -> void: # the old magazine drops out of the gun
+		_reload_mag.visible = true
+		_reload_mag.position = Vector3.ZERO
+		_reload_mag.rotation_degrees = Vector3.ZERO
+		if mag:
+			mag.visible = false)
+	t.tween_property(self, "_reload_off", Vector3(-0.05, -0.025, 0.03), 0.06) # jolt as it releases
+	t.parallel().tween_property(_reload_mag, "position", Vector3(0, -0.5, 0.08), 0.32).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3(40, 0, 10), 0.32)
+	t.tween_property(self, "_reload_off", Vector3(-0.05, -0.04, 0.03), 0.26)
+	t.tween_callback(func() -> void: # a fresh one comes up from below...
+		_reload_mag.position = Vector3(0, -0.34, 0.05)
+		_reload_mag.rotation_degrees = Vector3(18, 0, 0))
+	t.tween_property(_reload_mag, "position", Vector3(0, -0.03, 0.01), 0.3).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3(3, 0, 0), 0.3)
+	t.tween_property(_reload_mag, "position", Vector3.ZERO, 0.06) # ...and clicks in (mag_in)
+	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3.ZERO, 0.06)
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.05, -0.02, 0.03), 0.06)
+	t.tween_callback(func() -> void:
+		_reload_mag.visible = false
+		if mag:
+			mag.visible = true)
+	t.tween_property(self, "_reload_rot", Vector3(-4, -10, -14), 0.3) # roll over to the bolt
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.02), 0.3)
+	t.tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.07), 0.07) # rack it (bolt)
+	t.tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.02), 0.08)
+	t.tween_property(self, "_reload_rot", Vector3.ZERO, 0.2)
+	t.parallel().tween_property(self, "_reload_off", Vector3.ZERO, 0.2)
 
 
 func _shoot() -> void:
 	_fire_cd = PH.SNIPER_COOLDOWN if armed \
 			else (PH.SHOTGUN_COOLDOWN if weapon == 1 else PH.FIRE_COOLDOWN)
-	# Recoil: kick the view model back and the aim up a little.
-	var gun := _view_model()
-	var rest := _view_rest_pos().z
-	var tw := gun.create_tween()
-	tw.tween_property(gun, "position:z", rest + (0.12 if armed else (0.07 if weapon == 1 else 0.035)), 0.03)
-	tw.tween_property(gun, "position:z", rest, 0.35 if armed else (0.22 if weapon == 1 else 0.08))
-	if not is_bot:
-		head.rotation.x += 0.035 if armed else (0.025 if weapon == 1 else randf_range(0.004, 0.009))
-		head.rotation.y += randf_range(-0.004, 0.004)
-		add_camera_shake(PH.SHOOT_SHAKE_SNIPER if armed
-			else (PH.SHOOT_SHAKE_SHOTGUN if weapon == 1 else PH.SHOOT_SHAKE_DEG))
+	# Recoil: kick the view model back and the aim up (the AK follows a learnable pattern).
+	var ak := not armed and weapon == 0
+	var ads := ads_amount()
+	var tw := create_tween()
+	tw.tween_property(self, "_kick", (0.12 if armed else (0.07 if weapon == 1 else 0.035)) * (1.0 - ads * 0.5), 0.03)
+	tw.tween_property(self, "_kick", 0.0, 0.35 if armed else (0.22 if weapon == 1 else 0.08))
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
+	if not is_bot:
+		if ak: # spread is rolled before this shot's bloom: the first shot goes where you point
+			var cone := tan(deg_to_rad(spread_deg()))
+			var b := camera.global_transform.basis
+			var ang := randf() * TAU
+			var r := sqrt(randf()) * cone
+			dir = (dir + b.x * cos(ang) * r + b.y * sin(ang) * r).normalized()
+			var up: float = PH.AK_RECOIL_UP[mini(_shot_index, PH.AK_RECOIL_UP.size() - 1)]
+			var side := sin(float(_shot_index) * 0.55 + 0.6) * PH.AK_RECOIL_SIDE \
+				* clampf(float(_shot_index - 3) / 4.0, 0.0, 1.0)
+			var mult := (1.0 - ads * 0.3) * (0.8 if crouching else 1.0)
+			var kick := Vector2(deg_to_rad(up), deg_to_rad(side)) * mult
+			head.rotation.x += kick.x
+			head.rotation.y += kick.y
+			_recoil_back += kick * PH.AK_RECOIL_RECOVER
+			_bloom = minf(_bloom + PH.AK_BLOOM_PER_SHOT, PH.AK_BLOOM_MAX)
+			_shot_index += 1
+		else:
+			head.rotation.x += 0.035 if armed else 0.025
+			head.rotation.y += randf_range(-0.004, 0.004)
+		add_camera_shake((PH.SHOOT_SHAKE_SNIPER if armed
+			else (PH.SHOOT_SHAKE_SHOTGUN if weapon == 1 else PH.SHOOT_SHAKE_DEG)) * (1.0 - ads * 0.4))
+	_since_shot = 0.0
 	_server_shoot.rpc_id(1, origin, dir, weapon)
+
+
+## Everyone: a visible jolt when this prop is hit (dir = shooter -> prop).
+func flinch(dir: Vector3) -> void:
+	if model == null or team != PH.Team.PROP:
+		return
+	var local := model.global_transform.basis.inverse() * Vector3(dir.x, 0.0, dir.z).normalized()
+	model.rotation.x += local.z * 0.28
+	model.rotation.z -= local.x * 0.28
+	model.scale = Vector3(1.1, 0.86, 1.1)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1459,10 +1591,18 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_end_kill_cam()
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
+	_reload_off = Vector3.ZERO
+	_reload_rot = Vector3.ZERO
+	if _reload_mag:
+		_reload_mag.visible = false
 	var mag := view_gun.get_node_or_null("Mag") as Node3D
 	if mag:
-		mag.position = Vector3.ZERO
-		mag.rotation_degrees = Vector3.ZERO
+		mag.visible = true
+	aiming = false
+	_ads_t = 0.0
+	_bloom = 0.0
+	_shot_index = 0
+	_recoil_back = Vector2.ZERO
 	rotation_locked = false
 	prop_id = -1
 	_publish()
