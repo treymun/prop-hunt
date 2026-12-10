@@ -128,12 +128,12 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
-    Check ((Read-Log $h) -match "built map Office \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "A: Office decoy density is outside 150-220"
+    Check ((Read-Log $h) -match "built map Office \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "A: Office decoy density is outside 200-330"
     Check ((Read-Log $h) -match "low gravity on") "A: the --low-gravity flag was not applied"
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
-    Check ((Read-Log $h) -match "built map Warehouse Block \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "A: Warehouse Block decoy density is outside 150-220"
+    Check ((Read-Log $h) -match "built map Warehouse Block \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "A: Warehouse Block decoy density is outside 200-330"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
     Check ((Read-Log $c) -match "round awards:") "A: the client never got the end-of-round awards"
     Check ((Read-Log $c) -match "crosshair preset: red 1.50x") "A: the --crosshair test arg was not applied"
@@ -356,7 +356,7 @@ if ($Only -eq "" -or $Only -eq "H") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map House") "H: the server never built the House map"
-    Check ($st -match "built map House \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys") "H: House decoy density is outside 150-220"
+    Check ($st -match "built map House \((2[0-9][0-9]|3[0-2][0-9]|330) decoys") "H: House decoy density is outside 200-330"
     Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "H: round was not 1 hunter vs 2 props"
     Check ($st -match "night on") "H: the --night=1 flag was not applied"
@@ -383,8 +383,8 @@ if ($Only -eq "" -or $Only -eq "I") {
     $st = Read-Log $s
     Check ($st -match "built map Supermarket") "I: the server never built the Supermarket map"
     Check ((Read-Log $c1) -match "built map Supermarket") "I: the client never built the Supermarket map"
-    Check ($st -match "built map Supermarket \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "I: Supermarket decoy density is outside 150-220"
-    Check ((Read-Log $c1) -match "built map Supermarket \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "I: a client's Supermarket decoy density is outside 150-220"
+    Check ($st -match "built map Supermarket \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "I: Supermarket decoy density is outside 200-330"
+    Check ((Read-Log $c1) -match "built map Supermarket \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "I: a client's Supermarket decoy density is outside 200-330"
     Check ($st -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on the server"
     Check ((Read-Log $c1) -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on a client"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "I: round was not 1 hunter vs 2 props"
@@ -406,7 +406,7 @@ if ($Only -eq "" -or $Only -eq "J") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map Playground") "J: the server never built the Playground map"
-    Check ($st -match "built map Playground \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "J: Playground decoy density is outside 150-220"
+    Check ($st -match "built map Playground \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "J: Playground decoy density is outside 200-330"
     Check ((Read-Log $c1) -match "built map Playground") "J: the client never built the Playground map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "J: round was not 1 hunter vs 2 props"
 }
@@ -450,7 +450,7 @@ if ($Only -eq "" -or $Only -eq "K") {
     $st = Read-Log $s
     Check ($st -match "built map School") "K: the server never built the School map"
     Check ((Read-Log $c1) -match "built map School") "K: the client never built the School map"
-    Check ($st -match "built map School \((1[5-9][0-9]|20[0-9]|21[0-9]|220) decoys\)") "K: School decoy density is outside 150-220"
+    Check ($st -match "built map School \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "K: School decoy density is outside 200-330"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "K: round was not 1 hunter vs 2 props"
 }
 

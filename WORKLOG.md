@@ -899,3 +899,18 @@ model. The hunter converter also got hand fixes: long-sleeve cuffs stay on the a
 resting hands left in the hips are closed. Characters now hold their guns two-handed at the
 shoulder (baked IK pose and a GunMount node) instead of one-handed off a raised arm. Checked in first person, third person and prop previews;
 full smoke suite run.
+
+## 2026-12-09 - Map quality pass (density + new props)
+- 26 new props (ids 102-127): Hand Truck, Step Ladder, Gas Cylinder, Workbench, Sack Pile, Pallet Jack,
+  Desk Fan, Coat Rack, Shredder, Recycle Bin (Tripo HD v3.1) and Laundry Basket, Vacuum, Teddy Bear,
+  Toy Chest, Guitar Stand, Dog Bed, Tricycle, Scooter, Bean Bag, Tool Cart, Milk Crates, Fruit Bin,
+  Projector Cart, Road Barrier, Ball Cart, Skateboard (Tripo Smart Mesh P1, the cheap model). Sizes come
+  from each model's measured proportions; facing checked with `prop_preview --yaw=30/210`.
+- `MapBuilder._wall_scatter` + `wall_clutter` map key: decoys stand against real walls, never beside a
+  gap/doorway, 1.3 m clear in front. `extra_top` (Office desks get desk fans and pencil cups).
+  Playground lawns have no walls, so their new props are extra `rooms` scatter.
+- Decoys per map: Warehouse 219->309, Office 220->293, House 220->274, Supermarket 221->282,
+  Playground 217->287, School 218->296. Smoke density guard is now 200-330.
+- `--vsync=0` test flag; `--perf-log` also prints `fps=` and `draws=`. Uncapped FPS at Medium
+  (first room view): 766 / 590 / 573 / 502 / 715 / 375.
+- Before/after room shots: C:\PropHuntBoss\mapshotsefore and fter (bash shoot.sh DIR re-shoots).

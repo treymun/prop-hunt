@@ -44,6 +44,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
     `--hide-hud` (start with the HUD hidden; F1 toggles it), `--crosshair=red,1.5` (crosshair preset for
     screenshots; never saves), `--graphics=low|medium|high` (preview a quality level for screenshots; never saves).
+    `--vsync=0` (VSync off and no frame cap for this run; with `--perf-log` the log then shows uncapped `fps=`/`draws=`; never saves).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -189,6 +190,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **Round shrubs and decoy blockers:** a map def can list `bushes` entries `[Vector3 base, radius]`
   (three overlapping grass-material spheres, no collision) and `scatter_blockers` entries
   `[Vector2 centre, radius]` (invisible circles the floor scatter must avoid, e.g. tree trunks).
+- **Wall clutter (map quality pass):** a map def can list `wall_clutter` entries
+  `[Rect2, count, ids, floor_y?]`; `MapBuilder._wall_scatter` stands those decoys with their backs
+  to a real wall (walls/solids/blocks/outer shell, found by `_solid_boxes` + `_blocked`), facing
+  into the room, never within 1 m of a gap or doorway and with 1.3 m clear in front, so they raise
+  density without blocking paths. The build prints `[PH] wall clutter: X of Y placed`. Open outdoor
+  areas (Playground lawns) have no walls, so their extra props go in `rooms` instead. `extra_top`
+  ids are offered on every block top (Office: desk fans, pencil cups). Map defs name props with
+  `_ids(["Hand Truck", ...])`. Smoke checks expect 200-330 decoys per map.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.

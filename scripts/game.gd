@@ -131,7 +131,7 @@ func _ready() -> void:
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		_perf_log = Net.args.has("perf-log")
-		if _perf_log:
+		if _perf_log and str(Net.args.get("vsync", "")) != "0":
 			Engine.max_fps = 60 # measure a normal 60 fps server, not an uncapped headless loop
 		if Net.args.has("last-stand"):
 			var v: Variant = Net.args["last-stand"]
@@ -245,8 +245,10 @@ func _perf_tick(delta: float) -> void:
 	var avg := _perf_acc / maxf(float(_perf_frames), 1.0) * 1000.0
 	var proc := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	var phys := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-	print("[PH] perf: frame=%.1fms max=%.1fms proc=%.2fms phys=%.2fms players=%d phase=%s" % [
-		avg, _perf_max * 1000.0, proc, phys, Net.players.size(), PH.phase_name(phase)])
+	print("[PH] perf: frame=%.1fms max=%.1fms proc=%.2fms phys=%.2fms players=%d phase=%s fps=%d draws=%d" % [
+		avg, _perf_max * 1000.0, proc, phys, Net.players.size(), PH.phase_name(phase),
+		Engine.get_frames_per_second(),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 	_perf_acc = 0.0
 	_perf_frames = 0
 	_perf_max = 0.0

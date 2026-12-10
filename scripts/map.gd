@@ -24,6 +24,9 @@ extends RefCounted
 ##             "top": [prop ids], "n": count}]      solid furniture; "top"/"n" put decoys on it;
 ##             without "mat" a surface kind is guessed from the colour (brown = wood, grey = metal)
 ##   rooms:  [[Rect2(x, z, w, d), count, [prop ids]]]   decoys scattered on the floor
+##   wall_clutter: [[Rect2, count, [prop ids], y?]]  decoys lined up with their backs to real walls
+##     (never beside a doorway/opening, 1.3 m kept clear in front); see `_wall_scatter`
+##   extra_top: [prop ids]  added to every block's "top" list (e.g. desk fans on all desks)
 ##   platforms: [{"r": Vector4(cx, cz, sx, sz), "y": centre height, "t": thickness,
 ##                "color": Color, "mat": String?}]     upper floors / raised slabs
 ##   ramps: [{"pos": Vector3, "size": Vector3, "rot": Vector3 degrees, "color": Color, "mat": String?}]
@@ -834,6 +837,16 @@ static func _def_warehouse() -> Dictionary:
 			[Vector3(-37.0, 0, -23.0), 7.0],
 			[Vector3(18.0, 0, 39.0), 9.0],
 			[Vector3(-16.0, 0, -39.0), 8.0],
+		],
+		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
+		"wall_clutter": [
+			[Rect2(10, 10, 20, 20), 12, _ids(["Recycle Bin", "Coat Rack", "Water Cooler", "Vending Machine", "Trash Can", "Potted Plant", "Filing Cabinet"])],
+			[Rect2(-30, 10, 20, 20), 12, _ids(["Arcade Cabinet", "Bean Bag", "Guitar Stand", "Bookshelf", "Potted Plant", "Floor Lamp", "Recycle Bin"])],
+			[Rect2(-30, -30, 20, 20), 12, _ids(["Hand Truck", "Step Ladder", "Gas Cylinder", "Sack Pile", "Barrel", "Metal Crate", "Workbench", "Tool Cart"])],
+			[Rect2(-10, -30, 20, 60), 20, _ids(["Pallet Jack", "Hand Truck", "Sack Pile", "Gas Cylinder", "Barrel", "Crate", "Cardboard Box", "Road Barrier", "Tool Cart"])],
+			[Rect2(10, -10, 20, 20), 12, _ids(["Pallet Jack", "Hand Truck", "Road Barrier", "Sack Pile", "Milk Crates", "Crate", "Barrel"])],
+			[Rect2(10, -30, 20, 20), 10, _ids(["Workbench", "Tool Cart", "Gas Cylinder", "Step Ladder", "Metal Crate", "Hand Truck"])],
+			[Rect2(-30, -10, 20, 20), 12, _ids(["Workbench", "Step Ladder", "Hand Truck", "Sack Pile", "Barrel", "Tire", "Road Barrier", "Gas Cylinder"])],
 		],
 		"rooms": [
 			[Rect2(10, 10, 20, 20), 10, [32, 33, 46, 19, 20, 6, 1, 13, 15, 53]], # break room
@@ -1693,6 +1706,21 @@ static func _def_office() -> Dictionary:
 		"signs": signs,
 		"doorways": doorways,
 		"night_lamps": [],
+		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
+		# also offered on every desk/counter top (MapBuilder.build adds them to each block's "top")
+		"extra_top": _ids(["Desk Fan", "Pencil Cup"]),
+		"wall_clutter": [
+			[Rect2(-14, -12, 28, 18), 15, _ids(["Recycle Bin", "Shredder", "Coat Rack", "Potted Plant", "Filing Cabinet", "Water Cooler"])],
+			[Rect2(14, -16, 10, 18), 8, _ids(["Coat Rack", "Potted Plant", "Flipchart", "Recycle Bin", "Water Cooler"])],
+			[Rect2(-23.4, -6.5, 8.2, 5.0), 6, _ids(["Step Ladder", "Hand Truck", "Archive Box", "Cardboard Box"])],
+			[Rect2(-23.4, 10.2, 8.6, 12.6), 10, _ids(["Recycle Bin", "Vending Machine", "Water Cooler", "Trash Can", "Coat Rack"])],
+			[Rect2(14.4, 9.0, 9.2, 13.0), 8, _ids(["Tool Cart", "Step Ladder", "Cardboard Box", "Server Rack"])],
+			[Rect2(-11, 10.5, 22, 13), 15, _ids(["Bean Bag", "Guitar Stand", "Coat Rack", "Potted Plant", "Floor Lamp", "Bookshelf", "Recycle Bin"])],
+			[Rect2(-23.4, 2.3, 8.6, 5.4), 6, _ids(["Hand Truck", "Cardboard Box", "Archive Box", "Shredder"])],
+			[Rect2(14.4, 2.3, 9.2, 5.4), 6, _ids(["Shredder", "Recycle Bin", "Archive Box", "Copier"])],
+			[Rect2(-11, 6.3, 22, 3.4), 6, _ids(["Potted Plant", "Recycle Bin", "Water Fountain"])],
+			[Rect2(-23.6, -23.6, 47.2, 7.2), 15, _ids(["Coat Rack", "Potted Plant", "Recycle Bin", "Vending Machine", "Water Cooler", "Armchair"])],
+		],
 		"rooms": [
 			[Rect2(-14, -12, 28, 18), 4, [14, 1, 6, 15, 59, 16]], # cubicle farm
 			[Rect2(14, -16, 10, 18), 2, [14, 15, 1, 59]], # conference
@@ -2791,6 +2819,17 @@ static func _def_house() -> Dictionary:
 		"windows": windows,
 		"doorways": doorways,
 		"railings": railings,
+		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
+		"wall_clutter": [
+			[Rect2(2.5, -9.5, 9, 11), 8, _ids(["Guitar Stand", "Dog Bed", "Floor Lamp", "Bookshelf", "Vacuum", "Potted Plant"])],
+			[Rect2(-11.5, -9.5, 9, 11), 7, _ids(["Recycle Bin", "Mop Bucket", "Stool", "Dog Bed", "Vacuum"])],
+			[Rect2(-11.5, 2.5, 9, 7), 5, _ids(["Laundry Basket", "Potted Plant", "Mop Bucket"])],
+			[Rect2(2.5, 2.5, 9, 7), 8, _ids(["Teddy Bear", "Toy Chest", "Laundry Basket", "Guitar Stand", "Nightstand"])],
+			[Rect2(-7.5, 10.5, 15, 6), 12, _ids(["Workbench", "Tool Cart", "Step Ladder", "Tricycle", "Scooter", "Recycle Bin", "Hand Truck", "Skateboard"])],
+			[Rect2(-20.5, -7.5, 8, 18), 7, _ids(["Tricycle", "Scooter", "Wheelbarrow", "Garden Gnome", "Recycle Bin"])],
+			[Rect2(-11.5, -9.5, 9, 19), 10, _ids(["Bookshelf", "Teddy Bear", "Toy Chest", "Bean Bag", "Laundry Basket", "Coat Rack", "Vacuum"]), 3.4],
+			[Rect2(2.5, -9.5, 9, 19), 10, _ids(["Teddy Bear", "Toy Chest", "Bean Bag", "Laundry Basket", "Guitar Stand", "Vacuum", "Floor Lamp"]), 3.4],
+		],
 		"rooms": [
 			[Rect2(2.5, -9.5, 9, 11), 6, [10, 11, 15, 19, 1, 33]], # living
 			[Rect2(-11.5, -9.5, 9, 11), 5, [1, 32, 33, 6, 15, 20]], # kitchen
@@ -2818,8 +2857,8 @@ static func _def_house() -> Dictionary:
 			[Rect2(-1.8, -9.8, 3.6, 19.6), "Upstairs landing", 3.2, 8.0],
 		],
 		"upper_rooms": [
-			[Rect2(-11.5, -9.5, 9, 19), 6, [28, 15, 14, 19, 29, 18], 3.4], # study
-			[Rect2(2.5, -9.5, 9, 19), 5, [15, 1, 19, 29, 28], 3.4], # upper bedroom
+			[Rect2(-11.5, -9.5, 9, 19), 11, [28, 15, 14, 19, 29, 18, PropLibrary.id_of("Bean Bag"), PropLibrary.id_of("Desk Fan")], 3.4], # study
+			[Rect2(2.5, -9.5, 9, 19), 10, [15, 1, 19, 29, 28, PropLibrary.id_of("Teddy Bear"), PropLibrary.id_of("Laundry Basket")], 3.4], # upper bedroom
 			[Rect2(-1.5, -9.5, 3, 10), 2, [15, 1], 3.4], # landing
 		],
 		"ceiling_lights": ceiling,
@@ -3844,12 +3883,25 @@ static func _def_supermarket() -> Dictionary:
 		"beams": beams,
 		"trees": trees,
 		"windows": windows,
+		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
+		"wall_clutter": [
+			[Rect2(-11.4, -11.4, 22.8, 19.4), 6, _ids(["Milk Crates", "Fruit Bin", "Soda Crate", "Cardboard Box"])],
+			[Rect2(-11.4, -16.4, 22.8, 4.2), 3, _ids(["Milk Crates", "Wet Floor Sign"])],
+			[Rect2(-20.9, -15.4, 3.6, 5.6), 3, _ids(["Hand Truck", "Milk Crates", "Sack Pile", "Step Ladder"])],
+			[Rect2(-21.3, 10.8, 9, 4.6), 5, _ids(["Fruit Bin", "Produce Crate", "Sack Pile", "Watermelon"])],
+			[Rect2(12.5, -11.5, 9, 18), 8, _ids(["Bakery Rack", "Sack Pile", "Milk Crates", "Mop Bucket", "Fruit Bin"])],
+			[Rect2(12.5, 9.0, 9, 5.5), 5, _ids(["Recycle Bin", "Coat Rack", "Potted Plant", "Vending Machine"])],
+			[Rect2(-26, -22, 4, 40), 10, _ids(["Dumpster", "Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Road Barrier", "Trash Can"])],
+			[Rect2(22, -22, 4, 40), 10, _ids(["Dumpster", "Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Road Barrier", "Trash Can"])],
+			[Rect2(-22, -22, 44, 4), 10, _ids(["Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Pallet Jack", "Sack Pile"])],
+			[Rect2(-26, 18, 52, 8), 13, _ids(["Road Barrier", "Traffic Cone", "Shopping Cart", "Recycle Bin", "Trash Can", "Potted Plant"])],
+		],
 		"rooms": [
-			[Rect2(-11.4, -11.4, 22.8, 19.4), 5, [1, 32, 33, 34, 6, 13, produce_crate, soda_crate, loaf]],
+			[Rect2(-11.4, -11.4, 22.8, 19.4), 10, [1, 32, 33, 34, 6, 13, produce_crate, soda_crate, loaf, PropLibrary.id_of("Milk Crates")]],
 			[Rect2(-11.4, -16.4, 22.8, 4.2), 2, [1, 6, 13, 33]],
 			[Rect2(-20.9, -15.4, 3.6, 5.6), 2, [1, 2, 13, 47, 49]],
-			[Rect2(-21.3, 10.8, 9.0, 4.6), 1, [produce_crate, 34, 33]],
-			[Rect2(12.5, -11.5, 9.0, 18.0), 1, [32, 33, 34, loaf, produce_crate, 1]],
+			[Rect2(-21.3, 10.8, 9.0, 4.6), 3, [produce_crate, 34, 33, PropLibrary.id_of("Fruit Bin")]],
+			[Rect2(12.5, -11.5, 9.0, 18.0), 4, [32, 33, 34, loaf, produce_crate, 1]],
 			[Rect2(-11.3, 14.3, 22.6, 2.5), 1, [1, 32, 33]],
 			[Rect2(12.5, 9.0, 9.0, 5.5), 1, [15, 33, 34]],
 		],
@@ -4897,6 +4949,16 @@ static func _def_playground() -> Dictionary:
 		"ramps": ramps,
 		"fixed_decoys": fixed,
 		"rooms": [
+			# open lawns: the quality-pass props are scattered (there are no walls to line)
+			[Rect2(3, 3, 14.5, 12.5), 12, _ids(["Tricycle", "Scooter", "Skateboard", "Ball Cart", "Sand Pail", "Bike Rack"])],
+			[Rect2(-23, -19, 18, 12), 10, _ids(["Cooler", "Picnic Basket", "Recycle Bin", "Bike Rack", "Barbecue"])],
+			[Rect2(-27, 9, 10, 18), 8, _ids(["Wheelbarrow", "Sack Pile", "Garden Gnome", "Recycle Bin", "Step Ladder"])],
+			[Rect2(3, -13, 15, 9), 8, _ids(["Scooter", "Tricycle", "Recycle Bin", "Bike Rack", "Skateboard"])],
+			[Rect2(-15, 18, 12, 9), 8, _ids(["Scooter", "Tricycle", "Recycle Bin", "Bike Rack", "Skateboard"])],
+			[Rect2(-4.5, 22, 9, 8), 6, _ids(["Bike Rack", "Scooter", "Road Barrier", "Recycle Bin"])],
+			[Rect2(22.5, -28.5, 7, 14), 12, _ids(["Workbench", "Hand Truck", "Gas Cylinder", "Step Ladder", "Road Barrier", "Wheelbarrow", "Tool Cart", "Sack Pile"])],
+			[Rect2(14, -22, 8, 6), 4, _ids(["Mop Bucket", "Recycle Bin", "Wet Floor Sign"])],
+			[Rect2(19.6, 2, 9.2, 16), 8, _ids(["Ball Cart", "Bench", "Skateboard", "Recycle Bin"])],
 			[Rect2(3.0, 3.0, 14.5, 12.5), 14, [spring, pail, 4, basket, cooler, 3, 1, 6, 15, 20, 37]], # playground
 			[Rect2(-23, -19, 18, 12), 14, [grill, basket, cooler, 39, 37, 6, 15, 1, 0, 13]], # picnic
 			[Rect2(-27, 9, 10, 18), 8, [flowerpot, planter, 15, 13, 1, 6, 20, 38]], # garden
@@ -5984,6 +6046,15 @@ static func _def_school() -> Dictionary:
 		"doorways": doorways,
 		"shelf_dressing": dressing,
 		"night_lamps": [],
+		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
+		"wall_clutter": [
+			[Rect2(-22.8, -18.8, 13.6, 13.6), 13, _ids(["Projector Cart", "Bookshelf", "Globe", "Recycle Bin", "Coat Rack", "Bean Bag", "Book Bag", "Art Easel"])],
+			[Rect2(-6.8, -18.8, 13.6, 13.6), 13, _ids(["Projector Cart", "Bookshelf", "Globe", "Recycle Bin", "Coat Rack", "Bean Bag", "Book Bag", "Art Easel"])],
+			[Rect2(9.2, -18.8, 13.6, 13.6), 10, _ids(["Coat Rack", "Recycle Bin", "Water Cooler", "Shredder", "Vending Machine", "Potted Plant", "Filing Cabinet"])],
+			[Rect2(-21.8, -3.0, 43.6, 6.0), 16, _ids(["Recycle Bin", "Water Fountain", "Trash Can", "Mop Bucket", "Book Bag", "Projector Cart", "Wet Floor Sign", "Locker"])],
+			[Rect2(-22.8, 5.2, 20.6, 13.6), 13, _ids(["Recycle Bin", "Milk Crates", "Trash Can", "Vending Machine", "Mop Bucket", "Water Fountain"])],
+			[Rect2(0.2, 5.2, 22.6, 13.6), 13, _ids(["Ball Cart", "Gym Mat", "Hurdle", "Recycle Bin", "Bench", "Water Fountain"])],
+		],
 		"rooms": [
 			[Rect2(-22.8, -18.8, 13.6, 13.6), 1, [43, 19, 44, 1, 6, 32]], # classroom A
 			[Rect2(-6.8, -18.8, 13.6, 13.6), 0, [43, 19, 44, 1, 6, 32]], # classroom B
@@ -6113,7 +6184,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		occupied.append(Rect2(r.x - r.z / 2, r.y - r.w / 2, r.z, r.w))
 		# Decoys on top of the block.
 		if b.has("top"):
-			var top_ids: Array = b["top"]
+			var top_ids: Array = b["top"] + d.get("extra_top", [])
 			var rect := Rect2(r.x - r.z / 2, r.y - r.w / 2, r.z, r.w)
 			n += _scatter(map, rng, rect, h, int(b.get("n", 1)), top_ids, [], n, 0.05)
 	# Round tree trunks / shrubs are built by _tree and _bush, so their footprints are
@@ -6137,6 +6208,21 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		n += 1
 	_add_shelf_stock(map, d.get("shelf_dressing", []))
 	_add_set_dressing(map, d.get("set_dressing", []))
+	if d.has("wall_clutter"):
+		var boxes := _solid_boxes(d)
+		for dr in d.get("set_dressing", []) + d.get("shelf_dressing", []):
+			var dp: Vector3 = dr[1]
+			if dp.y < 0.5:
+				var ds := PropLibrary.size(int(dr[0]))
+				occupied.append([Vector2(dp.x, dp.z), maxf(ds.x, ds.z) * 0.5])
+		var wall_want := 0
+		var wall_n := n
+		for wc in d["wall_clutter"]:
+			var wy := float(wc[3]) if wc.size() > 3 else 0.0
+			wall_want += int(wc[1])
+			n += _wall_scatter(map, rng, wc[0], wy, int(wc[1]), wc[2],
+				upper_occupied if wy > 1.0 else occupied, boxes, d, n)
+		print("[PH] wall clutter: %d of %d placed" % [n - wall_n, wall_want])
 	for room in d["rooms"]:
 		n += _scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, n, 1.0)
 	for room in d.get("upper_rooms", []):
@@ -6167,6 +6253,135 @@ static func _scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: fl
 			continue
 		occupied.append([pos, radius])
 		_decoy(map, id, Vector3(pos.x, y, pos.y), yaw, first_index + placed)
+		placed += 1
+	return placed
+
+
+## Prop ids for a list of prop names (map defs name the props they add, so ids never matter).
+static func _ids(names: Array) -> Array:
+	var out: Array = []
+	for n in names:
+		out.append(PropLibrary.id_of(str(n)))
+	return out
+
+
+## Every collision box the map builds, as [centre Vector3, size Vector3] (walls, solids,
+## barriers, blocks, platforms); ramps as their bounding box. Used by `_wall_scatter`.
+static func _solid_boxes(d: Dictionary) -> Array:
+	var out: Array = []
+	var wall_h: float = d["wall_h"]
+	for w: Vector4 in d["walls"]:
+		out.append([Vector3(w.x, wall_h * 0.5, w.y), Vector3(w.z, wall_h, w.w)])
+	for s in d.get("solids", []):
+		out.append([s[0], s[1]])
+	for br in d.get("barriers", []):
+		out.append([br[0], br[1]])
+	for b: Dictionary in d["blocks"]:
+		var r: Vector4 = b["r"]
+		out.append([Vector3(r.x, float(b["h"]) * 0.5, r.y), Vector3(r.z, float(b["h"]), r.w)])
+	for pf: Dictionary in d.get("platforms", []):
+		var pr: Vector4 = pf["r"]
+		out.append([Vector3(pr.x, float(pf["y"]), pr.y), Vector3(pr.z, float(pf.get("t", 0.3)), pr.w)])
+	for rp: Dictionary in d.get("ramps", []):
+		var rs: Vector3 = rp["size"]
+		var rb := Basis.from_euler((rp.get("rot", Vector3.ZERO) as Vector3) * (PI / 180.0))
+		var box := AABB(rb * (rs * -0.5), Vector3.ZERO)
+		for cx: float in [-0.5, 0.5]:
+			for cy: float in [-0.5, 0.5]:
+				for cz: float in [-0.5, 0.5]:
+					box = box.expand(rb * Vector3(rs.x * cx, rs.y * cy, rs.z * cz))
+		out.append([(rp["pos"] as Vector3) + box.get_center(), box.size])
+	return out
+
+
+## True when the floor point `p` is inside something solid between heights y0 and y1
+## (a box from `_solid_boxes`, or the outer shell outside an opening).
+static func _blocked(boxes: Array, d: Dictionary, p: Vector2, y0: float, y1: float) -> bool:
+	var half: float = d["half"]
+	if absf(p.x) >= half - 0.02 or absf(p.y) >= half - 0.02:
+		for c in d.get("boundary_openings", []):
+			var side := str(c[0])
+			var along := p.x if side == "north" or side == "south" else p.y
+			if absf(along - float(c[1])) < float(c[2]) * 0.5 and float(c[3]) < y1:
+				return false
+		return true
+	for b in boxes:
+		var c: Vector3 = b[0]
+		var s: Vector3 = b[1]
+		if c.y + s.y * 0.5 < y0 or c.y - s.y * 0.5 > y1:
+			continue
+		if absf(p.x - c.x) <= s.x * 0.5 and absf(p.y - c.z) <= s.z * 0.5:
+			return true
+	return false
+
+
+## Lines the walls of `rect` with up to `want` decoys: each one stands with its back
+## against a real wall (the whole back and 1 m either side must be wall, so it never
+## narrows a doorway or opening), faces into the room, keeps 1.3 m of floor clear in
+## front of it, and never overlaps walls, furniture, other decoys or dressing.
+## Map defs list these as "wall_clutter": [[Rect2, want, ids(, floor y)]].
+static func _wall_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: float, want: int,
+		ids: Array, occupied: Array, boxes: Array, d: Dictionary, first_index: int) -> int:
+	var placed := 0
+	var tries := 0
+	var doors: Array = d.get("doorways", [])
+	while placed < want and tries < want * 80:
+		tries += 1
+		var id: int = ids[rng.randi() % ids.size()]
+		var s := PropLibrary.size(id)
+		var hw := s.x * 0.5
+		var hd := s.z * 0.5
+		var nrm: Vector2
+		var start: Vector2
+		var tng: Vector2
+		var length: float
+		match rng.randi() % 4:
+			0:
+				nrm = Vector2(0, 1); tng = Vector2(1, 0); start = rect.position; length = rect.size.x
+			1:
+				nrm = Vector2(0, -1); tng = Vector2(1, 0); start = Vector2(rect.position.x, rect.end.y); length = rect.size.x
+			2:
+				nrm = Vector2(1, 0); tng = Vector2(0, 1); start = rect.position; length = rect.size.y
+			_:
+				nrm = Vector2(-1, 0); tng = Vector2(0, 1); start = Vector2(rect.end.x, rect.position.y); length = rect.size.y
+		if length < s.x + 0.4:
+			continue
+		var edge := start + tng * rng.randf_range(hw + 0.2, length - hw - 0.2)
+		# March outward from just inside the room to find the wall face.
+		var face := INF
+		var k := -0.8
+		while k <= 1.4:
+			if _blocked(boxes, d, edge - nrm * k, y + 0.4, y + 1.8):
+				face = k
+				break
+			k += 0.05
+		if face == INF:
+			continue
+		var centre := edge + nrm * (hd + 0.06 - face)
+		var behind := centre - nrm * (hd + 0.15)
+		var ok := true
+		for f: float in [-1.0, 0.0, 1.0]:
+			if not _blocked(boxes, d, behind + tng * (f * hw * 0.9), y + 0.4, y + 1.8):
+				ok = false
+		for f: float in [-1.0, 1.0]:
+			if not _blocked(boxes, d, behind + tng * (f * (hw + 1.0)), y + 0.4, y + 1.8):
+				ok = false
+		if not ok:
+			continue
+		for gx: float in [-0.85, 0.0, 0.85]:
+			for gz: float in [-0.85, 0.0, 0.85]:
+				if _blocked(boxes, d, centre + tng * (gx * hw) + nrm * (gz * hd), y + 0.05, y + s.y):
+					ok = false
+		if not ok or _blocked(boxes, d, centre + nrm * (hd + 1.3), y + 0.05, y + 1.6):
+			continue
+		var radius := maxf(hw, hd) * 0.9
+		for dw in doors:
+			if centre.distance_to(dw[0]) < float(dw[1]) * 0.5 + radius + 0.9:
+				ok = false
+		if not ok or not _free(occupied, centre, radius):
+			continue
+		occupied.append([centre, radius])
+		_decoy(map, id, Vector3(centre.x, y, centre.y), atan2(nrm.x, nrm.y), first_index + placed)
 		placed += 1
 	return placed
 

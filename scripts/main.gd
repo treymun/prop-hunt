@@ -89,6 +89,11 @@ func _ready() -> void:
 			Settings.graphics_quality = gidx
 			MapBuilder.refresh_graphics()
 			print("[PH] graphics quality: %s (test arg)" % PH.GRAPHICS_QUALITY_NAMES[gidx])
+	# Debug hook: --vsync=0 turns VSync off for this run only (uncapped FPS checks; never saves it).
+	if Net.args.has("vsync") and str(Net.args["vsync"]) == "0":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		print("[PH] vsync off (test arg)")
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
 	_build_menu()
