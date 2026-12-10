@@ -21,7 +21,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
     lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
     `--low-gravity=1` (moon gravity), `--motd=TEXT` (lobby welcome message; `_` = space),
-    `--autostart=N` (start rounds once N players are in)
+    `--autostart=N` (start rounds once N players are in), `--practice-bots=N` (host starts N practice bots)
+  - Practice bots: `--practice-bot` makes this client a practice bot (`BotBrain`: hides and hunts fairly,
+    bakes its own navmesh). The host starts them with `BotLauncher` (Esc > Match slider, `/bots N`);
+    they are separate headless processes, skip prop models (`PropLibrary._bare_visuals`) and cap at
+    30 FPS. `--bot` is still the dumb test bot the smoke scenarios rely on - don't change its behaviour.
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
@@ -101,6 +105,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `map_detail.gd` (`MapDetail`) | Visual-only detail added at the end of `MapBuilder.build` (quality pass 4): furniture fronts/worktops on box furniture, wall decor on blank stretches, door switches, House curtains. All batched by surface kind (`MapDetail.Batch`, vertex colours). Nothing here has collision or is a hiding spot |
 | `map_dressing.gd` (`MapDressing`) | Map pass 3 additions merged into each map definition by `MapBuilder.defs()` (`merge`; `extra(map_id)` returns one map's additions): `_rack` pallet racks (uprights, walkable decks, look-alike stock, real decoys on the base), `_server` lit server cabinets, `_frame` / `_board` / `_clock` wall decor, the 2026-12 Tripo props, per-map `haze`. Same keys as a map definition; arrays are appended. Check every placement with `godot --headless --path . -s tools/dress_check.gd` (overlaps with walls/blocks/solids/fixed decoys, doorway and spawn clearance, map edge) - it must print `DRESS CHECK: 0 problems` |
+| `bot_brain.gd` (`BotBrain`) | Practice-bot brain (owner side of a `--practice-bot` client): runtime navmesh from the map's collision, prop hiding/fleeing, hunter patrol and sight-based suspicion (movement, odd-one-out, taunts heard via `game.taunt_log`, scanner via `game.scan_log`), human-ish aim. `bot_launcher.gd` (`BotLauncher`) starts/stops the bot processes, one per 0.8 s (simultaneous ENet connects log send errors) |
+| `foliage.gd` (`Foliage`) | Procedural trees and bushes (quality pass 5): tapered trunk, branches, noise-displaced leaf clumps with vertex-colour shading; all of a map's foliage batched into one bark and one leaf mesh. `MapBuilder._tree` keeps the trunk collision |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
@@ -237,6 +243,15 @@ and shoot props; props disguise themselves as objects on the map and hide.
   Every room must have hunter walkable area, no decoy should be "out of reach" except top-shelf
   stock, and pockets (prop-reachable, unseen by hunters within 9 m) should be 1-4 cells. `--ascii`
   draws a top-down H (hunter) / p (prop only) map of a rect to find what blocks a passage.
+- **Shots and look-alikes (2026-12):** set dressing and shelf stock are `StaticBody3D`s on
+  `PH.LAYER_SHOTS` in group `lookalike` (no movement collision). Shots and grenades use
+  WORLD|PLAYERS|SHOTS and treat a look-alike like a decoy (penalty). Keep new decorative props on
+  that path, or hunters can spray them for free.
+- **Generated textures need mipmaps:** `Materials` calls `generate_mipmaps()` on every generated
+  albedo/normal image; without them fine patterns shimmer into checkerboards at a distance.
+- **Map edges:** `boundary_style` (`timber` fence / `railing`) swaps a map's plain boundary wall for
+  something you can see over while keeping full-height invisible collision. Check edges from
+  player height in each corner after changing a map's surroundings.
 - **Prop facing (2026-12):** every prop's front is local +z at yaw 0. Check a new model straight-on
   at yaw 0/90/180/270 before trusting `model_rot` (seven models were 90 degrees off and looked "fine"
   from a corner). Wall-type props listed in `MapDressing.WALL_FACING` are turned round automatically

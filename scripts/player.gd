@@ -18,6 +18,7 @@ const PROP_CAMERA_DISTANCE := 3.5
 var peer_id := 0
 var display_name := "Player"
 var is_bot := false
+var brain: BotBrain = null # --practice-bot: the smarter bot brain (owner side only)
 
 # --- InputSync (owner) ---
 var sync_pos := Vector3.ZERO
@@ -282,7 +283,9 @@ func _ready() -> void:
 	spring.add_excluded_object(get_rid())
 	if is_multiplayer_authority():
 		camera.make_current()
-		is_bot = Net.args.has("bot")
+		is_bot = Net.args.has("bot") or Net.args.has("practice-bot")
+		if Net.args.has("practice-bot"):
+			brain = BotBrain.new(self)
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
 		_heartbeat = AudioStreamPlayer.new()
 		_heartbeat.stream = Sfx.stream("heartbeat_loop")
@@ -775,6 +778,8 @@ func _move_input() -> Vector2:
 
 
 func _wants(action: String) -> bool:
+	if brain:
+		return brain.wants(action)
 	if is_bot:
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
@@ -1374,6 +1379,9 @@ func _taunt(kind: int, forced: bool) -> void:
 	var game := _game()
 	print("[PH] %s: %s %s" % [Net.local_name, display_name, "auto-taunted" if forced else "taunted"])
 	Sfx.play_at(game, "taunt%d" % clampi(kind, 0, PH.TAUNT_KINDS - 1), global_position + Vector3.UP * 0.5, 2.0)
+	game.taunt_log.append([global_position, Time.get_ticks_msec()]) # practice-bot hunters "hear" it
+	if game.taunt_log.size() > 32:
+		game.taunt_log = game.taunt_log.slice(-16)
 	var me: Node = game.local_player()
 	if me and me.team == PH.Team.HUNTER and me.alive:
 		_taunt_marker(game)
@@ -1492,6 +1500,9 @@ func _bot_freeze_tick(delta: float, game: Node) -> void:
 
 
 func _bot_think(delta: float, game: Node) -> void:
+	if brain:
+		brain.think(delta, game)
+		return
 	if Net.args.has("bot-freeze-toggle"):
 		_bot_freeze_tick(delta, game)
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)

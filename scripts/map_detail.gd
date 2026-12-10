@@ -11,7 +11,7 @@ extends RefCounted
 ##    safety signs that suit the map; doorways get light switches.
 ##  - House windows get curtains.
 
-const OUTDOOR_NAMES := ["Garden", "Car park", "Service alley", "School yard", "East lawn", "Outside",
+const OUTDOOR_NAMES := ["Garden", "Front garden", "Back garden", "Car park", "Service alley", "School yard", "East lawn", "Outside",
 	"Park lawn", "Warehouse floor", "Office floor"]
 const FURNITURE_KINDS := ["wood", "painted", "painted_metal", "metal", ""]
 const HANDLE := Color(0.72, 0.72, 0.7)
@@ -70,6 +70,13 @@ class Batch:
 			if not shadows:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
+
+
+## Stable 0..1 hash of an int (per-board / per-item tint variation that is the same every run).
+static func hash01(n: int) -> float:
+	var h := n * 374761393 + 668265263
+	h = (h ^ (h >> 13)) * 1274126177
+	return float(h & 0x7FFFFFFF) / float(0x7FFFFFFF)
 
 
 ## The map surface material for `kind`, tinted per vertex instead of per material.

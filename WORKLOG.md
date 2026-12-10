@@ -1052,3 +1052,32 @@ Checked and fine: no prop-only areas left anywhere (largest remaining nook ~1 m2
 cannot be reached, every map runs a full round with 7 bots and no errors, DRESS CHECK 0 problems.
 The bots walk randomly and aim straight at props, so their results say nothing about balance; the
 timing and damage numbers in `ph.gd` are unchanged.
+
+## 2026-12-10 - Polish pass 5 (1.9.0)
+Owner asked for the five polish items from the review ("Do all"):
+1. Map edges: the House and Supermarket boundaries were tall blank walls hiding the scenery built
+   behind them. `boundary_style` gives the House a timber privacy fence (1.9 m, posts and rails,
+   per-board tint; garden gate where the front walk meets it) and the Supermarket a 1.1 m wall with
+   steel railings to 2.4 m. Collision still runs to `boundary_h` (invisible above the visible part),
+   so nobody can jump out; the floating wall-top cap is skipped on styled edges. `hunt_audit` is
+   identical to 1.8.0 on every map. Front/Back garden are now outdoor names for wall decor.
+2. Trees/bushes: `foliage.gd` replaces the sphere stacks with tapered leaning trunks, 3-5 branches
+   and lumpy noise-displaced leaf clumps (vertex-colour shading, four leaf tones), all batched per
+   map (two meshes instead of ~4 nodes per tree). FPS uncapped at Medium 480-700 on every map.
+3. Look-alikes: shelf stock and set dressing had no collision, so shots went through them for free.
+   They are now bodies on `PH.LAYER_SHOTS` (group `lookalike`, no movement collision); shots and
+   grenades treat them like decoys (hurt + penalty + spray tag).
+4. Practice bots: `BotBrain` (`--practice-bot`) + `BotLauncher`. The host adds 0-7 from Esc > Match or
+   `/bots N`; each is a headless copy of the game joining over localhost (no server special cases).
+   Props pick a decoy-dense spot away from the hunters, take a decoy's look, walk there by navmesh,
+   match its facing and freeze; taunt now and then; flee and re-disguise when hurt or stared at; fight
+   in Last Stand. Hunters patrol least-visited decoy areas, only notice props they can see (moving
+   fast, still slowly, odd-one-out quicker), investigate taunts, use the scanner, rarely shoot a
+   decoy. Seven practice rounds (one+ per map, 7 bots): hunters won 2, props 5, no script errors.
+   Bot processes skip prop models and cap at 30 FPS: ~290 MB and ~15-25% of a core each (was ~1 GB
+   and up to a core). Found on the way: OS.is_process_running only sees our own child processes on
+   Windows (a parent-PID watchdog killed every bot), and several clients connecting at once made ENet
+   log send errors (bots now start 0.8 s apart).
+5. Office fabric checkers: no generated texture had mipmaps; all albedo/normal textures now do, and
+   the fabric weave is finer and fainter.
+

@@ -121,6 +121,7 @@ const REMOTE_SNAP_DISTANCE := 6.0
 # Physics layers (bit values)
 const LAYER_WORLD := 1
 const LAYER_PLAYERS := 2
+const LAYER_SHOTS := 4 # look-alike shelf stock / set dressing: shots stop on it, movement ignores it
 
 
 static func phase_name(p: int) -> String:

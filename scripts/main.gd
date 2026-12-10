@@ -59,6 +59,7 @@ Left click - shoot the AK-47.  1/2 - AK/shotgun.  R - reload.  Q - scanner (2/ro
 G - grenade (1/round). Fake props damage you when shot, so look before firing.
 The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
 The host can also pick rain or snow weather for any map (Esc menu).
+No one to play with? The host can add practice bots (Esc > Match, or type /bots 4 in chat).
 
 [font_size=19][color=#9fd4ff]Rounds and scoring[/color][/font_size]
 30 s hiding, then 3 minutes of hunting by default (the host can change both).
@@ -82,6 +83,7 @@ func _exit_tree() -> void:
 			n.stop()
 			n.stream = null
 	Sfx.clear_cache()
+	BotLauncher.stop_all()
 
 
 func _ready() -> void:
@@ -109,6 +111,8 @@ func _ready() -> void:
 		print("[PH] vsync off (test arg)")
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
+	if Net.args.has("practice-bot"):
+		Engine.max_fps = 30 # a headless loop would otherwise spin a whole core (physics stays 60 Hz)
 	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
 	_build_menu()
 	_build_pause_menu()
@@ -213,7 +217,8 @@ func _host_dedicated() -> void:
 
 
 func _join() -> void:
-	Net.local_name = Net.clean_name(_name_edit.text, 0)
+	var raw := _name_edit.text.replace("_", " ") if Net.args.has("practice-bot") else _name_edit.text
+	Net.local_name = Net.clean_name(raw, 0)
 	if not Net.args.has("name"): # remember where this player likes to join, but never during test runs
 		Settings.last_ip = _addr_edit.text.strip_edges()
 		Settings.last_port = int(_port_edit.text)
@@ -247,6 +252,7 @@ func _start_game() -> void:
 
 
 func _back_to_menu(message: String) -> void:
+	BotLauncher.stop_all()
 	if game:
 		remove_child(game)
 		game.queue_free()
@@ -433,6 +439,11 @@ func _build_pause_menu() -> void:
 	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
 		Settings.host_match_rounds,
 		_host_setting.bind("match_rounds"))
+	# Practice bots: computer players that hide and hunt (each is a background copy of the game).
+	_host_sliders["bots"] = _slider(_host_box, "Practice bots", 0.0, float(BotLauncher.MAX_BOTS), 1.0, 0.0,
+		func(v: float) -> void:
+			if game:
+				game.set_match_setting("bots", roundi(v)))
 	_last_stand_check = CheckButton.new()
 	_last_stand_check.text = "Last Stand (sniper for the last prop)"
 	_last_stand_check.button_pressed = Settings.host_last_stand
@@ -711,6 +722,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 
 func _quit() -> void:
 	print("[PH] %s: quitting (quit-after)" % Net.local_name)
+	BotLauncher.stop_all() # before leaving, so their disconnects land while we are still online
 	if Net.is_online():
 		Net.leave() # close the peer and switch to offline, so clients see a clean disconnect
 		get_tree().create_timer(0.3).timeout.connect(func() -> void: Sfx.quit_clean(get_tree()))

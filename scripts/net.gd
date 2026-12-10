@@ -24,6 +24,7 @@ var lan_unavailable := false # true when the fixed discovery port is already tak
 var lan_info_provider := Callable()
 var _lan_id := "" # unique per host process, so two hosts on one PC stay apart
 var _lan_game_port := 0
+var host_port := 0 # the port we host on (practice bots join it)
 var _lan_beacon: PacketPeerUDP = null # broadcast copy (other PCs)
 var _lan_beacon_loop: PacketPeerUDP = null # 127.0.0.1 copy (same PC, or no LAN interface)
 var _lan_beacon_timer := 0.0
@@ -77,6 +78,7 @@ func host(port: int, as_dedicated := false) -> Error:
 	var err := peer.create_server(port, PH.MAX_PLAYERS)
 	if err != OK:
 		return err
+	host_port = port
 	lan_stop_discovery() # free the fixed discovery port; a host has no menu list to show
 	multiplayer.multiplayer_peer = peer
 	dedicated = as_dedicated
@@ -282,6 +284,10 @@ func _on_connected() -> void:
 
 func _on_connection_failed() -> void:
 	leave()
+	if args.has("practice-bot"): # a bot that can't reach its host has nothing to do
+		print("[PH] could not reach the host - bot quitting")
+		Sfx.quit_clean(get_tree())
+		return
 	connection_failed.emit("Could not connect to the host.")
 
 

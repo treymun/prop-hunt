@@ -151,7 +151,9 @@ static func checker(kind_name: String, color_a: Color, color_b: Color, cells: Ve
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if q >= QUALITY_MEDIUM:
 		m.normal_enabled = true
-		m.normal_texture = ImageTexture.create_from_image(_make_normal(height, 2.2, 128))
+		var nm := _make_normal(height, 2.2, 128)
+		nm.generate_mipmaps(true)
+		m.normal_texture = ImageTexture.create_from_image(nm)
 		m.normal_scale = float(d.get("bump", 0.4)) * (1.0 if q >= QUALITY_HIGH else 0.55)
 	_materials[key] = m
 	return m
@@ -196,7 +198,11 @@ static func _surface_image(kind: String) -> Image:
 static func _surface_texture(kind: String) -> Texture2D:
 	if _textures.has(kind):
 		return _textures[kind]
-	var tex := ImageTexture.create_from_image(_surface_image(kind))
+	# Mipmaps: without them every fine pattern (fabric weave, tile grout, speckle) aliased into
+	# shimmering checks a few metres away, despite the anisotropic filter setting.
+	var img := _surface_image(kind).duplicate() as Image
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
 	_textures[kind] = tex
 	return tex
 
@@ -204,8 +210,9 @@ static func _surface_texture(kind: String) -> Texture2D:
 static func _normal_texture(kind: String) -> Texture2D:
 	if _normals.has(kind):
 		return _normals[kind]
-	var tex := ImageTexture.create_from_image(_make_normal(_surface_image(kind), 2.2,
-		128 if HI_RES.has(kind) else 64))
+	var nimg := _make_normal(_surface_image(kind), 2.2, 128 if HI_RES.has(kind) else 64)
+	nimg.generate_mipmaps(true) # renormalised, so distant bumps fade out instead of sparkling
+	var tex := ImageTexture.create_from_image(nimg)
 	_normals[kind] = tex
 	return tex
 
@@ -346,8 +353,9 @@ static func _make_image(kind: String) -> Image:
 				"glass":
 					val = 0.95 + sin((u * 2.0 + v * 0.35) * TAU) * 0.025 + _fbm(n2, u, v, 2.0, 2.0, 1) * 0.01
 				"fabric":
-					var weave := sin(u * TAU * 26.0) * sin(v * TAU * 26.0)
-					val = 0.86 + weave * 0.07 + _fbm(n, u, v, 16.0, 16.0, 2) * 0.045
+					# fine threads both ways plus fibre noise; a sin*sin product read as a checkerboard
+					var threads := (sin(u * TAU * 32.0) + sin(v * TAU * 32.0)) * 0.012
+					val = 0.86 + threads + _fbm(n2, u, v, 40.0, 40.0, 1) * 0.05 + _fbm(n, u, v, 6.0, 6.0, 2) * 0.04
 				"dirt":
 					var f := _fbm(n, u, v, 5.0, 5.0, 3)
 					val = 0.78 + f * 0.12 + _fbm(n2, u, v, 26.0, 26.0, 1) * 0.045

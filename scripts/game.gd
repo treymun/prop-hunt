@@ -32,6 +32,12 @@ var phase: int = PH.Phase.LOBBY:
 				if me:
 					me.my_vote = -1
 var time_left := 0.0
+var bots: int: # host: practice bots running (the Esc menu slider reads it)
+	get:
+		return BotLauncher.count()
+var _bots_wanted := 0
+var taunt_log: Array = [] # local: [position, msec] of taunts heard (practice bots listen)
+var scan_log: Array = [] # local: our scanner results, newest last (practice bots read them)
 var round_num := 0
 var status_text := "" # round result + recap lines, shown at ROUND_OVER
 var last_stand_id := 0 # peer id of the armed last prop this round (0 = none yet)
@@ -134,6 +140,8 @@ func _ready() -> void:
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		_perf_log = Net.args.has("perf-log")
+		if Net.args.has("practice-bots"): # test hook / quick start: --practice-bots=N
+			set_match_setting.call_deferred("bots", int(Net.args["practice-bots"]))
 		if _perf_log and str(Net.args.get("vsync", "")) != "0":
 			Engine.max_fps = 60 # measure a normal 60 fps server, not an uncapped headless loop
 		if Net.args.has("last-stand"):
@@ -533,6 +541,25 @@ func living_players() -> Array:
 # ---------------------------------------------------------------- match settings (server)
 
 ## Server: change match settings. Keys: map, hide_time, hunt_time, players_per_hunter.
+## Host: start practice bots one at a time (several clients connecting in the same instant
+## makes ENet log send errors), or stop the extra ones at once.
+func _step_bots() -> void:
+	if not is_inside_tree() or not multiplayer.is_server():
+		return
+	var have := BotLauncher.count()
+	if have > _bots_wanted:
+		BotLauncher.set_count(_bots_wanted, Net.host_port)
+		_feed.rpc("Practice bots: %d" % _bots_wanted)
+	elif have < _bots_wanted:
+		if BotLauncher.set_count(have + 1, Net.host_port) <= have:
+			_feed.rpc("Could not start a practice bot.")
+			_bots_wanted = have
+		elif have + 1 < _bots_wanted:
+			get_tree().create_timer(0.8).timeout.connect(_step_bots)
+		else:
+			_feed.rpc("Practice bots: %d" % _bots_wanted)
+
+
 func set_match_setting(key: String, value: Variant) -> void:
 	if not multiplayer.is_server():
 		return
@@ -558,6 +585,9 @@ func set_match_setting(key: String, value: Variant) -> void:
 		"match_rounds":
 			match_rounds = clampi(int(value), 1, 20)
 			Settings.host_match_rounds = match_rounds
+		"bots":
+			_bots_wanted = clampi(int(value), 0, BotLauncher.MAX_BOTS)
+			_step_bots()
 		"laststand":
 			last_stand_on = bool(value)
 			Settings.host_last_stand = last_stand_on
@@ -1186,7 +1216,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		_check_win()
 		return
 	var to := origin + dir * PH.SHOT_RANGE
-	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS, [shooter.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var hit_prop := false
 	if not hit.is_empty():
@@ -1225,7 +1255,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 			else:
 				_maybe_boost(c)
-		elif c is Node and c.is_in_group("decoy"):
+		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			_notify.rpc_id(shooter.peer_id, "hurt")
 			_note_decoy(shooter.display_name)
 			if c is Node:
@@ -1260,7 +1290,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		var spread := sqrt(randf()) * max_offset
 		var pellet_dir := (dir + basis.x * cos(ang) * spread + basis.y * sin(ang) * spread).normalized()
 		var to := origin + pellet_dir * PH.SHOTGUN_RANGE
-		var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS, [shooter.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty():
 			ends.append(to)
@@ -1274,7 +1304,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			if not puff_at.has(id):
 				puff_at[id] = hit["position"]
 			prop_pellets += 1
-		elif c is Node and c.is_in_group("decoy"):
+		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			decoy_hits += 1
 			if c.is_in_group("clone") and c.has_meta("owner_id"):
 				clone_fooled[int(c.get_meta("owner_id"))] = true
@@ -1497,7 +1527,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 	if hit_props == 0:
 		var decoy_hit := false
 		var clone_fooled := {} # clone owner id -> true
-		for d in get_tree().get_nodes_in_group("decoy"):
+		for d in get_tree().get_nodes_in_group("decoy") + get_tree().get_nodes_in_group("lookalike"):
 			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS:
 				decoy_hit = true
 				if d.is_in_group("clone") and d.has_meta("owner_id"):
@@ -1547,7 +1577,7 @@ func _chat_request(text: String) -> void:
 
 
 ## Server: chat commands. The host (or anyone, on a dedicated server) can run them.
-##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /motd <text>   /help
+##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /bots <n>   /motd <text>   /help
 func _chat_command(sender: int, text: String) -> void:
 	var words := text.substr(1).split(" ", false)
 	var cmd := words[0].to_lower() if words.size() > 0 else ""
@@ -1618,8 +1648,13 @@ func _chat_command(sender: int, text: String) -> void:
 				set_match_setting("weather", id)
 		"motd":
 			set_match_setting("motd", arg)
+		"bots":
+			if arg.is_valid_int():
+				set_match_setting("bots", int(arg))
+			else:
+				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /motd <text>")
+			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
 
 
 func _chat_reply(to: int, text: String) -> void:
@@ -1771,6 +1806,7 @@ func _sniper_reveal(pos: Vector3) -> void:
 @rpc("authority", "call_local", "reliable")
 func _scanner_result(ids: Array) -> void:
 	print("[PH] %s: scanner result: %d prop(s) in range (%.0f s left)" % [Net.local_name, ids.size(), time_left])
+	scan_log.append(ids)
 	if hud:
 		if ids.is_empty():
 			hud.notice("Scanner: no props within %d m." % roundi(PH.SCANNER_RANGE))

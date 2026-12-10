@@ -1116,11 +1116,24 @@ static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 
 ## The prop's look as a Node3D (origin at the floor, centred). Shared meshes/materials.
 static func make_visual(id: int) -> Node3D:
+	if _bare_visuals(): # practice-bot process: nobody sees it, skip loading ~400 MB of models
+		var bare := Node3D.new()
+		bare.name = "Visual"
+		return bare
 	var d: Dictionary = PROPS[id]
 	var scene := _model_scene(id)
 	if scene != null:
 		return _make_model_visual(id, scene)
 	return make_parts_visual(id)
+
+
+static var _bare := -1
+
+
+static func _bare_visuals() -> bool:
+	if _bare < 0:
+		_bare = 1 if DisplayServer.get_name() == "headless" and OS.get_cmdline_user_args().has("--practice-bot") else 0
+	return _bare == 1
 
 
 ## The primitive `parts` look, ignoring any model file (used as the fallback and for previews).
