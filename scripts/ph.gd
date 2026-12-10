@@ -21,6 +21,7 @@ const LAN_DISCOVERY_TIMEOUT := 20.0 # --discover-join gives up logging after thi
 const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0
 const ROUND_OVER_TIME := 8.0
+const LOADING_CARD_MIN := 0.9 # seconds the map-change card stays up at least (then fades)
 const MATCH_ROUNDS := 6 # default rounds per match (host setting)
 # Footstep sound set per surface kind (Materials kinds); anything else uses the plain "step"
 const STEP_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",

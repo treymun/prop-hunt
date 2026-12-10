@@ -50,13 +50,13 @@ var map_id := 0:
 		var changed := v != map_id
 		map_id = v
 		if changed and is_inside_tree() and _ready_to_build:
-			_build_map()
+			_rebuild_with_card()
 var night := false: # host setting: dark map, lamps lit, hunter flashlights
 	set(v):
 		var changed := v != night
 		night = v
 		if changed and is_inside_tree() and _ready_to_build:
-			_build_map()
+			_rebuild_with_card()
 var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow each camera)
 	set(v):
 		var w := clampi(int(v), 0, PH.WEATHER_NAMES.size() - 1)
@@ -118,6 +118,7 @@ var _last_shot_ms := {} # peer id -> time of last accepted shot
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _pending_night := -1 # night change requested mid-round (-1 = none), applied back in the lobby
+var _rebuild_pending := false # a windowed map rebuild is waiting for its loading card to draw
 var _ready_to_build := false # guard: don't rebuild the map twice while _ready is still applying settings
 var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
 var _match_done := false
@@ -280,6 +281,29 @@ func _perf_tick(delta: float) -> void:
 	_perf_frames = 0
 	_perf_max = 0.0
 	_perf_timer = 0.0
+
+
+## A map/night change mid-session: windowed peers drop the old map, show the "Setting up..." card for
+## two frames so it is on screen during the build's freeze, then build. Headless peers build at once.
+func _rebuild_with_card() -> void:
+	if DisplayServer.get_name() == "headless" or hud == null:
+		_build_map()
+		return
+	if _rebuild_pending: # map and night changed together: one build with the final values
+		return
+	_rebuild_pending = true
+	if _map:
+		remove_child(_map)
+		_map.queue_free()
+		_map = null
+	hud.show_loading(map_id, night)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_rebuild_pending = false
+	if not is_inside_tree():
+		return
+	_build_map()
+	hud.hide_loading()
 
 
 func _build_map() -> void:

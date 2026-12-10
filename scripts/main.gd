@@ -744,6 +744,10 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 func _quit() -> void:
 	print("[PH] %s: quitting (quit-after)" % Net.local_name)
 	BotLauncher.stop_all() # before leaving, so their disconnects land while we are still online
+	if game:
+		# Offline, Godot reports this peer as its own server: a client's game loop would then run the
+		# round state machine for the last 0.3 s (a stray "No map votes" rotation in its log).
+		game.process_mode = Node.PROCESS_MODE_DISABLED
 	if Net.is_online():
 		Net.leave() # close the peer and switch to offline, so clients see a clean disconnect
 		get_tree().create_timer(0.3).timeout.connect(func() -> void: Sfx.quit_clean(get_tree()))

@@ -1140,3 +1140,9 @@ gold title and the engine font. Now:
 1. Settings on the main menu: a Settings tag next to How to play opens the Esc settings panel
    (Controls/Video/Audio/HUD; the host-only Match tab stays hidden, "Back" replaces Resume/Leave, Esc
    closes it). Changing graphics quality there rebuilds the orbiting menu map.
+2. Map changes: windowed peers now show a kraft "Setting up... HOUSE" card (map name + description)
+   while the new map builds instead of freezing on the old view; the old map is dropped first and the
+   build waits two frames so the card is drawn. Headless peers build synchronously as before. The
+   "double rotation" in the smoke logs was not a server bug: a test client that hit `--quit-after`
+   went offline for 0.3 s, where Godot reports it as its own server, so its game loop rotated the map
+   locally. `_quit` now disables the game before leaving.

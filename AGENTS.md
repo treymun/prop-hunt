@@ -36,7 +36,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
-    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots),
+    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-freeze-toggle` (prop bot toggles freeze in the hunt and logs how far it moved; smoke T), `--bot-sprint` (bot holds sprint),
@@ -263,6 +263,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (`PH.IMPACT_SURFACE`) both map kinds to sound groups; a new floor kind needs an entry in each.
 - **Ambience:** two looping beds (`amb_indoor_loop` / `amb_outdoor_loop`) crossfade on a roof ray from
   the camera (`game._update_ambience`). Not created on headless peers.
+- **Map changes (1.12.0):** the `map_id`/`night` setters call `game._rebuild_with_card()`: windowed peers
+  drop the old map, show the HUD's "Setting up..." card for two frames (so it is on screen during the
+  build freeze), then build; it fades after `PH.LOADING_CARD_MIN`. Headless peers build synchronously, so
+  servers, bots and smoke timing are unchanged. `main._quit` disables the game before `Net.leave()`:
+  offline, a client counts as its own server and would otherwise run the round state machine.
 - **UI look (1.11.0, owner's pick "garage sale"):** cardboard, paper, masking tape, price tags,
   label-maker strips and marker pen - never go back to dark rounded glass boxes with a gold title.
   Build new panels from `UiTheme` (`card`, `tape_box`, `dymo_label`, `marker_settings`); text on paper

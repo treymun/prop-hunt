@@ -125,6 +125,11 @@ void fragment() {
 	COLOR = vec4(0.7, 0.0, 0.02, smoothstep(0.6, 1.45, d) * strength);
 }
 """
+var _loading: ColorRect # map-change card
+var _loading_name: Label
+var _loading_desc: Label
+var _loading_tween: Tween
+var _loading_shown_ms := 0
 var _battery_box: ColorRect # night hunter flashlight charge (background)
 var _battery_fill: ColorRect
 var _battery_label: Label
@@ -503,8 +508,68 @@ func _ready() -> void:
 	_feed.add_theme_constant_override("separation", 4)
 
 
+	_build_loading_card()
+	if Net.args.has("hold-loading"): # screenshot hook: keep the map-change card up
+		show_loading.call_deferred(int(game.map_id), bool(game.night))
+
 	if Net.args.has("hide-hud"): # screenshot/debug hook
 		visible = false
+
+
+## "Setting up the House..." card shown while a windowed peer rebuilds the map (game._rebuild_with_card).
+func _build_loading_card() -> void:
+	_loading = ColorRect.new()
+	_loading.color = Color(0.09, 0.06, 0.03, 0.97)
+	_loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading.visible = false
+	add_child(_loading)
+	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 40, 34))
+	center.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(col)
+	var title := Label.new()
+	title.text = "Setting up..."
+	title.label_settings = UiTheme.marker_settings(40, UiTheme.INK)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(title)
+	_loading_name = UiTheme.dymo_label("", 22, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER)
+	col.add_child(_loading_name)
+	_loading_desc = _ink_label(19, HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK_SOFT)
+	_loading_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_loading_desc)
+
+
+func show_loading(map_id: int, night: bool) -> void:
+	if _loading_tween:
+		_loading_tween.kill()
+	_loading_name.text = (MapBuilder.map_name(map_id) + ("  -  night" if night else "")).to_upper()
+	_loading_desc.text = MapBuilder.desc(map_id)
+	_loading.modulate.a = 1.0
+	_loading.visible = true
+	_loading_shown_ms = Time.get_ticks_msec()
+	print("[PH] %s: loading card (%s)" % [Net.local_name, MapBuilder.map_name(map_id)])
+
+
+## Fade the card out; it stays at least PH.LOADING_CARD_MIN so it never just flickers.
+func hide_loading() -> void:
+	if _loading_tween:
+		_loading_tween.kill()
+	var wait := maxf(PH.LOADING_CARD_MIN - (Time.get_ticks_msec() - _loading_shown_ms) / 1000.0, 0.0)
+	_loading_tween = _loading.create_tween()
+	_loading_tween.tween_interval(wait)
+	_loading_tween.tween_property(_loading, "modulate:a", 0.0, 0.35)
+	_loading_tween.tween_callback(func() -> void: _loading.visible = false)
 
 
 ## Tab scoreboard: a clean table that fits 2 or 12 players (team bars, stats, host/you tags).
