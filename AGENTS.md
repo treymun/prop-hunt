@@ -30,6 +30,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
     `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
+    `--ads` (the local hunter aims down the AK sights), `--hold-fire` (the local player holds fire),
     `--bot-clone` (a prop drops its decoy clone), `--bot-vote=N` (vote for map N in ROUND_OVER),
     `--dead-chat=TEXT` (sends a chat after the bot dies),
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
@@ -106,6 +107,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `map_detail.gd` (`MapDetail`) | Visual-only detail added at the end of `MapBuilder.build` (quality pass 4): furniture fronts/worktops on box furniture, wall decor on blank stretches, door switches, House curtains. All batched by surface kind (`MapDetail.Batch`, vertex colours). Nothing here has collision or is a hiding spot |
 | `map_dressing.gd` (`MapDressing`) | Map pass 3 additions merged into each map definition by `MapBuilder.defs()` (`merge`; `extra(map_id)` returns one map's additions): `_rack` pallet racks (uprights, walkable decks, look-alike stock, real decoys on the base), `_server` lit server cabinets, `_frame` / `_board` / `_clock` wall decor, the 2026-12 Tripo props, per-map `haze`. Same keys as a map definition; arrays are appended. Check every placement with `godot --headless --path . -s tools/dress_check.gd` (overlaps with walls/blocks/solids/fixed decoys, doorway and spawn clearance, map edge) - it must print `DRESS CHECK: 0 problems` |
 | `bot_brain.gd` (`BotBrain`) | Practice-bot brain (owner side of a `--practice-bot` client): runtime navmesh from the map's collision, prop hiding/fleeing, hunter patrol and sight-based suspicion (movement, odd-one-out, taunts heard via `game.taunt_log`, scanner via `game.scan_log`), human-ish aim. `bot_launcher.gd` (`BotLauncher`) starts/stops the bot processes, one per 0.8 s (simultaneous ENet connects log send errors) |
+| `gun_fx.gd` (`GunFx`) | Client-side gun effects (quality pass 6): per-surface bullet impacts (debris or sparks, a dust puff, impact sound) with fading bullet-hole decals capped at `PH.IMPACT_HOLE_MAX`, muzzle smoke, ejected casings. The server picks the group (`game._impact_group` -> `MapBuilder.surface_kind`) and sends it with `_shot_fx` / `_shotgun_fx` |
 | `foliage.gd` (`Foliage`) | Procedural trees and bushes (quality pass 5): tapered trunk, branches, noise-displaced leaf clumps with vertex-colour shading; all of a map's foliage batched into one bark and one leaf mesh. `MapBuilder._tree` keeps the trunk collision |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
@@ -249,6 +251,18 @@ and shoot props; props disguise themselves as objects on the map and hide.
   that path, or hunters can spray them for free.
 - **Generated textures need mipmaps:** `Materials` calls `generate_mipmaps()` on every generated
   albedo/normal image; without them fine patterns shimmer into checkerboards at a distance.
+- **Gunplay (1.10.0):** AK spread is rolled on the shooter's client before the shot is sent
+  (`player.spread_deg()`: base + bloom + movement/air, x crouch, x ADS); the first shot after a pause
+  goes exactly where you aim. Recoil follows `PH.AK_RECOIL_UP` plus a sine drift and partly recovers
+  after a burst. Bots skip both (their aim model is `BOT_AIM_*`). Damage, fire rate and the decoy
+  penalty were deliberately left unchanged - ask before touching them. The view model's position is
+  owned by `_view_bob` (rest + `_kick` + `_reload_off`); tween those vars, not the gun node, or the
+  next frame overwrites it.
+- **Surfaces:** `MapBuilder.surface_kind(map, collider, point)` = the collider's `mat_<kind>` material
+  unless a floor tint/checker lies on top there. Footsteps (`PH.STEP_SURFACE`) and bullet impacts
+  (`PH.IMPACT_SURFACE`) both map kinds to sound groups; a new floor kind needs an entry in each.
+- **Ambience:** two looping beds (`amb_indoor_loop` / `amb_outdoor_loop`) crossfade on a roof ray from
+  the camera (`game._update_ambience`). Not created on headless peers.
 - **Map edges:** `boundary_style` (`timber` fence / `railing`) swaps a map's plain boundary wall for
   something you can see over while keeping full-height invisible collision. Check edges from
   player height in each corner after changing a map's surroundings.

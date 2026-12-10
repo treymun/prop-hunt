@@ -1053,6 +1053,36 @@ cannot be reached, every map runs a full round with 7 bots and no errors, DRESS 
 The bots walk randomly and aim straight at props, so their results say nothing about balance; the
 timing and damage numbers in `ph.gd` are unchanged.
 
+## 2026-12-10 - Quality pass 6: gunplay, surfaces, sound (1.10.0)
+Owner asked for five more quality items plus gunplay, and an ElevenLabs pass across the game:
+1. Practice vs bots: a main-menu button hosts and auto-starts a practice match with the saved bot
+   count; Easy/Normal/Hard bot difficulty (sight, aim speed/spread, decoy mistakes, flee and taunt
+   rates) in Esc > Match.
+2. Surface-aware footsteps: `MapBuilder.surface_kind` reads the floor collider's material or the
+   tint on top of it; hunters play grass/wood/tile/carpet/metal steps (plain step on concrete and
+   asphalt), props a soft shuffle on grass/carpet.
+3. School yard: the 4.2 m painted wall is a 1.0 m wall with green railings to 2.4 m (collision still
+   4.2 m); the wall-mounted pilasters, murals, frames and outer facade were removed and the street
+   sign is now a freestanding board. The street, cars and houses outside show through. hunt_audit
+   and dress_check unchanged.
+4. Softer indoor light: SDFGI was tried on High and rejected. At 0.9 energy it barely changed rooms;
+   at 1.6 its occlusion made the Office and corridors noticeably darker and muddier than the existing
+   SSAO + SSIL look. Reverted; no lighting change shipped.
+5. Hiding-spot reveal: at round end every peer gets a ring, beam and label per prop (name, disguise,
+   found/survived; seen through walls, stacked when close) until the next round. Smoke A checks it.
+6. Gunplay: AK first-shot accuracy, bloom, move/air spread, crouch bonus; a learnable recoil pattern
+   with partial recovery; spread ticks on the crosshair; right-click ADS on the AK (zoom x0.72,
+   tighter spread, softer kick, slower move). A whole-gun reload animation with the old mag dropping
+   and a new one seating (the Tripo AK has no Mag node, so the old mag-only tween did nothing),
+   timed to separate mag out / mag in / bolt sounds. Per-surface impacts with fading holes, muzzle
+   smoke, ejected casings with a floor tinkle. Gun audio crossfades to distant layers with range and
+   adds an indoor slap or outdoor echo tail. Props visibly flinch when hit; victims get red
+   damage-direction arcs. Damage, fire rate and decoy penalty unchanged.
+7. ElevenLabs: 46 new takes (three regenerated after waveform review), processed with a 45 Hz
+   high-pass (several takes were mostly ~12 Hz rumble) and per-family loudness instead of
+   "match the quietest" (one transient tile step had pulled its group to -20 dB peaks). Two ambience
+   beds crossfade indoors/outdoors on a roof ray.
+
 ## 2026-12-10 - Polish pass 5 (1.9.0)
 Owner asked for the five polish items from the review ("Do all"):
 1. Map edges: the House and Supermarket boundaries were tall blank walls hiding the scenery built
