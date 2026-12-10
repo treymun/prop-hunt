@@ -70,7 +70,7 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.32, 0.35, 0.32), "pos": Vector3(0, 1.12, 0), "color": Color(0.45, 0.7, 1.0)},
 		{"s": "box", "size": Vector3(0.06, 0.05, 0.04), "pos": Vector3(0, 0.75, 0.19), "color": Color(0.2, 0.4, 0.9)},
 	]},
-	{"name": "Tire", "shape": "cyl", "size": Vector3(0.8, 0.3, 0.8), "color": DARK, "parts": [
+	{"name": "Tire", "model_rot": Vector3(0, 0, 90), "shape": "cyl", "size": Vector3(0.8, 0.3, 0.8), "color": DARK, "parts": [
 		{"s": "cyl", "size": Vector3(0.8, 0.3, 0.8), "pos": Vector3(0, 0.15, 0), "color": DARK},
 		{"s": "cyl", "size": Vector3(0.42, 0.31, 0.42), "pos": Vector3(0, 0.15, 0), "color": METAL},
 	]},
@@ -1005,8 +1005,72 @@ static func size(id: int) -> Vector3:
 	return PROPS[id]["size"]
 
 
+## Folder for real prop models (e.g. made in Tripo). A file named after the prop
+## (lower case, spaces -> "_", e.g. "office_chair.glb") replaces the primitive `parts` look.
+## The model is fitted to the prop's `size` box automatically (floor at y = 0, centred, each
+## axis scaled to match), so collision, hiding spots and decoy layouts never change. Add an
+## optional "model_rot" (Vector3 degrees, applied before fitting) to a PROPS entry if a model
+## faces the wrong way or stands on the wrong side; the game's front is +Z. `--no-prop-models` forces the primitive looks (for comparison shots).
+const PROP_MODEL_DIR := "res://assets/props/"
+static var _model_scenes := {} # prop id -> PackedScene or null
+static var _model_fit := {} # prop id -> Transform3D fitting the model into `size`
+
+
+static func model_path(id: int) -> String:
+	return PROP_MODEL_DIR + str(PROPS[id]["name"]).to_lower().replace(" ", "_") + ".glb"
+
+
+static func _model_scene(id: int) -> PackedScene:
+	if _model_scenes.has(id):
+		return _model_scenes[id]
+	var scene: PackedScene = null
+	var path := model_path(id)
+	if not OS.get_cmdline_user_args().has("--no-prop-models") and ResourceLoader.exists(path):
+		scene = load(path) as PackedScene
+	_model_scenes[id] = scene
+	return scene
+
+
+static func _mesh_aabb(node: Node, xf: Transform3D, acc: Array) -> void:
+	var here := xf * (node as Node3D).transform if node is Node3D else xf
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var box: AABB = here * (node as MeshInstance3D).mesh.get_aabb()
+		acc[0] = box if acc[0] == null else (acc[0] as AABB).merge(box)
+	for c in node.get_children():
+		_mesh_aabb(c, here, acc)
+
+
+static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
+	var model := scene.instantiate() as Node3D
+	if not _model_fit.has(id):
+		var r: Vector3 = PROPS[id].get("model_rot", Vector3.ZERO)
+		var rot := Transform3D(Basis.from_euler(r * (PI / 180.0)), Vector3.ZERO)
+		var acc: Array = [null]
+		_mesh_aabb(model, rot * model.transform.affine_inverse(), acc)
+		var box: AABB = acc[0] if acc[0] != null else AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE)
+		var s: Vector3 = PROPS[id]["size"]
+		var k := Vector3(s.x / maxf(box.size.x, 0.001), s.y / maxf(box.size.y, 0.001), s.z / maxf(box.size.z, 0.001))
+		var centre := box.get_center()
+		var fit := Transform3D(Basis.from_scale(k), Vector3(-centre.x * k.x, -box.position.y * k.y, -centre.z * k.z))
+		_model_fit[id] = fit * rot * model.transform.affine_inverse()
+	var holder := Node3D.new()
+	holder.name = "Visual"
+	model.transform = _model_fit[id] * model.transform
+	holder.add_child(model)
+	return holder
+
+
 ## The prop's look as a Node3D (origin at the floor, centred). Shared meshes/materials.
 static func make_visual(id: int) -> Node3D:
+	var d: Dictionary = PROPS[id]
+	var scene := _model_scene(id)
+	if scene != null:
+		return _make_model_visual(id, scene)
+	return make_parts_visual(id)
+
+
+## The primitive `parts` look, ignoring any model file (used as the fallback and for previews).
+static func make_parts_visual(id: int) -> Node3D:
 	var d: Dictionary = PROPS[id]
 	var root := Node3D.new()
 	root.name = "Visual"

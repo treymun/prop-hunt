@@ -140,6 +140,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
   ports work. Never trust beacon text beyond display: joining still goes through the normal ENet path.
 - Scores and hunter turns are kept by player name on the server, so rejoining keeps them.
 
+### Prop models (Tripo / any GLB)
+- Drop `assets/props/<prop name lower, spaces -> _>.glb` (e.g. `office_chair.glb`) and that prop
+  uses the model instead of its primitive `parts`. `PropLibrary.make_visual` fits the model into the
+  prop's `size` box (floor at y = 0, centred, each axis scaled), so collision, decoys and hiding spots
+  never change. If it lies/faces wrong, add `"model_rot": Vector3(x, y, z)` (degrees, before fitting)
+  to the PROPS entry; the game's front is +Z.
+- Tripo GLBs use EXT_meshopt_compression, which Godot cannot read: re-save them with
+  `blender -b --python tools/blender/decompress_glb.py -- in.glb assets/props/name.glb`, then `--import`.
+- Compare old vs new: `godot --path . -s tools/prop_preview.gd -- --out=X.png [--ids=0,2]` (back row =
+  model, front row = primitive), or run the game with `--no-prop-models`.
+
 ### Adding a player setting
 - Add a `var` with a default in `settings.gd`, one `cfg.get_value` line in `_ready` (clamp/validate it) and one
   `cfg.set_value` line in `save()`. If it changes the window/renderer, apply it in `apply_display()`.

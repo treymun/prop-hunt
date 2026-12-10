@@ -871,3 +871,11 @@ with warm/cool ceiling lamps, gazebo lanterns, string lights, court floodlights 
 Checked with before/after screenshots of every area, the toilet interior/window view, gazebo inside,
 pond, court, yard, entrance, overhead views and night. `--import` clean; Medium quality held the 120
 FPS vsync cap in first-person and overhead views. Full smoke suite passed.
+
+## 2026-12-10 - First Tripo prop models (Claude)
+Ten common props now use real Tripo models (Smart Mesh P2, ~2-4k triangles, 1K textures): Crate,
+Barrel, Traffic Cone, Trash Can, Tire, Couch, Office Chair, Potted Plant, Fridge, Cardboard Box in
+`assets/props/`. `PropLibrary.make_visual` loads `assets/props/<name>.glb` when present and fits it to
+the prop's `size` (collision/decoys unchanged); `model_rot` fixes orientation (the Tire is generated
+upright). Tripo's meshopt GLBs are re-saved with `tools/blender/decompress_glb.py`.
+`tools/prop_preview.gd` renders old vs new lineups; `--no-prop-models` forces primitive looks.
