@@ -140,6 +140,8 @@ func _ready() -> void:
 			get_tree().create_timer(float(delays[i])).timeout.connect(_screenshot.bind(out))
 	if Net.args.has("dedicated"):
 		_host_dedicated()
+	elif Net.args.has("practice"): # same as the menu's Practice vs bots button
+		_practice()
 	elif Net.args.has("host"):
 		_host()
 		if Net.args.has("open-menu"): # debug: for screenshots of the Esc menu (--open-menu=N picks a tab)
@@ -190,6 +192,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_set_captured(true)
 		get_viewport().set_input_as_handled()
+
+
+## Main menu "Practice vs bots": host as usual, then the game adds the bots and starts.
+func _practice() -> void:
+	_host()
+	if game:
+		game.start_practice.call_deferred(Settings.practice_bots)
 
 
 func _host() -> void:
@@ -483,6 +492,11 @@ func _build_pause_menu() -> void:
 	var motd_label := Label.new()
 	motd_label.text = "Message of the day (shown in the lobby, sent in chat on join)"
 	_host_box.add_child(motd_label)
+	_option(_host_box, "Bot difficulty", PH.BOT_DIFFICULTY_NAMES, Settings.bot_difficulty,
+		func(i: int) -> void:
+			Settings.bot_difficulty = i
+			if game:
+				game.set_match_setting("bot_difficulty", i))
 	_motd_edit = LineEdit.new()
 	_motd_edit.placeholder_text = "Welcome! Press Esc > How to play for the rules"
 	_motd_edit.max_length = PH.MOTD_MAX_LENGTH
@@ -794,6 +808,14 @@ func _build_menu() -> void:
 	join_btn.pressed.connect(_join)
 	row.add_child(join_btn)
 	_click(join_btn)
+
+	var practice_btn := Button.new()
+	practice_btn.text = "Practice vs bots"
+	practice_btn.tooltip_text = "Host a private game with computer players (count and difficulty: Esc > Match)"
+	practice_btn.custom_minimum_size.y = 40
+	practice_btn.pressed.connect(_practice)
+	box.add_child(practice_btn)
+	_click(practice_btn)
 
 	var help_btn := Button.new()
 	help_btn.text = "How to play"

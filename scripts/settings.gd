@@ -38,6 +38,8 @@ var host_night := false
 var host_low_gravity := false
 var host_weather := PH.WEATHER_OFF # 0 off, 1 rain, 2 snow
 var host_motd := "" # message of the day shown in the lobby (host setting)
+var bot_difficulty := 1 # practice bots: 0 Easy, 1 Normal, 2 Hard (host setting)
+var practice_bots := PH.BOT_PRACTICE_DEFAULT # bots "Practice vs bots" starts (last count used)
 
 
 func _ready() -> void:
@@ -80,6 +82,8 @@ func _ready() -> void:
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
 		host_motd = str(cfg.get_value("host", "motd", host_motd)).substr(0, PH.MOTD_MAX_LENGTH)
+		bot_difficulty = clampi(int(cfg.get_value("host", "bot_difficulty", bot_difficulty)), 0, 2)
+		practice_bots = clampi(int(cfg.get_value("host", "practice_bots", practice_bots)), 1, 7)
 	_apply()
 
 
@@ -117,6 +121,8 @@ func save() -> void:
 	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.set_value("host", "weather", host_weather)
 	cfg.set_value("host", "motd", host_motd)
+	cfg.set_value("host", "bot_difficulty", bot_difficulty)
+	cfg.set_value("host", "practice_bots", practice_bots)
 	cfg.save(PATH)
 	_apply()
 

@@ -18,13 +18,13 @@ static func count() -> int:
 
 
 ## Start or stop bot processes until `n` are running. Returns how many are running.
-static func set_count(n: int, port: int) -> int:
+static func set_count(n: int, port: int, skill := 1) -> int:
 	_prune()
 	n = clampi(n, 0, MAX_BOTS)
 	while _pids.size() > n:
 		OS.kill(_pids.pop_back())
 	while _pids.size() < n:
-		var pid := _launch(_pids.size(), port)
+		var pid := _launch(_pids.size(), port, skill)
 		if pid <= 0:
 			break
 		_pids.append(pid)
@@ -37,12 +37,12 @@ static func stop_all() -> void:
 	_pids.clear()
 
 
-static func _launch(i: int, port: int) -> int:
+static func _launch(i: int, port: int, skill: int) -> int:
 	var args := PackedStringArray(["--headless"])
 	if OS.has_feature("editor"): # running from the editor binary: point it at this project
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--", "--join=127.0.0.1", "--port=%d" % port,
-		"--name=Bot_%s" % NAMES[i % NAMES.size()], "--practice-bot", "--quit-on-disconnect"])
+		"--name=Bot_%s" % NAMES[i % NAMES.size()], "--practice-bot", "--quit-on-disconnect", "--bot-skill=%d" % clampi(skill, 0, 2)])
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	print("[PH] practice bot %s started (pid %d)" % [NAMES[i % NAMES.size()], pid])
 	return pid

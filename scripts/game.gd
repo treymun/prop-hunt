@@ -541,6 +541,16 @@ func living_players() -> Array:
 # ---------------------------------------------------------------- match settings (server)
 
 ## Server: change match settings. Keys: map, hide_time, hunt_time, players_per_hunter.
+## Host: "Practice vs bots" from the main menu - add the bots and start once they are all in.
+func start_practice(n: int) -> void:
+	if not multiplayer.is_server():
+		return
+	n = clampi(n, 1, BotLauncher.MAX_BOTS)
+	_autostart = n + (0 if dedicated else 1)
+	print("[PH] practice match: %d bot(s), %s" % [n, PH.BOT_DIFFICULTY_NAMES[Settings.bot_difficulty]])
+	set_match_setting("bots", n)
+
+
 ## Host: start practice bots one at a time (several clients connecting in the same instant
 ## makes ENet log send errors), or stop the extra ones at once.
 func _step_bots() -> void:
@@ -551,7 +561,7 @@ func _step_bots() -> void:
 		BotLauncher.set_count(_bots_wanted, Net.host_port)
 		_feed.rpc("Practice bots: %d" % _bots_wanted)
 	elif have < _bots_wanted:
-		if BotLauncher.set_count(have + 1, Net.host_port) <= have:
+		if BotLauncher.set_count(have + 1, Net.host_port, Settings.bot_difficulty) <= have:
 			_feed.rpc("Could not start a practice bot.")
 			_bots_wanted = have
 		elif have + 1 < _bots_wanted:
@@ -587,7 +597,12 @@ func set_match_setting(key: String, value: Variant) -> void:
 			Settings.host_match_rounds = match_rounds
 		"bots":
 			_bots_wanted = clampi(int(value), 0, BotLauncher.MAX_BOTS)
+			if _bots_wanted > 0:
+				Settings.practice_bots = _bots_wanted
 			_step_bots()
+		"bot_difficulty":
+			Settings.bot_difficulty = clampi(int(value), 0, 2)
+			_feed.rpc("Bot difficulty: %s (for bots added from now on)" % PH.BOT_DIFFICULTY_NAMES[Settings.bot_difficulty])
 		"laststand":
 			last_stand_on = bool(value)
 			Settings.host_last_stand = last_stand_on

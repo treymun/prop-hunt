@@ -31,6 +31,7 @@ var _phase := -1
 var _team := -1
 var _think_t := 0.0
 var _rng := RandomNumberGenerator.new()
+var skill := 1 # 0 Easy, 1 Normal, 2 Hard (--bot-skill)
 
 # prop state
 var _hide_decoy: Node3D = null
@@ -61,6 +62,7 @@ var _look_yaw := 0.0
 func _init(player: Node) -> void:
 	p = player
 	_rng.randomize()
+	skill = clampi(int(Net.args.get("bot-skill", 1)), 0, 2)
 	_taunt_t = _rng.randf_range(25.0, 50.0)
 
 
@@ -137,7 +139,7 @@ func _think_prop(delta: float, game: Node) -> void:
 		_taunt_t -= delta
 		if _taunt_t <= 0.0:
 			_taunt_t = _rng.randf_range(35.0, 70.0)
-			if _rng.randf() < 0.55:
+			if _rng.randf() < float(PH.BOT_TAUNT_CHANCE[skill]):
 				p._try_taunt()
 		# a hunter staring at us from close by, or getting shot: run for it
 		var threat := _closest_hunter(game)
@@ -148,7 +150,7 @@ func _think_prop(delta: float, game: Node) -> void:
 			var to: Vector3 = (p.global_position + Vector3.UP * 0.4 - threat.camera.global_position).normalized()
 			close = d < 2.6 or (d < 5.0 and fwd.dot(to) > 0.97)
 		_watch_t = _watch_t + delta if close else maxf(_watch_t - delta * 2.0, 0.0)
-		if (hurt or _watch_t > 1.6) and _panic_t <= 0.0:
+		if (hurt or _watch_t > float(PH.BOT_FLEE_WATCH[skill])) and _panic_t <= 0.0:
 			_watch_t = 0.0
 			_panic_t = _rng.randf_range(4.0, 7.0)
 			p.freezing = false
@@ -338,12 +340,12 @@ func _perceive(game: Node, dt: float) -> void:
 				rate *= 2.0
 		if near_taunt != Vector3.INF and pos.distance_to(near_taunt) < 6.0:
 			rate += 0.6
-		var s: float = float(_suspicion.get(iid, 0.0)) + rate * dt
+		var s: float = float(_suspicion.get(iid, 0.0)) + rate * float(PH.BOT_SEE_MULT[skill]) * dt
 		_suspicion[iid] = s
 		if s >= 1.0 and _target == null:
 			_start_target(q)
 	# now and then a decoy looks just as odd (the penalty keeps this rare)
-	if _target == null and p.health > 45.0 and _rng.randf() < 0.006: # ~once per 35 s
+	if _target == null and p.health > 45.0 and _rng.randf() < float(PH.BOT_DECOY_MISTAKE[skill]): # Normal: ~once per 35 s
 		var dd: Node3D = game.nearest_decoy(eye + fwd * 5.0)
 		if dd and not _checked.has(dd.get_instance_id()) and eye.distance_to(dd.global_position) < 9.0 \
 				and _can_see(dd.global_position + Vector3.UP * 0.3, dd):
@@ -365,7 +367,8 @@ func _start_target(t: Node3D) -> void:
 	_target_shots = 0
 	_target_seen_ms = Time.get_ticks_msec()
 	_target_last = t.global_position
-	_aim_off = Vector2(_rng.randf_range(-0.09, 0.09), _rng.randf_range(-0.06, 0.06))
+	var spread := float(PH.BOT_AIM_SPREAD[skill])
+	_aim_off = Vector2(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread) * 0.67)
 	if t.has_method("current_form") and p.grenades_left > 0 and _rng.randf() < 0.18 \
 			and t.global_position.distance_to(p.global_position) > 6.0:
 		p.head.rotation.x = 0.25
@@ -383,7 +386,7 @@ func _engage(delta: float, game: Node) -> void:
 		_target_seen_ms = Time.get_ticks_msec()
 		_target_last = _target.global_position
 		_aim_off = _aim_off.lerp(Vector2.ZERO, 1.0 - exp(-delta * 1.6)) # settles onto the target
-		_aim(aim_at, delta, 5.0)
+		_aim(aim_at, delta, float(PH.BOT_AIM_SPEED[skill]))
 		var err := _aim_error(aim_at)
 		var dist: float = p.global_position.distance_to(_target.global_position)
 		shoot = err < clampf(0.35 / maxf(dist, 1.0), 0.02, 0.12) and not p.reloading and p.ak_ammo > 0

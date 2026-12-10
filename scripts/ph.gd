@@ -22,6 +22,15 @@ const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0
 const ROUND_OVER_TIME := 8.0
 const MATCH_ROUNDS := 6 # default rounds per match (host setting)
+# Practice bots (BotBrain), indexed by difficulty 0 Easy, 1 Normal, 2 Hard
+const BOT_DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
+const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts
+const BOT_SEE_MULT := [0.55, 1.0, 1.6] # how fast hunters grow suspicious of what they see
+const BOT_AIM_SPEED := [3.0, 5.0, 8.0] # aim follow rate (1/s)
+const BOT_AIM_SPREAD := [0.16, 0.09, 0.045] # starting aim error (rad), settles while on target
+const BOT_DECOY_MISTAKE := [0.010, 0.006, 0.003] # chance per 0.2 s look to shoot a decoy
+const BOT_FLEE_WATCH := [2.4, 1.6, 1.1] # props run after a hunter stares this long (s)
+const BOT_TAUNT_CHANCE := [0.8, 0.55, 0.35] # chance a prop taunts when its taunt timer comes up
 const MATCH_SUMMARY_TIME := 12.0
 const LOBBY_AUTOSTART_DELAY := 2.0
 const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many players (host can change)
