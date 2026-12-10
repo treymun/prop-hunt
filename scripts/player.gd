@@ -335,7 +335,9 @@ func _apply_form() -> void:
 				vis = PropLibrary.make_human_visual(color, hunter, look if hunter else -1)
 			model.add_child(vis)
 			_walk_gun_arm = hunter or armed
-			for n in ["ArmL", "ArmR", "LegL", "LegR"]:
+			# Models with a baked two-handed gun pose keep their arms still (only the legs walk).
+			var limbs := ["LegL", "LegR"] if vis.get_node_or_null("GunMount") else ["ArmL", "ArmR", "LegL", "LegR"]
+			for n in limbs:
 				var part: Node3D = vis.get_node_or_null(n)
 				if part:
 					_walk_parts[n] = part

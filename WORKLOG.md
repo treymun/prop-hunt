@@ -889,3 +889,13 @@ reference frames as Tripo HD v3.5 multiview models (front/back/right, 4K texture
 faces, glasses and headphones far better than v3.1 in side-by-side renders - then rigged and converted
 to the existing pivot layout with the new `tools/blender/tripo_character.py` (arms dropped from the
 hands-on-hips photo pose; walk cycle and gun holding unchanged). Full smoke suite run after each step.
+
+## 2026-12-10 - Gun models and the last props (Claude)
+The AK-47, sniper and shotgun are now Tripo HD v3.5 models (4K textures) fitted to the old gun space
+with the new `tools/blender/fit_gun.py`; the AK magazine stays a separate node for the reload
+animation and the sniper bipod was removed. Cereal Box, Can Stack, Lunch Tray, Pencil Cup and Bread
+Loaf got Tripo HD v3.1 models, and the Rug a code-drawn patterned texture, so every prop now has a
+model. The hunter converter also got hand fixes: long-sleeve cuffs stay on the arms and the holes
+resting hands left in the hips are closed. Characters now hold their guns two-handed at the
+shoulder (baked IK pose and a GunMount node) instead of one-handed off a raised arm. Checked in first person, third person and prop previews;
+full smoke suite run.

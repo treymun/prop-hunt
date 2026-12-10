@@ -1178,8 +1178,10 @@ static func make_laststand_visual() -> Node3D:
 		_laststand_scene = load(LASTSTAND_MODEL)
 	var model: Node3D = _laststand_scene.instantiate()
 	model.name = "Visual"
-	var arm: Node3D = model.get_node("ArmR")
 	var rifle := Weapons.make_sniper(true)
+	if _mount_gun(model, rifle):
+		return model
+	var arm: Node3D = model.get_node("ArmR")
 	rifle.position = Vector3(0, -0.55, 0)
 	rifle.rotation.x = -1.05
 	arm.add_child(rifle)
@@ -1267,10 +1269,22 @@ static func make_human_visual(color: Color, with_gun: bool, look := -1) -> Node3
 	return root
 
 
+## Character models converted with a baked aiming pose (tools/blender/tripo_character.py hold=...)
+## carry a "GunMount" node where the gun sits between both hands; their arms stay still.
+static func _mount_gun(model: Node3D, gun: Node3D) -> bool:
+	var mount := model.get_node_or_null("GunMount") as Node3D
+	if mount == null:
+		return false
+	mount.add_child(gun)
+	return true
+
+
 ## Held in the right hand, so props see hunters carrying their gun.
 static func _attach_hunter_gun(root: Node3D) -> void:
-	var arm: Node3D = root.get_node("ArmR")
 	var gun := Weapons.make_ak47(true)
+	if _mount_gun(root, gun):
+		return
+	var arm: Node3D = root.get_node("ArmR")
 	gun.position = Vector3(0, -0.55, 0) # at the right hand, level in front
 	gun.rotation.x = -1.05
 	arm.add_child(gun)

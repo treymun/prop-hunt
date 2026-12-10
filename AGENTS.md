@@ -244,9 +244,22 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (weight purity + skin-colour checks; sleeve cuffs up to the wrist stay on the arm), stretched hand faces are
   dropped, the holes the hands leave in the hips are closed with a flat cloth-coloured patch (UV seams are
   welded first so only real openings count) and materials are double-sided.
+  Hunters are converted with `hold=ak` and the Last Stand character with `hold=sniper`: a baked
+  two-handed aiming pose (torso turned 30 degrees, head kept forward, IK-bent elbows, right hand on the
+  grip, left on the handguard) plus a `GunMount` node; `PropLibrary._mount_gun` puts the gun there
+  (third-person guns are scaled to real size: AK 0.72, sniper 0.8) and player.gd only swings the legs
+  for such models. Grip/handguard/butt points per gun live in GUNS at the top of the converter.
   Source images, Tripo task ids and raw GLBs live outside the repo in `C:\PropHuntBoss\players` and
   `C:\PropHuntBoss\tripo` (jobs_hd.txt). The older code-built boxes came from
   `tools/blender/build_hunters.py`, kept for reference.
+- **Gun models** (2026-12, Tripo HD v3.5, 4K textures): `assets/guns/ak47.glb`, `sniper.glb`, `shotgun.glb`
+  replace the primitive parts in `Weapons._build` when present (`--no-gun-models` forces the old look).
+  Fitted with `blender -b --python tools/blender/fit_gun.py -- in.glb out.glb ZMIN ZMAX MUZZLE_Y
+  [--mag box] [--cut box] [--preview png]`: longest axis becomes the barrel (-Z), the thinner end the
+  muzzle, scaled to the old gun length and placed so the barrel tip sits on the old muzzle marker.
+  The AK magazine is split into a "Mag" node (Godot box -0.06 -0.40 -0.175 .. 0.06 -0.118 0.005) so the
+  reload animation still drops it; the sniper's bipod was cut off (box -0.3 -0.6 -0.7 .. 0.3 -0.035 -0.2).
+- The Rug uses `assets/props/rug.glb`, a flat box with a code-drawn texture (C:\PropHuntBoss\rug).
 - (old notes) Hunter character models used to be built by `tools/blender/build_hunters.py`
   (`blender --background --python tools/blender/build_hunters.py -- C:/PropHunt/assets/hunters [preview_dir]`).
   Textures come from `tools/blender/prep_hunter_textures.py <frames_dir> <tex_dir>` (the owner's reference

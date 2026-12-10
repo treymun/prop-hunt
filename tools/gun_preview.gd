@@ -12,6 +12,7 @@ var _out := "user://guns.png"
 
 func _initialize() -> void:
 	var yaw := 90.0
+	var yaw_given := false
 	var view := ""
 	var dist := 1.6
 	for a in OS.get_cmdline_user_args():
@@ -19,6 +20,7 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a.begins_with("--yaw="):
 			yaw = float(a.substr(6))
+			yaw_given = true
 		elif a.begins_with("--dist="):
 			dist = float(a.substr(7))
 		elif a.begins_with("--view="):
@@ -52,6 +54,7 @@ func _initialize() -> void:
 			else:
 				hm = PropLibrary.make_laststand_visual()
 			hm.position.x = (i - (n - 1) * 0.5) * 1.3
+			hm.rotation_degrees.y = yaw if yaw_given else 0.0 # --yaw turns each character in place
 			root.add_child(hm)
 		var fcam := Camera3D.new()
 		root.add_child(fcam)

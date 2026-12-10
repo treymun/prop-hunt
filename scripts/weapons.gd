@@ -206,10 +206,32 @@ static func make_shotgun(world: bool) -> Node3D:
 	return _build("Shotgun", SHOTGUN, SHOTGUN_MUZZLE, world)
 
 
+## Tripo gun models (fitted to this gun space by tools/blender/fit_gun.py) replace the primitive
+## parts when present. `--no-gun-models` forces the primitive look (for comparison shots).
+const GUN_MODEL_DIR := "res://assets/guns/"
+
+
 ## world = true: a copy other players see (casts shadows). false: first-person view model.
 static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = gun_name
+	var path := GUN_MODEL_DIR + gun_name.to_lower() + ".glb"
+	if not OS.get_cmdline_user_args().has("--no-gun-models") and ResourceLoader.exists(path):
+		var scene := (load(path) as PackedScene).instantiate()
+		for c in scene.get_children():
+			for n in [c] + c.find_children("*", "", true, false):
+				n.owner = null
+			scene.remove_child(c)
+			root.add_child(c)
+			for mi in [c] + c.find_children("*", "MeshInstance3D"):
+				if mi is MeshInstance3D and not world:
+					(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scene.free()
+		var mk := Marker3D.new()
+		mk.name = "Muzzle"
+		mk.position = muzzle
+		root.add_child(mk)
+		return root
 	for p: Array in parts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = PropLibrary.part_mesh("box" if p[0] == "box" else "cyl", p[1])

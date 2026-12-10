@@ -3,7 +3,13 @@
 # LegL/LegR (at the hip joints) holding the arm / leg meshes, so player.gd's walk cycle and the gun
 # attachment work exactly like with the box human. No skin or bones are exported.
 #
-#   blender -b --python tools/blender/tripo_character.py -- in.glb out.glb [preview.png] [yaw=90]
+#   blender -b --python tools/blender/tripo_character.py -- in.glb out.glb [preview.png] [yaw=90] [hold=ak|sniper]
+#
+# hold=ak / hold=sniper bakes a two-handed aiming pose instead of arms-down: the torso turns (left
+# shoulder forward, head kept facing front), the gun's butt goes to the right shoulder and a two-bone
+# IK bends each elbow so the right hand lands on the grip and the left on the handguard. A "GunMount"
+# node is exported where the gun goes (its -Z is the barrel, scaled to real size); the game attaches
+# the gun there and leaves the arms still.
 #
 # Steps: scale to HEIGHT with feet on the floor, pose both arms straight down (photo references often
 # have hands on hips), bake the pose into the mesh, then split it by each vertex's strongest bone.
@@ -18,6 +24,14 @@ PREVIEW = argv[2] if len(argv) > 2 and argv[2].endswith(".png") else ""
 FACE_YAW = next((float(a[4:]) for a in argv if a.startswith("yaw=")), 90.0)
 HEIGHT = 1.8
 ARM_OUT = 0.12
+HOLD = next((a[5:] for a in argv if a.startswith("hold=")), "")
+# Gun-space points (Godot: barrel -Z, up +Y, metres, as fitted by fit_gun.py) and third-person scale.
+GUNS = {
+	"ak": {"grip": (0, -0.19, 0.16), "fore": (0, -0.07, -0.28), "butt": (0, -0.17, 0.48), "scale": 0.72},
+	"sniper": {"grip": (0, -0.10, 0.20), "fore": (0, -0.04, -0.33), "butt": (0, -0.10, 0.50), "scale": 0.8},
+}
+TWIST_DEG = 30.0 # torso turn for the aiming stance (left shoulder forward)
+PITCH_DEG = 4.0 # barrel dips slightly below level
 STRETCH_MAX = 2.5 # faces stretched more than this by the arm pose are removed
 ARM_PURITY = float(next((a[7:] for a in argv if a.startswith("purity=")), "0.9")) # sideways lean of the hanging arms (x per unit down)
 
@@ -141,6 +155,77 @@ for side, sx in (("L", -1.0), ("R", 1.0)):
 		m_w = Matrix.Translation(h) @ rot @ Matrix.Translation(-h) @ m_w
 		pb.matrix = inv @ m_w
 bpy.context.view_layer.update()
+
+
+def pbone(name):
+	for pb in arm_obj.pose.bones:
+		if pb.name.lower().replace("mixamorig:", "") == name.lower():
+			return pb
+	return None
+
+
+def rotate_about(pb, pivot, rot):
+	bpy.context.view_layer.update()
+	m_w = Matrix.Translation(pivot) @ rot.to_4x4() @ Matrix.Translation(-pivot) @ (mw @ pb.matrix)
+	pb.matrix = inv @ m_w
+	bpy.context.view_layer.update()
+
+
+def aim_bone(pb, target_dir):
+	bpy.context.view_layer.update()
+	h = mw @ pb.head; t_ = mw @ pb.tail
+	rotate_about(pb, h, (t_ - h).normalized().rotation_difference(target_dir.normalized()).to_matrix())
+
+
+gun_mount = None
+if HOLD:
+	g = GUNS[HOLD]
+	# Torso turn spread over the spine, head turned back to the front.
+	spine = [b for b in (pbone("Spine1"), pbone("Spine2")) if b] or [b for b in (pbone("Spine"),) if b]
+	for b in spine:
+		rotate_about(b, mw @ b.head, Matrix.Rotation(math.radians(-TWIST_DEG / len(spine)), 3, "Z"))
+	neck = pbone("Neck")
+	if neck:
+		rotate_about(neck, mw @ neck.head, Matrix.Rotation(math.radians(TWIST_DEG), 3, "Z"))
+	bpy.context.view_layer.update()
+	sR = mw @ pbone("RightArm").head
+	# Gun frame in Blender: local +Y barrel (forward, dipping by PITCH), local +Z up.
+	pr = math.radians(PITCH_DEG)
+	gy = Vector((0, math.cos(pr), -math.sin(pr))); gz = Vector((0, math.sin(pr), math.cos(pr)))
+	gx = gy.cross(gz)
+	R = Matrix((gx, gy, gz)).transposed()
+	s_g = g["scale"]
+
+	def gun_pt(o, p):
+		return o + R @ (Vector((p[0], -p[2], p[1])) * s_g)
+	butt_at = sR + Vector((-0.07, 0.07, -0.04)) # shoulder pocket, just inside and in front of the joint
+	origin = butt_at - (gun_pt(Vector(), g["butt"]))
+	gun_mount = (origin, R, s_g)
+	targets = {"R": gun_pt(origin, g["grip"]), "L": gun_pt(origin, g["fore"])}
+	poles = {"R": Vector((0.8, -0.1, -0.6)), "L": Vector((-0.35, 0.0, -1.0))}
+	for side, word in (("R", "Right"), ("L", "Left")):
+		up, fo, ha = pbone(word + "Arm"), pbone(word + "ForeArm"), pbone(word + "Hand")
+		if not (up and fo and ha):
+			continue
+		bpy.context.view_layer.update()
+		S = mw @ up.head; E0 = mw @ fo.head; W0 = mw @ ha.head
+		a_len = (E0 - S).length; b_len = (W0 - E0).length
+		P = targets[side]
+		T = P - (P - S).normalized() * 0.075 # wrist sits a palm short of the grip point
+		d = (T - S).length
+		reach = (a_len + b_len) * 0.995
+		if d > reach:
+			print("hold: %s hand short by %.3f m" % (side, d - reach))
+			T = S + (T - S).normalized() * reach; d = reach
+		n = (T - S).normalized()
+		pole = poles[side] - n * poles[side].dot(n)
+		pole = pole.normalized() if pole.length > 1e-6 else Vector((0, 0, -1))
+		cos_a = max(-1.0, min(1.0, (a_len * a_len + d * d - b_len * b_len) / (2 * a_len * d)))
+		E = S + n * a_len * cos_a + pole * a_len * math.sqrt(max(0.0, 1 - cos_a * cos_a))
+		aim_bone(up, E - S)
+		aim_bone(fo, T - (mw @ fo.head))
+		aim_bone(ha, (T - (mw @ fo.head)) + gy * 0.15) # wrist turned a little toward the barrel
+		print("hold: %s hand error %.3f m" % (side, ((mw @ ha.head) - T).length))
 bpy.ops.object.mode_set(mode="OBJECT")
 
 # Joint positions (world) for the pivots, after posing.
@@ -502,6 +587,12 @@ for limb in ("ArmL", "ArmR", "LegL", "LegR"):
 for m in bpy.data.materials:
 	m.use_backface_culling = False
 
+if gun_mount:
+	o_, R_, s_ = gun_mount
+	gm = bpy.data.objects.new("GunMount", None)
+	bpy.context.scene.collection.objects.link(gm)
+	gm.matrix_world = Matrix.Translation(o_) @ R_.to_4x4() @ Matrix.Scale(s_, 4)
+	print("GunMount", tuple(round(c, 3) for c in o_), "scale", s_)
 bpy.ops.export_scene.gltf(filepath=DST, export_format="GLB", export_apply=True, export_yup=True,
 	export_cameras=False, export_lights=False, export_skins=False, export_animations=False)
 print("exported", DST, sorted(final))
