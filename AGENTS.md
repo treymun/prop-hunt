@@ -436,6 +436,24 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   `hoops` and `trees` map keys. New props appended ids 60-70, all placed through `PropLibrary.id_of`
   and swappable per id. Smoke K guards the 150-220 decoy range; screenshots checked every area day and
   night before/after.
+- [x] **School quality pass 2** (1.2): 218 decoys (unchanged). The school is now a real building: a
+  ceiling liner over every room with acoustic grid seams, pendant lights and flush lamps, three framed
+  clear skylights over the gym, rooftop AC units/vents/seams, and real window openings cut into the
+  school's own north/south/east/west walls (`_holed_wall`; the sill and header keep collision) so the
+  glass shows sky, nearby trees and the yard. Added crown moulding; a room-by-room material pass
+  (wood classrooms and gym, carpet staff room, tile hallway/cafeteria, painted counters, a metal serving
+  line, fabric rugs/mats); classroom projectors and cable trays, clocks in every area, alphabet cards,
+  student-art and map boards, a Classroom B sink/mirror counter, staff menu/recipe boards, kitchen
+  utensil rail and mugs, hallway benches and a class-photo strip, a serving sneeze guard and condiment
+  station, gym padding/rails/scoreboard trim, an entrance canopy with doors and lights, and a walled
+  yard with paths, hedges, garden beds, lamps, a flagpole, a painted south facade and an outdoor hoop.
+  Outside the boundary: a street with parked cars, two-storey houses with window bands, pavements, a
+  grass surround and tall trees (visual only); the outer boundary face also gets buttresses, high
+  windows, a sign and hedges so no map edge is blank. `_wall_clock` and `_holed_wall` are reusable
+  builder helpers. New loose detail is `wall_panels` / `shelf_dressing` (18 look-alike goods), so the
+  decoy count stays 218. Day/night screenshots of every room, ceiling, window view and the yard;
+  `--import` clean, full smoke passed; the Medium gym view kept the same vsync-capped frame time
+  (~16.7 ms) as before the pass.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with
@@ -683,7 +701,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
-  the House and Warehouse Block have solid roofs and ceiling lights, while the other maps are still open
-  to the sky.
+  the House, Warehouse Block and School have solid roofs and ceiling lights, while Office, Supermarket and
+  Playground are still open to the sky.
 - LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.

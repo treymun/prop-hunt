@@ -725,3 +725,46 @@ Medium quality held the 120 FPS vsync cap in the aisle, break room, rec room and
 5.8/3.0/10.3/16.0/5.0/8.0 ms; the spikes are bot-action noise, not map build. Optional scenario D as a
 whole still fails on 65/60 ms process spikes from its random post-round map rotation rebuilding
 Playground/House; the Warehouse round inside it stayed at 3.8-14.6 ms.
+
+## 2026-12-09 - School quality pass 2 (DeepSeek)
+The School (map 5) is now a finished building instead of an open-topped set of rooms. Every room has a
+ceiling liner at 4.03 m with an acoustic grid, pendant lights and flush downlights; the gym has three
+framed clear skylights between steel bands, plus AC units, vents and roof seams on top. The old frosted
+window panes are now real openings in the school's own exterior walls: a new `_holed_wall` builder splits
+the north/south/east/west runs around each window, keeps a solid sill and header, and finishes both faces
+with wainscot/baseboards so the shell stays sealed; 16 windows show actual sky, the yard trees and the
+boundary. Windows on the one interior divider stay glazed decor. `open_windows` itself only handles the
+outer map boundary, so this is the reusable path for building walls (used only by School for now).
+
+Material pass: wood-floor classrooms and gym, carpet staff room, tile/checker hallway and cafeteria,
+explicit block mats (wood desks/tables/bleachers, painted kitchen and pantry, metal serving counter,
+painted metal canopies), and per-room accent tints. Crown moulding runs under every ceiling edge and the
+rooms now read distinctly: sage Classroom A, teal art Classroom B, warm carpeted staff room, blue-band
+hallway, cream/tiled cafeteria and a dark-steel gym roof.
+
+Lived-in detail (all non-colliding `wall_panels`, so decoys stay 218): six real clocks (`_wall_clock`),
+alphabet cards and a world map in Classroom A, student-art frames and a projector/cable tray in both
+classrooms, a sink/mirror/paper-towel counter for the art room, cubby bins and bookcase stock (existing),
+staff menu and recipe boards, a kitchen utensil rail, mugs and a fruit bowl, staff photo wall and coat
+hooks, hallway benches, a class-photo strip, fire alarm and extinguisher cabinets, ceiling vents,
+cafeteria north-wall posters, a glass sneeze guard over the serving line, a condiment station, gym wall
+padding, scoreboard trim, banner frames and bleacher handrails, an entrance canopy with open door leaves,
+downlight and mat, and a flagpole. The south facade gets a painted "PROP HUNT HIGH / HOME OF THE HORNETS"
+wall, flower bed and an outdoor hoop; the walled yard gets concrete paths, three hedge runs, a garden bed,
+six extra park lamps (with matching night lights), more young trees and two picnic/bench areas already
+present. Outside the boundary are a 190 m grass surround, a street with parked cars, sidewalks, a dashed
+centre line, seven two-storey houses with window bands, four more houses each to the north/south/west and
+tall trees; the outer face of the boundary wall gets buttresses, high windows, a coping, hedges and the
+PROP HUNT HIGH sign, so the view from outside is no longer a blank slab. All of this is visual only past
+the play boundary; the yard inside the wall is the playable outside area.
+
+Night: the room fixtures and yard lamps (new lamps along the south edge and above the yard doors) keep
+every room and the yard readable; `night_lamps` is empty so no generic floor lamps appear in the school.
+
+Checked: before/after first-person screenshots of Classroom A/B, staff room, hallway both ways,
+cafeteria, gym, entrance, yard (south and east), window views, ceilings, overhead/free-camera and night
+(Classroom A, cafeteria, gym, yard). `--import` clean; full smoke suite passed including K (School builds
+on every peer, 218 decoys, a round runs); Medium gym view held 16.7 ms frame time as before the pass
+(process time rose from ~1.5 to ~2.3 ms, still far under the 16 ms budget). Decoy count is unchanged at
+218; all new loose pieces are wall panels or shelf dressing, and every new furniture block keeps paths
+clear.
