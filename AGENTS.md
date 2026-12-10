@@ -232,6 +232,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
   fabric, dirt. Map surfaces use world-space triplanar UVs (boxes of any size tile correctly); props use
   object-space triplanar so the texture moves with them. Colours are still the map's albedo tint, so the
   maps keep their look.
+- **Gameplay audit (2026-12):** after changing walls, doors or furniture run
+  `godot --headless --path . -s res://tools/hunt_audit.gd -- [--maps=0,2] [--out=FILE] [--ascii=x0,z0,x1,z1]`.
+  Every room must have hunter walkable area, no decoy should be "out of reach" except top-shelf
+  stock, and pockets (prop-reachable, unseen by hunters within 9 m) should be 1-4 cells. `--ascii`
+  draws a top-down H (hunter) / p (prop only) map of a rect to find what blocks a passage.
 - **Prop facing (2026-12):** every prop's front is local +z at yaw 0. Check a new model straight-on
   at yaw 0/90/180/270 before trusting `model_rot` (seven models were 90 degrees off and looked "fine"
   from a corner). Wall-type props listed in `MapDressing.WALL_FACING` are turned round automatically

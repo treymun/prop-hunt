@@ -1026,3 +1026,29 @@ Owner asked for five quality ideas and then "do all".
   boards above the locker banks). The same sweep fixed two Warehouse frames over a window ledge,
   a clock on the window glass, a floating Office clock and frame, and the School staff clock 1 m
   off its wall. `tools/dress_check.gd` now fails thin decor that is not on a wall or covers a window.
+
+## 2026-12-10 - Gameplay pass on every map (1.8.0)
+Owner asked for a heavy pass "to make sure it's a good prop hunt game". New `tools/hunt_audit.gd`
+builds each map with real physics and checks it the way a round plays out: where a crouched
+hunter and the smallest prop can walk or jump (0.5 m grid, step/jump/drop with headroom), spots a
+prop can reach that no hunter can see from within 9 m ("pockets"), decoys out of hunter reach, and
+per-room decoy counts, same-type copies to blend in with, density and sightlines.
+Found and fixed:
+- House: the upstairs sitting room was sealed. The west divider runs through both floors and the
+  hall door on that side opens over the stairwell, so nobody could ever get in (21 decoys wasted).
+  The divider is now cut (`_wall_openings`) for a door from the study, with trim; two bookshelves
+  that stood inside the divider sit against it; pictures moved off the doorway;
+  `scatter_blockers` take an optional floor y so the upstairs door stays clear.
+- House: 0.3-0.4 m gaps between the garden fences and the shed let a small prop hide out of every
+  hunter's sight; barriers fill them.
+- Playground: the snack kiosk could only be entered by vaulting the counter and its back strip was
+  invisible from outside; it has a 1.2 m staff door now. The maintenance-yard shed workbench stood
+  0.8 m off the back wall (a hidden slot); it is against the wall now.
+- School: room name boxes stopped short of the walls, so standing by a wall inside a room showed
+  "School yard" in the HUD; they now run to the wall centre lines.
+- Dead space: the School yard had 15 decoys on ~950 m2 and the House lawns 1 on ~1,240 m2. Added
+  outdoor props along the fences and hedges (School 307 -> 325, House 304 -> 323).
+Checked and fine: no prop-only areas left anywhere (largest remaining nook ~1 m2), the Warehouse roof
+cannot be reached, every map runs a full round with 7 bots and no errors, DRESS CHECK 0 problems.
+The bots walk randomly and aim straight at props, so their results say nothing about balance; the
+timing and damage numbers in `ph.gd` are unchanged.

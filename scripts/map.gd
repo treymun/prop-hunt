@@ -59,7 +59,8 @@ extends RefCounted
 ##   doorways: [[Vector2 centre, width, "x"|"z"]]    door frames with infill above
 ##   railings: [[Vector3 a, Vector3 b, Color]]        solid waist-high balustrade between floor points
 ##   bushes: [[Vector3 base, radius]]                 leafy shrubs, round crowns (visual only)
-##   scatter_blockers: [[Vector2 centre, radius]]     invisible spots decoys must not spawn on (tree trunks)
+##   scatter_blockers: [[Vector2 centre, radius, floor_y?]] invisible spots decoys must not spawn on (tree
+##                                                    trunks, the upstairs House door); floor_y > 1 = upper floor
 
 static var _defs: Array = []
 static var _lamp_mat: StandardMaterial3D
@@ -1768,6 +1769,9 @@ static func _def_office() -> Dictionary:
 
 # ---------------------------------------------------------------- map 2: House
 
+const STUDY_DOOR_X := -5.9 # upstairs door in the west divider (House)
+
+
 static func _def_house() -> Dictionary:
 	var wall := Color(0.9, 0.86, 0.78)
 	var wood := Color(0.6, 0.44, 0.28)
@@ -1794,8 +1798,9 @@ static func _def_house() -> Dictionary:
 		# Central hall walls: 2 m doors at z -4..-2 and z 6..8 (used on both floors).
 		Vector4(2, -7, 0.4, 6), Vector4(2, 2, 0.4, 8), Vector4(2, 9, 0.4, 2),
 		Vector4(-2, -7, 0.4, 6), Vector4(-2, 2, 0.4, 8), Vector4(-2, 9, 0.4, 2),
-		# Room dividers between the north and south rooms.
-		Vector4(-7, 2, 10, 0.4), Vector4(7, 2, 10, 0.4),
+		# Room dividers between the north and south rooms (the west one is cut below for the
+		# upstairs study door).
+		Vector4(7, 2, 10, 0.4),
 	]
 	var blocks: Array = []
 	var platforms: Array = []
@@ -1811,6 +1816,11 @@ static func _def_house() -> Dictionary:
 	var trees: Array = []
 	var signs: Array = []
 	var dressing: Array = []
+
+	# West divider: solid downstairs (kitchen / bathroom); upstairs a door joins the study and the
+	# sitting room. The hall door on that side opens over the stairwell, so without this door the
+	# sitting room could not be reached at all.
+	_wall_openings(walls, solids, "x", 2.0, -12.0, -2.0, 0.4, 0.0, 6.6, [[STUDY_DOOR_X, 1.8, 3.4, 5.64]], wall, "plaster")
 
 	# --- outer shell, split around the windows so every pane looks at the real outside
 	var north_holes: Array = [[-9.5, 2.4, 4.2, 5.6], [-5.0, 2.4, 4.2, 5.6], [0.0, 2.0, 4.2, 5.6],
@@ -2104,8 +2114,8 @@ static func _def_house() -> Dictionary:
 	fixed.append([28, Vector3(-3.5, 3.4, -9.5), 0])
 	fixed.append([28, Vector3(-11.55, 3.4, -3.4), 90])
 	fixed.append([28, Vector3(-11.55, 3.4, 3.4), 90])
-	fixed.append([28, Vector3(-9.8, 3.4, 2.0), 180])
-	fixed.append([28, Vector3(-4.2, 3.4, 2.0), 0])
+	fixed.append([28, Vector3(-9.8, 3.4, 1.62), 180]) # against the divider, study side
+	fixed.append([28, Vector3(-4.2, 3.4, 2.38), 0]) # sitting room side
 	fixed.append([armchair, Vector3(-10.3, 3.4, 5.5), 90])
 	fixed.append([armchair, Vector3(-4.6, 3.4, 8.7), 270])
 	fixed.append([7, Vector3(-7.4, 3.4, 5.8), 0])
@@ -2341,6 +2351,11 @@ static func _def_house() -> Dictionary:
 			panels.append([Vector3(xw, 3.15, zc), Vector3(0.46, 0.42, 2.24), Color(0.85, 0.82, 0.75)])
 			panels.append([Vector3(xw, 5.72, zc), Vector3(0.46, 0.16, 2.36), trim, "wood"])
 			panels.append([Vector3(xw, 6.2, zc), Vector3(0.46, 0.8, 2.24), wall])
+
+	# Upstairs study / sitting room door trim.
+	for s: float in [-1.0, 1.0]:
+		panels.append([Vector3(STUDY_DOOR_X + s * 0.98, 4.5, 2.0), Vector3(0.16, 2.2, 0.46), trim, "wood"])
+	panels.append([Vector3(STUDY_DOOR_X, 5.72, 2.0), Vector3(2.12, 0.16, 0.46), trim, "wood"])
 
 	# Stair safety rails: the catwalk edge and the balcony above the front door.
 	var railings := [
@@ -2612,7 +2627,7 @@ static func _def_house() -> Dictionary:
 			[Vector3(2.23, 5.4, 7.0), Vector3(0.05, 0.6, 0.75), Color(0.4, 0.5, 0.55), Vector3(1, 0, 0)],
 			[Vector3(7.6, 4.8, 2.23), Vector3(1.0, 0.8, 0.05), Color(0.55, 0.42, 0.3), Vector3(0, 0, 1)],
 			[Vector3(7.6, 4.8, 1.77), Vector3(1.0, 0.8, 0.05), Color(0.4, 0.48, 0.55), Vector3(0, 0, -1)],
-			[Vector3(-6.2, 4.8, 2.23), Vector3(1.2, 0.75, 0.05), Color(0.38, 0.5, 0.42), Vector3(0, 0, 1)],
+			[Vector3(-9.4, 4.8, 2.23), Vector3(1.2, 0.75, 0.05), Color(0.38, 0.5, 0.42), Vector3(0, 0, 1)],
 			# garage
 			[Vector3(-7.84, 2.35, 15.7), Vector3(0.05, 0.5, 0.7), Color(0.6, 0.5, 0.32), Vector3(1, 0, 0)]]:
 		var c: Vector3 = art[0]
@@ -2809,6 +2824,11 @@ static func _def_house() -> Dictionary:
 		],
 		"walls": walls,
 		"blocks": blocks,
+		# The garden fences run 0.3-0.4 m behind the shed (x -21 and z -12): only a tiny prop could
+		# squeeze in there, out of every hunter's sight. Fill both gaps.
+		"barriers": [[Vector3(-20.7, 0.65, -9.75), Vector3(0.42, 1.3, 3.4)],
+			[Vector3(-18.6, 0.65, -11.68), Vector3(5.0, 1.3, 0.42)]],
+		"scatter_blockers": [[Vector2(STUDY_DOOR_X, 2.0), 1.5, 3.4]], # keep the upstairs study door clear
 		"platforms": platforms,
 		"ramps": ramps,
 		"fixed_decoys": fixed,
@@ -2840,6 +2860,11 @@ static func _def_house() -> Dictionary:
 			[Rect2(-1.5, -9, 3, 5), 2, [1, 15]], # hall (north end, keep the stair clear)
 			[Rect2(-7.5, 10.5, 15, 6), 3, [47, 49, 2]], # garage
 			[Rect2(-20.5, -7.5, 8, 18), 3, [15, 1, 6]], # garden
+			# lawns round the house (gameplay pass): a little cover along the fences and hedges, so
+			# the yards are worth searching instead of 1,200 m2 of bare grass
+			[Rect2(-22.5, 17.3, 45, 6), 6, _ids(["Lawn Gnome", "Potted Flower", "Recycle Bin", "Trash Can", "Bicycle", "Planter Box"])],
+			[Rect2(-22.5, -22.5, 45, 11.8), 7, _ids(["Barbecue", "Lawn Gnome", "Wheelbarrow", "Bird Bath", "Flower Pot", "Bench", "Lawn Gnome"])],
+			[Rect2(12.6, -22.5, 10.4, 39), 6, _ids(["Bench", "Bird Bath", "Flower Pot", "Wheelbarrow", "Lawn Gnome", "Planter Box"])],
 		],
 		"room_names": [
 			[Rect2(-11.8, -9.8, 9.6, 11.6), "Kitchen", -1.0, 3.2],
@@ -4007,7 +4032,9 @@ static func _def_playground() -> Dictionary:
 		# kiosk shell (open counter faces the main path)
 		{"r": Vector4(-8.2, -17, 0.3, 4.0), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
 		{"r": Vector4(-6.9, -19, 2.9, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
-		{"r": Vector4(-6.9, -15, 2.9, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
+		# north wall with a staff door, so hunters can walk in instead of vaulting the counter
+		{"r": Vector4(-8.025, -15, 0.65, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
+		{"r": Vector4(-5.975, -15, 1.05, 0.3), "h": 2.4, "color": Color(0.56, 0.42, 0.28)},
 		{"r": Vector4(-5.9, -17, 0.5, 4.0), "h": 1.05, "color": Color(0.68, 0.52, 0.34)},
 		# gazebo posts
 		{"r": Vector4(-22.7, -19.7, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
@@ -4027,7 +4054,7 @@ static func _def_playground() -> Dictionary:
 		{"r": Vector4(27.7, -28.1, 2.6, 0.25), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
 		{"r": Vector4(26.4, -26.25, 0.25, 3.7), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
 		{"r": Vector4(29.0, -26.25, 0.25, 3.7), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
-		{"r": Vector4(27.7, -26.8, 2.2, 0.8), "h": 0.95, "color": Color(0.45, 0.45, 0.43)},
+		{"r": Vector4(27.7, -27.57, 2.2, 0.8), "h": 0.95, "color": Color(0.45, 0.45, 0.43)}, # against the back wall (no gap behind)
 		# garden entrance arch posts
 		{"r": Vector4(-23.0, 7.8, 0.2, 0.2), "h": 2.3, "color": Color(0.38, 0.27, 0.16)},
 		{"r": Vector4(-21.0, 7.8, 0.2, 0.2), "h": 2.3, "color": Color(0.38, 0.27, 0.16)},
@@ -4188,7 +4215,7 @@ static func _def_playground() -> Dictionary:
 		[48, Vector3(23.4, 0, -18.5), 90], [47, Vector3(23.4, 0.45, -18.5), 0],
 		[47, Vector3(23.4, 1.05, -18.5), 0], [49, Vector3(23.4, 0, -20.2), 0],
 		[2, Vector3(23.4, 0, -21.4), 0], [2, Vector3(24.5, 0, -21.8), 0],
-		[50, Vector3(27.0, 0.95, -26.8), 0], [50, Vector3(28.2, 0.95, -26.8), 0],
+		[50, Vector3(27.0, 0.95, -27.57), 0], [50, Vector3(28.2, 0.95, -27.57), 0],
 		[13, Vector3(26.8, 0, -25.0), 0], [wheelbarrow, Vector3(27.8, 0, -20.5), 90],
 		[47, Vector3(28.6, 0, -17.0), 0], [48, Vector3(28.5, 0, -22.8), 0],
 		# --- sports court
@@ -4518,6 +4545,8 @@ static func _def_playground() -> Dictionary:
 		dress.append([Vector3(21.78, ty, -19), Vector3(tw, 0.2 if ty < 1.0 else 0.08, 5.4), Color(0.34, 0.46, 0.5), "painted_metal"])
 
 	# --- Snack kiosk: ceiling, counter joinery, shelves and a glazed display
+	platforms.append({"r": Vector4(-7.1, -15, 1.2, 0.3), "y": 2.2, "t": 0.4, "color": Color(0.56, 0.42, 0.28), "mat": "wood"}) # door head
+	blockers.append([Vector2(-7.1, -15.9), 0.9]) # keep the staff door clear inside
 	dress.append([Vector3(-6.82, 2.30, -17), Vector3(2.4, 0.06, 3.7), Color(0.93, 0.9, 0.8), "plaster"])
 	dress.append([Vector3(-5.62, 1.09, -17), Vector3(0.55, 0.08, 4.2), Color(0.63, 0.47, 0.3), "wood"])
 	dress.append([Vector3(-5.64, 0.56, -17), Vector3(0.06, 1.02, 3.9), Color(0.5, 0.36, 0.23), "wood"])
@@ -6071,14 +6100,21 @@ static func _def_school() -> Dictionary:
 			[Rect2(-21.8, -3.0, 43.6, 6.0), 0, [1, 6, 13, 42, 19, 32]], # hallway
 			[Rect2(-22.8, 5.2, 20.6, 13.6), 0, [39, 46, 19, 6, 1, 32]], # cafeteria
 			[Rect2(0.2, 5.2, 22.6, 13.6), 2, [45, 4, 3, 1, 6]], # gym
+			# the yard round the building (gameplay pass): it had 15 props on ~950 m2
+			[Rect2(-27.5, -27.5, 55, 7.2), 6, _ids(["Bench", "Bike Rack", "Bicycle", "Trash Can", "Recycle Bin", "Traffic Cone"])],
+			[Rect2(-27.5, 20.3, 55, 7.2), 6, _ids(["Bench", "Ball Cart", "Basketball", "Trash Can", "Recycle Bin", "Bicycle"])],
+			[Rect2(24.3, -19.5, 3.4, 39), 3, _ids(["Bike Rack", "Trash Can", "Traffic Cone", "Bench"])],
+			[Rect2(-27.7, -19.5, 3.4, 39), 3, _ids(["Recycle Bin", "Trash Can", "Bench", "Bicycle"])],
 		],
 		"room_names": [
-			[Rect2(-23, -19, 14, 14), "Classroom A", -1.0, 10.0],
-			[Rect2(-7, -19, 14, 14), "Classroom B", -1.0, 10.0],
-			[Rect2(9, -19, 14, 14), "Staff room", -1.0, 10.0],
-			[Rect2(-22, -3.2, 44, 6.4), "Hallway", -1.0, 10.0],
-			[Rect2(-23, 5, 21, 14), "Cafeteria", -1.0, 10.0],
-			[Rect2(0, 5, 23, 14), "Gym", -1.0, 10.0],
+			# out to the wall centre lines (x -24/-8/-1/8/24, z -20/-4/4/20), so standing by a wall
+			# inside a room never reads "School yard"
+			[Rect2(-24, -20, 16, 16), "Classroom A", -1.0, 10.0],
+			[Rect2(-8, -20, 16, 16), "Classroom B", -1.0, 10.0],
+			[Rect2(8, -20, 16, 16), "Staff room", -1.0, 10.0],
+			[Rect2(-24, -4, 48, 8), "Hallway", -1.0, 10.0],
+			[Rect2(-24, 4, 23, 16), "Cafeteria", -1.0, 10.0],
+			[Rect2(-1, 4, 25, 16), "Gym", -1.0, 10.0],
 			[Rect2(-28, -28, 56, 56), "School yard", -1.0, 10.0],
 		],
 		"lights": lights,
@@ -6201,13 +6237,14 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			n += _scatter(map, rng, rect, h, int(b.get("n", 1)), top_ids, [], n, 0.05)
 	# Round tree trunks / shrubs are built by _tree and _bush, so their footprints are
 	# listed separately to keep floor decoys out of them.
-	for sb in d.get("scatter_blockers", []):
-		occupied.append([sb[0], float(sb[1])])
 	var ps: Vector3 = d["prop_spawn"]
 	var hs: Vector3 = d["hunter_spawn"]
 	occupied.append([Vector2(ps.x, ps.z), 4.0])
 	occupied.append([Vector2(hs.x, hs.z), 4.0])
 	var upper_occupied: Array = [] # separate list: the upper floor may overlap lower rooms
+	for sb in d.get("scatter_blockers", []): # [centre, radius, floor_y?]: upper-floor spots too
+		var on_upper: bool = sb.size() > 2 and float(sb[2]) > 1.0
+		(upper_occupied if on_upper else occupied).append([sb[0], float(sb[1])])
 	for fd in d.get("fixed_decoys", []):
 		var id: int = int(fd[0])
 		var pos: Vector3 = fd[1]

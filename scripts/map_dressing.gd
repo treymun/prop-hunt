@@ -236,8 +236,8 @@ static func _house(x: Dictionary) -> void:
 	_decoy(x, "Coffee Table", Vector3(-6.4, up + 0.06, -4.6), 0.0)
 	_decoy(x, "Bean Bag", Vector3(-4.6, up, -6.2), 30.0)
 	_push(x, "floor_marks", [Rect2(-9.2, -3.2, 3.0, 2.2), Color(0.5, 0.22, 0.18), up + 0.012, "fabric"])
-	_frame(x, Vector3(-7.0, up + 1.5, 1.8), Vector3.FORWARD, 1.2, 0.8, Color(0.35, 0.5, 0.36))
-	_frame(x, Vector3(-4.6, up + 1.5, 1.8), Vector3.FORWARD, 0.7, 0.9, Color(0.75, 0.6, 0.35))
+	_frame(x, Vector3(-7.75, up + 1.5, 1.8), Vector3.FORWARD, 1.2, 0.8, Color(0.35, 0.5, 0.36))
+	_frame(x, Vector3(-4.3, up + 1.5, 1.8), Vector3.FORWARD, 0.7, 0.9, Color(0.75, 0.6, 0.35))
 	# --- guest room (upstairs NE): dresser, mirror, ironing corner
 	_decoy(x, "Dresser", Vector3(5.2, up, -9.45), 0.0)
 	_decoy(x, "Floor Mirror", Vector3(2.55, up, -7.4), 90.0)
@@ -253,7 +253,7 @@ static func _house(x: Dictionary) -> void:
 	# --- sitting room (upstairs SW): book wall, stroller parked by the stairs, art
 	_decoy(x, "Bookshelf", Vector3(-11.6, up, 7.0), 90.0)
 	_decoy(x, "Stroller", Vector3(-3.0, up, 9.2), 200.0)
-	_frame(x, Vector3(-7.0, up + 1.5, 2.2), Vector3.BACK, 1.4, 0.9, Color(0.3, 0.45, 0.65))
+	_frame(x, Vector3(-7.75, up + 1.5, 2.2), Vector3.BACK, 1.4, 0.9, Color(0.3, 0.45, 0.65))
 	# --- ground floor: hall umbrellas, garage bike and fridge, bathroom stock, bedroom dresser
 	_decoy(x, "Umbrella Stand", Vector3(1.45, 0, -9.3), 0.0)
 	_decoy(x, "Bicycle", Vector3(4.5, 0, 16.45), 0.0)
