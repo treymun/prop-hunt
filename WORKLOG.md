@@ -1111,3 +1111,27 @@ Owner asked for the five polish items from the review ("Do all"):
 5. Office fabric checkers: no generated texture had mipmaps; all albedo/normal textures now do, and
    the fabric weave is finer and fainter.
 
+
+## 2026-12-10 - UI redesign: "garage sale" (1.11.0)
+Owner asked to make the UI "more unique and less AI" and picked the garage-sale direction (the game is
+about hiding as household junk). Every menu and HUD panel was the same dark rounded glass box with a
+gold title and the engine font. Now:
+- `ui_theme.gd` is a kit, all textures generated in code: kraft-cardboard cards with ragged edges and
+  masking tape on the corners, paper cards, a fluoro sale-sticker card, masking-tape strips, label-maker
+  (Dymo) headings, price-tag buttons (pointed end, punched hole; fluoro on hover), a ruler slider with a
+  red sticker grabber, green/cardboard switches. Fonts: Barlow Condensed SemiBold (body, OFL) and
+  Permanent Marker (titles, Apache 2.0) in `assets/fonts` with their licences.
+- Main menu, Esc settings, key bindings and How to play: kraft/paper cards, tilted marker titles with a
+  red scribble underline (`main._marker_title`), Dymo section headings.
+- HUD: top bar is a strip of tape with a marker clock (red in the last 10 s), status panel a paper
+  card, weapon panel a fluoro sticker, kill feed tape strips, the recap/vote a taped paper sheet,
+  awards index cards, the scoreboard a kraft board with ruled paper rows, big centre lines in marker
+  pen with an ink outline, and the hunters' blindfold a cardboard box with a fluoro countdown.
+- 9-patch notes: the tape lives inside the card corners (taped cards use 40 px corners, plain 20 px) and
+  the fibre noise repeats exactly every middle-tile period, otherwise TILE_FIT showed repeated tape
+  bumps and seams. Drop-downs and key buttons need >= 38 px height for the tag shape.
+- Fixed: the "click to play" line and the prop intro / hunt banner showed through the Tab scoreboard.
+  "Time's up - the props survived!" is now green like other prop wins.
+- Headless peers (dedicated servers, practice bots, smoke clients) skip the texture generation and get
+  blank textures of the same size: generating them cost ~0.6 s before connecting, which pushed smoke E's
+  client past its 18 s quit timer before the lobby respawn ("free camera did not reset").

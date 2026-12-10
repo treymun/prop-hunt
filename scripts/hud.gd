@@ -136,28 +136,37 @@ func _ready() -> void:
 	_blind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_blind)
 	_blind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box_tex := TextureRect.new() # hunters wait with a cardboard box over their head
+	box_tex.texture = UiTheme.cardboard_tile()
+	box_tex.stretch_mode = TextureRect.STRETCH_TILE
+	box_tex.modulate = Color(0.5, 0.42, 0.34)
+	box_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blind.add_child(box_tex)
+	box_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_label = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
 	_blind.add_child(_blind_label)
 	_blind_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_blind_label.offset_top = -220
+	_blind_label.label_settings = UiTheme.marker_settings(34, UiTheme.PAPER, 8, UiTheme.INK)
 	_blind_count = _label(96, HORIZONTAL_ALIGNMENT_CENTER)
+	_blind_count.label_settings = UiTheme.marker_settings(120, UiTheme.FLUORO, 14, UiTheme.INK)
 	_blind.add_child(_blind_count)
 	_blind_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_blind_count.offset_top = -60
 	_blind_tip = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
-	_blind_tip.modulate = Color(1, 1, 1, 0.75)
+	_blind_tip.label_settings.font_color = UiTheme.PAPER
 	_blind.add_child(_blind_tip)
 	_blind_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_blind_tip.offset_top = 130
 	_blind_bar_back = ColorRect.new()
-	_blind_bar_back.color = Color(1, 1, 1, 0.12)
+	_blind_bar_back.color = Color(UiTheme.INK, 0.55)
 	_blind_bar_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blind.add_child(_blind_bar_back)
 	_blind_bar = ColorRect.new()
-	_blind_bar.color = Color(1.0, 0.82, 0.4, 0.9)
+	_blind_bar.color = UiTheme.FLUORO
 	_blind_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blind.add_child(_blind_bar)
 	for bar: ColorRect in [_blind_bar_back, _blind_bar]:
@@ -167,8 +176,8 @@ func _ready() -> void:
 		bar.anchor_bottom = 0.5
 		bar.offset_left = -190
 		bar.offset_right = 190
-		bar.offset_top = 32
-		bar.offset_bottom = 36
+		bar.offset_top = 40
+		bar.offset_bottom = 48
 
 	_low_hp = ColorRect.new()
 	var lm := ShaderMaterial.new()
@@ -233,6 +242,7 @@ func _ready() -> void:
 	_fps.modulate = Color(0.75, 1.0, 0.75, 0.85)
 
 	_center = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
+	_center.label_settings = UiTheme.marker_settings(40, UiTheme.PAPER, 10, UiTheme.INK)
 	add_child(_center)
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -251,7 +261,7 @@ func _ready() -> void:
 	_build_scoreboard()
 
 	_death_band = ColorRect.new() # dark band behind the death text so it reads over any scene
-	_death_band.color = Color(0.08, 0.0, 0.0, 0.55)
+	_death_band.color = Color(UiTheme.INK, 0.62)
 	_death_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_death_band.visible = false
 	add_child(_death_band)
@@ -263,7 +273,7 @@ func _ready() -> void:
 	_death_band.offset_bottom = 30
 
 	_death_label = _label(46, HORIZONTAL_ALIGNMENT_CENTER)
-	_death_label.modulate = Color(1.0, 0.4, 0.35)
+	_death_label.label_settings = UiTheme.marker_settings(50, Color(1.0, 0.36, 0.28), 10, UiTheme.INK)
 	_death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_death_label.visible = false
 	add_child(_death_label)
@@ -271,6 +281,7 @@ func _ready() -> void:
 	_death_label.offset_top = -120
 
 	_intro = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
+	_intro.label_settings = UiTheme.marker_settings(46, UiTheme.FLUORO, 10, UiTheme.INK)
 	_intro.modulate = Color(1, 1, 1) # colour comes from label_settings (gold intro, red/green hunt banner)
 	_intro.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_intro.visible = false
@@ -278,16 +289,15 @@ func _ready() -> void:
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro.offset_top = -60
 
-	_recap_panel = _hud_panel(0.7)
+	_recap_panel = _hud_panel("paper_tape")
 	_recap_panel.visible = false
 	add_child(_recap_panel)
 	_center_below(_recap_panel, -60)
-	_recap = _label(21, HORIZONTAL_ALIGNMENT_CENTER)
-	_recap.label_settings.outline_size = 4
+	_recap = _ink_label(22, HORIZONTAL_ALIGNMENT_CENTER)
 	_recap.label_settings.line_spacing = 4
 	_recap_panel.add_child(_recap)
 
-	_vote_panel = _hud_panel(0.78)
+	_vote_panel = _hud_panel("paper_tape")
 	_vote_panel.visible = false
 	add_child(_vote_panel)
 	_center_below(_vote_panel, -60)
@@ -297,8 +307,9 @@ func _ready() -> void:
 	_vote_text.scroll_active = false
 	_vote_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_vote_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vote_text.add_theme_font_size_override("normal_font_size", 18)
-	_vote_text.add_theme_font_size_override("bold_font_size", 18)
+	_vote_text.add_theme_font_size_override("normal_font_size", 20)
+	_vote_text.add_theme_font_size_override("bold_font_size", 20)
+	_vote_text.add_theme_color_override("default_color", UiTheme.INK)
 	_vote_text.add_theme_constant_override("line_separation", 5)
 	_vote_panel.add_child(_vote_text)
 	_vote = _label(18, HORIZONTAL_ALIGNMENT_CENTER) # plain-text copy of the vote list; only its visibility is used
@@ -316,15 +327,12 @@ func _ready() -> void:
 	_awards_root.offset_right = -24
 	_awards_root.offset_top = 128
 	_awards_root.offset_bottom = 270
-	var awards_title := _label(17, HORIZONTAL_ALIGNMENT_CENTER)
-	awards_title.text = "ROUND AWARDS"
-	awards_title.label_settings.font_color = Color(1.0, 0.85, 0.45)
-	awards_title.modulate.a = 0.9
-	_awards_root.add_child(awards_title)
+	_awards_root.add_theme_constant_override("separation", 8)
+	_awards_root.add_child(UiTheme.dymo_label("Round awards", 15, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
 	_awards_cards = HBoxContainer.new()
 	_awards_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_awards_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	_awards_cards.add_theme_constant_override("separation", 10)
+	_awards_cards.add_theme_constant_override("separation", 16)
 	_awards_root.add_child(_awards_cards)
 
 	_chat_box = VBoxContainer.new()
@@ -352,7 +360,9 @@ func _ready() -> void:
 			_close_chat()
 			_chat_edit.accept_event())
 
-	_top_panel = _hud_panel(0.6)
+	_top_panel = PanelContainer.new()
+	_top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_panel.add_theme_stylebox_override("panel", UiTheme.tape_box(30, 6))
 	add_child(_top_panel)
 	_top_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_top_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -362,16 +372,15 @@ func _ready() -> void:
 	top_col.add_theme_constant_override("separation", 0)
 	_top_panel.add_child(top_col)
 	_top = _label(28, HORIZONTAL_ALIGNMENT_CENTER)
-	_top.label_settings.outline_size = 5
+	_top.label_settings = UiTheme.marker_settings(27, UiTheme.INK)
 	top_col.add_child(_top)
-	_sub = _label(16, HORIZONTAL_ALIGNMENT_CENTER)
-	_sub.label_settings.outline_size = 4
-	_sub.modulate = Color(1, 1, 1, 0.8)
+	_sub = _ink_label(17, HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK_SOFT)
 	top_col.add_child(_sub)
 
 	# Host's message of the day, under the lobby title.
 	_motd = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
-	_motd.modulate = Color(1.0, 0.87, 0.5)
+	_motd.label_settings.font_color = UiTheme.FLUORO
+	_motd.label_settings.outline_color = UiTheme.INK
 	_motd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_motd.visible = false
 	add_child(_motd)
@@ -380,7 +389,7 @@ func _ready() -> void:
 	_motd.offset_left = 220
 	_motd.offset_right = -220
 
-	_status_panel = _hud_panel(0.55)
+	_status_panel = _hud_panel("paper")
 	add_child(_status_panel)
 	_status_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_status_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -391,7 +400,7 @@ func _ready() -> void:
 	status_col.add_theme_constant_override("separation", 4)
 	_status_panel.add_child(status_col)
 	_status_head = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
-	_status_head.label_settings.outline_size = 5
+	_status_head.label_settings = UiTheme.marker_settings(23, UiTheme.INK)
 	status_col.add_child(_status_head)
 	_hp_row = HBoxContainer.new()
 	_hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -403,7 +412,7 @@ func _ready() -> void:
 	hp_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hp_row.add_child(hp_holder)
 	_hp_back = ColorRect.new()
-	_hp_back.color = Color(1, 1, 1, 0.12)
+	_hp_back.color = Color(UiTheme.INK, 0.14)
 	_hp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_holder.add_child(_hp_back)
 	_hp_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -411,16 +420,13 @@ func _ready() -> void:
 	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_holder.add_child(_hp_fill)
 	_hp_fill.size = Vector2(PH.HUD_HEALTH_BAR_WIDTH, 14)
-	_hp_text = _label(18, HORIZONTAL_ALIGNMENT_LEFT)
-	_hp_text.label_settings.outline_size = 4
+	_hp_text = _ink_label(19, HORIZONTAL_ALIGNMENT_LEFT)
 	_hp_row.add_child(_hp_text)
-	_info = _label(17, HORIZONTAL_ALIGNMENT_LEFT)
-	_info.label_settings.outline_size = 4
-	_info.modulate = Color(1, 1, 1, 0.9)
+	_info = _ink_label(18, HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK_SOFT)
 	status_col.add_child(_info)
 
 	# Weapon / ammo / gadget panel, bottom right (hunters and the armed Last Stand prop).
-	_ammo_panel = _hud_panel(0.55)
+	_ammo_panel = _hud_panel("sticker")
 	_ammo_panel.visible = false
 	add_child(_ammo_panel)
 	_ammo_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -438,33 +444,27 @@ func _ready() -> void:
 	ammo_row.add_theme_constant_override("separation", 6)
 	ammo_col.add_child(ammo_row)
 	_ammo_big = _label(46, HORIZONTAL_ALIGNMENT_RIGHT)
-	_ammo_big.label_settings.outline_size = 6
+	_ammo_big.label_settings = UiTheme.marker_settings(48, UiTheme.INK)
 	ammo_row.add_child(_ammo_big)
-	_ammo_max = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
-	_ammo_max.label_settings.outline_size = 4
-	_ammo_max.modulate = Color(1, 1, 1, 0.65)
+	_ammo_max = _ink_label(23, HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK_SOFT)
 	_ammo_max.size_flags_vertical = Control.SIZE_SHRINK_END
 	ammo_row.add_child(_ammo_max)
-	_ammo_name = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
-	_ammo_name.label_settings.outline_size = 4
-	_ammo_name.label_settings.font_color = Color(1.0, 0.85, 0.45)
+	_ammo_name = _ink_label(18, HORIZONTAL_ALIGNMENT_RIGHT)
 	ammo_col.add_child(_ammo_name)
-	_ammo_extra = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
-	_ammo_extra.label_settings.outline_size = 4
-	_ammo_extra.modulate = Color(1, 1, 1, 0.85)
+	_ammo_extra = _ink_label(17, HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT)
 	ammo_col.add_child(_ammo_extra)
 
 	# Small night-only flashlight charge bar in the bottom-right corner.
 	_battery_box = ColorRect.new()
-	_battery_box.color = Color(0, 0, 0, 0.45)
+	_battery_box.color = Color(UiTheme.INK, 0.6)
 	_battery_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battery_box.visible = false
 	add_child(_battery_box)
 	_battery_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_battery_box.offset_left = -232
-	_battery_box.offset_top = -172
+	_battery_box.offset_top = -184
 	_battery_box.offset_right = -18
-	_battery_box.offset_bottom = -152
+	_battery_box.offset_bottom = -164
 	_battery_fill = ColorRect.new()
 	_battery_fill.color = Color(1.0, 0.85, 0.3)
 	_battery_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -476,15 +476,14 @@ func _ready() -> void:
 	add_child(_battery_label)
 	_battery_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_battery_label.offset_left = -232
-	_battery_label.offset_top = -194
+	_battery_label.offset_top = -206
 	_battery_label.offset_right = -18
-	_battery_label.offset_bottom = -174
+	_battery_label.offset_bottom = -186
 
-	_roster_panel = _hud_panel(0.5)
+	_roster_panel = _hud_panel("paper")
 	add_child(_roster_panel)
-	_roster_panel.position = Vector2(16, 16)
-	_roster = _label(18, HORIZONTAL_ALIGNMENT_LEFT)
-	_roster.label_settings.outline_size = 4
+	_roster_panel.position = Vector2(24, 24)
+	_roster = _ink_label(19, HORIZONTAL_ALIGNMENT_LEFT)
 	_roster_panel.add_child(_roster)
 
 	_sniper_marker = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
@@ -499,7 +498,7 @@ func _ready() -> void:
 	add_child(_feed)
 	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_feed.offset_right = -16
+	_feed.offset_right = -20
 	_feed.offset_top = 104 # below the top bar, so long help lines never run into it
 	_feed.add_theme_constant_override("separation", 4)
 
@@ -519,13 +518,7 @@ func _build_scoreboard() -> void:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(840, 0)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.045, 0.05, 0.075, 0.93)
-	st.set_corner_radius_all(12)
-	st.set_content_margin_all(16)
-	st.set_border_width_all(1)
-	st.border_color = Color(0.95, 0.8, 0.4, 0.35)
-	panel.add_theme_stylebox_override("panel", st)
+	panel.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 28, 26))
 	_board_root.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -534,15 +527,18 @@ func _build_scoreboard() -> void:
 
 	var top := HBoxContainer.new()
 	box.add_child(top)
-	var title := _plain_label("SCOREBOARD", 24, Color(1.0, 0.85, 0.45))
+	var title := Label.new()
+	title.text = "Scoreboard"
+	title.label_settings = UiTheme.marker_settings(34, UiTheme.INK)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	var hint := _plain_label("hold Tab", 14, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT)
+	var hint := _plain_label("hold Tab", 16, UiTheme.INK_SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(hint)
 
 	var sep := ColorRect.new()
-	sep.color = Color(1.0, 0.8, 0.4, 0.3)
+	sep.color = Color(UiTheme.RED, 0.75)
 	sep.custom_minimum_size = Vector2(0, 2)
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(sep)
@@ -550,34 +546,35 @@ func _build_scoreboard() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
 	box.add_child(header)
-	_board_cell(header, 6, "", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1), 13)
-	_board_cell(header, 24, "", HORIZONTAL_ALIGNMENT_CENTER, Color(1, 1, 1), 13)
-	_board_cell(header, 240, "PLAYER", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.55), 13, true)
-	_board_cell(header, 90, "TEAM", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1, 0.55), 13)
-	_board_cell(header, 64, "SCORE", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
-	_board_cell(header, 64, "FINDS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
-	_board_cell(header, 64, "DEATHS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
-	_board_cell(header, 64, "TAUNTS", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
-	_board_cell(header, 72, "PING", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.55), 13)
+	_board_cell(header, 6, "", HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK, 14)
+	_board_cell(header, 24, "", HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK, 14)
+	_board_cell(header, 240, "PLAYER", HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK_SOFT, 15, true)
+	_board_cell(header, 90, "TEAM", HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK_SOFT, 15)
+	_board_cell(header, 64, "SCORE", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 15)
+	_board_cell(header, 64, "FINDS", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 15)
+	_board_cell(header, 64, "DEATHS", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 15)
+	_board_cell(header, 64, "TAUNTS", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 15)
+	_board_cell(header, 72, "PING", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 15)
 
 	_board_rows = VBoxContainer.new()
 	_board_rows.add_theme_constant_override("separation", 3)
 	box.add_child(_board_rows)
 
 
-## A dark rounded HUD panel that sizes itself to its content.
-func _hud_panel(alpha: float) -> PanelContainer:
+## A self-sizing HUD card (UiTheme.card kind: paper, paper_tape, sticker, kraft).
+func _hud_panel(kind: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.04, 0.07, alpha)
-	st.set_corner_radius_all(10)
-	st.content_margin_left = 16
-	st.content_margin_right = 16
-	st.content_margin_top = 8
-	st.content_margin_bottom = 9
-	panel.add_theme_stylebox_override("panel", st)
+	panel.add_theme_stylebox_override("panel", UiTheme.card(kind, true, 18, 12 if kind != "paper_tape" else 20))
 	return panel
+
+
+## A label for text on a paper/cardboard panel: ink, no outline.
+func _ink_label(font_size: int, align: HorizontalAlignment, color := UiTheme.INK) -> Label:
+	var l := _label(font_size, align)
+	l.label_settings.font_color = color
+	l.label_settings.outline_size = 0
+	return l
 
 
 ## Anchor a self-sizing control at the screen centre, growing sideways and downwards from `top`.
@@ -600,8 +597,6 @@ func _plain_label(text: String, size: int, color: Color, align := HORIZONTAL_ALI
 	var ls := LabelSettings.new()
 	ls.font_size = size
 	ls.font_color = color
-	ls.outline_size = 4
-	ls.outline_color = Color(0, 0, 0, 0.8)
 	l.label_settings = ls
 	l.text = text
 	l.horizontal_alignment = align
@@ -623,16 +618,9 @@ func _board_cell(parent: HBoxContainer, width: float, text: String, align: Horiz
 ## A tiny coloured tag ("HOST", "YOU") inside the player cell.
 func _board_chip(text: String, color: Color) -> Label:
 	var chip := Label.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = color.darkened(0.62)
-	st.set_corner_radius_all(3)
-	st.content_margin_left = 4
-	st.content_margin_right = 4
-	st.content_margin_top = 0
-	st.content_margin_bottom = 0
-	chip.add_theme_stylebox_override("normal", st)
-	chip.add_theme_color_override("font_color", color)
-	chip.add_theme_font_size_override("font_size", 11)
+	chip.add_theme_stylebox_override("normal", UiTheme.dymo_box(5, 0, color))
+	chip.add_theme_color_override("font_color", UiTheme.PAPER)
+	chip.add_theme_font_size_override("font_size", 12)
 	chip.text = text
 	chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -643,14 +631,16 @@ func _create_board_row(id: int) -> void:
 	var row := PanelContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(1, 1, 1, 0.04)
-	st.set_corner_radius_all(5)
+	st.bg_color = UiTheme.PAPER
 	st.content_margin_left = 0
-	st.content_margin_right = 0
-	st.content_margin_top = 5
-	st.content_margin_bottom = 5
-	st.set_border_width_all(1)
-	st.border_color = Color(0, 0, 0, 0)
+	st.content_margin_right = 8
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	st.border_width_bottom = 1
+	st.border_color = Color(UiTheme.BLUE, 0.35) # ruled paper
+	st.shadow_color = Color(0, 0, 0, 0.22)
+	st.shadow_size = 1
+	st.shadow_offset = Vector2(1, 2)
 	row.add_theme_stylebox_override("panel", st)
 	_board_rows.add_child(row)
 
@@ -662,29 +652,29 @@ func _create_board_row(id: int) -> void:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(bar)
-	var alive := _board_cell(h, 24, "", HORIZONTAL_ALIGNMENT_CENTER, Color(1, 1, 1), 18)
+	var alive := _board_cell(h, 24, "", HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK, 18)
 	var name_box := HBoxContainer.new()
 	name_box.custom_minimum_size.x = 240
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_box.add_theme_constant_override("separation", 6)
 	h.add_child(name_box)
-	var name := _plain_label("", 18, Color(1, 1, 1))
+	var name := _plain_label("", 20, UiTheme.INK)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_box.add_child(name)
-	var host := _board_chip("HOST", Color(1.0, 0.8, 0.35))
+	var host := _board_chip("HOST", UiTheme.DYMO)
 	host.visible = false
 	name_box.add_child(host)
-	var you := _board_chip("YOU", Color(0.55, 0.85, 1.0))
+	var you := _board_chip("YOU", UiTheme.BLUE)
 	you.visible = false
 	name_box.add_child(you)
-	var team := _board_cell(h, 90, "", HORIZONTAL_ALIGNMENT_LEFT, Color(1, 1, 1), 14)
-	var score := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
-	var finds := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
-	var deaths := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
-	var taunts := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1), 18)
-	var ping := _board_cell(h, 72, "-", HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 1, 1, 0.7), 15)
+	var team := _board_cell(h, 90, "", HORIZONTAL_ALIGNMENT_LEFT, UiTheme.INK, 15)
+	var score := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK, 20)
+	var finds := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK, 20)
+	var deaths := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK, 20)
+	var taunts := _board_cell(h, 64, "0", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK, 20)
+	var ping := _board_cell(h, 72, "-", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 16)
 
 	_board_row_nodes[id] = row
 	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "host": host, "you": you,
@@ -725,15 +715,15 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	var row: PanelContainer = _board_row_nodes[p.peer_id]
 	var is_me: bool = p == me
 	var playing: bool = p.team != PH.Team.NONE
-	var team_color := Color(1.0, 0.45, 0.32) if p.team == PH.Team.HUNTER else Color(0.4, 0.85, 0.55)
+	var team_color := UiTheme.RED if p.team == PH.Team.HUNTER else UiTheme.GREEN
 	if not playing:
-		team_color = Color(0.6, 0.62, 0.68)
+		team_color = UiTheme.INK_SOFT
 	var bar: ColorRect = labels["bar"]
 	bar.color = team_color
 	var alive: Label = labels["alive"]
 	var name: Label = labels["name"]
 	name.text = str(p.display_name)
-	name.label_settings.font_color = Color(1.0, 0.85, 0.45) if is_me else Color(1, 1, 1)
+	name.label_settings.font_color = UiTheme.INK
 	var host: Label = labels["host"]
 	host.visible = p.peer_id == 1
 	var you: Label = labels["you"]
@@ -743,13 +733,13 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	team.label_settings.font_color = team_color
 	if playing and p.alive:
 		alive.text = "●"
-		alive.label_settings.font_color = Color(0.45, 1.0, 0.55)
+		alive.label_settings.font_color = UiTheme.GREEN
 	elif playing:
 		alive.text = "✕"
-		alive.label_settings.font_color = Color(1.0, 0.38, 0.32)
+		alive.label_settings.font_color = UiTheme.RED
 	else:
 		alive.text = "–"
-		alive.label_settings.font_color = Color(1, 1, 1, 0.35)
+		alive.label_settings.font_color = UiTheme.INK_SOFT
 	var score: Label = labels["score"]
 	score.text = str(p.score)
 	var finds: Label = labels["finds"]
@@ -761,13 +751,9 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	var ping: Label = labels["ping"]
 	ping.text = _ping_text(p.peer_id)
 	var st: StyleBoxFlat = labels["style"]
-	if is_me:
-		st.bg_color = Color(1.0, 0.8, 0.35, 0.16)
-		st.border_color = Color(1.0, 0.8, 0.35, 0.55)
-	else:
-		st.bg_color = Color(1, 1, 1, 0.045 if index % 2 == 0 else 0.015)
-		st.border_color = Color(0, 0, 0, 0)
-	row.modulate = Color(1, 1, 1, 1.0 if (not playing or p.alive) else 0.6)
+	# your own row is highlighted with a fluoro marker; the others alternate paper shades
+	st.bg_color = UiTheme.FLUORO.lerp(UiTheme.PAPER, 0.35) if is_me else UiTheme.PAPER.darkened(0.0 if index % 2 == 0 else 0.04)
+	row.modulate = Color(1, 1, 1, 1.0 if (not playing or p.alive) else 0.7)
 
 
 ## Server award list -> cards. Empty list hides the row.
@@ -786,22 +772,28 @@ func _make_award_card(a: Dictionary) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(170, 76)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.05, 0.06, 0.09, 0.92)
-	st.set_corner_radius_all(8)
-	st.set_content_margin_all(8)
-	st.border_width_top = 3
+	var st := StyleBoxFlat.new() # an index card with a coloured marker stripe
+	st.bg_color = UiTheme.PAPER
+	st.set_content_margin_all(9)
+	st.content_margin_top = 12
+	st.border_width_top = 5
 	st.border_color = color
+	st.shadow_color = Color(0, 0, 0, 0.35)
+	st.shadow_size = 3
+	st.shadow_offset = Vector2(2, 3)
 	panel.add_theme_stylebox_override("panel", st)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	panel.add_child(box)
-	box.add_child(_plain_label(str(a.get("title", "")).to_upper(), 11, color))
-	var name := _plain_label(str(a.get("name", "")), 18, Color(1, 1, 1))
+	box.add_child(_plain_label(str(a.get("title", "")).to_upper(), 13, color))
+	var name := Label.new()
+	name.text = str(a.get("name", ""))
+	name.label_settings = UiTheme.marker_settings(21, UiTheme.INK)
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name.clip_text = true
 	name.custom_minimum_size.x = 154
 	box.add_child(name)
-	var detail := _plain_label(str(a.get("detail", "")), 12, Color(1, 1, 1, 0.65))
+	var detail := _plain_label(str(a.get("detail", "")), 14, UiTheme.INK_SOFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(detail)
 	return panel
@@ -810,14 +802,14 @@ func _make_award_card(a: Dictionary) -> PanelContainer:
 func _award_color(kind: String) -> Color:
 	match kind:
 		"best_hider":
-			return Color(0.45, 0.9, 0.55)
+			return UiTheme.GREEN
 		"sharpshooter":
-			return Color(1.0, 0.65, 0.3)
+			return UiTheme.RED
 		"loudmouth":
-			return Color(0.75, 0.6, 1.0)
+			return Color(0.45, 0.25, 0.62)
 		"decoy_master":
-			return Color(0.4, 0.75, 1.0)
-	return Color(1.0, 0.85, 0.45)
+			return UiTheme.BLUE
+	return Color(0.75, 0.45, 0.05)
 
 
 func _label(font_size: int, align: HorizontalAlignment) -> Label:
@@ -901,22 +893,13 @@ func add_feed(text: String, kind := "info") -> void:
 	l.size_flags_horizontal = Control.SIZE_SHRINK_END
 	l.add_theme_font_size_override("normal_font_size", 18)
 	l.add_theme_font_size_override("bold_font_size", 18)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	l.add_theme_constant_override("outline_size", 3)
-	var chip_box := StyleBoxFlat.new()
-	chip_box.bg_color = Color(0.03, 0.04, 0.07, 0.55)
-	chip_box.set_corner_radius_all(6)
-	chip_box.content_margin_left = 10
-	chip_box.content_margin_right = 10
-	chip_box.content_margin_top = 3
-	chip_box.content_margin_bottom = 4
-	l.add_theme_stylebox_override("normal", chip_box)
-	var color := Color(1, 1, 1)
-	match kind: # finds are yellow, sniper kills red, everything else stays white
+	l.add_theme_stylebox_override("normal", UiTheme.tape_box(16, 4))
+	var color := UiTheme.INK
+	match kind: # finds are green, sniper kills red, everything else plain ink
 		"find":
-			color = Color(1.0, 0.85, 0.3)
+			color = UiTheme.GREEN
 		"snipe":
-			color = Color(1.0, 0.5, 0.42)
+			color = UiTheme.RED
 	l.add_theme_color_override("default_color", color)
 	var chip := ""
 	if text.begins_with("["):
@@ -1144,22 +1127,22 @@ func _process(_delta: float) -> void:
 		_center.text = parts[0]
 		_recap.text = parts[1] if parts.size() > 1 else ""
 		var low := parts[0].to_lower()
-		var win_color := Color(1, 1, 1)
+		var win_color := UiTheme.PAPER
 		if low.contains("hunters win"):
-			win_color = Color(1.0, 0.62, 0.42)
-		elif low.contains("props win"):
-			win_color = Color(0.55, 1.0, 0.65)
+			win_color = Color(1.0, 0.45, 0.32)
+		elif low.contains("props win") or low.contains("props survived"):
+			win_color = Color(0.5, 0.92, 0.5)
 		_center.label_settings.font_color = win_color
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
 		_recap.text = str(game.status_text)
 	elif phase == PH.Phase.LOBBY:
-		_center.label_settings.font_color = Color(1, 1, 1)
+		_center.label_settings.font_color = UiTheme.PAPER
 		var can_start: bool = multiplayer.is_server() or game.dedicated
 		_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
 	else:
 		_center.text = ""
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and not show_board:
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 	_new_hint.visible = phase == PH.Phase.LOBBY and _rounds_seen < 2 and not show_board
 	if _new_hint.visible and not _hint_logged:
@@ -1170,7 +1153,7 @@ func _process(_delta: float) -> void:
 		_intro_phase = phase
 		_intro_left = 2.5
 		_intro.text = "YOU ARE A PROP\nPress %s on an object to disguise" % _k("use")
-		_intro.label_settings.font_color = Color(1.0, 0.86, 0.5)
+		_intro.label_settings.font_color = UiTheme.FLUORO
 		print("[PH] %s: intro (prop)" % Net.local_name)
 	elif phase != PH.Phase.HIDING:
 		_intro_phase = -1
@@ -1180,16 +1163,16 @@ func _process(_delta: float) -> void:
 			_intro_left = 2.2
 			if me.team == PH.Team.HUNTER:
 				_intro.text = "THE HUNT IS ON\nFind every prop - fakes hurt you"
-				_intro.label_settings.font_color = Color(1.0, 0.6, 0.4)
+				_intro.label_settings.font_color = Color(1.0, 0.45, 0.32)
 			else:
 				_intro.text = "HUNTERS RELEASED\nStay still, stay hidden"
-				_intro.label_settings.font_color = Color(0.55, 1.0, 0.65)
+				_intro.label_settings.font_color = Color(0.5, 0.92, 0.5)
 			print("[PH] %s: hunt banner" % Net.local_name)
 	elif phase != PH.Phase.HUNTING:
 		_banner_phase = -1
 	if _intro_left > 0.0:
 		_intro_left = maxf(_intro_left - _delta, 0.0)
-		_intro.visible = true
+		_intro.visible = not show_board # the Tab board covers the centre; nothing shows through it
 		_intro.modulate.a = clampf(_intro_left / 0.5, 0.0, 1.0)
 		if _intro_left <= 0.0:
 			_intro.visible = false
@@ -1215,8 +1198,8 @@ func _process(_delta: float) -> void:
 			_awards_cards.remove_child(c)
 			c.queue_free()
 	_timer_warnings(phase, t, game.time_left)
-	_top.label_settings.font_color = Color(1.0, 0.28, 0.22) \
-		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
+	_top.label_settings.font_color = UiTheme.RED \
+		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else UiTheme.INK
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
 	_update_status_panel(me, phase)
@@ -1361,19 +1344,19 @@ func _status(me: Node, phase: int) -> String:
 
 ## Header line + health bar of the bottom-left panel.
 func _update_status_panel(me: Node, phase: int) -> void:
-	var team_color := Color(1.0, 0.5, 0.36) if me.team == PH.Team.HUNTER else Color(0.45, 0.9, 0.6)
+	var team_color := UiTheme.RED if me.team == PH.Team.HUNTER else UiTheme.GREEN
 	if me.team == PH.Team.NONE:
-		team_color = Color(0.75, 0.78, 0.85)
+		team_color = UiTheme.INK_SOFT
 	if phase == PH.Phase.LOBBY:
 		_status_head.text = Net.player_name(me.peer_id)
-		_status_head.label_settings.font_color = Color(1.0, 0.85, 0.45)
+		_status_head.label_settings.font_color = UiTheme.INK
 		_info.text = "Room: %s" % me.room_name
 		_hp_row.visible = false
 		return
 	var team_text := PH.team_name(me.team).to_upper() if me.team != PH.Team.NONE else "SPECTATOR"
 	if me.armed:
 		team_text = "LAST STAND"
-		team_color = Color(1.0, 0.4, 0.32)
+		team_color = UiTheme.RED
 	_status_head.text = "%s  ·  %d pt%s%s" % [team_text, me.score, "" if me.score == 1 else "s",
 		"" if me.alive else "  ·  OUT"]
 	_status_head.label_settings.font_color = team_color
@@ -1381,8 +1364,8 @@ func _update_status_panel(me: Node, phase: int) -> void:
 	if _hp_row.visible:
 		var frac := clampf(float(me.health) / maxf(float(me.max_health), 1.0), 0.0, 1.0)
 		_hp_fill.size = Vector2(PH.HUD_HEALTH_BAR_WIDTH * frac, 14)
-		_hp_fill.color = Color(0.4, 0.9, 0.5).lerp(Color(1.0, 0.82, 0.3), clampf((0.7 - frac) / 0.35, 0.0, 1.0)) \
-			if frac > PH.HUD_LOW_HEALTH else Color(1.0, 0.3, 0.25)
+		_hp_fill.color = UiTheme.GREEN.lerp(UiTheme.ORANGE, clampf((0.7 - frac) / 0.35, 0.0, 1.0)) \
+			if frac > PH.HUD_LOW_HEALTH else UiTheme.RED
 		_hp_text.text = "%d / %d" % [me.health, me.max_health]
 
 
@@ -1395,7 +1378,7 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 	if me.armed:
 		_ammo_big.text = str(me.ammo)
 		_ammo_max.text = "/ %d" % PH.SNIPER_AMMO
-		_ammo_big.label_settings.font_color = Color(1.0, 0.35, 0.3) if me.ammo <= 0 else Color(1, 1, 1)
+		_ammo_big.label_settings.font_color = UiTheme.RED if me.ammo <= 0 else UiTheme.INK
 		_ammo_name.text = "SNIPER RIFLE" + ("  ·  EMPTY" if me.ammo <= 0 else "")
 		_ammo_extra.text = "Steady aim %.1f s (hold %s while scoped)" % [me.steady_time_left(), _k("sprint")]
 		return
@@ -1406,13 +1389,13 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 	if me.weapon == 1:
 		_ammo_big.text = "%d×" % PH.SHOTGUN_PELLETS
 		_ammo_max.text = "pellets"
-		_ammo_big.label_settings.font_color = Color(1, 1, 1)
+		_ammo_big.label_settings.font_color = UiTheme.INK
 		_ammo_name.text = "SHOTGUN"
 		return
 	_ammo_big.text = str(me.ak_ammo)
 	_ammo_max.text = "/ %d" % PH.AK_MAG
 	var low: bool = me.ak_ammo <= PH.AK_MAG / 5
-	_ammo_big.label_settings.font_color = Color(1.0, 0.4, 0.32) if low else Color(1, 1, 1)
+	_ammo_big.label_settings.font_color = UiTheme.RED if low else UiTheme.INK
 	if me.reloading:
 		_ammo_name.text = "AK-47  ·  RELOADING..."
 	elif me.ak_ammo <= 0:
@@ -1424,14 +1407,14 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 ## The map vote as a small table: number, name, votes, your pick.
 func _vote_bbcode(me: Node) -> String:
 	var n_maps := mini(6, MapBuilder.count())
-	var lines := PackedStringArray(["[center][color=#ffd36b][b]NEXT MAP[/b][/color]  [color=#ffffff99]press 1-%d to vote[/color][/center]" % n_maps])
+	var lines := PackedStringArray(["[center][color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press 1-%d to vote[/color][/center]" % n_maps])
 	for i in n_maps:
 		var votes := int(game.vote_counts.get(i, 0))
 		var mine: bool = me.my_vote == i
-		var name_color := "#ffd36b" if mine else "#ffffff"
-		lines.append("[color=#ffd36b][b]%d[/b][/color]   [color=%s]%s[/color]  [color=#ffffff80]%s[/color]   [color=#8fe39f]%s[/color]%s" % [
+		var name_color := "#c4241a" if mine else "#211c1a"
+		lines.append("[color=#c4241a][b]%d[/b][/color]   [color=%s][b]%s[/b][/color]  [color=#211c1a99]%s[/color]   [color=#1c7533]%s[/color]%s" % [
 			i + 1, name_color, MapBuilder.map_name(i), MapBuilder.desc(i),
-			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#ffd36b]< your vote[/color]" if mine else ""])
+			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#c4241a]< your vote[/color]" if mine else ""])
 	return "\n".join(lines)
 
 

@@ -43,31 +43,31 @@ const MENU_ORBIT_SPEED := 0.07 # radians per second
 const MENU_MAP := 4 # the open-air Playground reads best from the orbit camera
 const MENU_ORBIT_RADIUS := 30.0
 const MENU_ORBIT_HEIGHT := 13.0
-const MENU_HELP_TEXT := """[font_size=19][color=#9fd4ff]Goal[/color][/font_size]
+const MENU_HELP_TEXT := """[font_size=22][color=#c4241a]Goal[/color][/font_size]
 Most players are props: press E while looking at an object to become it, then hide.
 Hunters must find and shoot every prop before the clock runs out. Shooting a real prop
 hurts the hunter, so watch for the objects that move.
 
-[font_size=19][color=#9fd4ff]Props[/color][/font_size]
+[font_size=22][color=#c4241a]Props[/color][/font_size]
 E - disguise as the object you're looking at (up to 6 m).
 F - drop a frozen decoy copy (once per round).  T - taunt (+1).  R - lock facing.  U - unstuck.
 If you survive a hit you get a 1 s speed burst to escape.
 The last prop gets a sniper rifle (Last Stand): right click to zoom, Shift to steady.
 
-[font_size=19][color=#9fd4ff]Hunters[/color][/font_size]
+[font_size=22][color=#c4241a]Hunters[/color][/font_size]
 Left click - shoot the AK-47.  1/2 - AK/shotgun.  R - reload.  Q - scanner (2/round).
 G - grenade (1/round). Fake props damage you when shot, so look before firing.
 The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
 The host can also pick rain or snow weather for any map (Esc menu).
 No one to play with? The host can add practice bots (Esc > Match, or type /bots 4 in chat).
 
-[font_size=19][color=#9fd4ff]Rounds and scoring[/color][/font_size]
+[font_size=22][color=#c4241a]Rounds and scoring[/color][/font_size]
 30 s hiding, then 3 minutes of hunting by default (the host can change both).
 Hunters win by finding every prop; props win by surviving or taking out all hunters.
 After each round vote for the next map with 1-6. A match is 6 rounds by default,
 ends with an MVP summary, then scores reset.
 
-[font_size=19][color=#9fd4ff]Controls[/color][/font_size]
+[font_size=22][color=#c4241a]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
 Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
 Y - chat.  Enter - start the round (host).  Esc - menu.  F1 - hide the HUD.  F10 - leave.
@@ -310,29 +310,21 @@ func _build_pause_menu() -> void:
 	_pause.visible = false
 	add_child(_pause)
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.6)
+	bg.color = UiTheme.DIM
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause.add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause.add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.11, 0.15, 0.95)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 30, 24))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(600, 0)
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
-	var title := Label.new()
-	title.text = "SETTINGS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	box.add_child(title)
+	box.add_child(_marker_title("Settings", 44, -2.0))
 
 	# One tab per topic. To add a setting: a var + load/save line in settings.gd, then one
 	# _slider/_check/_option call in the right tab below (they save automatically).
@@ -424,6 +416,7 @@ func _build_pause_menu() -> void:
 	map_label.text = "Map (changes now in the lobby, otherwise next round)"
 	_host_box.add_child(map_label)
 	_map_pick = OptionButton.new()
+	_map_pick.custom_minimum_size.y = 40
 	for i in MapBuilder.count():
 		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
@@ -434,7 +427,7 @@ func _build_pause_menu() -> void:
 	_host_box.add_child(_map_pick)
 	_map_desc = Label.new()
 	_map_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_map_desc.modulate = Color(1, 1, 1, 0.65)
+	_map_desc.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	_map_desc.add_theme_font_size_override("font_size", 14)
 	_map_desc.text = MapBuilder.desc(Settings.host_map)
 	_host_box.add_child(_map_desc)
@@ -481,6 +474,7 @@ func _build_pause_menu() -> void:
 	weather_label.text = "Weather (rain/snow; changes apply live)"
 	_host_box.add_child(weather_label)
 	_weather_pick = OptionButton.new()
+	_weather_pick.custom_minimum_size.y = 40
 	for i in PH.WEATHER_NAMES.size():
 		_weather_pick.add_item(str(PH.WEATHER_NAMES[i]).capitalize(), i)
 	_weather_pick.selected = Settings.host_weather
@@ -560,13 +554,13 @@ func _tab(tab_name: String) -> VBoxContainer:
 	return col
 
 
-## Small gold section heading inside a settings tab.
+## Section heading inside a settings tab: a label-maker strip.
 func _header(parent: Control, text: String) -> void:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	parent.add_child(l)
+	if parent.get_child_count() > 0:
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 4
+		parent.add_child(gap)
+	parent.add_child(UiTheme.dymo_label(text, 15))
 
 
 ## A labelled drop-down setting; saved outside --name test runs.
@@ -578,7 +572,7 @@ func _option(parent: Control, text: String, items: Array, selected: int, apply: 
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
 	var o := OptionButton.new()
-	o.custom_minimum_size.x = 200
+	o.custom_minimum_size = Vector2(200, 40)
 	for i in items.size():
 		o.add_item(str(items[i]), i)
 	o.select(maxi(selected, 0))
@@ -600,17 +594,12 @@ func _build_controls_panel() -> void:
 	_controls_panel = _card_overlay(holder, Vector2(720, 680))
 	var col: VBoxContainer = _controls_panel.get_meta("column")
 
-	var title := Label.new()
-	title.text = "CONTROLS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	col.add_child(title)
+	col.add_child(_marker_title("Controls", 44, -2.0))
 
 	var hint := Label.new()
 	hint.text = "Click a key, then press the new key. Esc cancels."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.modulate = Color(1, 1, 1, 0.65)
+	hint.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	col.add_child(hint)
 
 	var scroll := ScrollContainer.new()
@@ -630,7 +619,7 @@ func _build_controls_panel() -> void:
 		grid.add_child(l)
 		var b := Button.new()
 		b.text = Net.key_text(action)
-		b.custom_minimum_size = Vector2(200, 32)
+		b.custom_minimum_size = Vector2(200, 38)
 		b.pressed.connect(_start_rebind.bind(action, b))
 		grid.add_child(b)
 		_rebind_buttons[action] = b
@@ -750,7 +739,7 @@ func _build_menu() -> void:
 	add_child(_menu)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.03, 0.05, 0.45) # the orbiting map stays visible behind the menu
+	bg.color = Color(0.08, 0.05, 0.02, 0.32) # warm wash; the orbiting map stays visible behind the menu
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(bg)
 
@@ -759,11 +748,7 @@ func _build_menu() -> void:
 	_menu.add_child(center)
 
 	var panel := PanelContainer.new()
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.07, 0.08, 0.12, 0.9)
-	panel_style.set_corner_radius_all(14)
-	panel_style.set_content_margin_all(26)
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 32, 24))
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -771,21 +756,9 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
-	var title := Label.new()
-	title.text = "PROP HUNT"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 72)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
-	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 3)
-	box.add_child(title)
-
-	var sub := Label.new()
-	sub.text = "Hide as furniture. Find the furniture that moves."
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.modulate = Color(1, 1, 1, 0.78)
-	box.add_child(sub)
+	box.add_child(_marker_title("Prop Hunt", 76, -3.0))
+	box.add_child(UiTheme.dymo_label("Hide as furniture. Find the furniture that moves.", 15,
+		UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
 
 	_name_edit = _field(box, "Your name", Net.local_name)
 	_addr_edit = _field(box, "Host address (to join)", Settings.last_ip)
@@ -813,6 +786,8 @@ func _build_menu() -> void:
 	practice_btn.text = "Practice vs bots"
 	practice_btn.tooltip_text = "Host a private game with computer players (count and difficulty: Esc > Match)"
 	practice_btn.custom_minimum_size.y = 40
+	practice_btn.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO)) # a sale sticker
+	practice_btn.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
 	practice_btn.pressed.connect(_practice)
 	box.add_child(practice_btn)
 	_click(practice_btn)
@@ -824,32 +799,33 @@ func _build_menu() -> void:
 	box.add_child(help_btn)
 	_click(help_btn)
 
-	var lan_title := Label.new()
-	lan_title.text = "GAMES ON YOUR NETWORK"
-	lan_title.add_theme_font_size_override("font_size", 13)
-	lan_title.add_theme_color_override("font_color", Color(0.8, 0.87, 1.0, 0.8))
-	box.add_child(lan_title)
+	var lan_gap := Control.new()
+	lan_gap.custom_minimum_size.y = 4
+	box.add_child(lan_gap)
+	box.add_child(UiTheme.dymo_label("Games on your network", 14))
 	_lan_list = VBoxContainer.new()
 	_lan_list.add_theme_constant_override("separation", 6)
 	box.add_child(_lan_list)
 	_lan_hint = Label.new()
 	_lan_hint.text = "Searching your network..."
 	_lan_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lan_hint.add_theme_font_size_override("font_size", 13)
-	_lan_hint.modulate = Color(1, 1, 1, 0.55)
+	_lan_hint.add_theme_font_size_override("font_size", 16)
+	_lan_hint.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	box.add_child(_lan_hint)
 
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.text = "LAN games appear above. For the internet, type the host's IP. UDP port %d." % PH.DEFAULT_PORT
-	_status.modulate = Color(1, 1, 1, 0.7)
+	_status.add_theme_font_size_override("font_size", 16)
+	_status.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	box.add_child(_status)
 
 	var version := Label.new()
 	version.text = "Prop Hunt  v%s" % str(ProjectSettings.get_setting("application/config/version", ""))
-	version.add_theme_font_size_override("font_size", 13)
-	version.modulate = Color(1, 1, 1, 0.45)
+	version.add_theme_font_size_override("font_size", 15)
+	version.add_theme_stylebox_override("normal", UiTheme.tape_box(14, 2))
+	version.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -864,20 +840,15 @@ func _build_help_panel() -> void:
 	_menu_help = _card_overlay(_menu, Vector2(940, 800))
 	var col: VBoxContainer = _menu_help.get_meta("column")
 
-	var title := Label.new()
-	title.text = "HOW TO PLAY"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	col.add_child(title)
+	col.add_child(_marker_title("How to play", 48, -2.0))
 
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.text = MENU_HELP_TEXT
 	text.scroll_active = true
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 16)
-	text.add_theme_color_override("default_color", Color(0.9, 0.92, 0.96))
+	text.add_theme_font_size_override("normal_font_size", 18)
+	text.add_theme_color_override("default_color", UiTheme.INK)
 	col.add_child(text)
 
 	var close := Button.new()
@@ -899,22 +870,14 @@ func _card_overlay(parent: Control, card_size: Vector2) -> PanelContainer:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.visible = false
 	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0.01, 0.015, 0.03, 0.82)
+	dim.bg_color = UiTheme.DIM
 	overlay.add_theme_stylebox_override("panel", dim)
 	parent.add_child(overlay)
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	var card := PanelContainer.new()
 	card.custom_minimum_size = card_size
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.07, 0.08, 0.12, 0.97)
-	st.set_corner_radius_all(14)
-	st.set_content_margin_all(30)
-	st.set_border_width_all(1)
-	st.border_color = Color(1.0, 0.82, 0.4, 0.3)
-	st.shadow_color = Color(0, 0, 0, 0.5)
-	st.shadow_size = 18
-	card.add_theme_stylebox_override("panel", st)
+	card.add_theme_stylebox_override("panel", UiTheme.card("paper_tape", false, 36, 30))
 	center.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -1033,11 +996,7 @@ func _refresh_lan_list() -> void:
 
 func _lan_row(entry: Dictionary) -> Control:
 	var row := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.12, 0.14, 0.19, 0.95)
-	st.set_corner_radius_all(6)
-	st.set_content_margin_all(8)
-	row.add_theme_stylebox_override("panel", st)
+	row.add_theme_stylebox_override("panel", UiTheme.card("paper", true, 12, 8))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	row.add_child(h)
@@ -1047,19 +1006,19 @@ func _lan_row(entry: Dictionary) -> Control:
 	h.add_child(col)
 	var name_label := Label.new()
 	name_label.text = str(entry.get("name", "Player"))
-	name_label.add_theme_font_size_override("font_size", 16)
-	name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	name_label.add_theme_font_size_override("font_size", 19)
+	name_label.add_theme_color_override("font_color", UiTheme.INK)
 	col.add_child(name_label)
 	var info := Label.new()
 	info.text = "%s  -  %d/%d  -  %s" % [str(entry.get("map", "Unknown")),
 		int(entry.get("players", 0)), int(entry.get("max", PH.MAX_PLAYERS)),
 		str(entry.get("phase", "Lobby"))]
-	info.add_theme_font_size_override("font_size", 13)
-	info.modulate = Color(1, 1, 1, 0.7)
+	info.add_theme_font_size_override("font_size", 15)
+	info.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	col.add_child(info)
 	var join := Button.new()
 	join.text = "Join"
-	join.custom_minimum_size = Vector2(74, 34)
+	join.custom_minimum_size = Vector2(84, 38)
 	join.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	join.pressed.connect(_join_lan.bind(entry))
 	h.add_child(join)
@@ -1069,10 +1028,37 @@ func _lan_row(entry: Dictionary) -> Control:
 
 func _field(parent: Control, label_text: String, value: String) -> LineEdit:
 	var l := Label.new()
-	l.text = label_text
+	l.text = label_text.to_upper()
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	parent.add_child(l)
 	var e := LineEdit.new()
 	e.text = value
 	e.custom_minimum_size.y = 36
 	parent.add_child(e)
 	return e
+
+
+## A marker-pen title, tilted a little like a hand-written sign, with a red scribble under it.
+## Containers reset a child's rotation, so the tilted label sits in a plain Control holder.
+func _marker_title(text: String, size: int, tilt_deg: float) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -int(size * 0.18))
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.custom_minimum_size = Vector2(0, size * 1.25)
+	col.add_child(holder)
+	var l := Label.new()
+	l.text = text
+	l.label_settings = UiTheme.marker_settings(size, UiTheme.INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.resized.connect(func() -> void: l.pivot_offset = l.size * 0.5)
+	l.rotation = deg_to_rad(tilt_deg)
+	holder.add_child(l)
+	var line := UiTheme.scribble(int(clampf(text.length() * size * 0.42, 120.0, 420.0)), UiTheme.RED, 16)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(line)
+	return col
