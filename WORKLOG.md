@@ -695,3 +695,37 @@ Added `assets/sfx/README.md` (generated checklist for ElevenLabs), `tools/sfx_li
 (list / `--check` / `--write-readme` / `--sfx-dir`) and the `--sfx-dir=DIR` test hook. Smoke runs the
 catalog check and scenario A gives the client a generated (uncommitted) `hunt_loop_*.wav` override and
 verifies the file is loaded while other sounds still synthesize. `--import` clean; full smoke passed.
+
+## 2026-12-09 - Office quality pass 2 (DeepSeek)
+Heavy second pass on map 1 only; decoy count stays 219. Before screenshots from 16 inside spots
+(reception, waiting, cubicle farm both directions, conference, storage, break kitchen/dining, server,
+lounge, mail, copy, corridor, looking up, all four window sides) plus night showed the same problems:
+open sky above every room, windows embedded in solid walls (so they showed pale wall/glass), mirror-
+glossy checker floors, and big blank plaster walls.
+- Architecture: added a 48 x 48 solid plaster ceiling at y 4.1 with a painted drop-grid every 2.4 m,
+  three structural cross beams + a long spine beam, perimeter crown bands, HVAC grilles, a red sprinkler
+  main and 19 flush ceiling lamps (warm reception/lounge/break, cool cubicle/corridor/copy, blue server).
+  The map still uses the existing pendants. Night now relies on these lamps (`night_lamps: []` instead of
+  the generic floor-lamp grid). Cut real high-window openings in the outer shell (new generic
+  `boundary_openings` map key + `_boundary_walls`/`_boundary_segment`), with sills/headers, so the 3
+  north, 2 south, 3 west and 3 east strip windows really show the sky.
+- Outside the shell (visual only, no collision): 150 x 48 ground aprons on all sides, a 3 m pavement
+  ring, a 7 m street with kerbs and lane dashes, a parking apron with five parked cars, hedge + metal
+  rail fence, ten trees, five park lamps, two benches, a planter and a 16-tower skyline with lit window
+  bands. Exterior props use the new `set_dressing` key (looks only, no body/decoy/test-hit); flat glowing
+  elements use the new `lit_panels` key. Distant buildings have a lit crown accent.
+- Materials/interior: fabric cubicle partitions with charcoal caps/name plates and desk toe-kicks;
+  wood desks/tables/bedroom furniture, metal shelving, painted-metal counters, concrete storage,
+  wood-floor lounge, tile reception/mail/copy, checker break/server, concrete corridor. Added room upper
+  wall colours (concrete storage, sage break, dark server, mustard mail, teal copy, blue-grey cubicles,
+  warm lounge), pilasters, an acoustic slat wall in the conference room, table-top overhangs/hatches,
+  and new `floor_marks` mats for fabric rugs.
+- Lived-in details: wall clocks in reception/conference/corridor/break/lounge/storage, visitor
+  pinboard, framed city map, team pinboard + framed poster, door-number plaques (101-108), STAFF ONLY /
+  QUIET / PLEASE LOG OUT / PLEASE RECYCLE signs, first-aid box, safety posters, storage tool rails +
+  ladder, server warning panel, kitchen clutter (coffee makers, microwave, bread, can stacks, books),
+  mail/copy parcels and printers, corridor plants/water fountain, cables at desks and wall conduits.
+- Checked before/after screenshots of every area day and night, all four window directions, low/high
+  graphics quality; FPS stayed at the 60 cap (16.7 ms, proc 3.9-6.1 ms) at Medium and High in the
+  lobby. Decoy guard still reports 219. `--import` clean; full smoke test passed (the first run hit the
+  known one-off T freeze flake; reran T clean, then the full suite passed).
