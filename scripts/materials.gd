@@ -12,7 +12,7 @@ extends RefCounted
 
 const TEXTURE_SIZE := 128
 ## Floors are seen up close at a grazing angle, so their patterns get more pixels.
-const HI_RES := {"tile": 256, "wood_floor": 256, "vinyl": 256}
+const HI_RES := {"tile": 256, "wood_floor": 256, "vinyl": 256, "plaster": 256}
 const QUALITY_LOW := 0
 const QUALITY_MEDIUM := 1
 const QUALITY_HIGH := 2
@@ -20,7 +20,7 @@ const QUALITY_HIGH := 2
 # roughness, metallic, triplanar scale (1 / metres), normal strength, specular
 const KINDS := {
 	"concrete": {"rough": 0.93, "metal": 0.0, "scale": 0.32, "bump": 0.55, "spec": 0.25},
-	"plaster": {"rough": 0.9, "metal": 0.0, "scale": 0.45, "bump": 0.3, "spec": 0.4},
+	"plaster": {"rough": 0.9, "metal": 0.0, "scale": 0.4, "bump": 0.42, "spec": 0.4},
 	"wood_floor": {"rough": 0.6, "metal": 0.0, "scale": 0.75, "bump": 0.55, "spec": 0.38},
 	"wood": {"rough": 0.62, "metal": 0.0, "scale": 0.65, "bump": 0.5, "spec": 0.45},
 	"tile": {"rough": 0.42, "metal": 0.0, "scale": 0.6, "bump": 0.45, "spec": 0.45},
@@ -265,7 +265,8 @@ static func _make_image(kind: String) -> Image:
 					elif _hash2(x, y) < 0.012:
 						val *= 1.08
 				"plaster":
-					val = 0.89 + _fbm(n, u, v, 2.0, 2.0, 2) * 0.055 + _fbm(n2, u, v, 14.0, 14.0, 2) * 0.025
+					# broad roller mottling + fine orange-peel texture, so long walls never read flat
+					val = 0.88 + _fbm(n, u, v, 2.0, 2.0, 2) * 0.07 + _fbm(n2, u, v, 14.0, 14.0, 2) * 0.03 						+ _fbm(n2, u, v, 48.0, 48.0, 1) * 0.035 + (_hash2(x, y) - 0.5) * 0.02
 				"wood_floor":
 					var rows := 7.0
 					var ry := v * rows

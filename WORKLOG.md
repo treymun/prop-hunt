@@ -995,3 +995,29 @@ full smoke suite run.
   leave its .ogg in use at exit (flaky "2 resources still in use" in smoke L/G under load). Sfx now
   refuses new sounds once quitting starts.
 - Uncapped Medium FPS after the pass: 724 / 519 / 710 / 585 / 581 / 554 (all six maps).
+
+## 2026-12-10 - Quality pass 4: furniture, windows, walls, wall props, prop facing (1.7.0)
+Owner asked for five quality ideas and then "do all".
+- New `scripts/map_detail.gd` (MapDetail, called at the end of `MapBuilder.build`): visual-only
+  detail batched into one mesh per surface kind (vertex colours, consistent winding), ~400-1200
+  boxes per map for a handful of draw calls.
+  - Box furniture (blocks/solids 0.45-1.25 m tall standing on a floor): worktop with overhang,
+    dark toe kick, door/drawer fronts with handles on every face a player can see; desks get
+    drawer pedestals and a knee space, tables an apron, legs and a shadowed gap; low pieces just
+    top + plinth. Collision is unchanged.
+  - Wall decor on blank stretches (walls, tall wall solids and the indoor shell): pictures,
+    posters, notice boards, whiteboards, vents, safety signs, mirrors and book shelves by map
+    theme; never over windows, doorways, panels, signs or tall props. Light switches by doorways.
+  - House windows get curtain rails and drapes.
+- Windows framed both ways (House, Supermarket) sit in real wall holes and now use clear glass,
+  so they show the yard and car park instead of a pale frosted panel.
+- Plaster walls: 256 px texture with roller mottling and orange-peel grain, stronger bump.
+- Wall props: a relaxed second pass (short wall runs, corners), then any still unplaced small
+  ones stand by furniture via `_room_scatter` (big wall items are never put on open floor).
+  Decoys per map 296-324.
+- Prop audit (every prop beside a 1.8 m marker and close up): scale and textures are fine, but
+  Locker, Vending Machine, Server Rack, Filing Cabinet, Washing Machine, Cash Register and Shredder
+  faced sideways (front on local -x; model_rot 180 -> 270). In the maps they showed their side
+  panel to the room. `MapDressing._face_out` also turns any wall-type fixed decoy whose front is
+  against something solid (two House dressers).
+- Uncapped Medium FPS: 720 / 488 / 680 / 578 / 557 / 549. Smoke test passes.

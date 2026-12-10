@@ -6142,7 +6142,10 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for win in d.get("windows", []):
 		# 4th value: bool = clear glazing (open_windows maps), int = sides (2 = framed both ways).
 		var w4: Variant = win[3] if win.size() > 3 else null
-		_window(map, win[0], win[1], float(win[2]), w4 is bool and bool(w4), int(w4) if w4 is int else 1)
+		# Windows framed both ways sit in real wall holes (House, Supermarket): clear glass shows
+		# the yard and car park instead of a pale frosted panel (quality pass 4).
+		var clear_glass := (w4 is bool and bool(w4)) or (w4 is int and int(w4) >= 2)
+		_window(map, win[0], win[1], float(win[2]), clear_glass, int(w4) if w4 is int else 1)
 	for hp in d.get("hoops", []):
 		_hoop(map, hp[0], float(hp[1]))
 	for tr in d.get("trees", []):
@@ -6217,6 +6220,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		n += 1
 	_add_shelf_stock(map, d.get("shelf_dressing", []))
 	_add_set_dressing(map, d.get("set_dressing", []))
+	var wall_short: Array = [] # [rect, y, missing, ids]: placed by the anchored floor pass below
 	if d.has("wall_clutter"):
 		var boxes := _solid_boxes(d)
 		for dr in d.get("set_dressing", []) + d.get("shelf_dressing", []):
@@ -6229,8 +6233,15 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		for wc in d["wall_clutter"]:
 			var wy := float(wc[3]) if wc.size() > 3 else 0.0
 			wall_want += int(wc[1])
-			n += _wall_scatter(map, rng, wc[0], wy, int(wc[1]), wc[2],
+			var got := _wall_scatter(map, rng, wc[0], wy, int(wc[1]), wc[2],
 				upper_occupied if wy > 1.0 else occupied, boxes, d, n)
+			n += got
+			if got < int(wc[1]):
+				var extra := _wall_scatter(map, rng, wc[0], wy, int(wc[1]) - got, wc[2],
+					upper_occupied if wy > 1.0 else occupied, boxes, d, n, true)
+				n += extra
+				if got + extra < int(wc[1]):
+					wall_short.append([wc[0], wy, int(wc[1]) - got - extra, wc[2]])
 		print("[PH] wall clutter: %d of %d placed" % [n - wall_n, wall_want])
 	# Floor decoys stand near walls, furniture or other decoys, backs to them (map pass 3:
 	# fully random spots and yaws made rooms look like the props had been thrown in).
@@ -6239,8 +6250,25 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		n += _room_scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, anchor_boxes, d, n)
 	for room in d.get("upper_rooms", []):
 		n += _room_scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, anchor_boxes, d, n)
+	# Wall props with no free wall left (doors, counters, a parked car) stand by furniture instead,
+	# so busy rooms keep the hiding spots they were designed with.
+	# Only smaller props: a vending machine, coat rack or bookshelf out on the floor looks wrong.
+	var wall_only := {}
+	for wn: String in MapDressing.WALL_FACING:
+		wall_only[PropLibrary.id_of(wn)] = true
+	for ws: Array in wall_short:
+		var wsy: float = ws[1]
+		var small: Array = []
+		for wid in ws[3]:
+			if not wall_only.has(int(wid)) and PropLibrary.size(int(wid)).y <= 1.3:
+				small.append(wid)
+		if small.is_empty():
+			continue
+		n += _room_scatter(map, rng, ws[0], wsy, int(ws[2]), small, upper_occupied if wsy > 1.0 else occupied,
+			anchor_boxes, d, n)
 	for sg in d.get("signs", []):
 		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
+	MapDetail.dress(map, d, map_id)
 	return map
 
 
@@ -6417,9 +6445,14 @@ static func _blocked(boxes: Array, d: Dictionary, p: Vector2, y0: float, y1: flo
 ## front of it, and never overlaps walls, furniture, other decoys or dressing.
 ## Map defs list these as "wall_clutter": [[Rect2, want, ids(, floor y)]].
 static func _wall_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: float, want: int,
-		ids: Array, occupied: Array, boxes: Array, d: Dictionary, first_index: int) -> int:
+		ids: Array, occupied: Array, boxes: Array, d: Dictionary, first_index: int, relax := false) -> int:
 	var placed := 0
 	var tries := 0
+	# relax (second pass for what did not fit): short wall stretches between doors and
+	# corners are fine as long as the prop's own back is on wall and 1 m stays clear.
+	var side_wall := 0.25 if relax else 1.0
+	var front_clear := 1.0 if relax else 1.3
+	var door_clear := 0.6 if relax else 0.9
 	var doors: Array = d.get("doorways", [])
 	while placed < want and tries < want * 80:
 		tries += 1
@@ -6460,7 +6493,7 @@ static func _wall_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, 
 			if not _blocked(boxes, d, behind + tng * (f * hw * 0.9), y + 0.4, y + 1.8):
 				ok = false
 		for f: float in [-1.0, 1.0]:
-			if not _blocked(boxes, d, behind + tng * (f * (hw + 1.0)), y + 0.4, y + 1.8):
+			if not _blocked(boxes, d, behind + tng * (f * (hw + side_wall)), y + 0.4, y + 1.8):
 				ok = false
 		if not ok:
 			continue
@@ -6468,11 +6501,11 @@ static func _wall_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, 
 			for gz: float in [-0.85, 0.0, 0.85]:
 				if _blocked(boxes, d, centre + tng * (gx * hw) + nrm * (gz * hd), y + 0.05, y + s.y):
 					ok = false
-		if not ok or _blocked(boxes, d, centre + nrm * (hd + 1.3), y + 0.05, y + 1.6):
+		if not ok or _blocked(boxes, d, centre + nrm * (hd + front_clear), y + 0.05, y + 1.6):
 			continue
 		var radius := maxf(hw, hd) * 0.9
 		for dw in doors:
-			if centre.distance_to(dw[0]) < float(dw[1]) * 0.5 + radius + 0.9:
+			if centre.distance_to(dw[0]) < float(dw[1]) * 0.5 + radius + door_clear:
 				ok = false
 		if not ok or not _free(occupied, centre, radius):
 			continue

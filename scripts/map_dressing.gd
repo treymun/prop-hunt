@@ -412,9 +412,44 @@ const FIXED_SWAP := {
 }
 
 
+## Props that belong with their back to a wall. Some hand placements were authored facing the
+## wall (half the School hallway lockers, two dressers); any one whose front is against something
+## solid while its back is open is turned round (quality pass 4).
+const WALL_FACING := ["Locker", "Vending Machine", "Server Rack", "Filing Cabinet", "Washing Machine",
+	"Shredder", "Fridge", "Freezer", "Bookshelf", "Cabinet", "Wardrobe", "Trophy Cabinet", "Copier",
+	"Arcade Cabinet", "Water Cooler", "Water Fountain", "Stove", "Dresser", "Mini Fridge", "Upright Piano",
+	"Bakery Rack", "Tool Cart"]
+
+
+static func _face_out(d: Dictionary, map_id: int) -> void:
+	var ids := {}
+	for n: String in WALL_FACING:
+		ids[_id(n)] = true
+	var boxes := MapBuilder._solid_boxes(d)
+	var turned := PackedStringArray()
+	for f: Array in d.get("fixed_decoys", []):
+		var id := int(f[0])
+		if not ids.has(id):
+			continue
+		var pos: Vector3 = f[1]
+		var s := PropLibrary.size(id)
+		var yaw := deg_to_rad(float(f[2]))
+		var fwd := Vector2(sin(yaw), cos(yaw)) # +z front rotated by yaw
+		var reach := s.z * 0.5 + 0.18
+		var y0 := pos.y + 0.3
+		var y1 := pos.y + minf(1.5, s.y)
+		var c := Vector2(pos.x, pos.z)
+		if MapBuilder._blocked(boxes, d, c + fwd * reach, y0, y1) and not MapBuilder._blocked(boxes, d, c - fwd * reach, y0, y1):
+			f[2] = fmod(float(f[2]) + 180.0, 360.0)
+			turned.append(PropLibrary.prop_name(id))
+	if not turned.is_empty() and OS.is_debug_build():
+		print("[PH] map %d: turned %d wall props to face the room: %s" % [map_id, turned.size(), ", ".join(turned)])
+
+
 ## Rewrites each scatter list from the room it lies in (rooms / upper_rooms / wall_clutter)
 ## and swaps hand-placed decoys that do not belong in their room (FIXED_SWAP).
 static func tidy(d: Dictionary, map_id: int) -> void:
+	_face_out(d, map_id)
 	var swaps: Dictionary = FIXED_SWAP.get(map_id, {})
 	for f: Array in d.get("fixed_decoys", []):
 		var room_swaps: Dictionary = swaps.get(_room_name(d, (f[1] as Vector3) + Vector3(0, 0.3, 0)), {})

@@ -114,7 +114,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.4, 0.03, 0.25), "pos": Vector3(0, 0.38, 0.05), "color": WHITE},
 		{"s": "box", "size": Vector3(0.15, 0.04, 0.02), "pos": Vector3(0.18, 0.3, 0.25), "color": Color(0.2, 0.6, 0.3)},
 	]},
-	{"name": "Filing Cabinet", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.5, 1.3, 0.6), "color": Color(0.5, 0.52, 0.55), "parts": [
+	{"name": "Filing Cabinet", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.5, 1.3, 0.6), "color": Color(0.5, 0.52, 0.55), "parts": [
 		{"s": "box", "size": Vector3(0.5, 1.3, 0.58), "pos": Vector3(0, 0.65, -0.01), "color": Color(0.5, 0.52, 0.55)},
 		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.33, 0.29), "color": DARK},
 		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.65, 0.29), "color": DARK},
@@ -144,12 +144,12 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.34, 0.03, 0.34), "pos": Vector3(0, 0.015, 0), "color": METAL, "mat": "metal"},
 		{"s": "cyl", "size": Vector3(0.3, 0.02, 0.3), "pos": Vector3(0, 0.25, 0), "color": METAL, "mat": "metal"},
 	]},
-	{"name": "Washing Machine", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.7, 0.9, 0.65), "color": WHITE, "parts": [
+	{"name": "Washing Machine", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.7, 0.9, 0.65), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(0.7, 0.9, 0.62), "pos": Vector3(0, 0.45, -0.015), "color": WHITE},
 		{"s": "cyl", "size": Vector3(0.42, 0.03, 0.42), "pos": Vector3(0, 0.42, 0.31), "color": Color(0.2, 0.25, 0.3), "rot": Vector3(90, 0, 0)},
 		{"s": "box", "size": Vector3(0.66, 0.1, 0.02), "pos": Vector3(0, 0.8, 0.31), "color": METAL},
 	]},
-	{"name": "Server Rack", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.7, 2.0, 0.8), "color": DARK, "parts": [
+	{"name": "Server Rack", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.7, 2.0, 0.8), "color": DARK, "parts": [
 		{"s": "box", "size": Vector3(0.7, 2.0, 0.78), "pos": Vector3(0, 1.0, -0.01), "color": DARK},
 		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.6, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
 		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.2, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
@@ -269,7 +269,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(1.44, 0.08, 0.02), "pos": Vector3(0, 1.76, 0.4), "color": Color(0.9, 0.9, 0.9)},
 		{"s": "box", "size": Vector3(1.45, 0.06, 0.02), "pos": Vector3(0, 0.66, 0.4), "color": Color(0.9, 0.9, 0.9)},
 	]},
-	{"name": "Cash Register", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.6, 0.5, 0.5), "color": DARK, "parts": [
+	{"name": "Cash Register", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.6, 0.5, 0.5), "color": DARK, "parts": [
 		{"s": "box", "size": Vector3(0.6, 0.16, 0.5), "pos": Vector3(0, 0.08, 0), "color": Color(0.25, 0.27, 0.3)},
 		{"s": "box", "size": Vector3(0.4, 0.06, 0.26), "pos": Vector3(0, 0.19, 0.05), "color": Color(0.1, 0.1, 0.12)},
 		{"s": "box", "size": Vector3(0.44, 0.22, 0.05), "pos": Vector3(0, 0.36, -0.12), "rot": Vector3(-15, 0, 0), "color": DARK},
@@ -319,7 +319,7 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.31, 0.04, 0.31), "pos": Vector3(0, 0.5, 0), "color": Color(0.9, 0.85, 0.8)},
 	]},
 	# --- added in 0.7 (school map) ---
-	{"name": "Locker", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.5, 1.8, 0.5), "color": Color(0.3, 0.45, 0.6), "parts": [
+	{"name": "Locker", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.5, 1.8, 0.5), "color": Color(0.3, 0.45, 0.6), "parts": [
 		{"s": "box", "size": Vector3(0.5, 1.8, 0.5), "pos": Vector3(0, 0.9, 0), "color": Color(0.3, 0.45, 0.6)},
 		{"s": "box", "size": Vector3(0.44, 1.7, 0.02), "pos": Vector3(0, 0.9, 0.255), "color": Color(0.35, 0.5, 0.65)},
 		{"s": "box", "size": Vector3(0.3, 0.02, 0.02), "pos": Vector3(0, 1.5, 0.27), "color": DARK},
@@ -433,7 +433,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.05, 0.2, 0.05), "pos": Vector3(0.14, 0.38, 0.05), "color": DARK},
 		{"s": "box", "size": Vector3(0.14, 0.08, 0.01), "pos": Vector3(0, 0.3, 0.121), "color": Color(0.9, 0.86, 0.7)},
 	]},
-	{"name": "Vending Machine", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.1, 1.9, 0.85), "color": Color(0.55, 0.12, 0.14), "parts": [
+	{"name": "Vending Machine", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(1.1, 1.9, 0.85), "color": Color(0.55, 0.12, 0.14), "parts": [
 		{"s": "box", "size": Vector3(1.1, 1.9, 0.83), "pos": Vector3(0, 0.95, 0), "color": Color(0.55, 0.12, 0.14)},
 		{"s": "box", "size": Vector3(0.8, 1.2, 0.03), "pos": Vector3(-0.1, 1.2, 0.4), "color": Color(0.14, 0.18, 0.22)},
 		{"s": "box", "size": Vector3(0.72, 1.1, 0.01), "pos": Vector3(-0.1, 1.2, 0.41), "color": Color(0.55, 0.78, 0.9), "emit": true},
@@ -984,7 +984,7 @@ const PROPS := [
 	{"name": "Pallet Jack", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.9, 1.15, 1.5), "color": Color(0.9, 0.75, 0.1)},
 	{"name": "Desk Fan", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.25, 0.45, 0.29), "color": Color(0.9, 0.9, 0.9)},
 	{"name": "Coat Rack", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.8, 1.8, 0.5), "color": Color(0.35, 0.22, 0.14)},
-	{"name": "Shredder", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.5, 0.65, 0.5), "color": Color(0.12, 0.12, 0.12)},
+	{"name": "Shredder", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.5, 0.65, 0.5), "color": Color(0.12, 0.12, 0.12)},
 	{"name": "Recycle Bin", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.62, 0.75, 0.62), "color": Color(0.15, 0.35, 0.8)},
 	{"name": "Laundry Basket", "shape": "box", "size": Vector3(0.52, 0.48, 0.52), "color": Color(0.95, 0.95, 0.95)},
 	{"name": "Vacuum", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.6, 1.1, 0.35), "color": Color(0.5, 0.25, 0.6)},
