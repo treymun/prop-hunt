@@ -159,6 +159,7 @@ static func slap_in(c: Control, delay := 0.0) -> void:
 		if old is Tween and (old as Tween).is_valid():
 			(old as Tween).kill()
 	c.modulate.a = 0.0
+	var rest: float = c.get_meta("rest_rotation", 0.0) # pinned-at-a-tilt cards settle to their tilt
 	var t := c.create_tween()
 	c.set_meta("slap_tween", t)
 	if delay > 0.0:
@@ -166,10 +167,10 @@ static func slap_in(c: Control, delay := 0.0) -> void:
 	t.tween_callback(func() -> void:
 		c.pivot_offset = c.size * 0.5
 		c.scale = Vector2(1.12, 1.12)
-		c.rotation = deg_to_rad(randf_range(-2.5, 2.5)))
+		c.rotation = rest + deg_to_rad(randf_range(-2.5, 2.5)))
 	t.tween_property(c, "modulate:a", 1.0, 0.08)
 	t.parallel().tween_property(c, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(c, "rotation", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(c, "rotation", rest, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 static func card(kind: String, small := false, pad_x := 18, pad_y := 14) -> StyleBoxTexture:

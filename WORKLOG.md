@@ -1155,3 +1155,7 @@ gold title and the engine font. Now:
    screen at any distance (no more giant names up close / unreadable far away), fading out past 16-36 m
    (35-80 m for spectators). Tags that overlap on screen stack upward instead of smudging together.
    Spectator disguise labels use red (hunters) / green (props) ink. `--look-yaw` screenshot hook.
+5. Results screen: MATCH_OVER now shows a kraft board - "Match over" + result label, a tilted MVP index
+   card (name, points, finds/taunts/time hidden), "best of the match" strips (finds, longest hidden,
+   taunts, fakes shot) and the final scores (winner on fluoro, your row underlined). The server sends it
+   as structured data (`_match_results` RPC); the old text summary remains in `status_text`.

@@ -128,6 +128,9 @@ void fragment() {
 var _shown_last := {} # Control -> visible last frame (slap-in edges)
 var _results_root: Control # MATCH_OVER results screen
 var _results_card: Control
+var _results_body: VBoxContainer
+var _results_mvp: Control
+var _results := {} # game._match_results_data(); cleared back in the lobby
 var _loading: ColorRect # map-change card
 var _loading_name: Label
 var _loading_desc: Label
@@ -512,6 +515,14 @@ func _ready() -> void:
 
 
 	_build_loading_card()
+	_build_results()
+	if Net.args.has("hold-results"): # screenshot hook: a sample results screen
+		set_match_results({"result": "Time's up - the props survived!",
+			"mvp": {"name": "Shot", "score": 940, "finds": 3, "taunts": 7, "survived": 312.0},
+			"stats": [["Most finds", "Bot Ada", "5 finds"], ["Longest hidden", "Shot", "5:12"],
+				["Most taunts", "Shot", "7 taunts"], ["Most fakes shot", "Bot Bix", "11 fakes"]],
+			"scores": [["Shot", 940, 1], ["Bot Ada", 810, 2], ["Bot Bix", 455, 3], ["Bot Cleo", 300, 4],
+				["Bot Dex", 120, 5]]})
 	if Net.args.has("hold-loading"): # screenshot hook: keep the map-change card up
 		show_loading.call_deferred(int(game.map_id), bool(game.night))
 
@@ -551,6 +562,178 @@ func _build_loading_card() -> void:
 	_loading_desc = _ink_label(19, HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK_SOFT)
 	_loading_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_loading_desc)
+
+
+## MATCH_OVER: a kraft board with the MVP index card, the match's best-of rows and the final scores.
+func _build_results() -> void:
+	_results_root = CenterContainer.new()
+	_results_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_results_root.visible = false
+	add_child(_results_root)
+	_results_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 34, 28))
+	_results_root.add_child(card)
+	_results_card = card
+	_results_body = VBoxContainer.new()
+	_results_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_results_body.add_theme_constant_override("separation", 14)
+	card.add_child(_results_body)
+
+
+func set_match_results(d: Dictionary) -> void:
+	_results = d
+	for c in _results_body.get_children():
+		_results_body.remove_child(c)
+		c.queue_free()
+	if d.is_empty():
+		return
+	var head := VBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 4)
+	_results_body.add_child(head)
+	var title := Label.new()
+	title.text = "Match over"
+	title.label_settings = UiTheme.marker_settings(46, UiTheme.INK)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(title)
+	head.add_child(UiTheme.dymo_label(str(d.get("result", "")).to_upper(), 16, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 26)
+	_results_body.add_child(row)
+
+	# MVP: a big index card, pinned at a slight tilt (a plain holder: containers reset rotation).
+	var mvp: Dictionary = d.get("mvp", {})
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.custom_minimum_size = Vector2(300, 330)
+	row.add_child(holder)
+	var mcard := PanelContainer.new()
+	mcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mcard.add_theme_stylebox_override("panel", _index_style(UiTheme.RED, 18))
+	mcard.position = Vector2(8, 14)
+	mcard.size = Vector2(284, 300)
+	mcard.pivot_offset = mcard.size * 0.5
+	mcard.rotation = deg_to_rad(-2.5)
+	mcard.set_meta("rest_rotation", mcard.rotation) # slap_in settles back to this tilt
+	holder.add_child(mcard)
+	var mcol := VBoxContainer.new()
+	mcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mcol.add_theme_constant_override("separation", 6)
+	mcard.add_child(mcol)
+	mcol.add_child(UiTheme.dymo_label("MATCH MVP", 17, UiTheme.RED, Control.SIZE_SHRINK_BEGIN))
+	var mname := Label.new()
+	mname.text = str(mvp.get("name", "-"))
+	mname.label_settings = UiTheme.marker_settings(40, UiTheme.INK)
+	mname.clip_text = true
+	mname.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mcol.add_child(mname)
+	mcol.add_child(UiTheme.scribble(200, UiTheme.RED))
+	var pts := Label.new()
+	pts.text = "%d points" % int(mvp.get("score", 0))
+	pts.label_settings = UiTheme.marker_settings(30, UiTheme.RED)
+	pts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mcol.add_child(pts)
+	var surv := int(float(mvp.get("survived", 0.0)))
+	for line in ["%d find%s" % [int(mvp.get("finds", 0)), "" if int(mvp.get("finds", 0)) == 1 else "s"],
+			"%d taunt%s" % [int(mvp.get("taunts", 0)), "" if int(mvp.get("taunts", 0)) == 1 else "s"],
+			"%d:%02d hidden" % [surv / 60, surv % 60]]:
+		mcol.add_child(_plain_label(line, 19, UiTheme.INK_SOFT))
+	_results_mvp = mcard
+
+	# Best-of rows: ruled paper strips.
+	var stats_col := VBoxContainer.new()
+	stats_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_col.custom_minimum_size.x = 330
+	stats_col.add_theme_constant_override("separation", 8)
+	row.add_child(stats_col)
+	stats_col.add_child(UiTheme.dymo_label("BEST OF THE MATCH", 15, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
+	for s: Array in d.get("stats", []):
+		var strip := PanelContainer.new()
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		strip.add_theme_stylebox_override("panel", _strip_style(false))
+		stats_col.add_child(strip)
+		var sc := VBoxContainer.new()
+		sc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sc.add_theme_constant_override("separation", 0)
+		strip.add_child(sc)
+		sc.add_child(_plain_label(str(s[0]).to_upper(), 13, UiTheme.INK_SOFT))
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sc.add_child(line)
+		var who := Label.new()
+		who.text = str(s[1]) if str(s[1]) != "" else "nobody"
+		who.label_settings = UiTheme.marker_settings(21, UiTheme.INK if str(s[1]) != "" else UiTheme.INK_SOFT)
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.clip_text = true
+		who.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(who)
+		line.add_child(_plain_label(str(s[2]), 18, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT))
+
+	# Final scores: one ruled row each, the winner on fluoro, your row underlined in red.
+	var score_col := VBoxContainer.new()
+	score_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	score_col.custom_minimum_size.x = 280
+	score_col.add_theme_constant_override("separation", 4)
+	row.add_child(score_col)
+	score_col.add_child(UiTheme.dymo_label("FINAL SCORES", 15, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
+	var rank := 0
+	for e: Array in d.get("scores", []):
+		rank += 1
+		var me_row := int(e[2]) == multiplayer.get_unique_id()
+		var strip := PanelContainer.new()
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		strip.add_theme_stylebox_override("panel", _strip_style(rank == 1, me_row))
+		score_col.add_child(strip)
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_constant_override("separation", 10)
+		strip.add_child(line)
+		var num := Label.new()
+		num.text = "%d." % rank
+		num.label_settings = UiTheme.marker_settings(20, UiTheme.RED if rank == 1 else UiTheme.INK_SOFT)
+		num.custom_minimum_size.x = 30
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(num)
+		var nm := _plain_label(str(e[0]) + ("  (you)" if me_row else ""), 19, UiTheme.INK)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.clip_text = true
+		line.add_child(nm)
+		line.add_child(_plain_label(str(int(e[1])), 19, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT))
+
+
+## An index card: paper with a coloured marker stripe on top and a soft shadow.
+func _index_style(color: Color, pad := 9) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = UiTheme.PAPER
+	st.set_content_margin_all(pad)
+	st.content_margin_top = pad + 4
+	st.border_width_top = 7
+	st.border_color = color
+	st.shadow_color = Color(0, 0, 0, 0.35)
+	st.shadow_size = 4
+	st.shadow_offset = Vector2(3, 4)
+	return st
+
+
+## A ruled paper strip (results rows): fluoro for the winner, red underline for your own row.
+func _strip_style(first := false, mine := false) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = UiTheme.PAPER.lerp(UiTheme.FLUORO, 0.55) if first else UiTheme.PAPER
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 4
+	st.content_margin_bottom = 5
+	st.border_width_bottom = 3 if mine else 2
+	st.border_color = UiTheme.RED if mine else UiTheme.BLUE.lerp(UiTheme.PAPER, 0.45)
+	st.shadow_color = Color(0, 0, 0, 0.22)
+	st.shadow_size = 2
+	st.shadow_offset = Vector2(1, 2)
+	return st
 
 
 func show_loading(map_id: int, night: bool) -> void:
@@ -1203,7 +1386,7 @@ func _process(_delta: float) -> void:
 		_center.label_settings.font_color = win_color
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
-		_recap.text = str(game.status_text)
+		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
 	elif phase == PH.Phase.LOBBY:
 		_center.label_settings.font_color = UiTheme.PAPER
 		var can_start: bool = multiplayer.is_server() or game.dedicated
@@ -1258,6 +1441,10 @@ func _process(_delta: float) -> void:
 		_vote_text.text = _vote_bbcode(me)
 		_recap.text = "" # the vote replaces the recap for the last 5 s
 	_vote_panel.visible = _vote.visible
+	if phase == PH.Phase.LOBBY and not _results.is_empty() and not Net.args.has("hold-results"):
+		set_match_results({})
+	_results_root.visible = (phase == PH.Phase.MATCH_OVER or Net.args.has("hold-results")) \
+		and not _results.is_empty() and not show_board
 	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
 	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board
 	if phase == PH.Phase.LOBBY and not _awards.is_empty():
@@ -1333,7 +1520,11 @@ func _slap_edges() -> void:
 	for c: Control in watch:
 		var shown := c.is_visible_in_tree()
 		if shown and not _shown_last.get(c, false):
-			if c == _awards_root:
+			if c == _results_card and _results_mvp != null:
+				UiTheme.slap_in(c)
+				UiTheme.slap_in(_results_mvp, 0.35) # the MVP card lands a beat later
+				get_tree().create_timer(0.35).timeout.connect(func() -> void: Sfx.play_ui(self, "ui_card", -2.0))
+			elif c == _awards_root:
 				var i := 0
 				for card in _awards_cards.get_children():
 					UiTheme.slap_in(card as Control, 0.12 * i)
@@ -1377,7 +1568,7 @@ func _help(me: Node, phase: int) -> String:
 			and not me.alive and me.kill_cam_active():
 		return "KILL CAM - killed by %s  (%.1fs)" % [me.kill_cam_killer_name(), me.kill_cam_time_left()]
 	if phase == PH.Phase.MATCH_OVER:
-		return "Match over - MVP and stats above. Scores reset when the summary ends."
+		return "Match over - final results. Scores reset when the next match starts."
 	if phase == PH.Phase.LOBBY:
 		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  Esc menu" % [
 			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat")]

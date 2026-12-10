@@ -36,7 +36,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
-    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots), `--look-yaw=DEG` (local player faces this way at spawn, for screenshots),
+    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots), `--hold-results` (sample end-of-match results screen), `--look-yaw=DEG` (local player faces this way at spawn, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-freeze-toggle` (prop bot toggles freeze in the hunt and logs how far it moved; smoke T), `--bot-sprint` (bot holds sprint),
@@ -271,6 +271,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   RED hunters / GREEN props) with a `Sprite3D` paper tag child (`UiTheme.name_tag_tex`, sized to the text in
   16 px buckets; windowed only). Alpha fades over `PH.NAME_TAG_FADE` (spectators `..._SPECTATOR`).
   `game._layout_name_tags()` stacks overlapping tags upward each frame (closest keeps its spot).
+- **Results screen (1.12.0):** at MATCH_OVER the server sends `game._match_results.rpc(_match_results_data())`
+  (MVP, best-of rows, top-8 scores); `hud.set_match_results()` builds the kraft board. `status_text` still
+  holds the plain-text summary (logs, smoke checks, and the recap fallback for peers without the data).
 - **Map changes (1.12.0):** the `map_id`/`night` setters call `game._rebuild_with_card()`: windowed peers
   drop the old map, show the HUD's "Setting up..." card for two frames (so it is on screen during the
   build freeze), then build; it fades after `PH.LOADING_CARD_MIN`. Headless peers build synchronously, so

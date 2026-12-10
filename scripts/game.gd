@@ -1084,6 +1084,7 @@ func _end_round(winner: int, text: String) -> void:
 	if round_num >= match_rounds: # final round: show the match summary instead
 		var summary := _match_summary_lines(text)
 		status_text = "\n".join(summary)
+		_match_results.rpc(_match_results_data(text)) # the HUD's results screen (status_text stays for logs/tests)
 		_match_done = true
 		_votes.clear()
 		vote_counts = {}
@@ -1189,6 +1190,41 @@ func _match_summary_lines(text: String) -> PackedStringArray:
 		out.append("  %s: %d" % [p.display_name, p.score])
 		shown += 1
 	return out
+
+
+## The results screen's data (the HUD lays it out): MVP card, best-of rows, final scores.
+func _match_results_data(text: String) -> Dictionary:
+	var players := all_players()
+	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	var d := {"result": text, "mvp": {}, "stats": [], "scores": []}
+	if not players.is_empty():
+		var m: Node = players[0]
+		d["mvp"] = {"name": m.display_name, "score": m.score, "finds": m.finds, "taunts": m.taunts,
+			"survived": m.survived}
+	var stats: Array = []
+	for row in [["Most finds", _match_finds, "find", "finds"], ["Most taunts", _match_taunts, "taunt", "taunts"],
+			["Most fakes shot", _match_decoys, "fake", "fakes"]]:
+		var best := _top_pair(row[1])
+		var n := int(best[1])
+		stats.append([row[0], best[0], ("%d %s" % [n, row[2] if n == 1 else row[3]]) if n > 0 else "-"])
+	var surv := _top_pair(_match_survival)
+	var t := int(surv[1])
+	stats.insert(1, ["Longest hidden", surv[0], ("%d:%02d" % [t / 60, t % 60]) if t > 0 else "-"])
+	d["stats"] = stats
+	var scores: Array = []
+	for p in players.slice(0, 8):
+		scores.append([p.display_name, p.score, p.peer_id])
+	d["scores"] = scores
+	return d
+
+
+## [name, value] of the biggest value in a name -> number dictionary (["", 0] when empty).
+func _top_pair(d: Dictionary) -> Array:
+	var best := ["", 0.0]
+	for k in d:
+		if float(d[k]) > float(best[1]):
+			best = [str(k), float(d[k])]
+	return best
 
 
 func _top_stat(d: Dictionary, unit: String) -> String:
@@ -1915,6 +1951,15 @@ func _round_jingle(winner: int) -> void:
 		Sfx.play_ui(self, "win" if won else "lose", -7.0)
 		Sfx.play_voice(self, "vo_hunters_win" if winner == PH.Team.HUNTER else "vo_props_win", 0.25)
 	print("[PH] %s: round jingle (%s)" % [Net.local_name, "win" if won else "lose"])
+
+
+## Server -> everyone: the end-of-match results screen data.
+@rpc("authority", "call_local", "reliable")
+func _match_results(data: Dictionary) -> void:
+	print("[PH] %s: match results: MVP %s, %d score rows" % [Net.local_name,
+		str((data.get("mvp", {}) as Dictionary).get("name", "-")), (data.get("scores", []) as Array).size()])
+	if hud:
+		hud.set_match_results(data)
 
 
 ## Server -> everyone: this round's award cards (an empty list means nobody qualified).
