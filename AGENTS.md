@@ -95,7 +95,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `materials.gd` (`Materials`) | Shared procedural surface library: 14 kinds (concrete, plaster, wood_floor, wood, tile, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
@@ -170,6 +170,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   `[prop id, Vector3 pos, yaw]`; `MapBuilder.build` adds only `PropLibrary.make_visual` for them (no
   body, no "decoy" group, shadow casting off), so they are look-alike shelf stock that does not change
   the decoy count, hit checks or disguise lookup. The supermarket uses this for its packed shelves.
+- **Round shrubs and decoy blockers:** a map def can list `bushes` entries `[Vector3 base, radius]`
+  (three overlapping grass-material spheres, no collision) and `scatter_blockers` entries
+  `[Vector2 centre, radius]` (invisible circles the floor scatter must avoid, e.g. tree trunks).
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
@@ -449,6 +452,31 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   Park Grill, Picnic Basket, Planter Box, Bird Bath, Garden Gnome, Flower Pot, Dumpster, Spring Rider,
   Sand Pail, Cooler, Park Lamp, Wheelbarrow, Rubber Duck (models swappable in PropLibrary per id).
   Smoke J guards the 150-220 decoy range; screenshots checked every area day and night.
+- [x] **Playground quality pass 2** (1.3): a heavy visual pass with the decoy count held at 215. The old stacked
+  block canopies on every tree were replaced with the round-crowned `_tree` helper and a new
+  `bushes` key (leafy three-sphere shrubs, visual only); tree/bush footprints are registered through
+  the new `scatter_blockers` key so floor decoys never spawn inside a trunk. The toilet block got a
+  lined plaster ceiling with two warm fixtures, a roof cap/plant, a tiled dado, stall rails, paper,
+  hand dryer, mirror, drain, window boxes and real window holes in the front wall (the existing framed
+  glass now shows the park). The snack kiosk got a tiled checker floor, ceiling lamp, counter
+  joinery, glazed display, back shelves with 11 look-alike goods and menu boards. The gazebo got a
+  raised timber deck (its table/chairs raised onto it), solid railings and flower boxes, ceiling planks
+  and lanterns. The shed got a lined ceiling, timber cladding, tool wall, high shelf and work light.
+  The slide tower got a wooden deck, four posts, a roof, railings, ladder rungs and murals; the swings
+  got A-frame legs and the seesaw a base plate. The sports court got a real fence with posts/rails,
+  two floodlights, a readable scoreboard, painted centre circle and sideline benches. The duck pond got
+  a darker stone rim, a proper inner water surface, lily pads, reeds and a timber jetty; the garden got
+  timber bed rims, soil tops, crop rows, trellis, water butt, compost bin and stepping stones; the picnic
+  lawn got a patio, BBQ pad, string lights, blankets and a prep table; the maintenance yard got wheelie
+  bins, pallets, tyres, a work light, a hose reel, gate leaves and service fittings. Paved spurs now
+  connect the main path to the toilets, yard gate, garden, picnic lawn and court (all >= 1.4 m wide).
+  Outside the 2.6 m hedge there is now a grass apron, street/sidewalks/lane marks, seven near and five
+  far houses with windows/doors/roofs, east/west neighbours, a works depot with a water tower, 22
+  outside trees, giant soft hills and street furniture (park lamps, three cars, bins/dumpster), all
+  visual-only beyond the play boundary. Indoors/night use new warm/cool ceiling and area lights; the
+  map keeps 120 FPS (vsync) at Medium from inside and overhead, and smoke J still guards 150-220
+  decoys. Screenshots checked every area day and night, the toilet interior/window view, the ceiling,
+  the gazebo inside, pond, court, yard, entrance and an overhead view from the north-east.
 - [x] Map previews: in the Esc map list and vote screen, show a one-line description of each map.
   Each map def has `desc`; `MapBuilder.desc(id)`. The Esc menu shows the selected map's description under
   the picker; the ROUND_OVER vote screen lists every map + description. Screenshots checked both.

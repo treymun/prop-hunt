@@ -725,3 +725,36 @@ Medium quality held the 120 FPS vsync cap in the aisle, break room, rec room and
 5.8/3.0/10.3/16.0/5.0/8.0 ms; the spikes are bot-action noise, not map build. Optional scenario D as a
 whole still fails on 65/60 ms process spikes from its random post-round map rotation rebuilding
 Playground/House; the Warehouse round inside it stayed at 3.8-14.6 ms.
+
+## 2026-12-09 - Playground quality pass 2 (DeepSeek)
+Second heavy visual pass on map 4 (`Playground`), keeping the decoy count in the guard at 215 (unchanged).
+The old stacked green slab canopies are gone: every tree now uses the round-crowned `_tree` helper, and
+a new `bushes` map key adds leafy three-sphere shrubs. Tree and shrub footprints are registered through
+a new `scatter_blockers` key so random floor decoys never spawn inside a trunk.
+
+Architecture/material detail: the toilet block has a plaster ceiling with two warm flush lamps, a
+roof cap/plant, tiled dado, crown moulding, skirting, stall rails, paper dispensers, hand dryer, mirror,
+drain, window boxes and real window holes in the front wall (the framed glass shows the park). The
+snack kiosk has a checker floor, ceiling lamp, counter joinery, glazed display, back shelves with
+look-alike goods and menu boards. The gazebo got a raised timber deck (its fixed table/chairs moved up
+onto it), solid railings, flower boxes, ceiling planks and lanterns. The shed got a lined ceiling,
+timber cladding, tool wall, high shelf and work light. The slide tower got a deck, roof, posts,
+railings, ladder rungs and murals; the swings got A-frame legs and the seesaw a base plate. The sports
+court got a fence, two floodlights, a readable scoreboard, a painted centre circle and sideline benches.
+The duck pond got a darker stone rim, inner water surface, lily pads, reeds and a timber jetty. The
+garden got timber bed rims, soil tops, crop rows, a trellis, water butt, compost bin and stepping
+stones. The picnic lawn got a patio, BBQ pad, string lights, blankets and a prep table. The maintenance
+yard got wheelie bins, pallets, tyres, a work light, a hose reel, gate leaves and service fittings.
+
+All large blocks now carry explicit surface kinds (plaster, wood/wood_floor, dirt, grass, concrete,
+tile, painted metal) and every area has its own tint. Paved spurs (all >= 1.4 m wide) connect the main
+path to the toilets, yard gate, garden, picnic lawn and court; the paths got edging, drains, bollards
+and a fingerpost. Outside the 2.6 m hedge there is now a grass apron, a street with sidewalks and lane
+markings, seven near and five far houses (windows, doors, roofs), east/west neighbours, a works depot
+with a water tower, 22 outside trees, giant soft hills, park lamps, three cars, a dumpster and bins, all
+visual-only beyond the play boundary. Freestanding signs got timber posts, and night use was checked
+with warm/cool ceiling lamps, gazebo lanterns, string lights, court floodlights and path lamps.
+
+Checked with before/after screenshots of every area, the toilet interior/window view, gazebo inside,
+pond, court, yard, entrance, overhead views and night. `--import` clean; Medium quality held the 120
+FPS vsync cap in first-person and overhead views. Full smoke suite passed.
