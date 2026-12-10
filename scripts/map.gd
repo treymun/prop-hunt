@@ -55,6 +55,8 @@ extends RefCounted
 ##   signs: [[Vector3 pos, yaw, String text, width, Color]] wall signs
 ##   doorways: [[Vector2 centre, width, "x"|"z"]]    door frames with infill above
 ##   railings: [[Vector3 a, Vector3 b, Color]]        solid waist-high balustrade between floor points
+##   bushes: [[Vector3 base, radius]]                 leafy shrubs, round crowns (visual only)
+##   scatter_blockers: [[Vector2 centre, radius]]     invisible spots decoys must not spawn on (tree trunks)
 
 static var _defs: Array = []
 static var _lamp_mat: StandardMaterial3D
@@ -3893,7 +3895,6 @@ static func _def_playground() -> Dictionary:
 	var wood := Color(0.55, 0.4, 0.24)
 	var metal := Color(0.55, 0.57, 0.6)
 	var restroom := Color(0.85, 0.85, 0.78)
-	var leaf := Color(0.2, 0.46, 0.2)
 	var hedge := Color(0.2, 0.43, 0.2)
 	var soil := Color(0.42, 0.3, 0.2)
 	var stone := Color(0.58, 0.59, 0.55)
@@ -3921,8 +3922,6 @@ static func _def_playground() -> Dictionary:
 		{"r": Vector4(14, -19, 0.4, 6), "h": 2.6, "color": restroom},
 		{"r": Vector4(22, -19, 0.4, 6), "h": 2.6, "color": restroom},
 		{"r": Vector4(18, -22, 8.4, 0.4), "h": 2.6, "color": restroom},
-		{"r": Vector4(15.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
-		{"r": Vector4(20.5, -16, 3, 0.4), "h": 2.6, "color": restroom},
 		# two stall partitions in the back of the toilet block
 		{"r": Vector4(16.9, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
 		{"r": Vector4(19.1, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
@@ -4037,21 +4036,23 @@ static func _def_playground() -> Dictionary:
 		Vector2(-22, -12), Vector2(-15, 6), Vector2(-6, 16), Vector2(-25, 20),
 		Vector2(20, -4), Vector2(11.5, 19.0), Vector2(5, -22), Vector2(-7.5, 20.5),
 		Vector2(-11, -26), Vector2(-26, -25), Vector2(8, -26), Vector2(8, -8), Vector2(-27, 4),
+		Vector2(15, 3.5), Vector2(-18.3, 27.2), Vector2(27.5, 28.6), Vector2(-4.0, 12.5),
+		Vector2(28.0, 21.0),
 	]
+	# Round-crowned trees replace the old stacked green slabs; their trunks are decoy blockers.
+	var tree_defs: Array = []
+	var blockers: Array = []
 	for t: Vector2 in trees:
-		blocks.append({"r": Vector4(t.x, t.y, 0.7, 0.7), "h": 5.0, "color": Color(0.42, 0.28, 0.16)})
-		platforms.append({"r": Vector4(t.x, t.y, 5.0, 5.0), "y": 5.2, "t": 0.9, "color": leaf})
-		platforms.append({"r": Vector4(t.x, t.y, 3.6, 3.6), "y": 6.0, "t": 0.9, "color": leaf})
-		platforms.append({"r": Vector4(t.x, t.y, 2.2, 2.2), "y": 6.8, "t": 0.9, "color": leaf})
+		tree_defs.append([Vector3(t.x, 0.0, t.y), 7.0 + float((int(t.x) + int(t.y)) % 3) * 0.6])
+		blockers.append([t, 1.25])
 	var bushes := [
 		Vector4(-3.6, -24.5, 1.2, 1.2), Vector4(12, -24, 1.2, 1.2), Vector4(8, 18.5, 1.2, 1.2),
 		Vector4(-28.6, 15.5, 1.2, 1.2), Vector4(3.3, -12, 1.2, 1.2), Vector4(-16, -27, 1.2, 1.2),
 	]
+	var bush_defs: Array = []
 	for b: Vector4 in bushes:
-		# two stacked blocks read as a shrub rather than a plain green cube
-		blocks.append({"r": Vector4(b.x, b.y, b.z, b.w), "h": 0.8, "color": hedge})
-		blocks.append({"r": Vector4(b.x, b.y, b.z * 0.7, b.w * 0.7), "h": 1.05,
-			"color": Color(0.24, 0.5, 0.23)})
+		bush_defs.append([Vector3(b.x, 0.0, b.y), minf(b.z, b.w) * 0.55])
+		blockers.append([Vector2(b.x, b.y), maxf(b.z, b.w) * 0.6])
 	var fixed := [
 		# --- benches around the park
 		[37, Vector3(-8.2, 0, -4.0), 0], [37, Vector3(8.5, 0, -10.5), 0],
@@ -4071,7 +4072,7 @@ static func _def_playground() -> Dictionary:
 		# --- picnic tables (gazebo and pond included)
 		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90],
 		[39, Vector3(-21.5, 0, -7.5), 0], [39, Vector3(-13, 0, -15.5), 90],
-		[39, Vector3(-10.5, 0, -18.5), 0], [39, Vector3(-20, 0, -17), 0],
+		[39, Vector3(-10.5, 0, -18.5), 0], [39, Vector3(-20, 0.28, -17), 0],
 		[39, Vector3(12, 0, 27.8), 0],
 		# --- traffic signs / hydrants
 		[40, Vector3(-4, 0, 22), 0], [40, Vector3(4, 0, -20), 90], [40, Vector3(18, 0, 4), 270],
@@ -4102,8 +4103,8 @@ static func _def_playground() -> Dictionary:
 		[basket, Vector3(-18.0, 0.79, -12.0), 0], [basket, Vector3(-21.5, 0.79, -7.5), 0],
 		[basket, Vector3(-13.0, 0.79, -15.5), 0],
 		# four folding chairs around the gazebo table
-		[52, Vector3(-20, 0, -15.4), 180], [52, Vector3(-20, 0, -18.6), 0],
-		[52, Vector3(-21.6, 0, -17), 90], [52, Vector3(-18.4, 0, -17), 270],
+		[52, Vector3(-20, 0.28, -15.4), 180], [52, Vector3(-20, 0.28, -18.6), 0],
+		[52, Vector3(-21.6, 0.28, -17), 90], [52, Vector3(-18.4, 0.28, -17), 270],
 		# kiosk counter snacks
 		[53, Vector3(-5.9, 1.05, -18.4), 90], [32, Vector3(-5.9, 1.05, -17.4), 90],
 		[33, Vector3(-5.9, 1.05, -16.4), 90], [46, Vector3(-5.9, 1.05, -15.6), 90],
@@ -4185,8 +4186,6 @@ static func _def_playground() -> Dictionary:
 		# toilet block: tiled outside, door frame, fascia, interior tiles and mirrors
 		[Vector3(13.79, 1.25, -19), Vector3(0.02, 2.2, 5.8), Color(0.62, 0.72, 0.75)],
 		[Vector3(22.21, 1.25, -19), Vector3(0.02, 2.2, 5.8), Color(0.62, 0.72, 0.75)],
-		[Vector3(15.5, 1.25, -15.79), Vector3(2.9, 2.2, 0.02), Color(0.62, 0.72, 0.75)],
-		[Vector3(20.5, 1.25, -15.79), Vector3(2.9, 2.2, 0.02), Color(0.62, 0.72, 0.75)],
 		[Vector3(16.85, 1.15, -16.0), Vector3(0.3, 2.3, 0.55), Color(0.3, 0.42, 0.44)],
 		[Vector3(19.15, 1.15, -16.0), Vector3(0.3, 2.3, 0.55), Color(0.3, 0.42, 0.44)],
 		[Vector3(18.0, 2.3, -16.0), Vector3(2.6, 0.2, 0.55), Color(0.3, 0.42, 0.44)],
@@ -4344,10 +4343,6 @@ static func _def_playground() -> Dictionary:
 		[Vector3(-5.18, 2.2, -17), 90.0, "SNACKS", 1.8, Color(0.42, 0.2, 0.12)],
 	]
 	var lights := [
-		[Vector3(18, 2.2, -19), warm, 5.0],
-		[Vector3(-20, 2.4, -17), warm, 6.0],
-		[Vector3(-6.8, 2.05, -17), warm, 5.0],
-		[Vector3(27.7, 2.0, -26.2), amber, 4.0],
 		[Vector3(-4.0, 2.85, 22.6), warm, 9.0],
 		[Vector3(12.8, 2.85, 15.2), warm, 10.0],
 		[Vector3(-14.8, 2.85, -10.8), warm, 10.0],
@@ -4359,6 +4354,530 @@ static func _def_playground() -> Dictionary:
 		[Vector3(16.6, 2.85, 3.4), warm, 9.0],
 		[Vector3(-22.0, 2.85, 26.0), warm, 8.0],
 	]
+	# --- Second quality pass: materials, paving and dressing -------------------------------
+	# Explicit surface kinds so hedges read as foliage, the toilet shell as plaster,
+	# garden beds as timber/soil, and the park stone as concrete.
+	for b: Dictionary in blocks:
+		var bc: Color = b["color"]
+		if bc.g > bc.r + 0.08 and bc.g > bc.b + 0.08:
+			b["mat"] = "grass"
+		elif bc == restroom:
+			b["mat"] = "plaster"
+		elif bc == soil:
+			b["mat"] = "dirt"
+		elif bc == stone:
+			b["mat"] = "concrete"
+		elif bc == wood:
+			b["mat"] = "wood"
+
+	var dress: Array = []       # extra non-colliding accent panels
+	var solid_extra: Array = [] # extra solid boxes (fence posts, deck edges, gate leaves)
+	var ceiling: Array = []     # flush ceiling lamp fixtures
+	var shelf: Array = []       # non-interactive look-alike props (out of reach)
+	var rail_extra: Array = []  # extra waist-high railings
+	var ramps: Array = [
+		{"pos": Vector3(12, 1.1, 8.2), "size": Vector3(1.1, 0.15, 4.6),
+			"rot": Vector3(27.6, 0, 0), "color": Color(0.25, 0.55, 0.75)},
+		{"pos": Vector3(15.2, 0.85, 13.2), "size": Vector3(3.2, 0.1, 0.32),
+			"rot": Vector3(0, 0, 12), "color": Color(0.85, 0.35, 0.22)},
+	]
+	var tints: Array = [
+		[Rect2(-2.5, -30, 5, 60), path_grey, "concrete"], # main path
+		[Rect2(-30, -2, 27.5, 4), path_grey, "concrete"], # west cross path
+		[Rect2(2.5, -2, 27.5, 4), path_grey, "concrete"], # east cross path
+		[Rect2(2.5, 24, 13.5, 2.5), path_grey, "concrete"], # spur to the duck pond
+		[Rect2(2.5, 2.5, 15.5, 13.5), Color(0.45, 0.38, 0.28), "dirt"], # playground woodchips
+		[Rect2(-24, -20, 20, 14), Color(0.3, 0.48, 0.25)], # picnic lawn
+		[Rect2(-28, 8, 12, 20), Color(0.26, 0.45, 0.24)], # garden beds
+		[Rect2(19.6, 2, 9.2, 16), asphalt, "asphalt"], # sports court
+		[Rect2(22.5, -28.5, 7, 14), Color(0.58, 0.58, 0.54), "concrete"], # maintenance yard
+	]
+	var extra_tints: Array = [
+		[Rect2(2.5, -18.5, 10.7, 4.3), path_grey, 0.011, 0.02, "concrete"], # path to the toilets
+		[Rect2(13.2, -16.0, 9.6, 2.0), path_grey, 0.011, 0.02, "concrete"], # toilet forecourt
+		[Rect2(23.4, -14.6, 2.4, 12.6), path_grey, 0.011, 0.02, "concrete"], # path to the yard gate
+		[Rect2(-9.0, -5.4, 6.5, 1.8), path_grey, 0.011, 0.02, "concrete"], # picnic lawn approach
+		[Rect2(-23.5, 2.0, 2.6, 5.8), path_grey, 0.011, 0.02, "concrete"], # garden gate path
+		[Rect2(18.0, 2.0, 1.6, 2.0), path_grey, 0.011, 0.02, "concrete"], # court approach
+		[Rect2(-7.0, 22.4, 14.0, 7.6), Color(0.6, 0.58, 0.52), 0.023, 0.012, "concrete"], # entrance plaza
+		[Rect2(-23.5, -20.5, 7.0, 7.0), Color(0.58, 0.56, 0.5), 0.022, 0.012, "concrete"], # gazebo patio
+		[Rect2(-11.0, -14.5, 4.0, 4.0), Color(0.54, 0.54, 0.5), 0.022, 0.012, "concrete"], # BBQ pad
+		[Rect2(3.8, 10.5, 6.4, 3.0), Color(0.33, 0.3, 0.27), 0.023, 0.012, "dirt"], # rubber under swings
+		[Rect2(10.5, 4.4, 2.6, 2.8), Color(0.33, 0.3, 0.27), 0.023, 0.012, "dirt"], # rubber under slide
+		[Rect2(26.5, -28.0, 2.4, 3.6), Color(0.55, 0.55, 0.52), 0.011, 0.02, "concrete"], # shed floor
+	]
+	tints.append_array(extra_tints)
+	# Solid underlays for the chequered floors: the 1 cm tile gaps must not show grass.
+	tints.append([Rect2(14.2, -21.8, 7.6, 5.6), Color(0.52, 0.64, 0.7), 0.004, 0.012, "tile"])
+	tints.append([Rect2(-8.05, -18.85, 2.3, 3.6), Color(0.55, 0.58, 0.56), 0.004, 0.012, "tile"])
+	var checker: Array = [
+		[Rect2(14.2, -21.8, 7.6, 5.6), 1.0, Color(0.76, 0.78, 0.76), Color(0.64, 0.7, 0.74)],
+		[Rect2(-8.05, -18.85, 2.3, 3.6), 0.5, Color(0.82, 0.8, 0.72), Color(0.62, 0.64, 0.6)], # kiosk
+	]
+	# --- Toilet block: real ceiling and roof plant, tiled dado and stall detail
+	dress.append([Vector3(18, 2.50, -19), Vector3(7.6, 0.06, 5.6), Color(0.94, 0.93, 0.88), "plaster"])
+	dress.append([Vector3(18, 2.80, -19), Vector3(8.3, 0.08, 6.1), Color(0.56, 0.57, 0.54), "concrete"])
+	dress.append([Vector3(15.2, 2.99, -18.2), Vector3(1.5, 0.36, 1.0), Color(0.55, 0.57, 0.59), "metal"])
+	dress.append([Vector3(20.2, 2.95, -20.7), Vector3(0.35, 0.5, 0.35), Color(0.4, 0.42, 0.44), "metal"])
+	dress.append([Vector3(15.6, 2.92, -20.9), Vector3(0.28, 0.42, 0.28), Color(0.4, 0.42, 0.44), "metal"])
+	dress.append([Vector3(17.08, 1.15, -16.05), Vector3(0.22, 2.3, 0.5), Color(0.24, 0.36, 0.4), "painted_metal"])
+	dress.append([Vector3(18.92, 1.15, -16.05), Vector3(0.22, 2.3, 0.5), Color(0.24, 0.36, 0.4), "painted_metal"])
+	dress.append([Vector3(18, 2.34, -16.05), Vector3(2.1, 0.2, 0.5), Color(0.24, 0.36, 0.4), "painted_metal"])
+	dress.append([Vector3(18, 0.035, -15.95), Vector3(2.0, 0.07, 0.35), Color(0.36, 0.36, 0.34), "concrete"])
+	for sy: float in [1.16]:
+		dress.append([Vector3(18, sy, -16.21), Vector3(7.2, 0.06, 0.06), Color(0.34, 0.46, 0.5), "tile"])
+		dress.append([Vector3(18, sy, -21.79), Vector3(7.2, 0.06, 0.06), Color(0.34, 0.46, 0.5), "tile"])
+		dress.append([Vector3(14.21, sy, -19), Vector3(0.06, 0.06, 5.4), Color(0.34, 0.46, 0.5), "tile"])
+		dress.append([Vector3(21.79, sy, -19), Vector3(0.06, 0.06, 5.4), Color(0.34, 0.46, 0.5), "tile"])
+	for sx: float in [15.55, 18.0, 20.45]:
+		dress.append([Vector3(sx, 1.72, -21.85), Vector3(0.5, 0.06, 0.18), Color(0.78, 0.78, 0.74), "painted_metal"])
+		dress.append([Vector3(sx, 0.74, -21.88), Vector3(0.16, 0.3, 0.1), Color(0.9, 0.9, 0.86), "painted_metal"])
+	dress.append([Vector3(20.9, 1.45, -21.8), Vector3(0.6, 0.4, 0.2), Color(0.88, 0.88, 0.84), "painted_metal"])
+	dress.append([Vector3(17.2, 1.35, -21.78), Vector3(0.5, 0.6, 0.05), Color(0.72, 0.82, 0.86), "glass"])
+	dress.append([Vector3(18.0, 0.03, -20.6), Vector3(0.55, 0.03, 0.55), Color(0.32, 0.34, 0.34), "metal"])
+	dress.append([Vector3(22.06, 1.45, -16.25), Vector3(0.14, 2.5, 0.14), Color(0.32, 0.34, 0.34), "metal"])
+	dress.append([Vector3(13.94, 1.45, -16.25), Vector3(0.14, 2.5, 0.14), Color(0.32, 0.34, 0.34), "metal"])
+	# Rebuild the toilet front wall with real window openings: the glass now shows the park
+	# instead of a painted panel. Each wing gets a 1.8 x 0.45 m hole at 1.8-2.25 m.
+	for wx2: float in [15.5, 20.5]:
+		solid_extra.append([Vector3(wx2, 0.9, -16), Vector3(3.0, 1.8, 0.4), restroom, "plaster"])
+		solid_extra.append([Vector3(wx2, 2.425, -16), Vector3(3.0, 0.35, 0.4), restroom, "plaster"])
+		solid_extra.append([Vector3(wx2 - 1.2, 2.025, -16), Vector3(0.6, 0.45, 0.4), restroom, "plaster"])
+		solid_extra.append([Vector3(wx2 + 1.2, 2.025, -16), Vector3(0.6, 0.45, 0.4), restroom, "plaster"])
+	dress.append([Vector3(15.5, 1.35, -15.66), Vector3(1.9, 0.28, 0.28), Color(0.44, 0.3, 0.18), "wood"])
+	dress.append([Vector3(20.5, 1.35, -15.66), Vector3(1.9, 0.28, 0.28), Color(0.44, 0.3, 0.18), "wood"])
+	bush_defs.append([Vector3(15.5, 1.48, -15.66), 0.2])
+	bush_defs.append([Vector3(20.5, 1.48, -15.66), 0.2])
+	# Crown moulding and a skirting board inside the toilet block.
+	for ty: float in [0.1, 2.44]:
+		var tw := 0.04 if ty < 1.0 else 0.06
+		dress.append([Vector3(18, ty, -16.22), Vector3(7.4, 0.2 if ty < 1.0 else 0.08, tw), Color(0.34, 0.46, 0.5), "painted_metal"])
+		dress.append([Vector3(18, ty, -21.78), Vector3(7.4, 0.2 if ty < 1.0 else 0.08, tw), Color(0.34, 0.46, 0.5), "painted_metal"])
+		dress.append([Vector3(14.22, ty, -19), Vector3(tw, 0.2 if ty < 1.0 else 0.08, 5.4), Color(0.34, 0.46, 0.5), "painted_metal"])
+		dress.append([Vector3(21.78, ty, -19), Vector3(tw, 0.2 if ty < 1.0 else 0.08, 5.4), Color(0.34, 0.46, 0.5), "painted_metal"])
+
+	# --- Snack kiosk: ceiling, counter joinery, shelves and a glazed display
+	dress.append([Vector3(-6.82, 2.30, -17), Vector3(2.4, 0.06, 3.7), Color(0.93, 0.9, 0.8), "plaster"])
+	dress.append([Vector3(-5.62, 1.09, -17), Vector3(0.55, 0.08, 4.2), Color(0.63, 0.47, 0.3), "wood"])
+	dress.append([Vector3(-5.64, 0.56, -17), Vector3(0.06, 1.02, 3.9), Color(0.5, 0.36, 0.23), "wood"])
+	for sy: float in [1.05, 1.5]:
+		dress.append([Vector3(-7.94, sy, -17), Vector3(0.3, 0.06, 3.2), Color(0.4, 0.28, 0.16), "wood"])
+	dress.append([Vector3(-7.96, 1.2, -18.7), Vector3(0.05, 0.8, 0.05), Color(0.4, 0.28, 0.16), "wood"])
+	dress.append([Vector3(-7.96, 1.2, -15.3), Vector3(0.05, 0.8, 0.05), Color(0.4, 0.28, 0.16), "wood"])
+	dress.append([Vector3(-5.58, 1.44, -16.4), Vector3(0.42, 0.05, 1.1), Color(0.78, 0.84, 0.86), "glass"])
+	dress.append([Vector3(-5.58, 1.2, -16.4), Vector3(0.42, 0.45, 0.05), Color(0.78, 0.84, 0.86), "glass"])
+	dress.append([Vector3(-5.38, 1.17, -18.8), Vector3(0.1, 2.3, 0.1), Color(0.38, 0.28, 0.18), "wood"])
+	dress.append([Vector3(-5.38, 1.17, -15.2), Vector3(0.1, 2.3, 0.1), Color(0.38, 0.28, 0.18), "wood"])
+	dress.append([Vector3(-5.38, 2.3, -17), Vector3(0.1, 0.1, 3.7), Color(0.38, 0.28, 0.18), "wood"])
+	for i in 8:
+		var s_id: int = 32 if i % 3 != 0 else 33
+		var s_y: float = 1.09 if i < 4 else 1.53
+		shelf.append([s_id, Vector3(-7.9, s_y, -18.35 + float(i % 4) * 0.8), 90])
+	ceiling.append([Vector3(-6.82, 2.28, -17), warm, 4.2, 0.85])
+	shelf.append([53, Vector3(-7.88, 1.54, -15.55), 90])
+
+	# --- Gazebo: raised timber deck, railings, ceiling planks and flower boxes
+	platforms.append({"r": Vector4(-20, -17, 5.4, 5.4), "y": 0.14, "t": 0.28,
+		"color": Color(0.45, 0.31, 0.19), "mat": "wood_floor"})
+	blockers.append([Vector2(-20, -17), 2.9])
+	rail_extra.append([Vector3(-22.5, 0.28, -19.5), Vector3(-17.5, 0.28, -19.5), Color(0.45, 0.3, 0.18)])
+	rail_extra.append([Vector3(-22.5, 0.28, -19.5), Vector3(-22.5, 0.28, -14.5), Color(0.45, 0.3, 0.18)])
+	rail_extra.append([Vector3(-17.5, 0.28, -19.5), Vector3(-17.5, 0.28, -14.5), Color(0.45, 0.3, 0.18)])
+	dress.append([Vector3(-20, 2.70, -17), Vector3(5.2, 0.04, 5.2), Color(0.63, 0.47, 0.29), "wood_floor"])
+	dress.append([Vector3(-20, 2.58, -19.55), Vector3(5.2, 0.12, 0.12), Color(0.35, 0.24, 0.14), "wood"])
+	dress.append([Vector3(-20, 2.58, -14.45), Vector3(5.2, 0.12, 0.12), Color(0.35, 0.24, 0.14), "wood"])
+	dress.append([Vector3(-22.55, 2.58, -17), Vector3(0.12, 0.12, 5.0), Color(0.35, 0.24, 0.14), "wood"])
+	dress.append([Vector3(-17.45, 2.58, -17), Vector3(0.12, 0.12, 5.0), Color(0.35, 0.24, 0.14), "wood"])
+	dress.append([Vector3(-20, 3.42, -17), Vector3(0.16, 0.5, 0.16), Color(0.4, 0.28, 0.16), "wood"]) # finial
+	dress.append([Vector3(-20, 1.44, -19.45), Vector3(4.6, 0.22, 0.25), Color(0.42, 0.3, 0.18), "wood"])
+	bush_defs.append([Vector3(-21.7, 1.5, -19.45), 0.26])
+	bush_defs.append([Vector3(-20.0, 1.5, -19.45), 0.26])
+	bush_defs.append([Vector3(-18.3, 1.5, -19.45), 0.26])
+	dress.append([Vector3(-22.45, 1.42, -17.0), Vector3(0.25, 0.22, 3.6), Color(0.42, 0.3, 0.18), "wood"])
+	bush_defs.append([Vector3(-22.45, 1.48, -18.1), 0.24])
+	bush_defs.append([Vector3(-22.45, 1.48, -16.2), 0.24])
+
+	# --- Tool shed: lined ceiling, timber cladding, workbench and tool wall
+	dress.append([Vector3(27.7, 2.14, -26.2), Vector3(2.4, 0.06, 3.6), Color(0.8, 0.75, 0.64), "plaster"])
+	dress.append([Vector3(27.7, 2.33, -26.2), Vector3(3.1, 0.08, 4.0), Color(0.36, 0.36, 0.34), "metal"])
+	dress.append([Vector3(28.88, 1.05, -26.2), Vector3(0.06, 2.0, 3.6), Color(0.52, 0.4, 0.25), "wood"])
+	dress.append([Vector3(26.52, 1.05, -26.2), Vector3(0.06, 2.0, 3.6), Color(0.52, 0.4, 0.25), "wood"])
+	dress.append([Vector3(27.7, 1.05, -28.0), Vector3(2.3, 2.0, 0.06), Color(0.47, 0.35, 0.22), "wood"])
+	dress.append([Vector3(28.82, 1.55, -26.6), Vector3(0.18, 0.06, 2.3), Color(0.4, 0.28, 0.16), "wood"])
+	shelf.append([50, Vector3(28.72, 1.58, -27.2), 90])
+	shelf.append([49, Vector3(28.72, 1.58, -25.9), 90])
+	dress.append([Vector3(26.6, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.62, 0.24, 0.18), "metal"])
+	dress.append([Vector3(27.0, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.3, 0.45, 0.6), "metal"])
+	dress.append([Vector3(27.4, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.75, 0.6, 0.2), "metal"])
+	ceiling.append([Vector3(27.7, 2.12, -26.2), amber, 3.6, 0.7])
+	# --- Playground equipment: slide tower deck/roof, ladder, rails and murals
+	platforms.append({"r": Vector4(12, 6, 2.5, 2.5), "y": 2.27, "t": 0.14,
+		"color": Color(0.74, 0.56, 0.32), "mat": "wood_floor"})
+	for px: float in [10.85, 13.15]:
+		for pz: float in [4.85, 7.15]:
+			solid_extra.append([Vector3(px, 2.72, pz), Vector3(0.12, 0.9, 0.12), Color(0.3, 0.52, 0.68), "painted_metal"])
+	platforms.append({"r": Vector4(12, 6, 2.9, 2.9), "y": 3.24, "t": 0.16,
+		"color": Color(0.26, 0.48, 0.66), "mat": "painted_metal"})
+	dress.append([Vector3(12, 3.4, 6), Vector3(1.8, 0.14, 1.8), Color(0.34, 0.58, 0.76), "painted_metal"])
+	rail_extra.append([Vector3(10.9, 2.34, 4.9), Vector3(13.1, 2.34, 4.9), Color(0.3, 0.52, 0.68)])
+	rail_extra.append([Vector3(10.9, 2.34, 4.9), Vector3(10.9, 2.34, 7.1), Color(0.3, 0.52, 0.68)])
+	rail_extra.append([Vector3(13.1, 2.34, 4.9), Vector3(13.1, 2.34, 7.1), Color(0.3, 0.52, 0.68)])
+	for i in 6:
+		dress.append([Vector3(12, 0.32 + float(i) * 0.32, 4.86), Vector3(0.62, 0.05, 0.08), Color(0.62, 0.66, 0.68), "metal"])
+	dress.append([Vector3(11.72, 1.15, 4.87), Vector3(0.06, 1.8, 0.06), Color(0.3, 0.33, 0.34), "metal"])
+	dress.append([Vector3(12.28, 1.15, 4.87), Vector3(0.06, 1.8, 0.06), Color(0.3, 0.33, 0.34), "metal"])
+	dress.append([Vector3(13.12, 1.25, 6), Vector3(0.04, 0.9, 1.4), Color(0.9, 0.42, 0.28), "painted"])
+	dress.append([Vector3(10.88, 1.25, 6), Vector3(0.04, 0.9, 1.4), Color(0.95, 0.76, 0.3), "painted"])
+	dress.append([Vector3(13.12, 1.8, 6), Vector3(0.04, 0.12, 1.6), Color(0.96, 0.9, 0.72), "painted"])
+	dress.append([Vector3(10.88, 1.8, 6), Vector3(0.04, 0.12, 1.6), Color(0.96, 0.9, 0.72), "painted"])
+	# swing A-frame legs and the seesaw base plate
+	ramps.append({"pos": Vector3(4.8, 1.45, 11.6), "size": Vector3(0.1, 3.0, 0.1),
+		"rot": Vector3(15, 0, 0), "color": metal, "mat": "metal"})
+	ramps.append({"pos": Vector3(4.8, 1.45, 12.4), "size": Vector3(0.1, 3.0, 0.1),
+		"rot": Vector3(-15, 0, 0), "color": metal, "mat": "metal"})
+	ramps.append({"pos": Vector3(9.2, 1.45, 11.6), "size": Vector3(0.1, 3.0, 0.1),
+		"rot": Vector3(15, 0, 0), "color": metal, "mat": "metal"})
+	ramps.append({"pos": Vector3(9.2, 1.45, 12.4), "size": Vector3(0.1, 3.0, 0.1),
+		"rot": Vector3(-15, 0, 0), "color": metal, "mat": "metal"})
+	blockers.append([Vector2(4.8, 11.7), 0.3])
+	blockers.append([Vector2(4.8, 12.3), 0.3])
+	blockers.append([Vector2(9.2, 11.7), 0.3])
+	blockers.append([Vector2(9.2, 12.3), 0.3])
+	dress.append([Vector3(15.2, 0.09, 13.2), Vector3(1.2, 0.12, 0.9), Color(0.4, 0.42, 0.44), "metal"])
+	# sandbox corner caps
+	for sx: float in [3.05, 6.95]:
+		for sz: float in [3.85, 7.75]:
+			dress.append([Vector3(sx, 0.36, sz), Vector3(0.3, 0.12, 0.3), Color(0.48, 0.34, 0.2), "wood"])
+	# climbing frame caps
+	for px: float in [14.5, 16.5]:
+		for pz: float in [6.5, 8.5]:
+			dress.append([Vector3(px, 2.26, pz), Vector3(0.22, 0.1, 0.22), Color(0.86, 0.62, 0.22), "painted_metal"])
+
+	# --- Sports court: chain fence, floodlights, scoreboard and sideline benches
+	var fence_col := Color(0.34, 0.37, 0.4)
+	for i in 7:
+		solid_extra.append([Vector3(28.72, 1.0, 2.5 + float(i) * 2.5), Vector3(0.12, 2.0, 0.12), fence_col, "painted_metal"])
+	solid_extra.append([Vector3(28.72, 1.9, 10.1), Vector3(0.1, 0.1, 15.2), fence_col, "metal"])
+	solid_extra.append([Vector3(28.72, 1.15, 10.1), Vector3(0.08, 0.08, 15.2), fence_col, "metal"])
+	for i in 5:
+		solid_extra.append([Vector3(19.75 + float(i) * 2.2, 1.0, 17.8), Vector3(0.12, 2.0, 0.12), fence_col, "painted_metal"])
+	solid_extra.append([Vector3(24.2, 1.9, 17.8), Vector3(9.1, 0.1, 0.1), fence_col, "metal"])
+	solid_extra.append([Vector3(24.2, 1.15, 17.8), Vector3(9.1, 0.08, 0.08), fence_col, "metal"])
+	for fx: float in [19.3, 28.4]:
+		solid_extra.append([Vector3(fx, 2.0, 17.4), Vector3(0.14, 4.0, 0.14), Color(0.3, 0.32, 0.34), "metal"])
+		dress.append([Vector3(fx, 4.05, 17.4), Vector3(0.5, 0.3, 0.7), Color(0.92, 0.92, 0.84), "painted_metal"])
+		dress.append([Vector3(fx, 4.23, 17.4), Vector3(0.3, 0.08, 0.5), Color(0.7, 0.74, 0.7), "glass"])
+	dress.append([Vector3(19.55, 2.45, 9.0), Vector3(0.12, 1.3, 2.4), Color(0.2, 0.25, 0.32), "painted_metal"])
+	dress.append([Vector3(19.62, 2.45, 9.0), Vector3(0.04, 1.1, 2.2), Color(0.18, 0.28, 0.36), "glass"])
+	dress.append([Vector3(19.55, 0.9, 9.0), Vector3(0.1, 1.8, 0.1), Color(0.34, 0.36, 0.38), "metal"])
+	dress.append([Vector3(19.60, 0.72, 6.0), Vector3(0.1, 1.44, 0.1), Color(0.34, 0.36, 0.38), "metal"])
+	dress.append([Vector3(26.4, 0.7, 27.65), Vector3(0.1, 1.4, 0.1), Color(0.36, 0.3, 0.2), "wood"])
+	for bx: float in [21.6, 26.8]:
+		blockers.append([Vector2(bx, 19.2), 1.0])
+		dress.append([Vector3(bx, 0.45, 19.2), Vector3(1.8, 0.09, 0.42), Color(0.5, 0.36, 0.22), "wood"])
+		dress.append([Vector3(bx, 0.82, 19.38), Vector3(1.8, 0.45, 0.08), Color(0.5, 0.36, 0.22), "wood"])
+		dress.append([Vector3(bx - 0.7, 0.22, 19.2), Vector3(0.08, 0.45, 0.36), Color(0.3, 0.3, 0.3), "metal"])
+		dress.append([Vector3(bx + 0.7, 0.22, 19.2), Vector3(0.08, 0.45, 0.36), Color(0.3, 0.3, 0.3), "metal"])
+
+	# --- Duck pond: stone rim, inner water, lily pads, reeds and a timber jetty
+	dress.append([Vector3(21, 0.075, 21.9), Vector3(10.8, 0.15, 0.45), Color(0.47, 0.48, 0.44), "concrete"])
+	dress.append([Vector3(21, 0.075, 28.1), Vector3(10.8, 0.15, 0.45), Color(0.47, 0.48, 0.44), "concrete"])
+	dress.append([Vector3(15.8, 0.075, 25), Vector3(0.45, 0.15, 6.8), Color(0.47, 0.48, 0.44), "concrete"])
+	dress.append([Vector3(26.2, 0.075, 25), Vector3(0.45, 0.15, 6.8), Color(0.47, 0.48, 0.44), "concrete"])
+	for c: Vector2 in [Vector2(15.9, 22.1), Vector2(26.1, 22.1), Vector2(15.9, 27.9), Vector2(26.1, 27.9)]:
+		dress.append([Vector3(c.x, 0.07, c.y), Vector3(0.55, 0.14, 0.55), Color(0.5, 0.51, 0.47), "concrete"])
+	tints.append([Rect2(16.35, 22.35, 9.3, 5.3), Color(0.2, 0.38, 0.48), 0.024, 0.012, "painted_metal"])
+	for pad: Vector3 in [Vector3(17.4, 0.045, 24.4), Vector3(18.6, 0.045, 26.2), Vector3(22.8, 0.045, 25.6),
+			Vector3(24.5, 0.045, 23.2), Vector3(25.2, 0.045, 26.8), Vector3(19.7, 0.045, 23.1)]:
+		dress.append([pad, Vector3(0.42, 0.018, 0.32), Color(0.28, 0.52, 0.26), "grass"])
+	for reed: Vector3 in [Vector3(16.3, 0.6, 22.4), Vector3(16.5, 0.5, 27.6), Vector3(25.7, 0.55, 22.4),
+			Vector3(25.6, 0.65, 27.5), Vector3(22.5, 0.5, 22.3), Vector3(19.0, 0.45, 27.7),
+			Vector3(18.0, 0.6, 22.4), Vector3(24.2, 0.5, 27.6)]:
+		dress.append([reed, Vector3(0.05, 1.1, 0.05), Color(0.28, 0.5, 0.24), "grass"])
+	solid_extra.append([Vector3(21.4, 0.16, 23.0), Vector3(1.4, 0.16, 2.4), Color(0.48, 0.34, 0.2), "wood_floor"])
+	for px: float in [20.75, 22.05]:
+		for pz: float in [21.9, 24.1]:
+			dress.append([Vector3(px, 0.18, pz), Vector3(0.12, 0.45, 0.12), Color(0.4, 0.28, 0.16), "wood"])
+	blockers.append([Vector2(21.4, 23.0), 1.5])
+
+	# --- Garden: timber bed rims, soil tops, crop rows, trellis, water butt and compost
+	for bx: float in [-25.5, -21.0]:
+		for bz: float in [11.0, 14.0, 17.0]:
+			dress.append([Vector3(bx, 0.56, bz - 0.5), Vector3(3.05, 0.12, 0.1), Color(0.4, 0.28, 0.16), "wood"])
+			dress.append([Vector3(bx, 0.56, bz + 0.5), Vector3(3.05, 0.12, 0.1), Color(0.4, 0.28, 0.16), "wood"])
+			dress.append([Vector3(bx - 1.5, 0.56, bz), Vector3(0.1, 0.12, 1.0), Color(0.4, 0.28, 0.16), "wood"])
+			dress.append([Vector3(bx + 1.5, 0.56, bz), Vector3(0.1, 0.12, 1.0), Color(0.4, 0.28, 0.16), "wood"])
+			dress.append([Vector3(bx, 0.53, bz), Vector3(2.9, 0.04, 0.9), Color(0.3, 0.22, 0.14), "dirt"])
+			for i in 3:
+				bush_defs.append([Vector3(bx - 0.9 + float(i) * 0.9, 0.53, bz), 0.16])
+	for bx: float in [-25.5, -21.0]:
+		for bz: float in [11.0, 14.0, 17.0]:
+			for i in 3:
+				dress.append([Vector3(bx - 0.9 + float(i) * 0.9, 0.7, bz), Vector3(0.09, 0.1, 0.09),
+					[Color(0.9, 0.35, 0.25), Color(0.95, 0.78, 0.25), Color(0.9, 0.55, 0.2)][i], "painted"])
+	for tz: float in [11.0, 14.0, 17.0]:
+		dress.append([Vector3(-27.25, 0.9, tz), Vector3(0.06, 1.8, 0.06), Color(0.36, 0.26, 0.15), "wood"])
+		dress.append([Vector3(-27.25, 1.3, tz - 0.55), Vector3(0.05, 0.05, 1.1), Color(0.36, 0.26, 0.15), "wood"])
+		dress.append([Vector3(-27.25, 0.95, tz - 0.55), Vector3(0.05, 0.05, 1.1), Color(0.36, 0.26, 0.15), "wood"])
+	dress.append([Vector3(-27.4, 0.55, 8.8), Vector3(0.6, 1.1, 0.6), Color(0.28, 0.34, 0.3), "painted_metal"])
+	dress.append([Vector3(-27.1, 1.16, 8.8), Vector3(0.2, 0.06, 0.2), Color(0.38, 0.4, 0.38), "metal"])
+	for i in 4:
+		dress.append([Vector3(-27.4, 0.12 + float(i) * 0.24, 24.0), Vector3(0.85, 0.06, 0.06), Color(0.4, 0.28, 0.16), "wood"])
+		dress.append([Vector3(-27.4, 0.12 + float(i) * 0.24, 24.5), Vector3(0.85, 0.06, 0.06), Color(0.4, 0.28, 0.16), "wood"])
+	dress.append([Vector3(-27.4, 0.5, 24.25), Vector3(0.06, 1.0, 0.85), Color(0.36, 0.26, 0.16), "wood"])
+	dress.append([Vector3(-16.9, 0.9, 8.4), Vector3(0.06, 1.8, 1.8), Color(0.45, 0.32, 0.2), "wood"])
+	dress.append([Vector3(-16.85, 1.2, 8.0), Vector3(0.1, 0.45, 0.12), Color(0.7, 0.25, 0.2), "metal"])
+	dress.append([Vector3(-16.85, 1.2, 8.6), Vector3(0.1, 0.45, 0.12), Color(0.3, 0.45, 0.6), "metal"])
+	dress.append([Vector3(-16.85, 1.35, 9.2), Vector3(0.1, 0.3, 0.28), Color(0.76, 0.6, 0.22), "metal"])
+
+	# --- Picnic lawn: string lights, a BBQ prep table, blankets and party clutter
+	for px: float in [-9.0, -3.4]:
+		solid_extra.append([Vector3(px, 1.45, -7.1), Vector3(0.12, 2.9, 0.12), Color(0.4, 0.28, 0.16), "wood"])
+		blockers.append([Vector2(px, -7.1), 0.3])
+	dress.append([Vector3(-6.2, 2.72, -7.1), Vector3(5.6, 0.035, 0.035), Color(0.2, 0.2, 0.2), "metal"])
+	for i in 7:
+		dress.append([Vector3(-8.7 + float(i) * 0.82, 2.6, -7.1), Vector3(0.09, 0.12, 0.09), Color(1.0, 0.9, 0.6), "painted"])
+	dress.append([Vector3(-12.6, 0.5, -14.8), Vector3(2.2, 0.1, 0.8), Color(0.5, 0.36, 0.22), "wood"])
+	dress.append([Vector3(-13.5, 0.24, -14.8), Vector3(0.1, 0.48, 0.7), Color(0.32, 0.3, 0.28), "metal"])
+	dress.append([Vector3(-11.7, 0.24, -14.8), Vector3(0.1, 0.48, 0.7), Color(0.32, 0.3, 0.28), "metal"])
+	dress.append([Vector3(-12.6, 0.78, -14.8), Vector3(2.3, 0.04, 0.5), Color(0.42, 0.3, 0.18), "wood"])
+	shelf.append([30, Vector3(-9.6, 0.025, -11.0), 15])   # picnic blanket
+	shelf.append([30, Vector3(-15.0, 0.025, -4.2), -20])  # picnic blanket
+	dress.append([Vector3(-9.6, 0.06, -11.2), Vector3(0.35, 0.05, 0.35), Color(0.9, 0.9, 0.85), "painted_metal"])
+	dress.append([Vector3(-9.2, 0.06, -10.8), Vector3(0.22, 0.05, 0.22), Color(0.34, 0.5, 0.7), "painted_metal"])
+	dress.append([Vector3(-14.8, 0.06, -4.4), Vector3(0.3, 0.06, 0.3), Color(0.85, 0.8, 0.6), "painted"])
+	dress.append([Vector3(-15.2, 0.06, -4.0), Vector3(0.28, 0.08, 0.28), Color(0.32, 0.45, 0.6), "painted"])
+
+	# --- Maintenance yard: workbench, pegboard tools, open gate leaves and security lamp
+	dress.append([Vector3(26.6, 0.94, -27.1), Vector3(2.4, 0.08, 0.9), Color(0.53, 0.4, 0.25), "wood"])
+	dress.append([Vector3(25.6, 0.45, -27.1), Vector3(0.1, 0.9, 0.8), Color(0.34, 0.34, 0.32), "metal"])
+	dress.append([Vector3(27.6, 0.45, -27.1), Vector3(0.1, 0.9, 0.8), Color(0.34, 0.34, 0.32), "metal"])
+	dress.append([Vector3(26.6, 1.75, -28.02), Vector3(2.2, 1.2, 0.06), Color(0.48, 0.35, 0.22), "wood"])
+	for i in 5:
+		dress.append([Vector3(25.7 + float(i) * 0.42, 1.8, -27.97), Vector3(0.16, 0.3, 0.05),
+			[Color(0.7, 0.25, 0.2), Color(0.3, 0.45, 0.6), Color(0.82, 0.68, 0.2), Color(0.4, 0.4, 0.38), Color(0.55, 0.3, 0.5)][i], "metal"])
+	dress.append([Vector3(23.93, 0.65, -14.15), Vector3(0.07, 1.3, 1.8), Color(0.32, 0.4, 0.36), "painted_metal"])
+	dress.append([Vector3(26.07, 0.65, -14.15), Vector3(0.07, 1.3, 1.8), Color(0.32, 0.4, 0.36), "painted_metal"])
+	for i in 4:
+		dress.append([Vector3(23.9, 0.3 + float(i) * 0.28, -13.9), Vector3(0.12, 0.05, 1.4), Color(0.5, 0.52, 0.5), "metal"])
+		dress.append([Vector3(26.1, 0.3 + float(i) * 0.28, -13.9), Vector3(0.12, 0.05, 1.4), Color(0.5, 0.52, 0.5), "metal"])
+
+	# --- Park entrance: gate finials and leaves, low walls, bike racks and notice frames
+	for sx: float in [-3.2, 3.2]:
+		dress.append([Vector3(sx, 3.02, 27.5), Vector3(0.25, 0.35, 0.25), Color(0.55, 0.38, 0.24), "wood"])
+		dress.append([Vector3(sx, 2.55, 26.4), Vector3(0.24, 0.3, 0.24), Color(1.0, 0.88, 0.6), "painted"])
+	dress.append([Vector3(-3.1, 0.72, 25.9), Vector3(0.08, 1.45, 2.9), Color(0.28, 0.34, 0.3), "metal"])
+	dress.append([Vector3(3.1, 0.72, 25.9), Vector3(0.08, 1.45, 2.9), Color(0.28, 0.34, 0.3), "metal"])
+	for i in 5:
+		dress.append([Vector3(-3.1, 0.35 + float(i) * 0.3, 24.7 + float(i) * 0.5), Vector3(0.1, 0.06, 2.3), Color(0.38, 0.44, 0.4), "metal"])
+	for z: float in [24.65, 27.15]:
+		dress.append([Vector3(-6.2, 0.35, z), Vector3(5.8, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"])
+		dress.append([Vector3(6.2, 0.35, z), Vector3(5.8, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"])
+	for hx: float in [7.4, 8.4]:
+		dress.append([Vector3(hx, 0.45, 23.4), Vector3(0.06, 0.9, 0.06), Color(0.54, 0.56, 0.58), "metal"])
+		dress.append([Vector3(hx, 0.9, 23.4), Vector3(0.06, 0.06, 0.7), Color(0.54, 0.56, 0.58), "metal"])
+	dress.append([Vector3(5.14, 1.15, 22.2), Vector3(0.04, 1.4, 2.6), Color(0.33, 0.23, 0.14), "wood"])
+	dress.append([Vector3(5.08, 0.55, 21.2), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16), "wood"])
+	dress.append([Vector3(5.08, 0.55, 23.2), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16), "wood"])
+	for fx: float in [-6.5, -5.8, -5.1, 5.1, 5.8, 6.5]:
+		bush_defs.append([Vector3(fx, 0.5, 24.2), 0.22])
+		dress.append([Vector3(fx, 0.75, 24.2), Vector3(0.1, 0.1, 0.1), Color(0.9, 0.4, 0.3), "painted"])
+
+	# --- Main paths: stone edging, gullies, bollards and a fingerpost
+	for side: float in [-2.72, 2.72]:
+		dress.append([Vector3(side, 0.028, -16.0), Vector3(0.12, 0.04, 28.0), Color(0.46, 0.46, 0.42), "concrete"])
+		dress.append([Vector3(side, 0.028, 12.0), Vector3(0.12, 0.04, 20.0), Color(0.46, 0.46, 0.42), "concrete"])
+	for gz: float in [-1.9, 2.2]:
+		dress.append([Vector3(0.0, 0.034, gz), Vector3(1.1, 0.02, 0.45), Color(0.28, 0.3, 0.3), "metal"])
+	for bpos: Vector2 in [Vector2(-2.9, 4.0), Vector2(2.9, 4.0), Vector2(-2.9, -4.0), Vector2(2.9, -4.0)]:
+		dress.append([Vector3(bpos.x, 0.45, bpos.y), Vector3(0.16, 0.9, 0.16), Color(0.34, 0.36, 0.36), "painted_metal"])
+		dress.append([Vector3(bpos.x, 0.93, bpos.y), Vector3(0.24, 0.08, 0.24), Color(0.95, 0.78, 0.32), "painted_metal"])
+	dress.append([Vector3(10.6, 1.2, 2.15), Vector3(0.12, 2.4, 0.12), Color(0.36, 0.26, 0.16), "wood"])
+	dress.append([Vector3(10.6, 2.1, 2.15), Vector3(0.5, 0.18, 0.06), Color(0.32, 0.22, 0.14), "wood"])
+	dress.append([Vector3(10.6, 1.8, 2.15), Vector3(0.5, 0.18, 0.06), Color(0.32, 0.22, 0.14), "wood"])
+	dress.append([Vector3(10.6, 2.4, 2.15), Vector3(0.36, 0.4, 0.05), Color(0.12, 0.18, 0.14), "painted"])
+
+	# --- Painted detail: stepping stones, court circle, oil stains and playground threshold
+	for sz: float in [8.6, 9.8, 11.0, 12.2, 13.4, 14.6, 15.8, 17.0, 18.2, 19.4, 20.6]:
+		marks.append([Rect2(-23.9, sz, 0.8, 0.62), stone])
+	marks.append([Rect2(23.85, 8.3, 0.7, 0.12), Color(0.9, 0.88, 0.8)])
+	marks.append([Rect2(23.85, 11.58, 0.7, 0.12), Color(0.9, 0.88, 0.8)])
+	marks.append([Rect2(22.5, 9.85, 0.12, 0.7), Color(0.9, 0.88, 0.8)])
+	marks.append([Rect2(25.78, 9.85, 0.12, 0.7), Color(0.9, 0.88, 0.8)])
+	for cpos: Vector2 in [Vector2(22.9, 8.65), Vector2(25.05, 8.65), Vector2(22.9, 10.9), Vector2(25.05, 10.9)]:
+		marks.append([Rect2(cpos.x, cpos.y, 0.5, 0.5), Color(0.9, 0.88, 0.8)])
+	marks.append([Rect2(23.4, -27.5, 1.2, 0.8), Color(0.24, 0.23, 0.21)])
+	marks.append([Rect2(26.0, -19.5, 1.5, 1.0), Color(0.24, 0.23, 0.21)])
+	marks.append([Rect2(24.5, -16.8, 0.9, 0.6), Color(0.24, 0.23, 0.21)])
+	marks.append([Rect2(8.6, 2.1, 2.0, 0.35), Color(0.58, 0.56, 0.5)])
+	# mown stripes across the north meadow
+	for i in 6:
+		tints.append([Rect2(-29.0 + float(i) * 4.0, -29.0, 2.2, 6.0), Color(0.34, 0.55, 0.3), 0.006, 0.01, "grass"])
+
+	# --- Signage and additional lighting
+	signs.append([Vector3(19.65, 2.5, 9.0), 90.0, "0 - 0", 1.0, Color(0.12, 0.2, 0.3)])
+	signs.append([Vector3(19.65, 1.4, 6.0), 90.0, "COURT RULES", 1.3, Color(0.13, 0.2, 0.3)])
+	signs.append([Vector3(26.4, 1.5, 27.65), 270.0, "NO DIVING", 1.2, Color(0.12, 0.24, 0.3)])
+	signs.append([Vector3(10.6, 2.4, 2.14), 0.0, "PLAYGROUND >", 1.7, Color(0.28, 0.2, 0.1)])
+	signs.append([Vector3(10.6, 2.05, 2.14), 180.0, "< POND", 1.2, Color(0.16, 0.26, 0.16)])
+	ceiling.append([Vector3(16.2, 2.48, -19), white_light, 4.5, 0.9])
+	ceiling.append([Vector3(19.8, 2.48, -19), white_light, 4.5, 0.9])
+	lights.append([Vector3(-22.7, 2.32, -19.7), warm, 4.0])
+	lights.append([Vector3(-17.3, 2.32, -14.3), warm, 4.0])
+	lights.append([Vector3(-6.2, 2.6, -7.1), warm, 5.0])
+	lights.append([Vector3(-18.8, 2.6, 14.0), warm, 8.0])
+	lights.append([Vector3(21.0, 2.85, 21.2), warm, 8.0])
+	lights.append([Vector3(28.4, 3.82, 17.4), white_light, 10.0])
+	lights.append([Vector3(19.3, 3.82, 17.4), white_light, 10.0])
+	lights.append([Vector3(25.4, 1.95, -19.2), amber, 6.0])
+	lights.append([Vector3(0, 2.85, 27.5), warm, 7.0])
+	lights.append([Vector3(13.0, 2.9, 7.0), warm, 9.0])
+	lights.append([Vector3(-3.2, 2.9, -3.4), warm, 10.0])
+	lights.append([Vector3(-3.2, 2.9, 8.0), warm, 10.0])
+	lights.append([Vector3(-3.2, 2.9, 18.0), warm, 10.0])
+	# Small posters and lantern fittings
+	dress.append([Vector3(16.3, 0.85, -15.78), Vector3(0.55, 0.7, 0.03), Color(0.9, 0.88, 0.78), "painted"])
+	dress.append([Vector3(19.7, 0.85, -15.78), Vector3(0.55, 0.7, 0.03), Color(0.86, 0.3, 0.24), "painted"])
+	dress.append([Vector3(-22.7, 2.52, -19.7), Vector3(0.26, 0.32, 0.26), Color(0.95, 0.82, 0.45), "painted_metal"])
+	dress.append([Vector3(-17.3, 2.52, -14.3), Vector3(0.26, 0.32, 0.26), Color(0.95, 0.82, 0.45), "painted_metal"])
+	# Posts for the new park lamps (garden, pond, playground and main path).
+	for lp: Array in [[-18.8, 14.0, 2.6], [21.0, 21.2, 2.85], [13.0, 7.0, 2.9],
+			[-3.2, 8.0, 2.9], [-3.2, -3.4, 2.9], [-3.2, 18.0, 2.9]]:
+		var lh := float(lp[2])
+		dress.append([Vector3(float(lp[0]), (lh - 0.15) * 0.5, float(lp[1])),
+			Vector3(0.1, lh - 0.15, 0.1), Color(0.22, 0.28, 0.24), "metal"])
+		dress.append([Vector3(float(lp[0]), lh - 0.1, float(lp[1])),
+			Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62), "painted_metal"])
+		blockers.append([Vector2(float(lp[0]), float(lp[1])), 0.35])
+
+	# --- Maintenance yard service clutter (visual only)
+	for bx: float in [24.9, 25.75]:
+		dress.append([Vector3(bx, 0.5, -15.9), Vector3(0.7, 0.9, 0.6), Color(0.24, 0.34, 0.26), "painted_metal"])
+		dress.append([Vector3(bx, 0.98, -15.9), Vector3(0.74, 0.08, 0.64), Color(0.18, 0.26, 0.2), "painted_metal"])
+		dress.append([Vector3(bx, 0.1, -15.6), Vector3(0.2, 0.2, 0.2), Color(0.16, 0.16, 0.16), "metal"])
+	dress.append([Vector3(22.23, 1.35, -18.0), Vector3(0.06, 1.2, 1.1), Color(0.4, 0.44, 0.46), "metal"])
+	dress.append([Vector3(22.23, 2.55, -18.0), Vector3(0.12, 0.25, 0.25), Color(0.5, 0.52, 0.52), "metal"])
+	dress.append([Vector3(22.23, 1.25, -20.4), Vector3(0.16, 0.6, 0.6), Color(0.56, 0.2, 0.18), "painted_metal"])
+	dress.append([Vector3(22.2, 2.9, -21.0), Vector3(0.3, 0.6, 0.3), Color(0.4, 0.42, 0.42), "metal"])
+	for i in 3:
+		dress.append([Vector3(28.7, 0.12 + float(i) * 0.26, -23.8), Vector3(1.0, 0.1, 0.8), Color(0.46, 0.32, 0.2), "wood"])
+		dress.append([Vector3(28.4, 0.06 + float(i) * 0.26, -23.8), Vector3(0.12, 0.2, 0.7), Color(0.32, 0.24, 0.16), "wood"])
+	for i in 3:
+		dress.append([Vector3(28.7, 0.16 + float(i) * 0.28, -21.4), Vector3(0.8, 0.28, 0.8), Color(0.16, 0.17, 0.18), "painted_metal"])
+	dress.append([Vector3(25.4, 1.05, -19.2), Vector3(0.08, 2.1, 0.08), Color(0.35, 0.37, 0.38), "metal"])
+	dress.append([Vector3(24.9, 0.08, -19.2), Vector3(0.7, 0.08, 0.7), Color(0.3, 0.32, 0.32), "metal"])
+	dress.append([Vector3(25.4, 2.1, -19.2), Vector3(0.45, 0.3, 0.35), Color(0.9, 0.86, 0.64), "painted_metal"])
+	dress.append([Vector3(26.55, 1.2, -24.28), Vector3(0.55, 0.55, 0.12), Color(0.62, 0.3, 0.18), "painted_metal"])
+	dress.append([Vector3(26.55, 1.2, -24.22), Vector3(0.35, 0.35, 0.04), Color(0.24, 0.24, 0.22), "painted_metal"])
+	dress.append([Vector3(22.07, 1.25, -20.4), Vector3(0.16, 0.6, 0.6), Color(0.56, 0.2, 0.18), "painted_metal"])
+	# Freestanding park signs get timber posts so they do not look like floating banners.
+	for sp: Array in [[6.1, 2.42, 8.9], [-9.3, -6.85, -6.7], [16.5, 2.35, 19.1], [13.75, 21.9, 16.05], [-19.6, 7.55, -17.4]]:
+		dress.append([Vector3(float(sp[0]), 1.18, float(sp[1])), Vector3(0.1, 2.35, 0.1), Color(0.36, 0.26, 0.16), "wood"])
+		dress.append([Vector3(float(sp[2]), 1.18, float(sp[1])), Vector3(0.1, 2.35, 0.1), Color(0.36, 0.26, 0.16), "wood"])
+
+	# ================= outside the hedge: horizon and backdrop =================
+	# All visual only: the playable map ends at the 2.6 m boundary hedge.
+	var out_grass := Color(0.3, 0.5, 0.27)
+	dress.append([Vector3(0, -0.18, 0), Vector3(150, 0.2, 150), out_grass, "grass"])
+	dress.append([Vector3(0, -0.04, 39.0), Vector3(150, 0.12, 7.0), Color(0.33, 0.35, 0.36), "asphalt"])
+	dress.append([Vector3(0, 0.02, 35.0), Vector3(150, 0.1, 1.6), Color(0.58, 0.58, 0.54), "concrete"])
+	dress.append([Vector3(0, 0.02, 43.0), Vector3(150, 0.1, 1.6), Color(0.58, 0.58, 0.54), "concrete"])
+	dress.append([Vector3(0, 0.075, 34.2), Vector3(150, 0.05, 0.16), Color(0.68, 0.68, 0.62), "concrete"])
+	dress.append([Vector3(0, 0.075, 43.8), Vector3(150, 0.05, 0.16), Color(0.68, 0.68, 0.62), "concrete"])
+	for i in 24:
+		dress.append([Vector3(-69.0 + float(i) * 6.0, 0.045, 39.0), Vector3(2.6, 0.02, 0.13), Color(0.86, 0.84, 0.7), "painted_metal"])
+	for i in 7:
+		dress.append([Vector3(-3.3 + float(i) * 1.1, 0.045, 39.0), Vector3(0.55, 0.02, 4.4), Color(0.88, 0.86, 0.76), "painted_metal"])
+	# Neighbouring houses, with roofs, windows and doors facing the park.
+	var house_cols := [Color(0.72, 0.67, 0.58), Color(0.66, 0.58, 0.47), Color(0.7, 0.62, 0.53), Color(0.6, 0.62, 0.56)]
+	for i in 7:
+		var hx := -48.0 + float(i) * 16.0
+		var hc: Color = house_cols[i % 4]
+		dress.append([Vector3(hx, 2.92, 52.0), Vector3(10.0, 6.0, 8.0), hc, "plaster"])
+		dress.append([Vector3(hx, 6.17, 52.0), Vector3(11.2, 0.5, 9.2), Color(0.36, 0.24, 0.2), "painted_metal"])
+		dress.append([Vector3(hx, 6.48, 52.0), Vector3(9.4, 0.3, 7.6), Color(0.42, 0.28, 0.22), "painted_metal"])
+		dress.append([Vector3(hx + 3.2, 6.8, 52.6), Vector3(0.5, 1.2, 0.5), Color(0.46, 0.3, 0.24), "painted_metal"])
+		for wx: float in [-3.2, 0.0, 3.2]:
+			dress.append([Vector3(hx + wx, 3.7, 47.90), Vector3(1.45, 1.55, 0.05), Color(0.88, 0.86, 0.8), "painted"])
+			dress.append([Vector3(hx + wx, 3.7, 47.94), Vector3(1.2, 1.3, 0.04), Color(0.3, 0.4, 0.5), "glass"])
+		dress.append([Vector3(hx, 1.2, 47.9), Vector3(1.2, 2.4, 0.08), Color(0.34, 0.24, 0.16), "wood"])
+		dress.append([Vector3(hx, 0.12, 47.6), Vector3(2.2, 0.24, 0.8), Color(0.56, 0.54, 0.48), "concrete"])
+		dress.append([Vector3(hx, 2.16, 47.8), Vector3(0.36, 0.3, 0.14), Color(0.95, 0.86, 0.62), "painted"])
+	# A second row of houses and a corner shop further away.
+	for i in 5:
+		var hx2 := -40.0 + float(i) * 20.0
+		dress.append([Vector3(hx2, 2.5, 62.0), Vector3(12.0, 5.0, 8.0), house_cols[(i + 2) % 4], "plaster"])
+		dress.append([Vector3(hx2, 5.25, 62.0), Vector3(13.0, 0.4, 8.8), Color(0.34, 0.3, 0.28), "painted_metal"])
+		for wx2: float in [-3.4, 0.0, 3.4]:
+			dress.append([Vector3(hx2 + wx2, 3.0, 57.94), Vector3(1.2, 1.3, 0.05), Color(0.32, 0.4, 0.46), "glass"])
+	dress.append([Vector3(46.0, 2.1, 51.0), Vector3(10.0, 4.2, 7.0), Color(0.78, 0.72, 0.58), "plaster"])
+	dress.append([Vector3(46.0, 4.45, 51.0), Vector3(11.0, 0.45, 8.0), Color(0.42, 0.3, 0.24), "painted_metal"])
+	for wx3: float in [-2.8, 0.4, 3.2]:
+		dress.append([Vector3(46.0 + wx3, 2.4, 47.45), Vector3(1.4, 1.2, 0.05), Color(0.3, 0.4, 0.5), "glass"])
+	# East and west neighbours, seen over the side hedges.
+	for i in 4:
+		var hz := -22.0 + float(i) * 15.0
+		dress.append([Vector3(43.0, 2.8, hz), Vector3(8.0, 5.6, 9.0), house_cols[i % 4], "plaster"])
+		dress.append([Vector3(43.0, 5.85, hz), Vector3(9.0, 0.4, 10.0), Color(0.38, 0.28, 0.22), "painted_metal"])
+		for wz: float in [-2.6, 2.6]:
+			dress.append([Vector3(38.94, 3.4, hz + wz), Vector3(0.05, 1.3, 1.2), Color(0.3, 0.4, 0.5), "glass"])
+		dress.append([Vector3(-43.0, 2.8, hz), Vector3(8.0, 5.6, 9.0), house_cols[(i + 1) % 4], "plaster"])
+		dress.append([Vector3(-43.0, 5.85, hz), Vector3(9.0, 0.4, 10.0), Color(0.38, 0.28, 0.22), "painted_metal"])
+		for wz2: float in [-2.6, 2.6]:
+			dress.append([Vector3(-38.94, 3.4, hz + wz2), Vector3(0.05, 1.3, 1.2), Color(0.3, 0.4, 0.5), "glass"])
+	# North side: a works depot, a water tower and a line of trees.
+	dress.append([Vector3(-30.0, 3.0, -50.0), Vector3(14.0, 6.0, 8.0), Color(0.55, 0.57, 0.55), "painted_metal"])
+	dress.append([Vector3(-30.0, 6.15, -50.0), Vector3(15.0, 0.4, 9.0), Color(0.3, 0.32, 0.34), "metal"])
+	dress.append([Vector3(-30.0, 2.0, -45.9), Vector3(4.0, 3.6, 0.12), Color(0.28, 0.3, 0.32), "metal"])
+	for lx: float in [-34.0, -26.0]:
+		for lz: float in [-53.0, -47.0]:
+			dress.append([Vector3(lx, 4.0, lz), Vector3(0.35, 8.0, 0.35), Color(0.44, 0.46, 0.44), "metal"])
+	dress.append([Vector3(-30.0, 8.4, -50.0), Vector3(4.2, 2.6, 4.2), Color(0.6, 0.62, 0.6), "painted_metal"])
+	dress.append([Vector3(-30.0, 9.9, -50.0), Vector3(4.6, 0.4, 4.6), Color(0.34, 0.36, 0.36), "metal"])
+	dress.append([Vector3(-30.0, 11.3, -50.0), Vector3(0.35, 2.4, 0.35), Color(0.4, 0.42, 0.4), "metal"])
+	# Outside trees and huge soft green hills give a real horizon over the hedge.
+	var outside_trees := [
+		Vector2(-15, -37), Vector2(-6, -38), Vector2(5, -36), Vector2(17, -38), Vector2(28, -36),
+		Vector2(-23, 36), Vector2(-11, 37), Vector2(1, 36.5), Vector2(13, 37), Vector2(25, 36),
+		Vector2(-36, -12), Vector2(-35.5, 3), Vector2(-36, 16), Vector2(-35.5, 27),
+		Vector2(35.5, -8), Vector2(36, 5), Vector2(36, 18), Vector2(35.5, 29),
+		Vector2(-34, 45), Vector2(-12, 47), Vector2(9, 46), Vector2(31, 45),
+	]
+	for t: Vector2 in outside_trees:
+		tree_defs.append([Vector3(t.x, -0.08, t.y), 8.0 + float((int(t.x) * 3 + int(t.y)) % 3) * 0.8])
+	var hills := [
+		Vector3(-62, -3.0, -64), Vector3(-24, -2.4, -72), Vector3(16, -3.0, -66),
+		Vector3(56, -2.6, -56), Vector3(-78, -3.0, 2), Vector3(78, -3.0, 4),
+		Vector3(-38, -2.5, 76), Vector3(4, -2.8, 82), Vector3(42, -2.6, 76),
+	]
+	for h: Vector3 in hills:
+		bush_defs.append([h, 9.0])
+	# Thicker hedge clumps just outside the boundary break up the straight wall line.
+	for p: float in [-27.0, -19.0, -11.0, -3.0, 5.0, 13.0, 21.0, 28.0]:
+		bush_defs.append([Vector3(p, -0.04, -32.0), 1.85])
+		bush_defs.append([Vector3(p, -0.04, 32.0), 1.85])
+	for p2: float in [-25.0, -16.0, -7.0, 2.0, 11.0, 20.0, 27.0]:
+		bush_defs.append([Vector3(-32.0, -0.04, p2), 1.85])
+		bush_defs.append([Vector3(32.0, -0.04, p2), 1.85])
+	# Street furniture outside the gate and on the street.
+	shelf.append([70, Vector3(-34.0, 0.07, 35.4), 0])  # Park Lamp
+	shelf.append([70, Vector3(-8.0, 0.07, 35.4), 0])
+	shelf.append([70, Vector3(18.0, 0.07, 35.4), 0])
+	shelf.append([70, Vector3(40.0, 0.07, 35.4), 0])
+	shelf.append([93, Vector3(-24.0, 0.02, 40.6), 90])  # Car
+	shelf.append([93, Vector3(16.0, 0.02, 40.6), 270])
+	shelf.append([93, Vector3(44.0, 0.02, 37.0), 0])
+	shelf.append([66, Vector3(38.0, -0.08, 44.0), 90])  # Dumpster
+	shelf.append([6, Vector3(-3.6, 0.07, 34.6), 0])     # Trash Can
+	# A few wildflower clumps in the meadow.
+	for f: Vector2 in [Vector2(-24, -27), Vector2(-16, -24), Vector2(-6, -28), Vector2(11, -27), Vector2(16, -25)]:
+		bush_defs.append([Vector3(f.x, 0.0, f.y), 0.5])
+		for i in 3:
+			dress.append([Vector3(f.x - 0.35 + float(i) * 0.35, 0.42, f.y + 0.05), Vector3(0.09, 0.1, 0.09),
+				[Color(0.95, 0.8, 0.3), Color(0.9, 0.5, 0.7), Color(0.95, 0.92, 0.85)][i], "painted"])
+
+	panels.append_array(dress)
+
 	return {
 		"name": "Playground",
 		"desc": "Big outdoor park: playground, picnic lawn, garden, duck pond and sports court.",
@@ -4369,30 +4888,13 @@ static func _def_playground() -> Dictionary:
 		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
 		"sun_rot": Vector3(-35, 40, 0), "sun_color": Color(1.0, 0.92, 0.78),
 		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(18, 1, -19),
-		"tints": [
-			[Rect2(-2.5, -30, 5, 60), path_grey, "concrete"], # main path
-			[Rect2(-30, -2, 27.5, 4), path_grey, "concrete"], # west cross path
-			[Rect2(2.5, -2, 27.5, 4), path_grey, "concrete"], # east cross path
-			[Rect2(2.5, 24, 13.5, 2.5), path_grey, "concrete"], # spur to the duck pond
-			[Rect2(2.5, 2.5, 15.5, 13.5), Color(0.45, 0.38, 0.28), "dirt"], # playground woodchips
-			[Rect2(-24, -20, 20, 14), Color(0.3, 0.48, 0.25)], # picnic lawn
-			[Rect2(-28, 8, 12, 20), Color(0.26, 0.45, 0.24)], # garden beds
-			[Rect2(19.6, 2, 9.2, 16), asphalt, "asphalt"], # sports court
-			[Rect2(22.5, -28.5, 7, 14), Color(0.58, 0.58, 0.54), "concrete"], # maintenance yard
-		],
-		"checker": [
-			[Rect2(14.2, -21.8, 7.6, 5.6), 1.0, Color(0.76, 0.78, 0.76), Color(0.64, 0.7, 0.74)],
-		],
+		"tints": tints,
+		"checker": checker,
 		"floor_marks": marks,
 		"walls": [],
 		"blocks": blocks,
 		"platforms": platforms,
-		"ramps": [
-			{"pos": Vector3(12, 1.1, 8.2), "size": Vector3(1.1, 0.15, 4.6),
-				"rot": Vector3(27.6, 0, 0), "color": Color(0.25, 0.55, 0.75)},
-			{"pos": Vector3(15.2, 0.85, 13.2), "size": Vector3(3.2, 0.1, 0.32),
-				"rot": Vector3(0, 0, 12), "color": Color(0.85, 0.35, 0.22)},
-		],
+		"ramps": ramps,
 		"fixed_decoys": fixed,
 		"rooms": [
 			[Rect2(3.0, 3.0, 14.5, 12.5), 14, [spring, pail, 4, basket, cooler, 3, 1, 6, 15, 20, 37]], # playground
@@ -4422,6 +4924,13 @@ static func _def_playground() -> Dictionary:
 		"wall_panels": panels,
 		"windows": windows,
 		"signs": signs,
+		"solids": solid_extra,
+		"ceiling_lights": ceiling,
+		"shelf_dressing": shelf,
+		"railings": rail_extra,
+		"trees": tree_defs,
+		"bushes": bush_defs,
+		"scatter_blockers": blockers,
 	}
 
 
@@ -5558,6 +6067,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_hoop(map, hp[0], float(hp[1]))
 	for tr in d.get("trees", []):
 		_tree(map, tr[0], float(tr[1]))
+	for bu in d.get("bushes", []):
+		_bush(map, bu[0], float(bu[1]))
 	for dw in d.get("doorways", []):
 		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d)
 	for rl in d.get("railings", []):
@@ -5605,6 +6116,10 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			var top_ids: Array = b["top"]
 			var rect := Rect2(r.x - r.z / 2, r.y - r.w / 2, r.z, r.w)
 			n += _scatter(map, rng, rect, h, int(b.get("n", 1)), top_ids, [], n, 0.05)
+	# Round tree trunks / shrubs are built by _tree and _bush, so their footprints are
+	# listed separately to keep floor decoys out of them.
+	for sb in d.get("scatter_blockers", []):
+		occupied.append([sb[0], float(sb[1])])
 	var ps: Vector3 = d["prop_spawn"]
 	var hs: Vector3 = d["hunter_spawn"]
 	occupied.append([Vector2(ps.x, ps.z), 4.0])
@@ -6710,6 +7225,31 @@ static func _hoop(map: Node3D, center: Vector3, yaw_deg: float) -> void:
 			mi.material_override = net
 			mi.position = Vector3(sx * 0.17, rim_y - 0.2, 0.33 + sz * 0.17)
 			g.add_child(mi)
+
+
+## A leafy shrub: three overlapping low-poly spheres, visual only (no collision) so it can
+## dress wall bases, flower beds and backdrops without changing the decoy layout.
+static func _bush(map: Node3D, base: Vector3, radius: float) -> void:
+	var r := maxf(radius, 0.2)
+	var light := Color(0.27, 0.5, 0.25)
+	var mid := Color(0.22, 0.44, 0.22)
+	var dark := Color(0.18, 0.38, 0.19)
+	var blobs: Array = [
+		[Vector3(0, r * 0.82, 0), r, mid],
+		[Vector3(r * 0.58, r * 0.6, r * 0.2), r * 0.66, light],
+		[Vector3(-r * 0.52, r * 0.55, -r * 0.18), r * 0.6, dark],
+	]
+	for b: Array in blobs:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = float(b[1])
+		sm.height = float(b[1]) * 1.75
+		sm.radial_segments = 12
+		sm.rings = 6
+		mi.mesh = sm
+		mi.material_override = Materials.surface("grass", b[2])
+		mi.position = base + (b[0] as Vector3)
+		map.add_child(mi)
 
 
 ## A leafy yard tree: a solid trunk plus three layered low-poly crowns. Round crowns give a
