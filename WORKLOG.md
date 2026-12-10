@@ -695,3 +695,23 @@ Added `assets/sfx/README.md` (generated checklist for ElevenLabs), `tools/sfx_li
 (list / `--check` / `--write-readme` / `--sfx-dir`) and the `--sfx-dir=DIR` test hook. Smoke runs the
 catalog check and scenario A gives the client a generated (uncommitted) `hunt_loop_*.wav` override and
 verifies the file is loaded while other sounds still synthesize. `--import` clean; full smoke passed.
+## 2026-12-09 - Supermarket pass 2: real windows, matte shop floors and a dressed forecourt (DeepSeek)
+Second quality pass on the Supermarket (map 3); decoy count is unchanged at 219 and routes stay open.
+Looked at 20+ first-person shots before/after (every department, doorways, ceiling, alleys, day and night).
+Architecture: replaced the fake strip panels with 14 real window openings cut by the new generic
+`_wall_openings`/`_glass_row` helpers (double-sided frames, sills, collision panes) looking onto a
+dressed car park and street; added ceiling soffit + downlight plates, HVAC duct, sprinkler main, vents,
+cameras, crown trim, storefront bulkheads, sliding glass doors, pilasters, door headers and department
+posters. Materials: new matte `vinyl` shop-floor kind (produce/bakery/customer service), concrete aisles
+and storage, tiled storefront/checker entrance, warm plaster walls and teal metal accents; floors no
+longer mirror the lights. Detail: checkout joinery/bags/card readers/magazine racks, a framed bakery
+display with bread shelves, produce table tops/slats/price cards/mist line, dairy glass doors/handles and
+header, storage pegboard/tools/shelf stock/strip curtain, customer service desk joinery/parcel shelf/
+clock/flower display and a community noticeboard. Outside: forecourt paving/kerbs/bay paint/wheel stops/
+bollards/trolley bay/planters/benches/trees, a solid delivery van, service doors, dumpsters/pallets/
+condensers, a low hedge-and-railing boundary sealed by invisible `barriers` above it (safe in low
+gravity), plus a street with lamps, parked cars, road markings, pavement, trees and neighbour shops/
+offices beyond the boundary. Lighting got neutral-warm/cool room fixtures and alley/street lights; night
+shots are readable. Perf on Medium at 2560x1440: 120 fps at every checked view before and after (monitor
+cap), primitives +~3% though draw calls roughly doubled from the extra detail. `--import` clean; smoke I
+passed; the full suite's only failure was the known bot-luck scenario C, which passed on rerun.

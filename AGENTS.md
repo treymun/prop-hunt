@@ -95,9 +95,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state; hit marker, damage flash, notices, chat box, recap, lobby MOTD + new-player hint |
-| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
+| `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); real window openings (`_wall_openings`/`_glass_row`) with double-sided frames and collision, invisible `barriers`; `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
-| `materials.gd` (`Materials`) | Shared procedural surface library: 14 kinds (concrete, plaster, wood_floor, wood, tile, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
+| `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
@@ -173,12 +173,21 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - **New map:** write `_def_<name>()` in `map.gd` (copy the Office one), append it in `defs()`.
   Rooms place decoys on the floor; blocks with `top`/`n` place decoys on furniture.
   Check with `--map=N --camera=...` screenshots from above and inside; keep paths between rooms open.
+- **Real windows:** `_wall_openings(walls, solids, axis, fixed, a, b, thick, base, top, holes, color,
+  kind)` slices a straight wall around `[along_center, width, y0, y1]` holes (full-height slices stay in
+  `walls` and keep the wainscot; sills/headers become `solids`), and `_glass_row(windows, axis, fixed,
+  holes)` adds the matching double-sided glazed frames. `windows` entries accept a 4th `sides` value
+  (2 = frame and sill visible inside and outside) and every window gets a thin solid collision pane, so
+  players cannot jump through a real opening. `barriers: [[center, size]]` adds invisible collision
+  boxes (no mesh) - the Supermarket uses four to seal its deliberately low boundary wall while the
+  street stays visible above it.
 - **Rendering and materials:** every map/prop surface goes through `Materials.surface(kind, color)`
   (`scripts/materials.gd`), which caches one `StandardMaterial3D` per kind+colour+quality and shares a
   generated 128 px texture per kind. Kinds: concrete, plaster, wood_floor (planks), wood, tile (grout),
-  carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt. Map surfaces use
-  world-space triplanar UVs (boxes of any size tile correctly); props use object-space triplanar so the
-  texture moves with them. Colours are still the map's albedo tint, so the maps keep their look.
+  vinyl (matte large-format shop floor), carpet, grass, asphalt, metal, painted_metal, painted, glass,
+  fabric, dirt. Map surfaces use world-space triplanar UVs (boxes of any size tile correctly); props use
+  object-space triplanar so the texture moves with them. Colours are still the map's albedo tint, so the
+  maps keep their look.
   A map def can name `floor_mat`/`wall_mat`, and blocks/platforms/ramps accept a `"mat"` key; `solids`,
   `wall_panels` and tint entries accept an optional trailing mat (tints: `[rect, color, "tile"]` or
   `[rect, color, y, thickness, "tile"]`; checker: a 5th mat). Without a mat the block kind is guessed
@@ -403,6 +412,27 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   cleaning buckets/cans on the fourth - and skip the real decoy slots. The dairy chillers get the same
   fill. Decoy count stays 219; the new `shelf_dressing` map key and `[PH] shelf stock: N look-alike
   goods` log let smoke I check 300+ stock on the server and a client.
+- [x] **Supermarket pass 2 (1.2)** (owner's quality review): still 219 decoys and the same layout, now
+  polished like a real store. The old fake strip windows were replaced with real openings cut by
+  `_wall_openings`/`_glass_row` (14 double-sided framed window bays around the storefront, dairy, bakery,
+  stock room and freezer aisle, each with a solid collision pane) looking onto a parked-up forecourt,
+  service alleys, street lamps, a road with markings, a far pavement, trees and a row of neighbour
+  shops/offices. The low boundary wall is dressed with concrete planters/hedges and a railing and sealed
+  by four invisible `barriers` so it cannot be jumped in low gravity. Inside: real ceiling soffit with
+  downlight plates, HVAC duct, sprinkler main, vents, cameras, crown line and a material palette of
+  matte concrete aisles, a new matte `vinyl` shop-floor kind (produce/bakery/customer service), tiled
+  storefront bulkheads and cream plaster walls with teal pilasters. Checkout counters got end caps, bag
+  stacks, card readers, printers and magazine racks; the bakery got a framed glass display with shelves
+  and bread, a bread island and pendants; produce tables got stone tops, slatted skirts, posts, signs and
+  a mist line; the dairy chiller got framed glass doors, handles and a header; storage got pegboard,
+  tools, stock on the shelves, a first-aid box and a strip curtain; customer service got desk joinery,
+  a parcel shelf, clock and flower display. Lived-in detail is non-colliding: department posters,
+  noticeboard, community board, sale cards, plants, flowers, baskets and trolleys. Exterior: stone
+  plinth, teal fascia, parapet cap, downpipes, louvre vents, sconces, department posters, goods-in roller
+  door/canopy, dumpsters, pallets, condensers, hedges and a delivery van. FPS on Medium (VSync off,
+  2560x1440): 120 fps at every checked view before and after (the monitor cap); draw calls roughly
+  doubled (995->1950 central aisle, 1756->3820 outside) while primitives only rose ~3%. Smoke I passes;
+  the full suite passed after rerunning the known bot-luck Last Stand scenario C.
 - [x] **Playground / park** (outdoor): slide, swings, sandbox, benches, trees, bins, picnic tables,
   a small toilet block. New props: bench, tree stump, picnic table, traffic sign, hydrant.
   Map 4: hedge boundary, cross paths, layered block trees, slide tower+ramp, swing frame with hanging
@@ -656,6 +686,6 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
-  most maps have no ceilings (sunlit) - the House now has a solid roof and ceiling lights.
+  most maps have no ceilings (sunlit) - the House and the Supermarket have solid ceilings/roofs and lights.
 - LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.
