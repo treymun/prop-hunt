@@ -148,6 +148,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
   to the PROPS entry; the game's front is +Z.
 - Tripo GLBs use EXT_meshopt_compression, which Godot cannot read: re-save them with
   `blender -b --python tools/blender/decompress_glb.py -- in.glb assets/props/name.glb`, then `--import`.
+- HD v3.1 Tripo models usually face -Z in Godot: most props need `"model_rot": Vector3(0, 180, 0)`
+  (some +X ones need 270). Check every new model with `--yaw=30` and `--yaw=210` renders. Look-alike
+  props share a model by copying the GLB under the other name (Small Box/Archive Box = cardboard_box,
+  Potted Flower = flower_pot, Lawn Gnome = garden_gnome, Barbecue = park_grill).
 - Compare old vs new: `godot --path . -s tools/prop_preview.gd -- --out=X.png [--ids=0,2]` (back row =
   model, front row = primitive), or run the game with `--no-prop-models`.
 
@@ -230,7 +234,20 @@ and shoot props; props disguise themselves as objects on the map and hide.
   never synced. It applies immediately when changed in the lobby (the local map rebuilds) and otherwise
   on the next map build; dedicated servers always use Low so they generate no textures. Check with
   `--graphics=low|medium|high` and `--map=N --camera=... --screenshot=...`, day, night and rain.
-- **Hunter character models** live in `assets/hunters/*.glb`, built by `tools/blender/build_hunters.py`
+- **Hunter character models** (2026-12, Tripo): `assets/hunters/hunter_tee.glb`, `hunter_tie.glb` and
+  `laststand.glb` are Tripo HD v3.5 multiview models (front/back/right crops of the owner's turntable
+  frames, 4K textures), rigged by Tripo (mixamo bones) and converted with
+  `blender -b --python tools/blender/tripo_character.py -- rigged.glb out.glb [preview.png]`: it scales to
+  1.8 m, turns Tripo's +X front to +Y, drops the hands-on-hips arms straight down, bakes that pose and
+  splits the mesh by strongest bone into Torso/Hips/Neck/Head plus ArmL/ArmR/LegL/LegR meshes under pivots
+  at the real shoulder/hip joints (no skin exported). Clothing a resting hand touched stays on the body
+  (weight purity + skin-colour checks; sleeve cuffs up to the wrist stay on the arm), stretched hand faces are
+  dropped, the holes the hands leave in the hips are closed with a flat cloth-coloured patch (UV seams are
+  welded first so only real openings count) and materials are double-sided.
+  Source images, Tripo task ids and raw GLBs live outside the repo in `C:\PropHuntBoss\players` and
+  `C:\PropHuntBoss\tripo` (jobs_hd.txt). The older code-built boxes came from
+  `tools/blender/build_hunters.py`, kept for reference.
+- (old notes) Hunter character models used to be built by `tools/blender/build_hunters.py`
   (`blender --background --python tools/blender/build_hunters.py -- C:/PropHunt/assets/hunters [preview_dir]`).
   Textures come from `tools/blender/prep_hunter_textures.py <frames_dir> <tex_dir>` (the owner's reference
   frames and the cut textures live outside the repo in `C:\PropHuntBoss\hunters`; the GLBs embed them).

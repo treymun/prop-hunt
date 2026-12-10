@@ -879,3 +879,13 @@ Barrel, Traffic Cone, Trash Can, Tire, Couch, Office Chair, Potted Plant, Fridge
 the prop's `size` (collision/decoys unchanged); `model_rot` fixes orientation (the Tire is generated
 upright). Tripo's meshopt GLBs are re-saved with `tools/blender/decompress_glb.py`.
 `tools/prop_preview.gd` renders old vs new lineups; `--no-prop-models` forces primitive looks.
+
+## 2026-12-10 - All props and the three characters on Tripo models (Claude)
+Every prop except six tiny ones (pencil cup, bread loaf, can stack, lunch tray, rug, cereal box) now
+has a Tripo model in `assets/props/` (HD v3.1, standard textures, ~25 credits each; five look-alike
+props share a model). Facing was fixed per prop with `model_rot` from front/back preview renders.
+The hunters (red tee, shirt and tie) and the Last Stand character were regenerated from the owner's
+reference frames as Tripo HD v3.5 multiview models (front/back/right, 4K textures) - v3.5 matched the
+faces, glasses and headphones far better than v3.1 in side-by-side renders - then rigged and converted
+to the existing pivot layout with the new `tools/blender/tripo_character.py` (arms dropped from the
+hands-on-hips photo pose; walk cycle and gun holding unchanged). Full smoke suite run after each step.

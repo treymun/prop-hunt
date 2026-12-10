@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcb2kagwfclp4"
-path="res://.godot/imported/laststand_laststand_head_front.png-ce8b6380661e3d3bb57315089a593eea.ctex"
+uid="uid://3mf1pi61w78q"
+path="res://.godot/imported/hunter_tie_tie35_rig_basecolor.jpg-f94e284862e312e038759aea031e8b9f.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d5c7dfb06c9341663d893d967c56f033"
+"md5": "1551db6899100a4858fa3ebfc407be17"
 }
 
 [deps]
 
-source_file="res://assets/hunters/laststand_laststand_head_front.png"
-dest_files=["res://.godot/imported/laststand_laststand_head_front.png-ce8b6380661e3d3bb57315089a593eea.ctex"]
+source_file="res://assets/hunters/hunter_tie_tie35_rig_basecolor.jpg"
+dest_files=["res://.godot/imported/hunter_tie_tie35_rig_basecolor.jpg-f94e284862e312e038759aea031e8b9f.ctex"]
 
 [params]
 

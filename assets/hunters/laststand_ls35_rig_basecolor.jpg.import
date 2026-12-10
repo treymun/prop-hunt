@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq2doylji1es4"
-path="res://.godot/imported/hunter_tee_hunter_tee_head_front.png-7862998626e5ac386879897f7dc4e2a9.ctex"
+uid="uid://ds1tlk6phlkyh"
+path="res://.godot/imported/laststand_ls35_rig_basecolor.jpg-852b8ceee608317efd6d0a96191e3e0a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "7b718612fd17c87f58a057ba9cc52138"
+"md5": "e3282aeab19403e86731b43cc78e0276"
 }
 
 [deps]
 
-source_file="res://assets/hunters/hunter_tee_hunter_tee_head_front.png"
-dest_files=["res://.godot/imported/hunter_tee_hunter_tee_head_front.png-7862998626e5ac386879897f7dc4e2a9.ctex"]
+source_file="res://assets/hunters/laststand_ls35_rig_basecolor.jpg"
+dest_files=["res://.godot/imported/laststand_ls35_rig_basecolor.jpg-852b8ceee608317efd6d0a96191e3e0a.ctex"]
 
 [params]
 
