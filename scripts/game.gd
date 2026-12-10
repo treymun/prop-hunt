@@ -93,6 +93,11 @@ var _music: AudioStreamPlayer # calm lobby / tense hunt phase loops
 var _music_kind := ""
 var _weather_fx: GPUParticles3D # rain/snow around the local camera (local peers only)
 var _weather_audio: AudioStreamPlayer # quiet rain loop (local peers only)
+var _amb_in: AudioStreamPlayer # ambience beds, crossfaded by whether there is a roof over the camera
+var _amb_out: AudioStreamPlayer
+var _amb_mix := 0.5 # 1 = indoors
+var _amb_target := 0.5
+var _amb_check := 0.0
 var _weather_count := 0
 var _grenade_seq := 0
 
@@ -219,6 +224,15 @@ func _ready() -> void:
 		_weather_audio.stream = Sfx.stream("rain_loop")
 		_weather_audio.volume_db = PH.RAIN_VOLUME_DB
 		add_child(_weather_audio)
+		if DisplayServer.get_name() != "headless":
+			_amb_in = AudioStreamPlayer.new()
+			_amb_in.stream = Sfx.stream("amb_indoor_loop")
+			_amb_out = AudioStreamPlayer.new()
+			_amb_out.stream = Sfx.stream("amb_outdoor_loop")
+			for a: AudioStreamPlayer in [_amb_in, _amb_out]:
+				a.volume_db = -60.0
+				add_child(a)
+				a.play()
 
 	_apply_weather() # tint the sky and start the local rain/snow view (if the host had it on)
 
@@ -301,6 +315,7 @@ func _process(delta: float) -> void:
 		_reveal_root = null
 	_update_last_stand_music()
 	_update_weather_fx()
+	_update_ambience(delta)
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
 		if phase != PH.Phase.LOBBY:
@@ -713,6 +728,25 @@ func _update_weather_fx() -> void:
 	_weather_fx.visible = true
 	var height := PH.WEATHER_RAIN_HEIGHT if weather == PH.WEATHER_RAIN else PH.WEATHER_SNOW_HEIGHT
 	_weather_fx.global_position = cam.global_position + Vector3(0, height, 0)
+
+
+## Room tone indoors, breeze and birds outdoors: a roof ray from the camera picks the mix.
+func _update_ambience(delta: float) -> void:
+	if _amb_in == null:
+		return
+	_amb_check -= delta
+	if _amb_check <= 0.0:
+		_amb_check = 0.25
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var at := cam.global_position
+			var roof := get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(at, at + Vector3.UP * 12.0, PH.LAYER_WORLD))
+			_amb_target = 0.0 if roof.is_empty() else 1.0
+	_amb_mix = move_toward(_amb_mix, _amb_target, delta / 1.5)
+	var outdoor_db := PH.AMBIENCE_DB - (6.0 if weather == PH.WEATHER_RAIN else 0.0) # rain covers the birds
+	_amb_in.volume_db = PH.AMBIENCE_DB + linear_to_db(maxf(_amb_mix, 0.001))
+	_amb_out.volume_db = outdoor_db + linear_to_db(maxf(1.0 - _amb_mix, 0.001))
 
 
 ## A GPUParticles3D drum of rain streaks or snowflakes that follows the local camera.

@@ -91,6 +91,8 @@ const CATALOG := {
 	"laststand_loop": ["Last Stand background music", 4.0, true],
 	"heartbeat_loop": ["Hunter heartbeat while the sniper is scoped nearby", 1.0, true],
 	"rain_loop": ["Rain weather ambience", 2.0, true],
+	"amb_indoor_loop": ["Indoor room tone (soft air conditioning hum)", 2.0, true],
+	"amb_outdoor_loop": ["Outdoor ambience (breeze, birds, distant traffic)", 2.0, true],
 }
 
 static var _cache := {}
@@ -212,6 +214,10 @@ static func stream(kind: String) -> AudioStream:
 			samples = _hunt_loop()
 		"heartbeat_loop": # hunter's heartbeat when the sniper's scope is near
 			samples = _heartbeat_loop()
+		"amb_indoor_loop":
+			samples = _lowpass(_noise(2.0, 0.05), 40)
+		"amb_outdoor_loop":
+			samples = _lowpass(_noise(2.0, 0.06), 10)
 		"rain_loop": # quiet rain hiss while the host's weather is rain
 			samples = _rain_loop()
 		"scan": # hunter scanner ping

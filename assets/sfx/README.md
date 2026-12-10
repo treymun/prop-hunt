@@ -35,33 +35,59 @@ override file exists (also in an external `--sfx-dir` folder).
 
 | Sound name | Used for | Rough length | Loops? |
 |---|---|---|---|
+| `ads` | Raising a rifle to the shoulder (cloth and gear rustle) | 0.25 s | no |
 | `ak` | AK-47 shot (each hunter bullet) | 0.11 s | no |
+| `ak_distant` | AK-47 shot heard from far away (thin crack and boom) | 0.90 s | no |
+| `amb_indoor_loop` | Indoor room tone (soft air conditioning hum) | 2.00 s | **yes** |
+| `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
+| `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
+| `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
+| `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
 | `hit` | Bullet or pellet hit confirm | 0.07 s | no |
 | `horn` | Hunt start horn | 0.50 s | no |
 | `hunt_loop` | Tense hiding/hunting background music | 8.00 s | **yes** |
 | `hurt` | Local player hurt buzz | 0.12 s | no |
+| `impact_carpet` | Bullet hitting carpet or fabric (muffled) | 0.18 s | no |
+| `impact_concrete` | Bullet hitting concrete or plaster | 0.25 s | no |
+| `impact_glass` | Bullet hitting glass (crack, tinkle) | 0.40 s | no |
+| `impact_grass` | Bullet hitting dirt or grass (soft thud) | 0.20 s | no |
+| `impact_metal` | Bullet hitting metal (ping, ricochet) | 0.35 s | no |
+| `impact_prop` | Bullet hitting a plastic or cardboard object | 0.22 s | no |
+| `impact_tile` | Bullet hitting ceramic tile | 0.25 s | no |
+| `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
+| `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
+| `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `morph` | Prop disguise change poof | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
+| `scrape_soft` | Prop shuffling over grass or carpet | 0.16 s | no |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
+| `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
+| `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `step` | Hunter footstep | 0.07 s | no |
+| `step_carpet` | Hunter footstep on carpet or a rug (soft) | 0.10 s | no |
+| `step_grass` | Hunter footstep on grass or dirt | 0.12 s | no |
+| `step_metal` | Hunter footstep on metal (decks, plates, racks) | 0.14 s | no |
+| `step_tile` | Hunter footstep on tile, vinyl or a hard painted floor | 0.09 s | no |
+| `step_wood` | Hunter footstep on a wooden floor | 0.10 s | no |
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |

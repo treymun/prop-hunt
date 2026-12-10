@@ -73,8 +73,16 @@ func _check_catalog() -> void:
 				if kind.contains("%d"): # player.gd builds "taunt%d" from the taunt number
 					for i in PH.TAUNT_KINDS:
 						used[kind.replace("%d", str(i))] = true
+				elif kind == "impact_": # GunFx: "impact_" + surface group
+					for g in GunFx.IMPACTS:
+						used["impact_" + g] = true
+				elif kind == "_distant": # game._gun_sound: kind + "_distant"
+					for g in ["ak", "shotgun", "sniper"]:
+						used[g + "_distant"] = true
 				else:
 					used[kind] = true
+	for g in PH.STEP_SURFACE.values(): # player._footsteps builds "step_" + group
+		used["step_" + str(g)] = true
 
 	# Every synthesized match case must be listed too (catches a new sound added to the match only).
 	var synth := {}
