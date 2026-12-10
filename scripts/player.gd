@@ -1033,9 +1033,11 @@ func show_health_tag(hp: int, max_hp: int) -> void:
 	if _health_tag == null:
 		_health_tag = Label3D.new()
 		_health_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_health_tag.font_size = 64
-		_health_tag.outline_size = 18
-		_health_tag.pixel_size = 0.005
+		_health_tag.font_size = 48
+		_health_tag.outline_size = 14
+		_health_tag.pixel_size = 0.0011
+		_health_tag.fixed_size = true # same on-screen size up close and far away (it used to fill the view up close)
+		_health_tag.no_depth_test = true
 		add_child(_health_tag)
 	_health_tag.text = "%d/%d" % [hp, max_hp]
 	_health_tag.modulate = Color(1.0, 0.85, 0.35) if hp * 2 >= max_hp else Color(1.0, 0.35, 0.3)

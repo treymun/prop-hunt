@@ -25,6 +25,8 @@ var _death_label: Label
 var _intro: Label
 var _intro_left := 0.0
 var _intro_phase := -1
+var _banner_phase := -1 # HUNTING start banner ("THE HUNT IS ON" / "HUNTERS RELEASED")
+var _death_band: ColorRect
 var _cross: Label
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
@@ -92,6 +94,34 @@ var _sniper_until_ms := 0
 var _timer_phase := -1 # round timer warning state
 var _timer_prev_sec := -1
 var _timer_final := false
+var _top_panel: PanelContainer # round/phase/clock + key help, top centre
+var _roster_panel: PanelContainer
+var _status_panel: PanelContainer # bottom-left: team, health bar, room and ability lines
+var _status_head: Label
+var _hp_row: HBoxContainer
+var _hp_back: ColorRect
+var _hp_fill: ColorRect
+var _hp_text: Label
+var _ammo_panel: PanelContainer # bottom-right: weapon, ammo, scanner/grenade
+var _ammo_big: Label
+var _ammo_max: Label
+var _ammo_name: Label
+var _ammo_extra: Label
+var _recap_panel: PanelContainer
+var _vote_panel: PanelContainer
+var _vote_text: RichTextLabel
+var _low_hp: ColorRect # red edge vignette at low health
+var _blind_bar_back: ColorRect
+var _blind_bar: ColorRect
+const LOW_HP_SHADER := """
+shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment() {
+	vec2 uv = UV * 2.0 - 1.0;
+	float d = length(uv * vec2(0.9, 1.1));
+	COLOR = vec4(0.7, 0.0, 0.02, smoothstep(0.6, 1.45, d) * strength);
+}
+"""
 var _battery_box: ColorRect # night hunter flashlight charge (background)
 var _battery_fill: ColorRect
 var _battery_label: Label
@@ -119,6 +149,34 @@ func _ready() -> void:
 	_blind_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_blind_tip.offset_top = 130
+	_blind_bar_back = ColorRect.new()
+	_blind_bar_back.color = Color(1, 1, 1, 0.12)
+	_blind_bar_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blind.add_child(_blind_bar_back)
+	_blind_bar = ColorRect.new()
+	_blind_bar.color = Color(1.0, 0.82, 0.4, 0.9)
+	_blind_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blind.add_child(_blind_bar)
+	for bar: ColorRect in [_blind_bar_back, _blind_bar]:
+		bar.anchor_left = 0.5
+		bar.anchor_right = 0.5
+		bar.anchor_top = 0.5
+		bar.anchor_bottom = 0.5
+		bar.offset_left = -190
+		bar.offset_right = 190
+		bar.offset_top = 32
+		bar.offset_bottom = 36
+
+	_low_hp = ColorRect.new()
+	var lm := ShaderMaterial.new()
+	var lsh := Shader.new()
+	lsh.code = LOW_HP_SHADER
+	lm.shader = lsh
+	_low_hp.material = lm
+	_low_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low_hp.visible = false
+	add_child(_low_hp)
+	_low_hp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_damage = ColorRect.new()
 	_damage.color = Color(0.9, 0.05, 0.05, 0.0)
@@ -181,6 +239,18 @@ func _ready() -> void:
 
 	_build_scoreboard()
 
+	_death_band = ColorRect.new() # dark band behind the death text so it reads over any scene
+	_death_band.color = Color(0.08, 0.0, 0.0, 0.55)
+	_death_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death_band.visible = false
+	add_child(_death_band)
+	_death_band.anchor_left = 0.0
+	_death_band.anchor_right = 1.0
+	_death_band.anchor_top = 0.5
+	_death_band.anchor_bottom = 0.5
+	_death_band.offset_top = -150
+	_death_band.offset_bottom = 30
+
 	_death_label = _label(46, HORIZONTAL_ALIGNMENT_CENTER)
 	_death_label.modulate = Color(1.0, 0.4, 0.35)
 	_death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -190,27 +260,40 @@ func _ready() -> void:
 	_death_label.offset_top = -120
 
 	_intro = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
-	_intro.modulate = Color(1.0, 0.86, 0.5)
+	_intro.modulate = Color(1, 1, 1) # colour comes from label_settings (gold intro, red/green hunt banner)
 	_intro.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_intro.visible = false
 	add_child(_intro)
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro.offset_top = -60
 
-	_recap = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
-	_recap.modulate = Color(1, 1, 1, 0.92)
-	add_child(_recap)
-	_recap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_recap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_recap.offset_top = 40
+	_recap_panel = _hud_panel(0.7)
+	_recap_panel.visible = false
+	add_child(_recap_panel)
+	_center_below(_recap_panel, -60)
+	_recap = _label(21, HORIZONTAL_ALIGNMENT_CENTER)
+	_recap.label_settings.outline_size = 4
+	_recap.label_settings.line_spacing = 4
+	_recap_panel.add_child(_recap)
 
-	_vote = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
-	_vote.modulate = Color(1.0, 0.9, 0.5)
+	_vote_panel = _hud_panel(0.78)
+	_vote_panel.visible = false
+	add_child(_vote_panel)
+	_center_below(_vote_panel, -60)
+	_vote_text = RichTextLabel.new()
+	_vote_text.bbcode_enabled = true
+	_vote_text.fit_content = true
+	_vote_text.scroll_active = false
+	_vote_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_vote_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vote_text.add_theme_font_size_override("normal_font_size", 18)
+	_vote_text.add_theme_font_size_override("bold_font_size", 18)
+	_vote_text.add_theme_constant_override("line_separation", 5)
+	_vote_panel.add_child(_vote_text)
+	_vote = _label(18, HORIZONTAL_ALIGNMENT_CENTER) # plain-text copy of the vote list; only its visibility is used
 	_vote.visible = false
-	add_child(_vote)
-	_vote.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_vote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_vote.offset_top = 295
+	_vote.modulate.a = 0.0
+	add_child(_vote) # in the tree so it is freed with the HUD (an orphan Label leaks at exit)
 
 	# End-of-round award cards (server decides, HUD shows them during ROUND_OVER).
 	_awards_root = VBoxContainer.new()
@@ -220,16 +303,16 @@ func _ready() -> void:
 	_awards_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_awards_root.offset_left = 24
 	_awards_root.offset_right = -24
-	_awards_root.offset_top = 96
-	_awards_root.offset_bottom = 240
-	var awards_title := _label(17, HORIZONTAL_ALIGNMENT_LEFT)
+	_awards_root.offset_top = 128
+	_awards_root.offset_bottom = 270
+	var awards_title := _label(17, HORIZONTAL_ALIGNMENT_CENTER)
 	awards_title.text = "ROUND AWARDS"
 	awards_title.label_settings.font_color = Color(1.0, 0.85, 0.45)
 	awards_title.modulate.a = 0.9
 	_awards_root.add_child(awards_title)
 	_awards_cards = HBoxContainer.new()
 	_awards_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_awards_cards.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_awards_cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	_awards_cards.add_theme_constant_override("separation", 10)
 	_awards_root.add_child(_awards_cards)
 
@@ -258,16 +341,22 @@ func _ready() -> void:
 			_close_chat()
 			_chat_edit.accept_event())
 
-	_top = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
-	add_child(_top)
-	_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_top.offset_top = 14
-
-	_sub = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
-	_sub.modulate = Color(1, 1, 1, 0.85)
-	add_child(_sub)
-	_sub.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_sub.offset_top = 56
+	_top_panel = _hud_panel(0.6)
+	add_child(_top_panel)
+	_top_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_top_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_top_panel.offset_top = 10
+	var top_col := VBoxContainer.new()
+	top_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_col.add_theme_constant_override("separation", 0)
+	_top_panel.add_child(top_col)
+	_top = _label(28, HORIZONTAL_ALIGNMENT_CENTER)
+	_top.label_settings.outline_size = 5
+	top_col.add_child(_top)
+	_sub = _label(16, HORIZONTAL_ALIGNMENT_CENTER)
+	_sub.label_settings.outline_size = 4
+	_sub.modulate = Color(1, 1, 1, 0.8)
+	top_col.add_child(_sub)
 
 	# Host's message of the day, under the lobby title.
 	_motd = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
@@ -276,17 +365,83 @@ func _ready() -> void:
 	_motd.visible = false
 	add_child(_motd)
 	_motd.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_motd.offset_top = 84
+	_motd.offset_top = 112
 	_motd.offset_left = 220
 	_motd.offset_right = -220
 
-	_info = _label(26, HORIZONTAL_ALIGNMENT_LEFT)
-	add_child(_info)
-	_info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_info.offset_top = -200
-	_info.offset_bottom = -20
-	_info.offset_left = 24
-	_info.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_status_panel = _hud_panel(0.55)
+	add_child(_status_panel)
+	_status_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_status_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_status_panel.offset_left = 16
+	_status_panel.offset_bottom = -16
+	var status_col := VBoxContainer.new()
+	status_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_col.add_theme_constant_override("separation", 4)
+	_status_panel.add_child(status_col)
+	_status_head = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
+	_status_head.label_settings.outline_size = 5
+	status_col.add_child(_status_head)
+	_hp_row = HBoxContainer.new()
+	_hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_row.add_theme_constant_override("separation", 10)
+	status_col.add_child(_hp_row)
+	var hp_holder := Control.new()
+	hp_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_holder.custom_minimum_size = Vector2(PH.HUD_HEALTH_BAR_WIDTH, 14)
+	hp_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hp_row.add_child(hp_holder)
+	_hp_back = ColorRect.new()
+	_hp_back.color = Color(1, 1, 1, 0.12)
+	_hp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_holder.add_child(_hp_back)
+	_hp_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hp_fill = ColorRect.new()
+	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_holder.add_child(_hp_fill)
+	_hp_fill.size = Vector2(PH.HUD_HEALTH_BAR_WIDTH, 14)
+	_hp_text = _label(18, HORIZONTAL_ALIGNMENT_LEFT)
+	_hp_text.label_settings.outline_size = 4
+	_hp_row.add_child(_hp_text)
+	_info = _label(17, HORIZONTAL_ALIGNMENT_LEFT)
+	_info.label_settings.outline_size = 4
+	_info.modulate = Color(1, 1, 1, 0.9)
+	status_col.add_child(_info)
+
+	# Weapon / ammo / gadget panel, bottom right (hunters and the armed Last Stand prop).
+	_ammo_panel = _hud_panel(0.55)
+	_ammo_panel.visible = false
+	add_child(_ammo_panel)
+	_ammo_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_ammo_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_ammo_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ammo_panel.offset_right = -16
+	_ammo_panel.offset_bottom = -16
+	var ammo_col := VBoxContainer.new()
+	ammo_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ammo_col.add_theme_constant_override("separation", 0)
+	_ammo_panel.add_child(ammo_col)
+	var ammo_row := HBoxContainer.new()
+	ammo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ammo_row.alignment = BoxContainer.ALIGNMENT_END
+	ammo_row.add_theme_constant_override("separation", 6)
+	ammo_col.add_child(ammo_row)
+	_ammo_big = _label(46, HORIZONTAL_ALIGNMENT_RIGHT)
+	_ammo_big.label_settings.outline_size = 6
+	ammo_row.add_child(_ammo_big)
+	_ammo_max = _label(22, HORIZONTAL_ALIGNMENT_LEFT)
+	_ammo_max.label_settings.outline_size = 4
+	_ammo_max.modulate = Color(1, 1, 1, 0.65)
+	_ammo_max.size_flags_vertical = Control.SIZE_SHRINK_END
+	ammo_row.add_child(_ammo_max)
+	_ammo_name = _label(17, HORIZONTAL_ALIGNMENT_RIGHT)
+	_ammo_name.label_settings.outline_size = 4
+	_ammo_name.label_settings.font_color = Color(1.0, 0.85, 0.45)
+	ammo_col.add_child(_ammo_name)
+	_ammo_extra = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
+	_ammo_extra.label_settings.outline_size = 4
+	_ammo_extra.modulate = Color(1, 1, 1, 0.85)
+	ammo_col.add_child(_ammo_extra)
 
 	# Small night-only flashlight charge bar in the bottom-right corner.
 	_battery_box = ColorRect.new()
@@ -295,10 +450,10 @@ func _ready() -> void:
 	_battery_box.visible = false
 	add_child(_battery_box)
 	_battery_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_battery_box.offset_left = -238
-	_battery_box.offset_top = -60
-	_battery_box.offset_right = -24
-	_battery_box.offset_bottom = -40
+	_battery_box.offset_left = -232
+	_battery_box.offset_top = -172
+	_battery_box.offset_right = -18
+	_battery_box.offset_bottom = -152
 	_battery_fill = ColorRect.new()
 	_battery_fill.color = Color(1.0, 0.85, 0.3)
 	_battery_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -309,14 +464,17 @@ func _ready() -> void:
 	_battery_label.visible = false
 	add_child(_battery_label)
 	_battery_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_battery_label.offset_left = -238
-	_battery_label.offset_top = -82
-	_battery_label.offset_right = -24
-	_battery_label.offset_bottom = -62
+	_battery_label.offset_left = -232
+	_battery_label.offset_top = -194
+	_battery_label.offset_right = -18
+	_battery_label.offset_bottom = -174
 
-	_roster = _label(20, HORIZONTAL_ALIGNMENT_LEFT)
-	add_child(_roster)
-	_roster.position = Vector2(24, 24)
+	_roster_panel = _hud_panel(0.5)
+	add_child(_roster_panel)
+	_roster_panel.position = Vector2(16, 16)
+	_roster = _label(18, HORIZONTAL_ALIGNMENT_LEFT)
+	_roster.label_settings.outline_size = 4
+	_roster_panel.add_child(_roster)
 
 	_sniper_marker = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_sniper_marker.modulate = Color(1.0, 0.12, 0.08, 0.0)
@@ -329,9 +487,10 @@ func _ready() -> void:
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_feed)
 	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_feed.offset_left = -520
-	_feed.offset_right = -20
-	_feed.offset_top = 20
+	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_feed.offset_right = -16
+	_feed.offset_top = 104 # below the top bar, so long help lines never run into it
+	_feed.add_theme_constant_override("separation", 4)
 
 
 	if Net.args.has("hide-hud"): # screenshot/debug hook
@@ -393,6 +552,35 @@ func _build_scoreboard() -> void:
 	_board_rows = VBoxContainer.new()
 	_board_rows.add_theme_constant_override("separation", 3)
 	box.add_child(_board_rows)
+
+
+## A dark rounded HUD panel that sizes itself to its content.
+func _hud_panel(alpha: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.04, 0.07, alpha)
+	st.set_corner_radius_all(10)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 8
+	st.content_margin_bottom = 9
+	panel.add_theme_stylebox_override("panel", st)
+	return panel
+
+
+## Anchor a self-sizing control at the screen centre, growing sideways and downwards from `top`.
+func _center_below(c: Control, top: float) -> void:
+	c.anchor_left = 0.5
+	c.anchor_right = 0.5
+	c.anchor_top = 0.5
+	c.anchor_bottom = 0.5
+	c.offset_left = 0
+	c.offset_right = 0
+	c.offset_top = top
+	c.offset_bottom = top
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.grow_vertical = Control.GROW_DIRECTION_END
 
 
 ## A plain (non-outlined-to-death) label for the scoreboard and award cards.
@@ -652,11 +840,21 @@ func add_feed(text: String, kind := "info") -> void:
 	l.bbcode_enabled = true
 	l.fit_content = true
 	l.scroll_active = false
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("normal_font_size", 20)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	l.add_theme_constant_override("outline_size", 6)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_END
+	l.add_theme_font_size_override("normal_font_size", 18)
+	l.add_theme_font_size_override("bold_font_size", 18)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("outline_size", 3)
+	var chip_box := StyleBoxFlat.new()
+	chip_box.bg_color = Color(0.03, 0.04, 0.07, 0.55)
+	chip_box.set_corner_radius_all(6)
+	chip_box.content_margin_left = 10
+	chip_box.content_margin_right = 10
+	chip_box.content_margin_top = 3
+	chip_box.content_margin_bottom = 4
+	l.add_theme_stylebox_override("normal", chip_box)
 	var color := Color(1, 1, 1)
 	match kind: # finds are yellow, sniper kills red, everything else stays white
 		"find":
@@ -674,7 +872,7 @@ func add_feed(text: String, kind := "info") -> void:
 				chip = "[bgcolor=#%s] [color=#ffffff][b]%s[/b][/color] [/bgcolor] " % [
 					chip_color.to_html(false), tag.to_upper()]
 				text = text.substr(close + 1).strip_edges()
-	l.text = "[right]%s%s[/right]" % [chip, text]
+	l.text = "%s%s" % [chip, text]
 	_feed.add_child(l)
 	while _feed.get_child_count() > 6:
 		var old := _feed.get_child(0)
@@ -815,6 +1013,13 @@ func _process(_delta: float) -> void:
 		_new_hint.visible = false
 		_info.text = ""
 		_roster.text = ""
+		_top_panel.visible = false
+		_roster_panel.visible = false
+		_status_panel.visible = false
+		_ammo_panel.visible = false
+		_recap_panel.visible = false
+		_vote_panel.visible = false
+		_low_hp.visible = false
 		_cross.visible = false
 		_scope.visible = false
 		_blind.visible = false
@@ -827,6 +1032,8 @@ func _process(_delta: float) -> void:
 		_center.text = "Connecting..."
 		return
 
+	_top_panel.visible = true
+	_status_panel.visible = true
 	var phase: int = game.phase
 	var t := ceili(maxf(game.time_left, 0.0))
 	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
@@ -849,21 +1056,22 @@ func _process(_delta: float) -> void:
 			tags += "  -  NIGHT"
 		if game.weather != PH.WEATHER_OFF:
 			tags += "  -  " + PH.weather_name(game.weather).to_upper()
-		_top.text = "LOBBY  -  %s%s  -  %d player(s)" % [MapBuilder.map_name(game.map_id), tags, Net.players.size()]
+		_top.text = "LOBBY  ·  %s%s  ·  %d player%s" % [MapBuilder.map_name(game.map_id), tags.replace("  -  ", "  ·  "),
+			Net.players.size(), "" if Net.players.size() == 1 else "s"]
 		var lines := PackedStringArray(["Players:"])
 		for id in Net.players:
 			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))
 		lines.append("")
-		lines.append("Hide %ds  -  Hunt %d:%02d  -  1 hunter per %d" % [
+		lines.append("Hide %ds  ·  Hunt %d:%02d  ·  1 hunter per %d" % [
 			roundi(game.hide_time), floori(game.hunt_time / 60.0), roundi(game.hunt_time) % 60, game.players_per_hunter])
 		if multiplayer.is_server():
 			lines.append("(change map and times in the Esc menu)")
 		_roster.text = "\n".join(lines)
 	elif phase == PH.Phase.MATCH_OVER:
-		_top.text = "MATCH OVER  -  next match in %s" % clock
+		_top.text = "MATCH OVER  ·  next match in %s" % clock
 		_roster.text = ""
 	else:
-		_top.text = "Round %d  -  %s  -  %s" % [game.round_num, PH.phase_name(phase), clock]
+		_top.text = "ROUND %d  ·  %s  ·  %s" % [game.round_num, PH.phase_name(phase).to_upper(), clock]
 		_roster.text = ""
 
 	_recap.text = ""
@@ -879,10 +1087,18 @@ func _process(_delta: float) -> void:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
 		_center.text = parts[0]
 		_recap.text = parts[1] if parts.size() > 1 else ""
+		var low := parts[0].to_lower()
+		var win_color := Color(1, 1, 1)
+		if low.contains("hunters win"):
+			win_color = Color(1.0, 0.62, 0.42)
+		elif low.contains("props win"):
+			win_color = Color(0.55, 1.0, 0.65)
+		_center.label_settings.font_color = win_color
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
 		_recap.text = str(game.status_text)
 	elif phase == PH.Phase.LOBBY:
+		_center.label_settings.font_color = Color(1, 1, 1)
 		var can_start: bool = multiplayer.is_server() or game.dedicated
 		_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
 	else:
@@ -897,10 +1113,24 @@ func _process(_delta: float) -> void:
 	if phase == PH.Phase.HIDING and me.team == PH.Team.PROP and _intro_phase != phase:
 		_intro_phase = phase
 		_intro_left = 2.5
-		_intro.text = "YOU ARE A PROP\nPress E on an object to disguise"
+		_intro.text = "YOU ARE A PROP\nPress %s on an object to disguise" % _k("use")
+		_intro.label_settings.font_color = Color(1.0, 0.86, 0.5)
 		print("[PH] %s: intro (prop)" % Net.local_name)
 	elif phase != PH.Phase.HIDING:
 		_intro_phase = -1
+	if phase == PH.Phase.HUNTING and _banner_phase != phase:
+		_banner_phase = phase
+		if me.alive and (me.team == PH.Team.HUNTER or me.team == PH.Team.PROP):
+			_intro_left = 2.2
+			if me.team == PH.Team.HUNTER:
+				_intro.text = "THE HUNT IS ON\nFind every prop - fakes hurt you"
+				_intro.label_settings.font_color = Color(1.0, 0.6, 0.4)
+			else:
+				_intro.text = "HUNTERS RELEASED\nStay still, stay hidden"
+				_intro.label_settings.font_color = Color(0.55, 1.0, 0.65)
+			print("[PH] %s: hunt banner" % Net.local_name)
+	elif phase != PH.Phase.HUNTING:
+		_banner_phase = -1
 	if _intro_left > 0.0:
 		_intro_left = maxf(_intro_left - _delta, 0.0)
 		_intro.visible = true
@@ -918,7 +1148,9 @@ func _process(_delta: float) -> void:
 				line += "  <- your vote"
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
+		_vote_text.text = _vote_bbcode(me)
 		_recap.text = "" # the vote replaces the recap for the last 5 s
+	_vote_panel.visible = _vote.visible
 	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
 	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board
 	if phase == PH.Phase.LOBBY and not _awards.is_empty():
@@ -931,6 +1163,17 @@ func _process(_delta: float) -> void:
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else Color(1, 1, 1)
 	_sub.text = _help(me, phase)
 	_info.text = _status(me, phase)
+	_update_status_panel(me, phase)
+	_update_ammo_panel(me, phase)
+	_roster_panel.visible = not _roster.text.is_empty()
+	_notice.visible = phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER and not show_board
+	var hp_frac := float(me.health) / maxf(float(me.max_health), 1.0)
+	_low_hp.visible = me.alive and hp_frac < PH.HUD_LOW_HEALTH \
+		and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
+	if _low_hp.visible:
+		var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
+		(_low_hp.material as ShaderMaterial).set_shader_parameter("strength",
+			clampf(1.0 - hp_frac / PH.HUD_LOW_HEALTH, 0.25, 1.0) * pulse)
 	var show_battery: bool = game.night and me.team == PH.Team.HUNTER and me.alive \
 		and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	_battery_box.visible = show_battery
@@ -947,17 +1190,23 @@ func _process(_delta: float) -> void:
 	_update_sniper_marker(me)
 	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	_death_label.visible = dying or Net.args.has("hold-death")
+	_death_band.visible = _death_label.visible
 	if dying:
 		_death_label.text = "FOUND BY %s\nwith the %s" % [me.kill_cam_killer_name(), me.kill_cam_weapon()]
 		_center.text = ""
 		_recap.text = ""
 	elif Net.args.has("hold-death"): # screenshot hook
 		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
+		_center.text = ""
+		_new_hint.visible = false
 	else:
 		_death_label.text = ""
+	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
 		_blind_label.text = "HUNTERS - GET READY"
 		_blind_count.text = "%d" % t
+		var frac := clampf(game.time_left / maxf(float(game.hide_time), 1.0), 0.0, 1.0)
+		_blind_bar.offset_right = _blind_bar.offset_left + 380.0 * frac
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 4.0), BLIND_TIPS.size())
 		_blind_tip.text = BLIND_TIPS[tip_i]
 
@@ -994,26 +1243,30 @@ func _help(me: Node, phase: int) -> String:
 	if phase == PH.Phase.MATCH_OVER:
 		return "Match over - MVP and stats above. Scores reset when the summary ends."
 	if phase == PH.Phase.LOBBY:
-		return "WASD move  -  Space jump  -  Shift sprint  -  Tab scores  -  Y chat  -  Esc menu"
+		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  Esc menu" % [
+			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat")]
 	if phase == PH.Phase.ROUND_OVER:
-		return "Back to the lobby in a moment...  -  1-%d: vote for the next map" % mini(6, MapBuilder.count()) \
+		return "Back to the lobby in a moment  ·  1-%d: vote for the next map" % mini(6, MapBuilder.count()) \
 			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
 	if not me.alive:
 		if me.team == PH.Team.NONE:
 			return "Spectating - you will join the next round."
 		var target: Node = me.spectate_target()
 		if target:
-			return "Watching %s (%s)  -  Click / Right click: next / previous  -  %s: free camera" % [
+			return "Watching %s (%s)  ·  Click / right click: next / previous  ·  %s free camera" % [
 				target.display_name, PH.team_name(target.team), Net.key_text("free_cam")]
-		return "Free cam - %d m/s  -  WASD/Space/Ctrl: fly  -  Shift: fast (3x)  -  %s: follow cam" % [
+		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
 	if me.team == PH.Team.HUNTER:
-		return "Left click: shoot  -  1/2: AK/shotgun  -  R: reload  -  Q: scanner  -  G: grenade  -  Ctrl: crouch  -  Fake props hurt you." + (
-			"\nNight: L toggles your flashlight - watch the battery." if game.night else "")
+		return "Click shoot  ·  1/2 weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s" % [
+			_k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
+			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
-		return "LAST STAND - Left click: shoot (%d rounds)  -  Right click: zoom  -  Shift: steady aim  -  E: disguise" % PH.SNIPER_AMMO
+		return "LAST STAND  ·  Click shoot  ·  Right click zoom  ·  %s steady aim  ·  %s disguise" % [
+			_k("sprint"), _k("use")]
 	if me.team == PH.Team.PROP:
-		return "E: disguise  -  F: decoy clone  -  R: lock rotation  -  T: taunt (+%d pt)  -  U: unstuck  -  C: freeze" % PH.SCORE_TAUNT
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  %s taunt (+%d)  ·  %s freeze  ·  %s unstuck" % [
+			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), PH.SCORE_TAUNT, _k("freeze"), _k("unstuck")]
 	return ""
 
 
@@ -1024,34 +1277,103 @@ func _status(me: Node, phase: int) -> String:
 		var mode := "Spectating"
 		if me.free_cam or me.spectate_target() == null:
 			mode = "Free cam - %d m/s (Shift: fast)" % roundi(me.free_cam_speed())
-		return "Room: %s\n%s  -  %s  -  OUT" % [me.room_name, PH.team_name(me.team), mode]
-	var s := "Room: %s\n%s  -  Health %d / %d  -  Score %d" % [
-		me.room_name, PH.team_name(me.team), me.health, me.max_health, me.score]
+		return "Room: %s\n%s" % [me.room_name, mode]
+	var s := "Room: %s" % me.room_name
 	if me.team == PH.Team.HUNTER:
-		var weapon_text := "Shotgun" if me.weapon == 1 else "AK-47 %d/%d" % [me.ak_ammo, PH.AK_MAG]
-		if me.weapon == 0 and me.reloading:
-			weapon_text = "AK-47 reloading..."
-		s += "\nWeapon: %s  -  Scanner: %d/%d (Q)  -  Grenade: %s" % [
-			weapon_text, me.scanner_uses, PH.SCANNER_USES,
-			"ready (G)" if me.grenades_left > 0 else "used"]
-		s += "\nStamina: %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
-			" (recovering)" if me.stamina <= 0.0 else ""]
-		if game.night:
-			s += "\nFlashlight: %s %d%% (L)" % ["on" if me.flashlight_on else "off",
-				roundi(me.battery * 100.0)]
+		if me.stamina < PH.STAMINA_MAX - 0.01:
+			s += "\nStamina %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
+				"  (recovering)" if me.stamina <= 0.0 else ""]
 		if me.crouching:
 			s += "\nCrouching - smaller and quieter"
-	if me.team == PH.Team.PROP:
-		s += "\nDisguise: %s%s  -  Clone: %s (F)" % [PropLibrary.prop_name(me.current_form()),
-			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used"]
+	if me.team == PH.Team.PROP and not me.armed:
+		s += "\nDisguise: %s%s  ·  Clone %s (%s)" % [PropLibrary.prop_name(me.current_form()),
+			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used", _k("clone")]
 		if me.freezing:
 			s += "\nFROZEN - cannot move, jump or turn (%s %s)" % [Net.key_text("freeze"), "to unfreeze" if Settings.freeze_toggle else "held"]
 		if me.speed_burst_left() > 0.0:
 			s += "\nAdrenaline! %.1fs" % me.speed_burst_left()
-	if me.armed:
-		var rifle := "Rifle %d/%d%s" % [me.ammo, PH.SNIPER_AMMO, "  (empty)" if me.ammo <= 0 else ""]
-		s += "\n%s  -  steady aim %.1f s (hold Shift while scoped)" % [rifle, me.steady_time_left()]
 	return s
+
+
+## Header line + health bar of the bottom-left panel.
+func _update_status_panel(me: Node, phase: int) -> void:
+	var team_color := Color(1.0, 0.5, 0.36) if me.team == PH.Team.HUNTER else Color(0.45, 0.9, 0.6)
+	if me.team == PH.Team.NONE:
+		team_color = Color(0.75, 0.78, 0.85)
+	if phase == PH.Phase.LOBBY:
+		_status_head.text = Net.player_name(me.peer_id)
+		_status_head.label_settings.font_color = Color(1.0, 0.85, 0.45)
+		_info.text = "Room: %s" % me.room_name
+		_hp_row.visible = false
+		return
+	var team_text := PH.team_name(me.team).to_upper() if me.team != PH.Team.NONE else "SPECTATOR"
+	if me.armed:
+		team_text = "LAST STAND"
+		team_color = Color(1.0, 0.4, 0.32)
+	_status_head.text = "%s  ·  %d pt%s%s" % [team_text, me.score, "" if me.score == 1 else "s",
+		"" if me.alive else "  ·  OUT"]
+	_status_head.label_settings.font_color = team_color
+	_hp_row.visible = me.alive and me.team != PH.Team.NONE
+	if _hp_row.visible:
+		var frac := clampf(float(me.health) / maxf(float(me.max_health), 1.0), 0.0, 1.0)
+		_hp_fill.size = Vector2(PH.HUD_HEALTH_BAR_WIDTH * frac, 14)
+		_hp_fill.color = Color(0.4, 0.9, 0.5).lerp(Color(1.0, 0.82, 0.3), clampf((0.7 - frac) / 0.35, 0.0, 1.0)) \
+			if frac > PH.HUD_LOW_HEALTH else Color(1.0, 0.3, 0.25)
+		_hp_text.text = "%d / %d" % [me.health, me.max_health]
+
+
+## Weapon, ammo and gadgets (bottom right) for living hunters and the armed Last Stand prop.
+func _update_ammo_panel(me: Node, phase: int) -> void:
+	var active := phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING
+	_ammo_panel.visible = active and me.alive and (me.team == PH.Team.HUNTER or me.armed)
+	if not _ammo_panel.visible:
+		return
+	if me.armed:
+		_ammo_big.text = str(me.ammo)
+		_ammo_max.text = "/ %d" % PH.SNIPER_AMMO
+		_ammo_big.label_settings.font_color = Color(1.0, 0.35, 0.3) if me.ammo <= 0 else Color(1, 1, 1)
+		_ammo_name.text = "SNIPER RIFLE" + ("  ·  EMPTY" if me.ammo <= 0 else "")
+		_ammo_extra.text = "Steady aim %.1f s (hold %s while scoped)" % [me.steady_time_left(), _k("sprint")]
+		return
+	var pips := func(n: int, total: int) -> String:
+		return "●".repeat(maxi(n, 0)) + "○".repeat(maxi(total - n, 0))
+	_ammo_extra.text = "Scanner %s (%s)   Grenade %s (%s)" % [pips.call(me.scanner_uses, PH.SCANNER_USES),
+		_k("scanner"), pips.call(me.grenades_left, 1), _k("grenade")]
+	if me.weapon == 1:
+		_ammo_big.text = "%d×" % PH.SHOTGUN_PELLETS
+		_ammo_max.text = "pellets"
+		_ammo_big.label_settings.font_color = Color(1, 1, 1)
+		_ammo_name.text = "SHOTGUN"
+		return
+	_ammo_big.text = str(me.ak_ammo)
+	_ammo_max.text = "/ %d" % PH.AK_MAG
+	var low: bool = me.ak_ammo <= PH.AK_MAG / 5
+	_ammo_big.label_settings.font_color = Color(1.0, 0.4, 0.32) if low else Color(1, 1, 1)
+	if me.reloading:
+		_ammo_name.text = "AK-47  ·  RELOADING..."
+	elif me.ak_ammo <= 0:
+		_ammo_name.text = "AK-47  ·  %s TO RELOAD" % _k("lock_rotation")
+	else:
+		_ammo_name.text = "AK-47"
+
+
+## The map vote as a small table: number, name, votes, your pick.
+func _vote_bbcode(me: Node) -> String:
+	var n_maps := mini(6, MapBuilder.count())
+	var lines := PackedStringArray(["[center][color=#ffd36b][b]NEXT MAP[/b][/color]  [color=#ffffff99]press 1-%d to vote[/color][/center]" % n_maps])
+	for i in n_maps:
+		var votes := int(game.vote_counts.get(i, 0))
+		var mine: bool = me.my_vote == i
+		var name_color := "#ffd36b" if mine else "#ffffff"
+		lines.append("[color=#ffd36b][b]%d[/b][/color]   [color=%s]%s[/color]  [color=#ffffff80]%s[/color]   [color=#8fe39f]%s[/color]%s" % [
+			i + 1, name_color, MapBuilder.map_name(i), MapBuilder.desc(i),
+			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#ffd36b]< your vote[/color]" if mine else ""])
+	return "\n".join(lines)
+
+
+## The key currently bound to an input action, for help lines.
+func _k(action: String) -> String:
+	return Net.key_text(action)
 
 
 ## Ping for one peer: local, the server (from a client) or another client (server only).

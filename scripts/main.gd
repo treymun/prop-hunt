@@ -40,8 +40,9 @@ var _discover_name := ""
 var _discover_wait := 0.0
 var _discover_timeout_logged := false
 const MENU_ORBIT_SPEED := 0.07 # radians per second
-const MENU_ORBIT_RADIUS := 27.0
-const MENU_ORBIT_HEIGHT := 22.0
+const MENU_MAP := 4 # the open-air Playground reads best from the orbit camera
+const MENU_ORBIT_RADIUS := 30.0
+const MENU_ORBIT_HEIGHT := 13.0
 const MENU_HELP_TEXT := """[font_size=19][color=#9fd4ff]Goal[/color][/font_size]
 Most players are props: press E while looking at an object to become it, then hide.
 Hunters must find and shoot every prop before the clock runs out. Shooting a real prop
@@ -67,8 +68,10 @@ ends with an MVP summary, then scores reset.
 
 [font_size=19][color=#9fd4ff]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
-Y - chat.  Enter - start the round (host).  Esc - menu.  F10 - leave.
-When you are out: click / right click to watch players, V toggles the free camera (Shift: fast)."""
+Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
+Y - chat.  Enter - start the round (host).  Esc - menu.  F1 - hide the HUD.  F10 - leave.
+When you are out: click / right click to watch players, V toggles the free camera (Shift: fast).
+Every key can be changed in Esc > Controls > Change key bindings."""
 
 
 func _ready() -> void:
@@ -96,6 +99,7 @@ func _ready() -> void:
 		print("[PH] vsync off (test arg)")
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
+	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
 	_build_menu()
 	_build_pause_menu()
 	_build_menu_world.call_deferred()
@@ -552,18 +556,12 @@ func _option(parent: Control, text: String, items: Array, selected: int, apply: 
 
 ## Full-screen key rebinding panel, opened from the Esc menu.
 func _build_controls_panel() -> void:
-	_controls_panel = PanelContainer.new()
-	_controls_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_controls_panel.visible = false
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.04, 0.06, 1.0)
-	st.set_content_margin_all(44)
-	_controls_panel.add_theme_stylebox_override("panel", st)
-	_pause.add_child(_controls_panel)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
-	_controls_panel.add_child(col)
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause.add_child(holder)
+	_controls_panel = _card_overlay(holder, Vector2(720, 680))
+	var col: VBoxContainer = _controls_panel.get_meta("column")
 
 	var title := Label.new()
 	title.text = "CONTROLS"
@@ -595,7 +593,7 @@ func _build_controls_panel() -> void:
 		grid.add_child(l)
 		var b := Button.new()
 		b.text = Net.key_text(action)
-		b.custom_minimum_size = Vector2(230, 34)
+		b.custom_minimum_size = Vector2(200, 32)
 		b.pressed.connect(_start_rebind.bind(action, b))
 		grid.add_child(b)
 		_rebind_buttons[action] = b
@@ -802,22 +800,23 @@ func _build_menu() -> void:
 	_status.modulate = Color(1, 1, 1, 0.7)
 	box.add_child(_status)
 
+	var version := Label.new()
+	version.text = "Prop Hunt  v%s" % str(ProjectSettings.get_setting("application/config/version", ""))
+	version.add_theme_font_size_override("font_size", 13)
+	version.modulate = Color(1, 1, 1, 0.45)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.offset_right = -16
+	version.offset_bottom = -10
+	_menu.add_child(version)
+
 	_build_help_panel()
 
 
 func _build_help_panel() -> void:
-	_menu_help = PanelContainer.new()
-	_menu_help.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu_help.visible = false
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.04, 0.06, 1.0)
-	st.set_content_margin_all(44)
-	_menu_help.add_theme_stylebox_override("panel", st)
-	_menu.add_child(_menu_help)
-
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
-	_menu_help.add_child(col)
+	_menu_help = _card_overlay(_menu, Vector2(940, 800))
+	var col: VBoxContainer = _menu_help.get_meta("column")
 
 	var title := Label.new()
 	title.text = "HOW TO PLAY"
@@ -831,7 +830,7 @@ func _build_help_panel() -> void:
 	text.text = MENU_HELP_TEXT
 	text.scroll_active = true
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 15)
+	text.add_theme_font_size_override("normal_font_size", 16)
 	text.add_theme_color_override("default_color", Color(0.9, 0.92, 0.96))
 	col.add_child(text)
 
@@ -847,6 +846,37 @@ func _show_help(on := true) -> void:
 	_menu_help.visible = on
 
 
+## A dimmed full-screen overlay with a centred rounded card (How to play, key bindings).
+## Returns the overlay; the card's VBox column is stored in its "column" meta.
+func _card_overlay(parent: Control, card_size: Vector2) -> PanelContainer:
+	var overlay := PanelContainer.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	var dim := StyleBoxFlat.new()
+	dim.bg_color = Color(0.01, 0.015, 0.03, 0.82)
+	overlay.add_theme_stylebox_override("panel", dim)
+	parent.add_child(overlay)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = card_size
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.08, 0.12, 0.97)
+	st.set_corner_radius_all(14)
+	st.set_content_margin_all(30)
+	st.set_border_width_all(1)
+	st.border_color = Color(1.0, 0.82, 0.4, 0.3)
+	st.shadow_color = Color(0, 0, 0, 0.5)
+	st.shadow_size = 18
+	card.add_theme_stylebox_override("panel", st)
+	center.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	card.add_child(col)
+	overlay.set_meta("column", col)
+	return overlay
+
+
 ## Slowly orbit a real map behind the main menu (windowed, menu only).
 func _build_menu_world() -> void:
 	if _menu_world != null or game != null or DisplayServer.get_name() == "headless":
@@ -856,13 +886,13 @@ func _build_menu_world() -> void:
 	_menu_world = Node3D.new()
 	_menu_world.name = "MenuWorld"
 	add_child(_menu_world)
-	MapBuilder.build(_menu_world, 0)
+	MapBuilder.build(_menu_world, MENU_MAP)
 	_menu_cam = Camera3D.new()
 	_menu_cam.fov = 70.0
 	_menu_world.add_child(_menu_cam)
 	_menu_cam.make_current()
 	_update_menu_camera()
-	print("[PH] menu: orbiting the %s map" % MapBuilder.map_name(0))
+	print("[PH] menu: orbiting the %s map" % MapBuilder.map_name(MENU_MAP))
 
 
 func _destroy_menu_world() -> void:

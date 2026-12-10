@@ -914,3 +914,21 @@ full smoke suite run.
 - `--vsync=0` test flag; `--perf-log` also prints `fps=` and `draws=`. Uncapped FPS at Medium
   (first room view): 766 / 590 / 573 / 502 / 715 / 375.
 - Before/after room shots: C:\PropHuntBoss\mapshotsefore and fter (bash shoot.sh DIR re-shoots).
+
+## 2026-12-09 - Whole-game polish pass (menus + HUD)
+- New `scripts/ui_theme.gd` (UiTheme): one code-built theme merged into the default theme at startup.
+  Sliders now show their empty track, on/off switches read clearly when off, buttons/fields/tabs/
+  drop-downs/scroll bars share one dark + gold style.
+- Main menu orbits the Playground (the roofed Warehouse only showed roofs) at a lower, closer orbit;
+  version label bottom-right (project version is now 1.4.0). How to play and the key bindings
+  panel are centred cards instead of full-screen black pages; the help lists crouch, freeze,
+  flashlight, F1 and where to rebind keys.
+- HUD rebuilt into panels: top bar (round, phase, clock, key help from the live bindings), kill
+  feed chips under it on the right (no more overlap with long help lines), bottom-left status with a
+  health bar, bottom-right weapon panel (ammo count, reload state, scanner/grenade pips, sniper
+  rounds), centred recap and map-vote panels, centred award cards. Added a low-health red edge
+  pulse, a blindfold countdown bar, a hunt-start banner for both teams, green/orange round result
+  text and a dark band behind the death screen. Notices are hidden on the round-over screens so
+  they no longer print over the recap.
+- The hit health tag above a prop is now fixed-size (it used to fill the screen up close).
+- Found and fixed an exit leak (an orphan Label) before it reached the smoke test.
