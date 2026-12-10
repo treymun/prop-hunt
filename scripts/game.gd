@@ -36,6 +36,8 @@ var bots: int: # host: practice bots running (the Esc menu slider reads it)
 	get:
 		return BotLauncher.count()
 var _bots_wanted := 0
+var _round_spots: Array = [] # server: [pos, disguise, player, survived] for the end-of-round reveal
+var _reveal_root: Node3D = null # local: the reveal markers shown during ROUND_OVER / MATCH_OVER
 var taunt_log: Array = [] # local: [position, msec] of taunts heard (practice bots listen)
 var scan_log: Array = [] # local: our scanner results, newest last (practice bots read them)
 var round_num := 0
@@ -294,6 +296,9 @@ func _add_phase_sync() -> void:
 
 func _process(delta: float) -> void:
 	_update_music()
+	if _reveal_root != null and phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER:
+		_reveal_root.queue_free()
+		_reveal_root = null
 	_update_last_stand_music()
 	_update_weather_fx()
 	if not multiplayer.is_server():
@@ -769,6 +774,75 @@ func _request_start() -> void:
 
 # ---------------------------------------------------------------- rounds (server)
 
+## Server: remember where a prop hid (found = where it died, survived = where the round ended).
+func note_hide_spot(p: Node, survived: bool) -> void:
+	if not multiplayer.is_server() or (phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING):
+		return
+	var what: String = "Last Stand" if p.armed else PropLibrary.prop_name(p.current_form())
+	_round_spots.append([p.global_position, what, str(p.display_name), survived])
+
+
+## Everyone: mark every prop's hiding spot until the next round (seen through walls).
+@rpc("authority", "call_local", "reliable")
+func _reveal_spots(spots: Array) -> void:
+	if _reveal_root != null:
+		_reveal_root.queue_free()
+	_reveal_root = Node3D.new()
+	_reveal_root.name = "HideReveal"
+	add_child(_reveal_root)
+	var placed: Array[Vector3] = []
+	for s: Array in spots:
+		var pos: Vector3 = s[0]
+		var survived := bool(s[3])
+		var stack := 0 # labels of props that hid close together are stacked, not drawn on top
+		for q: Vector3 in placed:
+			if q.distance_to(pos) < 4.0:
+				stack += 1
+		placed.append(pos)
+		var col := PH.REVEAL_SURVIVED if survived else PH.REVEAL_FOUND
+		var beam := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.07
+		cyl.bottom_radius = 0.12
+		cyl.height = 2.6
+		beam.mesh = cyl
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = true
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.6)
+		beam.material_override = mat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.position = pos + Vector3.UP * 1.3
+		_reveal_root.add_child(beam)
+		var ring := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.7
+		disc.bottom_radius = 0.7
+		disc.height = 0.03
+		ring.mesh = disc
+		ring.material_override = mat
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.position = pos + Vector3.UP * 0.05
+		_reveal_root.add_child(ring)
+		var label := Label3D.new()
+		label.text = "%s
+%s - %s" % [str(s[2]), str(s[1]), "survived" if survived else "found"]
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.fixed_size = true
+		label.pixel_size = 0.0011
+		label.font_size = 40
+		label.outline_size = 12
+		label.modulate = col
+		label.offset = Vector2(0, 100 * stack)
+		label.position = pos + Vector3.UP * 2.75
+		_reveal_root.add_child(label)
+	print("[PH] %s: hiding spots revealed (%d)" % [Net.local_name, spots.size()])
+	if hud:
+		hud.notice("Hiding spots are marked - see where everyone was!")
+
+
 func start_round() -> void:
 	if not multiplayer.is_server() or phase != PH.Phase.LOBBY:
 		return
@@ -849,6 +923,13 @@ func _end_round(winner: int, text: String) -> void:
 			print("[PH] quitting after %d round(s)" % round_num)
 			Sfx.quit_clean(get_tree()))
 	var survivors := PackedStringArray()
+	for p in all_players():
+		if p.team == PH.Team.PROP and p.alive:
+			note_hide_spot(p, true)
+	if not _round_spots.is_empty():
+		print("[PH] reveal: %d hiding spot(s)" % _round_spots.size())
+		_reveal_spots.rpc(_round_spots)
+	_round_spots = []
 	for p in all_players():
 		if winner == PH.Team.HUNTER and p.team == PH.Team.HUNTER:
 			p.score += PH.SCORE_HUNTERS_WIN

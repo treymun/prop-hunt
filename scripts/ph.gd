@@ -26,6 +26,8 @@ const MATCH_ROUNDS := 6 # default rounds per match (host setting)
 const STEP_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",
 	"tile": "tile", "vinyl": "tile", "painted": "tile", "plaster": "tile", "carpet": "carpet",
 	"fabric": "carpet", "metal": "metal", "painted_metal": "metal"}
+const REVEAL_SURVIVED := Color(0.45, 1.0, 0.55) # end-of-round hiding spot markers
+const REVEAL_FOUND := Color(1.0, 0.45, 0.4)
 # Practice bots (BotBrain), indexed by difficulty 0 Easy, 1 Normal, 2 Hard
 const BOT_DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts

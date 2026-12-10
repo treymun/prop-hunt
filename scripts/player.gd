@@ -1168,6 +1168,8 @@ func _server_shoot(origin: Vector3, dir: Vector3, requested_weapon: int = 0) -> 
 func server_damage(amount: int) -> bool:
 	health = maxi(health - amount, 0)
 	if health == 0 and alive:
+		if team == PH.Team.PROP:
+			_game().note_hide_spot(self, false) # for the end-of-round reveal
 		alive = false
 		deaths += 1
 		return true
