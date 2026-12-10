@@ -50,6 +50,7 @@ extends RefCounted
 static var _defs: Array = []
 static var _lamp_mat: StandardMaterial3D
 static var _window_mat: StandardMaterial3D
+static var _window_mat_clear: StandardMaterial3D
 
 
 static func defs() -> Array:
@@ -66,6 +67,7 @@ static func count() -> int:
 ## Window glass lives in this class rather than Materials, so clear it here too.
 static func refresh_graphics() -> void:
 	_window_mat = null
+	_window_mat_clear = null
 	Materials.refresh()
 
 
@@ -3592,7 +3594,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for s in d.get("solids", []):
 		_solid(map, s[0], s[1], s[2], str(s[3]) if s.size() > 3 else "")
 	for win in d.get("windows", []):
-		_window(map, win[0], win[1], float(win[2]))
+		_window(map, win[0], win[1], float(win[2]), win.size() > 3 and bool(win[3]))
 	for hp in d.get("hoops", []):
 		_hoop(map, hp[0], float(hp[1]))
 	for tr in d.get("trees", []):
@@ -4309,28 +4311,36 @@ static func _railing(map: Node3D, a: Vector3, b: Vector3, color: Color) -> void:
 
 
 ## A high strip window: dark frame, mullions, lit glass and a sill that faces the room.
-static func _window(map: Node3D, center: Vector3, size: Vector3, yaw_deg: float) -> void:
+static func _window(map: Node3D, center: Vector3, size: Vector3, yaw_deg: float, clear := false) -> void:
 	var g := Node3D.new()
 	g.position = center
 	g.rotation_degrees.y = yaw_deg
 	map.add_child(g)
 	var w := size.x
 	var h := size.y
-	if _window_mat == null:
-		# Clean, low-opacity glazing so the yard and sky actually read through the glass.
-		_window_mat = StandardMaterial3D.new()
-		_window_mat.albedo_color = Color(0.62, 0.78, 0.92, 0.22)
-		_window_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_window_mat.roughness = 0.08
-		_window_mat.metallic = 0.0
-		_window_mat.metallic_specular = 0.55
-		_window_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_window_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	var glass_mat: StandardMaterial3D
+	if clear:
+		# A real opening needs clean, low-opacity glazing so the sky and yard read through it.
+		if _window_mat_clear == null:
+			_window_mat_clear = StandardMaterial3D.new()
+			_window_mat_clear.albedo_color = Color(0.62, 0.78, 0.92, 0.22)
+			_window_mat_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_window_mat_clear.roughness = 0.08
+			_window_mat_clear.metallic = 0.0
+			_window_mat_clear.metallic_specular = 0.55
+			_window_mat_clear.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_window_mat_clear.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		glass_mat = _window_mat_clear
+	else: # other maps keep the original frosted-looking window glass
+		if _window_mat == null:
+			_window_mat = Materials.surface("glass", Color(0.62, 0.78, 0.92), true, 0.45)
+			_window_mat.roughness = 0.12
+		glass_mat = _window_mat
 	var glass := MeshInstance3D.new()
 	var gm := BoxMesh.new()
 	gm.size = Vector3(w, h, 0.03)
 	glass.mesh = gm
-	glass.material_override = _window_mat
+	glass.material_override = glass_mat
 	g.add_child(glass)
 	var frame_mat := PropLibrary.color_material(Color(0.22, 0.24, 0.26))
 	var pieces: Array = [
