@@ -1135,3 +1135,8 @@ gold title and the engine font. Now:
 - Headless peers (dedicated servers, practice bots, smoke clients) skip the texture generation and get
   blank textures of the same size: generating them cost ~0.6 s before connecting, which pushed smoke E's
   client past its 18 s quit timer before the lobby respawn ("free camera did not reset").
+
+## 2026-12-10 - Polish pass 7 (1.12.0)
+1. Settings on the main menu: a Settings tag next to How to play opens the Esc settings panel
+   (Controls/Video/Audio/HUD; the host-only Match tab stays hidden, "Back" replaces Resume/Leave, Esc
+   closes it). Changing graphics quality there rebuilds the orbiting menu map.

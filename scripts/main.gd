@@ -12,6 +12,8 @@ var _addr_edit: LineEdit
 var _port_edit: LineEdit
 var _status: Label
 var _pause: CanvasLayer
+var _resume_btn: Button # "Resume" in a game, "Back" when the settings were opened from the main menu
+var _leave_btn: Button
 var _host_box: VBoxContainer
 var _map_pick: OptionButton
 var _map_desc: Label
@@ -152,6 +154,8 @@ func _ready() -> void:
 		var a = Net.args["join"]
 		_addr_edit.text = "127.0.0.1" if a is bool else str(a)
 		_join()
+	elif Net.args.has("open-menu"): # debug: the main menu's Settings (no game running)
+		_set_pause.call_deferred(true)
 	if Net.args.has("open-controls"): # debug: screenshot the key rebinding panel
 		_set_pause.call_deferred(true)
 		_show_controls.call_deferred(true)
@@ -181,6 +185,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if game == null:
 		if _menu_help.visible and event.is_action_pressed("ui_cancel"):
 			_menu_help.visible = false
+			get_viewport().set_input_as_handled()
+		elif _pause.visible and event.is_action_pressed("ui_cancel"):
+			_set_pause(false)
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
@@ -298,7 +305,13 @@ func _set_pause(on: bool) -> void:
 	_pause.visible = on
 	if on:
 		_refresh_host_box()
-	if game and game.hud:
+	_resume_btn.text = "Resume" if game else "Back"
+	_leave_btn.visible = game != null
+	if game == null: # opened from the main menu: settings replace the menu card, the map keeps orbiting
+		_menu.visible = not on
+		print("[PH] settings %s from the main menu" % ("opened" if on else "closed"))
+		return
+	if game.hud:
 		game.hud.visible = not on
 	_set_captured(not on)
 
@@ -373,6 +386,9 @@ func _build_pause_menu() -> void:
 		MapBuilder.refresh_graphics()
 		if game != null and game.phase == PH.Phase.LOBBY:
 			game._build_map() # safe only before a round starts; otherwise it applies on the next map
+		elif game == null and _menu_world != null: # main menu Settings: rebuild the orbiting map
+			_destroy_menu_world()
+			_build_menu_world()
 		print("[PH] graphics quality: %s" % PH.GRAPHICS_QUALITY_NAMES[i]))
 	_option(video, "Anti-aliasing", ["Off", "2x MSAA", "4x MSAA"], Settings.msaa, func(i: int) -> void:
 		Settings.msaa = i
@@ -506,6 +522,7 @@ func _build_pause_menu() -> void:
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
 	var resume := Button.new()
+	_resume_btn = resume
 	resume.text = "Resume"
 	resume.custom_minimum_size.y = 44
 	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -513,6 +530,7 @@ func _build_pause_menu() -> void:
 	row.add_child(resume)
 	_click(resume)
 	var leave := Button.new()
+	_leave_btn = leave
 	leave.text = "Leave game"
 	leave.custom_minimum_size.y = 44
 	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -792,12 +810,24 @@ func _build_menu() -> void:
 	box.add_child(practice_btn)
 	_click(practice_btn)
 
+	var help_row := HBoxContainer.new()
+	help_row.add_theme_constant_override("separation", 10)
+	box.add_child(help_row)
 	var help_btn := Button.new()
 	help_btn.text = "How to play"
-	help_btn.custom_minimum_size.y = 38
+	help_btn.custom_minimum_size.y = 40
+	help_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	help_btn.pressed.connect(_show_help)
-	box.add_child(help_btn)
+	help_row.add_child(help_btn)
 	_click(help_btn)
+	var settings_btn := Button.new()
+	settings_btn.text = "Settings"
+	settings_btn.tooltip_text = "Mouse, keys, video, audio and HUD (also Esc in a game)"
+	settings_btn.custom_minimum_size.y = 40
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_btn.pressed.connect(_set_pause.bind(true))
+	help_row.add_child(settings_btn)
+	_click(settings_btn)
 
 	var lan_gap := Control.new()
 	lan_gap.custom_minimum_size.y = 4
@@ -936,7 +966,7 @@ func _process(delta: float) -> void:
 		if _lan_timer <= 0.0:
 			_lan_timer = 0.4
 			_refresh_lan_list()
-	if _menu_world != null and _menu.visible and not _pause.visible:
+	if _menu_world != null and game == null:
 		_menu_orbit += delta * MENU_ORBIT_SPEED
 		_update_menu_camera()
 
