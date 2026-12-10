@@ -662,7 +662,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.05, 0.34, 0.03), "pos": Vector3(0.14, 0.3, -0.16), "color": Color(0.32, 0.16, 0.14)},
 		{"s": "box", "size": Vector3(0.3, 0.04, 0.12), "pos": Vector3(0, 0.54, 0), "color": Color(0.32, 0.16, 0.14)},
 	]},
-	{"name": "Trophy Cabinet", "shape": "box", "size": Vector3(1.3, 1.9, 0.48), "color": Color(0.4, 0.26, 0.16), "parts": [
+	{"name": "Trophy Cabinet", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.3, 1.9, 0.48), "color": Color(0.4, 0.26, 0.16), "parts": [
 		{"s": "box", "size": Vector3(1.3, 0.12, 0.48), "pos": Vector3(0, 0.06, 0), "color": Color(0.3, 0.19, 0.12)},
 		{"s": "box", "size": Vector3(1.14, 1.68, 0.04), "pos": Vector3(0, 0.98, -0.2), "color": Color(0.42, 0.28, 0.17)},
 		{"s": "box", "size": Vector3(0.08, 1.68, 0.44), "pos": Vector3(-0.61, 0.98, 0), "color": Color(0.36, 0.23, 0.14)},
@@ -838,7 +838,7 @@ const PROPS := [
 		{"s": "sphere", "size": Vector3(0.11, 0.11, 0.11), "pos": Vector3(0.09, 0.72, -0.05), "color": Color(0.95, 0.8, 0.3)},
 		{"s": "sphere", "size": Vector3(0.1, 0.1, 0.1), "pos": Vector3(0.03, 0.7, 0.12), "color": Color(0.9, 0.9, 0.85)},
 	]},
-	{"name": "Lawn Gnome", "shape": "box", "size": Vector3(0.5, 0.85, 0.4), "color": Color(0.25, 0.4, 0.7), "parts": [
+	{"name": "Lawn Gnome", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.5, 0.85, 0.4), "color": Color(0.25, 0.4, 0.7), "parts": [
 		{"s": "box", "size": Vector3(0.12, 0.08, 0.16), "pos": Vector3(-0.08, 0.04, 0.02), "color": DARK},
 		{"s": "box", "size": Vector3(0.12, 0.08, 0.16), "pos": Vector3(0.08, 0.04, 0.02), "color": DARK},
 		{"s": "frustum", "size": Vector3(0.28, 0.38, 0.34), "pos": Vector3(0, 0.26, 0), "color": Color(0.25, 0.4, 0.7)},
