@@ -508,6 +508,21 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   z-fights. New props 56-59 (Coffee Table, Copier, Flipchart, Archive Box) appended to `PropLibrary`,
   placed by id only. Smoke A guards the 150-220 decoy range; screenshots checked every room day and night
   before/after.
+- [x] **Office quality pass 2** (2026-12): the floor is now a real interior. A solid plaster
+  ceiling with a painted drop-grid, structural beams, crown strips, HVAC grilles, sprinkler mains and
+  flush lamps (warm reception/lounge/break, cool office/copy, blue server) sits on the existing walls;
+  the high windows got real openings in the outer shell (new `boundary_openings` key) so they show a
+  city skyline instead of a blank wall. Outside the shell: ground aprons, pavement ring, a street with
+  kerbs and lane dashes, a parking apron with five parked cars, hedge/rail fencing, ten trees, park
+  lamps and a 16-tower lit skyline. Interior dressing is visual only through the new `set_dressing`
+  (prop looks, no body/decoy/test-hit) and `lit_panels` (emissive screens/LED/city windows) keys:
+  clocks, pinboards, floor map, framed prints, door number plaques, staff safety signs, rugs, potted
+  flowers, cables, a storage tool rail/ladder, kitchen clutter, table-top overhangs and cubicle
+  partition caps/toe-kicks. Materials: fabric cubicle partitions, wood desks/tables, metal shelving,
+  painted-metal counters, concrete storage, wood lounge floor, tile reception/mail/copy, checker
+  break/server floors. Decoy count stays 219 (150-220 guard), 60 FPS at Medium and High, day/night
+  screenshots checked in every room plus all four window sides. New optional map keys: `boundary_openings`,
+  `set_dressing`, `lit_panels`, `windows`' 4th `clear` flag and an optional mat on `floor_marks`.
 - [x] **House quality/density pass** (0.9): 208 decoys (from 127). Checkered kitchen and bathroom floors,
   sage/rose/teal room accents, wainscot and baseboards throughout, framed windows inside and out, door
   frames/trims, a solid house roof with flush ceiling lamps, and a single-storey garage with a wide bay,
@@ -710,7 +725,8 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
 - The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
-  the House (pitched roof, painted ceilings, crown moulding) and Warehouse Block have solid roofs and
-  ceiling lights, while the other maps are still open to the sky.
+  the House (pitched roof, painted ceilings, crown moulding), Office (interior ceiling grid, distant
+  skyline) and Warehouse Block have solid roofs/ceilings and ceiling lights; the other maps are still
+  open to the sky.
 - LAN discovery relies on UDP broadcast, which some routers/subnets and virtual LANs (Tailscale, ZeroTier)
   do not carry; the manual address/port join still works there, and both PCs must open the discovery port.
