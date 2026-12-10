@@ -59,13 +59,13 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.6, 0.06, 0.6), "pos": Vector3(0, 0.87, 0), "color": Color(0.25, 0.3, 0.25)},
 		{"s": "box", "size": Vector3(0.2, 0.03, 0.04), "pos": Vector3(0, 0.89, 0), "color": DARK},
 	]},
-	{"name": "Cabinet", "shape": "box", "size": Vector3(1.2, 0.9, 0.5), "color": Color(0.5, 0.3, 0.2), "parts": [
+	{"name": "Cabinet", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.2, 0.9, 0.5), "color": Color(0.5, 0.3, 0.2), "parts": [
 		{"s": "box", "size": Vector3(1.2, 0.9, 0.48), "pos": Vector3(0, 0.45, -0.01), "color": Color(0.5, 0.3, 0.2)},
 		{"s": "box", "size": Vector3(0.02, 0.8, 0.02), "pos": Vector3(0, 0.45, 0.24), "color": DARK},
 		{"s": "sphere", "size": Vector3(0.05, 0.05, 0.05), "pos": Vector3(-0.08, 0.6, 0.25), "color": METAL},
 		{"s": "sphere", "size": Vector3(0.05, 0.05, 0.05), "pos": Vector3(0.08, 0.6, 0.25), "color": METAL},
 	]},
-	{"name": "Water Cooler", "shape": "cyl", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.55, 0.78, 0.95), "parts": [
+	{"name": "Water Cooler", "model_rot": Vector3(0, 270, 0), "shape": "cyl", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.55, 0.78, 0.95), "parts": [
 		{"s": "box", "size": Vector3(0.36, 0.95, 0.36), "pos": Vector3(0, 0.475, 0), "color": WHITE},
 		{"s": "cyl", "size": Vector3(0.32, 0.35, 0.32), "pos": Vector3(0, 1.12, 0), "color": Color(0.45, 0.7, 1.0)},
 		{"s": "box", "size": Vector3(0.06, 0.05, 0.04), "pos": Vector3(0, 0.75, 0.19), "color": Color(0.2, 0.4, 0.9)},
@@ -87,7 +87,7 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.04, 1.3, 0.04), "pos": Vector3(0, 0.7, 0), "color": METAL},
 		{"s": "frustum", "size": Vector3(0.35, 0.3, 0.2), "pos": Vector3(0, 1.45, 0), "color": Color(0.98, 0.9, 0.6), "emit": true},
 	]},
-	{"name": "Microwave", "shape": "box", "size": Vector3(0.55, 0.35, 0.4), "color": Color(0.25, 0.25, 0.28), "parts": [
+	{"name": "Microwave", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.55, 0.35, 0.4), "color": Color(0.25, 0.25, 0.28), "parts": [
 		{"s": "box", "size": Vector3(0.55, 0.35, 0.38), "pos": Vector3(0, 0.175, -0.01), "color": Color(0.25, 0.25, 0.28)},
 		{"s": "box", "size": Vector3(0.32, 0.22, 0.02), "pos": Vector3(-0.08, 0.175, 0.19), "color": Color(0.1, 0.15, 0.2)},
 		{"s": "box", "size": Vector3(0.1, 0.25, 0.02), "pos": Vector3(0.19, 0.175, 0.19), "color": METAL},
@@ -109,12 +109,12 @@ const PROPS := [
 		{"s": "sphere", "size": Vector3(0.6, 0.6, 0.6), "pos": Vector3(0, 0.72, 0), "color": Color(0.25, 0.55, 0.25)},
 		{"s": "sphere", "size": Vector3(0.4, 0.4, 0.4), "pos": Vector3(0.05, 1.0, 0.03), "color": Color(0.3, 0.62, 0.28)},
 	]},
-	{"name": "Printer", "shape": "box", "size": Vector3(0.6, 0.4, 0.5), "color": Color(0.82, 0.82, 0.8), "parts": [
+	{"name": "Printer", "model_rot": Vector3(0, 270, 0), "shape": "box", "size": Vector3(0.6, 0.4, 0.5), "color": Color(0.82, 0.82, 0.8), "parts": [
 		{"s": "box", "size": Vector3(0.6, 0.36, 0.5), "pos": Vector3(0, 0.18, 0), "color": Color(0.82, 0.82, 0.8)},
 		{"s": "box", "size": Vector3(0.4, 0.03, 0.25), "pos": Vector3(0, 0.38, 0.05), "color": WHITE},
 		{"s": "box", "size": Vector3(0.15, 0.04, 0.02), "pos": Vector3(0.18, 0.3, 0.25), "color": Color(0.2, 0.6, 0.3)},
 	]},
-	{"name": "Filing Cabinet", "shape": "box", "size": Vector3(0.5, 1.3, 0.6), "color": Color(0.5, 0.52, 0.55), "parts": [
+	{"name": "Filing Cabinet", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.5, 1.3, 0.6), "color": Color(0.5, 0.52, 0.55), "parts": [
 		{"s": "box", "size": Vector3(0.5, 1.3, 0.58), "pos": Vector3(0, 0.65, -0.01), "color": Color(0.5, 0.52, 0.55)},
 		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.33, 0.29), "color": DARK},
 		{"s": "box", "size": Vector3(0.46, 0.02, 0.02), "pos": Vector3(0, 0.65, 0.29), "color": DARK},
@@ -124,7 +124,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 0.51, 0.3), "color": METAL},
 		{"s": "box", "size": Vector3(0.14, 0.03, 0.03), "pos": Vector3(0, 0.19, 0.3), "color": METAL},
 	]},
-	{"name": "Computer Monitor", "shape": "box", "size": Vector3(0.55, 0.45, 0.2), "color": DARK, "parts": [
+	{"name": "Computer Monitor", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.55, 0.45, 0.2), "color": DARK, "parts": [
 		{"s": "box", "size": Vector3(0.24, 0.02, 0.18), "pos": Vector3(0, 0.01, 0), "color": DARK},
 		{"s": "box", "size": Vector3(0.05, 0.12, 0.03), "pos": Vector3(0, 0.08, -0.03), "color": DARK},
 		{"s": "box", "size": Vector3(0.55, 0.32, 0.04), "pos": Vector3(0, 0.29, 0), "color": DARK},
@@ -144,12 +144,12 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.34, 0.03, 0.34), "pos": Vector3(0, 0.015, 0), "color": METAL, "mat": "metal"},
 		{"s": "cyl", "size": Vector3(0.3, 0.02, 0.3), "pos": Vector3(0, 0.25, 0), "color": METAL, "mat": "metal"},
 	]},
-	{"name": "Washing Machine", "shape": "box", "size": Vector3(0.7, 0.9, 0.65), "color": WHITE, "parts": [
+	{"name": "Washing Machine", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.7, 0.9, 0.65), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(0.7, 0.9, 0.62), "pos": Vector3(0, 0.45, -0.015), "color": WHITE},
 		{"s": "cyl", "size": Vector3(0.42, 0.03, 0.42), "pos": Vector3(0, 0.42, 0.31), "color": Color(0.2, 0.25, 0.3), "rot": Vector3(90, 0, 0)},
 		{"s": "box", "size": Vector3(0.66, 0.1, 0.02), "pos": Vector3(0, 0.8, 0.31), "color": METAL},
 	]},
-	{"name": "Server Rack", "shape": "box", "size": Vector3(0.7, 2.0, 0.8), "color": DARK, "parts": [
+	{"name": "Server Rack", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.7, 2.0, 0.8), "color": DARK, "parts": [
 		{"s": "box", "size": Vector3(0.7, 2.0, 0.78), "pos": Vector3(0, 1.0, -0.01), "color": DARK},
 		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.6, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
 		{"s": "box", "size": Vector3(0.6, 0.02, 0.02), "pos": Vector3(0, 1.2, 0.39), "color": Color(0.2, 0.9, 0.4), "emit": true},
@@ -175,7 +175,7 @@ const PROPS := [
 		{"s": "cyl", "size": Vector3(0.05, 0.16, 0.05), "pos": Vector3(0.7, 0.55, -0.2), "color": METAL},
 		{"s": "cyl", "size": Vector3(0.1, 0.03, 0.1), "pos": Vector3(0.7, 0.63, -0.2), "color": METAL},
 	]},
-	{"name": "Toilet", "shape": "box", "size": Vector3(0.55, 0.8, 0.7), "color": WHITE, "parts": [
+	{"name": "Toilet", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.55, 0.8, 0.7), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(0.38, 0.38, 0.48), "pos": Vector3(0, 0.19, 0.05), "color": WHITE},
 		{"s": "box", "size": Vector3(0.5, 0.14, 0.6), "pos": Vector3(0, 0.42, 0.05), "color": WHITE},
 		{"s": "box", "size": Vector3(0.52, 0.04, 0.62), "pos": Vector3(0, 0.51, 0.05), "color": Color(0.85, 0.85, 0.85)},
@@ -183,20 +183,20 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.54, 0.04, 0.24), "pos": Vector3(0, 0.75, -0.25), "color": WHITE},
 		{"s": "box", "size": Vector3(0.1, 0.02, 0.06), "pos": Vector3(0.14, 0.77, -0.25), "color": METAL},
 	]},
-	{"name": "Sink", "shape": "box", "size": Vector3(0.6, 1.0, 0.5), "color": WHITE, "parts": [
+	{"name": "Sink", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(0.6, 1.0, 0.5), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(0.22, 0.76, 0.22), "pos": Vector3(0, 0.38, 0), "color": WHITE},
 		{"s": "box", "size": Vector3(0.6, 0.16, 0.5), "pos": Vector3(0, 0.84, 0), "color": WHITE},
 		{"s": "box", "size": Vector3(0.5, 0.02, 0.4), "pos": Vector3(0, 0.91, 0), "color": Color(0.8, 0.9, 1.0)},
 		{"s": "cyl", "size": Vector3(0.04, 0.1, 0.04), "pos": Vector3(0, 0.92, -0.15), "color": METAL},
 		{"s": "box", "size": Vector3(0.04, 0.04, 0.12), "pos": Vector3(0, 0.96, -0.1), "color": METAL},
 	]},
-	{"name": "TV", "shape": "box", "size": Vector3(1.2, 0.8, 0.3), "color": DARK, "parts": [
+	{"name": "TV", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.2, 0.8, 0.3), "color": DARK, "parts": [
 		{"s": "box", "size": Vector3(0.8, 0.05, 0.3), "pos": Vector3(0, 0.025, 0), "color": DARK},
 		{"s": "box", "size": Vector3(0.16, 0.12, 0.12), "pos": Vector3(0, 0.11, 0), "color": DARK},
 		{"s": "box", "size": Vector3(1.2, 0.68, 0.08), "pos": Vector3(0, 0.46, 0), "color": DARK},
 		{"s": "box", "size": Vector3(1.1, 0.58, 0.01), "pos": Vector3(0, 0.46, 0.045), "color": Color(0.15, 0.3, 0.5), "emit": true, "mat": "glass"},
 	]},
-	{"name": "Bookshelf", "shape": "box", "size": Vector3(1.0, 1.9, 0.35), "color": WOOD, "parts": [
+	{"name": "Bookshelf", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.0, 1.9, 0.35), "color": WOOD, "parts": [
 		{"s": "box", "size": Vector3(1.0, 1.9, 0.06), "pos": Vector3(0, 0.95, -0.14), "color": Color(0.4, 0.26, 0.14), "mat": "wood"},
 		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(-0.475, 0.95, 0), "color": WOOD, "mat": "wood"},
 		{"s": "box", "size": Vector3(0.05, 1.9, 0.33), "pos": Vector3(0.475, 0.95, 0), "color": WOOD, "mat": "wood"},
@@ -261,7 +261,7 @@ const PROPS := [
 		{"s": "box", "size": Vector3(0.16, 0.04, 0.54), "pos": Vector3(0, 0.3, 0), "color": Color(0.1, 0.32, 0.12)},
 		{"s": "cyl", "size": Vector3(0.05, 0.1, 0.05), "pos": Vector3(0, 0.62, 0), "color": Color(0.3, 0.55, 0.2)},
 	]},
-	{"name": "Freezer", "shape": "box", "size": Vector3(1.6, 1.9, 0.8), "color": WHITE, "parts": [
+	{"name": "Freezer", "model_rot": Vector3(0, 180, 0), "shape": "box", "size": Vector3(1.6, 1.9, 0.8), "color": WHITE, "parts": [
 		{"s": "box", "size": Vector3(1.6, 1.9, 0.78), "pos": Vector3(0, 0.95, 0), "color": WHITE},
 		{"s": "box", "size": Vector3(1.4, 1.0, 0.02), "pos": Vector3(0, 1.2, 0.4), "color": Color(0.4, 0.7, 0.9), "emit": true},
 		{"s": "box", "size": Vector3(0.06, 0.5, 0.05), "pos": Vector3(0.6, 1.2, 0.42), "color": METAL},
@@ -1040,6 +1040,10 @@ static func _mesh_aabb(node: Node, xf: Transform3D, acc: Array) -> void:
 		_mesh_aabb(c, here, acc)
 
 
+static func _ratio(a: float, b: float) -> float:
+	return maxf(a, b) / maxf(minf(a, b), 0.001)
+
+
 static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 	var model := scene.instantiate() as Node3D
 	if not _model_fit.has(id):
@@ -1049,6 +1053,12 @@ static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 		_mesh_aabb(model, rot * model.transform.affine_inverse(), acc)
 		var box: AABB = acc[0] if acc[0] != null else AABB(Vector3(-0.5, 0, -0.5), Vector3.ONE)
 		var s: Vector3 = PROPS[id]["size"]
+		# Long side along the wrong horizontal axis (e.g. a car generated sideways)? Turn it 90°.
+		if _ratio(box.size.x, box.size.z) > 1.25 				and _ratio(s.x, s.z) > 1.25 and (box.size.x > box.size.z) != (s.x > s.z):
+			rot = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO) * rot
+			acc = [null]
+			_mesh_aabb(model, rot * model.transform.affine_inverse(), acc)
+			box = acc[0]
 		var k := Vector3(s.x / maxf(box.size.x, 0.001), s.y / maxf(box.size.y, 0.001), s.z / maxf(box.size.z, 0.001))
 		var centre := box.get_center()
 		var fit := Transform3D(Basis.from_scale(k), Vector3(-centre.x * k.x, -box.position.y * k.y, -centre.z * k.z))
