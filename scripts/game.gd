@@ -340,6 +340,7 @@ func _process(delta: float) -> void:
 	_update_last_stand_music()
 	_update_weather_fx()
 	_update_ambience(delta)
+	_layout_name_tags()
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
 		if phase != PH.Phase.LOBBY:
@@ -531,6 +532,38 @@ func _sync_players() -> void:
 			_saved_scores[p.display_name] = p.score
 			p.queue_free()
 	_check_win.call_deferred()
+
+
+## Windowed peers: closest tags keep their spot; a tag that would overlap one already placed on screen
+## is pushed up a row (up to PH.NAME_TAG_MAX_LIFT rows), so a crowd reads as a neat stack, not a smudge.
+func _layout_name_tags() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var tags := []
+	for p in all_players():
+		if p.name_label == null or not p.name_label.visible:
+			continue
+		var wp: Vector3 = p.name_label.global_position
+		if cam.is_position_behind(wp):
+			continue
+		tags.append([cam.global_position.distance_to(wp), p, cam.unproject_position(wp)])
+	tags.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# fixed_size tags: tag pixels -> screen pixels is the same at every distance
+	var k := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(cam.fov) * 0.5)) * PH.NAME_TAG_PIXEL
+	var placed: Array[Rect2] = []
+	for t: Array in tags:
+		var p: Node = t[1]
+		var size: Vector2 = p._tag_size * k
+		var rect := Rect2(t[2] - size * 0.5, size)
+		var lift := 0
+		while lift < PH.NAME_TAG_MAX_LIFT and placed.any(func(o: Rect2) -> bool: return o.grow(-2.0).intersects(rect)):
+			lift += 1
+			rect.position.y -= size.y * 0.92
+		placed.append(rect)
+		p.set_name_tag_lift(lift * p._tag_size.y * 0.92)
 
 
 func all_players() -> Array:

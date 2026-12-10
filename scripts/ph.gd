@@ -115,6 +115,12 @@ const FREE_CAM_FAST_MULT := 3.0
 const FREE_CAM_BOT_FLIGHT := 0.8 # --bot-freecam test hook: seconds of fast climbing
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
 const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
+# Overhead name tags (1.12.0): fixed on-screen size paper tags, faded by distance, stacked when they overlap.
+const NAME_TAG_PIXEL := 0.0011 # Label3D pixel_size with fixed_size (about 0.65 screen px per tag px at 900p)
+const NAME_TAG_FONT := 40
+const NAME_TAG_FADE := Vector2(16.0, 36.0) # teammates: full until x m, gone at y m
+const NAME_TAG_FADE_SPECTATOR := Vector2(35.0, 80.0) # spectators read the whole map
+const NAME_TAG_MAX_LIFT := 4 # most tags stacked above one another before they just overlap
 const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from
 const DISGUISE_RANGE := 6.0
 const UNSTUCK_COOLDOWN := 3.0

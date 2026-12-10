@@ -492,16 +492,18 @@ static func _dymo_tex(color: Color) -> ImageTexture:
 	return _cache[key]
 
 
-static func _tag_tex(color: Color) -> ImageTexture:
-	var key := "tag_" + color.to_html()
+## A whole price tag at a given size (overhead name tags; Sprite3D can't 9-patch). Cached per size.
+static func name_tag_tex(w: int, h: int) -> ImageTexture:
+	return _tag_tex(PAPER, w, h, h * 0.36)
+
+
+static func _tag_tex(color: Color, w := 72, h := 38, notch := 14.0) -> ImageTexture:
+	var key := "tag_%s_%dx%d" % [color.to_html(), w, h] # h: plus 3 px of shadow below
 	if _cache.has(key):
 		return _cache[key]
-	var w := 72
-	var h := 38 # plus 3 px of shadow below
 	if _headless():
 		return _blank(key, w, h + 3)
 	var img := Image.create(w, h + 3, false, Image.FORMAT_RGBA8)
-	var notch := 14.0
 	var hole := Vector2(notch + 6.0, h * 0.5)
 	var grain := _noise(51, 0.2)
 	for y in h + 3:

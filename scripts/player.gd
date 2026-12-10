@@ -199,6 +199,11 @@ var _bot_scan_timer := 0.0
 var _bot_grenade_timer := 0.0
 var _built := false
 var _label_text := ""
+var _look_hook_done := false
+var _tag_bg: Sprite3D # paper tag behind name_label (windowed peers only)
+var _tag_size := Vector2.ZERO # tag size in tag pixels (game._layout_name_tags stacks by it)
+var _tag_lift := 0.0 # current / wanted lift in tag pixels (overlapping tags stack upward)
+var _tag_lift_target := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -258,15 +263,29 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	collision.name = "Collision"
 	add_child(collision)
 
+	# A paper price tag with the name in marker: same size on screen at any distance, faded with distance.
 	name_label = Label3D.new()
 	name_label.name = "NameLabel"
-	name_label.text = display_name
-	_label_text = display_name
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	name_label.font_size = 64
-	name_label.outline_size = 16
-	name_label.pixel_size = 0.005
+	name_label.fixed_size = true
+	name_label.pixel_size = PH.NAME_TAG_PIXEL
+	name_label.font_size = PH.NAME_TAG_FONT
+	name_label.outline_size = 0
+	name_label.modulate = UiTheme.INK
+	name_label.render_priority = 2 # over its tag (both are transparent)
+	if DisplayServer.get_name() != "headless":
+		name_label.font = UiTheme.marker()
+		_tag_bg = Sprite3D.new()
+		_tag_bg.name = "Tag"
+		_tag_bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_tag_bg.fixed_size = true
+		_tag_bg.pixel_size = PH.NAME_TAG_PIXEL
+		_tag_bg.shaded = false
+		_tag_bg.double_sided = false
+		_tag_bg.render_priority = 0
+		name_label.add_child(_tag_bg)
 	add_child(name_label)
+	_set_tag_text(display_name)
 
 	_add_synchronizers()
 	set_multiplayer_authority(id) # recursive: InputSync follows the owner...
@@ -379,7 +398,7 @@ func _apply_form() -> void:
 		spring.spring_length = PROP_CAMERA_DISTANCE
 	collision.shape = _form_shape(form)
 	collision.position = Vector3(0, coll_height * 0.5, 0)
-	name_label.position = Vector3(0, coll_height + 0.5, 0)
+	name_label.position = Vector3(0, coll_height + 0.35, 0)
 	collision.disabled = not alive
 	if not alive or armed:
 		spring.spring_length = 0.0 # armed props aim in first person
@@ -483,6 +502,9 @@ func _process(_delta: float) -> void:
 		_health_tag_left = maxf(_health_tag_left - _delta, 0.0)
 		if _health_tag_left <= 0.0 and _health_tag:
 			_health_tag.visible = false
+	if Net.args.has("look-yaw") and is_multiplayer_authority() and not _look_hook_done: # screenshot hook
+		_look_hook_done = true
+		head.rotation.y = deg_to_rad(float(Net.args["look-yaw"]))
 	# Names are only shown to teammates (or spectators) so they don't give props away.
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
@@ -490,20 +512,53 @@ func _process(_delta: float) -> void:
 	if not name_label.visible:
 		return
 	# Spectators see hunters' player names and props' disguise names; living teammates keep names.
+	var spectating: bool = me != null and not me.alive
 	var text := display_name
-	if me != null and not me.alive and team == PH.Team.PROP:
+	if spectating and team == PH.Team.PROP:
 		text = PropLibrary.prop_name(current_form())
-	if me != null and not me.alive: # spectators get bigger, colour-coded labels
-		name_label.pixel_size = 0.0065
-		name_label.modulate = Color(1.0, 0.45, 0.4) if team == PH.Team.HUNTER else Color(1.0, 0.9, 0.45)
-	else:
-		name_label.pixel_size = 0.005
-		name_label.modulate = Color.WHITE
+	var ink := UiTheme.INK
+	if spectating: # colour-coded ink, like the scoreboard
+		ink = UiTheme.RED if team == PH.Team.HUNTER else UiTheme.GREEN
 	if text != _label_text:
-		_label_text = text
-		name_label.text = text
-		if me != null and not me.alive:
+		_set_tag_text(text)
+		if spectating:
 			print("[PH] %s: spectator label: %s" % [Net.local_name, text])
+	# Fade with distance from whatever camera is drawing (own head, spectator cam, free cam).
+	var alpha := 1.0
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var fade := PH.NAME_TAG_FADE_SPECTATOR if spectating else PH.NAME_TAG_FADE
+		var d := cam.global_position.distance_to(name_label.global_position)
+		alpha = 1.0 - smoothstep(fade.x, fade.y, d)
+	name_label.modulate = Color(ink, alpha)
+	_tag_lift = lerpf(_tag_lift, _tag_lift_target, minf(_delta * 12.0, 1.0))
+	name_label.offset = Vector2(_tag_text_shift(), _tag_lift)
+	if _tag_bg:
+		_tag_bg.modulate.a = alpha
+		_tag_bg.offset = Vector2(0.0, _tag_lift)
+
+
+## New tag text: resize the paper tag to fit it (sizes are bucketed so the textures get reused).
+func _set_tag_text(text: String) -> void:
+	_label_text = text
+	name_label.text = text
+	var font: Font = name_label.font if name_label.font != null else ThemeDB.fallback_font
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PH.NAME_TAG_FONT).x
+	var h := 62
+	var w := int(ceilf((text_w + h * 0.36 + 44.0) / 16.0) * 16.0)
+	_tag_size = Vector2(w, h)
+	if _tag_bg:
+		_tag_bg.texture = UiTheme.name_tag_tex(w, h)
+
+
+## Text sits right of the tag's point and hole (the tag is centred on the label).
+func _tag_text_shift() -> float:
+	return (_tag_size.y * 0.36 + 12.0) * 0.5
+
+
+## game._layout_name_tags: how far (tag pixels) to push this tag up so it clears closer tags.
+func set_name_tag_lift(px: float) -> void:
+	_tag_lift_target = px
 
 
 func _unhandled_input(event: InputEvent) -> void:

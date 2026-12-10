@@ -1151,3 +1151,7 @@ gold title and the engine font. Now:
    swish for HUD cards), trimmed tight and mastered to -22 dB RMS. Cards now "slap" onto the table
    (start 12% big, slightly tilted and clear, settle with a back-ease) instead of popping: settings,
    help, key bindings, scoreboard, recap, vote, award cards (staggered).
+4. Name tags: overhead names are now paper price tags with the name in marker, the same size on
+   screen at any distance (no more giant names up close / unreadable far away), fading out past 16-36 m
+   (35-80 m for spectators). Tags that overlap on screen stack upward instead of smudging together.
+   Spectator disguise labels use red (hunters) / green (props) ink. `--look-yaw` screenshot hook.
