@@ -1447,7 +1447,10 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 	if sniper and shooter.ammo <= 0:
 		print("[PH] %s: sniper is empty" % shooter.display_name)
 		return
-	if not sniper and not shotgun and (shooter.reloading or shooter.ak_ammo <= 0):
+	if not sniper and shooter.reloading: # the AK reload ties up both hands, whichever gun is out
+		print("[PH] %s: shot refused (reloading)" % shooter.display_name)
+		return
+	if not sniper and not shotgun and shooter.ak_ammo <= 0:
 		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
 	# Fire rate: a shot may arrive up to SHOT_JITTER_SLACK early (network jitter), but each accepted
@@ -1615,14 +1618,17 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	if hit_any:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
-	if decoy_hits > 0:
+	var penalty := 0
+	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
+		penalty = PH.DECOY_PENALTY * decoy_hits
 		_note_decoy(shooter.display_name, decoy_hits)
 		_notify.rpc_id(shooter.peer_id, "hurt")
-		if shooter.server_damage(PH.DECOY_PENALTY * decoy_hits):
+		if shooter.server_damage(penalty):
 			_death_fx.rpc(shooter.global_position)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any, impacts)
-	print("[PH] %s fired the shotgun (%d prop(s) hit)" % [shooter.display_name, prop_damage.size()])
+	print("[PH] %s fired the shotgun (%d prop(s) hit, %d fake pellet(s), penalty %d)" % [shooter.display_name,
+		prop_damage.size(), decoy_hits, penalty])
 
 
 ## Server: start an AK reload (takes PH.AK_RELOAD_TIME, then the mag is full).
@@ -1771,13 +1777,18 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 	if phase != PH.Phase.HUNTING:
 		print("[PH] grenade exploded after the round")
 		return
-	var hits := PackedStringArray()
 	var hit_props := 0
+	var blocked := 0
+	var g_rid: RID = (g as CollisionObject3D).get_rid() if g is CollisionObject3D else RID()
 	for p in all_players():
 		if not p.alive or p.team != PH.Team.PROP:
 			continue
 		var dist: float = pos.distance_to(p.global_position + Vector3.UP * 0.4)
 		if dist > PH.GRENADE_RADIUS:
+			continue
+		var h := PropLibrary.size(p.current_form()).y if p.current_form() >= 0 else 1.6
+		if not _blast_reaches(pos, [p.global_position + Vector3.UP * h * 0.5, p.global_position + Vector3.UP * h * 0.9], g_rid, null):
+			blocked += 1
 			continue
 		var dmg := roundi(PH.GRENADE_DAMAGE * (1.0 - dist / PH.GRENADE_RADIUS))
 		if dmg <= 0:
@@ -1800,16 +1811,18 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
-		else:
-			hits.append("%s (%d)" % [p.display_name, dmg])
+		else: # not lethal: the thrower gets a hit marker + health tag, nobody gets a feed line naming it
+			print("[PH] grenade hit %s for %d (not lethal)" % [p.display_name, dmg])
+			if thrower:
+				_notify.rpc_id(thrower.peer_id, "hitmarker")
 			_maybe_boost(p)
-	if not hits.is_empty():
-		_feed.rpc("[grenade] %s's grenade hit %s." % [who, ", ".join(hits)])
+	if blocked > 0:
+		print("[PH] grenade blast blocked by cover for %d prop(s)" % blocked)
 	if hit_props == 0:
 		var decoy_hit := false
 		var clone_fooled := {} # clone owner id -> true
 		for d in get_tree().get_nodes_in_group("decoy") + get_tree().get_nodes_in_group("lookalike"):
-			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS:
+			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS 					and _blast_reaches(pos, [d.global_position + Vector3.UP * 0.3], g_rid, d):
 				decoy_hit = true
 				if d.is_in_group("clone") and d.has_meta("owner_id"):
 					clone_fooled[int(d.get_meta("owner_id"))] = true
@@ -1823,6 +1836,21 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				_death_fx.rpc(thrower.global_position)
 	print("[PH] grenade exploded: %d prop(s) hit" % hit_props)
 	_check_win()
+
+
+## Server: does a blast at `pos` reach any of `targets`? World geometry (walls, floors, furniture,
+## other decoys) blocks it; `target` (a decoy being tested) does not block itself.
+func _blast_reaches(pos: Vector3, targets: Array, g_rid: RID, target: Object) -> bool:
+	var space := get_world_3d().direct_space_state
+	var from := pos + Vector3.UP * 0.2 # off the floor the grenade rests on
+	var ex: Array[RID] = []
+	if g_rid.is_valid():
+		ex.append(g_rid)
+	for t: Vector3 in targets:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, t, PH.LAYER_WORLD, ex))
+		if hit.is_empty() or (target != null and hit["collider"] == target):
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- chat

@@ -210,7 +210,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
-    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload", "--bot-spray") + $opts)
+    $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload", "--reload-swap", "--bot-spray") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA", "--bot-clone") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB", "--disguise-hack") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 110
@@ -237,9 +237,11 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "hit puff") "C: hunter hits never left a puff"
     Check ($st -match "decoy sprayed") "C: no decoy was ever spray-marked"
     Check ($st -match "kill cam for Prop") "C: no dead prop got a kill cam"
+    Check ($st -match "Hunter: shot refused \(reloading\)") "C: the shotgun fired during an AK reload"
     Check ($st -match "refused PropB's disguise as a .+: no .+ in reach") "C: the server accepted a remote prop's disguise from out of reach"
     Check ((Read-Log $c3) -match "PropB: disguise refused") "C: the remote prop was not told its disguise was refused"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
+    Check ($clients -notmatch "feed: \[grenade\] .+ grenade hit ") "C: a non-lethal grenade hit was announced in the feed"
     Check ($clients -match "spray tag on a decoy") "C: a hunter client never got the spray tag"
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
     Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
@@ -337,6 +339,7 @@ if ($Only -eq "" -or $Only -eq "G") {
     $st = Read-Log $s
     Check ($st -match "1 hunter vs 2 props") "G: round was not 1 hunter vs 2 props"
     Check ($st -match "fired the shotgun") "G: the hunter bot never fired the shotgun"
+    Check ($st -notmatch "fired the shotgun \([1-9]\d* prop\(s\) hit, \d+ fake pellet\(s\), penalty [1-9]") "G: a shotgun blast that hit a real prop still charged the fake-prop penalty"
     Check ((Read-Log $c1) -match "stamina empty") "G: the sprinting hunter never ran out of stamina"
     Check ((Read-Log $c1) -match "crouched") "G: the hunter bot never crouched"
 }

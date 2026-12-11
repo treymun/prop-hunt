@@ -741,7 +741,7 @@ func _physics_process(delta: float) -> void:
 		_dry_notified = false
 	if team == PH.Team.HUNTER and weapon == 0 and ak_ammo > 0:
 		_ak_dry_notified = false
-	var ak_ready := team != PH.Team.HUNTER or weapon == 1 or (ak_ammo > 0 and not reloading)
+	var ak_ready := team != PH.Team.HUNTER or (not reloading and (weapon == 1 or ak_ammo > 0))
 	var can_fire := (team == PH.Team.HUNTER or armed) and ak_ready and (not armed or ammo > 0)
 	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
@@ -1844,6 +1844,10 @@ func _bot_think(delta: float, game: Node) -> void:
 		print("[PH] %s: fire hack: 20 shots at once" % Net.local_name)
 		for i in 20:
 			_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 0)
+	if Net.args.has("reload-swap") and alive and team == PH.Team.HUNTER and reloading 			and game.phase == PH.Phase.HUNTING:
+		Net.args.erase("reload-swap") # test hook (smoke C): shotgun shot in the middle of an AK reload
+		print("[PH] %s: reload swap: shotgun shot while reloading" % Net.local_name)
+		_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 1)
 	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
 		game.send_chat("/login " + str(Net.args["login"]))
 		Net.args.erase("login")

@@ -1469,3 +1469,18 @@ From a read-only review of 1.13.0; every item was checked against the code first
    The server refuses both (the disguise via the new form check, the clone in `use_clone`); the owner
    side and the armed key hint ("E disguise" removed) match. Smoke S uses `--armed-hack` (tries both, then
    holds fire 2 s so a quick snipe cannot end the round before the sync arrives).
+
+## 2026-12-11 - Review fixes 3: weapons
+1. The shotgun charged `DECOY_PENALTY` per fake pellet even when the same blast hit a real prop. Now
+   only a blast that hit no real prop pays it (and only then counts as "fakes shot"). The log line
+   gives prop hits, fake pellets and the penalty; smoke G checks no blast with a prop hit paid one.
+2. Switching to the shotgun during an AK reload let it fire. No hunter weapon fires while reloading
+   now (server: "shot refused (reloading)"; the client's fire check matches). Smoke C's hunter uses
+   `--reload-swap` (a shotgun shot mid-reload) and checks the refusal.
+3. Grenades hurt props through walls and floors. Damage (and the "only hit fake props" penalty) now
+   needs a clear line from the blast to the prop's middle or top (`_blast_reaches`; world geometry and
+   other decoys are cover). Not smoke-checked: the bot's throws are random, so there is no fixed
+   wall-between-blast-and-prop setup; the log says "grenade blast blocked by cover" when it happens.
+4. Non-lethal grenade hits posted "[grenade] X's grenade hit PropA (23)" to everyone, naming hidden
+   props. Now only the thrower gets a hit marker (plus the existing health tag); kills still go to the
+   feed. Smoke C checks no "grenade hit" feed line reaches clients.

@@ -37,7 +37,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--dead-chat=TEXT` (sends a chat after the bot dies),
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space, `|` splits lines),
-    `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
+    `--reload-swap` (hunter bot fires the shotgun mid AK reload; smoke C), `--armed-hack` (armed sniper bot tries
+  a disguise and a clone; smoke S), `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
     `--disguise-hack` (prop bot sets an out-of-reach disguise directly; smoke Q/C), `--fire-hack` (hunter bot
     sends 20 AK shots in one frame; smoke Q),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
@@ -164,6 +165,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (`Net.game_version()`, from `application/config/version`) with `_version_mismatch` and drops the peer.
   Keep `_register`'s signature; declare new `Net` RPCs after it (pre-1.14 builds send only the name and
   are refused too, though Godot's own RPC checksum errors are logged for them).
+- Weapons (1.14.0): no hunter weapon fires while `reloading` (server refuses, client blocks); a shotgun
+  blast pays the fake-prop penalty only when none of its pellets hit a real prop; grenade damage and the
+  grenade's fake-prop penalty need a clear line from the blast (`game._blast_reaches`: world geometry,
+  incl. other decoys, blocks it), and non-lethal grenade hits are not announced in the feed (the thrower
+  gets a hit marker and health tag; kills still are).
 - Fire rate: `handle_shot` books a next-shot slot per shooter (one cooldown on from the later of now and the
   last slot) and accepts shots up to `SHOT_JITTER_SLACK` early, so the average can never beat the cooldown.
 - LAN discovery is one-way and never part of gameplay: the server broadcasts a JSON beacon (name, map,
