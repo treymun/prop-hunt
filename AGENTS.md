@@ -39,7 +39,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space, `|` splits lines),
     `--reload-swap` (hunter bot fires the shotgun mid AK reload; smoke C), `--armed-hack` (armed sniper bot tries
   a disguise and a clone; smoke S), `--allow-solo` (server: allow a 1-player round with no hunters; smoke T),
-  `--auto-taunt=S` (server: auto-taunt interval; smoke L), `--no-taunt` (dumb bot never taunts),
+  `--auto-taunt=S` (server: auto-taunt interval; smoke Y), `--no-taunt` (dumb bot never taunts),
   `--unstuck-wall-test` (prop bot checks the free-spot search never crosses a wall; smoke T),
   `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
     `--disguise-hack` (prop bot sets an out-of-reach disguise directly; smoke Q/C), `--fire-hack` (hunter bot
@@ -176,7 +176,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
   hunter rotation (`_times_hunter`) resets with each match and a new name starts at the fewest turns of
   the players present; props sprint on the same stamina as hunters; `_find_free_spot` (disguise and
   unstuck) only accepts spots with a clear straight line from the player (ignoring only what its current
-  shape is stuck in). Balance: `HUNTER_HEAL_ON_HIT` 3, AK `DECOY_PENALTY` 4, `SHOTGUN_DECOY_PENALTY` 2.
+  shape is stuck in). Balance: `HUNTER_HEAL_ON_HIT` 2, AK `DECOY_PENALTY` 3, `SHOTGUN_DECOY_PENALTY` 2.
 - Info and visuals (1.14.0): props hit by a scanner get a "scanned" notice (not who or where); the HUD
   top bar shows "N props left" in HIDING/HUNTING; other players see a hunter's current gun (the weapon is
   part of `player._visual_key`; `PropLibrary.make_human_visual(..., gun)`); a late joiner gets the decoy

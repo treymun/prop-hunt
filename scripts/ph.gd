@@ -68,9 +68,9 @@ const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many playe
 # Combat
 const PLAYER_HEALTH := 100
 const HUNTER_DAMAGE := 10 # damage one AK bullet does to a prop player
-const HUNTER_HEAL_ON_HIT := 3 # hunters regain this much health per bullet that hits a real prop (was 4)
-const DECOY_PENALTY := 4 # damage a hunter takes per AK bullet that hits a fake (world) prop (was 2):
-# spraying everything only pays off when more than 4 in 7 bullets find real props
+const HUNTER_HEAL_ON_HIT := 2 # hunters regain this much health per bullet that hits a real prop (was 4)
+const DECOY_PENALTY := 3 # damage a hunter takes per AK bullet that hits a fake (world) prop (was 2):
+# spraying everything only pays off when more than 3 in 5 bullets find real props
 const SHOTGUN_DECOY_PENALTY := 2 # per fake pellet, only when the blast hit no real prop (unchanged)
 const FIRE_COOLDOWN := 0.12 # AK-47: automatic fire (hold left click), ~8 shots per second
 const SHOT_RANGE := 200.0

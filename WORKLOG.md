@@ -1490,8 +1490,9 @@ From a read-only review of 1.13.0; every item was checked against the code first
    hunters "hear" them) but give 0 until the hunt starts. Server log "X taunted while hiding (+0)";
    smoke L checks no hiding-phase taunt scored.
 2. Freezing skipped the auto-taunt, so a frozen prop could stay silent all round. Frozen props are now
-   auto-taunted like everyone else. Smoke L freezes a prop (`--bot-freeze --no-taunt`) with a 6 s
-   interval (`--auto-taunt=6`) and checks "PropB auto-taunted (frozen)".
+   auto-taunted like everyone else. Smoke Y (calm solo hunt, so the prop survives the interval) freezes
+   its prop (`--bot-freeze --no-taunt`) with a 6 s interval (`--auto-taunt=6`) and checks "Hider
+   auto-taunted (frozen)". (First tried in L, where the hunter often found the frozen prop first.)
 3. `_times_hunter` never reset: across matches, and a newcomer started at 0, so they were hunter round
    after round. It now resets with each match ("scores reset, hunter turns reset", smoke M) and a new
    name starts at the fewest turns among the players present.
@@ -1506,9 +1507,10 @@ From a read-only review of 1.13.0; every item was checked against the code first
    regen after 0.6 s, usable again at 30%); the bulk slowdown of big props applies only while actually
    sprinting; the HUD shows the bar for props too. Smoke T's prop sprints until "stamina empty".
 7. AK heal per hit (4) beat the fake-prop penalty (2), so spraying everything paid. Numbers changed:
-   - `HUNTER_HEAL_ON_HIT` 4 -> 3
-   - `DECOY_PENALTY` (AK, per bullet) 2 -> 4: spraying now only pays when more than 4 in 7 bullets hit
-     real props
+   - `HUNTER_HEAL_ON_HIT` 4 -> 2
+   - `DECOY_PENALTY` (AK, per bullet) 2 -> 3: spraying now only pays when more than 3 in 5 bullets hit
+     real props (a first try of heal 3 / penalty 4 let smoke C's spraying hunter bot kill itself on
+     fakes within one round - too harsh)
    - new `SHOTGUN_DECOY_PENALTY` 2 (the shotgun's per-pellet value, unchanged; it used DECOY_PENALTY)
    - new `MIN_ROUND_PLAYERS` 2
    - props: stamina added (same `STAMINA_*` values as hunters, unchanged)

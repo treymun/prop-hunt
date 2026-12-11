@@ -26,7 +26,7 @@
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
-#   Scenario Y: a late joiner gets the decoy copies dropped before it joined.
+#   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
 #   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|O|D]
@@ -273,7 +273,7 @@ if ($Only -eq "" -or $Only -eq "L") {
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
     $c1 = Start-Godot "L_hunter" (@("--name=Hunter") + $opts)
     $c2 = Start-Godot "L_propA" (@("--name=PropA") + $opts)
-    $c3 = Start-Godot "L_propB" (@("--name=PropB", "--bot-freeze", "--no-taunt") + $opts)
+    $c3 = Start-Godot "L_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 85
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
@@ -283,7 +283,6 @@ if ($Only -eq "" -or $Only -eq "L") {
     Check ($st -match "Hunter found Prop") "L: the hunter never found a prop (cannot verify the disabled Last Stand)"
     Check ($st -cnotmatch "LAST STAND") "L: Last Stand happened even though it was disabled"
     Check ($st -cnotmatch "sniper") "L: a sniper rifle appeared even though Last Stand was disabled"
-    Check ($st -match "PropB auto-taunted \(frozen\)") "L: a frozen prop was never auto-taunted"
     Check ($st -notmatch "(?s)phase -> Hiding(?:(?!phase -> Hunting).)*taunted \(\+1\)") "L: a taunt during hiding scored a point"
 }
 
@@ -570,10 +569,10 @@ if ($Only -eq "" -or $Only -eq "R") {
 if ($Only -eq "" -or $Only -eq "Y") {
     $port = 28600 + (Get-Random -Maximum 200)
     $s = Start-Godot "Y_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=1", "--allow-solo",
-        "--map=0", "--hide-time=3", "--hunt-time=30", "--quit-after=26")
+        "--map=0", "--hide-time=3", "--hunt-time=30", "--auto-taunt=6", "--quit-after=26")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=26")
-    $c1 = Start-Godot "Y_prop" (@("--name=Hider", "--bot-clone") + $opts)
+    $c1 = Start-Godot "Y_prop" (@("--name=Hider", "--bot-clone", "--bot-freeze", "--no-taunt") + $opts)
     Start-Sleep -Seconds 12 # the calm hunt (no hunters) is running and the clone is standing
     $c2 = Start-Godot "Y_late" (@("--name=Late") + $opts)
     Wait-All @($s, $c1, $c2) 35
@@ -582,6 +581,7 @@ if ($Only -eq "" -or $Only -eq "Y") {
     Check ($st -match "(?s)Hider dropped a decoy clone.*late join: Late") "Y: no decoy clone stood before the late join"
     Check ($st -match "late join: sent 1 decoy copy to Late") "Y: the late joiner was not sent the decoy copy"
     Check ((Read-Log $c2) -match "Late: got a decoy copy from before joining") "Y: the late joiner never built the earlier decoy copy"
+    Check ($st -match "Hider auto-taunted \(frozen\)") "Y: a frozen prop was never auto-taunted"
 }
 
 # ---------------- Scenario U: host leaves -> clients back to the menu
