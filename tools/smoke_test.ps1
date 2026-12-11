@@ -391,8 +391,8 @@ if ($Only -eq "" -or $Only -eq "I") {
     $st = Read-Log $s
     Check ($st -match "built map Supermarket") "I: the server never built the Supermarket map"
     Check ((Read-Log $c1) -match "built map Supermarket") "I: the client never built the Supermarket map"
-    Check ($st -match "built map Supermarket \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "I: Supermarket decoy density is outside 200-330"
-    Check ((Read-Log $c1) -match "built map Supermarket \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "I: a client's Supermarket decoy density is outside 200-330"
+    Check ($st -match "built map Supermarket \((4[2-9][0-9]|5[0-9][0-9]|600) decoys\)") "I: Supermarket decoy density is outside 420-600"
+    Check ((Read-Log $c1) -match "built map Supermarket \((4[2-9][0-9]|5[0-9][0-9]|600) decoys\)") "I: a client's Supermarket decoy density is outside 420-600"
     Check ($st -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on the server"
     Check ((Read-Log $c1) -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on a client"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "I: round was not 1 hunter vs 2 props"

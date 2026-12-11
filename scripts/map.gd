@@ -3431,8 +3431,7 @@ static func _def_supermarket() -> Dictionary:
 	var metal_crate := PropLibrary.id_of("Metal Crate")
 
 	var walls := [
-		# storage room
-		Vector4(-12, -13.5, 0.4, 9),
+		# storage room (the wall to the freezer aisle is cut below for a goods door)
 		Vector4(-20, -9, 4, 0.4), Vector4(-14, -9, 4, 0.4), # door x -18..-16
 	]
 	var blocks: Array = []
@@ -3449,6 +3448,28 @@ static func _def_supermarket() -> Dictionary:
 	var hang: Array = []
 	var signs: Array = []
 	var lights: Array = []
+	var trim := Color(0.36, 0.3, 0.24)
+	var desk_col := Color(0.76, 0.69, 0.56)
+	var archive := PropLibrary.id_of("Archive Box")
+	var ladder := PropLibrary.id_of("Step Ladder")
+	var sacks := PropLibrary.id_of("Sack Pile")
+	var coat_rack := PropLibrary.id_of("Coat Rack")
+	var recycle := PropLibrary.id_of("Recycle Bin")
+	var loo_roll := PropLibrary.id_of("Toilet Paper")
+	var water_pack := PropLibrary.id_of("Water Pack")
+	var sports_bag := PropLibrary.id_of("Sports Bag")
+	var stroller := PropLibrary.id_of("Stroller")
+	var umbrella := PropLibrary.id_of("Umbrella Stand")
+	var binders := PropLibrary.id_of("Binders")
+	var mug := PropLibrary.id_of("Mug")
+	# Map prop rework: a 2 m goods door from the stock room to the freezer aisle, and the old open
+	# stock corner split into a staff room and the manager's office (0.2 m partitions, 1.4 m doors).
+	_wall_openings(walls, solids, "z", -12.0, -18.0, -9.0, 0.4, 0.0, 4.8, [[-15.5, 2.0, 0.0, 2.4]], cream, "plaster")
+	_wall_openings(walls, solids, "x", -12.0, 12.0, 22.0, 0.2, 0.0, 4.8, [[14.5, 1.4, 0.0, 2.3], [19.6, 1.4, 0.0, 2.3]], cream, "plaster") # B1
+	_wall_openings(walls, solids, "z", 12.0, -18.0, -12.0, 0.2, 0.0, 4.8, [], cream, "plaster") # B2
+	_wall_openings(walls, solids, "z", 17.2, -18.0, -12.0, 0.2, 0.0, 4.8, [], cream, "plaster") # B3
+	for dt: Array in [["x", -12.0, 14.5, 0.0], ["x", -12.0, 19.6, 0.0]]:
+		_house_door_trim(panels, str(dt[0]), float(dt[1]), float(dt[2]), float(dt[3]), trim)
 
 	# ---- shell: real window openings, storefront bulkheads and a framed entrance
 	# The storefront is cut into the wall so the glass shows the apron and street instead
@@ -3486,7 +3507,7 @@ static func _def_supermarket() -> Dictionary:
 		[-17.0, 4.4, 2.3, 3.4],
 		[-6.5, 4.4, 2.9, 3.9],
 		[6.5, 4.4, 2.9, 3.9],
-		[17.0, 4.4, 2.3, 3.4],
+		[14.6, 3.6, 2.3, 3.4],
 	]
 	_wall_openings(walls, solids, "x", -18.0, -22.0, 22.0, 0.4, 0.0, 4.8, back_holes, cream, "plaster")
 	_glass_row(windows, "x", -18.0, back_holes)
@@ -3552,6 +3573,9 @@ static func _def_supermarket() -> Dictionary:
 	doorways = [
 		[Vector2(0, 18), 6.0, "x"], # entrance
 		[Vector2(-17, -9), 2.0, "x"], # storage room
+		[Vector2(-12, -15.5), 2.0, "z"], # goods door to the freezer aisle
+		[Vector2(14.5, -12.0), 1.4, "x", false],
+		[Vector2(19.6, -12.0), 1.4, "x", false],
 	]
 
 	# ---- exterior shell and service alley
@@ -3748,7 +3772,7 @@ static func _def_supermarket() -> Dictionary:
 			var bh := 0.55 + 0.15 * float(bi % 2)
 			panels.append([Vector3(bx, 0.48 + bh * 0.5, -25.3), Vector3(1.0, bh, 0.7), hedge, "grass"])
 	# Front boundary planting, seen through the entrance and the shop windows.
-	for hx: float in [-18.0, -9.0, 0.0, 9.0, 18.0]:
+	for hx: float in [-18.0, -9.0, 9.0, 18.0]: # the middle bed gave way to the props' lobby
 		blocks.append({"r": Vector4(hx, 25.05, 4.2, 0.85), "h": 0.4,
 			"color": Color(0.46, 0.45, 0.42), "mat": "concrete"})
 		for bi in 4:
@@ -3835,8 +3859,10 @@ static func _def_supermarket() -> Dictionary:
 	for lz: float in [-2.0, 8.0, 15.0]:
 		hang.append([Vector3(-17.0, 3.15, lz), warm, 11.0, 1.4])
 		hang.append([Vector3(17.0, 3.15, lz), Color(1.0, 0.89, 0.72) if lz < 0.0 else warm, 11.0, 1.4])
-	for lx: float in [-17.0, 0.0, 17.0]:
+	for lx: float in [-17.0, 0.0]:
 		hang.append([Vector3(lx, 3.2, -15.0), Color(0.8, 0.87, 0.93), 11.0, 1.4])
+	hang.append([Vector3(14.6, 3.2, -15.0), warm, 6.0, 1.0]) # staff room
+	hang.append([Vector3(19.6, 3.2, -15.0), warm, 6.0, 1.0]) # manager's office
 	hang.append([Vector3(-17.0, 3.2, -11.0), warm, 9.0, 1.1])
 	hang.append([Vector3(-17.0, 3.2, -17.0), Color(0.8, 0.87, 0.93), 9.0, 1.1])
 	hang.append([Vector3(16.0, 3.2, -11.0), Color(0.8, 0.87, 0.93), 9.0, 1.1])
@@ -3882,86 +3908,80 @@ static func _def_supermarket() -> Dictionary:
 				[Color(0.7, 0.2, 0.18), Color(0.2, 0.4, 0.62), Color(0.85, 0.7, 0.2), Color(0.28, 0.55, 0.32), Color(0.6, 0.3, 0.6)][mi]])
 		panels.append([Vector3(cx - 2.1, 0.98, 13.6), Vector3(1.15, 0.04, 0.18), dark, "metal"])
 
-	# ---- four long grocery aisles with stocked boards on both faces
-	var shelf_x: Array[float] = [-9.0, -3.0, 3.0, 9.0]
-	# each shelf row is a section: cereal/snacks, cans, drinks, cleaning
-	# Map pass 3: the new grocery models break up the old wall of identical cans.
+	# ---- grocery gondolas (map prop rework): five gondolas, each in two 7 m runs either side of a
+	# cross aisle, 3 m clear aisles and an end cap at both ends of every run. Each run is a section.
+	var shelf_x: Array[float] = [-8.4, -4.2, 0.0, 4.2, 8.4]
+	var runs: Array = [[-8.0, 7.0], [2.5, 7.0]] # [centre z, length]
 	var chips := PropLibrary.id_of("Chip Bags")
 	var pasta := PropLibrary.id_of("Pasta Boxes")
 	var juice := PropLibrary.id_of("Juice Bottles")
 	var water := PropLibrary.id_of("Water Pack")
 	var detergent := PropLibrary.id_of("Detergent Jug")
 	var tissue := PropLibrary.id_of("Toilet Paper")
+	# [run A (back), run B (front)] per gondola: decoy section, then the static fill
 	var shelf_sections: Array = [
-		[32, chips, loaf, pasta],
-		[33, pasta, 1, 33],
-		[juice, soda_crate, water, 1],
-		[detergent, tissue, detergent, 33],
+		[33, pasta, 33, pasta], [32, chips, loaf, pasta],
+		[pasta, 33, 32, 33], [chips, 32, chips, loaf],
+		[juice, water, soda_crate, juice], [soda_crate, juice, water, 1],
+		[tissue, detergent, tissue, 1], [detergent, tissue, detergent, juice],
+		[detergent, tissue, detergent, tissue], [32, 33, pasta, chips],
 	]
 	var shelf_fill: Array = [
-		[32, chips, pasta, loaf],
-		[33, pasta, 33, chips],
-		[juice, soda_crate, water, juice],
-		[detergent, tissue, detergent, tissue],
+		[33, pasta, 33, chips], [32, chips, pasta, loaf],
+		[pasta, 33, 32, 33], [chips, 32, chips, loaf],
+		[juice, water, soda_crate, juice], [soda_crate, juice, water, juice],
+		[tissue, detergent, tissue, detergent], [detergent, tissue, detergent, tissue],
+		[detergent, tissue, detergent, tissue], [32, 33, pasta, chips],
 	]
-	var slots: Array[float] = [-10.6, -8.4, -6.2, -4.0, -1.8, 0.4, 2.6, 4.8, 7.0]
+	var headers: Array = [
+		["CANS", "PASTA"], ["SNACKS", "BREAD"], ["DRY GOODS", "CANS"], ["SNACKS", "CEREAL"], ["JUICE", "WATER"],
+		["DRINKS", "SODA"], ["PAPER", "HOUSEHOLD"], ["HOUSEHOLD", "LAUNDRY"], ["CLEANING", "CLEANING"], ["BREAKFAST", "SNACKS"],
+	]
+	var slot_off: Array[float] = [-2.55, -0.85, 0.85, 2.55]
 	var goods_levels: Array[float] = [0.4, 1.08, 1.80]
-	var decoy_rows := {} # "shelf:side:level" -> [[z, half width], ...]
 	var gi := 0
 	for si in shelf_x.size():
 		var sx: float = shelf_x[si]
-		blocks.append({"r": Vector4(sx, -2, 1.2, 20), "h": 0.4, "color": shelf})
-		blocks.append({"r": Vector4(sx, -12, 1.2, 0.3), "h": 2.7, "color": steel})
-		blocks.append({"r": Vector4(sx, 8, 1.2, 0.3), "h": 2.7, "color": steel})
-		# solid back panel down the middle, so each aisle is its own corridor (no seeing across the store)
-		blocks.append({"r": Vector4(sx, -2, 0.1, 20), "h": 2.48, "color": shelf})
-		for level_y: float in [1.04, 1.76, 2.48]:
-			platforms.append({"r": Vector4(sx, -2, 1.2, 20), "y": level_y, "t": 0.08, "color": steel})
-		for price_y: float in [1.06, 1.78]:
+		for ri in runs.size():
+			var rz: float = float(runs[ri][0])
+			var rl: float = float(runs[ri][1])
+			var sec := si * 2 + ri
+			blocks.append({"r": Vector4(sx, rz, 1.2, rl), "h": 0.4, "color": shelf})
+			blocks.append({"r": Vector4(sx, rz - rl * 0.5 + 0.15, 1.2, 0.3), "h": 2.7, "color": steel})
+			blocks.append({"r": Vector4(sx, rz + rl * 0.5 - 0.15, 1.2, 0.3), "h": 2.7, "color": steel})
+			# solid back panel down the middle, so each aisle is its own corridor
+			blocks.append({"r": Vector4(sx, rz, 0.1, rl), "h": 2.48, "color": shelf})
+			for level_y: float in [1.04, 1.76, 2.48]:
+				platforms.append({"r": Vector4(sx, rz, 1.2, rl), "y": level_y, "t": 0.08, "color": steel})
 			for side: float in [-1.0, 1.0]:
-				panels.append([Vector3(sx + side * 0.617, price_y, -2.0), Vector3(0.012, 0.05, 19.6),
-					Color(0.92, 0.86, 0.62)])
-		for side: float in [-1.0, 1.0]:
-			panels.append([Vector3(sx + side * 0.615, 2.46, -2.0), Vector3(0.02, 0.12, 19.8),
-				Color(0.34, 0.36, 0.38)])
-		for slot: float in slots:
-			for li in 3:
-				var section: Array = shelf_sections[si]
-				var id: int = int(section[gi % section.size()])
-				var side_index: int = gi % 2
-				var side: float = -0.33 if side_index == 0 else 0.33
-				var yaw: float = 270.0 if side_index == 0 else 90.0
-				fixed.append([id, Vector3(sx + side, goods_levels[li], slot), yaw])
-				var key := "%d:%d:%d" % [si, side_index, li]
-				var rows: Array = decoy_rows.get(key, [])
-				rows.append([slot, PropLibrary.size(id).x * 0.5])
-				decoy_rows[key] = rows
-				gi += 1
-		# dense static stock: same prop visuals, but not decoys and not collidable
-		for side_index in 2:
-			var side: float = -0.33 if side_index == 0 else 0.33
-			var yaw: float = 270.0 if side_index == 0 else 90.0
-			for li in 3:
-				var key := "%d:%d:%d" % [si, side_index, li]
-				var avoid: Array = decoy_rows.get(key, [])
-				_shelf_row(dressing, shelf_fill[si], sx + side, goods_levels[li], yaw, -11.4, 7.4, avoid)
-	# endcap promotions on the outer gondolas
-	for ec: Array in [[-9.0, 8.85], [9.0, 8.85], [-9.0, -12.85], [9.0, -12.85]]:
-		var ex: float = float(ec[0])
-		var ez: float = float(ec[1])
-		blocks.append({"r": Vector4(ex, ez, 1.2, 1.1), "h": 0.9, "color": counter,
-			"top": [32, 33, produce_crate, soda_crate], "n": 1})
-		panels.append([Vector3(ex, 0.92, ez), Vector3(1.24, 0.03, 1.14), Color(0.66, 0.68, 0.7)])
-	# Category headers sit on the gondola tops, one facing each aisle.
-	for cs: Array in [
-		[-8.34, 7.35, 90.0, "SNACKS", Color(0.5, 0.24, 0.14)],
-		[-3.66, 7.35, 270.0, "CANS", Color(0.18, 0.3, 0.44)],
-		[-2.34, 7.35, 90.0, "DRINKS", Color(0.16, 0.38, 0.36)],
-		[2.34, 7.35, 270.0, "DRINKS", Color(0.16, 0.38, 0.36)],
-		[3.66, 7.35, 90.0, "HOUSEHOLD", Color(0.4, 0.24, 0.12)],
-		[8.34, 7.35, 270.0, "CLEANING", Color(0.28, 0.34, 0.2)],
-	]:
-		signs.append([Vector3(float(cs[0]), 2.72, float(cs[1])), float(cs[2]), str(cs[3]), 1.0, cs[4]])
+				for price_y: float in [1.06, 1.78]:
+					panels.append([Vector3(sx + side * 0.617, price_y, rz), Vector3(0.012, 0.05, rl - 0.4), Color(0.92, 0.86, 0.62)])
+				panels.append([Vector3(sx + side * 0.615, 2.46, rz), Vector3(0.02, 0.12, rl - 0.2), Color(0.34, 0.36, 0.38)])
+				signs.append([Vector3(sx + side * 0.66, 2.72, rz + rl * 0.5 - 0.75), 90.0 if side < 0.0 else 270.0,
+					str(headers[sec][0 if side < 0.0 else 1]), 1.0, Color(0.18, 0.3, 0.36)])
+			var rows := {} # "side:level" -> [[z, half width], ...]
+			for off: float in slot_off:
+				for li in 3:
+					var section: Array = shelf_sections[sec]
+					var id: int = int(section[gi % section.size()])
+					var side_index: int = gi % 2
+					var side: float = -0.33 if side_index == 0 else 0.33
+					fixed.append([id, Vector3(sx + side, goods_levels[li], rz + off), 270.0 if side_index == 0 else 90.0])
+					var key := "%d:%d" % [side_index, li]
+					var row: Array = rows.get(key, [])
+					row.append([rz + off, PropLibrary.size(id).x * 0.5])
+					rows[key] = row
+					gi += 1
+			# dense static stock: same prop visuals, but not decoys and not collidable
+			for side_index in 2:
+				for li in 3:
+					_shelf_row(dressing, shelf_fill[sec], sx + (-0.33 if side_index == 0 else 0.33), goods_levels[li],
+						270.0 if side_index == 0 else 90.0, rz - rl * 0.5 + 0.35, rz + rl * 0.5 - 0.35, rows.get("%d:%d" % [side_index, li], []))
+			# end caps (their promotions are hand-placed decoys)
+			for e: float in [-1.0, 1.0]:
+				var ez := rz + e * (rl * 0.5 + 0.3)
+				blocks.append({"r": Vector4(sx, ez, 1.2, 0.6), "h": 0.9, "color": counter})
+				panels.append([Vector3(sx, 0.92, ez), Vector3(1.24, 0.03, 0.64), Color(0.66, 0.68, 0.7)])
 	# Structural columns down the long span, with painted bases and caps.
 	for col: Array in [[-12.0, -8.0], [-12.0, 6.0], [12.0, -8.0], [12.0, 6.0]]:
 		var colx: float = float(col[0])
@@ -3971,48 +3991,21 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(colx, 3.9, colz), Vector3(0.66, 0.2, 0.66), dark, "painted_metal"])
 		panels.append([Vector3(colx, 0.95, colz), Vector3(0.54, 0.08, 0.54), Color(0.9, 0.82, 0.55), "painted"])
 
-	# ---- storage room: wall shelving, packing table, lockers and stock clutter
-	blocks.append({"r": Vector4(-21.3, -13.5, 1.4, 7.0), "h": 1.8, "color": shelf,
-		"top": [0, 1, 49, 47], "n": 1})
-	blocks.append({"r": Vector4(-17.5, -17.3, 6.0, 1.4), "h": 1.8, "color": shelf,
-		"top": [47, 1, 0], "n": 1})
-	blocks.append({"r": Vector4(-14.3, -12.2, 2.8, 1.4), "h": 0.95, "color": wood})
-	# open shelf boards and posts on the storage shelving (visual only)
-	for ly: float in [0.5, 1.0, 1.5]:
-		panels.append([Vector3(-20.58, ly, -13.5), Vector3(0.25, 0.06, 7.0), Color(0.5, 0.52, 0.54)])
-		panels.append([Vector3(-17.5, ly, -16.58), Vector3(6.0, 0.06, 0.25), Color(0.5, 0.52, 0.54)])
-	for pz: float in [-16.95, -13.5, -10.05]:
-		panels.append([Vector3(-20.55, 0.9, pz), Vector3(0.08, 1.8, 0.08), Color(0.4, 0.42, 0.44)])
-	for px: float in [-20.45, -14.55]:
-		panels.append([Vector3(px, 0.9, -16.55), Vector3(0.08, 1.8, 0.08), Color(0.4, 0.42, 0.44)])
-	# Stock on the open storage shelves (short goods so nothing clips the next board).
-	var store_ids := [1, 59, 50, 1, 59, 50]
-	for i in 9:
-		var gx := -20.0 + float(i) * 0.62
-		dressing.append([int(store_ids[i % store_ids.size()]), Vector3(gx, 0.55, -16.45), 0.0])
-		dressing.append([int(store_ids[(i + 2) % store_ids.size()]), Vector3(gx, 1.05, -16.45), 12.0])
-	fixed.append([50, Vector3(-15.2, 0.95, -12.2), 0.0]) # toolbox on the table
-	fixed.append([1, Vector3(-14.1, 0.95, -12.0), 0.0])
-	fixed.append([48, Vector3(-19.0, 0, -15.8), 0.0]) # pallet load
-	fixed.append([47, Vector3(-19.0, 0.45, -15.8), 30.0])
-	fixed.append([49, Vector3(-20.2, 0, -13.9), 0.0])
-	fixed.append([2, Vector3(-20.8, 0, -10.8), 0.0])
-	fixed.append([42, Vector3(-12.65, 0, -16.95), 270.0]) # lockers
-	fixed.append([42, Vector3(-12.65, 0, -16.25), 270.0])
-	fixed.append([mop, Vector3(-12.75, 0, -9.6), 0.0])
-	fixed.append([wet_sign, Vector3(-19.9, 0, -9.8), 0.0])
-	fixed.append([54, Vector3(-12.7, 0, -13.2), 270.0]) # extinguisher by the door
-	marks.append([Rect2(-18.15, -15.55, 0.3, 3.1), Color(0.92, 0.78, 0.3)])
-	marks.append([Rect2(-15.85, -15.55, 0.3, 3.1), Color(0.92, 0.78, 0.3)])
-	marks.append([Rect2(-17.85, -14.05, 2.0, 0.3), Color(0.92, 0.78, 0.3)])
-	# Back-room detail: pegboard, tools, safety board, strip curtain and stock clutter.
-	panels.append([Vector3(-13.35, 1.25, -17.76), Vector3(2.4, 1.7, 0.05), Color(0.5, 0.36, 0.22), "wood"])
-	for tool: Array in [[-14.1, 1.65, 0.16, 0.5], [-13.35, 1.55, 0.12, 0.7], [-12.7, 1.7, 0.2, 0.4]]:
-		panels.append([Vector3(float(tool[0]), float(tool[1]), -17.72), Vector3(float(tool[2]), float(tool[3]), 0.04), dark, "metal"])
-	panels.append([Vector3(-13.35, 2.2, -17.72), Vector3(2.45, 0.08, 0.16), steel, "metal"])
-	panels.append([Vector3(-13.35, 0.35, -17.72), Vector3(2.45, 0.08, 0.16), steel, "metal"])
-	for tool: Array in [[-14.05, 2.3, 0.25, 0.12], [-13.55, 2.3, 0.22, 0.14], [-13.05, 2.3, 0.3, 0.1]]:
-		panels.append([Vector3(float(tool[0]), float(tool[1]), -17.72), Vector3(float(tool[2]), float(tool[3]), 0.3), Color(0.7, 0.55, 0.3), "painted_metal"])
+	# ---- stock room (map prop rework): racks on the back and west walls (base, two boards, uprights),
+	# pallets with loads, a box block, milk crates by the doors; the hunters' spawn stays clear.
+	for rk: Array in [[Vector4(-17.1, -17.3, 9.0, 1.0), true], [Vector4(-21.3, -14.4, 1.0, 4.4), false]]:
+		var rr: Vector4 = rk[0]
+		blocks.append({"r": rr, "h": 0.4, "color": shelf})
+		for level_y: float in [1.04, 1.76]:
+			platforms.append({"r": rr, "y": level_y, "t": 0.08, "color": steel})
+		var along_x: bool = rk[1]
+		var n_up := int(roundf((rr.z if along_x else rr.w) / 1.5))
+		for u in n_up + 1:
+			var t := -0.5 + float(u) / float(n_up)
+			for edge: float in [-0.47, 0.47]:
+				var up := Vector3(rr.x + t * rr.z, 1.05, rr.y + edge * rr.w) if along_x else Vector3(rr.x + edge * rr.z, 1.05, rr.y + t * rr.w)
+				panels.append([up, Vector3(0.06, 2.1, 0.06), Color(0.25, 0.4, 0.62), "painted_metal"])
+	# Back-room detail: first-aid box, strip curtain, safety board.
 	panels.append([Vector3(-12.21, 1.75, -12.3), Vector3(0.05, 0.7, 0.45), cream, "painted"])
 	panels.append([Vector3(-12.18, 1.75, -12.3), Vector3(0.02, 0.32, 0.1), Color(0.72, 0.12, 0.1), "painted"])
 	panels.append([Vector3(-12.18, 1.75, -12.3), Vector3(0.02, 0.1, 0.32), Color(0.72, 0.12, 0.1), "painted"])
@@ -4020,13 +4013,9 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(-17.9 + float(strip) * 0.36, 1.65, -9.0), Vector3(0.3, 2.1, 0.03),
 			Color(0.62, 0.76, 0.8, 0.16), "glass"])
 	panels.append([Vector3(-17.0, 2.8, -9.0), Vector3(2.0, 0.1, 0.12), steel, "metal"])
-	signs.append([Vector3(-17.0, 3.0, -9.22), 180.0, "STORAGE", 2.0, Color(0.2, 0.24, 0.24)])
+	signs.append([Vector3(-17.0, 3.0, -9.22), 180.0, "STOCK ROOM", 2.0, Color(0.2, 0.24, 0.24)])
 	panels.append([Vector3(-21.4, 1.9, -9.25), Vector3(0.9, 0.55, 0.04), Color(0.9, 0.78, 0.2), "painted"])
 	panels.append([Vector3(-21.4, 1.9, -9.22), Vector3(0.72, 0.12, 0.02), dark, "painted"])
-	dressing.append([cardboard, Vector3(-21.6, 0, -9.7), 20.0])
-	dressing.append([cardboard, Vector3(-21.6, 0.6, -9.7), 5.0])
-	dressing.append([metal_crate, Vector3(-13.4, 0, -17.0), 0.0])
-	dressing.append([pallet, Vector3(-14.5, 0, -17.1), 90.0])
 
 	# ---- west wall: a long dairy chiller, promotion island and break bench
 	blocks.append({"r": Vector4(-21.4, -1.0, 1.2, 14.0), "h": 0.4, "color": shelf})
@@ -4162,38 +4151,21 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(20.55, 1.1, float(cake[0])), Vector3(0.3, 0.1, 0.3), cake[1], "painted"])
 		panels.append([Vector3(20.55, 1.2, float(cake[0])), Vector3(0.22, 0.1, 0.22), Color(0.9, 0.78, 0.62), "painted"])
 
-	# ---- east stock corner: chiller, pallets, mop and a staff door
-	blocks.append({"r": Vector4(21.4, -15.0, 1.2, 4.0), "h": 0.4, "color": shelf})
-	blocks.append({"r": Vector4(21.89, -15.0, 0.2, 4.0), "h": 2.48, "color": shelf})
-	for level_y: float in [1.04, 1.76, 2.48]:
-		platforms.append({"r": Vector4(21.4, -15.0, 1.2, 4.0), "y": level_y, "t": 0.08, "color": steel})
-		panels.append([Vector3(20.79, level_y + 0.02, -15.0), Vector3(0.012, 0.05, 4.0), Color(0.92, 0.86, 0.62)])
-	var stock_avoid: Array = [[], [], []]
-	for slot: float in [-16.0, -14.0]:
-		for li in 3:
-			var id: int = int(dairy_ids[di % dairy_ids.size()])
-			fixed.append([id, Vector3(21.05, goods_levels[li], slot), 270.0])
-			var rows: Array = stock_avoid[li]
-			rows.append([slot, PropLibrary.size(id).x * 0.5])
-			stock_avoid[li] = rows
-			di += 1
-	for li in 3:
-		var avoid: Array = stock_avoid[li]
-		_shelf_row(dressing, [32, 33], 21.05, goods_levels[li], 270.0, -16.7, -13.3, avoid)
-	fixed.append([48, Vector3(18.4, 0, -16.7), 0.0])
-	fixed.append([47, Vector3(18.4, 0.45, -16.7), 20.0])
-	fixed.append([31, Vector3(14.2, 0, -16.9), 90.0])
-	fixed.append([mop, Vector3(15.2, 0, -14.2), 0.0])
-	fixed.append([wet_sign, Vector3(16.9, 0, -15.3), 170.0])
-	panels.append([Vector3(21.78, 1.15, -12.3), Vector3(0.04, 2.2, 1.3), Color(0.25, 0.27, 0.28)])
-	panels.append([Vector3(21.75, 2.2, -12.3), Vector3(0.04, 0.12, 1.5), Color(0.5, 0.52, 0.54)])
-	signs.append([Vector3(21.72, 2.7, -12.3), 270.0, "STOCK ROOM", 2.2, Color(0.15, 0.2, 0.22)])
+	# ---- staff room and manager's office (map prop rework; the old open stock corner)
+	panels.append([Vector3(14.6, 1.7, -17.79), Vector3(1.6, 1.0, 0.03), Color(0.62, 0.48, 0.32), "fabric"]) # rota board
+	for note: Array in [[14.1, 1.85, Color(0.97, 0.95, 0.85)], [14.6, 1.6, Color(0.9, 0.8, 0.45)], [15.1, 1.8, Color(0.8, 0.9, 0.95)]]:
+		panels.append([Vector3(float(note[0]), float(note[1]), -17.76), Vector3(0.3, 0.38, 0.01), note[2], "painted"])
+	panels.append([Vector3(13.75, 1.25, -17.79), Vector3(3.3, 0.55, 0.02), Color(0.55, 0.7, 0.67), "tile"]) # splashback
+	panels.append([Vector3(19.6, 1.9, -17.79), Vector3(1.3, 0.9, 0.03), Color(0.24, 0.3, 0.4), "painted"]) # office: sales chart
+	panels.append([Vector3(19.6, 1.9, -17.77), Vector3(1.1, 0.7, 0.01), Color(0.9, 0.9, 0.86), "painted"])
+	signs.append([Vector3(14.5, 2.65, -11.88), 0.0, "STAFF ONLY", 1.5, Color(0.2, 0.24, 0.24)])
+	signs.append([Vector3(19.6, 2.65, -11.88), 0.0, "MANAGER", 1.3, Color(0.2, 0.24, 0.24)])
 
 	# ---- entrance: trolley bay, baskets, promotion table, plants and a mat
 	for i in 3:
 		fixed.append([31, Vector3(-8.8 + i * 0.62, 0, 16.8), 90.0])
-	marks.append([Rect2(-9.4, 15.9, 2.6, 1.9), Color(0.52, 0.55, 0.58)])
-	marks.append([Rect2(-9.4, 15.86, 2.6, 0.1), Color(0.92, 0.8, 0.35)])
+	marks.append([Rect2(-9.4, 15.9, 5.3, 1.9), Color(0.52, 0.55, 0.58)])
+	marks.append([Rect2(-9.4, 15.86, 5.3, 0.1), Color(0.92, 0.8, 0.35)])
 	fixed.append([basket, Vector3(4.0, 0, 16.6), 0.0])
 	fixed.append([basket, Vector3(4.7, 0, 16.6), 0.0])
 	blocks.append({"r": Vector4(8.8, 16.3, 3.2, 1.4), "h": 1.0, "color": counter})
@@ -4355,9 +4327,135 @@ static func _def_supermarket() -> Dictionary:
 	for sp: Array in [[-21.7, 3.55, 6.0], [21.7, 3.55, -6.0], [0.0, 3.55, -17.7]]:
 		panels.append([Vector3(float(sp[0]), float(sp[1]), float(sp[2])), Vector3(0.26, 0.34, 0.16), cream, "painted_metal"])
 
+	# --- hand-placed clusters (map prop rework): end-cap promotions, aisle carts and restocks, the stock
+	# room, staff room and office, produce bins, checkout extras, car park and service alley.
+	blocks.append({"r": Vector4(13.75, -17.5, 3.3, 0.6), "h": 0.92, "color": counter, "mat": "wood"})
+	blocks.append({"r": Vector4(14.5, -15.05, 1.6, 0.9), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(19.6, -16.05, 2.0, 0.7), "h": 0.75, "color": desk_col, "mat": "wood"})
+	# Aisles: abandoned carts, dropped baskets, two restocking groups, a spill
+	_put(fixed, [
+		[33, -8.7, 0.9, -11.8, 5.8], [33, -8.1, 0.9, -11.8, -6.4], [96, -8.7, 0.9, -4.2, 5.5], [water_pack, -8.1, 0.9, -4.2, -1.8],
+		[water_pack, -8.7, 0.9, -1.3, 1.3], [water_pack, -8.1, 0.9, -1.3, -4.7], [water_pack, -8.7, 1.27, -1.3, 9.7], [33, -8.7, 0.9, 6.3, 3.0],
+		[96, -8.1, 0.9, 6.3, 7.0], [96, -4.5, 0.9, -11.8, 2.4], [96, -3.9, 0.9, -11.8, -7.7], [33, -4.5, 0.9, -4.2, 4.1],
+		[33, -3.9, 0.9, -4.2, -2.7], [96, -4.5, 0.9, -1.3, -2.2], [water_pack, -3.9, 0.9, -1.3, 2.6], [water_pack, -4.5, 0.9, 6.3, -4.9],
+		[water_pack, -3.9, 0.9, 6.3, 5.7], [water_pack, -4.5, 1.27, 6.3, -8.7], [33, -0.3, 0.9, -11.8, -3.7], [96, 0.3, 0.9, -11.8, 6.7],
+		[96, -0.3, 0.9, -4.2, 6.3], [96, 0.3, 0.9, -4.2, 6.8], [33, -0.3, 0.9, -1.3, -5.2], [33, 0.3, 0.9, -1.3, 4.1],
+		[96, -0.3, 0.9, 6.3, 6.9], [water_pack, 0.3, 0.9, 6.3, -1.0], [96, -0.3, 1.3, 6.3, 8.4], [water_pack, 3.9, 0.9, -11.8, -3.1],
+		[water_pack, 4.5, 0.9, -11.8, -1.4], [water_pack, 3.9, 1.27, -11.8, -7.2], [33, 3.9, 0.9, -4.2, 7.6], [96, 4.5, 0.9, -4.2, 7.5],
+		[96, 3.9, 0.9, -1.3, 5.9], [96, 4.5, 0.9, -1.3, -5.7], [96, 3.9, 1.3, -1.3, -4.6], [33, 3.9, 0.9, 6.3, -1.3],
+		[33, 4.5, 0.9, 6.3, 1.3], [96, 8.1, 0.9, -11.8, -6.5], [water_pack, 8.7, 0.9, -11.8, -4.2], [water_pack, 8.1, 0.9, -4.2, -0.5],
+		[water_pack, 8.7, 0.9, -4.2, 4.1], [water_pack, 8.1, 1.27, -4.2, -8.3], [33, 8.1, 0.9, -1.3, -4.7], [96, 8.7, 0.9, -1.3, 6.7],
+		[96, 8.1, 0.9, 6.3, -3.5], [96, 8.7, 0.9, 6.3, 5.9], [31, -6.15, 0.0, -8.6, 13.8], [31, 2.25, 0.0, 3.4, 163.7],
+		[31, -10.6, 0.0, 1.2, 102.6], [97, -2.2, 0.0, 4.4, 19.6], [97, 6.45, 0.0, -6.2, 35.9], [97, -6.0, 0.0, 0.4, -21.7],
+		[97, 10.4, 0.0, -9.6, -39.5], [47, -3.22, 0.0, -10.2, 1.3], [47, -3.22, 0.0, -9.45, -1.0], [47, -3.22, 0.0, -8.7, -1.3],
+		[47, -3.22, 0.0, -7.95, -1.5], [47, -3.22, 0.6, -9.45, -6.2], [102, -2.55, 0.0, -7.0, 186.0], [122, -3.3, 0.0, -6.95, 3.2],
+		[47, 5.18, 0.0, 0.0, -0.5], [47, 5.18, 0.0, 0.75, -2.0], [47, 5.18, 0.0, 1.5, 0.7], [47, 5.18, 0.0, 2.25, 1.2],
+		[47, 5.18, 0.6, 0.75, 1.2], [102, 5.8, 0.0, 3.3, -0.3], [122, 5.1, 0.0, 3.25, -4.9], [122, 5.1, 0.0, 3.85, -4.1],
+		[94, 2.0, 0.0, -7.6, 18.8], [mop, 1.25, 0.0, -6.7, 10.7], [96, -6.6, 0.0, 8.0, -7.6], [96, -6.0, 0.0, 8.0, -2.8],
+		[96, -6.3, 0.4, 8.0, -1.5], [96, 6.0, 0.0, 8.0, 2.6], [96, 6.6, 0.0, 8.0, 6.6], [96, 6.3, 0.4, 8.0, -1.3],
+		[water_pack, -2.1, 0.0, 8.1, -8.4], [water_pack, -1.7, 0.0, 8.1, -2.8], [water_pack, -1.9, 0.37, 8.1, -1.9], [water_pack, 1.9, 0.0, 8.1, -8.9],
+		[water_pack, 2.3, 0.0, 8.1, 7.3]
+	])
+	# Freezer aisle: ice melt by the freezers, a restock of water, baskets
+	_put(fixed, [
+		[94, -5.0, 0.0, -16.3, 12.0], [mop, -5.6, 0.0, -16.5, 2.6], [water_pack, 1.6, 0.0, -15.9, 5.9], [water_pack, 2.0, 0.0, -15.9, 7.5],
+		[water_pack, 1.8, 0.37, -15.9, 0.7], [97, -8.6, 0.0, -14.0, 4.6], [97, 9.0, 0.0, -13.6, -17.5], [122, 11.5, 0.0, -16.6, 6.8],
+		[122, 11.5, 0.0, -16.0, 6.8], [122, 11.5, 0.0, -15.4, -0.8]
+	])
+	# Storage room: racks on two walls, pallets with loads, box blocks, milk crates, trucks
+	_put(fixed, [
+		[47, -20.2, 0.4, -17.3, -4.2], [1, -19.3, 0.4, -17.3, 1.3], [water_pack, -17.5, 0.4, -17.3, -0.8], [loo_roll, -16.6, 0.4, -17.3, 0.2],
+		[47, -14.8, 0.4, -17.3, -3.2], [47, -13.9, 0.4, -17.3, 4.9], [1, -21.3, 0.4, -15.9, 95.3], [water_pack, -21.3, 0.4, -14.1, 90.5],
+		[47, -21.3, 0.4, -13.2, 93.4], [47, -20.2, 1.08, -17.3, -0.2], [1, -19.3, 1.08, -17.3, 4.4], [water_pack, -17.5, 1.08, -17.3, 1.7],
+		[loo_roll, -16.6, 1.08, -17.3, -0.5], [47, -14.8, 1.08, -17.3, 0.1], [47, -13.9, 1.08, -17.3, 6.0], [1, -21.3, 1.08, -15.9, 90.2],
+		[water_pack, -21.3, 1.08, -14.1, 94.8], [47, -21.3, 1.08, -13.2, 88.1], [47, -21.1, 1.8, -17.3, 5.3], [1, -19.3, 1.8, -17.3, 3.7],
+		[water_pack, -18.4, 1.8, -17.3, 4.0], [loo_roll, -16.6, 1.8, -17.3, 2.8], [47, -15.7, 1.8, -17.3, -2.3], [sacks, -13.9, 1.8, -17.3, 1.2],
+		[1, -13.0, 1.8, -17.3, 1.8], [water_pack, -21.3, 1.8, -15.9, 95.8], [47, -21.3, 1.8, -15.0, 86.2], [47, -21.3, 1.8, -13.2, 87.9],
+		[48, -13.3, 0.0, -12.9, 92.3], [47, -13.3, 0.45, -12.9, 92.2], [47, -13.3, 1.05, -12.9, 98.8], [1, -13.3, 1.65, -12.9, 12.5],
+		[48, -13.3, 0.0, -11.6, 87.2], [water_pack, -13.55, 0.45, -11.9, 1.3], [water_pack, -13.05, 0.45, -11.9, -7.9], [water_pack, -13.55, 0.45, -11.4, -5.7],
+		[water_pack, -13.05, 0.45, -11.4, 2.2], [water_pack, -13.3, 0.82, -11.65, -5.0], [48, -13.3, 0.0, -10.3, 88.2], [122, -13.58, 0.45, -10.57, 0.3],
+		[122, -13.02, 0.45, -10.57, 2.1], [122, -13.58, 0.45, -10.03, 2.5], [47, -19.6, 0.0, -16.25, 5.0], [47, -19.6, 0.0, -15.5, -2.0],
+		[47, -18.85, 0.0, -16.25, 4.8], [47, -18.85, 0.0, -15.5, 2.4], [47, -18.1, 0.0, -16.25, -2.0], [47, -18.1, 0.0, -15.5, 1.8],
+		[47, -19.6, 0.6, -16.25, -2.6], [47, -18.85, 0.6, -16.25, -8.4], [47, -18.85, 0.6, -15.5, 5.2], [122, -21.4, 0.0, -9.6, -3.3],
+		[122, -20.85, 0.0, -9.6, 2.4], [122, -20.3, 0.0, -9.6, 2.6], [122, -19.75, 0.0, -9.6, 0.7], [122, -19.2, 0.0, -9.6, -1.3],
+		[122, -15.45, 0.0, -9.6, -3.8], [122, -14.9, 0.0, -9.6, -3.6], [122, -14.35, 0.0, -9.6, -1.5], [107, -16.2, 0.0, -16.0, 85.8],
+		[102, -21.25, 0.0, -11.6, 85.3], [ladder, -16.2, 0.0, -14.9, 90.0], [sacks, -21.35, 0.0, -10.6, 97.1], [sacks, -21.35, 0.8, -10.6, 93.1],
+		[54, -12.5, 0.0, -13.3, 270.0]
+	])
+	# Staff room: kitchenette counter, table for four, fridge, lockers, coats
+	_put(fixed, [
+		[12, 12.55, 0.92, -17.5, 0.0], [53, 13.3, 0.92, -17.55, 0.0], [mug, 13.8, 0.92, -17.4, 85.5], [mug, 14.05, 0.92, -17.4, 35.4],
+		[mug, 14.3, 0.92, -17.4, -74.3], [5, 15.95, 0.0, -17.35, 0.0], [19, 14.15, 0.0, -15.9, 4.6], [19, 14.94, 0.0, -15.94, -5.6],
+		[19, 14.04, 0.0, -14.12, 180.5], [19, 14.84, 0.0, -14.13, 193.9], [mug, 14.2, 0.75, -15.05, 72.1], [mug, 14.8, 0.75, -14.9, 5.8],
+		[mug, 14.5, 0.75, -14.75, -12.2], [42, 16.8, 0.0, -16.9, 270.0], [42, 16.8, 0.0, -16.35, 270.0], [42, 16.8, 0.0, -15.8, 270.0],
+		[42, 16.8, 0.0, -15.25, 270.0], [coat_rack, 16.65, 0.0, -12.75, 0.0], [6, 12.45, 0.0, -12.6, -4.5], [recycle, 12.45, 0.0, -13.3, 6.1],
+		[sports_bag, 15.9, 0.0, -12.65, -6.1]
+	])
+	# Manager's office: desk with a screen, filing run, cash safe, archive boxes
+	_put(fixed, [
+		[14, 19.6, 0.0, -16.95, -7.7], [18, 19.8, 0.75, -16.15, 0.0], [binders, 18.85, 0.75, -15.95, 18.9], [binders, 20.3, 0.75, -15.95, 12.8],
+		[binders, 21.45, 1.3, -16.7, 90.0], [14, 19.4, 0.0, -14.9, 160.1], [17, 21.47, 0.0, -17.3, 270.0], [17, 21.47, 0.0, -16.7, 270.0],
+		[17, 21.47, 0.0, -16.1, 270.0], [49, 21.3, 0.0, -14.4, 1.9], [archive, 21.5, 0.0, -13.45, 96.9], [archive, 21.5, 0.0, -12.95, 86.7],
+		[archive, 21.5, 0.38, -13.45, 89.9], [15, 17.7, 0.0, -17.4, 0.0], [coat_rack, 17.75, 0.0, -12.75, 0.0]
+	])
+	# Produce: fruit bin block, crates stacked beside it, watermelons, a basket
+	_put(fixed, [
+		[123, -18.3, 0.0, 12.3, -0.8], [123, -18.3, 0.0, 13.25, -0.1], [123, -17.35, 0.0, 12.3, -1.9], [123, -17.35, 0.0, 13.25, -2.8],
+		[123, -16.4, 0.0, 12.3, -0.1], [123, -16.4, 0.0, 13.25, -1.6], [95, -15.55, 0.0, 13.3, -6.3], [95, -15.55, 0.4, 13.3, 3.4],
+		[95, -15.55, 0.0, 13.9, 7.6], [34, -14.1, 0.0, 15.25, 29.2], [34, -13.4, 0.0, 15.35, 6.4], [34, -13.6, 0.0, 14.45, 12.9],
+		[97, -18.6, 0.0, 15.6, -18.0], [95, -19.5, 0.85, 9.5, -9.2]
+	])
+	# Checkout: chip bags by each register, nested basket stacks at the lane heads
+	_put(fixed, [
+		[chips, -9.8, 1.0, 13.5, -0.1], [chips, -8.2, 1.0, 13.5, -4.9], [97, -7.0, 0.3, 14.35, -4.2], [97, -7.0, 0.6, 14.35, -5.8],
+		[chips, -0.8, 1.0, 13.5, -3.8], [chips, 0.8, 1.0, 13.5, 4.0], [97, 2.0, 0.3, 14.35, -2.4], [97, 2.0, 0.6, 14.35, 4.2],
+		[chips, 8.2, 1.0, 13.5, 0.5], [chips, 9.8, 1.0, 13.5, 3.2], [97, 11.0, 0.3, 14.35, -3.5], [97, 11.0, 0.6, 14.35, -6.0],
+		[6, -11.6, 0.0, 11.5, 5.0], [recycle, -11.6, 0.0, 10.8, -5.9]
+	])
+	# Entrance: cart corral of eight by the doors, basket stacks, a wet-weather sign
+	_put(fixed, [
+		[31, -6.94, 0.0, 16.8, 90.0], [31, -6.32, 0.0, 16.8, 90.0], [31, -5.7, 0.0, 16.8, 90.0], [31, -5.08, 0.0, 16.8, 90.0],
+		[31, -4.46, 0.0, 16.8, 90.0], [97, 4.0, 0.3, 16.6, 0.0], [97, 4.7, 0.3, 16.6, 0.0], [94, 1.9, 0.0, 16.4, 209.5],
+		[umbrella, -2.2, 0.0, 17.4, 0.0]
+	])
+	# Bakery & deli: flour sacks by the racks, milk crates at the counter end, bread
+	_put(fixed, [
+		[sacks, 21.45, 0.0, -10.5, 93.7], [sacks, 21.45, 0.0, -11.25, 92.0], [sacks, 21.45, 0.8, -10.5, 84.3], [122, 21.3, 0.0, 7.5, 0.7],
+		[122, 20.75, 0.0, 7.5, -1.0], [122, 20.2, 0.0, 7.5, 7.9], [101, 17.4, 0.9, -2.85, 25.0], [98, 13.0, 0.0, -11.2, 0.0]
+	])
+	# Customer service: parcels behind the desk, a pushchair and a plant
+	_put(fixed, [
+		[47, 21.35, 0.0, 14.2, -2.7], [47, 21.35, 0.6, 14.2, 4.3], [1, 21.4, 0.0, 15.0, 11.8], [stroller, 14.3, 0.0, 15.5, 296.0],
+		[recycle, 18.4, 0.0, 17.4, 4.7]
+	])
+	# Dairy aisle: milk crates restock and a basket
+	_put(fixed, [
+		[122, -20.35, 0.0, -7.4, -4.2], [122, -20.35, 0.0, -6.85, 2.1], [122, -20.35, 0.0, -6.3, 1.8], [97, -16.2, 0.0, -3.0, -3.0],
+		[96, -16.6, 1.0, 2.6, 3.5]
+	])
+	# Car park: stray carts, a coned-off bay, bins by the doors, plants
+	_put(fixed, [
+		[31, -6.0, 0.0, 23.3, 70.8], [31, 6.8, 0.0, 21.2, 199.4], [31, 12.6, 0.0, 21.4, 125.8], [3, -20.0, 0.0, 20.6, -2.2],
+		[3, -19.2, 0.0, 20.7, -13.6], [3, -18.4, 0.0, 20.6, 15.9], [3, -21.0, 0.0, 21.4, 0.2], [125, -19.0, 0.0, 21.8, 3.0],
+		[125, -20.5, 0.0, 23.6, 90.6], [6, -4.0, 0.0, 18.55, 6.0], [recycle, -3.3, 0.0, 18.55, 5.8], [recycle, 3.3, 0.0, 18.55, -1.0],
+		[6, 4.0, 0.0, 18.55, 6.7], [15, -14.5, 0.0, 18.6, 0.0], [15, 14.5, 0.0, 18.6, 0.0], [15, -5.0, 0.0, 18.6, 0.0]
+	])
+	# Service alley: pallets and crates at goods-in, bin stores, barriers, sacks
+	_put(fixed, [
+		[48, -4.2, 0.0, -19.4, 0.1], [47, -4.2, 0.45, -19.4, -9.7], [48, -2.9, 0.0, -19.4, -3.4], [water_pack, -3.1, 0.45, -19.4, 2.4],
+		[water_pack, -2.7, 0.45, -19.4, 3.5], [122, 3.2, 0.0, -19.0, 3.2], [122, 3.75, 0.0, -19.0, 2.4], [122, 4.3, 0.0, -19.0, -2.0],
+		[122, 3.2, 0.0, -19.6, -6.3], [107, 5.6, 0.0, -19.8, 86.9], [102, -5.6, 0.0, -19.0, 9.1], [125, -1.0, 0.0, -23.0, -0.1],
+		[125, 1.0, 0.0, -23.0, -3.8], [recycle, -10.0, 0.0, -24.0, 4.0], [recycle, -10.7, 0.0, -24.0, -5.7], [6, -11.4, 0.0, -24.0, 2.5],
+		[recycle, 10.0, 0.0, -24.0, -6.9], [6, 10.7, 0.0, -24.0, -0.5], [6, 11.4, 0.0, -24.0, -6.8], [sacks, -23.0, 0.0, -4.0, 82.3],
+		[sacks, -23.0, 0.0, -4.75, 82.3], [sacks, -23.0, 0.0, -5.5, 92.6], [48, -24.0, 0.0, 8.0, 86.8], [47, -24.0, 0.45, 8.0, -11.8],
+		[122, -23.0, 0.0, 12.5, -2.0], [122, -23.0, 0.0, 13.05, 0.1], [122, -23.0, 0.0, 13.6, 1.7], [125, 23.4, 0.0, 12.0, 90.6],
+		[3, 23.0, 0.0, 10.5, 17.1], [3, 23.1, 0.0, 13.5, 16.7], [3, 23.5, 0.0, 14.2, 17.6], [122, 23.0, 0.0, -12.5, -3.8],
+		[122, 23.0, 0.0, -13.05, -6.7], [122, 23.0, 0.0, -13.6, 5.0]
+	])
+
 	return {
 		"name": "Supermarket",
-		"desc": "Stocked aisles, a bakery counter, freezers, produce and a busy checkout.",
+		"desc": "Short stocked aisles, a bakery counter, freezers, produce, a busy checkout and a back-of-house.",
 		"outside_name": "Car park",
 		"half": 26.0, "seed": 20261210, "wall_h": 4.8, "boundary_h": 2.6,
 		"boundary_style": {"type": "railing", "solid": 1.1, "top": 2.4, "color": Color(0.16, 0.19, 0.19)},
@@ -4366,7 +4464,7 @@ static func _def_supermarket() -> Dictionary:
 		"wainscot_color": Color(0.4, 0.51, 0.48), "trim_color": Color(0.17, 0.19, 0.2),
 		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
 		"sun_rot": Vector3(-70, 20, 0), "sun_color": Color(1.0, 0.95, 0.85),
-		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(-17, 1, -14),
+		"prop_spawn": Vector3(0, 1, 21.8), "hunter_spawn": Vector3(-17, 1, -14),
 		"tints": [
 			[Rect2(-22, -18, 44, 36), Color(0.58, 0.59, 0.57), 0.006, 0.012, "concrete"], # sales floor
 			[Rect2(-22, -18, 10, 9), Color(0.45, 0.46, 0.46), 0.018, 0.012, "concrete"], # storage
@@ -4374,7 +4472,8 @@ static func _def_supermarket() -> Dictionary:
 			[Rect2(-22, -9, 10, 17), Color(0.5, 0.53, 0.53), 0.02, 0.012, "concrete"], # dairy aisle
 			[Rect2(-22, 8, 10, 10), Color(0.4, 0.5, 0.34), 0.022, 0.012, "vinyl"], # produce
 			[Rect2(-12, 8, 24, 7), Color(0.62, 0.63, 0.6), 0.018, 0.012, "concrete"], # checkout
-			[Rect2(12, -18, 10, 6), Color(0.48, 0.49, 0.5), 0.018, 0.012, "concrete"], # stock corner
+			[Rect2(12, -18, 5.2, 6), Color(0.62, 0.52, 0.4), 0.018, 0.012, "vinyl"], # staff room
+			[Rect2(17.2, -18, 4.8, 6), Color(0.42, 0.44, 0.5), 0.018, 0.012, "carpet"], # manager's office
 			[Rect2(12, -12, 10, 20), Color(0.61, 0.53, 0.4), 0.02, 0.012, "vinyl"], # bakery & deli
 			[Rect2(12, 8, 10, 10), Color(0.58, 0.52, 0.42), 0.02, 0.012, "vinyl"], # customer service
 			[Rect2(-26, 18, 52, 1.7), Color(0.62, 0.62, 0.58), 0.024, 0.012, "concrete"], # front pavement
@@ -4401,28 +4500,6 @@ static func _def_supermarket() -> Dictionary:
 		"beams": beams,
 		"trees": trees,
 		"windows": windows,
-		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
-		"wall_clutter": [
-			[Rect2(-11.4, -11.4, 22.8, 19.4), 6, _ids(["Milk Crates", "Fruit Bin", "Soda Crate", "Cardboard Box"])],
-			[Rect2(-11.4, -16.4, 22.8, 4.2), 3, _ids(["Milk Crates", "Wet Floor Sign"])],
-			[Rect2(-20.9, -15.4, 3.6, 5.6), 3, _ids(["Hand Truck", "Milk Crates", "Sack Pile", "Step Ladder"])],
-			[Rect2(-21.3, 10.8, 9, 4.6), 5, _ids(["Fruit Bin", "Produce Crate", "Sack Pile", "Watermelon"])],
-			[Rect2(12.5, -11.5, 9, 18), 8, _ids(["Bakery Rack", "Sack Pile", "Milk Crates", "Mop Bucket", "Fruit Bin"])],
-			[Rect2(12.5, 9.0, 9, 5.5), 5, _ids(["Recycle Bin", "Coat Rack", "Potted Plant", "Vending Machine"])],
-			[Rect2(-26, -22, 4, 40), 10, _ids(["Dumpster", "Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Road Barrier", "Trash Can"])],
-			[Rect2(22, -22, 4, 40), 10, _ids(["Dumpster", "Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Road Barrier", "Trash Can"])],
-			[Rect2(-22, -22, 44, 4), 10, _ids(["Pallet Stack", "Milk Crates", "Recycle Bin", "Hand Truck", "Pallet Jack", "Sack Pile"])],
-			[Rect2(-26, 18, 52, 8), 13, _ids(["Road Barrier", "Traffic Cone", "Shopping Cart", "Recycle Bin", "Trash Can", "Potted Plant"])],
-		],
-		"rooms": [
-			[Rect2(-11.4, -11.4, 22.8, 19.4), 10, [1, 32, 33, 34, 6, 13, produce_crate, soda_crate, loaf, PropLibrary.id_of("Milk Crates")]],
-			[Rect2(-11.4, -16.4, 22.8, 4.2), 2, [1, 6, 13, 33]],
-			[Rect2(-20.9, -15.4, 3.6, 5.6), 2, [1, 2, 13, 47, 49]],
-			[Rect2(-21.3, 10.8, 9.0, 4.6), 3, [produce_crate, 34, 33, PropLibrary.id_of("Fruit Bin")]],
-			[Rect2(12.5, -11.5, 9.0, 18.0), 4, [32, 33, 34, loaf, produce_crate, 1]],
-			[Rect2(-11.3, 14.3, 22.6, 2.5), 1, [1, 32, 33]],
-			[Rect2(12.5, 9.0, 9.0, 5.5), 1, [15, 33, 34]],
-		],
 		"room_names": [
 			[Rect2(-12, -12, 24, 20), "Aisles", -1.0, 10.0],
 			[Rect2(-12, -18, 24, 6), "Freezer aisle", -1.0, 10.0],
@@ -4433,7 +4510,8 @@ static func _def_supermarket() -> Dictionary:
 			[Rect2(-12, 15, 24, 3), "Entrance", -1.0, 10.0],
 			[Rect2(12, -12, 10, 20), "Bakery & deli", -1.0, 10.0],
 			[Rect2(12, 8, 10, 10), "Customer service", -1.0, 10.0],
-			[Rect2(12, -18, 10, 6), "Stock corner", -1.0, 10.0],
+			[Rect2(12, -18, 5.2, 6), "Staff room", -1.0, 10.0],
+			[Rect2(17.2, -18, 4.8, 6), "Manager's office", -1.0, 10.0],
 			[Rect2(-26, 18, 52, 8), "Car park", -1.0, 10.0],
 			[Rect2(-26, -22, 4, 40), "Service alley", -1.0, 10.0],
 			[Rect2(22, -22, 4, 40), "Service alley", -1.0, 10.0],

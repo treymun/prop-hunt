@@ -1269,3 +1269,32 @@ changed. Full suite: all pass, E included. D -Map 1 with 12 bots: in-play Office
 samples 7.8/8.5/5.6/5.0/4.7/4.7/3.5/8.8/7.3/4.5 ms; the check still fails on its known spikes (a
 27 ms lobby sample with 12 joins, 21.5 ms on the first Hiding frame and one 33.7 ms sample on the
 first Hunting frame after the round-2 rotation).
+## 2026-12-10 - Map prop rework: Supermarket (docs/MAP_PROP_REFERENCE.md)
+The Supermarket shell and departments stay (a shop floor is meant to be one big room); the rework
+right-sizes the gondola runs, turns the open back corner into real rooms and furnishes every area in
+clusters. 304 -> 495 decoys; tiny/small share 44% -> 50%. Audit before -> after (decoys / types with
+3+ copies):
+- Aisles 124/11 -> 190/15 (five gondolas in two 7 m runs with end caps and a cross aisle; abandoned
+  carts, dropped baskets, two restocking groups with hand trucks and boxes, a coned spill).
+- Checkout 15/3 -> 37/6 (chip bags at each register, nested basket stacks at the lane heads).
+- Entrance 12/1 -> 21/2 (cart corral of eight, basket stacks, wet-weather sign, promo table).
+- Produce 14/2 -> 23/3, Dairy 16/2 -> 21/3, Freezer aisle 14/1 -> 17/3, Bakery & deli 24/2 -> 20/4
+  (flour sacks by the racks, milk crates at the counter end), Customer service 14/2 -> 13/1.
+- Storage room 14/0 -> 65/7 (racks on the back and west walls with boards at 1.0 / 1.72 m, pallets
+  with loads, box blocks, milk crates, pallet jack and hand truck; a 2 m goods door to the freezer aisle).
+- Stock corner 12/0 -> staff room 21/3 (kitchenette counter, table for four, fridge, lockers, coats)
+  and manager's office 15/3 (desk and screen, filing run, cash safe, archive boxes).
+- Car park 15/1 -> 26/6 (stray carts, a coned-off bay, bins, planters; props now spawn here at
+  (0, 1, 21.8), the middle front planter removed); Service alley 30/6 -> 26/4 (goods-in pallets and
+  crates, bin store, barriers, sacks).
+`wall_clutter` and the map 3 FLOOR_PROPS are gone (one leftover Water Pack in map_dressing that sat
+inside the staff counter was removed). No new props. Pockets 7/5 -> 14/12 with the random sampler
+(most are single cells behind the staff/office furniture, all reachable), 0 nearest-first.
+Deviations from the reference: the shop floor stays one big hall (the reference's supermarket
+recipe); the staff room and manager's office are tight (12 / 11 m2 walkable) but keep 1.2 m lanes;
+customer service is under 60% 3+copies on its own (one desk, one bench).
+Smoke: **I decoy range moved 200-330 -> 420-600** (built 495 on every peer; the shelf-stock check is
+unchanged and passes); no other check changed. Full suite: all pass. D -Map 3 with 12 bots: in-play
+Supermarket server process samples 5.7/7.7/4.8 ms hunting, 2.9-8.3 ms round/match over; the check
+still fails on its known first-sample spike (525 ms on the first lobby frame while the map builds)
+and an 18 ms first-Hiding frame.

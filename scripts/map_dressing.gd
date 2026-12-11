@@ -229,7 +229,6 @@ static func _supermarket(x: Dictionary) -> void:
 	_decoy(x, "Toilet Paper", Vector3(8.0, 0, 17.4), 0.0)
 	_decoy(x, "Umbrella Stand", Vector3(-3.6, 0, 17.4), 0.0)
 	_decoy(x, "Stroller", Vector3(14.6, 0, 16.9), 300.0)
-	_decoy(x, "Water Pack", Vector3(13.0, 0, -17.4), 10.0)
 	_decoy(x, "Bicycle", Vector3(-8.0, 0, 21.6), 0.0)
 	_decoy(x, "Bicycle", Vector3(-6.0, 0, 21.6), 0.0)
 	_clock(x, Vector3(0.0, 3.2, -17.75), Vector3.BACK)
@@ -273,15 +272,6 @@ const FLOOR_PROPS := {
 	0: {
 		"Break room": ["Wooden Chair", "Stool", "Trash Can", "Potted Plant", "Recycle Bin", "Folding Chair"],
 		"Rec room": ["Bean Bag", "Floor Lamp", "Potted Plant", "Folding Chair", "Stool", "Beach Ball", "Basketball", "Trash Can"],
-	},
-	3: {
-		"Aisles": ["Shopping Basket", "Shopping Cart", "Cardboard Box", "Milk Crates", "Soda Crate", "Water Pack", "Wet Floor Sign", "Toilet Paper"],
-		"Freezer aisle": ["Shopping Basket", "Milk Crates", "Wet Floor Sign", "Cardboard Box"],
-		"Storage room": ["Cardboard Box", "Water Pack", "Toilet Paper", "Milk Crates", "Metal Crate"],
-		"Produce": ["Produce Crate", "Watermelon", "Fruit Bin", "Shopping Basket"],
-		"Bakery & deli": ["Milk Crates", "Cardboard Box", "Shopping Basket", "Mop Bucket", "Produce Crate"],
-		"Entrance": ["Shopping Basket", "Shopping Cart", "Wet Floor Sign"],
-		"Customer service": ["Potted Plant", "Shopping Basket", "Cardboard Box"],
 	},
 	4: {
 		"Playground": ["Tricycle", "Scooter", "Ball Cart", "Sand Pail", "Spring Rider", "Beach Ball", "Bench", "Trash Can", "Skateboard"],

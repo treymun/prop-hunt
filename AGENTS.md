@@ -687,6 +687,14 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   room (hunter spawn (-10, 1, 19.5)), bike store, wellness and first aid on the north band.
   Hand-placed tables per room (`MapBuilder._put`); no scatter, no FLOOR_PROPS/FIXED_SWAP entries for
   map 1. Smoke A range moved to 650-850.
+- [x] **Supermarket room rework** (map prop rework, 2026-12-10): 495 decoys (from 304) in 13 areas.
+  Five gondolas (x -8.4/-4.2/0/4.2/8.4) in two 7 m runs with end caps, a cross aisle between; dairy
+  chiller on the west wall, freezers on the back wall, produce, bakery & deli, customer service and
+  checkout lanes as before but stocked in clusters. The stock room (goods door on x=-12 at z -15.5,
+  racks on two walls, pallets, hunter spawn (-17, 1, -14)) and the old stock corner split into a staff
+  room and a manager's office (0.2 m partitions, doors at x 14.5 / 19.6). Props spawn in the car park
+  (0, 1, 21.8); the middle front planter is gone. Car park and service alley are hand-placed; no
+  wall_clutter or FLOOR_PROPS for map 3. Smoke I range moved to 420-600.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with
