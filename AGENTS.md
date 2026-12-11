@@ -38,7 +38,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
     `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space, `|` splits lines),
     `--reload-swap` (hunter bot fires the shotgun mid AK reload; smoke C), `--armed-hack` (armed sniper bot tries
-  a disguise and a clone; smoke S), `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
+  a disguise and a clone; smoke S), `--allow-solo` (server: allow a 1-player round with no hunters; smoke T),
+  `--auto-taunt=S` (server: auto-taunt interval; smoke L), `--no-taunt` (dumb bot never taunts),
+  `--unstuck-wall-test` (prop bot checks the free-spot search never crosses a wall; smoke T),
+  `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
     `--disguise-hack` (prop bot sets an out-of-reach disguise directly; smoke Q/C), `--fire-hack` (hunter bot
     sends 20 AK shots in one frame; smoke Q),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
@@ -165,6 +168,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (`Net.game_version()`, from `application/config/version`) with `_version_mismatch` and drops the peer.
   Keep `_register`'s signature; declare new `Net` RPCs after it (pre-1.14 builds send only the name and
   are refused too, though Godot's own RPC checksum errors are logged for them).
+- Rules (1.14.0): taunts score only in HUNTING (a taunt while hunters are blindfolded plays but gives 0);
+  auto-taunts also hit frozen props; a round needs `MIN_ROUND_PLAYERS` (2) unless `--allow-solo`; the
+  hunter rotation (`_times_hunter`) resets with each match and a new name starts at the fewest turns of
+  the players present; props sprint on the same stamina as hunters; `_find_free_spot` (disguise and
+  unstuck) only accepts spots with a clear straight line from the player (ignoring only what its current
+  shape is stuck in). Balance: `HUNTER_HEAL_ON_HIT` 3, AK `DECOY_PENALTY` 4, `SHOTGUN_DECOY_PENALTY` 2.
 - Weapons (1.14.0): no hunter weapon fires while `reloading` (server refuses, client blocks); a shotgun
   blast pays the fake-prop penalty only when none of its pellets hit a real prop; grenade damage and the
   grenade's fake-prop penalty need a clear line from the blast (`game._blast_reaches`: world geometry,
