@@ -19,6 +19,133 @@ const HANDLE := Color(0.72, 0.72, 0.7)
 const KICK := Color(0.09, 0.09, 0.1)
 
 static var _mats := {}
+## The current build's z-fighting guard (see ZGuard); null outside MapBuilder.build().
+static var zguard: ZGuard = null
+
+
+## Z-fighting guard (1.19.1). Two box faces that face the same way in the same plane and
+## overlap flicker ("z-fighting"): wall bands and door frames flush with the wall, overlapping
+## shelf parts, crossing floor lines, tiles over wainscot. MapBuilder grows every map box by a
+## whole number of STEPs per face, picked so no two boxes whose faces share a plane (or touch
+## edge to edge in one) end up in the same plane. Structure starts at 0 mm; decoration (visual-
+## only boxes and Batch details) always lands in front of what it dresses. Visual only: the
+## collision shapes keep their exact sizes.
+class ZGuard:
+	const STEP := 0.0012 # m per level, per face
+	const NEAR := 0.0011 # faces closer than this (after growth) would still flicker
+	const CELL := 1.5
+	const TOUCH := 0.02 # face rectangles this close count as meeting (growth closes the gap)
+	const ORDER := 0.03 # parallel faces this close keep their front-to-back order
+	const TRIES := 12
+	var grid := {} # Vector2i -> [box index]
+	var boxes: Array = [] # [AABB, level]
+	var relaxed := 0 # boxes that had to let a nearby face change order
+	var unresolved := 0 # boxes with no clear level (left as built)
+
+	## Registers something that never grows (floor planes, sign text) so boxes keep behind it.
+	func hold(bb: AABB) -> void:
+		_add(bb, 0)
+
+	## The level (growth = level * STEP per face) for box `bb`; registers it. `front`: start in
+	## front of every face it shares a plane with (decoration over the wall or block it dresses).
+	func pick(bb: AABB, min_level: int, front := false) -> int:
+		var near := {}
+		var gq := bb.grow(ORDER)
+		for cx in range(int(floor(gq.position.x / CELL)), int(floor(gq.end.x / CELL)) + 1):
+			for cz in range(int(floor(gq.position.z / CELL)), int(floor(gq.end.z / CELL)) + 1):
+				for i: int in grid.get(Vector2i(cx, cz), []):
+					near[i] = true
+		var start := min_level
+		var cap := 1 << 20 # highest level allowed
+		if front:
+			for i: int in near:
+				var under := _coplanar(bb, boxes[i][0])
+				if under == 1:
+					start = maxi(start, int(boxes[i][1]) + 1)
+				elif under == 2: # flush with an underside (a wall cap under the ceiling): stay hidden
+					cap = mini(cap, int(boxes[i][1]) - 1)
+		var order: Array = []
+		if cap < start: # behind the underside: shrink if need be
+			for t in TRIES:
+				order.append(cap - t)
+		else:
+			for t in TRIES:
+				order.append(start + t)
+			for t in start:
+				order.append(start - 1 - t)
+		var thin := minf(bb.size.x, minf(bb.size.y, bb.size.z))
+		# strict: no flicker and nearby faces keep their order; relaxed: no flicker only
+		for strict in [true, false]:
+			for lv: int in order:
+				if lv > cap or thin + 2.0 * lv * STEP < 0.002:
+					continue
+				var ok := true
+				for i: int in near:
+					if _clash(bb, lv, boxes[i][0], int(boxes[i][1]), strict):
+						ok = false
+						break
+				if ok:
+					if not strict:
+						relaxed += 1
+					_add(bb, lv)
+					return lv
+		unresolved += 1 # stays as built
+		_add(bb, 0)
+		return 0
+
+	func _add(bb: AABB, lv: int) -> void:
+		var idx := boxes.size()
+		boxes.append([bb, lv])
+		for cx in range(int(floor(bb.position.x / CELL)), int(floor(bb.end.x / CELL)) + 1):
+			for cz in range(int(floor(bb.position.z / CELL)), int(floor(bb.end.z / CELL)) + 1):
+				var key := Vector2i(cx, cz)
+				if not grid.has(key):
+					grid[key] = []
+				grid[key].append(idx)
+
+	static func _rects_meet(a: AABB, b: AABB, k: int, pad: float) -> bool:
+		var u := (k + 1) % 3
+		var w := (k + 2) % 3
+		return minf(a.end[u], b.end[u]) - maxf(a.position[u], b.position[u]) > -pad 			and minf(a.end[w], b.end[w]) - maxf(a.position[w], b.position[w]) > -pad
+
+	## Same-facing faces of a and b in one plane (before growth), with meeting rectangles:
+	## 0 none, 1 a side or top face, 2 only undersides (faces looking down).
+	static func _coplanar(a: AABB, b: AABB) -> int:
+		var under := false
+		for k in 3:
+			if not _rects_meet(a, b, k, TOUCH):
+				continue
+			if absf(a.end[k] - b.end[k]) < NEAR:
+				return 1
+			if absf(a.position[k] - b.position[k]) < NEAR:
+				if k != 1:
+					return 1
+				if a.position.y > 0.05: # undersides on the floor are never seen
+					under = true
+		return 2 if under else 0
+
+	## Would a at level la and b at level lb leave two same-facing, meeting faces within NEAR of
+	## each other, or swap the order of two that were up to ORDER apart?
+	static func _clash(a: AABB, la: int, b: AABB, lb: int, strict := true) -> bool:
+		var ga := la * STEP
+		var gb := lb * STEP
+		for k in 3:
+			var d_top := a.end[k] - b.end[k]
+			var d_bot := a.position[k] - b.position[k]
+			if absf(d_top) >= ORDER and absf(d_bot) >= ORDER:
+				continue
+			if not _rects_meet(a, b, k, TOUCH):
+				continue
+			for pair in [[d_top, d_top + ga - gb], [-d_bot, -d_bot + ga - gb]]: # outward = positive
+				var d0: float = pair[0]
+				var d1: float = pair[1]
+				if absf(d0) >= ORDER:
+					continue
+				if absf(d1) < NEAR:
+					return true
+				if strict and absf(d0) >= NEAR and signf(d0) != signf(d1):
+					return true
+		return false
 
 
 ## Collects boxes per surface kind and builds them as one ArrayMesh each.
@@ -34,6 +161,8 @@ class Batch:
 			tools[kind] = st
 		count += 1
 		var h := size * 0.5
+		if MapDetail.zguard != null: # decoration: in front of the block or wall it dresses
+			h += Vector3.ONE * (MapDetail.zguard.pick(AABB(center - h, size), 4, true) * ZGuard.STEP)
 		# +x, -x, +y, -y, +z, -z faces: normal, then two tangent axes
 		var faces := [
 			# tangent axes chosen so a x b == normal on every face (consistent winding)

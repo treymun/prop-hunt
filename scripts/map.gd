@@ -8935,9 +8935,59 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for sg in d.get("signs", []):
 		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
 	_lap("scatter + signs")
+	_zguard_pass(map)
 	MapDetail.dress(map, d, map_id)
-	_lap("detail")
+	var zg := MapDetail.zguard
+	print("[PH] z-fighting guard: %d boxes, %d relaxed, %d unresolved" % [zg.boxes.size(), zg.relaxed, zg.unresolved])
+	MapDetail.zguard = null
+	_lap("detail + z-fighting guard")
 	return map
+
+
+## Z-fighting guard pass (1.19.1, see MapDetail.ZGuard): grows every map box mesh (not props,
+## not look-alikes) by a few millimetres so no two share a face plane. Structure (boxes under a
+## collision body) first, then visual-only decoration, which always ends up in front; the
+## Batch details built next by MapDetail.dress use the same guard.
+static func _zguard_pass(map: Node3D) -> void:
+	MapDetail.zguard = MapDetail.ZGuard.new()
+	var found: Array = [] # [MeshInstance3D, Transform3D in map space, structure?]
+	var flat: Array = [] # AABBs of floor planes and sign text: nothing grows through them
+	_zguard_collect(map, Transform3D(), found, flat)
+	for bb: AABB in flat:
+		MapDetail.zguard.hold(bb)
+	for want_structure in [true, false]:
+		for e: Array in found:
+			if bool(e[2]) != want_structure:
+				continue
+			var mi: MeshInstance3D = e[0]
+			var xf: Transform3D = e[1]
+			var mesh := mi.mesh as BoxMesh
+			var bb: AABB = xf * mesh.get_aabb()
+			var lv := MapDetail.zguard.pick(bb, 0 if want_structure else 4, not want_structure)
+			if lv == 0:
+				continue
+			var g := lv * MapDetail.ZGuard.STEP
+			var grown := mesh.duplicate() as BoxMesh
+			var sz := grown.size
+			for i in 3:
+				sz[i] += 2.0 * g / maxf(xf.basis[i].length(), 0.0001)
+			grown.size = sz
+			mi.mesh = grown
+
+
+static func _zguard_collect(n: Node, xf: Transform3D, out: Array, flat: Array) -> void:
+	for c in n.get_children():
+		if c.is_in_group("decoy") or c.is_in_group("lookalike") or c.is_in_group("shelf_stock") 				or c.is_in_group("set_dressing") or not (c is Node3D):
+			continue
+		var cx := xf * (c as Node3D).transform
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh:
+			# a box turned off the right angles gets its (larger) world AABB: a cautious fit
+			out.append([c, cx, c.get_parent() is CollisionObject3D])
+		elif c is MeshInstance3D and ((c as MeshInstance3D).mesh is PlaneMesh or (c as MeshInstance3D).mesh is QuadMesh):
+			flat.append(cx * (c as MeshInstance3D).mesh.get_aabb())
+		elif c is Label3D: # sign text stands a centimetre off its board
+			flat.append(cx * AABB(Vector3(-0.4, -0.15, 0.0), Vector3(0.8, 0.3, 0.0)))
+		_zguard_collect(c, cx, out, flat)
 
 
 ## Fake props that never get an automatic twin: fixtures a room has one of (a second stove or
@@ -10796,6 +10846,9 @@ static func _add_lookalikes(map: Node3D, entries: Array, root_name: String, grou
 		body.add_child(cs)
 		var v := PropLibrary.make_visual(id)
 		_no_shadow(v)
+		# 1.19.1: stock stands in tight rows and stacks; a 1.2 mm offset pattern keeps two models'
+		# faces out of one plane (they flickered where they overlapped)
+		v.position += Vector3(i % 3, (i / 3) % 2, (i / 6) % 3) * MapDetail.ZGuard.STEP
 		body.add_child(v)
 		root.add_child(body)
 

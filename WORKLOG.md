@@ -1698,3 +1698,17 @@ Checked: place/empty/sight audits per map, room_names, dress_check, lookalike_au
 spawn_check (24 pairs), full smoke suite.
 Needs a human look on screen: the Warehouse racks, Classroom B's groups, the Playground bench clutter
 now on the ground, the Supermarket cart bays, the House car (solid but not a disguise).
+
+## 2026-12-11 - 1.19.1 z-fighting fix (Claude)
+Owner: "theres a lot of z fighting in the game". New `tools/zfight_check.gd` builds each map and lists
+same-facing, coplanar, overlapping faces a player can see. Before: 784 m2 (Warehouse 119, Office 198, House
+154, Supermarket 98, Playground 23, School 191) - wall bands, door frames and window trims flush with walls,
+overlapping rack and shelf parts, cubicle panels, crossing floor lines, tile over wainscot, floor patches.
+Fix: a z-fighting guard at build time (`MapBuilder._zguard_pass`, `MapDetail.ZGuard`, also used by
+`Batch.box`) grows each box by a few millimetres so no two share a plane; decoration lands in front of what
+it dresses, except flush with an underside (the Office wall caps under the ceiling stay hidden). After:
+0.97 m2 on all six maps, all inside shelf-stock models (they also get a 1.2 mm offset pattern). Visual
+only; collision is unchanged. Before/after screenshots: same views, the flicker spots gone, no new seams.
+Left: tiny overlaps inside a few generated prop models (cable spool, bicycle, about 0.2 m2 each).
+Checked: zfight_check, room_names, dress_check, lookalike_audit, spawn_check, full smoke suite (P failed
+only because the owner's settings.cfg has automatic hunt time off; it passes with default settings).

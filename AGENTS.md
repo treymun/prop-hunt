@@ -478,6 +478,17 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   Its "prop climbs above 3.8 m" lines print during a map's audit, before that map's `===` header
   (the header carries the timing), so in an all-maps run they sit under the previous map's section.
   Run `--maps=N` alone when in doubt. On the House they are the upper floor's furniture tops.
+- **Z-fighting (1.19.1):** two box faces that face the same way in one plane flicker. `MapBuilder.build`
+  runs `_zguard_pass` before `MapDetail.dress`: every map BoxMesh (not decoys or look-alikes) and every
+  `MapDetail.Batch` box gets a growth of N x 1.2 mm per face, picked so no two boxes whose faces share a
+  plane (or touch edge to edge in one) end up within 1.1 mm, and parallel faces up to 3 cm apart keep
+  their order. Structure (boxes under a collision body) starts at 0; decoration (visual-only boxes,
+  Batch details) at 4 and in front of the face it sits flush with, except undersides (a wall cap
+  flush with the ceiling stays hidden). Floor planes and sign text are held fixed. Collision shapes keep
+  their exact sizes. Look-alike stock visuals get a 1.2 mm offset pattern. The build log prints
+  "z-fighting guard: N boxes, R relaxed, U unresolved"; check new geometry with
+  `tools/zfight_check.gd` (`-- MAP`, `props` for the prop models). So: no need to hand-offset trims by
+  a millimetre; just build boxes where they belong.
 - **Seats and tables (1.19.0):** a decoy's collision is its whole box, so a bench (0.9 m) or picnic
   table box swallows anything placed at seat (0.49) or top (0.79) height. `MapBuilder._off_seats(fixed)`
   at the end of a def moves table things up onto the box top and bench things to the ground in front
@@ -619,6 +630,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   2 m+ off spawn points, door lanes cleared, the House car made solid scenery (not a disguise),
   Classroom B re-laid in groups. Decoys: Warehouse 775, Office 824, House 841, Supermarket 587,
   Playground 476, School 1031. Per-map `hunt_time` values unchanged.
+- [x] 1.19.1: z-fighting fix: MapBuilder's z-fighting guard (`MapDetail.ZGuard`) grows every map box a few
+  millimetres so no two share a face plane (visible fighting faces 784 m2 -> about 1 m2 on all six maps);
+  `tools/zfight_check.gd` audits it.
 - [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
 - [x] 23 multi-part props; maps Warehouse Block and Office; footsteps.
 - [x] Guns (`weapons.gd`): hunters carry a detailed **AK-47** (curved mag, wood furniture, sights, gas
