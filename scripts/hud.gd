@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## On-screen UI, rebuilt from game state every frame. Built in code.
 
+var _props_left_logged := -1 # last "props left" count logged (smoke)
 var game: Node
 
 var _top: Label
@@ -522,13 +523,17 @@ func _ready() -> void:
 
 	_build_loading_card()
 	_build_results()
-	if Net.args.has("hold-results"): # screenshot hook: a sample results screen
+	if Net.args.has("hold-results"): # screenshot hook: a sample results screen (--hold-results=N: N rows)
+		var sample: Array = [["Shot", 940, 1], ["Bot Ada", 810, 2], ["Bot Bix", 455, 3], ["Bot Cleo", 300, 4],
+			["Bot Dex", 120, 5]]
+		var rows := clampi(int(str(Net.args["hold-results"])), 0, PH.MAX_PLAYERS) if str(Net.args["hold-results"]).is_valid_int() else 0
+		for i in range(sample.size(), rows):
+			sample.append(["Bot %d" % (i + 1), maxi(100 - i * 6, 0), 100 + i])
 		set_match_results({"result": "Time's up - the props survived!",
 			"mvp": {"name": "Shot", "score": 940, "finds": 3, "taunts": 7, "survived": 312.0},
 			"stats": [["Most finds", "Bot Ada", "5 finds"], ["Longest hidden", "Shot", "5:12"],
 				["Most taunts", "Shot", "7 taunts"], ["Most fakes shot", "Bot Bix", "11 fakes"]],
-			"scores": [["Shot", 940, 1], ["Bot Ada", 810, 2], ["Bot Bix", 455, 3], ["Bot Cleo", 300, 4],
-				["Bot Dex", 120, 5]]})
+			"scores": sample})
 	if Net.args.has("hold-loading"): # screenshot hook: keep the map-change card up
 		show_loading.call_deferred(int(game.map_id), bool(game.night))
 
@@ -687,29 +692,48 @@ func set_match_results(d: Dictionary) -> void:
 	score_col.add_theme_constant_override("separation", 4)
 	row.add_child(score_col)
 	score_col.add_child(UiTheme.dymo_label("FINAL SCORES", 15, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
+	var all_scores: Array = d.get("scores", [])
+	# Past 8 players the rows go into two columns with a smaller font, so 16 still fit the card.
+	var two_cols := all_scores.size() > 8
+	var font := 16 if two_cols else 19
+	var cols := HBoxContainer.new()
+	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cols.add_theme_constant_override("separation", 8)
+	score_col.add_child(cols)
+	var col_boxes: Array[VBoxContainer] = []
+	for i in (2 if two_cols else 1):
+		var vb := VBoxContainer.new()
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 3 if two_cols else 4)
+		vb.custom_minimum_size.x = 230 if two_cols else 280
+		cols.add_child(vb)
+		col_boxes.append(vb)
+	var per_col := ceili(all_scores.size() / float(col_boxes.size()))
 	var rank := 0
-	for e: Array in d.get("scores", []):
+	for e: Array in all_scores:
 		rank += 1
 		var me_row := int(e[2]) == multiplayer.get_unique_id()
 		var strip := PanelContainer.new()
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		strip.add_theme_stylebox_override("panel", _strip_style(rank == 1, me_row))
-		score_col.add_child(strip)
+		col_boxes[mini((rank - 1) / maxi(per_col, 1), col_boxes.size() - 1)].add_child(strip)
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_theme_constant_override("separation", 10)
 		strip.add_child(line)
 		var num := Label.new()
 		num.text = "%d." % rank
-		num.label_settings = UiTheme.marker_settings(20, UiTheme.RED if rank == 1 else UiTheme.INK_SOFT)
-		num.custom_minimum_size.x = 30
+		num.label_settings = UiTheme.marker_settings(font + 1, UiTheme.RED if rank == 1 else UiTheme.INK_SOFT)
+		num.custom_minimum_size.x = 34 if two_cols else 30
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(num)
-		var nm := _plain_label(str(e[0]) + ("  (you)" if me_row else ""), 19, UiTheme.INK)
+		var nm := _plain_label(str(e[0]) + ("  (you)" if me_row else ""), font, UiTheme.INK)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm.clip_text = true
 		line.add_child(nm)
-		line.add_child(_plain_label(str(int(e[1])), 19, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT))
+		line.add_child(_plain_label(str(int(e[1])), font, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT))
+	print("[PH] %s: results card: %d score row(s) in %d column(s)" % [Net.local_name, all_scores.size(), col_boxes.size()])
 
 
 ## An index card: paper with a coloured marker stripe on top and a soft shadow.
@@ -1369,6 +1393,15 @@ func _process(_delta: float) -> void:
 		_roster.text = ""
 	else:
 		_top.text = "ROUND %d  ·  %s  ·  %s" % [game.round_num, PH.phase_name(phase).to_upper(), clock]
+		if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
+			var left := 0
+			for p in game.all_players():
+				if p.alive and p.team == PH.Team.PROP:
+					left += 1
+			_top.text += "  ·  %d prop%s left" % [left, "" if left == 1 else "s"]
+			if left != _props_left_logged and phase == PH.Phase.HUNTING:
+				_props_left_logged = left
+				print("[PH] %s: HUD props left: %d" % [Net.local_name, left])
 		_roster.text = ""
 
 	_recap.text = ""

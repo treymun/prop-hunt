@@ -534,6 +534,8 @@ func _sync_players() -> void:
 			p.alive = phase == PH.Phase.LOBBY # late joiners spectate until the next round
 			if not p.alive:
 				print("[PH] late join: %s spectates until the next round" % pname)
+				if id != 1:
+					_send_clones_to(id, pname)
 			p.score = int(_saved_scores.get(pname, 0))
 			if id != 1 and not motd.is_empty(): # a joining player hears the MOTD once (the host set it)
 				_chat.rpc_id(id, "server", "Welcome! %s" % motd)
@@ -798,6 +800,11 @@ func _update_weather_fx() -> void:
 	_weather_fx.visible = true
 	var height := PH.WEATHER_RAIN_HEIGHT if weather == PH.WEATHER_RAIN else PH.WEATHER_SNOW_HEIGHT
 	_weather_fx.global_position = cam.global_position + Vector3(0, height, 0)
+	# The roof map moves in 1 m steps (it re-renders only when it moves).
+	var roof := _weather_fx.get_node_or_null("RoofMap") as Node3D
+	if roof:
+		var c := cam.global_position
+		roof.global_position = Vector3(roundf(c.x), roundf(c.y) + 4.0, roundf(c.z))
 
 
 ## Room tone indoors, breeze and birds outdoors: a roof ray from the camera picks the mix.
@@ -843,7 +850,21 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 	pm.scale_min = 1.0
 	pm.scale_max = 1.0
 	pm.color = Color(1, 1, 1, 1)
+	# Roofs, floors and furniture stop the drops: a height map of whatever is overhead, rendered from
+	# above around the camera, hides each particle where it meets a surface (so no rain indoors).
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	fx.process_material = pm
+	# Diameter: a rain streak hides once its lower end (half its length plus one frame of fall) reaches
+	# a roof, so no streak pokes down through a ceiling; flakes are tiny and slow.
+	fx.collision_base_size = (PH.RAIN_STREAK.y + PH.RAIN_SPEED_MAX / 30.0) if rain else PH.SNOW_FLAKE * 4.0
+	var roof := GPUParticlesCollisionHeightField3D.new()
+	roof.name = "RoofMap"
+	roof.top_level = true # placed by _update_weather_fx in 1 m steps, not dragged along with the drum
+	roof.size = Vector3(PH.WEATHER_RADIUS * 2.0 + 4.0, 40.0, PH.WEATHER_RADIUS * 2.0 + 4.0)
+	roof.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256
+	roof.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
+	fx.add_child(roof)
+	print("[PH] %s: weather roof map on (drops stop at roofs)" % Net.local_name)
 
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1217,13 +1238,13 @@ func _match_summary_lines(text: String) -> PackedStringArray:
 	out.append("Final scores:")
 	var players := all_players()
 	players.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
-	var shown := 0
-	for p in players:
-		if shown >= 8:
-			out.append("  ...")
-			break
-		out.append("  %s: %d" % [p.display_name, p.score])
-		shown += 1
+	# Everyone is listed (MAX_PLAYERS is 16): two to a line past 8 players, so it stays short.
+	var per_line := 1 if players.size() <= 8 else 2
+	for i in range(0, players.size(), per_line):
+		var parts := PackedStringArray()
+		for p in players.slice(i, i + per_line):
+			parts.append("%s: %d" % [p.display_name, p.score])
+		out.append("  " + "     ".join(parts))
 	return out
 
 
@@ -1247,7 +1268,7 @@ func _match_results_data(text: String) -> Dictionary:
 	stats.insert(1, ["Longest hidden", surv[0], ("%d:%02d" % [t / 60, t % 60]) if t > 0 else "-"])
 	d["stats"] = stats
 	var scores: Array = []
-	for p in players.slice(0, 8):
+	for p in players: # all of them (up to MAX_PLAYERS); the HUD uses two columns past 8
 		scores.append([p.display_name, p.score, p.peer_id])
 	d["scores"] = scores
 	return d
@@ -1748,6 +1769,8 @@ func handle_scanner(hunter: Node) -> void:
 				and hunter.global_position.distance_to(p.global_position) <= PH.SCANNER_RANGE:
 			ids.append(p.peer_id)
 	_scanner_result.rpc_id(hunter.peer_id, ids)
+	for id in ids: # the scanned props get a warning (not who or from where)
+		_notify.rpc_id(id, "scanned")
 	print("[PH] %s used the scanner: %d use(s) left, %d prop(s) within %d m" % [
 		hunter.display_name, hunter.scanner_uses, ids.size(), roundi(PH.SCANNER_RANGE)])
 
@@ -2132,6 +2155,11 @@ func _notify(kind: String) -> void:
 				me.sprayed_ack = true
 			if hud:
 				hud.notice("Marked that fake prop with an X for the team.")
+		"scanned":
+			print("[PH] %s: scanned by a hunter" % Net.local_name)
+			if hud:
+				hud.notice("A hunter's scanner just picked you up - they know you're close!")
+			Sfx.play_ui(self, "hurt", -14.0)
 		"sniper_empty":
 			if hud:
 				hud.notice("Out of rounds - the rifle is gone. You're a prop again: hide!")
@@ -2170,6 +2198,27 @@ func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
 	var owner_p := get_player(owner_id)
 	if owner_p is PhysicsBody3D: # let the real prop walk out of its own clone
 		body.add_collision_exception_with(owner_p)
+
+
+## Server: a late joiner gets the decoy copies already standing (they were sent as one-off RPCs).
+func _send_clones_to(peer: int, pname: String) -> void:
+	if clones_root == null:
+		return
+	var n := 0
+	for c in clones_root.get_children():
+		if c.is_queued_for_deletion() or not c.has_meta("prop_id"):
+			continue
+		_late_clone.rpc_id(peer, int(c.get_meta("owner_id")), int(c.get_meta("prop_id")), c.position, c.rotation.y)
+		n += 1
+	if n > 0:
+		print("[PH] late join: sent %d decoy cop%s to %s" % [n, "y" if n == 1 else "ies", pname])
+
+
+## Server -> a late joiner: one decoy copy that was dropped before it arrived (no effects).
+@rpc("authority", "call_remote", "reliable")
+func _late_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
+	_add_clone(owner_id, form, pos, yaw)
+	print("[PH] %s: got a decoy copy from before joining (%s)" % [Net.local_name, PropLibrary.prop_name(form)])
 
 
 func _clear_clones() -> void:

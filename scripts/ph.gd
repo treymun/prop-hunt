@@ -272,16 +272,16 @@ const MAX_FPS_CHOICES := [0, 30, 60, 120, 144, 240] # Esc menu frame caps (0 = u
 const FLASHLIGHT_DRAIN := 0.012 # battery fraction per second while on (~83 s)
 const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
 const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)
-const NIGHT_LIGHT_ENERGY := 2.6 # extra brightness for the map's own lamps at night
-const NIGHT_AMBIENT := 0.35 # ambient light energy at night (day maps use PH.GRAPHICS_AMBIENT_DAY)
+const NIGHT_LIGHT_ENERGY := 2.1 # (was 2.6) extra brightness for the map's own lamps at night
+const NIGHT_AMBIENT := 0.2 # (was 0.35) ambient light energy at night (day maps use PH.GRAPHICS_AMBIENT_DAY)
 
 # Graphics quality (Esc > Video): Low = flat colours, no SSAO/glow; Medium = textures, soft normal
 # maps, SSAO/glow; High = full-strength normal maps and stronger SSAO/glow. Rendering only, never synced.
 const GRAPHICS_QUALITY_NAMES := ["Low", "Medium", "High"]
 const GRAPHICS_EXPOSURE_DAY := 0.75
-const GRAPHICS_EXPOSURE_NIGHT := 1.05
+const GRAPHICS_EXPOSURE_NIGHT := 0.92 # (was 1.05)
 const GRAPHICS_EXPOSURE_WEATHER_DAY := 0.76
-const GRAPHICS_EXPOSURE_WEATHER_NIGHT := 1.0
+const GRAPHICS_EXPOSURE_WEATHER_NIGHT := 0.9 # (was 1.0)
 const GRAPHICS_AMBIENT_DAY := 0.58
 const GRAPHICS_GLOW_DAY := 0.28
 const GRAPHICS_GLOW_NIGHT := 0.5
@@ -295,7 +295,7 @@ const WEATHER_NAMES := ["off", "rain", "snow"]
 const WEATHER_SKY_GREY := Color(0.42, 0.47, 0.55) # map sky colours fade into this
 const WEATHER_SKY_BLEND := 0.85 # how far the sky moves towards the grey
 const WEATHER_AMBIENT_DAY := 0.55 # ambient light energy on a rainy day (clear day maps use 0.75)
-const WEATHER_AMBIENT_NIGHT := 0.26
+const WEATHER_AMBIENT_NIGHT := 0.16 # (was 0.26)
 const WEATHER_SUN_DAY := 0.52 # directional light energy on a rainy day (clear day maps use 1.1)
 const WEATHER_SUN_NIGHT := 0.1
 const WEATHER_FOG_COLOR := Color(0.52, 0.57, 0.64)

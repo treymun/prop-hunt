@@ -259,7 +259,8 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	flashlight.spot_range = PH.FLASHLIGHT_RANGE
 	flashlight.spot_angle = PH.FLASHLIGHT_ANGLE
 	flashlight.spot_angle_attenuation = 1.2
-	flashlight.shadow_enabled = false
+	flashlight.shadow_enabled = true # walls stop the beam (it lit rooms through them)
+	flashlight.shadow_bias = 0.06
 	flashlight.visible = false
 	camera.add_child(flashlight)
 
@@ -367,7 +368,7 @@ func _apply_form() -> void:
 		form = -1
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
-	var key := "%d/%d/%s/%d" % [form, team, armed, look]
+	var key := "%d/%d/%s/%d/%d" % [form, team, armed, look, weapon if team == PH.Team.HUNTER else 0]
 	if key != _visual_key:
 		_visual_key = key
 		_walk_parts.clear()
@@ -385,7 +386,9 @@ func _apply_form() -> void:
 				vis = PropLibrary.make_laststand_visual()
 				print("[PH] %s: Last Stand character" % display_name)
 			else:
-				vis = PropLibrary.make_human_visual(color, hunter, look if hunter else -1)
+				vis = PropLibrary.make_human_visual(color, hunter, look if hunter else -1, weapon if hunter else 0)
+				if hunter and not is_multiplayer_authority():
+					print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, "shotgun" if weapon == 1 else "AK-47"])
 			model.add_child(vis)
 			_walk_gun_arm = hunter or armed
 			# Models with a baked two-handed gun pose keep their arms still (only the legs walk).

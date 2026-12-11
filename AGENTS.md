@@ -45,7 +45,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--disguise-hack` (prop bot sets an out-of-reach disguise directly; smoke Q/C), `--fire-hack` (hunter bot
     sends 20 AK shots in one frame; smoke Q),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
-    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots), `--hold-results` (sample end-of-match results screen), `--look-yaw=DEG` (local player faces this way at spawn, for screenshots),
+    Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots), `--hold-results[=N]` (sample end-of-match results screen; N score rows, up to 16; smoke V checks 16 in two columns), `--look-yaw=DEG` (local player faces this way at spawn, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
     `--perf-log` (server: log frame/process times every 5 s; optional smoke D),
     `--bot-freeze` (prop bot holds freeze, for screenshots), `--bot-freeze-toggle` (prop bot toggles freeze in the hunt and logs how far it moved; smoke T), `--bot-sprint` (bot holds sprint),
@@ -67,7 +67,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
    Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command,
    the lobby MOTD reaching the client, the client's generated `--sfx-dir` sound-file override (other
-   sounds must still synthesize) and the Warehouse and Office decoy-density guards (150-220 each). Scenario B: dedicated server
+   sounds must still synthesize) and the Warehouse and Office decoy-density guards (Warehouse 600-800, Office 650-850). Scenario B: dedicated server
    + 3 clients, a map switch via the `/map 2` chat command, chat delivery, duplicate-name handling.
    Scenario C: Last Stand (1 hunter vs 2 props, last prop gets armed). Scenario E: dead chat - a prop is
    killed via `--kill-player`, its line must not reach the living hunter; the dead bot also flies the
@@ -76,11 +76,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
-   (`--night=1`, hunter flashlights) and a round runs.
-   Scenario I: the Supermarket map builds on every peer (decoy density 150-220, 300+ static shelf stock) and a round runs. Scenario J: the Playground park
-   builds on every peer and a round runs, with a decoy-density guard (150-220). Scenario W: `--weather=rain` gives a client the rain view and
+   (`--night=1`, hunter flashlights) and a round runs (decoy guard 600-800).
+   Scenario I: the Supermarket map builds on every peer (decoy density 420-600, 300+ static shelf stock) and a round runs. Scenario J: the Playground park
+   builds on every peer and a round runs, with a decoy-density guard (340-430). Scenario W: `--weather=rain` gives a client the rain view and
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
-   runs. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
+   runs (decoy guard 900-1100). Current decoy guards, all maps: Warehouse 600-800, Office 650-850, House
+   600-800, Supermarket 420-600, Playground 340-430, School 900-1100 (dated roadmap entries below quote the
+   150-220 guard of their time). Scenario O: no two separate areas of a map share a room name
+   (`tools/room_names.gd`; an L- or U-shaped room may use several touching rects). Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
    the client returns to the menu with a clear message. Scenario N: LAN discovery - a client started with
    `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
@@ -174,6 +177,13 @@ and shoot props; props disguise themselves as objects on the map and hide.
   the players present; props sprint on the same stamina as hunters; `_find_free_spot` (disguise and
   unstuck) only accepts spots with a clear straight line from the player (ignoring only what its current
   shape is stuck in). Balance: `HUNTER_HEAL_ON_HIT` 3, AK `DECOY_PENALTY` 4, `SHOTGUN_DECOY_PENALTY` 2.
+- Info and visuals (1.14.0): props hit by a scanner get a "scanned" notice (not who or where); the HUD
+  top bar shows "N props left" in HIDING/HUNTING; other players see a hunter's current gun (the weapon is
+  part of `player._visual_key`; `PropLibrary.make_human_visual(..., gun)`); a late joiner gets the decoy
+  copies already standing (`game._send_clones_to` / `_late_clone`, smoke Y); rain and snow hide on
+  contact with a `GPUParticlesCollisionHeightField3D` ("RoofMap", 1 m steps around the camera), so no
+  weather falls indoors; the hunter flashlight casts shadows (walls stop it); the results card and text
+  summary list every player (two columns past 8).
 - Weapons (1.14.0): no hunter weapon fires while `reloading` (server refuses, client blocks); a shotgun
   blast pays the fake-prop penalty only when none of its pellets hit a real prop; grenade damage and the
   grenade's fake-prop penalty need a clear line from the blast (`game._blast_reaches`: world geometry,
@@ -686,7 +696,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   fixed the interior-wall trim direction so baseboards are visible instead of buried (all maps), fixed
   mat/tint z-fighting with per-tint layer heights, removed lamp-shade floor discs, and added generic
   `hoops` and `trees` map keys. New props appended ids 60-70, all placed through `PropLibrary.id_of`
-  and swappable per id. Smoke K guards the 150-220 decoy range; screenshots checked every area day and
+  and swappable per id. Smoke K guarded the 150-220 decoy range at the time (now 900-1100, after the 2026-12 rework); screenshots checked every area day and
   night before/after.
 - [x] **School quality pass 2** (1.2): 218 decoys (unchanged). The school is now a real building: a
   ceiling liner over every room with acoustic grid seams, pendant lights and flush lamps, three framed

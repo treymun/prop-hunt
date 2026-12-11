@@ -1266,7 +1266,8 @@ static func make_laststand_visual() -> Node3D:
 
 ## Lobby / hunter look. Hunters with a valid `look` get that character model; otherwise a box body
 ## (visor for hunters, eyes in the lobby). Hunters carry the AK in the raised right hand.
-static func make_human_visual(color: Color, with_gun: bool, look := -1) -> Node3D:
+## `gun`: 0 = AK-47, 1 = shotgun (the hunter's current weapon, so others see what it holds).
+static func make_human_visual(color: Color, with_gun: bool, look := -1, gun := 0) -> Node3D:
 	if with_gun and look >= 0 and look < HUNTER_MODELS.size():
 		if not _hunter_scenes.has(look):
 			_hunter_scenes[look] = load(HUNTER_MODELS[look])
@@ -1274,7 +1275,7 @@ static func make_human_visual(color: Color, with_gun: bool, look := -1) -> Node3
 		if scene:
 			var model: Node3D = scene.instantiate()
 			model.name = "Visual"
-			_attach_hunter_gun(model)
+			_attach_hunter_gun(model, gun)
 			return model
 	var root := Node3D.new()
 	root.name = "Visual"
@@ -1340,7 +1341,7 @@ static func make_human_visual(color: Color, with_gun: bool, look := -1) -> Node3
 		shoe.position = Vector3(0, -0.79, -0.04)
 		leg.add_child(shoe)
 	if with_gun:
-		_attach_hunter_gun(root)
+		_attach_hunter_gun(root, gun)
 	return root
 
 
@@ -1355,8 +1356,8 @@ static func _mount_gun(model: Node3D, gun: Node3D) -> bool:
 
 
 ## Held in the right hand, so props see hunters carrying their gun.
-static func _attach_hunter_gun(root: Node3D) -> void:
-	var gun := Weapons.make_ak47(true)
+static func _attach_hunter_gun(root: Node3D, which := 0) -> void:
+	var gun := Weapons.make_shotgun(true) if which == 1 else Weapons.make_ak47(true)
 	if _mount_gun(root, gun):
 		return
 	var arm: Node3D = root.get_node("ArmR")

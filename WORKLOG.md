@@ -1515,3 +1515,41 @@ From a read-only review of 1.13.0; every item was checked against the code first
    Earlier groups added: `DISGUISE_COOLDOWN` 1.0 s, `DISGUISE_JITTER_SLACK` 0.25 s,
    `DISGUISE_SERVER_SLACK` 2.5 m, `SHOT_JITTER_SLACK` 0.06 s, `ADMIN_LOGIN_TRIES` 5,
    `SNIPER_EMPTY_DISARM` 1.0 s, and the Last Stand sniper's health is now 100.
+
+## 2026-12-11 - Review fixes 5: smaller items
+1. Scanned props got no warning. The server now sends each prop in range a "scanned" notice ("a hunter's
+   scanner just picked you up") with a quiet sound; it does not say who or where. Smoke C checks it
+   whenever the scan found a prop.
+2. Hunters could not see how many props were left. The top bar now reads "ROUND n · HUNTING · 1:23 ·
+   3 props left" in HIDING/HUNTING (all players, from synced team/alive). Smoke G checks the HUD line.
+3. Remote hunters always showed the AK. The weapon is now part of the visual key and
+   `make_human_visual` takes the gun, so a shotgun hunter carries the shotgun for everyone. Smoke G
+   checks a prop sees "Hunter ... holding the shotgun".
+4. Late joiners missed decoy copies (one-off RPCs). The server sends a late joiner every standing copy
+   (`_send_clones_to` -> `_late_clone`). New smoke Y: a calm solo hunt (`--allow-solo`), the prop drops a
+   copy, a second client joins mid-hunt and builds it. (Smoke R's timing could not guarantee a copy was
+   still standing - its round often ends early - so R is unchanged.)
+5. Rain and snow fell indoors. The particles now hide on contact with a height-field collider that
+   follows the camera in 1 m steps (roofs, floors, furniture); a rain streak's collision diameter covers
+   half its length plus a frame of fall, so none poke through a ceiling. Checked with Office (indoors:
+   no rain) and Playground (outdoors: rain) screenshots. Smoke W checks the roof map is on.
+6. The flashlight lit rooms through walls: `shadow_enabled` was off. It is on now (bias 0.06).
+   No smoke check (a static setting; the night House scenario H still runs with flashlights).
+7. Night was too bright (the park read as dusk). Numbers changed, judged from Warehouse and Playground
+   night screenshots before/after:
+   - `NIGHT_AMBIENT` 0.35 -> 0.2
+   - `GRAPHICS_EXPOSURE_NIGHT` 1.05 -> 0.92
+   - `NIGHT_LIGHT_ENERGY` (map lamps at night) 2.6 -> 2.1
+   - `WEATHER_AMBIENT_NIGHT` 0.26 -> 0.16, `GRAPHICS_EXPOSURE_WEATHER_NIGHT` 1.0 -> 0.9
+   The park is now dark between lamp pools; lit interiors (warehouse ceiling lamps) stay readable.
+8. The results card and text summary cut the list to 8 players. All players are sent now (up to 16);
+   past 8 the card uses two columns with a smaller font and the text summary puts two per line.
+   `--hold-results=16` screenshot checked; smoke V checks "16 score row(s) in 2 column(s)".
+9. Duplicate room names. Checked each: House "Guest bedroom" (L-shape) and Supermarket "Service alley"
+   (U-shape) are one room in several touching rects - fine. Real duplicates renamed: Warehouse west
+   "Staff corridor" -> "Rec corridor", Office "Corridor" x2 -> "West corridor"/"East corridor",
+   Playground bike-park "Park entrance" -> "Bike park". New `tools/room_names.gd` + smoke O fail on any
+   name shared by rects that do not touch (verified it flags all three on the old maps).
+10. AGENTS.md quoted 150-220 decoy guards; the scenario list now gives the current ranges (Warehouse
+    600-800, Office 650-850, House 600-800, Supermarket 420-600, Playground 340-430, School 900-1100);
+    dated roadmap entries keep the numbers of their time, with a note.

@@ -26,8 +26,10 @@
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
+#   Scenario Y: a late joiner gets the decoy copies dropped before it joined.
+#   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|U|N|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|O|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -242,6 +244,9 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ((Read-Log $c3) -match "PropB: disguise refused") "C: the remote prop was not told its disguise was refused"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -notmatch "feed: \[grenade\] .+ grenade hit ") "C: a non-lethal grenade hit was announced in the feed"
+    if ($st -match "used the scanner: \d+ use\(s\) left, [1-9]") {
+        Check ($clients -match "Prop[AB]: scanned by a hunter") "C: a scanned prop was not warned"
+    }
     Check ($clients -match "spray tag on a decoy") "C: a hunter client never got the spray tag"
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
     Check ($clients -match "spectator label:") "C: spectators never got name/disguise labels"
@@ -346,6 +351,8 @@ if ($Only -eq "" -or $Only -eq "G") {
     Check ($st -notmatch "fired the shotgun \([1-9]\d* prop\(s\) hit, \d+ fake pellet\(s\), penalty [1-9]") "G: a shotgun blast that hit a real prop still charged the fake-prop penalty"
     Check ((Read-Log $c1) -match "stamina empty") "G: the sprinting hunter never ran out of stamina"
     Check ((Read-Log $c1) -match "crouched") "G: the hunter bot never crouched"
+    Check (((Read-Log $c2) + (Read-Log $c3)) -match "Hunter is seen holding the shotgun") "G: props never saw the hunter's shotgun (remote hunters always showed the AK)"
+    Check ((Read-Log $c1) -match "Hunter: HUD props left: \d+") "G: the hunter's HUD never showed how many props are left"
 }
 
 # ---------------- Scenario M: match summary + score reset (a 1-round match)
@@ -463,6 +470,7 @@ if ($Only -eq "" -or $Only -eq "W") {
     Check ($st -match "Weather: snow") "W: the /weather snow chat command did not work"
     Check ($st -match "Hunter is now an admin") "W: the hunter's /login with the admin password failed"
     Check ((Read-Log $c1) -match "weather: snow") "W: the client never switched to snow live"
+    Check ((Read-Log $c2) -match "weather roof map on") "W: rain had no roof collision (it would fall indoors)"
     Check ((Read-Log $c1) -match "weather: snow, \d+ particles, snow sound") "W: the client's snow view had no wind sound"
 }
 
@@ -477,11 +485,12 @@ if ($Only -eq "" -or $Only -eq "V") {
     $user = Start-Godot "V_user" (@("--name=User", "--bot-chat=/night_on|/login_wrong") + $opts)
     $adm = Start-Godot "V_admin" (@("--name=Admin", "--login=vpass", "--bot-chat=/hide_45|/bots_2") + $opts)
     $solo = Start-Godot "V_solo" @("--host", "--name=Solo", "--bot", "--port=$($port + 300)", "--autostart=1",
-        "--hide-time=2", "--quit-after=8")
+        "--hide-time=2", "--hold-results=16", "--quit-after=8")
     Wait-All @($s, $old, $user, $adm, $solo) 30
     Show @($s, $old, $user, $adm, $solo)
     Check ((Read-Log $solo) -match "a round needs at least 2 players \(1 here\)") "V: a solo host was not told it needs 2 players"
     Check ((Read-Log $solo) -notmatch "Round 1 on") "V: a solo host started a round with no hunters"
+    Check ((Read-Log $solo) -match "results card: 16 score row\(s\) in 2 column\(s\)") "V: a 16-player results card did not list everyone in two columns"
     $st = Read-Log $s
     Check ($st -match "refused Oldie: version 0\.9\.0") "V: the server let in a client with another build"
     Check ($st -notmatch "Oldie joined") "V: the client with another build joined anyway"
@@ -557,6 +566,24 @@ if ($Only -eq "" -or $Only -eq "R") {
     Check ((Read-Log $h) -match "No map votes - next map:") "R: the empty map vote did not rotate the map"
 }
 
+# ---------------- Scenario Y: a late joiner gets the decoy copies dropped before it arrived
+if ($Only -eq "" -or $Only -eq "Y") {
+    $port = 28600 + (Get-Random -Maximum 200)
+    $s = Start-Godot "Y_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=1", "--allow-solo",
+        "--map=0", "--hide-time=3", "--hunt-time=30", "--quit-after=26")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=26")
+    $c1 = Start-Godot "Y_prop" (@("--name=Hider", "--bot-clone") + $opts)
+    Start-Sleep -Seconds 12 # the calm hunt (no hunters) is running and the clone is standing
+    $c2 = Start-Godot "Y_late" (@("--name=Late") + $opts)
+    Wait-All @($s, $c1, $c2) 35
+    Show @($s, $c1, $c2)
+    $st = Read-Log $s
+    Check ($st -match "(?s)Hider dropped a decoy clone.*late join: Late") "Y: no decoy clone stood before the late join"
+    Check ($st -match "late join: sent 1 decoy copy to Late") "Y: the late joiner was not sent the decoy copy"
+    Check ((Read-Log $c2) -match "Late: got a decoy copy from before joining") "Y: the late joiner never built the earlier decoy copy"
+}
+
 # ---------------- Scenario U: host leaves -> clients back to the menu
 if ($Only -eq "" -or $Only -eq "U") {
     $port = 28600 + (Get-Random -Maximum 200)
@@ -591,6 +618,18 @@ if ($Only -eq "" -or $Only -eq "N") {
     Check ($ct -match "LAN join: LanHost at ") "N: the client did not join through the LAN list"
     Check ($ct -match "connected, my id is") "N: the LAN client never connected"
     Check ($st -match "LanJoin joined") "N: the server never saw the LAN client"
+}
+
+# ---------------- Scenario O: room names - no two separate areas of a map share a name
+if ($Only -eq "" -or $Only -eq "O") {
+    $log = Join-Path $logs "O_rooms.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/room_names.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(90000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
+    Check ($st -match "room names: OK") "O: duplicate room names (see O_rooms.log): $(($st -split "`n" | Select-String 'DUPLICATE') -join '; ')"
+    Check ($st -notmatch "SCRIPT ERROR") "O: room name check had script errors"
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots
