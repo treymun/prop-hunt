@@ -164,30 +164,8 @@ static func _server(x: Dictionary, c: Vector2, facing: Vector3, salt := 0) -> vo
 
 
 static func _warehouse(x: Dictionary) -> void:
-	var goods := ["Cardboard Box", "Archive Box", "Water Pack", "Toilet Paper", "Detergent Jug", "Sack Pile",
-		"Cardboard Box", "Metal Crate", "Juice Bottles", "Paint Bucket"]
-	# --- west bay: two long racks with a picking aisle between them (it was a bare slab)
-	_rack(x, Vector2(-19.5, -6.7), 8.1, true, [1.15, 2.2], goods, ["Cardboard Box", "Water Pack", "Toilet Paper"], 1)
-	_rack(x, Vector2(-19.5, -2.6), 8.1, true, [1.15, 2.2], goods, ["Paint Bucket", "Cardboard Box", "Detergent Jug"], 4)
-	_push(x, "floor_marks", [Rect2(-23.8, -5.55, 8.6, 0.1), Color(0.93, 0.76, 0.18)])
-	_push(x, "floor_marks", [Rect2(-23.8, -3.75, 8.6, 0.1), Color(0.93, 0.76, 0.18)])
-	# --- loading bay: a working rack with the forklift parked beside it
-	_rack(x, Vector2(22.6, -2.2), 8.1, false, [1.2, 2.3], goods, ["Cable Spool", "Cardboard Box"], 7)
-	_decoy(x, "Forklift", Vector3(17.2, 0, -3.4), 180.0)
-	_push(x, "floor_marks", [Rect2(15.9, -5.0, 2.6, 0.12), Color(0.93, 0.76, 0.18)])
-	_push(x, "floor_marks", [Rect2(15.9, -1.7, 2.6, 0.12), Color(0.93, 0.76, 0.18)])
-	_decoy(x, "Cable Spool", Vector3(12.4, 0, 3.6), 90.0)
-	# --- central aisle: flammables cabinet and spools against the walls, out of the walkway
-	_decoy(x, "Gas Cylinder", Vector3(-9.45, 0, -14.8), 0.0)
-	_decoy(x, "Cable Spool", Vector3(8.6, 0, -18.4), 90.0)
-	_dress(x, "Cable Spool", Vector3(8.6, 0, -19.6), 80.0)
-	# --- break room and rec room
-	_decoy(x, "Mini Fridge", Vector3(11.0, 0, 28.9), 180.0)
-	_decoy(x, "Bicycle", Vector3(-29.35, 0, 21.0), 90.0)
-	_decoy(x, "Sports Bag", Vector3(-11.0, 0, 10.6), 0.0)
-	_frame(x, Vector3(-29.75, 1.6, 15.5), Vector3.RIGHT, 1.3, 0.9, Color(0.35, 0.55, 0.7)) # below the window ledge
-	_frame(x, Vector3(29.75, 1.7, 14.5), Vector3.LEFT, 0.9, 0.6, Color(0.85, 0.6, 0.3))
-	_board(x, Vector3(10.2, 1.7, 26.0), Vector3.RIGHT, 1.8, 1.0, Color(0.72, 0.56, 0.38), 2)
+	# Map prop rework: the racks, forklift and room clutter that used to be added here are hand-placed
+	# per room in map.gd now; only a safety whiteboard on the storage room's east wall stays.
 	_board(x, Vector3(-10.2, 1.7, -26.0), Vector3.LEFT, 2.0, 1.1, Color(0.95, 0.95, 0.93), 5)
 
 
@@ -269,10 +247,6 @@ static func _school(x: Dictionary) -> void:
 ## things that made rooms look random (printers in the rec room, paint buckets in the bathroom,
 ## can stacks on the bedroom floor, boxes and stools on park lawns). Counts are unchanged.
 const FLOOR_PROPS := {
-	0: {
-		"Break room": ["Wooden Chair", "Stool", "Trash Can", "Potted Plant", "Recycle Bin", "Folding Chair"],
-		"Rec room": ["Bean Bag", "Floor Lamp", "Potted Plant", "Folding Chair", "Stool", "Beach Ball", "Basketball", "Trash Can"],
-	},
 	4: {
 		"Playground": ["Tricycle", "Scooter", "Ball Cart", "Sand Pail", "Spring Rider", "Beach Ball", "Bench", "Trash Can", "Skateboard"],
 		"Picnic lawn": ["Picnic Basket", "Cooler", "Park Grill", "Picnic Table", "Bench", "Trash Can", "Recycle Bin", "Barbecue"],
@@ -302,7 +276,6 @@ const WALL_PROPS := {
 ## Hand-placed decoys that did not belong in their room, swapped for a prop of the same or
 ## smaller footprint that does (cereal and cans in the bathroom, paint on supermarket shelves...).
 const FIXED_SWAP := {
-	0: {"Rec room": {"Can Stack": "Juice Bottles"}},
 	3: {
 		"Aisles": {"Paint Bucket": "Detergent Jug"},
 		"Dairy aisle": {"Watermelon": "Water Pack"},

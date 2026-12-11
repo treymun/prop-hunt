@@ -695,6 +695,22 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   room and a manager's office (0.2 m partitions, doors at x 14.5 / 19.6). Props spawn in the car park
   (0, 1, 21.8); the middle front planter is gone. Car park and service alley are hand-placed; no
   wall_clutter or FLOOR_PROPS for map 3. Smoke I range moved to 420-600.
+- [x] **Warehouse room rework** (map prop rework, 2026-12-10): 656 decoys (from 324) in 22 named areas.
+  Main hall: three double racks per half (x -5/0/5, bays z 12-17.6 / 22.4-28 mirrored; boards at
+  0.85/1.55/2.25, only the lower three levels carry decoys, the top board is look-alike stock), a cross
+  aisle at z +-20 lined up with the cell doors, four painted floor-stock bays beside the props' lobby
+  (prop spawn (0, 1, 2) kept clear), aisle columns at x +-9.45. Storage room (SW): four racks with
+  3.6 m aisles. Loading dock (E): two staging rows of loaded pallets (two pairs per row with a 1.2 m lane),
+  leveler, forklift. Packing bay (W):
+  packing tables, parcel shelf, outgoing pallets, dispatch desk. Hunter staging (SE, hunter spawn
+  (20, 1, -20)) stays open with lockers, a kit table on the south wall and the forklift charging corner
+  on the east wall: keep the straight line from the hunter spawn to the props' lobby clear, the smoke
+  bots walk it (scenario C failed half its runs when a table and solid pallet rows sat across it). The NE and NW cells
+  are split on 0.2 m partitions (1.4 m doors, trims) around a T corridor: break room, kitchenette,
+  shift office, locker room, men's/women's toilets, first aid, drivers' room (own door from the dock),
+  meeting room; rec room, security office, parts store, tool crib, cleaner's store, PPE store. Cell
+  doors are 2.2 m framed. `map_dressing._warehouse` keeps one whiteboard; no FLOOR_PROPS/FIXED_SWAP for
+  map 0. Smoke A Warehouse range moved to 600-800.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with

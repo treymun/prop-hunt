@@ -1298,3 +1298,50 @@ unchanged and passes); no other check changed. Full suite: all pass. D -Map 3 wi
 Supermarket server process samples 5.7/7.7/4.8 ms hunting, 2.9-8.3 ms round/match over; the check
 still fails on its known first-sample spike (525 ms on the first lobby frame while the map builds)
 and an 18 ms first-Hiding frame.
+## 2026-12-10 - Map prop rework: Warehouse (docs/MAP_PROP_REFERENCE.md)
+The Warehouse's 20 x 20 m corner cells were single huge rooms (break room 284 m2 walkable, rec room
+312) and the 1083 m2 central aisle was mostly bare. The hall is now racked, the side bays have jobs,
+and the two staff cells are split into 15 rooms on 0.2 m partitions with 1.4 m doors and trims
+(cell doors 2.2 m, framed). 324 -> 656 decoys; tiny/small share 17% -> 47%. Audit before -> after
+(decoys / types with 3+ copies):
+- Central aisle 54/10 -> Main hall 172/13: three double racks per half (1.2 m deep, boards at 0.85 /
+  1.55 / 2.25; decoys on the floor level and the two boards below head height, look-alike stock on the
+  top board and in the vacancies), 3.8 m aisles, a cross aisle at z +-20 in line with the cell doors,
+  four painted floor-stock bays (pallets with boxes, water, sacks, crates, barrels), a parked
+  forklift, pallet jack, hand truck, rack ladders, a coned-off spill, bins and extinguishers at the
+  columns. The props' lobby around (0, 2) stays clear.
+- Storage room 66/8 -> 103/8 (racks re-spaced to rows at z -14.6/-19.4/-24.2 plus a back-wall rack,
+  3.6 m aisles, a packing bench, sack corner, barrels, pallet jack). The four out-of-reach crates on
+  the old top boards are gone.
+- Loading bay 36/5 -> Loading dock 44/6 (two staging rows of mixed loaded pallets in pairs with a lane, leveler, forklift,
+  pallet jacks, hand trucks by the wall, barriers and cones, dock desk).
+- West bay 37/5 -> Packing bay 45/5 (three packing tables with stock, a two-board parcel shelf,
+  outgoing pallets, dispatch desk with screens, filing and printer).
+- Hunter staging 31/5 -> 33/6 (lockers, bags and water by the wall, kit table under the equipment
+  shelves, forklift charging corner on the east wall with gas bottles and tyres; spawn rows kept clear).
+- Break room 52/8 (one 284 m2 room) -> break room 21/3, kitchenette 18/4, shift office 21/4, locker
+  room 28/4, men's and women's toilets 8/1 each, first aid 9/1, drivers' room 9/2, meeting room 15/3,
+  staff corridor.
+- Rec room 48/6 (one 312 m2 room) -> rec room 17/3, security office 19/4, parts store 28/4, tool crib
+  18/2, cleaner's store 18/4, PPE store 20/5, corridor.
+Windows are regenerated per room so no partition meets glass; room signs over every door; floor
+tints per room (vinyl corridors, carpet offices, chequer kitchen and toilets). The map_dressing
+racks/forklift/clutter for map 0 and the map 0 FLOOR_PROPS/FIXED_SWAP entries are gone (they now
+overlapped the new furniture). No new props. Audit: no out-of-reach decoys, no climbs; pockets 0 /
+324 before, 13 cells / 10 clusters with the random sampler (single cells behind furniture), 0
+nearest-first. The meeting table was turned and shortened after the first audit found its far half
+unreachable (0.8 m end gaps).
+Deviations from the reference: the small rooms (toilets, first aid, drivers', tool crib) sit under
+60% types with 3+ copies on their own; copies are shared across the cell (chairs, mugs, lockers,
+toolboxes, towels). The hall middle around the props' spawn and the hunter staging pad are bare by
+design.
+Smoke scenario C (Last Stand, map 0) failed about half its runs on the first version of this layout
+while it passes 6/6 on the old map: the dumb hunter bot walks straight at the nearest prop and was
+pinned for most of the 35 s hunt against the end of a kit table in the staging cell, then against a
+solid 5.4 m row of dock pallets. The kit table moved to the south wall, the forklift corner to the east
+wall and each dock row became two pairs with a 1.2 m lane: 8/8 passes. Four extra floor-stock bays
+around the props' lobby were tried and dropped again (6/8). No smoke check or scenario parameter changed.
+Smoke: **A Warehouse decoy range moved 200-330 -> 600-800** (built 656 on every peer); no other check
+changed. Full suite: all pass. D -Map 0 with 12 bots: in-play Warehouse server process samples
+9.7/5.3/15.2 ms hunting, 2.9 ms round over; the check still fails on its known spikes (41 ms on the
+first Hunting frame, 43 ms at round end and 756 ms when the match rotated to the next map).

@@ -134,7 +134,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
-    Check ((Read-Log $h) -match "built map Warehouse Block \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "A: Warehouse Block decoy density is outside 200-330"
+    Check ((Read-Log $h) -match "built map Warehouse Block \((6[0-9][0-9]|7[0-9][0-9]|800) decoys\)") "A: Warehouse Block decoy density is outside 600-800"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
     Check ((Read-Log $c) -match "round awards:") "A: the client never got the end-of-round awards"
     Check ((Read-Log $c) -match "hiding spots revealed") "A: the client never got the end-of-round hiding-spot reveal"
