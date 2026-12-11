@@ -26,11 +26,14 @@
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
+#   Scenario F: the Official server button - a menu client sees the server "online" through its UDP status
+#               port and joins it with one press; one pointed at a dead address says "not answering" and
+#               fails with the restart hint; the code's official ports match server/prophunt.service.
 #   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
 #   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd);
 #               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|O|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|O|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -622,6 +625,39 @@ if ($Only -eq "" -or $Only -eq "N") {
     Check ($ct -match "LAN join: LanHost at ") "N: the client did not join through the LAN list"
     Check ($ct -match "connected, my id is") "N: the LAN client never connected"
     Check ($st -match "LanJoin joined") "N: the server never saw the LAN client"
+}
+
+# ---------------- Scenario F: the Official server button (status check, one-press join, clear failure)
+if ($Only -eq "" -or $Only -eq "F") {
+    $port = 29100 + 2 * (Get-Random -Maximum 100)
+    $dead = $port + 400 # nothing listens here
+    $s = Start-Godot "F_server" @("--dedicated", "--name=Official", "--port=$port", "--status-port=$($port + 1)",
+        "--no-lan", "--quit-after=28")
+    Start-Sleep -Seconds 3
+    $c = Start-Godot "F_join" @("--official=127.0.0.1:${port}:$($port + 1)", "--official-join=5", "--name=OneClick",
+        "--bot", "--quit-on-disconnect", "--quit-after=22")
+    $d = Start-Godot "F_down" @("--official=127.0.0.1:${dead}:$($dead + 1)", "--official-join=9", "--name=NoServer",
+        "--bot", "--quit-on-disconnect", "--quit-after=30")
+    Wait-All @($s, $c, $d) 40
+    Show @($s, $c, $d)
+    $st = Read-Log $s
+    $ct = Read-Log $c
+    $dt = Read-Log $d
+    $ver = ((Get-Content (Join-Path $root "project.godot")) | Select-String 'config/version="([^"]+)"').Matches[0].Groups[1].Value
+    Check ($st -match "status queries answered on UDP $($port + 1)") "F: the server never opened its status port"
+    Check ($ct -match "official server 127\.0\.0\.1:${port}: online - Official - .+ - \d+/\d+ - .+ - v$([regex]::Escape($ver)) - \d+ ms") "F: the menu never saw the official server online (with its map, players and version)"
+    Check ($ct -match "official server: joining 127\.0\.0\.1:$port") "F: the Official server button did not join"
+    Check ($ct -match "connected, my id is") "F: the one-press client never connected"
+    Check ($st -match "OneClick joined") "F: the server never saw the one-press client"
+    Check ($dt -match "official server 127\.0\.0\.1:${dead}: not answering") "F: a dead official server was not shown as not answering"
+    Check ($dt -match "The official server is not answering right now\. .+try again in a few seconds\. - quitting") "F: joining a dead official server did not fail with the restart hint"
+    foreach ($t in @($st, $ct, $dt)) { Check ($t -notmatch "SCRIPT ERROR|Parse Error") "F: a log has script errors" }
+    # The menu's built-in address must point at what the service actually runs.
+    $ph = Get-Content (Join-Path $root "scripts/ph.gd") -Raw
+    $svc = Get-Content (Join-Path $root "server/prophunt.service") -Raw
+    $gp = [regex]::Match($ph, "OFFICIAL_SERVER_PORT := (\d+)").Groups[1].Value
+    $sp = [regex]::Match($ph, "OFFICIAL_STATUS_PORT := (\d+)").Groups[1].Value
+    Check ($svc -match "--port=$gp " -and $svc -match "--status-port=$sp ") "F: PH.OFFICIAL_SERVER_PORT/OFFICIAL_STATUS_PORT ($gp/$sp) do not match server/prophunt.service"
 }
 
 # ---------------- Scenario O: room names - no two separate areas of a map share a name

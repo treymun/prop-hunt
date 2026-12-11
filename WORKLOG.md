@@ -1599,3 +1599,12 @@ internet: an admin client logged in and changed the map, two rounds ran (one wit
 /bots refused. Smoke B and N pass. Found: the VPS (1 vCore, 1.8 GB) is too small for six cached maps
 (~1.4 GB plateau; out-of-memory kill at the 4th map change); the owner will upgrade later. See
 AGENTS.md "Hosted server".
+
+## 2026-12-11 - 1.16.0: Official server button (Claude)
+Main menu: a green "Play online: official server" button under the name field joins the hosted server
+(address/ports in `PH.OFFICIAL_*`, top of scripts/ph.gd) with the typed name, leaving the friend address
+fields alone. A live status line under it comes from a small UDP status query (`--status-port`, padded
+query, reply never bigger, rate limited): online with map/players/phase/ping, not answering (may be
+restarting, try again in a few seconds), or a version mismatch. Failed or lost official joins say the
+server may be restarting. Host, Join, Practice and the LAN list are unchanged ("Or play with friends").
+New smoke F; service runs `--status-port=47198` (already allowed by ufw and the provider panel).

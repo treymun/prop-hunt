@@ -39,6 +39,10 @@ var _lan_list: VBoxContainer # "Games on your network" rows
 var _lan_hint: Label
 var _lan_sig := "" # what the list currently shows, to avoid rebuilding it every frame
 var _lan_timer := 0.0
+var _official_btn: Button
+var _official_dot: TextureRect
+var _official_label: Label
+var _official_sig := ""
 var _discover_pending := false # --discover-join: wait for a beacon, then join it
 var _discover_name := ""
 var _discover_wait := 0.0
@@ -138,10 +142,13 @@ func _ready() -> void:
 		_discover_name = "" if want is bool else str(want)
 	elif not (Net.args.has("host") or Net.args.has("join") or Net.args.has("dedicated")):
 		Net.lan_start_discovery()
+	if not (Net.args.has("host") or Net.args.has("join") or Net.args.has("dedicated") or Net.args.has("practice")):
+		Net.official_probe_start() # the Official server button's online check
 	if Net.args.has("open-help"): # debug: screenshot the How to play panel
 		_show_help.call_deferred()
 	Net.connection_failed.connect(_back_to_menu)
-	Net.server_disconnected.connect(func() -> void: _back_to_menu("Lost connection to the host."))
+	Net.server_disconnected.connect(func() -> void:
+		_back_to_menu(Net.official_down_text(true) if Net.joining_official else "Lost connection to the host."))
 	if Net.args.has("quit-after"):
 		get_tree().create_timer(float(Net.args["quit-after"])).timeout.connect(_quit)
 	if Net.args.has("screenshot"): # --screenshot-delay=5 or a list like 4,8,12 (files get _1, _2, ... added)
@@ -162,6 +169,10 @@ func _ready() -> void:
 			_set_pause(true)
 			if str(Net.args["open-menu"]).is_valid_int():
 				_tabs.current_tab = int(Net.args["open-menu"])
+	elif Net.args.has("official-join"): # test hook: press Official server after N s (default 4)
+		var wait = Net.args["official-join"]
+		await get_tree().create_timer(4.0 if wait is bool else float(wait)).timeout
+		_join_official()
 	elif Net.args.has("join"):
 		var a = Net.args["join"]
 		_addr_edit.text = "127.0.0.1" if a is bool else str(a)
@@ -235,6 +246,7 @@ func _practice() -> void:
 
 
 func _host() -> void:
+	Net.joining_official = false
 	Net.local_name = Net.clean_name(_name_edit.text, 1)
 	var err := Net.host(int(_port_edit.text))
 	if err != OK:
@@ -259,12 +271,25 @@ func _host_dedicated() -> void:
 
 
 func _join() -> void:
-	var raw := _name_edit.text.replace("_", " ") if Net.args.has("practice-bot") else _name_edit.text
-	Net.local_name = Net.clean_name(raw, 0)
 	if not Net.args.has("name"): # remember where this player likes to join, but never during test runs
 		Settings.last_ip = _addr_edit.text.strip_edges()
 		Settings.last_port = int(_port_edit.text)
-	var err := Net.join(_addr_edit.text.strip_edges(), int(_port_edit.text))
+	_join_to(_addr_edit.text.strip_edges(), int(_port_edit.text), false)
+
+
+## The Official server button: the hosted server at PH.OFFICIAL_SERVER_ADDRESS/PORT, with the name
+## in the name field. The address fields (a friend's game) are left as they were.
+func _join_official() -> void:
+	var t := Net.official_target()
+	print("[PH] official server: joining %s:%d" % [t[0], t[1]])
+	_join_to(str(t[0]), int(t[1]), true)
+
+
+func _join_to(address: String, port: int, official: bool) -> void:
+	var raw := _name_edit.text.replace("_", " ") if Net.args.has("practice-bot") else _name_edit.text
+	Net.local_name = Net.clean_name(raw, 0)
+	Net.joining_official = official
+	var err := Net.join(address, port)
 	if err != OK:
 		_status.text = "Could not start connecting (error %d)." % err
 		return
@@ -273,6 +298,7 @@ func _join() -> void:
 
 
 func _start_game() -> void:
+	Net.official_probe_stop()
 	if not Net.args.has("name"): # test runs pass --name; don't overwrite the player's saved name
 		Settings.player_name = Net.local_name
 		Settings.save()
@@ -307,6 +333,7 @@ func _back_to_menu(message: String) -> void:
 	_menu.show()
 	_build_menu_world.call_deferred()
 	Net.lan_start_discovery() # look for LAN games again (the game window had the port closed)
+	Net.official_probe_start()
 	_status.text = message
 	_set_captured(false)
 
@@ -829,6 +856,11 @@ func _build_menu() -> void:
 		UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
 
 	_name_edit = _field(box, "Your name", Net.local_name)
+	_build_official_block(box)
+	var friends_gap := Control.new()
+	friends_gap.custom_minimum_size.y = 2
+	box.add_child(friends_gap)
+	box.add_child(UiTheme.dymo_label("Or play with friends", 14))
 	_addr_edit = _field(box, "Host address (to join)", Settings.last_ip)
 	_port_edit = _field(box, "Port", str(Net.args.get("port", Settings.last_port)))
 
@@ -896,7 +928,7 @@ func _build_menu() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.text = "LAN games appear above. For the internet, type the host's IP. UDP port %d." % PH.DEFAULT_PORT
+	_status.text = "LAN games appear above. To join a friend over the internet, type their IP (UDP port %d)." % PH.DEFAULT_PORT
 	_status.add_theme_font_size_override("font_size", 16)
 	_status.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	box.add_child(_status)
@@ -1027,6 +1059,7 @@ func _process(delta: float) -> void:
 		if _lan_timer <= 0.0:
 			_lan_timer = 0.4
 			_refresh_lan_list()
+			_refresh_official()
 	if _menu_world != null and game == null:
 		_menu_orbit += delta * MENU_ORBIT_SPEED
 		_update_menu_camera()
@@ -1115,6 +1148,79 @@ func _lan_row(entry: Dictionary) -> Control:
 	h.add_child(join)
 	_click(join)
 	return row
+
+
+## The Official server button (green, the biggest on the menu) and its live status line.
+func _build_official_block(box: Control) -> void:
+	_official_btn = Button.new()
+	_official_btn.text = "Play online: official server"
+	_official_btn.tooltip_text = "Join the always-on Prop Hunt server with one click (uses the name above)"
+	_official_btn.custom_minimum_size.y = 58
+	_official_btn.add_theme_font_override("font", UiTheme.marker())
+	_official_btn.add_theme_font_size_override("font_size", 27)
+	_official_btn.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.GREEN))
+	_official_btn.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.GREEN.lightened(0.18)))
+	_official_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_official_btn.add_theme_stylebox_override("pressed", UiTheme.tag_box(UiTheme.ORANGE, 2))
+	_official_btn.add_theme_stylebox_override("hover_pressed", UiTheme.tag_box(UiTheme.ORANGE, 2))
+	for c in ["font_color", "font_hover_color", "font_focus_color"]:
+		_official_btn.add_theme_color_override(c, UiTheme.PAPER)
+	_official_btn.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+	_official_btn.add_theme_constant_override("outline_size", 4)
+	_official_btn.pressed.connect(_join_official)
+	box.add_child(_official_btn)
+	_click(_official_btn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	_official_dot = TextureRect.new()
+	_official_dot.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_official_dot.custom_minimum_size = Vector2(16, 16)
+	_official_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_official_dot)
+	_official_label = Label.new()
+	_official_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_official_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_official_label.add_theme_font_size_override("font_size", 16)
+	_official_label.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	row.add_child(_official_label)
+	_refresh_official()
+
+
+## The status line under the button, from Net.official (the menu's UDP status queries).
+func _refresh_official() -> void:
+	if _official_label == null:
+		return
+	var o: Dictionary = Net.official
+	var st := str(o.get("state", "checking"))
+	var mine := Net.game_version()
+	var text := ""
+	var color := UiTheme.FLUORO
+	match st:
+		"online":
+			if str(o.get("version", "")) != mine:
+				text = "Online, but it runs v%s and you have v%s - get the matching version to join." % [
+					o.get("version", "?"), mine]
+				color = UiTheme.ORANGE
+			else:
+				var ms := int(o.get("ms", -1))
+				text = "Online  -  %s  -  %d/%d players  -  %s%s" % [o.get("map", "?"), o.get("players", 0),
+					o.get("max", PH.MAX_PLAYERS), o.get("phase", ""), ("  -  %d ms" % ms) if ms >= 0 else ""]
+				color = Color(0.2, 0.75, 0.3)
+		"offline":
+			text = "Not answering - it may be restarting. Try again in a few seconds."
+			color = UiTheme.RED
+		"unknown":
+			text = "Could not check the server from this PC - the button still tries to join."
+			color = UiTheme.KRAFT
+		_:
+			text = "Checking the official server..."
+	var sig := text + color.to_html()
+	if sig == _official_sig:
+		return
+	_official_sig = sig
+	_official_label.text = text
+	_official_dot.texture = UiTheme.sticker_dot(14, color)
 
 
 func _field(parent: Control, label_text: String, value: String) -> LineEdit:

@@ -16,7 +16,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - Dedicated server (no local player): `godot --headless --path . -- --dedicated --autostart=2`.
 - Command-line options (after `--`):
   - Network: `--host`, `--dedicated`, `--join=IP`, `--port=N`, `--name=X`,
-    `--discover-join[=NAME]` (client: wait for that LAN beacon, then join it; no name = any game)
+    `--discover-join[=NAME]` (client: wait for that LAN beacon, then join it; no name = any game),
+    `--status-port=N` (server: answer the menu's UDP status queries there), `--no-lan` (server: no LAN beacon),
+    `--official=ADDR:PORT[:STATUS]` (menu: point the Official server button somewhere else, for tests),
+    `--official-join[=S]` (menu: press the Official server button after S s, default 4)
   - Match (server): `--map=N` (0-based), `--hide-time=S`, `--hunt-time=S`, `--ratio=N` (players per hunter),
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
     lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
@@ -77,10 +80,17 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 - Files: `server/deploy.sh` (run on the PC), `server/setup.sh` (runs on the server as root),
   `server/prophunt.service` (systemd, starts on boot, `Restart=always`), export preset "Linux Server"
   -> `builds/linux-server/prophunt_server.x86_64` (full export, run with `--headless`).
-- Server flags: `--dedicated --port=47197 --no-lan --autostart=2`, no `--allow-bots` (so `/bots` is
-  refused). The admin password comes from `PROPHUNT_ADMIN_PASSWORD` in the root-only
-  `/etc/prophunt/admin.env`, not the command line. UDP 47197 is used because the provider's panel
-  firewall already passes 47197-47199/udp; the server's own ufw needs nothing new.
+- **The Official server button** (main menu, 1.16.0) joins `PH.OFFICIAL_SERVER_ADDRESS` /
+  `OFFICIAL_SERVER_PORT` with one press. If the server moves, change those constants at the top of
+  `scripts/ph.gd` (and the ports in `server/prophunt.service`; smoke F fails if they disagree), bump the
+  version, export and redeploy. The menu asks `OFFICIAL_STATUS_PORT` every 3 s (a padded UDP query; the
+  reply is never bigger, and is rate limited per address), and shows online / not answering / version
+  mismatch under the button. A failed or lost official join tells the player it may be restarting.
+- Server flags: `--dedicated --port=47197 --status-port=47198 --no-lan --autostart=2`, no `--allow-bots`
+  (so `/bots` is refused). The admin password comes from `PROPHUNT_ADMIN_PASSWORD` in the root-only
+  `/etc/prophunt/admin.env`, not the command line. UDP 47197 (game) and 47198 (status) are used
+  because the provider's panel firewall already passes 47197-47199/udp; the server's own ufw already
+  allows 47197:47198/udp.
 - **Redeploy after each release** (after the version bump, smoke suite and commit), from the repo in
   Git Bash: `bash server/deploy.sh root@<server address>`. It exports the Linux build, uploads it with
   the service and setup script, sends the password through ssh stdin, keeps the previous binary as
@@ -128,7 +138,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
    the client returns to the menu with a clear message. Scenario N: LAN discovery - a client started with
    `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
-   joins through it. Scenario V: join rules - a client with another build version is refused with a
+   joins through it. Scenario F: the Official server button - a menu client sees a local dedicated server
+   online through `--status-port` and joins with `--official-join`; one pointed at a dead address shows
+   "not answering" and fails with the restart hint; the official ports match `server/prophunt.service`. Scenario V: join rules - a client with another build version is refused with a
    clear message, a non-admin's command and a wrong `/login` are refused on a dedicated server, an admin's
    `/login` + command works, `/bots` is refused without `--allow-bots`. Q also refuses a 20-shot burst
    (`--fire-hack`) and an out-of-reach disguise (`--disguise-hack`, remote in C too); S hides the hunter's

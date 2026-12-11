@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the server as root (deploy.sh sends it with the files in /tmp/prophunt). Safe to run again.
-# Installs the Prop Hunt dedicated server as the systemd service "prophunt" on UDP 47197.
+# Installs the Prop Hunt dedicated server as the systemd service "prophunt" on UDP 47197 (status queries on 47198).
 # The Crazy Legs lobby (clmr-lobbies) used the same port: it is stopped and disabled here, never
 # removed (its files in /opt/clmr and its unit file stay; see AGENTS.md "Hosted server").
 set -euo pipefail
@@ -37,10 +37,13 @@ install -m 644 "$src/prophunt.service" /etc/systemd/system/prophunt.service
 systemctl daemon-reload
 systemctl enable prophunt >/dev/null
 
-# Firewall: the game needs UDP 47197 only. Nothing new is opened if the rule is already there
-# (it is, from Crazy Legs); the Crazy Legs rules are left as they were so it can come back.
+# Firewall: the game needs UDP 47197 (play) and 47198 (the menu's online check). Nothing new is opened
+# if a rule already covers them (47197:47198/udp is there from Crazy Legs); the Crazy Legs rules are
+# left as they were so it can come back.
 if command -v ufw >/dev/null; then
-	ufw status | grep -q '^47197' || ufw allow 47197/udp >/dev/null
+	for p in 47197 47198; do
+		ufw status | grep -qE "^($p|47197:47198)/udp " || ufw allow $p/udp >/dev/null
+	done
 fi
 
 systemctl restart prophunt

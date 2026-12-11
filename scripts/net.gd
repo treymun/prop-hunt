@@ -36,6 +36,25 @@ var join_elapsed := -1.0 # s since the join started; -1 when not joining
 var pings: Dictionary = {} # peer id -> round trip ms to the server (from the server's broadcasts)
 var _ping_timer := 0.0
 
+# Official server status (main menu). A server started with --status-port=N answers small UDP status
+# queries there (name, map, players, phase, version); the menu asks the official server every few
+# seconds, so its button can say "online" or "not answering" before anyone presses it.
+var _status_server: PacketPeerUDP = null
+var _status_seen: Dictionary = {} # ip -> msec of its last answered query (rate limit)
+var _status_window_ms := 0
+var _status_window_count := 0
+## The menu's view of the official server: state "checking" | "online" | "offline" | "unknown",
+## and when online the server's info (name, map, players, max, phase, version) plus "ms".
+var official: Dictionary = {"state": "checking"}
+var _official_probe: PacketPeerUDP = null
+var _official_timer := 0.0
+var _official_nonce := 0
+var _official_sent_ms := 0
+var _official_started_ms := 0
+var _official_last_reply_ms := -1
+var _official_logged := ""
+var joining_official := false # the join in progress (or the game we are in) is the official server
+
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
@@ -75,7 +94,10 @@ func _process(delta: float) -> void:
 		join_elapsed += delta
 		if join_elapsed >= PH.JOIN_TIMEOUT:
 			print("[PH] join timed out after %d s (%s)" % [int(PH.JOIN_TIMEOUT), join_target])
-			_fail_join("No answer from %s after %d s.\nCheck the address and port, and that the host's firewall lets UDP port %s through." % [
+			if joining_official:
+				_fail_join(official_down_text())
+			else:
+				_fail_join("No answer from %s after %d s.\nCheck the address and port, and that the host's firewall lets UDP port %s through." % [
 				join_target, int(PH.JOIN_TIMEOUT), join_target.get_slice(":", 1)])
 	if multiplayer.is_server() and is_online():
 		_ping_timer -= delta
@@ -87,6 +109,10 @@ func _process(delta: float) -> void:
 		if _lan_beacon_timer <= 0.0:
 			_lan_beacon_timer = PH.LAN_BEACON_INTERVAL
 			_send_lan_beacon()
+	if _status_server != null:
+		_poll_status_queries()
+	if _official_probe != null:
+		_poll_official(delta)
 	if _lan_listener != null:
 		_poll_lan_beacon()
 		_lan_expire_timer -= delta
@@ -115,6 +141,8 @@ func host(port: int, as_dedicated := false) -> Error:
 		print("[PH] LAN beacon off (--no-lan)")
 	else:
 		lan_start_beacon(port)
+	if args.has("status-port"):
+		_start_status_server(int(args["status-port"]))
 	roster_changed.emit()
 	return OK
 
@@ -138,6 +166,9 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	lan_stop_beacon()
 	lan_stop_discovery()
+	if _status_server != null:
+		_status_server.close()
+		_status_server = null
 	players = {}
 	pings = {}
 	dedicated = false
@@ -224,6 +255,15 @@ func lan_entry_list() -> Array:
 func _send_lan_beacon() -> void:
 	if _lan_beacon == null or _lan_beacon_loop == null:
 		return
+	var data := JSON.stringify(_game_info()).to_utf8_buffer()
+	# The broadcast reaches other PCs; the loopback copy also works on this PC and when a
+	# router/OS drops the local broadcast copy.
+	_lan_beacon.put_packet(data)
+	_lan_beacon_loop.put_packet(data)
+
+
+## What this server tells the LAN list and status queries: name, map, players, phase, version...
+func _game_info() -> Dictionary:
 	var info: Dictionary = {
 		"app": PH.LAN_APP,
 		"protocol": PH.LAN_PROTOCOL,
@@ -245,12 +285,8 @@ func _send_lan_beacon() -> void:
 	info["app"] = PH.LAN_APP
 	info["protocol"] = PH.LAN_PROTOCOL
 	info["id"] = _lan_id
-	info["port"] = _lan_game_port
-	var data := JSON.stringify(info).to_utf8_buffer()
-	# The broadcast reaches other PCs; the loopback copy also works on this PC and when a
-	# router/OS drops the local broadcast copy.
-	_lan_beacon.put_packet(data)
-	_lan_beacon_loop.put_packet(data)
+	info["port"] = _lan_game_port if _lan_game_port > 0 else host_port
+	return info
 
 
 func _poll_lan_beacon() -> void:
@@ -295,6 +331,134 @@ func _expire_lan_games() -> void:
 			lan_games.erase(id)
 
 
+# --- Official server status ----------------------------------------------------------------
+# Query: {"app","q":"status","nonce"} padded to PH.STATUS_PACKET_MIN bytes. Reply: _game_info() plus
+# the nonce, never longer than the query (so the server cannot be used to amplify traffic), at most
+# a few per second per address.
+
+## [address, game port, status port] of the official server: PH.OFFICIAL_* unless a test passes
+## --official=ADDRESS:PORT[:STATUS_PORT] (status port defaults to PORT + 1).
+func official_target() -> Array:
+	if args.has("official") and not (args["official"] is bool):
+		var parts := str(args["official"]).split(":")
+		var port := int(parts[1]) if parts.size() > 1 else PH.OFFICIAL_SERVER_PORT
+		var sport := int(parts[2]) if parts.size() > 2 else port + 1
+		return [parts[0], port, sport]
+	return [PH.OFFICIAL_SERVER_ADDRESS, PH.OFFICIAL_SERVER_PORT, PH.OFFICIAL_STATUS_PORT]
+
+
+func _start_status_server(port: int) -> void:
+	var udp := PacketPeerUDP.new()
+	var err := udp.bind(port)
+	if err != OK:
+		print("[PH] status port %d unavailable (error %d) - no online check for menus" % [port, err])
+		return
+	_status_server = udp
+	print("[PH] status queries answered on UDP %d" % port)
+
+
+func _poll_status_queries() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _status_window_ms >= 1000:
+		_status_window_ms = now
+		_status_window_count = 0
+		if _status_seen.size() > 2048:
+			_status_seen.clear()
+	while _status_server != null and _status_server.get_available_packet_count() > 0:
+		var pkt := _status_server.get_packet()
+		var ip := _status_server.get_packet_ip()
+		var from_port := _status_server.get_packet_port()
+		if pkt.size() < PH.STATUS_PACKET_MIN or pkt.size() > 1024:
+			continue
+		if now - int(_status_seen.get(ip, -100000)) < 250 or _status_window_count >= 200:
+			continue # one a quarter second per address, 200 a second in all
+		var parsed: Variant = JSON.parse_string(pkt.get_string_from_utf8())
+		if not (parsed is Dictionary) or str(parsed.get("app", "")) != PH.LAN_APP or str(parsed.get("q", "")) != "status":
+			continue
+		var info := _game_info()
+		info.erase("id")
+		info["nonce"] = int(parsed.get("nonce", 0))
+		var data := JSON.stringify(info).to_utf8_buffer()
+		if data.size() > pkt.size():
+			continue
+		_status_seen[ip] = now
+		_status_window_count += 1
+		_status_server.set_dest_address(ip, from_port)
+		_status_server.put_packet(data)
+
+
+## The main menu calls this while it is up (and official_probe_stop() when a game starts).
+func official_probe_start() -> void:
+	if _official_probe != null:
+		return
+	var udp := PacketPeerUDP.new()
+	if udp.bind(0) != OK: # any free local port
+		official = {"state": "unknown"}
+		return
+	var t := official_target()
+	udp.set_dest_address(str(t[0]), int(t[2]))
+	_official_probe = udp
+	_official_timer = 0.0
+	_official_started_ms = Time.get_ticks_msec()
+	_official_last_reply_ms = -1
+	official = {"state": "checking"}
+
+
+func official_probe_stop() -> void:
+	if _official_probe != null:
+		_official_probe.close()
+		_official_probe = null
+
+
+func _poll_official(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	_official_timer -= delta
+	if _official_timer <= 0.0:
+		_official_timer = PH.STATUS_QUERY_INTERVAL
+		_official_nonce = randi() % 1000000000 + 1
+		_official_sent_ms = now
+		var q := JSON.stringify({"app": PH.LAN_APP, "q": "status", "nonce": _official_nonce})
+		q += " ".repeat(maxi(0, PH.STATUS_PACKET_MIN - q.length())) # JSON allows trailing spaces
+		_official_probe.put_packet(q.to_utf8_buffer())
+	while _official_probe != null and _official_probe.get_available_packet_count() > 0:
+		var parsed: Variant = JSON.parse_string(_official_probe.get_packet().get_string_from_utf8())
+		if not (parsed is Dictionary) or str(parsed.get("app", "")) != PH.LAN_APP:
+			continue
+		var d: Dictionary = parsed
+		var info := {
+			"state": "online",
+			"name": str(d.get("name", "")).substr(0, 24),
+			"map": str(d.get("map", "")).substr(0, 40),
+			"players": clampi(int(d.get("players", 0)), 0, 999),
+			"max": clampi(int(d.get("max", PH.MAX_PLAYERS)), 1, 999),
+			"phase": str(d.get("phase", "")).substr(0, 24),
+			"version": str(d.get("version", "")).substr(0, 24),
+			"ms": (now - _official_sent_ms) if int(d.get("nonce", -1)) == _official_nonce \
+				else int(official.get("ms", -1)),
+		}
+		official = info
+		_official_last_reply_ms = now
+	var since := now - (_official_last_reply_ms if _official_last_reply_ms >= 0 else _official_started_ms)
+	if since > int(PH.STATUS_OFFLINE_AFTER * 1000.0) and str(official.get("state", "")) != "offline":
+		official = {"state": "offline"}
+	var st := str(official.get("state", ""))
+	if st != _official_logged and st != "checking":
+		_official_logged = st
+		var t := official_target()
+		if st == "online":
+			print("[PH] official server %s:%d: online - %s - %s - %d/%d - %s - v%s - %d ms" % [t[0], t[1],
+				official["name"], official["map"], official["players"], official["max"], official["phase"],
+				official["version"], official["ms"]])
+		else:
+			print("[PH] official server %s:%d: not answering" % [t[0], t[1]])
+
+
+## Shown when the official server cannot be reached: it restarts by itself now and then.
+func official_down_text(lost := false) -> String:
+	return ("Lost the official server. " if lost else "The official server is not answering right now. ") + \
+		"It restarts by itself now and then (it takes about 15 s) - try again in a few seconds."
+
+
 func player_name(id: int) -> String:
 	if players.has(id):
 		return str(players[id]["name"])
@@ -322,6 +486,9 @@ func _on_connected() -> void:
 
 
 func _on_connection_failed() -> void:
+	if joining_official:
+		_fail_join(official_down_text())
+		return
 	_fail_join("Could not connect to %s.\nCheck the address and port, and that the host is running." % join_target)
 
 

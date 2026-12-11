@@ -8,6 +8,16 @@ enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER, MATCH_OVER }
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 16
 
+# THE OFFICIAL SERVER (the main menu's "Official server" button). If the server moves, change these
+# three lines, bump the version and redeploy (AGENTS.md "Hosted server"). This is only the public
+# address players would type anyway; the admin password and SSH details never go in the repo.
+const OFFICIAL_SERVER_ADDRESS := "66.179.95.117"
+const OFFICIAL_SERVER_PORT := 47197 # the game (ENet, UDP); server/prophunt.service --port
+const OFFICIAL_STATUS_PORT := 47198 # the menu's online check (UDP); server/prophunt.service --status-port
+const STATUS_QUERY_INTERVAL := 3.0 # s between the menu's status queries
+const STATUS_OFFLINE_AFTER := 7.0 # s without a status reply before the menu says "not answering"
+const STATUS_PACKET_MIN := 200 # bytes; queries are padded to this, so a reply is never bigger (no amplification)
+
 # LAN discovery: hosts broadcast a small JSON beacon on a fixed UDP port, so friends on the
 # same network can click their game in the main menu instead of typing an IP.
 const LAN_APP := "prophunt" # beacon "app" tag, so unrelated UDP traffic is ignored
