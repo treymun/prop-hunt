@@ -241,6 +241,14 @@ const HIT_KNOCKBACK := 3.2 # metres/second pushed away from the shooter
 const MAX_SPEED_CHECK := 25.0 # m/s; sprint + speed burst is ~15, so only real teleports trip this
 const MAX_SPEED_VIOLATIONS := 3 # consecutive fast checks before a snap
 const MAX_SPEED_MIN_INTERVAL := 0.05 # seconds between position samples (avoids burst false positives)
+# Server checks on owner-synced actions (1.14.0). Timed actions may reach the server a little early
+# because of network jitter, so each check allows a short slack, but never more than one action per
+# cooldown on average (the next allowed time moves on from the later of "now" and the last slot).
+const SHOT_JITTER_SLACK := 0.06 # s: how early a shot may arrive (capped at half the weapon cooldown)
+const DISGUISE_COOLDOWN := 1.0 # s between disguise changes (owner); the server allows 0.25 s jitter
+const DISGUISE_JITTER_SLACK := 0.25
+const DISGUISE_SERVER_SLACK := 2.5 # m the server allows over DISGUISE_RANGE + the prop camera distance
+const ADMIN_LOGIN_TRIES := 5 # wrong /login attempts per player before the server stops listening
 
 # Last Stand: when one prop is left (in a round that started with 2+), it gets a sniper rifle.
 const LAST_STAND_MIN_TIME := 45.0 # hunt clock is topped up to at least this, so the fight can happen

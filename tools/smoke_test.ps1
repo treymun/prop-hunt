@@ -17,14 +17,17 @@
 #   Scenario I: the Supermarket map builds on all peers and a round runs there.
 #   Scenario J: the Playground park map builds on all peers and a round runs there.
 #   Scenario W: weather - the --weather=rain flag and the /weather snow chat command.
+#   Scenario V: join rules - a client with another build version is refused with a clear message; on a
+#               dedicated server only a /login admin (--admin-password) runs commands; /bots is refused.
 #   Scenario K: the School map builds on all peers and a round runs there.
-#   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack).
+#   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack),
+#               refuses a burst of AK shots (--fire-hack) and a disguise taken from out of reach (--disguise-hack).
 #   Scenario R: a late joiner spectates during round 1 and plays in round 2.
 #   Scenario U: the host quits and the client returns to the main menu with a clear message.
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|K|Q|R|U|N|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|U|N|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -181,9 +184,9 @@ if ($Only -eq "" -or $Only -eq "B") {
     $opts = @("--port=$port", "--quit-after=32")
     # Last Stand off: with 1 prop the solo arming would extend this short test round past quit-after.
     $s = Start-Godot "B_server" (@("--dedicated", "--name=Server", "--autostart=3", "--hide-time=3", "--hunt-time=10",
-        "--ratio=2", "--last-stand=0") + $opts)
+        "--ratio=2", "--last-stand=0", "--admin-password=smokeB") + $opts)
     Start-Sleep -Seconds 2
-    $c1 = Start-Godot "B_client1" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=/map_2") + $opts)
+    $c1 = Start-Godot "B_client1" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--login=smokeB", "--bot-chat=/map_2") + $opts)
     $c2 = Start-Godot "B_client2" (@("--join=127.0.0.1", "--name=Bot", "--bot", "--bot-chat=hello_everyone") + $opts)
     $c3 = Start-Godot "B_client3" (@("--join=127.0.0.1", "--name=Bot", "--bot") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 70
@@ -195,6 +198,7 @@ if ($Only -eq "" -or $Only -eq "B") {
     Check ((Read-Log $c3) -match "built map Office") "B_client3 never switched to the Office map"
     Check ((Read-Log $c3) -match "chat <Bot\d?> hello everyone") "B_client3 never got the chat message"
     Check ($st -match "Bot2 joined" -and $st -match "Bot3 joined") "duplicate names were not made unique"
+    Check ($st -match "Bot\d? is now an admin") "B: the client's /login with the admin password failed"
 }
 
 # ---------------- Scenario C: Last Stand - 1 hunter vs 2 props; when one prop is found the last gets a sniper
@@ -208,7 +212,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
     $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload", "--bot-spray") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA", "--bot-clone") + $opts)
-    $c3 = Start-Godot "C_propB" (@("--name=PropB") + $opts)
+    $c3 = Start-Godot "C_propB" (@("--name=PropB", "--disguise-hack") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 110
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
@@ -232,6 +236,8 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($st -match "hit puff") "C: hunter hits never left a puff"
     Check ($st -match "decoy sprayed") "C: no decoy was ever spray-marked"
     Check ($st -match "kill cam for Prop") "C: no dead prop got a kill cam"
+    Check ($st -match "refused PropB's disguise as a .+: no .+ in reach") "C: the server accepted a remote prop's disguise from out of reach"
+    Check ((Read-Log $c3) -match "PropB: disguise refused") "C: the remote prop was not told its disguise was refused"
     $clients = ((Read-Log $c1) + (Read-Log $c2) + (Read-Log $c3))
     Check ($clients -match "spray tag on a decoy") "C: a hunter client never got the spray tag"
     Check ($clients -match "kill cam \(killed by") "C: no client applied the kill cam"
@@ -278,7 +284,7 @@ if ($Only -eq "" -or $Only -eq "S") {
         "--hide-time=3", "--hunt-time=5", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=60")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=65")
-    $c1 = Start-Godot "S_hunter" (@("--name=Hunter") + $opts)
+    $c1 = Start-Godot "S_hunter" (@("--name=Hunter", "--hide-hud") + $opts)
     $c2 = Start-Godot "S_prop" (@("--name=Prop") + $opts)
     Wait-All @($s, $c1, $c2) 70
     Show @($s, $c1, $c2)
@@ -286,6 +292,7 @@ if ($Only -eq "" -or $Only -eq "S") {
     $st = Read-Log $s
     Check ($st -match "1 hunter vs 1 prop\b") "S: round was not 1 hunter vs 1 prop"
     Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\)") "S: the lone prop never got the sniper at 30 s"
+    Check ((Read-Log $c1) -match "Hunter: blindfold stays up with the HUD hidden") "S: hiding the HUD (F1) lifted the hunter's blindfold"
 }
 
 # ---------------- Scenario T: timer warnings (calm hunt, no hunters, crosses 30 s)
@@ -424,10 +431,10 @@ if ($Only -eq "" -or $Only -eq "W") {
     $port = 28000 + (Get-Random -Maximum 200)
     $s = Start-Godot "W_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
         "--map=4", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter",
-        "--weather=rain", "--quit-after=30")
+        "--weather=rain", "--admin-password=smokeW", "--quit-after=30")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
-    $c1 = Start-Godot "W_hunter" (@("--name=Hunter", "--bot-chat=/weather_snow") + $opts)
+    $c1 = Start-Godot "W_hunter" (@("--name=Hunter", "--login=smokeW", "--bot-chat=/weather_snow") + $opts)
     $c2 = Start-Godot "W_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "W_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 40
@@ -438,8 +445,36 @@ if ($Only -eq "" -or $Only -eq "W") {
     Check ($st -match "weather rain") "W: the --weather=rain flag was not applied"
     Check ((Read-Log $c2) -match "weather: rain, \d+ particles, rain sound") "W: a client never got the rain view + sound"
     Check ($st -match "Weather: snow") "W: the /weather snow chat command did not work"
+    Check ($st -match "Hunter is now an admin") "W: the hunter's /login with the admin password failed"
     Check ((Read-Log $c1) -match "weather: snow") "W: the client never switched to snow live"
     Check ((Read-Log $c1) -match "weather: snow, \d+ particles, snow sound") "W: the client's snow view had no wind sound"
+}
+
+# ---------------- Scenario V: join rules - build version check, admin-only commands, /bots off
+if ($Only -eq "" -or $Only -eq "V") {
+    $port = 28400 + (Get-Random -Maximum 200)
+    $s = Start-Godot "V_server" @("--dedicated", "--name=Server", "--port=$port", "--admin-password=vpass",
+        "--quit-after=16")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=20")
+    $old = Start-Godot "V_old" (@("--name=Oldie", "--fake-version=0.9.0") + $opts)
+    $user = Start-Godot "V_user" (@("--name=User", "--bot-chat=/night_on|/login_wrong") + $opts)
+    $adm = Start-Godot "V_admin" (@("--name=Admin", "--login=vpass", "--bot-chat=/hide_45|/bots_2") + $opts)
+    Wait-All @($s, $old, $user, $adm) 30
+    Show @($s, $old, $user, $adm)
+    $st = Read-Log $s
+    Check ($st -match "refused Oldie: version 0\.9\.0") "V: the server let in a client with another build"
+    Check ($st -notmatch "Oldie joined") "V: the client with another build joined anyway"
+    Check ((Read-Log $old) -match "Version mismatch: the host runs") "V: the other build was not told about the mismatch"
+    Check ($st -match "command refused for User: /night") "V: a non-admin ran a command on the dedicated server"
+    Check ($st -notmatch "Night: on") "V: the non-admin's /night on was applied"
+    Check ($st -match "wrong admin password from User") "V: a wrong /login was not refused"
+    Check ($st -match "Admin is now an admin") "V: the admin's /login with the right password failed"
+    Check ($st -match "Hide time: 45s") "V: the admin's /hide command did not work"
+    Check ($st -match "/bots refused on the dedicated server") "V: /bots started bots on a dedicated server"
+    foreach ($r in @($s, $user, $adm)) {
+        Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "$($r.Name) log has script errors"
+    }
 }
 
 # ---------------- Scenario K: School map
@@ -466,17 +501,20 @@ if ($Only -eq "" -or $Only -eq "K") {
 # ---------------- Scenario Q: server movement sanity check
 if ($Only -eq "" -or $Only -eq "Q") {
     $port = 28000 + (Get-Random -Maximum 200)
-    $h = Start-Godot "Q_host" (@("--host", "--name=HostBot", "--bot", "--autostart=2", "--map=0",
+    $h = Start-Godot "Q_host" (@("--host", "--name=HostBot", "--bot", "--disguise-hack", "--autostart=2", "--map=0",
         "--hide-time=3", "--hunt-time=16", "--last-stand=0", "--first-hunter=Cheater",
         "--port=$port", "--quit-after=26"))
     Start-Sleep -Seconds 2
-    $c = Start-Godot "Q_cheater" (@("--join=127.0.0.1", "--name=Cheater", "--bot", "--teleport-hack",
+    $c = Start-Godot "Q_cheater" (@("--join=127.0.0.1", "--name=Cheater", "--bot", "--teleport-hack", "--fire-hack",
         "--port=$port", "--quit-on-disconnect", "--quit-after=22"))
     Wait-All @($h, $c) 35
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $h) -match "move check:") "Q: the server never detected the teleport hack"
     Check ((Read-Log $c) -match "teleport hack stopped") "Q: the client was never snapped back"
+    Check ((Read-Log $h) -match "fire-rate check: Cheater sent shots too fast \(1\d refused\)") "Q: the server accepted a burst of 20 AK shots"
+    Check ((Read-Log $h) -match "refused HostBot's disguise as a .+: no .+ in reach") "Q: the server accepted a disguise from out of reach"
+    Check ((Read-Log $h) -match "HostBot: disguise refused") "Q: the prop was not told its disguise was refused"
 }
 
 # ---------------- Scenario R: late joiners spectate until the next round

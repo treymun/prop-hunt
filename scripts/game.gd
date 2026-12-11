@@ -114,7 +114,12 @@ var _round_taunts := {} # peer id -> player-triggered taunts this round
 var _round_decoys := {} # display name -> fake props shot this round
 var _round_survival := {} # peer id -> seconds alive as a prop this round (Best hider award)
 var _round_clone_fooled := {} # peer id -> times a hunter shot this prop's decoy clone (Decoy master award)
-var _last_shot_ms := {} # peer id -> time of last accepted shot
+var _next_shot_ms := {} # peer id -> earliest time (ms) of the next accepted shot
+var _shots_refused := {} # peer id -> shots refused by the fire-rate check (logged every 10)
+var _admins := {} # peer id -> true: logged in with /login on this server (the listen host always is)
+var _login_fails := {} # peer id -> wrong /login attempts
+var _admin_password := "" # --admin-password=X (dedicated servers); empty = nobody can log in
+var _allow_bots_cmd := false # --allow-bots: /bots works on a dedicated server
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _pending_night := -1 # night change requested mid-round (-1 = none), applied back in the lobby
@@ -148,6 +153,8 @@ func _ready() -> void:
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		_perf_log = Net.args.has("perf-log")
+		_admin_password = str(Net.args.get("admin-password", "")).strip_edges()
+		_allow_bots_cmd = Net.args.has("allow-bots")
 		if Net.args.has("practice-bots"): # test hook / quick start: --practice-bots=N
 			set_match_setting.call_deferred("bots", int(Net.args["practice-bots"]))
 		if _perf_log and str(Net.args.get("vsync", "")) != "0":
@@ -860,8 +867,12 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 @rpc("any_peer", "call_local", "reliable")
 func _request_start() -> void:
 	var sender := multiplayer.get_remote_sender_id()
-	if multiplayer.is_server() and (dedicated or sender == 1):
+	if not multiplayer.is_server():
+		return
+	if is_admin(sender):
 		start_round()
+	else:
+		_chat_reply(sender, "Only the host or an admin can start rounds (/login <password>).")
 
 
 # ---------------------------------------------------------------- rounds (server)
@@ -968,6 +979,7 @@ func start_round() -> void:
 	for i in n:
 		var p: Node = players[i]
 		var is_hunter := i < hunters
+		p.prop_id = -1 # the owner resets too (reset_to); set here first so the new round starts clean
 		if is_hunter:
 			p.look = (i + look_offset) % PropLibrary.HUNTER_MODELS.size()
 			print("[PH] hunter look: %s -> %s" % [p.display_name,
@@ -1422,11 +1434,19 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 	if not sniper and not shotgun and (shooter.reloading or shooter.ak_ammo <= 0):
 		return
 	# Sanity checks: fire rate, and the shot must start near the shooter's eyes.
+	# Fire rate: a shot may arrive up to SHOT_JITTER_SLACK early (network jitter), but each accepted
+	# shot books the next slot one full cooldown on from the later of now and the last slot, so the
+	# average rate can never beat the weapon's cooldown.
 	var now := Time.get_ticks_msec()
 	var cooldown := PH.SNIPER_COOLDOWN if sniper else (PH.SHOTGUN_COOLDOWN if shotgun else PH.FIRE_COOLDOWN)
-	if now - int(_last_shot_ms.get(shooter.peer_id, -100000)) < int(cooldown * 500.0): # slack for network jitter
+	var slack := int(minf(PH.SHOT_JITTER_SLACK, cooldown * 0.5) * 1000.0)
+	var next_ms := int(_next_shot_ms.get(shooter.peer_id, 0))
+	if now < next_ms - slack:
+		_shots_refused[shooter.peer_id] = int(_shots_refused.get(shooter.peer_id, 0)) + 1
+		if int(_shots_refused[shooter.peer_id]) % 10 == 0:
+			print("[PH] fire-rate check: %s sent shots too fast (%d refused)" % [shooter.display_name, _shots_refused[shooter.peer_id]])
 		return
-	_last_shot_ms[shooter.peer_id] = now
+	_next_shot_ms[shooter.peer_id] = maxi(next_ms, now) + int(cooldown * 1000.0)
 	if not sniper and not shotgun:
 		shooter.ak_ammo -= 1
 	if sniper:
@@ -1817,14 +1837,48 @@ func _chat_request(text: String) -> void:
 		_chat.rpc(Net.player_name(sender), text)
 
 
-## Server: chat commands. The host (or anyone, on a dedicated server) can run them.
-##   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>   /ratio <players per hunter>   /bots <n>   /motd <text>   /help
+## Server: may this peer run commands? The listen host always can; on a dedicated server only
+## players who logged in with /login <password> (the server's --admin-password).
+func is_admin(peer: int) -> bool:
+	return (peer == 1 and not dedicated) or _admins.has(peer)
+
+
+## Server: /login <password>. The line is never broadcast (it is a command).
+func _admin_login(sender: int, arg: String) -> void:
+	if is_admin(sender):
+		_chat_reply(sender, "You are already an admin.")
+		return
+	if _admin_password.is_empty():
+		_chat_reply(sender, "This server has no admin password.")
+		print("[PH] admin login from %s refused: no password set" % Net.player_name(sender))
+		return
+	var fails := int(_login_fails.get(sender, 0))
+	if fails >= PH.ADMIN_LOGIN_TRIES:
+		_chat_reply(sender, "Too many wrong passwords.")
+		return
+	if arg != _admin_password:
+		_login_fails[sender] = fails + 1
+		_chat_reply(sender, "Wrong admin password.")
+		print("[PH] wrong admin password from %s (%d/%d)" % [Net.player_name(sender), fails + 1, PH.ADMIN_LOGIN_TRIES])
+		return
+	_admins[sender] = true
+	_chat_reply(sender, "You are now an admin on this server.")
+	print("[PH] %s is now an admin" % Net.player_name(sender))
+
+
+## Server: chat commands, for the listen host or a logged-in admin (see is_admin).
+##   /login <password>   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>
+##   /ratio <players per hunter>   /bots <n>   /motd <text>   ... (/help lists them)
 func _chat_command(sender: int, text: String) -> void:
 	var words := text.substr(1).split(" ", false)
 	var cmd := words[0].to_lower() if words.size() > 0 else ""
 	var arg := " ".join(words.slice(1)) if words.size() > 1 else ""
-	if not (dedicated or sender == 1):
-		_chat_reply(sender, "Only the host can use commands.")
+	if cmd == "login" or cmd == "admin":
+		_admin_login(sender, arg)
+		return
+	if not is_admin(sender):
+		_chat_reply(sender, "Only the host or an admin can use commands%s." % (" (/login <password>)" if dedicated else ""))
+		print("[PH] command refused for %s: /%s (not an admin)" % [Net.player_name(sender), cmd])
 		return
 	match cmd:
 		"start":
@@ -1890,12 +1944,15 @@ func _chat_command(sender: int, text: String) -> void:
 		"motd":
 			set_match_setting("motd", arg)
 		"bots":
-			if arg.is_valid_int():
+			if dedicated and not _allow_bots_cmd: # bots are processes on the server's machine
+				_chat_reply(sender, "Practice bots are off on this dedicated server (start it with --allow-bots).")
+				print("[PH] /bots refused on the dedicated server (no --allow-bots)")
+			elif arg.is_valid_int():
 				set_match_setting("bots", int(arg))
 			else:
 				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
+			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>, /ratio <n>, /rounds <n>, /laststand on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
 
 
 func _chat_reply(to: int, text: String) -> void:

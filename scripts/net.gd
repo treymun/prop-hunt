@@ -277,9 +277,16 @@ static func clean_name(raw: String, id: int) -> String:
 	return n
 
 
+## This build's version (application/config/version); --fake-version=X pretends otherwise (smoke V).
+func game_version() -> String:
+	if args.has("fake-version"):
+		return str(args["fake-version"])
+	return str(ProjectSettings.get_setting("application/config/version", ""))
+
+
 func _on_connected() -> void:
 	print("[PH] connected, my id is %d" % multiplayer.get_unique_id())
-	_register.rpc_id(1, local_name)
+	_register.rpc_id(1, local_name, game_version())
 
 
 func _on_connection_failed() -> void:
@@ -320,11 +327,22 @@ func _send_roster_to_connected() -> void:
 			_set_roster.rpc_id(id, players)
 
 
+## Client -> server, the first thing a client sends. Keep this signature: older builds call it with
+## just the name, so `version` defaults to "" and they get the mismatch message too.
 @rpc("any_peer", "reliable")
-func _register(requested_name: String) -> void:
+func _register(requested_name: String, version: String = "") -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
+	var mine := game_version()
+	if version != mine: # different builds desync (map data, prop ids and RPCs must match exactly)
+		print("[PH] refused %s: version %s, this server runs %s" % [clean_name(requested_name, id),
+			version if not version.is_empty() else "(older than 1.14.0)", mine])
+		_version_mismatch.rpc_id(id, mine)
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if multiplayer.multiplayer_peer != null and id in multiplayer.get_peers():
+				multiplayer.multiplayer_peer.disconnect_peer(id))
+		return
 	var n := clean_name(requested_name, id)
 	var taken := players.values().map(func(p: Dictionary) -> String: return str(p["name"]))
 	var base := n
@@ -441,3 +459,16 @@ func _key(action: String, keys: Array) -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = k
 		InputMap.action_add_event(action, ev)
+
+
+## Server -> a client whose build differs: say which version the host runs, then leave.
+## (Declared last so the RPCs above keep their ids for older builds.)
+@rpc("authority", "reliable")
+func _version_mismatch(server_version: String) -> void:
+	var text := "Version mismatch: the host runs %s, this game is %s. Use the same build." % [server_version, game_version()]
+	print("[PH] %s" % text)
+	leave()
+	if args.has("quit-on-disconnect") or args.has("practice-bot"):
+		Sfx.quit_clean(get_tree())
+		return
+	connection_failed.emit(text)

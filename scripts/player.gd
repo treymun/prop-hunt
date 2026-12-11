@@ -27,6 +27,8 @@ var sync_model_yaw := 0.0
 var prop_id := -1:
 	set(v):
 		var old := prop_id
+		if v != old and _server_refuses_form(old, v):
+			return # the server keeps the old form; the owner was told to switch back
 		prop_id = v
 		_apply_form()
 		if v != old:
@@ -180,6 +182,12 @@ var _stamina_notified := false
 var _fire_cd := 0.0
 var _taunt_cd := 0.0
 var _unstuck_cd := 0.0
+var _disguise_cd := 0.0 # owner: seconds until the next disguise change (PH.DISGUISE_COOLDOWN)
+var _form_next_ms := 0 # server: earliest time the next disguise change is accepted
+var _form_frac := 1.0 # server: health fraction carried across disguise changes (no rounding drift)
+var _form_hp := -1 # server: health/max set at the last change; any other value means damage since
+var _form_max := -1
+var _refuse_sent_ms := -100000 # server: last disguise refusal sent to the owner (rate limit)
 var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
 var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
 var free_cam := false # owner, when out: fly around instead of following someone
@@ -417,8 +425,14 @@ func _server_on_form_changed() -> void:
 	if not is_inside_tree() or not multiplayer.is_server() or team != PH.Team.PROP or not alive:
 		return
 	var new_max := PH.prop_max_health(current_form())
-	health = clampi(ceili(float(health) * new_max / maxf(max_health, 1.0)), 1, new_max)
+	# Keep the same fraction of health. The fraction is carried over from the last change unless the
+	# prop was hurt (or healed) since, so switching back and forth can never round its way to more.
+	if health != _form_hp or max_health != _form_max:
+		_form_frac = clampf(float(health) / maxf(max_health, 1.0), 0.0, 1.0)
+	health = clampi(roundi(_form_frac * new_max), 1, new_max)
 	max_health = new_max
+	_form_hp = health
+	_form_max = max_health
 	print("[PH] %s is now a %s (%d/%d hp)" % [display_name, PropLibrary.prop_name(current_form()), health, max_health])
 
 
@@ -643,6 +657,7 @@ func _physics_process(delta: float) -> void:
 	_update_recoil(delta)
 	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
+	_disguise_cd = maxf(_disguise_cd - delta, 0.0)
 	_speed_burst_left = maxf(_speed_burst_left - delta, 0.0)
 	var game := _game()
 	if is_bot:
@@ -1453,7 +1468,7 @@ func _server_grenade() -> void:
 # ---------------------------------------------------------------- disguise / unstuck
 
 func _try_disguise() -> void:
-	if team != PH.Team.PROP or not alive:
+	if team != PH.Team.PROP or not alive or armed:
 		return
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * (PH.DISGUISE_RANGE + spring.spring_length)
@@ -1469,20 +1484,107 @@ func _try_disguise() -> void:
 ## Owner: turn into a prop and copy its facing so we blend in.
 ## Refuses (returns false) if there's no room for the new shape nearby.
 func become(id: int, yaw: float) -> bool:
+	if armed: # the Last Stand sniper has dropped its disguise for the rifle
+		return false
 	if id == current_form():
 		model.rotation.y = yaw
 		rotation_locked = true
 		return true
+	if _disguise_cd > 0.0:
+		if not is_bot:
+			_game().notice("Wait a moment before changing disguise again.")
+		return false
 	var spot: Variant = _find_free_spot(id, yaw)
 	if spot == null:
 		_game().notice("Not enough room to become a %s here." % PropLibrary.prop_name(id))
 		return false
 	position = spot
 	prop_id = id
+	_disguise_cd = PH.DISGUISE_COOLDOWN
 	model.rotation.y = yaw
 	collision.rotation.y = yaw
 	rotation_locked = true
 	return true
+
+
+## Server: refuse a disguise change that breaks the rules (checked as the owner's prop_id arrives,
+## and for the host's own player): a living prop in HIDING/HUNTING may only take the form of a
+## decoy or clone it can see within reach, at most once per PH.DISGUISE_COOLDOWN, and never while
+## armed. Lobby, round-over and round-start resets are not checked.
+func _server_refuses_form(old: int, v: int) -> bool:
+	if not _built or not is_inside_tree() or not multiplayer.is_server():
+		return false
+	if team != PH.Team.PROP or not alive:
+		return false
+	var game := _game()
+	if game == null or (game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING):
+		return false
+	var old_form := clampi(old, 0, PropLibrary.count() - 1)
+	var new_form := clampi(v, 0, PropLibrary.count() - 1)
+	if new_form == old_form: # -1 and 0 are both the spawn crate
+		return false
+	var now := Time.get_ticks_msec()
+	var reason := ""
+	if armed:
+		reason = "the Last Stand sniper has no disguise"
+	elif now < _form_next_ms - int(PH.DISGUISE_JITTER_SLACK * 1000.0):
+		reason = "too soon after the last change"
+	elif not _decoy_in_reach(new_form):
+		reason = "no %s in reach" % PropLibrary.prop_name(new_form)
+	if reason.is_empty():
+		_form_next_ms = maxi(_form_next_ms, now) + int(PH.DISGUISE_COOLDOWN * 1000.0)
+		return false
+	if now - _refuse_sent_ms > 400: # the owner's sync repeats the value until it switches back
+		_refuse_sent_ms = now
+		print("[PH] refused %s's disguise as a %s: %s" % [display_name, PropLibrary.prop_name(new_form), reason])
+		_disguise_refused.rpc_id(peer_id, old, reason)
+	return true
+
+
+## Server: is there a decoy (or clone) of this form within disguise reach that the prop can see?
+## Generous on purpose (the server's copy trails the owner a little): reach is the owner's ray
+## length plus PH.DISGUISE_SERVER_SLACK, and any clear line from the body or camera will do.
+func _decoy_in_reach(form: int) -> bool:
+	var reach := PH.DISGUISE_RANGE + PROP_CAMERA_DISTANCE + PH.DISGUISE_SERVER_SLACK
+	var space := get_world_3d().direct_space_state
+	var eyes: Array[Vector3] = [global_position + Vector3.UP * 1.0, camera.global_position]
+	var h := PropLibrary.size(form).y
+	for d: Node in get_tree().get_nodes_in_group("decoy"):
+		var dn := d as Node3D
+		if dn == null or int(dn.get_meta("prop_id", -1)) != form:
+			continue
+		if dn.global_position.distance_to(global_position) > reach:
+			continue
+		for eye in eyes:
+			for aim: Vector3 in [dn.global_position + Vector3.UP * h * 0.5, dn.global_position + Vector3.UP * maxf(h - 0.05, 0.05)]:
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, aim, PH.LAYER_WORLD, [get_rid()]))
+				if hit.is_empty() or hit["collider"] == dn:
+					return true
+	return false
+
+
+## Test hook: a prop form with no decoy of it within 25 m (the last one in the library first).
+func _far_form(game: Node) -> int:
+	for id in range(PropLibrary.count() - 1, 0, -1):
+		var near := false
+		for d: Node in game.get_tree().get_nodes_in_group("decoy"):
+			if int(d.get_meta("prop_id", -1)) == id and (d as Node3D).global_position.distance_to(global_position) < 25.0:
+				near = true
+				break
+		if not near and id != current_form():
+			return id
+	return 1
+
+
+## Server -> owner: that disguise change was refused; switch back.
+@rpc("any_peer", "call_local", "reliable")
+func _disguise_refused(form: int, reason: String) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not is_multiplayer_authority():
+		return
+	print("[PH] %s: disguise refused (%s)" % [Net.local_name, reason])
+	prop_id = maxi(form, 0) if form < 0 and is_bot else form # bots stop retrying as the spawn crate
+	_disguise_cd = PH.DISGUISE_COOLDOWN
+	_game().notice("Can't change disguise: %s." % reason)
 
 
 func _try_unstuck() -> void:
@@ -1717,8 +1819,22 @@ func _bot_think(delta: float, game: Node) -> void:
 		return
 	if Net.args.has("bot-freeze-toggle"):
 		_bot_freeze_tick(delta, game)
-	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces)
-		game.send_chat(str(Net.args["bot-chat"]).replace("_", " "))
+	if Net.args.has("disguise-hack") and alive and team == PH.Team.PROP and not armed 			and game.phase == PH.Phase.HUNTING and _disguise_cd <= 0.0:
+		Net.args.erase("disguise-hack") # test hook (smoke Q/C): skip become(), claim a form from afar
+		var far := _far_form(game)
+		print("[PH] %s: disguise hack -> %s" % [Net.local_name, PropLibrary.prop_name(far)])
+		prop_id = far
+	if Net.args.has("fire-hack") and alive and team == PH.Team.HUNTER and weapon == 0 			and game.phase == PH.Phase.HUNTING and ak_ammo == PH.AK_MAG:
+		Net.args.erase("fire-hack") # test hook (smoke Q): 20 AK shots in one frame
+		print("[PH] %s: fire hack: 20 shots at once" % Net.local_name)
+		for i in 20:
+			_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 0)
+	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
+		game.send_chat("/login " + str(Net.args["login"]))
+		Net.args.erase("login")
+	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces, | splits lines)
+		for line in str(Net.args["bot-chat"]).split("|", false):
+			game.send_chat(line.replace("_", " "))
 		Net.args.erase("bot-chat")
 	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
 		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
@@ -1795,8 +1911,10 @@ func _bot_think(delta: float, game: Node) -> void:
 			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
 	elif team == PH.Team.PROP and prop_id < 0 and game.phase != PH.Phase.LOBBY:
 		var decoy: Node3D = game.nearest_decoy(global_position)
-		if decoy and not become(int(decoy.get_meta("prop_id")), decoy.global_rotation.y):
-			prop_id = 1 # small box always fits somewhere; stops retrying every frame
+		var in_reach := decoy != null and decoy.global_position.distance_to(global_position) <= PH.DISGUISE_RANGE
+		if not in_reach or not become(int(decoy.get_meta("prop_id")), decoy.global_rotation.y):
+			if _disguise_cd <= 0.0:
+				prop_id = 0 # the spawn crate (always allowed); stops retrying every frame
 	elif team == PH.Team.HUNTER and game.phase == PH.Phase.HUNTING:
 		var target: Node3D = game.nearest_living(global_position, PH.Team.PROP)
 		if target:

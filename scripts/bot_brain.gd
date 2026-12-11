@@ -161,6 +161,8 @@ func _think_prop(delta: float, game: Node) -> void:
 			_pick_hide_spot(game, threat.global_position if threat else Vector3.INF)
 	if _settled:
 		p.freezing = true
+		if _hide_decoy and is_instance_valid(_hide_decoy) and p.current_form() != int(_hide_decoy.get_meta("prop_id")) 				and _hide_decoy.global_position.distance_to(p.global_position) <= PH.DISGUISE_RANGE:
+			p.become(int(_hide_decoy.get_meta("prop_id")), _hide_decoy.global_rotation.y) # after the cooldown
 		return
 	p.freezing = false
 	_panic_t = maxf(_panic_t - delta, 0.0)
@@ -173,7 +175,7 @@ func _think_prop(delta: float, game: Node) -> void:
 
 func _settle() -> void:
 	var yaw: float = _hide_decoy.global_rotation.y
-	if p.current_form() != int(_hide_decoy.get_meta("prop_id")):
+	if p.current_form() != int(_hide_decoy.get_meta("prop_id")) 			and _hide_decoy.global_position.distance_to(p.global_position) <= PH.DISGUISE_RANGE:
 		p.become(int(_hide_decoy.get_meta("prop_id")), yaw)
 	p.model.rotation.y = yaw
 	p.rotation_locked = true
@@ -233,7 +235,7 @@ func _pick_hide_spot(game: Node, away: Vector3) -> void:
 	_hide_decoy = best
 	_settled = false
 	var id := int(best.get_meta("prop_id"))
-	if p.current_form() != id and game.phase == PH.Phase.HIDING: # on the run: change on arrival
+	if p.current_form() != id and game.phase == PH.Phase.HIDING 			and best.global_position.distance_to(p.global_position) <= PH.DISGUISE_RANGE: # else change on arrival
 		p.become(id, best.global_rotation.y)
 	var a := _rng.randf() * TAU
 	var r := maxf(PropLibrary.size(id).x, PropLibrary.size(id).z) + 0.4

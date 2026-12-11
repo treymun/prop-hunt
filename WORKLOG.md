@@ -1421,3 +1421,35 @@ sound catalogue checked against the files.
 6. Version 1.13.0.
 Checked and left alone: every catalogued sound has a file (two legacy aliases excepted); the dark slabs
 seen on the Playground path in screenshots are the screenshot host's own player at the props' spawn.
+
+## 2026-12-11 - Review fixes 1: fairness (server checks, admin commands, version check)
+From a read-only review of 1.13.0; every item was checked against the code first and all were real.
+1. F1 (hide HUD) also hid the hunter's blindfold, because the blindfold was a child of the HUD's
+   CanvasLayer. It now sits on its own CanvasLayer (`Blindfold`, one layer under the HUD; a hidden
+   CanvasLayer does not hide the layers under it). Smoke S starts the hunter with `--hide-hud` and checks
+   "blindfold stays up with the HUD hidden".
+2. Chat commands on a dedicated server worked for any client. Now only `game.is_admin(peer)`: the listen
+   host, or a player who sent `/login <password>` matching the server's `--admin-password` (5 wrong tries,
+   then ignored; no password = nobody). The client Start key uses the same rule. `/bots` on a dedicated
+   server is refused unless it was started with `--allow-bots` (bots are processes on the server's PC).
+   Smoke B and W give their command-sending client `--login` (server `--admin-password`); new scenario V
+   checks a non-admin's `/night on` and a wrong `/login` are refused, the admin's `/hide 45` works and
+   `/bots 2` is refused.
+3. Disguises were whatever the owner synced. The server now validates each `prop_id` change in the
+   setter (`_server_refuses_form`): in HIDING/HUNTING a living prop needs a decoy/clone of that form in
+   sight within 6 + 3.5 + 2.5 m, at most one change per `DISGUISE_COOLDOWN` 1.0 s (0.25 s jitter), never
+   while armed. Refused values are not applied and the owner switches back (`_disguise_refused`). The
+   owner has the same 1.0 s cooldown with a notice. Practice bots now only change form within reach
+   (they used to change from across the map while running); the dumb `--bot` falls back to the spawn
+   crate (form 0) instead of the small box. Smoke Q (host) and C (remote prop) use `--disguise-hack`.
+4. Health rescale on a form change used `ceili`, so swapping back and forth crept health up. It now
+   carries the exact fraction from the last change unless the prop was hurt or healed since.
+5. Fire rate: the check allowed shots at half the cooldown. Shots now book a slot one cooldown on from
+   the later of now and the last slot, with `SHOT_JITTER_SLACK` 0.06 s early allowed (capped at half the
+   cooldown), so the average rate can never beat the weapon. Smoke Q's `--fire-hack` sends 20 AK shots in
+   one frame; the server refuses them ("fire-rate check ... refused"). No honest bot shot was refused in
+   the smoke runs.
+6. Version check on join: `Net._register(name, version)`; another build is refused with a clear
+   "Version mismatch: the host runs X" (menu message) and dropped. Tested with `--fake-version` (smoke V)
+   and with the real 1.13.0 export: it is refused too (it cannot show the new message; Godot logs its own
+   RPC checksum errors for it).

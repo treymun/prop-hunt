@@ -21,7 +21,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--rounds=N` (rounds per match), `--last-stand=0` (disable the Last Stand), `--night=1` (dark map, lamps
     lit, hunter flashlights), `--weather=rain|snow` (particles around the camera, grey sky),
     `--low-gravity=1` (moon gravity), `--motd=TEXT` (lobby welcome message; `_` = space),
-    `--autostart=N` (start rounds once N players are in), `--practice-bots=N` (host starts N practice bots)
+    `--autostart=N` (start rounds once N players are in), `--practice-bots=N` (host starts N practice bots),
+    `--admin-password=X` (dedicated server: players who type `/login X` may run chat commands; without it
+    nobody can), `--allow-bots` (dedicated server: allow the `/bots` command)
   - Practice bots: `--practice-bot` makes this client a practice bot (`BotBrain`: hides and hunts fairly,
     bakes its own navmesh). The host starts them with `BotLauncher` (Esc > Match slider, `/bots N`);
     they are separate headless processes, skip prop models (`PropLibrary._bare_visuals`) and cap at
@@ -34,7 +36,10 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--bot-clone` (a prop drops its decoy clone), `--bot-vote=N` (vote for map N in ROUND_OVER),
     `--dead-chat=TEXT` (sends a chat after the bot dies),
     `--kill-player=NAME` (server test hook: kill that player when the hunt starts),
-    `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space),
+    `--quit-after-rounds=N` (server quits 3 s after round N), `--quit-on-disconnect` (client quits when the server goes away), `--bot-chat=TEXT` (bot says it once; `_` = space, `|` splits lines),
+    `--login=PW` (bot sends `/login PW` first), `--fake-version=X` (client claims build X; smoke V),
+    `--disguise-hack` (prop bot sets an out-of-reach disguise directly; smoke Q/C), `--fire-hack` (hunter bot
+    sends 20 AK shots in one frame; smoke Q),
     `--first-hunter=NAME` (that player hunts in round 1), `--quit-after=S`, `--hold-scoreboard` (keep the
     Tab scoreboard up, for screenshots), `--hold-death` (show a sample death screen, for screenshots), `--hold-loading` (keep the map-change card up, for screenshots), `--hold-results` (sample end-of-match results screen), `--look-yaw=DEG` (local player faces this way at spawn, for screenshots),
     `--teleport-hack` (client test hook: reports impossible position jumps; smoke Q),
@@ -75,10 +80,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
    the client returns to the menu with a clear message. Scenario N: LAN discovery - a client started with
    `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
-   joins through it. Fails on any engine error.
+   joins through it. Scenario V: join rules - a client with another build version is refused with a
+   clear message, a non-admin's command and a wrong `/login` are refused on a dedicated server, an admin's
+   `/login` + command works, `/bots` is refused without `--allow-bots`. Q also refuses a 20-shot burst
+   (`--fire-hack`) and an out-of-reach disguise (`--disguise-hack`, remote in C too); S hides the hunter's
+   HUD and the blindfold must stay up. Fails on any engine error.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
-   `-Only W` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` while iterating. Add checks for new features.
+   `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -100,7 +109,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
 | `main.gd` | Main menu (big title over a slowly orbiting real map - the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
-| `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it, bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar, "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
+| `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it, bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar (the blindfold is on its own CanvasLayer under the HUD, so F1 never lifts it), "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
 | `ui_theme.gd` (`UiTheme`) | The "garage sale" UI (1.11.0): a theme built in code (price-tag buttons, paper fields, ruler sliders, label-maker tabs) that `main.gd` merges into the default theme once at startup, plus a kit used by the menus and HUD: `card(kind)` (kraft / paper / paper_tape / sticker 9-patch cards with tape and shadow), `tape_box`, `dymo_box`/`dymo_label`, `marker_settings`, `scribble`, `sticker_dot`, `tag_box`, `cardboard_tile`, and the palette (KRAFT, PAPER, INK, RED, GREEN, FLUORO...). Fonts in `assets/fonts` |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); real window openings (`_wall_openings`/`_glass_row`) with double-sided frames and collision, invisible `barriers`; `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
@@ -125,7 +134,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
   (player `InputSync`). The owner writes them in `_publish()`; every other peer glides the body
   towards them in `_follow_remote()` (smoothing; snaps if > `REMOTE_SNAP_DISTANCE`).
   Don't sync `position` directly. The server moves a player only by calling `reset_to.rpc_id(owner, ...)`.
-- When `prop_id` changes, the server rescales that prop's health (`_server_on_form_changed`).
+- When `prop_id` changes, the server first validates it (`player._server_refuses_form`, 1.14.0): in
+  HIDING/HUNTING a living prop may only take the form of a decoy or clone it can see within
+  `DISGUISE_RANGE` + prop camera distance + `DISGUISE_SERVER_SLACK`, at most once per `DISGUISE_COOLDOWN`
+  (0.25 s jitter allowed), never while armed. A refused value is not applied on the server and the owner
+  gets `_disguise_refused` (switch back). Changes that keep the form (-1 <-> 0, the spawn crate) and the
+  lobby/round-start resets are not checked; `start_round` resets `prop_id` on the server first. Then the
+  server rescales the prop's health (`_server_on_form_changed`) with a carried fraction, so switching back
+  and forth can never round health up.
 - The player's `Collision` shape turns with `Model` (yaw), so long props like the couch are hit where they look.
 - Clients *request* actions with RPCs to the server (`_server_shoot`); the server validates and
   applies them. One-off effects go out as `call_local` RPCs (`_feed`, `_shot_fx`, `_taunt`).
@@ -141,7 +157,15 @@ and shoot props; props disguise themselves as objects on the map and hide.
 - `PropLibrary.PROPS` indexes and `MapBuilder.defs()` indexes are sent over the network: only **append**.
 - On a dedicated server peer 1 has no player: never assume `get_player(1)` exists.
 - Chat: clients call `game.send_chat(text)` -> server `_chat_request` -> `_chat` to all. Lines starting
-  with `/` are commands (`_chat_command`), allowed for the host or anyone on a dedicated server.
+  with `/` are commands (`_chat_command`), allowed for `game.is_admin(peer)`: the listen host, or on a
+  dedicated server a player who sent `/login <--admin-password>` (5 wrong tries, then ignored). `/bots`
+  on a dedicated server also needs `--allow-bots`. The client Start key (`_request_start`) uses the same rule.
+- Join: a client's first RPC is `Net._register(name, version)`; the server refuses any other build
+  (`Net.game_version()`, from `application/config/version`) with `_version_mismatch` and drops the peer.
+  Keep `_register`'s signature; declare new `Net` RPCs after it (pre-1.14 builds send only the name and
+  are refused too, though Godot's own RPC checksum errors are logged for them).
+- Fire rate: `handle_shot` books a next-shot slot per shooter (one cooldown on from the later of now and the
+  last slot) and accepts shots up to `SHOT_JITTER_SLACK` early, so the average can never beat the cooldown.
 - LAN discovery is one-way and never part of gameplay: the server broadcasts a JSON beacon (name, map,
   `players`/`max`, phase, game port, version, a per-process id) to UDP `PH.DISCOVERY_PORT`
   (`DEFAULT_PORT + 1`) every 1 s while hosting, both to `255.255.255.255` and `127.0.0.1`.

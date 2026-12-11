@@ -75,6 +75,8 @@ const BLIND_TIPS := [
 ]
 
 var _blind: ColorRect
+var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must never lift the blindfold
+var _blind_logged_round := -1
 var _blind_label: Label
 var _blind_count: Label
 var _blind_tip: Label
@@ -142,10 +144,14 @@ var _battery_label: Label
 
 
 func _ready() -> void:
+	_blind_layer = CanvasLayer.new() # a hidden CanvasLayer does not hide the layers under it
+	_blind_layer.name = "Blindfold"
+	_blind_layer.layer = layer - 1 # drawn under the HUD (chat and timer stay on top), over the world
+	add_child(_blind_layer)
 	_blind = ColorRect.new()
 	_blind.color = Color(0, 0, 0, 1)
 	_blind.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_blind)
+	_blind_layer.add_child(_blind)
 	_blind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box_tex := TextureRect.new() # hunters wait with a cardboard box over their head
 	box_tex.texture = UiTheme.cardboard_tile()
@@ -1480,6 +1486,9 @@ func _process(_delta: float) -> void:
 		_battery_label.text = "FLASHLIGHT %s  %d%%" % ["ON" if me.flashlight_on else "OFF",
 			roundi(charge * 100.0)]
 	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
+	if _blind.visible and not visible and _blind_logged_round != game.round_num:
+		_blind_logged_round = game.round_num
+		print("[PH] %s: blindfold stays up with the HUD hidden" % Net.local_name)
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible 		and not _scope.visible and me.ads_amount() < 0.5
 	_spread_view.visible = _cross.visible and me.spread_deg() > 0.0
