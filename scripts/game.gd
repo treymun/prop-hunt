@@ -92,7 +92,7 @@ var _last_stand_music: AudioStreamPlayer
 var _music: AudioStreamPlayer # calm lobby / tense hunt phase loops
 var _music_kind := ""
 var _weather_fx: GPUParticles3D # rain/snow around the local camera (local peers only)
-var _weather_audio: AudioStreamPlayer # quiet rain loop (local peers only)
+var _weather_audio: AudioStreamPlayer # quiet rain or snow-wind loop (local peers only)
 var _amb_in: AudioStreamPlayer # ambience beds, crossfaded by whether there is a roof over the camera
 var _amb_out: AudioStreamPlayer
 var _amb_mix := 0.5 # 1 = indoors
@@ -749,7 +749,7 @@ func _apply_weather() -> void:
 		var view := ""
 		if _weather_fx:
 			view = ", %d particles%s" % [_weather_count,
-				", rain sound" if weather == PH.WEATHER_RAIN and _weather_audio else ""]
+				(", rain sound" if weather == PH.WEATHER_RAIN else ", snow sound") if _weather_audio else ""]
 		print("[PH] %s: weather: %s%s" % [Net.local_name, PH.weather_name(weather), view])
 
 
@@ -770,7 +770,8 @@ func _refresh_weather_fx() -> void:
 	add_child(_weather_fx)
 	_weather_count = _weather_fx.amount
 	_update_weather_fx()
-	if weather == PH.WEATHER_RAIN and _weather_audio:
+	if _weather_audio: # rain hiss, or a cold wind for snow (it was silent before)
+		_weather_audio.stream = Sfx.stream("rain_loop" if weather == PH.WEATHER_RAIN else "snow_loop")
 		_weather_audio.play()
 
 
@@ -994,8 +995,8 @@ func start_round() -> void:
 	_snipes = 0
 	status_text = ""
 	_set_phase(PH.Phase.HIDING, hide_time)
-	_feed.rpc("Round %d on %s: %d hunter(s) vs %d prop(s). Props, hide!" % [
-		round_num, MapBuilder.map_name(map_id), hunters, n - hunters])
+	_feed.rpc("Round %d on %s: %s vs %s. Props, hide!" % [
+		round_num, MapBuilder.map_name(map_id), PH.plural(hunters, "hunter"), PH.plural(n - hunters, "prop")])
 	if night:
 		_feed.rpc("Night round: hunters carry flashlights.")
 		print("[PH] night round: hunters carry flashlights")
@@ -1044,7 +1045,7 @@ func _end_round(winner: int, text: String) -> void:
 		var sniper_name := "the last prop"
 		if sniper:
 			sniper_name = str(sniper.display_name)
-		var line := "Last Stand: %s sniped %d hunter(s)" % [sniper_name, _snipes]
+		var line := "Last Stand: %s sniped %s" % [sniper_name, PH.plural(_snipes, "hunter")]
 		lines.append(line)
 		print("[PH] %s" % line)
 	var leader: Node = null
@@ -1066,7 +1067,7 @@ func _end_round(winner: int, text: String) -> void:
 			taunt_id = int(id)
 	var taunter: Node = get_player(taunt_id)
 	if taunt_n > 0 and taunter:
-		badges.append("Taunt master: %s (%d taunt(s))" % [taunter.display_name, taunt_n])
+		badges.append("Taunt master: %s (%s)" % [taunter.display_name, PH.plural(taunt_n, "taunt")])
 	var fake_name := ""
 	var fake_n := 0
 	for n in _round_decoys:
@@ -1074,7 +1075,7 @@ func _end_round(winner: int, text: String) -> void:
 			fake_n = int(_round_decoys[n])
 			fake_name = str(n)
 	if fake_n > 0:
-		badges.append("Decoy magnet: %s (%d fake(s))" % [fake_name, fake_n])
+		badges.append("Decoy magnet: %s (%s)" % [fake_name, PH.plural(fake_n, "fake")])
 	for b in badges:
 		lines.append(b)
 		print("[PH] badge: %s" % b)
@@ -1174,10 +1175,10 @@ func _match_summary_lines(text: String) -> PackedStringArray:
 			mvp = p
 	if mvp:
 		out.append("MATCH MVP: %s with %d points" % [mvp.display_name, mvp.score])
-	out.append("Most taunts: " + _top_stat(_match_taunts, "taunt(s)"))
-	out.append("Most finds: " + _top_stat(_match_finds, "find(s)"))
+	out.append("Most taunts: " + _top_stat(_match_taunts, "taunt"))
+	out.append("Most finds: " + _top_stat(_match_finds, "find"))
 	out.append("Longest survivor: " + _top_survival())
-	out.append("Most fake props shot: " + _top_stat(_match_decoys, "fake(s)"))
+	out.append("Most fake props shot: " + _top_stat(_match_decoys, "fake"))
 	out.append("")
 	out.append("Final scores:")
 	var players := all_players()
@@ -1237,7 +1238,7 @@ func _top_stat(d: Dictionary, unit: String) -> String:
 			best_name = str(k)
 	if best_n <= 0:
 		return "nobody yet"
-	return "%s (%d %s)" % [best_name, best_n, unit]
+	return "%s (%s)" % [best_name, PH.plural(best_n, unit)]
 
 
 func _top_survival() -> String:
@@ -1855,7 +1856,7 @@ func _chat_command(sender: int, text: String) -> void:
 		"rounds":
 			if arg.is_valid_int():
 				set_match_setting("match_rounds", clampi(int(arg), 1, 20))
-				_feed.rpc("%d round(s) per match" % match_rounds)
+				_feed.rpc("%s per match" % PH.plural(match_rounds, "round"))
 		"laststand":
 			var a := arg.to_lower()
 			if a in ["on", "1", "true", "yes"]:
@@ -2062,7 +2063,7 @@ func _scanner_result(ids: Array) -> void:
 		if ids.is_empty():
 			hud.notice("Scanner: no props within %d m." % roundi(PH.SCANNER_RANGE))
 		else:
-			hud.notice("Scanner: %d prop(s) within %d m!" % [ids.size(), roundi(PH.SCANNER_RANGE)])
+			hud.notice("Scanner: %s within %d m!" % [PH.plural(ids.size(), "prop"), roundi(PH.SCANNER_RANGE)])
 	for id in ids:
 		var p := get_player(int(id))
 		if p:

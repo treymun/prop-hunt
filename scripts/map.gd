@@ -4007,7 +4007,13 @@ static func _def_house() -> Dictionary:
 		# The garden fences run 0.3-0.4 m behind the shed (x -21 and z -12): only a tiny prop could
 		# squeeze in there, out of every hunter's sight. Fill both gaps.
 		"barriers": [[Vector3(-20.7, 0.65, -9.75), Vector3(0.42, 1.3, 3.4)],
-			[Vector3(-18.6, 0.65, -11.68), Vector3(5.0, 1.3, 0.42)]],
+			[Vector3(-18.6, 0.65, -11.68), Vector3(5.0, 1.3, 0.42)],
+			# caps over the 2.6 m boundary: the back-garden bed (1.3 m) and the 1.8 m divider made a
+			# staircase onto the fence top, from where a hunter could walk the edge or drop outside
+			[Vector3(0, 7.0, 24.0), Vector3(48.0, 8.8, 0.5)],
+			[Vector3(0, 7.0, -24.0), Vector3(48.0, 8.8, 0.5)],
+			[Vector3(-24.0, 7.0, 0), Vector3(0.5, 8.8, 48.0)],
+			[Vector3(24.0, 7.0, 0), Vector3(0.5, 8.8, 48.0)]],
 		"platforms": platforms,
 		"ramps": ramps,
 		"fixed_decoys": fixed,
@@ -6463,6 +6469,19 @@ static func _def_playground() -> Dictionary:
 			[Rect2(-15, 18, 12, 10), "South lawn", -1.0, 10.0],
 			[Rect2(-4.5, 22, 9, 8), "Park entrance", -1.0, 10.0],
 			[Rect2(3, -13, 15, 9), "North lawn", -1.0, 10.0],
+		],
+		# Night lamps on the path edges (the generic grid stood bare poles in the middle of the
+		# main path and in the garden's pots).
+		"night_lamps": [
+			[Vector3(-2.9, 2.7, -16.5), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(-18.6, 2.7, 2.4), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(18.6, 2.7, -2.4), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(-2.9, 2.7, 20.0), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(-15.5, 2.7, 20.5), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(4.9, 2.7, -13.4), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(26.2, 2.7, -2.8), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(-27.0, 2.7, -2.8), Color(1.0, 0.93, 0.78), 15.0, 2.1],
+			[Vector3(8.5, 2.7, -19.2), Color(1.0, 0.93, 0.78), 15.0, 2.1],
 		],
 		"lights": lights,
 		"wall_panels": panels,

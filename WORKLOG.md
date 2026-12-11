@@ -1394,3 +1394,30 @@ changed. Full suite: all pass. D -Map 4 with 12 bots: the first run stalled in t
 Godot processes loaded the park at once (one perf sample, then the server dropped to the menu; no
 round), the re-run passed outright: in-play Playground server process samples 12.2/7.0/7.5/6.0 ms
 hunting, 3.0 ms round over, worst sample 15.0 ms (the lobby).
+
+## 2026-12-10 - Polish pass 8 (1.13.0), after the map prop rework
+A whole-game pass once all six maps were reworked: menus and HUD screenshotted in every state (main
+menu, settings, controls, help, lobby, loading card, prop and hunter HUD, scoreboard, results), every
+map audited for hunters reaching the map edge, the reworked Playground checked by day and night, and the
+sound catalogue checked against the files.
+1. Map edge: a new edge check (hunter-reachable standing spots above 2 m on the outer 0.6 m) found the
+   House open: the back garden's 1.3 m bed and the 1.8 m divider make steps onto the 2.6 m boundary
+   fence, from where a hunter could walk the whole edge or drop outside the map. The House now has
+   `barriers` over all four sides (2.6-11.4 m, like the Supermarket and Playground). All six maps: 0 raised
+   edge cells.
+2. Wording: the feed's "Round 1 on Office: 2 hunter(s) vs 4 prop(s)" and the other "(s)" counts players
+   see (Last Stand recap, taunt/fake badges, MVP stats, "rounds per match", the scanner notice) now use
+   proper singular/plural via `PH.plural`. Log-only prints keep "(s)". The nine smoke checks that matched
+   the old wording now match the new one with the same exact counts ("1 hunter vs 2 props"; S uses a word
+   boundary after "1 prop"); nothing was loosened.
+3. Sound: snow weather was silent (only rain had an ambience). New ElevenLabs `snow_loop` (12 s seamless
+   cold wind, -25 dB RMS, stereo, processed with the same pipeline), a synthesized fallback, a CATALOG
+   entry and a README row. Smoke W now also checks the client's snow view has its sound.
+4. Playground at night: it was the last map on the generic night-lamp grid, which stood bare lamp poles
+   in the middle of the main path (one right in front of the new meadow gate) and in the garden's pots.
+   Nine lamps now stand on the path edges (all checked clear of props, trees and blocks).
+5. Scoreboard: before the first round every row read SPECTATOR; it now reads LOBBY in the lobby and
+   SPECTATOR only for someone who joined mid-round.
+6. Version 1.13.0.
+Checked and left alone: every catalogued sound has a file (two legacy aliases excepted); the dark slabs
+seen on the Playground path in screenshots are the screenshot host's own player at the props' spawn.

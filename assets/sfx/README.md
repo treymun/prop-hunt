@@ -72,6 +72,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `morph` | Prop disguise change poof | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
+| `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |

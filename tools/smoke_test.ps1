@@ -214,7 +214,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "quitting after 1 round") "C: round 1 never finished"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "C: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "C: round was not 1 hunter vs 2 props"
     Check ($st -match "LAST STAND: Prop. is armed") "C: the last prop never got the sniper (Last Stand)"
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
     Check ((Read-Log $c1) -match "Prop.: Last Stand character") "C: the armed prop never turned into the Last Stand character"
@@ -246,7 +246,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
     Check ($clients -match "music -> hunt_loop") "C: the hunting music never started"
-    Check ($st -match "Last Stand: Prop\w* sniped \d+ hunter\(s\)") "C: missing the Last Stand recap line"
+    Check ($st -match "Last Stand: Prop\w* sniped \d+ hunters?") "C: missing the Last Stand recap line"
 }
 
 # ---------------- Scenario L: Last Stand disabled by the host flag
@@ -265,7 +265,7 @@ if ($Only -eq "" -or $Only -eq "L") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "last stand off") "L: the --last-stand=0 flag was not applied"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "L: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "L: round was not 1 hunter vs 2 props"
     Check ($st -match "Hunter found Prop") "L: the hunter never found a prop (cannot verify the disabled Last Stand)"
     Check ($st -cnotmatch "LAST STAND") "L: Last Stand happened even though it was disabled"
     Check ($st -cnotmatch "sniper") "L: a sniper rifle appeared even though Last Stand was disabled"
@@ -284,7 +284,7 @@ if ($Only -eq "" -or $Only -eq "S") {
     Show @($s, $c1, $c2)
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
     $st = Read-Log $s
-    Check ($st -match "1 hunter\(s\) vs 1 prop\(s\)") "S: round was not 1 hunter vs 1 prop"
+    Check ($st -match "1 hunter vs 1 prop\b") "S: round was not 1 hunter vs 1 prop"
     Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\)") "S: the lone prop never got the sniper at 30 s"
 }
 
@@ -320,7 +320,7 @@ if ($Only -eq "" -or $Only -eq "G") {
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "G: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "G: round was not 1 hunter vs 2 props"
     Check ($st -match "fired the shotgun") "G: the hunter bot never fired the shotgun"
     Check ((Read-Log $c1) -match "stamina empty") "G: the sprinting hunter never ran out of stamina"
     Check ((Read-Log $c1) -match "crouched") "G: the hunter bot never crouched"
@@ -366,7 +366,7 @@ if ($Only -eq "" -or $Only -eq "H") {
     Check ($st -match "built map House") "H: the server never built the House map"
     Check ($st -match "built map House \((6[0-9][0-9]|7[0-9][0-9]|800) decoys") "H: House decoy density is outside 600-800"
     Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "H: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "H: round was not 1 hunter vs 2 props"
     Check ($st -match "night on") "H: the --night=1 flag was not applied"
     Check ((Read-Log $c1) -match "decoys, night") "H: the client never built the House map at night"
     Check ((Read-Log $c1) -match "flashlight on") "H: the night hunter never got a flashlight"
@@ -395,7 +395,7 @@ if ($Only -eq "" -or $Only -eq "I") {
     Check ((Read-Log $c1) -match "built map Supermarket \((4[2-9][0-9]|5[0-9][0-9]|600) decoys\)") "I: a client's Supermarket decoy density is outside 420-600"
     Check ($st -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on the server"
     Check ((Read-Log $c1) -match "shelf stock: (3[0-9][0-9]|[4-9][0-9][0-9]|[1-9][0-9]{3,}) look-alike goods") "I: the Supermarket shelves are not stocked on a client"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "I: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "I: round was not 1 hunter vs 2 props"
 }
 
 # ---------------- Scenario J: Playground park map
@@ -416,7 +416,7 @@ if ($Only -eq "" -or $Only -eq "J") {
     Check ($st -match "built map Playground") "J: the server never built the Playground map"
     Check ($st -match "built map Playground \((3[4-9][0-9]|4[0-2][0-9]|430) decoys\)") "J: Playground decoy density is outside 340-430"
     Check ((Read-Log $c1) -match "built map Playground") "J: the client never built the Playground map"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "J: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "J: round was not 1 hunter vs 2 props"
 }
 
 # ---------------- Scenario W: weather - rain from the CLI, then snow via the chat command
@@ -439,6 +439,7 @@ if ($Only -eq "" -or $Only -eq "W") {
     Check ((Read-Log $c2) -match "weather: rain, \d+ particles, rain sound") "W: a client never got the rain view + sound"
     Check ($st -match "Weather: snow") "W: the /weather snow chat command did not work"
     Check ((Read-Log $c1) -match "weather: snow") "W: the client never switched to snow live"
+    Check ((Read-Log $c1) -match "weather: snow, \d+ particles, snow sound") "W: the client's snow view had no wind sound"
 }
 
 # ---------------- Scenario K: School map
@@ -459,7 +460,7 @@ if ($Only -eq "" -or $Only -eq "K") {
     Check ($st -match "built map School") "K: the server never built the School map"
     Check ((Read-Log $c1) -match "built map School") "K: the client never built the School map"
     Check ($st -match "built map School \((9[0-9][0-9]|10[0-9][0-9]|1100) decoys\)") "K: School decoy density is outside 900-1100"
-    Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "K: round was not 1 hunter vs 2 props"
+    Check ($st -match "1 hunter vs 2 props") "K: round was not 1 hunter vs 2 props"
 }
 
 # ---------------- Scenario Q: server movement sanity check

@@ -279,6 +279,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
   build freeze), then build; it fades after `PH.LOADING_CARD_MIN`. Headless peers build synchronously, so
   servers, bots and smoke timing are unchanged. `main._quit` disables the game before `Net.leave()`:
   offline, a client counts as its own server and would otherwise run the round state machine.
+- **Polish pass 8 (1.13.0):** counts in player-facing text go through `PH.plural(n, "hunter")` ("1 hunter vs
+  2 props", "sniped 1 hunter", badges, MVP stats, scanner notice) - never write "hunter(s)" again; the smoke
+  checks match the plural wording. Snow weather plays `snow_loop` (cold wind, ElevenLabs) on the same
+  `WeatherAudio` player as rain; the log says ", snow sound" (smoke W checks it). Outdoor maps whose boundary is
+  low must cap it with `barriers` (House, Supermarket, Playground): `tools/_tmp`-style audits found hunters
+  walking the House fence top via a garden bed and divider. Every map now sets its own `night_lamps` (the
+  generic grid put poles in the Playground's paths). The scoreboard says LOBBY (not SPECTATOR) before the
+  first round.
 - **UI look (1.11.0, owner's pick "garage sale"):** cardboard, paper, masking tape, price tags,
   label-maker strips and marker pen - never go back to dark rounded glass boxes with a gold title.
   Build new panels from `UiTheme` (`card`, `tape_box`, `dymo_label`, `marker_settings`); text on paper
@@ -477,7 +485,7 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   that plays only during the Last Stand and stops at round end. `game._update_last_stand_music` follows the
   synced `last_stand_id` + phase; the reliable `_notify("laststand")` starts it immediately too, so even an
   instant Last Stand gets its sting. Smoke C checks start + stop logs.
-- [x] Recap line: "Last Stand: <name> sniped N hunter(s)" (uses `_snipes`; always shown when a Last Stand
+- [x] Recap line: "Last Stand: <name> sniped N hunters" (uses `_snipes`; always shown when a Last Stand
   happened, even with N = 0). Added in `game._end_round`; also printed as `[PH] Last Stand: ...`. Smoke C checks the line.
 - [x] Optional host setting "Last Stand on/off" (Esc menu + `/laststand on|off` chat command + `--last-stand=0` arg).
   `last_stand_on` (synced, saved as `Settings.host_last_stand`); turning it off mid-round disarms the current sniper.

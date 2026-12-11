@@ -209,6 +209,11 @@ static func prop_max_health(prop_id: int) -> int:
 	return clampi(roundi(PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume)), PROP_HEALTH_MIN, PROP_HEALTH_MAX)
 
 
+## "1 hunter", "3 hunters": counts in player-facing text (no "hunter(s)").
+static func plural(n: int, word: String) -> String:
+	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
+
+
 static func team_name(t: int) -> String:
 	match t:
 		Team.HUNTER:

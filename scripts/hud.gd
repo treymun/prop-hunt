@@ -980,7 +980,8 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	var you: Label = labels["you"]
 	you.visible = is_me
 	var team: Label = labels["team"]
-	team.text = PH.team_name(p.team).to_upper() if playing else "SPECTATOR"
+	# nobody has a team before the first round: "LOBBY" there, "SPECTATOR" for a mid-round joiner
+	team.text = PH.team_name(p.team).to_upper() if playing else ("LOBBY" if game.phase == PH.Phase.LOBBY else "SPECTATOR")
 	team.label_settings.font_color = team_color
 	if playing and p.alive:
 		alive.text = "●"
