@@ -1770,7 +1770,6 @@ static func _def_office() -> Dictionary:
 
 # ---------------------------------------------------------------- map 2: House
 
-const STUDY_DOOR_X := -5.9 # upstairs door in the west divider (House)
 
 
 static func _def_house() -> Dictionary:
@@ -1795,13 +1794,73 @@ static func _def_house() -> Dictionary:
 	var gnome := PropLibrary.id_of("Lawn Gnome")
 	var barbecue := PropLibrary.id_of("Barbecue")
 	var car := PropLibrary.id_of("Car")
+	var bench := PropLibrary.id_of("Bench")
+	var stump := PropLibrary.id_of("Tree Stump")
+	var arcade := PropLibrary.id_of("Arcade Cabinet")
+	var coffee_table := PropLibrary.id_of("Coffee Table")
+	var archive := PropLibrary.id_of("Archive Box")
+	var planter := PropLibrary.id_of("Planter Box")
+	var bird_bath := PropLibrary.id_of("Bird Bath")
+	var pot_plant := PropLibrary.id_of("Flower Pot")
+	var pail := PropLibrary.id_of("Sand Pail")
+	var cooler := PropLibrary.id_of("Cooler")
+	var wheelbarrow := PropLibrary.id_of("Wheelbarrow")
+	var duck := PropLibrary.id_of("Rubber Duck")
+	var pencil_cup := PropLibrary.id_of("Pencil Cup")
+	var book_bag := PropLibrary.id_of("Book Bag")
+	var easel := PropLibrary.id_of("Art Easel")
+	var piano := PropLibrary.id_of("Upright Piano")
+	var bike_rack := PropLibrary.id_of("Bike Rack")
+	var mop := PropLibrary.id_of("Mop Bucket")
+	var ladder := PropLibrary.id_of("Step Ladder")
+	var gas := PropLibrary.id_of("Gas Cylinder")
+	var sacks := PropLibrary.id_of("Sack Pile")
+	var desk_fan := PropLibrary.id_of("Desk Fan")
+	var coat_rack := PropLibrary.id_of("Coat Rack")
+	var shredder := PropLibrary.id_of("Shredder")
+	var recycle := PropLibrary.id_of("Recycle Bin")
+	var basket := PropLibrary.id_of("Laundry Basket")
+	var vacuum := PropLibrary.id_of("Vacuum")
+	var teddy := PropLibrary.id_of("Teddy Bear")
+	var toy_chest := PropLibrary.id_of("Toy Chest")
+	var guitar := PropLibrary.id_of("Guitar Stand")
+	var dog_bed := PropLibrary.id_of("Dog Bed")
+	var tricycle := PropLibrary.id_of("Tricycle")
+	var scooter := PropLibrary.id_of("Scooter")
+	var bean_bag := PropLibrary.id_of("Bean Bag")
+	var tool_cart := PropLibrary.id_of("Tool Cart")
+	var juice := PropLibrary.id_of("Juice Bottles")
+	var detergent := PropLibrary.id_of("Detergent Jug")
+	var chips := PropLibrary.id_of("Chip Bags")
+	var pasta := PropLibrary.id_of("Pasta Boxes")
+	var loo_roll := PropLibrary.id_of("Toilet Paper")
+	var water_pack := PropLibrary.id_of("Water Pack")
+	var mini_fridge := PropLibrary.id_of("Mini Fridge")
+	var dresser := PropLibrary.id_of("Dresser")
+	var mirror := PropLibrary.id_of("Floor Mirror")
+	var ironing := PropLibrary.id_of("Ironing Board")
+	var sports_bag := PropLibrary.id_of("Sports Bag")
+	var bicycle := PropLibrary.id_of("Bicycle")
+	var stroller := PropLibrary.id_of("Stroller")
+	var umbrella := PropLibrary.id_of("Umbrella Stand")
+	var bottle := PropLibrary.id_of("Water Bottle")
+	var binders := PropLibrary.id_of("Binders")
+	var music_stand := PropLibrary.id_of("Music Stand")
+	var snare := PropLibrary.id_of("Snare Drum")
+	var mug := PropLibrary.id_of("Mug")
+	var book_pile := PropLibrary.id_of("Book Pile")
+	var cushion := PropLibrary.id_of("Cushion")
+	var shoes := PropLibrary.id_of("Shoe Pair")
+	var towels := PropLibrary.id_of("Towel Stack")
+	var toaster := PropLibrary.id_of("Toaster")
+	var kettle := PropLibrary.id_of("Kettle")
+	var pot := PropLibrary.id_of("Cooking Pot")
+	var fruit_bowl := PropLibrary.id_of("Fruit Bowl")
+	var vase := PropLibrary.id_of("Vase")
 	var walls: Array = [
 		# Central hall walls: 2 m doors at z -4..-2 and z 6..8 (used on both floors).
 		Vector4(2, -7, 0.4, 6), Vector4(2, 2, 0.4, 8), Vector4(2, 9, 0.4, 2),
 		Vector4(-2, -7, 0.4, 6), Vector4(-2, 2, 0.4, 8), Vector4(-2, 9, 0.4, 2),
-		# Room dividers between the north and south rooms (the west one is cut below for the
-		# upstairs study door).
-		Vector4(7, 2, 10, 0.4),
 	]
 	var blocks: Array = []
 	var platforms: Array = []
@@ -1818,15 +1877,12 @@ static func _def_house() -> Dictionary:
 	var signs: Array = []
 	var dressing: Array = []
 
-	# West divider: solid downstairs (kitchen / bathroom); upstairs a door joins the study and the
-	# sitting room. The hall door on that side opens over the stairwell, so without this door the
-	# sitting room could not be reached at all.
-	_wall_openings(walls, solids, "x", 2.0, -12.0, -2.0, 0.4, 0.0, 6.6, [[STUDY_DOOR_X, 1.8, 3.4, 5.64]], wall, "plaster")
-
 	# --- outer shell, split around the windows so every pane looks at the real outside
 	var north_holes: Array = [[-9.5, 2.4, 4.2, 5.6], [-5.0, 2.4, 4.2, 5.6], [0.0, 2.0, 4.2, 5.6],
 		[5.0, 2.4, 4.2, 5.6], [9.0, 2.4, 4.2, 5.6], [10.5, 1.8, 1.2, 2.6]]
-	_wall_with_openings(walls, solids, panels, "x", -10.0, -12.0, 12.0, 0.4, 0.0, 6.6, north_holes,
+	# Back door from the hall: the props' lobby is on the back lawn (no room is big enough for the
+	# spawn ring since the rooms were right-sized).
+	_wall_with_openings(walls, solids, panels, "x", -10.0, -12.0, 12.0, 0.4, 0.0, 6.6, north_holes + [[0.0, 1.6, 0.0, 2.3]],
 		wall, "plaster", 1.0, wain, trim, true)
 	_window_row(windows, "x", -10.0, north_holes)
 	var east_holes: Array = [[-6.4, 2.8, 1.2, 2.6], [-1.5, 2.2, 1.2, 2.6], [4.8, 2.0, 1.25, 2.55],
@@ -1838,7 +1894,7 @@ static func _def_house() -> Dictionary:
 	_wall_with_openings(walls, solids, panels, "z", -12.0, -10.0, -2.0, 0.4, 0.0, 6.6, west_n_holes,
 		wall, "plaster", 1.0, wain, trim, true)
 	_window_row(windows, "z", -12.0, west_n_holes)
-	var west_s_holes: Array = [[5.6, 1.8, 1.35, 2.45], [5.0, 2.2, 4.2, 5.6]]
+	var west_s_holes: Array = [[4.0, 1.4, 1.6, 2.4], [8.0, 1.6, 1.2, 2.4], [4.0, 1.6, 4.2, 5.6], [8.0, 1.8, 4.2, 5.6]]
 	_wall_with_openings(walls, solids, panels, "z", -12.0, 2.0, 10.0, 0.4, 0.0, 6.6, west_s_holes,
 		wall, "plaster", 1.0, wain, trim, true)
 	_window_row(windows, "z", -12.0, west_s_holes)
@@ -1848,7 +1904,7 @@ static func _def_house() -> Dictionary:
 	_wall_with_openings(walls, solids, panels, "z", -12.0, -2.0, 2.0, 0.4, 0.0, 6.6, west_door_holes,
 		wall, "plaster", 1.0, wain, trim, false)
 	_window_row(windows, "z", -12.0, west_door_win)
-	var south_w_holes: Array = [[-9.7, 1.4, 1.9, 2.9]]
+	var south_w_holes: Array = [[-9.7, 1.4, 1.9, 2.9], [-9.25, 1.6, 4.2, 5.6], [-4.75, 1.6, 4.2, 5.6]]
 	_wall_with_openings(walls, solids, panels, "x", 10.0, -12.0, -2.0, 0.4, 0.0, 6.6, south_w_holes,
 		wall, "plaster", -1.0, wain, trim, true)
 	_window_row(windows, "x", 10.0, south_w_holes)
@@ -1894,18 +1950,6 @@ static func _def_house() -> Dictionary:
 		platforms.append({"r": Vector4(tree.x, tree.y, 3.4, 3.4), "y": 5.7, "t": 0.8, "color": Color(0.26, 0.54, 0.24)})
 		platforms.append({"r": Vector4(tree.x, tree.y, 2.2, 2.2), "y": 6.5, "t": 0.8, "color": Color(0.3, 0.58, 0.26)})
 
-	# --- kitchen: L counter, sink/stove run, island, pantry and a dining set
-	blocks.append({"r": Vector4(-6.9, -9.4, 9.2, 1.0), "h": 0.92, "color": desk})
-	blocks.append({"r": Vector4(-11.3, -6.38, 1.0, 5.05), "h": 0.92, "color": desk})
-	blocks.append({"r": Vector4(-6.9, -5.4, 4.0, 1.8), "h": 0.95, "color": desk})
-
-	# --- living room: media sideboard, coffee table and the fireplace breast
-	blocks.append({"r": Vector4(7, -9.35, 4.6, 0.9), "h": 0.7, "color": wood})
-	blocks.append({"r": Vector4(7, -8.1, 3.0, 1.6), "h": 0.45, "color": desk})
-	blocks.append({"r": Vector4(7, 1.65, 3.0, 0.5), "h": 1.05, "color": Color(0.62, 0.38, 0.3)})
-
-	# --- bedroom dresser (on the living-room wall, clear of the garage door)
-	blocks.append({"r": Vector4(7.0, 2.55, 2.6, 0.55), "h": 0.95, "color": wood})
 	var garage_side: Array = [[13.5, 2.0, 1.0, 1.8]]
 	var garage_wall := Color(0.74, 0.72, 0.68)
 	_wall_with_openings(walls, solids, panels, "z", -8.0, 10.0, 17.0, 0.3, 0.0, 3.3, garage_side,
@@ -1965,202 +2009,493 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(-0.27, 0.6, 9.02), Vector3(0.12, 1.2, 0.12), wood_dark])
 	panels.append([Vector3(-0.27, 4.02, 0.95), Vector3(0.12, 1.24, 0.12), wood_dark])
 
-	# --- kitchen dressing (all props sit on their counter/island/floor, never in a wall)
-	fixed.append([kitchen_sink, Vector3(-3.3, 0.92, -9.4), 0])
-	fixed.append([stove, Vector3(-8.6, 0.92, -9.4), 0])
-	fixed.append([12, Vector3(-5.1, 0.92, -9.4), 0]) # microwave
-	fixed.append([53, Vector3(-4.3, 0.92, -9.4), 0]) # coffee maker
-	fixed.append([32, Vector3(-9.7, 0.92, -9.4), 0]) # cereal
-	fixed.append([32, Vector3(-9.3, 0.92, -9.4), 0])
-	fixed.append([33, Vector3(-6.6, 0.92, -9.4), 0]) # cans
-	fixed.append([46, Vector3(-7.5, 0.92, -9.4), 0]) # lunch tray
-	fixed.append([34, Vector3(-10.5, 0.92, -9.4), 0]) # watermelon
-	fixed.append([53, Vector3(-11.3, 0.92, -8.3), 90])
-	fixed.append([33, Vector3(-11.3, 0.92, -5.1), 90])
-	fixed.append([1, Vector3(-11.3, 0.92, -4.6), 90])
-	fixed.append([5, Vector3(-11.3, 0, -3.0), 90]) # fridge
-	fixed.append([wardrobe, Vector3(-2.55, 0, -6.0), 270]) # pantry cupboard
-	fixed.append([20, Vector3(-8.5, 0, -4.0), 0])
-	fixed.append([20, Vector3(-6.9, 0, -4.0), 0])
-	fixed.append([20, Vector3(-5.3, 0, -4.0), 0])
-	fixed.append([dining, Vector3(-6.8, 0, 0.35), 0])
-	fixed.append([19, Vector3(-8.4, 0, 0.35), 90])
-	fixed.append([19, Vector3(-5.2, 0, 0.35), 270])
-	fixed.append([19, Vector3(-6.8, 0, -0.4), 0])
-	fixed.append([19, Vector3(-6.8, 0, 1.1), 180])
-	fixed.append([46, Vector3(-7.2, 0.78, 0.35), 0])
-	fixed.append([33, Vector3(-6.3, 0.78, 0.5), 0])
-	fixed.append([33, Vector3(-6.0, 0.95, -5.4), 0])
-	fixed.append([46, Vector3(-7.4, 0.95, -5.4), 0])
-	fixed.append([15, Vector3(-2.7, 0, 1.2), 0]) # plant
-	fixed.append([6, Vector3(-2.55, 0, -8.0), 0]) # bin
+	# --- interior layout (map prop rework): the four big rooms per floor are split into real-sized
+	# rooms along shared wall lines; each partition carries its doors for both floors.
+	_wall_openings(walls, solids, "x", -4.5, -12.0, -2.0, 0.2, 0.0, 6.6, [[-9.75, 1.4, 0.0, 2.3], [-3.25, 1.4, 0.0, 2.3], [-9.75, 1.4, 3.4, 5.7], [-3.25, 1.4, 3.4, 5.7]], wall, "plaster") # W1
+	_wall_openings(walls, solids, "z", -6.5, -10.0, -4.5, 0.2, 0.0, 6.6, [[-7.25, 1.4, 0.0, 2.3], [-7.25, 1.4, 3.4, 5.7]], wall, "plaster") # W2
+	_wall_openings(walls, solids, "z", -7.5, -4.5, 2.0, 0.2, 0.0, 6.6, [], wall, "plaster") # W3
+	_wall_openings(walls, solids, "z", -4.5, -4.5, 2.0, 0.2, 0.0, 6.6, [[-3.0, 1.4, 0.0, 2.3], [0.25, 1.4, 0.0, 2.3], [-3.0, 1.4, 3.4, 5.7], [0.25, 1.4, 3.4, 5.7]], wall, "plaster") # W4
+	_wall_openings(walls, solids, "x", -1.5, -7.5, -4.5, 0.2, 0.0, 6.6, [], wall, "plaster") # W5
+	_wall_openings(walls, solids, "x", 2.0, -12.0, -2.0, 0.2, 0.0, 6.6, [[-10.0, 1.4, 0.0, 2.3], [-3.25, 1.4, 0.0, 2.3], [-10.0, 1.4, 3.4, 5.7], [-3.25, 1.4, 3.4, 5.7]], wall, "plaster") # W6
+	_wall_openings(walls, solids, "z", -8.5, 2.1, 6.0, 0.2, 0.0, 6.6, [[2.9, 1.4, 0.0, 2.3]], wall, "plaster") # W7
+	_wall_openings(walls, solids, "x", 6.0, -12.0, -2.0, 0.2, 0.0, 6.6, [[-3.25, 1.4, 0.0, 2.3], [-3.25, 1.4, 3.4, 5.7]], wall, "plaster") # W8
+	_wall_openings(walls, solids, "z", -6.5, 6.0, 10.0, 0.2, 0.0, 6.6, [[8.0, 1.4, 0.0, 2.3], [8.0, 1.4, 3.4, 5.7]], wall, "plaster") # W9
+	_wall_openings(walls, solids, "x", -4.5, 2.0, 12.0, 0.2, 0.0, 6.6, [[4.25, 1.4, 0.0, 2.3], [7.75, 1.4, 0.0, 2.3], [10.5, 1.4, 0.0, 2.3], [4.25, 1.4, 3.4, 5.7], [7.75, 1.4, 3.4, 5.7], [10.5, 1.4, 3.4, 5.7]], wall, "plaster") # E1
+	_wall_openings(walls, solids, "z", 6.5, -10.0, -4.5, 0.2, 0.0, 6.6, [[-7.25, 1.4, 0.0, 2.3]], wall, "plaster") # E2
+	_wall_openings(walls, solids, "z", 9.0, -4.5, 2.0, 0.2, 0.0, 6.6, [[-1.25, 1.4, 0.0, 2.3], [-1.25, 1.4, 3.4, 5.7]], wall, "plaster") # E3
+	_wall_openings(walls, solids, "x", 2.0, 2.0, 12.0, 0.2, 0.0, 6.6, [[3.0, 1.4, 0.0, 2.3], [3.0, 1.4, 3.4, 5.7], [8.0, 1.4, 3.4, 5.7]], wall, "plaster") # E4
+	_wall_openings(walls, solids, "z", 7.0, 2.0, 10.0, 0.2, 0.0, 6.6, [[8.25, 1.4, 0.0, 2.3], [8.25, 1.4, 3.4, 5.7]], wall, "plaster") # E5
+	_wall_openings(walls, solids, "x", 5.5, 2.0, 7.0, 0.2, 0.0, 6.6, [[4.5, 1.4, 0.0, 2.3], [4.5, 1.4, 3.4, 5.7]], wall, "plaster") # E6
+	_wall_openings(walls, solids, "x", 7.0, 7.1, 12.0, 0.2, 0.0, 6.6, [[8.3, 2.4, 0.0, 3.4]], wall, "plaster") # E7
+	_wall_openings(walls, solids, "z", 9.5, 7.0, 10.0, 0.2, 0.0, 6.6, [[8.4, 1.4, 0.0, 2.3], [8.4, 1.4, 3.4, 5.7]], wall, "plaster") # E8
+	for dt: Array in [
+			["x", -4.5, -9.75, 0.0], ["x", -4.5, -3.25, 0.0], ["x", -4.5, -9.75, 3.4], ["x", -4.5, -3.25, 3.4],
+			["z", -6.5, -7.25, 0.0], ["z", -6.5, -7.25, 3.4], ["z", -4.5, -3.0, 0.0], ["z", -4.5, 0.25, 0.0],
+			["z", -4.5, -3.0, 3.4], ["z", -4.5, 0.25, 3.4], ["x", 2.0, -10.0, 0.0], ["x", 2.0, -3.25, 0.0],
+			["x", 2.0, -10.0, 3.4], ["x", 2.0, -3.25, 3.4], ["z", -8.5, 2.9, 0.0], ["x", 6.0, -3.25, 0.0],
+			["x", 6.0, -3.25, 3.4], ["z", -6.5, 8.0, 0.0], ["z", -6.5, 8.0, 3.4], ["x", -4.5, 4.25, 0.0],
+			["x", -4.5, 7.75, 0.0], ["x", -4.5, 10.5, 0.0], ["x", -4.5, 4.25, 3.4], ["x", -4.5, 7.75, 3.4],
+			["x", -4.5, 10.5, 3.4], ["z", 6.5, -7.25, 0.0], ["z", 9.0, -1.25, 0.0], ["z", 9.0, -1.25, 3.4],
+			["x", 2.0, 3.0, 0.0], ["x", 2.0, 3.0, 3.4], ["x", 2.0, 8.0, 3.4], ["z", 7.0, 8.25, 0.0],
+			["z", 7.0, 8.25, 3.4], ["x", 5.5, 4.5, 0.0], ["x", 5.5, 4.5, 3.4], ["z", 9.5, 8.4, 0.0],
+			["z", 9.5, 8.4, 3.4]]:
+		_house_door_trim(panels, str(dt[0]), float(dt[1]), float(dt[2]), float(dt[3]), trim)
 
-	# --- living room: TV wall, three-piece seating around the rug, reading nook, fireplace
-	fixed.append([27, Vector3(7, 0.7, -9.35), 0]) # TV faces the room
-	fixed.append([15, Vector3(5.4, 0.7, -9.35), 0])
-	fixed.append([1, Vector3(8.8, 0.7, -9.35), 0])
-	fixed.append([33, Vector3(8.15, 0.7, -9.35), 0])
-	fixed.append([10, Vector3(7, 0, -6.0), 180]) # couch faces the TV
-	fixed.append([armchair, Vector3(4.0, 0, -7.7), 90])
-	fixed.append([armchair, Vector3(10.0, 0, -7.7), 270])
-	fixed.append([30, Vector3(7, 0, -7.85), 0]) # rug
-	fixed.append([29, Vector3(7, 0.45, -8.1), 0])
-	fixed.append([33, Vector3(7.95, 0.45, -8.1), 0])
-	fixed.append([46, Vector3(6.1, 0.45, -8.1), 0])
-	fixed.append([28, Vector3(11.55, 0, 0.5), 270]) # bookshelf
-	fixed.append([armchair, Vector3(9.6, 0, -0.4), 270])
-	fixed.append([11, Vector3(8.4, 0, -1.4), 0])
-	fixed.append([7, Vector3(3.3, 0, 1.55), 180]) # console
-	fixed.append([29, Vector3(3.3, 0.9, 1.55), 0])
-	fixed.append([15, Vector3(2.7, 0, -9.1), 0])
-	fixed.append([15, Vector3(11.3, 0, -9.4), 0])
-	fixed.append([8, Vector3(11.45, 0, -8.6), 0])
-	fixed.append([1, Vector3(6.2, 1.18, 1.5), 0]) # mantel boxes
-	fixed.append([33, Vector3(7.8, 1.18, 1.5), 0])
+	# --- built-in furniture: counters, shelving, stands (fronts are added by MapDetail)
+	blocks.append({"r": Vector4(-11.0, -9.5, 1.6, 0.6), "h": 0.92, "color": desk, "mat": "wood"})
+	blocks.append({"r": Vector4(-11.5, -7.6, 0.6, 3.2), "h": 0.92, "color": desk, "mat": "wood"})
+	blocks.append({"r": Vector4(-8.5, -9.5, 1.8, 0.6), "h": 0.92, "color": desk, "mat": "wood"})
+	blocks.append({"r": Vector4(-9.2, -6.8, 1.6, 0.8), "h": 0.92, "color": desk, "mat": "wood"})
+	blocks.append({"r": Vector4(-11.55, -2.45, 0.5, 2.0), "h": 0.9, "color": Color(0.6, 0.48, 0.36), "mat": "wood"})
+	blocks.append({"r": Vector4(-6.35, -4.15, 2.1, 0.5), "h": 0.9, "color": Color(0.6, 0.48, 0.36), "mat": "wood"})
+	blocks.append({"r": Vector4(-7.15, -3.0, 0.5, 1.8), "h": 0.9, "color": Color(0.6, 0.48, 0.36), "mat": "wood"})
+	blocks.append({"r": Vector4(-6.35, -1.85, 2.1, 0.5), "h": 0.9, "color": Color(0.6, 0.48, 0.36), "mat": "wood"})
+	blocks.append({"r": Vector4(-4.7, 6.35, 1.4, 0.5), "h": 0.5, "color": wood, "mat": "wood"})
+	blocks.append({"r": Vector4(8.5, -9.575, 2.2, 0.45), "h": 0.55, "color": wood, "mat": "wood"})
+	blocks.append({"r": Vector4(6.2, 1.65, 3.0, 0.5), "h": 1.05, "color": Color(0.62, 0.38, 0.3), "mat": "painted"})
+	blocks.append({"r": Vector4(6.625, 3.75, 0.55, 3.2), "h": 1.6, "color": METAL_SHELF, "mat": "metal"})
+	blocks.append({"r": Vector4(18.5, -3.0, 0.9, 0.9), "h": 0.3, "color": stone, "mat": "concrete"})
+	blocks.append({"r": Vector4(14.85, 15.05, 3.9, 0.2), "h": 1.3, "color": fence, "mat": "wood"})
+	blocks.append({"r": Vector4(16.6, -10.5, 6.0, 0.8), "h": 1.8, "color": Color(0.18, 0.34, 0.17), "mat": "grass"})
+	blocks.append({"r": Vector4(0.0, -20.5, 0.8, 4.6), "h": 1.8, "color": Color(0.18, 0.34, 0.17), "mat": "grass"})
+	solids.append([Vector3(-6.35, 3.85, -4.175), Vector3(2.1, 0.9, 0.45), Color(0.6, 0.48, 0.36), "wood"])
+	solids.append([Vector3(-7.175, 3.85, -3.0), Vector3(0.45, 0.9, 1.9), Color(0.6, 0.48, 0.36), "wood"])
+	solids.append([Vector3(-6.35, 3.85, -1.825), Vector3(2.1, 0.9, 0.45), Color(0.6, 0.48, 0.36), "wood"])
+	solids.append([Vector3(-10.35, 3.65, 6.45), Vector3(1.2, 0.5, 0.6), Color(0.92, 0.9, 0.86), "fabric"])
+	solids.append([Vector3(5.5, 3.65, 1.65), Vector3(1.8, 0.5, 0.5), wood, "wood"])
 
-	# --- bathroom: tub, toilet, basin, washer pair, shower corner and linen shelf
-	fixed.append([24, Vector3(-9.7, 0, 9.15), 0]) # bath
-	fixed.append([25, Vector3(-11.3, 0, 4.6), 90]) # toilet
-	fixed.append([26, Vector3(-11.3, 0, 6.6), 90]) # basin
-	fixed.append([21, Vector3(-4.6, 0, 9.2), 180]) # washers
-	fixed.append([21, Vector3(-3.7, 0, 9.2), 180])
-	fixed.append([32, Vector3(-4.35, 1.58, 9.62), 0])
-	fixed.append([32, Vector3(-3.75, 1.58, 9.62), 0])
-	fixed.append([30, Vector3(-7.4, 0, 7.4), 0]) # bath mat
-	fixed.append([6, Vector3(-2.7, 0, 9.1), 0])
-	fixed.append([6, Vector3(-3.0, 0, 7.7), 0]) # laundry basket
-	fixed.append([33, Vector3(-2.45, 1.47, 3.05), 0]) # shower bottles
-	fixed.append([13, Vector3(-2.45, 1.47, 3.45), 0])
-	fixed.append([15, Vector3(-2.7, 0, 5.0), 0])
+	# --- hand-placed rooms (map prop rework): anchors against the walls, companions beside them,
+	# clutter on every surface; door lanes kept 1.3 m clear on both floors.
+	# Kitchen: L counter with the stove and sink, fridge at the end, island with stools
+	_put(fixed, [
+		[stove, -9.8, 0.0, -9.41, 0.0], [5, -7.08, 0.0, -9.37, 0.0], [kitchen_sink, -8.5, 0.92, -9.5, 0.0], [53, -7.85, 0.92, -9.48, 0.0],
+		[kettle, -9.2, 0.92, -9.45, -10.5], [toaster, -10.6, 0.92, -9.52, 8.6], [101, -11.2, 0.92, -9.6, 91.9], [101, -11.5, 0.92, -9.35, 10.0],
+		[12, -11.53, 0.92, -8.6, 90.0], [fruit_bowl, -11.5, 0.92, -7.6, 0.0], [pot, -11.5, 0.92, -7.05, 10.4], [flower_pot, -11.5, 0.92, -6.45, 0.0],
+		[pot, -10.0, 0.96, -9.6, -15.7], [pot, -9.6, 0.96, -9.25, -5.2], [mug, -9.75, 0.92, -6.95, 177.5], [mug, -9.45, 0.92, -6.62, 24.1],
+		[mug, -8.65, 0.92, -6.9, -117.7], [juice, -9.1, 0.92, -6.9, 83.9], [101, -8.75, 0.92, -6.6, -12.8], [20, -9.67, 0.0, -7.58, 23.0],
+		[20, -9.16, 0.0, -7.73, 20.8], [20, -8.58, 0.0, -7.56, -27.0], [6, -6.93, 0.0, -5.65, 262.4], [recycle, -6.94, 0.0, -4.95, 274.4],
+		[mop, -11.45, 0.0, -4.98, 20.0]
+	])
+	# Dining room: six-seat table, sideboard and a tall plant
+	_put(fixed, [
+		[dining, -4.1, 0.0, -8.25, 0.0], [19, -4.6, 0.0, -9.1, 17.0], [19, -3.6, 0.0, -9.1, 7.1], [19, -4.6, 0.0, -7.4, 192.0],
+		[19, -3.6, 0.0, -7.35, 167.5], [19, -5.45, 0.0, -8.25, 83.3], [19, -2.75, 0.0, -8.25, 271.2], [vase, -4.1, 0.8, -8.25, 0.0],
+		[fruit_bowl, -3.6, 0.8, -8.4, 0.0], [mug, -4.75, 0.8, -8.0, -84.0], [mug, -3.35, 0.8, -8.05, 42.8], [book_pile, -4.65, 0.8, -8.5, 26.5],
+		[7, -6.12, 0.0, -5.4, 90.0], [kettle, -6.12, 0.9, -5.75, 90.0], [mug, -6.1, 0.9, -5.38, 108.1], [mug, -6.17, 0.9, -5.18, 112.1],
+		[vase, -6.12, 0.9, -4.95, 0.0], [15, -2.55, 0.0, -9.47, 0.0], [11, -6.15, 0.0, -9.55, 0.0]
+	])
+	# Utility room: washers and dryer on the party wall, sink, ironing board, garden-door shoes
+	_put(fixed, [
+		[21, -7.96, 0.0, -3.95, 270.0], [21, -7.96, 0.0, -3.2, 270.0], [21, -7.96, 0.0, -2.45, 270.0], [detergent, -7.91, 0.9, -4.07, 12.6],
+		[detergent, -7.88, 0.9, -3.05, -5.5], [towels, -7.96, 0.9, -2.45, 277.9], [basket, -7.89, 0.0, -1.6, 279.5], [basket, -7.89, 0.0, -1.0, 258.1],
+		[26, -7.88, 0.0, -0.15, 270.0], [ironing, -7.83, 0.0, 1.2, 270.0], [mop, -11.45, 0.0, -4.0, 15.0], [vacuum, -10.85, 0.0, -4.15, 0.0],
+		[detergent, -11.55, 0.9, -3.15, 104.6], [towels, -11.55, 0.9, -2.5, 90.8], [towels, -11.55, 1.2, -2.5, 86.2], [basket, -11.55, 0.9, -1.85, 2.1],
+		[shoes, -11.55, 0.0, 1.3, 92.0], [shoes, -11.18, 0.0, 1.28, 74.9], [shoes, -11.55, 0.0, 1.72, 100.0], [umbrella, -10.95, 0.0, 1.7, 90.0]
+	])
+	# Pantry: U of counter-height shelving, stock on the shelves above
+	_put(fixed, [
+		[32, -7.15, 0.9, -4.18, -5.6], [32, -6.79, 0.9, -4.18, -5.0], [32, -6.43, 0.9, -4.18, -5.5], [pasta, -5.85, 0.9, -4.2, 5.8],
+		[33, -7.15, 0.9, -3.5, 0.0], [33, -7.15, 0.9, -2.88, 0.0], [juice, -7.16, 0.9, -2.34, 90.0], [chips, -7.0, 0.9, -1.84, 1.2],
+		[chips, -6.32, 0.9, -1.84, 3.8], [toaster, -5.62, 0.9, -1.85, -6.1], [water_pack, -4.85, 0.0, -4.15, 5.0], [water_pack, -4.85, 0.37, -4.15, 6.8],
+		[sacks, -4.87, 0.0, -1.96, 90.0]
+	])
+	# WC
+	_put(fixed, [
+		[25, -7.02, 0.0, 0.4, 90.0], [26, -6.3, 0.0, -1.12, 0.0], [loo_roll, -7.2, 0.0, 1.55, -2.8], [loo_roll, -7.2, 0.45, 1.55, 13.3],
+		[loo_roll, -6.82, 0.0, 1.62, -3.1], [6, -6.95, 0.0, -1.05, 0.7], [15, -5.0, 0.0, 1.55, 0.0]
+	])
+	# Back passage: coat rack and shoes, a console between the pantry and WC doors
+	_put(fixed, [
+		[7, -4.12, 0.0, -1.65, 90.0], [vase, -4.12, 0.9, -1.95, 0.0], [book_pile, -4.1, 0.9, -1.35, -18.0], [coat_rack, -2.48, 0.0, -0.4, 270.0],
+		[shoes, -2.4, 0.0, -1.75, 281.5], [shoes, -2.42, 0.0, -1.33, 268.0], [shoes, -2.4, 0.0, 0.24, 290.4], [umbrella, -4.2, 0.0, 1.5, 0.0]
+	])
+	# Bathroom: bath under the window wall, toilet and basin, laundry basket
+	_put(fixed, [
+		[24, -10.92, 0.0, 5.47, 0.0], [25, -11.42, 0.0, 3.2, 90.0], [26, -11.52, 0.0, 4.25, 90.0], [loo_roll, -11.6, 0.0, 2.4, 3.0],
+		[loo_roll, -11.6, 0.45, 2.4, 0.8], [loo_roll, -11.25, 0.0, 2.36, 8.3], [basket, -8.95, 0.0, 5.55, 13.0], [towels, -10.32, 0.6, 5.47, -0.8],
+		[towels, -8.95, 0.48, 5.55, 102.5], [6, -9.0, 0.0, 4.3, -0.2], [detergent, -11.47, 1.0, 4.25, 90.0], [towels, -8.95, 0.78, 5.55, 100.0]
+	])
+	# Playroom: toy chests, rug with toys, bean bags and a low bookshelf
+	_put(fixed, [
+		[28, -8.2, 0.0, 4.5, 90.0], [toy_chest, -7.45, 0.0, 5.53, 180.0], [toy_chest, -4.55, 0.0, 5.53, 180.0], [30, -5.9, 0.0, 4.75, 0.0],
+		[bean_bag, -7.55, 0.0, 4.22, -4.1], [bean_bag, -4.55, 0.0, 4.3, -4.1], [teddy, -7.45, 0.62, 5.53, 186.4], [teddy, -4.45, 0.62, 5.53, 184.4],
+		[teddy, -6.5, 0.06, 4.5, 30.0], [4, -5.4, 0.06, 4.45, 0.0], [45, -5.95, 0.06, 5.1, 0.0], [book_pile, -6.5, 0.06, 5.15, -27.9],
+		[book_pile, -5.15, 0.06, 5.08, -1.4], [cushion, -4.55, 0.5, 4.3, -19.0], [book_pile, -5.95, 0.06, 4.1, 5.0], [bean_bag, -6.6, 0.0, 2.65, 15.0]
+	])
+	# Kids' bedroom: bed by the window wall, desk under the playroom wall, wardrobe
+	_put(fixed, [
+		[23, -10.97, 0.0, 7.15, 90.0], [nightstand, -11.53, 0.0, 8.62, 90.0], [29, -11.53, 0.62, 8.62, 0.0], [wardrobe, -7.65, 0.0, 9.45, 180.0],
+		[43, -8.7, 0.0, 6.43, 0.0], [73, -8.73, 0.0, 7.1, 163.1], [book_pile, -8.4, 0.75, 6.43, 17.8], [pencil_cup, -8.8, 0.75, 6.48, 0.0],
+		[29, -9.1, 0.75, 6.43, 0.0], [teddy, -11.2, 0.75, 6.7, 75.9], [30, -9.15, 0.0, 8.3, 0.0], [teddy, -9.4, 0.06, 8.6, 203.2],
+		[book_bag, -9.6, 0.0, 9.55, 163.5], [basket, -11.45, 0.0, 9.45, -15.0], [shoes, -10.4, 0.0, 9.55, 181.6], [teddy, -10.6, 0.75, 7.6, 60.0],
+		[book_pile, -9.6, 0.0, 6.35, 20.0], [book_pile, -9.6, 0.22, 6.35, 35.0], [shoes, -10.75, 0.0, 8.55, 100.0], [shoes, -10.85, 0.0, 9.55, 170.0]
+	])
+	# Snug: couch facing the TV stand, armchair, dog bed
+	_put(fixed, [
+		[27, -4.7, 0.5, 6.38, 0.0], [10, -4.3, 0.0, 9.32, 180.0], [armchair, -5.85, 0.0, 9.3, 180.0], [11, -2.75, 0.0, 9.45, 0.0],
+		[dog_bed, -5.95, 0.0, 6.55, -1.6], [cushion, -2.75, 0.0, 8.95, 21.5], [cushion, -2.75, 0.16, 8.95, -10.3], [cushion, -2.8, 0.0, 8.35, 25.0]
+	])
+	# Home office: two desks under the north wall, filing run, printer cabinet, archive stack
+	_put(fixed, [
+		[43, 3.0, 0.0, -9.47, 0.0], [43, 4.25, 0.0, -9.47, 0.0], [14, 2.95, 0.0, -8.63, 202.3], [14, 4.3, 0.0, -8.58, 132.5],
+		[18, 3.0, 0.75, -9.57, 0.0], [18, 4.25, 0.75, -9.57, 0.0], [desk_fan, 2.58, 0.75, -9.42, 16.0], [mug, 3.42, 0.75, -9.35, 173.5],
+		[mug, 4.7, 0.75, -9.35, 63.4], [pencil_cup, 3.83, 0.75, -9.57, 0.0], [17, 2.53, 0.0, -7.6, 90.0], [binders, 2.53, 1.3, -7.6, 75.3],
+		[17, 2.53, 0.0, -7.05, 90.0], [binders, 2.53, 1.3, -7.05, 77.3], [17, 2.53, 0.0, -6.5, 90.0], [binders, 2.53, 1.3, -6.5, 84.9],
+		[28, 6.2, 0.0, -9.25, 270.0], [7, 5.65, 0.0, -4.88, 180.0], [16, 5.65, 0.9, -4.88, 180.0], [shredder, 6.12, 0.0, -5.65, 270.0],
+		[archive, 2.5, 0.0, -4.97, 3.3], [archive, 2.5, 0.38, -4.97, -0.6], [archive, 2.5, 0.0, -5.45, -2.1]
+	])
+	# Den: TV on a low sideboard, couch, coffee table on a rug, two armchairs
+	_put(fixed, [
+		[27, 8.5, 0.55, -9.58, 0.0], [vase, 7.62, 0.55, -9.58, 0.0], [book_pile, 9.35, 0.55, -9.58, -14.2], [10, 9.5, 0.0, -7.4, 180.0],
+		[30, 9.5, 0.0, -8.55, 0.0], [coffee_table, 9.5, 0.06, -8.6, 0.0], [mug, 9.15, 0.56, -8.7, 132.7], [mug, 9.8, 0.56, -8.45, 40.6],
+		[book_pile, 9.5, 0.56, -8.7, 8.8], [armchair, 11.3, 0.0, -8.4, 270.4], [armchair, 7.6, 0.0, -8.55, 84.9], [11, 11.5, 0.0, -9.5, 0.0],
+		[28, 6.8, 0.0, -9.27, 90.0], [dog_bed, 11.35, 0.0, -6.4, 5.6], [cushion, 10.95, 0.0, -7.2, -11.7], [mug, 9.9, 0.56, -8.8, 160.0],
+		[book_pile, 9.35, 0.77, -9.58, 25.0], [cushion, 8.2, 0.0, -6.75, 20.0], [cushion, 10.95, 0.16, -7.2, 50.0]
+	])
+	# Living room: couch facing the fireplace, armchairs either side, TV on the mantel
+	_put(fixed, [
+		[27, 6.2, 1.05, 1.6, 180.0], [vase, 5.05, 1.05, 1.6, 0.0], [vase, 7.35, 1.05, 1.6, 0.0], [10, 6.2, 0.0, -1.6, 0.0],
+		[30, 6.2, 0.0, -0.4, 0.0], [coffee_table, 6.2, 0.06, -0.45, 0.0], [book_pile, 5.95, 0.56, -0.5, -5.2], [mug, 6.45, 0.56, -0.35, -129.1],
+		[mug, 6.53, 0.56, -0.63, -95.0], [armchair, 4.4, 0.0, 0.55, 87.8], [armchair, 8.0, 0.0, 0.55, 275.8], [11, 3.95, 0.0, 1.6, 0.0],
+		[28, 8.35, 0.0, 1.69, 180.0], [28, 8.7, 0.0, -3.4, 270.0], [7, 2.48, 0.0, -0.9, 90.0], [book_pile, 2.48, 0.9, -1.2, 5.7],
+		[flower_pot, 2.48, 0.9, -0.6, 0.0], [7, 6.0, 0.0, -4.12, 0.0], [vase, 5.7, 0.9, -4.12, 0.0], [fruit_bowl, 6.25, 0.9, -4.12, 0.0],
+		[15, 7.65, 0.0, -2.3, 0.0], [cushion, 4.85, 0.0, -1.6, -15.3], [cushion, 4.85, 0.16, -1.6, -6.2], [book_pile, 2.48, 1.12, -1.2, 115.0],
+		[mug, 6.52, 0.9, -4.12, 200.0], [cushion, 4.85, 0.32, -1.6, 35.0]
+	])
+	# Music room: upright piano, guitar stands, music stands and snare drums
+	_put(fixed, [
+		[piano, 10.45, 0.0, 1.47, 180.0], [20, 10.45, 0.0, 0.6, 9.2], [guitar, 9.65, 0.0, 0.15, 29.9], [guitar, 11.5, 0.0, 0.3, 264.3],
+		[guitar, 11.5, 0.0, -0.8, 264.6], [music_stand, 10.85, 0.0, -0.2, 200.0], [music_stand, 11.5, 0.0, -3.0, 261.7], [snare, 11.5, 0.0, -2.2, -14.9],
+		[snare, 11.5, 0.0, -1.62, -16.6], [book_pile, 10.0, 1.25, 1.47, 1.9], [vase, 10.95, 1.25, 1.47, 0.0], [snare, 10.95, 0.0, -1.9, 20.0]
+	])
+	# Storage room: metal shelving with boxes, suitcases and the step ladder
+	_put(fixed, [
+		[47, 5.9, 0.0, 2.55, 2.2], [47, 5.9, 0.6, 2.55, 1.4], [47, 5.88, 0.0, 3.32, 4.6], [archive, 5.95, 0.0, 4.15, 4.2],
+		[archive, 5.95, 0.38, 4.15, 10.9], [archive, 5.95, 0.0, 4.65, 0.9], [archive, 6.62, 1.6, 3.4, 83.1], [archive, 6.62, 1.6, 4.4, 87.9],
+		[ladder, 4.3, 0.0, 2.4, 90.0], [sports_bag, 2.45, 0.0, 4.3, 82.9], [sports_bag, 2.45, 0.0, 4.95, 81.0], [vacuum, 2.42, 0.0, 3.65, 90.0]
+	])
+	# Mudroom: bench and shoes by the garage door, coat racks, shoe cabinet
+	_put(fixed, [
+		[bench, 3.1, 0.0, 9.47, 180.0], [shoes, 2.95, 0.0, 8.75, 177.6], [shoes, 3.35, 0.0, 8.8, 173.8], [shoes, 3.72, 0.0, 8.7, 194.8],
+		[coat_rack, 2.48, 0.0, 8.55, 90.0], [coat_rack, 5.55, 0.0, 6.03, 90.0], [umbrella, 5.55, 0.0, 6.85, 0.0], [7, 6.62, 0.0, 6.35, 270.0],
+		[shoes, 6.62, 0.9, 6.1, 268.9], [shoes, 6.62, 0.9, 6.55, 262.3]
+	])
+	# Guest bedroom: bed on the north wall, wardrobe, dresser under the window
+	_put(fixed, [
+		[23, 9.5, 0.0, 2.93, 0.0], [nightstand, 8.18, 0.0, 2.37, 0.0], [nightstand, 10.82, 0.0, 2.37, 0.0], [29, 8.18, 0.62, 2.37, 0.0],
+		[29, 10.82, 0.62, 2.37, 0.0], [cushion, 9.0, 0.75, 2.65, 3.6], [cushion, 10.0, 0.75, 2.65, -12.9], [wardrobe, 7.46, 0.0, 5.0, 90.0],
+		[dresser, 11.47, 0.0, 4.8, 270.0], [book_pile, 11.47, 0.92, 4.5, -7.1], [vase, 11.47, 0.92, 5.1, 0.0], [mirror, 11.59, 0.0, 6.15, 270.0],
+		[armchair, 9.8, 0.0, 6.2, 200.0], [basket, 11.45, 0.0, 3.3, -17.3], [sports_bag, 9.1, 0.0, 3.97, -0.5], [sports_bag, 9.85, 0.0, 3.97, 5.6],
+		[30, 9.5, 0.0, 4.85, 0.0], [15, 7.45, 0.0, 9.45, 0.0], [cushion, 9.5, 0.75, 3.25, 20.0], [sports_bag, 10.6, 0.0, 3.97, 8.0],
+		[book_pile, 11.47, 1.14, 4.5, 80.0], [book_pile, 11.47, 1.36, 4.5, 100.0]
+	])
+	# Guest en-suite
+	_put(fixed, [
+		[25, 11.42, 0.0, 7.55, 270.0], [26, 11.1, 0.0, 9.52, 180.0], [loo_roll, 9.85, 0.0, 7.35, 0.9], [loo_roll, 9.85, 0.45, 7.35, 24.9],
+		[loo_roll, 10.25, 0.0, 7.35, 0.9], [towels, 11.5, 0.0, 8.45, 82.2], [towels, 11.5, 0.3, 8.45, 93.1]
+	])
+	# Hallway: back door at the north end, console, coat rack and shoes by the mudroom door
+	_put(fixed, [
+		[7, -1.52, 0.0, -7.2, 90.0], [vase, -1.52, 0.9, -7.55, 0.0], [book_pile, -1.52, 0.9, -6.9, 9.1], [15, -1.4, 0.0, -8.9, 0.0],
+		[15, 1.45, 0.0, -1.4, 0.0], [coat_rack, 1.52, 0.0, 4.6, 270.0], [shoes, 1.55, 0.0, 5.3, 257.0], [shoes, 1.5, 0.0, 5.78, 294.1],
+		[shoes, 1.55, 0.0, 3.85, 263.4], [bench, 1.45, 0.0, 2.5, 270.0], [umbrella, 1.55, 0.0, 1.3, 270.0], [15, 1.4, 0.0, -9.35, 0.0]
+	])
+	# Garage: car, workbench and shelf stock, tyres, bikes, boxes, bins by the door
+	_put(fixed, [
+		[car, 4.5, 0.0, 13.6, 0.0], [50, -7.2, 0.95, 11.6, 88.9], [13, -7.3, 0.95, 12.5, 0.0], [13, -7.3, 0.95, 12.95, 0.0],
+		[13, -6.95, 0.95, 12.75, 0.0], [50, -7.2, 0.95, 15.4, 91.2], [2, -5.5, 0.0, 10.63, 0.0], [2, -4.62, 0.0, 10.63, 0.0],
+		[gas, -3.95, 0.0, 10.38, 0.0], [ladder, -3.3, 0.0, 10.7, 0.0], [tool_cart, -6.45, 0.0, 10.6, 0.0], [54, -2.7, 0.0, 10.7, 0.0],
+		[47, -7.4, 0.0, 16.47, -4.6], [47, -7.4, 0.6, 16.45, 6.0], [47, -6.65, 0.0, 16.47, -2.4], [47, -6.62, 0.6, 16.45, -6.0],
+		[wheelbarrow, -5.5, 0.0, 16.5, 0.0], [9, -4.35, 0.0, 16.4, 2.0], [9, -4.35, 0.3, 16.4, -5.6], [9, -4.35, 0.6, 16.4, 0.8],
+		[9, -3.5, 0.0, 16.4, 0.0], [cooler, 6.6, 0.0, 16.56, -3.3], [47, 7.45, 0.0, 16.45, -1.8], [6, 4.6, 0.0, 16.5, 7.3],
+		[recycle, 5.3, 0.0, 16.5, 2.9], [bicycle, 5.8, 0.0, 12.3, 93.9], [bicycle, 6.75, 0.0, 12.3, 87.4], [13, 7.4, 1.1, 13.5, 0.0],
+		[13, 7.4, 1.1, 13.9, 0.0], [50, 7.4, 1.1, 14.6, 90.0], [1, 7.4, 1.1, 15.5, 4.8]
+	])
+	# Library: bookshelf wall, reading pair under the window, globe
+	_put(fixed, [
+		[28, -2.41, 3.4, -9.29, 270.0], [28, -2.41, 3.4, -8.28, 270.0], [28, -2.41, 3.4, -7.27, 270.0], [28, -2.41, 3.4, -6.32, 270.0],
+		[armchair, -5.55, 3.4, -9.2, 15.0], [armchair, -4.0, 3.4, -9.2, -15.0], [11, -4.78, 3.4, -9.55, 0.0], [coffee_table, -4.6, 3.4, -8.2, 0.0],
+		[book_pile, -4.85, 3.9, -8.2, 2.8], [book_pile, -4.3, 3.9, -8.15, 22.4], [mug, -4.55, 3.9, -8.05, 129.1], [44, -6.05, 3.4, -5.1, 0.0],
+		[book_pile, -2.95, 3.4, -9.5, -28.8], [bean_bag, -5.2, 3.4, -5.25, -9.8]
+	])
+	# Study: two desks under the window, filing run, printer cabinet
+	_put(fixed, [
+		[43, -11.05, 3.4, -9.47, 0.0], [43, -9.8, 3.4, -9.47, 0.0], [14, -11.0, 3.4, -8.61, 162.9], [14, -9.79, 3.4, -8.56, 178.3],
+		[18, -10.95, 4.15, -9.57, 0.0], [18, -9.8, 4.15, -9.57, 0.0], [pencil_cup, -11.5, 4.15, -9.42, 0.0], [pencil_cup, -9.35, 4.15, -9.47, 0.0],
+		[mug, -10.6, 4.15, -9.35, -170.7], [desk_fan, -10.22, 4.15, -9.42, 7.1], [17, -6.93, 3.4, -9.52, 270.0], [binders, -6.93, 4.7, -9.52, 259.8],
+		[17, -6.93, 3.4, -9.0, 270.0], [binders, -6.93, 4.7, -9.0, 260.2], [17, -6.93, 3.4, -8.48, 270.0], [binders, -6.93, 4.7, -8.48, 289.9],
+		[28, -11.2, 3.4, -4.8, 180.0], [7, -8.45, 3.4, -4.88, 180.0], [16, -8.45, 4.3, -4.88, 180.0], [archive, -7.0, 3.4, -4.83, -5.3],
+		[archive, -7.0, 3.78, -4.83, 10.0], [archive, -7.55, 3.4, -4.83, -6.8]
+	])
+	# Teen bedroom: bed on the party wall, desk and wardrobe on the window wall
+	_put(fixed, [
+		[23, -8.43, 3.4, -1.5, 270.0], [nightstand, -7.87, 3.4, -2.85, 270.0], [29, -7.87, 4.02, -2.85, 0.0], [43, -11.47, 3.4, -3.6, 90.0],
+		[14, -10.81, 3.4, -3.62, 288.2], [18, -11.47, 4.15, -3.6, 90.0], [book_pile, -11.47, 4.15, -3.18, -7.5], [mug, -11.42, 4.15, -4.05, -70.5],
+		[wardrobe, -11.45, 3.4, 1.1, 90.0], [bean_bag, -11.3, 3.4, -1.0, 7.7], [guitar, -8.0, 3.4, 0.45, 185.0], [basket, -7.95, 3.4, 1.5, 1.5],
+		[sports_bag, -8.9, 3.4, 1.55, -7.0], [shoes, -11.0, 3.4, 0.15, 26.5], [shoes, -10.55, 3.4, 0.1, -39.2], [45, -11.45, 3.4, -2.0, 0.0],
+		[cushion, -8.4, 4.15, -1.0, 4.7], [book_bag, -11.45, 3.4, -2.7, 78.9], [cushion, -8.4, 4.15, -1.9, 40.0], [cushion, -11.3, 3.9, -1.0, 15.0],
+		[shoes, -10.1, 3.4, 0.15, 200.0], [book_pile, -11.5, 4.37, -3.18, 110.0], [book_pile, -9.5, 3.4, -0.3, 30.0]
+	])
+	# Linen cupboard: slatted shelves of towels and toilet rolls
+	_put(fixed, [
+		[towels, -7.05, 4.3, -4.17, 3.3], [towels, -6.55, 4.3, -4.17, 2.6], [towels, -6.05, 4.3, -4.17, 1.1], [loo_roll, -7.17, 4.3, -3.5, -4.4],
+		[loo_roll, -7.17, 4.3, -2.95, 3.9], [detergent, -7.17, 4.3, -2.4, 80.0], [towels, -7.05, 4.3, -1.83, -6.2], [towels, -6.5, 4.3, -1.83, 2.0],
+		[loo_roll, -5.75, 4.3, -1.83, 5.2], [vacuum, -4.95, 3.4, -4.2, 0.0], [basket, -4.9, 3.4, -1.9, 7.5], [basket, -4.9, 3.88, -1.9, 9.3]
+	])
+	# Upstairs WC
+	_put(fixed, [
+		[25, -7.02, 3.4, 0.4, 90.0], [26, -6.3, 3.4, -1.12, 0.0], [loo_roll, -7.2, 3.4, 1.55, -5.5], [loo_roll, -7.2, 3.85, 1.55, -18.7],
+		[loo_roll, -6.82, 3.4, 1.62, -1.6], [6, -6.95, 3.4, -1.05, 3.8], [15, -5.0, 3.4, 1.55, 0.0]
+	])
+	# Upstairs corridor
+	_put(fixed, [
+		[7, -4.12, 3.4, -1.65, 90.0], [vase, -4.12, 4.3, -1.95, 0.0], [book_pile, -4.1, 4.3, -1.35, -11.9], [28, -2.41, 3.4, -0.4, 270.0],
+		[basket, -2.5, 3.4, 0.42, -5.0], [book_pile, -4.12, 4.52, -1.35, 110.0], [book_pile, -4.12, 4.74, -1.35, 70.0]
+	])
+	# Shower room: walk-in shower in the corner, toilet and basin
+	_put(fixed, [
+		[25, -11.42, 3.4, 3.2, 90.0], [26, -11.3, 3.4, 5.62, 180.0], [towels, -10.3, 3.4, 5.65, 0.2], [towels, -10.3, 3.7, 5.65, -5.6],
+		[basket, -11.5, 3.4, 4.35, 12.0], [loo_roll, -11.6, 3.4, 2.4, -0.7], [loo_roll, -11.6, 3.85, 2.4, -23.2], [loo_roll, -11.25, 3.4, 2.36, -2.2]
+	])
+	# Home cinema: two rows facing the screen wall, bean bags at the front
+	_put(fixed, [
+		[10, -6.0, 3.4, 3.2, 270.0], [armchair, -6.0, 3.4, 4.85, 270.0], [10, -4.6, 3.4, 3.2, 270.0], [armchair, -4.6, 3.4, 4.85, 270.0],
+		[bean_bag, -7.55, 3.4, 2.65, -24.1], [cushion, -7.55, 3.9, 2.65, 9.8], [bean_bag, -7.55, 3.4, 3.75, 12.8], [bean_bag, -7.55, 3.4, 4.85, -3.9],
+		[cushion, -7.55, 3.9, 4.85, -24.3], [mini_fridge, -6.0, 3.4, 5.6, 180.0], [chips, -6.0, 4.26, 5.6, 90.0], [bottle, -5.3, 3.4, 2.4, 0.0],
+		[bottle, -5.3, 3.4, 4.4, 0.0], [bottle, -5.25, 3.4, 5.6, 0.0]
+	])
+	# Box room: single bed, toy chest and boxes waiting to be unpacked
+	_put(fixed, [
+		[23, -4.15, 3.4, 8.97, 180.0], [nightstand, -2.75, 3.4, 9.53, 180.0], [29, -2.75, 4.02, 9.53, 0.0], [47, -6.0, 3.4, 6.5, 0.6],
+		[47, -6.0, 4.0, 6.5, -7.4], [47, -5.25, 3.4, 6.52, -5.3], [toy_chest, -5.85, 3.4, 9.43, 180.0], [teddy, -5.85, 4.02, 9.43, 175.3],
+		[teddy, -4.6, 4.15, 8.95, 173.7], [sports_bag, -4.4, 3.4, 6.4, -5.5], [cushion, -3.7, 4.15, 8.95, -6.3], [teddy, -3.6, 4.15, 9.5, 200.0]
+	])
+	# Nursery: cot on the north wall, changing dresser, rocking armchair, stroller
+	_put(fixed, [
+		[dresser, -8.0, 3.4, 6.43, 0.0], [towels, -8.3, 4.32, 6.43, -4.1], [book_pile, -7.7, 4.32, 6.43, -3.2], [armchair, -11.12, 3.4, 9.12, 30.0],
+		[stroller, -7.2, 3.4, 9.3, 0.0], [toy_chest, -9.3, 3.4, 9.43, 180.0], [teddy, -9.3, 4.02, 9.43, 161.5], [teddy, -8.4, 3.4, 9.4, 160.0],
+		[30, -9.2, 3.4, 7.9, 0.0], [duck, -9.6, 3.46, 8.0, 30.0], [cushion, -8.7, 3.46, 7.65, 27.6], [cushion, -8.65, 3.46, 8.3, -6.3],
+		[basket, -11.45, 3.4, 7.6, 19.1], [teddy, -10.35, 3.9, 6.45, 170.0], [cushion, -9.75, 3.46, 8.75, 50.0], [book_pile, -7.7, 4.54, 6.43, 40.0],
+		[book_pile, -10.25, 3.4, 9.55, 15.0]
+	])
+	# Craft room: big work table, easels by the window, supply shelves
+	_put(fixed, [
+		[dining, 4.3, 3.4, -7.9, 0.0], [19, 3.8, 3.4, -8.75, 15.9], [19, 4.8, 3.4, -8.75, 1.5], [19, 4.3, 3.4, -7.05, 165.2],
+		[19, 2.75, 3.4, -7.9, 108.6], [pencil_cup, 3.6, 4.2, -7.75, 0.0], [pencil_cup, 4.9, 4.2, -8.1, 0.0], [pencil_cup, 4.2, 4.2, -8.15, 0.0],
+		[book_pile, 3.9, 4.2, -8.0, -5.4], [mug, 5.0, 4.2, -7.65, 49.7], [easel, 5.85, 3.4, -9.35, 200.0], [easel, 5.85, 3.4, -6.3, 160.0],
+		[28, 2.4, 3.4, -9.0, 90.0], [28, 2.4, 3.4, -6.0, 90.0], [47, 2.65, 3.4, -5.0, -3.0], [47, 2.65, 4.0, -5.0, 2.2],
+		[13, 2.78, 3.4, -9.6, 0.0], [13, 3.17, 3.4, -9.6, 0.0], [13, 2.97, 3.8, -9.6, 0.0]
+	])
+	# Spare bedroom: bed under the window, wardrobe, dresser, boxes in storage
+	_put(fixed, [
+		[23, 9.0, 3.4, -8.97, 0.0], [nightstand, 7.68, 3.4, -9.53, 0.0], [nightstand, 10.32, 3.4, -9.53, 0.0], [29, 7.68, 4.02, -9.53, 0.0],
+		[29, 10.32, 4.02, -9.53, 0.0], [cushion, 8.5, 4.15, -9.3, -3.7], [cushion, 9.5, 4.15, -9.3, -15.6], [wardrobe, 6.96, 3.4, -6.6, 90.0],
+		[dresser, 11.47, 3.4, -7.0, 270.0], [vase, 11.47, 4.32, -6.7, 0.0], [basket, 11.5, 3.4, -5.35, -3.0], [47, 7.05, 3.4, -9.4, -2.6],
+		[47, 7.05, 4.0, -9.4, -4.2], [47, 7.05, 3.4, -8.65, 4.0], [30, 9.0, 3.4, -7.2, 0.0], [sports_bag, 9.0, 3.46, -7.3, 20.0],
+		[mirror, 11.59, 3.4, -8.6, 270.0], [cushion, 9.0, 4.15, -8.7, 25.0]
+	])
+	# Family room: couch facing the TV, bean bags, games on the coffee table
+	_put(fixed, [
+		[27, 5.5, 3.9, 1.62, 180.0], [10, 5.5, 3.4, -1.3, 0.0], [30, 5.5, 3.4, 0.15, 90.0], [coffee_table, 5.5, 3.46, -0.15, 0.0],
+		[book_pile, 5.2, 3.96, -0.15, 8.9], [book_pile, 5.6, 3.96, -0.1, 4.0], [mug, 5.9, 3.96, 0.0, 44.5], [mug, 5.92, 3.96, -0.3, 154.6],
+		[bean_bag, 4.2, 3.4, 0.8, -8.1], [bean_bag, 6.85, 3.4, 0.8, -5.3], [cushion, 4.2, 3.9, 0.8, -20.5], [cushion, 6.85, 3.9, 0.8, 26.5],
+		[armchair, 3.9, 3.4, -1.0, 85.5], [11, 7.1, 3.4, -1.6, 0.0], [28, 8.7, 3.4, -3.4, 270.0], [mug, 5.2, 4.18, -0.15, 140.0],
+		[cushion, 5.0, 3.46, 0.95, 30.0], [book_pile, 8.6, 3.4, -2.6, 20.0]
+	])
+	# Games room: two arcade cabinets, a games table with stools, ball corner
+	_put(fixed, [
+		[arcade, 9.75, 3.4, 1.47, 180.0], [arcade, 10.85, 3.4, 1.47, 180.0], [coffee_table, 10.55, 3.4, -0.05, 0.0], [book_pile, 10.35, 3.9, -0.05, -9.2],
+		[book_pile, 10.8, 3.9, 0.0, 22.4], [20, 10.55, 3.4, 0.6, 1.5], [20, 11.45, 3.4, -0.05, 19.6], [20, 9.65, 3.4, 0.1, -5.9],
+		[45, 11.5, 3.4, -3.0, 0.0], [45, 11.5, 3.4, -2.45, 0.0], [bean_bag, 11.35, 3.4, -1.5, 1.0], [book_pile, 10.35, 4.12, -0.05, 15.0],
+		[45, 11.5, 3.4, -3.55, 0.0]
+	])
+	# Laundry: washer and dryer run, ironing board, baskets
+	_put(fixed, [
+		[21, 6.54, 3.4, 2.55, 270.0], [21, 6.54, 3.4, 3.3, 270.0], [21, 6.54, 3.4, 4.05, 270.0], [detergent, 6.59, 4.3, 2.45, 7.0],
+		[detergent, 6.59, 4.3, 3.42, 1.4], [detergent, 6.59, 4.3, 4.05, 7.5], [ironing, 4.5, 3.4, 2.33, 0.0], [towels, 4.2, 4.3, 2.33, -0.7],
+		[towels, 4.8, 4.3, 2.33, 6.0], [basket, 5.6, 3.4, 4.95, -4.5], [basket, 2.6, 3.4, 4.9, 3.8], [basket, 2.6, 3.88, 4.9, -6.1],
+		[26, 2.48, 3.4, 3.9, 90.0]
+	])
+	# Main bedroom: bed on the window wall, dresser and mirror, armchair
+	_put(fixed, [
+		[23, 4.7, 3.4, 8.97, 180.0], [nightstand, 3.4, 3.4, 9.53, 180.0], [nightstand, 6.0, 3.4, 9.53, 180.0], [29, 3.4, 4.02, 9.53, 0.0],
+		[29, 6.0, 4.02, 9.53, 0.0], [cushion, 4.2, 4.15, 9.3, -11.4], [cushion, 5.2, 4.15, 9.3, -9.2], [dresser, 6.2, 3.4, 5.93, 0.0],
+		[vase, 5.9, 4.32, 5.93, 0.0], [book_pile, 6.5, 4.32, 5.93, 19.0], [mirror, 6.65, 3.4, 7.0, 270.0], [armchair, 2.68, 3.4, 8.62, 91.0],
+		[basket, 2.5, 3.4, 9.5, 15.3], [30, 4.7, 3.4, 7.5, 0.0], [cushion, 4.7, 4.15, 8.75, 15.0], [book_pile, 6.5, 4.54, 5.92, 70.0],
+		[book_pile, 6.5, 4.76, 5.93, 40.0], [shoes, 3.5, 3.46, 7.85, 5.0], [shoes, 3.9, 3.46, 7.9, -10.0], [shoes, 4.3, 3.46, 7.85, 15.0]
+	])
+	# Kids' bedroom 2: bed by the window, desk, toy chest, scooter
+	_put(fixed, [
+		[23, 10.97, 3.4, 3.15, 270.0], [nightstand, 11.53, 3.4, 4.6, 270.0], [29, 11.53, 4.02, 4.6, 0.0], [43, 8.5, 3.4, 6.57, 180.0],
+		[73, 8.51, 3.4, 5.76, 7.0], [book_pile, 8.8, 4.15, 6.57, -2.8], [pencil_cup, 8.2, 4.15, 6.57, 0.0], [toy_chest, 7.47, 3.4, 4.2, 90.0],
+		[teddy, 7.47, 4.02, 4.2, 81.6], [teddy, 11.0, 4.15, 2.6, 288.3], [4, 9.4, 3.4, 2.55, 0.0], [scooter, 7.55, 3.4, 5.6, 94.2],
+		[bean_bag, 10.9, 3.4, 6.2, 29.0], [book_bag, 9.75, 3.4, 6.6, 161.1], [shoes, 7.5, 3.4, 6.55, 179.7], [30, 9.15, 3.4, 4.6, 0.0],
+		[teddy, 10.6, 4.15, 3.6, 240.0], [book_pile, 8.8, 4.37, 6.57, 50.0], [book_pile, 8.8, 4.59, 6.57, 20.0], [shoes, 9.85, 3.46, 4.4, 80.0],
+		[shoes, 9.9, 3.46, 3.95, 100.0]
+	])
+	# Walk-in wardrobe
+	_put(fixed, [
+		[wardrobe, 7.8, 3.4, 9.45, 180.0], [shoes, 7.45, 3.4, 7.3, 11.0], [shoes, 7.85, 3.4, 7.3, 11.8], [shoes, 8.6, 3.4, 7.3, -12.5],
+		[shoes, 9.0, 3.4, 7.3, -4.1], [basket, 9.05, 3.4, 9.5, 0.1]
+	])
+	# En-suite
+	_put(fixed, [
+		[24, 11.37, 3.4, 7.97, 270.0], [25, 11.42, 3.4, 9.45, 270.0], [26, 10.2, 3.4, 9.52, 180.0], [loo_roll, 9.85, 3.4, 7.35, -8.7],
+		[loo_roll, 9.85, 3.85, 7.35, -20.7], [loo_roll, 10.25, 3.4, 7.35, -6.0], [towels, 11.37, 4.0, 8.42, 89.4], [towels, 11.37, 4.0, 7.77, 88.5]
+	])
+	# Upstairs landing: console, bench, bookshelf and runners
+	_put(fixed, [
+		[7, 0.0, 3.4, -9.52, 0.0], [29, 0.0, 4.3, -9.52, 0.0], [vase, -0.42, 4.3, -9.52, 0.0], [book_pile, 0.42, 4.3, -9.52, -8.4],
+		[15, -1.4, 3.4, -8.9, 0.0], [bench, 1.3, 3.4, -8.2, 270.0], [30, 0.7, 3.4, -6.2, 90.0], [30, 0.7, 3.4, -2.5, 90.0],
+		[28, -1.59, 3.4, -6.5, 90.0], [basket, -1.5, 3.4, -5.2, -17.1], [book_pile, 0.42, 4.52, -9.52, 40.0], [book_pile, 0.42, 4.74, -9.52, 10.0],
+		[15, 1.45, 3.4, -1.0, 0.0]
+	])
+	# Garden: patio set with barbecue and cooler, veg beds, potting corner by the shed, bins by the gate
+	_put(fixed, [
+		[50, -19.9, 0.85, -10.4, 0.0], [13, -19.9, 0.85, -9.4, 0.0], [flower_pot, -19.8, 0.3, -5.2, 0.0], [flower_pot, -18.4, 0.3, -5.2, 0.0],
+		[gnome, -19.8, 0.3, -2.6, 0.0], [dining, -16.6, 0.0, 7.0, 90.0], [19, -17.7, 0.0, 7.0, 102.7], [19, -15.5, 0.0, 7.0, 261.2],
+		[19, -16.6, 0.0, 5.72, 12.8], [19, -16.6, 0.0, 8.28, 194.8], [barbecue, -19.6, 0.0, 6.8, 90.0], [cooler, -19.6, 0.0, 5.55, -4.2],
+		[bench, -13.1, 0.0, 5.5, 270.0], [flower_pot, -19.6, 0.35, 11.35, 0.0], [flower_pot, -16.7, 0.35, 11.35, 0.0], [gnome, -15.3, 0.35, 11.35, 20.0],
+		[flower_pot, -14.0, 0.0, 10.5, 0.0], [gnome, -13.2, 0.0, 4.2, 0.0], [15, -13.0, 0.0, -2.5, 0.0], [15, -20.4, 0.0, 4.85, 0.0],
+		[stump, -15.5, 0.0, -5.5, 0.0], [bird_bath, -14.5, 0.0, -2.4, 0.0], [wheelbarrow, -14.0, 0.0, 2.6, 20.0], [planter, -14.8, 0.0, -11.54, 0.0],
+		[planter, -13.2, 0.0, -11.54, 0.0], [pot_plant, -15.2, 0.0, -10.6, -17.5], [pot_plant, -14.55, 0.0, -10.55, 19.3], [pot_plant, -13.75, 0.0, -10.62, -11.4],
+		[sacks, -12.72, 0.0, -10.4, 91.5], [6, -20.45, 0.0, 2.0, -4.0], [recycle, -20.5, 0.0, 3.95, 7.5]
+	])
+	# Back garden: washing line, vegetable plot, sandpit, compost corner, benches on the house wall
+	_put(fixed, [
+		[basket, -3.45, 0.0, -15.3, -21.4], [basket, 3.45, 0.0, -15.4, -8.9], [basket, -2.9, 0.0, -12.4, 15.1], [bench, -6.0, 0.0, -10.53, 180.0],
+		[flower_pot, -7.2, 0.0, -10.48, 0.0], [flower_pot, -4.8, 0.0, -10.48, 0.0], [bench, 6.0, 0.0, -10.53, 180.0], [flower_pot, 4.8, 0.0, -10.48, 0.0],
+		[recycle, 7.25, 0.0, -10.54, -4.9], [planter, -10.4, 0.0, -15.6, 0.0], [planter, -8.6, 0.0, -15.6, 0.0], [planter, -6.8, 0.0, -15.6, 0.0],
+		[pot_plant, -10.95, 0.0, -14.6, 7.9], [pot_plant, -10.25, 0.0, -14.6, 14.7], [pot_plant, -8.0, 0.0, -14.6, -13.2], [pot_plant, -6.3, 0.0, -14.6, 14.1],
+		[gnome, -9.4, 0.0, -14.6, -29.9], [gnome, -7.25, 0.0, -14.6, -37.7], [gnome, -5.6, 0.0, -14.6, 35.4], [wheelbarrow, -4.6, 0.0, -15.4, 20.0],
+		[sacks, -11.6, 0.0, -15.6, 84.2], [sacks, -11.6, 0.0, -14.85, 91.6], [bird_bath, -8.6, 0.0, -13.4, 0.0], [pail, 11.3, 0.05, -17.6, -10.7],
+		[pail, 12.4, 0.05, -16.3, 19.3], [pail, 12.8, 0.05, -17.8, 12.6], [4, 9.6, 0.0, -16.0, 0.0], [4, 14.4, 0.0, -17.3, 0.0],
+		[toy_chest, 9.4, 0.0, -18.0, 90.0], [tricycle, 14.6, 0.0, -16.2, 200.0], [scooter, 14.5, 0.0, -18.6, 160.0], [bench, 12.0, 0.0, -20.0, 0.0],
+		[recycle, -20.0, 0.0, -13.0, 5.3], [recycle, -19.3, 0.0, -13.0, -1.3], [stump, -15.0, 0.0, -14.0, 0.0], [stump, -14.1, 0.0, -14.6, 0.0],
+		[sacks, -16.2, 0.0, -13.2, 14.1], [wheelbarrow, -16.4, 0.0, -14.6, 160.0]
+	])
+	# East lawn: fire pit with stumps, bike rack, bench and bird bath, bin store by the drive
+	_put(fixed, [
+		[stump, 17.2, 0.0, -2.2, -14.8], [stump, 19.8, 0.0, -2.2, 7.5], [stump, 18.5, 0.0, -4.4, 35.4], [bench, 18.5, 0.0, -0.9, 180.0],
+		[bike_rack, 14.6, 0.0, 3.0, 0.0], [bicycle, 14.2, 0.0, 4.2, 93.8], [bicycle, 15.05, 0.0, 4.2, 93.3], [scooter, 16.1, 0.0, 3.4, 80.0],
+		[bench, 16.0, 0.0, 8.0, 90.0], [bird_bath, 16.2, 0.0, 10.0, 0.0], [pot_plant, 16.1, 0.0, 6.6, 1.4], [pot_plant, 16.6, 0.0, 6.65, 15.4],
+		[6, 13.4, 0.0, 14.55, 4.9], [6, 14.1, 0.0, 14.55, -5.6], [recycle, 14.85, 0.0, 14.55, 5.8], [recycle, 15.55, 0.0, 14.55, -2.7],
+		[recycle, 16.25, 0.0, 14.55, -0.9]
+	])
+	# Front garden: flower beds by the drive, bench between pots
+	_put(fixed, [
+		[planter, -10.5, 0.0, 20.3, 0.0], [planter, -8.6, 0.0, 20.3, 0.0], [pot_plant, -12.0, 0.0, 19.6, 5.0], [pot_plant, -7.3, 0.0, 19.55, 12.7],
+		[pot_plant, -11.8, 0.0, 21.3, -17.6], [gnome, -10.9, 0.0, 21.4, 10.0], [gnome, -8.0, 0.0, 21.5, -20.0], [bench, 9.0, 0.0, 21.6, 180.0],
+		[pot_plant, 7.85, 0.0, 21.7, 2.9], [pot_plant, 10.15, 0.0, 21.7, -1.6], [planter, 12.6, 0.0, 20.3, 0.0]
+	])
 
-	# --- bedroom: bed, nightstands, wardrobe, desk, dresser and soft furnishings
-	fixed.append([23, Vector3(10.9, 0, 7.5), 270])
-	fixed.append([nightstand, Vector3(11.35, 0, 6.2), 270])
-	fixed.append([nightstand, Vector3(11.35, 0, 8.8), 270])
-	fixed.append([29, Vector3(11.35, 0.62, 6.2), 0])
-	fixed.append([29, Vector3(11.35, 0.62, 8.8), 0])
-	fixed.append([wardrobe, Vector3(2.7, 0, 4.1), 90])
-	fixed.append([43, Vector3(4.0, 0, 3.4), 0]) # desk
-	fixed.append([19, Vector3(4.0, 0, 4.3), 180])
-	fixed.append([18, Vector3(4.0, 0.75, 3.4), 0])
-	fixed.append([30, Vector3(8.7, 0, 7.5), 0])
-	fixed.append([15, Vector3(2.7, 0, 9.2), 0])
-	fixed.append([15, Vector3(11.2, 0, 3.0), 0])
-	fixed.append([6, Vector3(3.2, 0, 9.3), 0])
-	fixed.append([29, Vector3(7.0, 0.95, 2.55), 0])
-	fixed.append([1, Vector3(6.2, 0.95, 2.55), 0])
-	fixed.append([33, Vector3(7.8, 0.95, 2.55), 0])
+	# Kitchen: tiled splashback, wall cabinets, cooker hood and a mug shelf.
+	panels.append([Vector3(-9.7, 1.21, -9.78), Vector3(4.2, 0.58, 0.03), Color(0.55, 0.7, 0.67), "tile"])
+	panels.append([Vector3(-11.78, 1.06, -8.6), Vector3(0.03, 0.28, 1.2), Color(0.55, 0.7, 0.67), "tile"])
+	for ux: float in [-11.35, -10.55, -8.95, -8.15]:
+		panels.append([Vector3(ux, 2.15, -9.6), Vector3(0.76, 0.64, 0.36), Color(0.55, 0.42, 0.3), "wood"])
+		panels.append([Vector3(ux + 0.25, 2.0, -9.41), Vector3(0.16, 0.03, 0.03), Color(0.2, 0.2, 0.2), "metal"])
+	panels.append([Vector3(-9.8, 1.9, -9.55), Vector3(0.8, 0.36, 0.5), Color(0.72, 0.73, 0.74), "metal"])
+	panels.append([Vector3(-9.8, 2.5, -9.65), Vector3(0.3, 0.84, 0.3), Color(0.72, 0.73, 0.74), "metal"])
+	# Pantry and linen cupboard: open shelf boards above the counter-height units.
+	for sb: Array in [[-4.22, 1.45], [-4.22, 1.95]]:
+		panels.append([Vector3(-6.35, float(sb[1]), float(sb[0])), Vector3(2.1, 0.04, 0.36), wood, "wood"])
+	for sb2: float in [1.45, 1.95]:
+		panels.append([Vector3(-7.22, sb2, -3.0), Vector3(0.36, 0.04, 1.8), wood, "wood"])
+		panels.append([Vector3(-6.35, sb2 + 3.4, -4.22), Vector3(2.1, 0.04, 0.36), wood, "wood"])
+		panels.append([Vector3(-6.35, sb2 + 3.4, -1.78), Vector3(2.1, 0.04, 0.36), wood, "wood"])
+	# Living room fireplace (centred on the new living room's south wall).
+	panels.append([Vector3(6.2, 2.1, 1.78), Vector3(2.4, 2.1, 0.04), Color(0.55, 0.35, 0.28)])
+	panels.append([Vector3(6.2, 0.6, 1.385), Vector3(1.2, 0.64, 0.04), Color(0.09, 0.08, 0.07), "painted_metal"])
+	panels.append([Vector3(6.2, 0.3, 1.375), Vector3(0.86, 0.3, 0.02), Color(1.0, 0.5, 0.15), "painted"])
+	panels.append([Vector3(6.2, 0.16, 1.34), Vector3(0.72, 0.13, 0.14), Color(0.28, 0.18, 0.1), "wood"])
+	panels.append([Vector3(6.3, 0.3, 1.335), Vector3(0.5, 0.12, 0.12), Color(0.32, 0.2, 0.11), "wood"])
+	panels.append([Vector3(6.1, 0.32, 1.32), Vector3(0.55, 0.11, 0.11), Color(0.24, 0.15, 0.09), "wood"])
+	for fp: float in [-0.78, 0.78]:
+		panels.append([Vector3(6.2 + fp, 0.55, 1.36), Vector3(0.26, 1.15, 0.07), stone, "concrete"])
+	panels.append([Vector3(6.2, 1.17, 1.36), Vector3(1.82, 0.2, 0.08), stone, "concrete"])
+	panels.append([Vector3(6.2, 0.04, 1.12), Vector3(2.1, 0.1, 0.62), stone, "concrete"])
+	panels.append([Vector3(6.2, 2.5, 1.75), Vector3(2.5, 1.0, 0.05), trim])
+	panels.append([Vector3(6.2, 2.5, 1.72), Vector3(2.2, 0.75, 0.02), Color(0.85, 0.6, 0.35)])
+	# Den: feature wall behind the TV and a floating shelf.
+	panels.append([Vector3(8.4, 2.0, -9.77), Vector3(2.6, 2.1, 0.03), Color(0.22, 0.36, 0.36)])
+	panels.append([Vector3(8.4, 1.62, -9.72), Vector3(1.4, 0.04, 0.25), wood])
+	# Home cinema screen, nursery cot rails, upstairs walk-in shower.
+	panels.append([Vector3(-8.38, 5.0, 4.0), Vector3(0.04, 1.9, 3.2), Color(0.1, 0.1, 0.11), "painted_metal"])
+	for cp: Vector2 in [Vector2(-10.95, 6.15), Vector2(-9.75, 6.15), Vector2(-10.95, 6.75), Vector2(-9.75, 6.75)]:
+		panels.append([Vector3(cp.x, 3.9, cp.y), Vector3(0.06, 1.0, 0.06), Color(0.95, 0.93, 0.88), "wood"])
+	for cr2: float in [6.15, 6.75]:
+		panels.append([Vector3(-10.35, 4.36, cr2), Vector3(1.2, 0.05, 0.05), Color(0.95, 0.93, 0.88), "wood"])
+		for sl in range(9):
+			panels.append([Vector3(-10.83 + float(sl) * 0.12, 4.13, cr2), Vector3(0.025, 0.46, 0.025), Color(0.95, 0.93, 0.88), "wood"])
+	panels.append([Vector3(-9.9, 4.5, 5.25), Vector3(0.03, 2.2, 1.3), Color(0.74, 0.83, 0.84), "glass"])
+	panels.append([Vector3(-9.25, 4.5, 4.6), Vector3(1.3, 2.2, 0.03), Color(0.74, 0.83, 0.84), "glass"])
+	panels.append([Vector3(-8.65, 5.6, 5.5), Vector3(0.06, 0.06, 0.4), METAL_SHELF, "metal"])
+	panels.append([Vector3(-8.75, 5.5, 5.5), Vector3(0.22, 0.04, 0.22), METAL_SHELF, "metal"])
+	# Bathroom mirrors over the basins.
+	for mr: Array in [[Vector3(-11.78, 1.75, 4.25), true], [Vector3(-11.78, 5.15, 2.6), true],
+			[Vector3(-6.3, 1.75, -1.38), false], [Vector3(-6.3, 5.15, -1.38), false]]:
+		var mp: Vector3 = mr[0]
+		var msz := Vector3(0.03, 0.8, 0.6) if bool(mr[1]) else Vector3(0.6, 0.8, 0.03)
+		panels.append([mp, msz + Vector3(0.0, 0.1, 0.0) + (Vector3(0, 0, 0.1) if bool(mr[1]) else Vector3(0.1, 0, 0)), trim, "metal"])
+		panels.append([mp + (Vector3(0.012, 0, 0) if bool(mr[1]) else Vector3(0, 0, 0.012)), msz, Color(0.72, 0.86, 0.92), "glass"])
+	# Washing line between two posts behind the house, a few things pegged out.
+	for wp: float in [-3.0, 3.0]:
+		panels.append([Vector3(wp, 1.1, -14.5), Vector3(0.08, 2.2, 0.08), Color(0.6, 0.6, 0.62), "metal"])
+	panels.append([Vector3(0, 2.1, -14.5), Vector3(6.0, 0.02, 0.02), Color(0.85, 0.85, 0.85), "painted"])
+	for cl: Array in [[-2.1, Color(0.85, 0.85, 0.8), 0.55], [-1.3, Color(0.4, 0.55, 0.75), 0.7], [-0.4, Color(0.8, 0.4, 0.35), 0.5],
+			[0.5, Color(0.9, 0.85, 0.55), 0.6], [1.4, Color(0.55, 0.7, 0.6), 0.75], [2.2, Color(0.85, 0.85, 0.8), 0.5]]:
+		panels.append([Vector3(float(cl[0]), 2.08 - float(cl[2]) * 0.5, -14.5), Vector3(0.55, float(cl[2]), 0.02), cl[1], "fabric"])
+	# Fire pit stones and logs on the east lawn.
+	for fs in range(8):
+		var fa := float(fs) * TAU / 8.0
+		panels.append([Vector3(18.5 + cos(fa) * 0.55, 0.36, -3.0 + sin(fa) * 0.55), Vector3(0.22, 0.14, 0.22), stone, "concrete"])
+	panels.append([Vector3(18.5, 0.36, -3.0), Vector3(0.7, 0.1, 0.12), Color(0.3, 0.2, 0.12), "wood"])
+	panels.append([Vector3(18.5, 0.38, -3.0), Vector3(0.12, 0.1, 0.7), Color(0.26, 0.17, 0.1), "wood"])
 
-	# --- hallway: runner, bench, coat wall, console and plants
-	fixed.append([37, Vector3(1.45, 0, 8.9), 270])
-	fixed.append([1, Vector3(1.55, 0, 7.6), 0])
-	fixed.append([1, Vector3(1.3, 0, 7.9), 0])
-	fixed.append([7, Vector3(0, 0, -9.5), 0])
-	fixed.append([29, Vector3(0, 0.9, -9.5), 0])
-	fixed.append([1, Vector3(0.6, 0.9, -9.5), 0])
-	fixed.append([15, Vector3(-1.4, 0, -8.9), 0])
-	fixed.append([15, Vector3(1.5, 0, -2.0), 0])
+	# Bathroom tiling (to 1.2 m) in every bathroom, WC and en-suite, both floors.
+	panels.append([Vector3(-11.325, 0.6, 2.118), Vector3(0.95, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-8.875, 0.6, 2.118), Vector3(0.55, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-10.2, 0.6, 5.882), Vector3(3.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-11.782, 0.6, 4.0), Vector3(0.03, 1.2, 3.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-8.618, 0.6, 4.825), Vector3(0.03, 1.2, 2.15), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-6.0, 0.6, -1.382), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-6.0, 0.6, 1.882), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-7.382, 0.6, 0.25), Vector3(0.03, 1.2, 3.3), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-4.618, 0.6, -1.0), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-4.618, 0.6, 1.5), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(10.7, 0.6, 7.118), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(10.7, 0.6, 9.782), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(9.618, 0.6, 7.325), Vector3(0.03, 1.2, 0.45), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(9.618, 0.6, 9.525), Vector3(0.03, 1.2, 0.55), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(11.782, 0.6, 8.45), Vector3(0.03, 1.2, 2.7), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-11.325, 4.0, 2.118), Vector3(0.95, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-8.875, 4.0, 2.118), Vector3(0.55, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-10.2, 4.0, 5.882), Vector3(3.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-11.782, 4.0, 4.0), Vector3(0.03, 1.2, 3.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-8.618, 4.0, 4.0), Vector3(0.03, 1.2, 3.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-6.0, 4.0, -1.382), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-6.0, 4.0, 1.882), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-7.382, 4.0, 0.25), Vector3(0.03, 1.2, 3.3), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-4.618, 4.0, -1.0), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-4.618, 4.0, 1.5), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(10.7, 4.0, 7.118), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(10.7, 4.0, 9.782), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(9.618, 4.0, 7.325), Vector3(0.03, 1.2, 0.45), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(9.618, 4.0, 9.525), Vector3(0.03, 1.2, 0.55), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(11.782, 4.0, 8.45), Vector3(0.03, 1.2, 2.7), Color(0.8, 0.87, 0.87), "tile"])
 
-	# --- garage: car, workbench, shelf, tyres, drums, crates and paint
-	fixed.append([car, Vector3(4.5, 0, 13.6), 0])
-	fixed.append([50, Vector3(-7.2, 0.95, 12.2), 0])
-	fixed.append([13, Vector3(-7.2, 0.95, 13.1), 0])
-	fixed.append([33, Vector3(-7.2, 0.95, 14.0), 0])
-	fixed.append([1, Vector3(-7.2, 0.95, 14.8), 0])
-	fixed.append([50, Vector3(7.4, 1.1, 14.6), 0])
-	fixed.append([33, Vector3(7.4, 1.1, 13.8), 0])
-	fixed.append([2, Vector3(-5.6, 0, 11.2), 0])
-	fixed.append([2, Vector3(-4.8, 0, 11.2), 0])
-	fixed.append([9, Vector3(-6.9, 0, 16.4), 0])
-	fixed.append([9, Vector3(-6.9, 0.3, 16.4), 0])
-	fixed.append([9, Vector3(-5.9, 0, 16.4), 0])
-	fixed.append([0, Vector3(2.4, 0, 11.0), 0])
-	fixed.append([0, Vector3(2.4, 1.0, 11.0), 0])
-	fixed.append([13, Vector3(3.4, 0, 16.3), 0])
-	fixed.append([13, Vector3(3.0, 0, 15.5), 0])
-	fixed.append([2, Vector3(6.9, 0, 16.3), 0])
-	fixed.append([54, Vector3(-2.7, 0, 10.7), 0]) # extinguisher by the house door
-
-	# --- garden: shed tools, vegetable beds, patio set, barbecue and flowers
-	fixed.append([50, Vector3(-19.9, 0.85, -10.4), 0])
-	fixed.append([13, Vector3(-19.9, 0.85, -9.4), 0])
-	fixed.append([34, Vector3(-19.8, 0.3, -5.2), 0])
-	fixed.append([flower_pot, Vector3(-18.4, 0.3, -5.2), 0])
-	fixed.append([gnome, Vector3(-19.8, 0.3, -2.6), 0])
-	fixed.append([dining, Vector3(-16.6, 0, 7.0), 90])
-	fixed.append([19, Vector3(-17.7, 0, 7.0), 90])
-	fixed.append([19, Vector3(-15.5, 0, 7.0), 270])
-	fixed.append([19, Vector3(-16.6, 0, 5.9), 0])
-	fixed.append([19, Vector3(-16.6, 0, 8.1), 180])
-	fixed.append([barbecue, Vector3(-19.6, 0, 6.8), 90])
-	fixed.append([37, Vector3(-13.1, 0, 5.5), 270])
-	fixed.append([flower_pot, Vector3(-19.6, 0.35, 11.35), 0])
-	fixed.append([flower_pot, Vector3(-16.7, 0.35, 11.35), 0])
-	fixed.append([flower_pot, Vector3(-14.0, 0, 10.5), 0])
-	fixed.append([gnome, Vector3(-13.2, 0, 4.2), 0])
-	fixed.append([15, Vector3(-13.0, 0, -2.5), 0])
-	fixed.append([15, Vector3(-20.4, 0, 2.5), 0])
-	fixed.append([38, Vector3(-15.5, 0, -5.5), 0]) # old tree stump seat
-
-	# --- upstairs study: desk wall, bookshelves, reading pair, map and blackboard
-	fixed.append([43, Vector3(-6.5, 3.4, -9.1), 0])
-	fixed.append([19, Vector3(-6.5, 3.4, -8.2), 180])
-	fixed.append([18, Vector3(-6.8, 4.15, -9.1), 0])
-	fixed.append([16, Vector3(-6.2, 4.15, -9.1), 0])
-	fixed.append([43, Vector3(-11.1, 3.4, -6.8), 90])
-	fixed.append([19, Vector3(-10.2, 3.4, -6.8), 270])
-	fixed.append([18, Vector3(-11.1, 4.15, -6.8), 90])
-	fixed.append([28, Vector3(-10.3, 3.4, -9.5), 0])
-	fixed.append([28, Vector3(-9.1, 3.4, -9.5), 0])
-	fixed.append([28, Vector3(-3.5, 3.4, -9.5), 0])
-	fixed.append([28, Vector3(-11.55, 3.4, -3.4), 90])
-	fixed.append([28, Vector3(-11.55, 3.4, 3.4), 90])
-	fixed.append([28, Vector3(-9.8, 3.4, 1.62), 180]) # against the divider, study side
-	fixed.append([28, Vector3(-4.2, 3.4, 2.38), 0]) # sitting room side
-	fixed.append([armchair, Vector3(-10.3, 3.4, 5.5), 90])
-	fixed.append([armchair, Vector3(-4.6, 3.4, 8.7), 270])
-	fixed.append([7, Vector3(-7.4, 3.4, 5.8), 0])
-	fixed.append([29, Vector3(-7.4, 4.3, 5.8), 0])
-	fixed.append([11, Vector3(-4.0, 3.4, 5.0), 0])
-	fixed.append([44, Vector3(-8.2, 3.4, 8.8), 0])
-	fixed.append([30, Vector3(-7.0, 3.4, -5.0), 0])
-	fixed.append([30, Vector3(-7.0, 3.4, 6.5), 0])
-	fixed.append([15, Vector3(-2.7, 3.4, -9.0), 0])
-	fixed.append([15, Vector3(-11.3, 3.4, 8.8), 0])
-	fixed.append([17, Vector3(-2.55, 3.4, -7.8), 270])
-	fixed.append([17, Vector3(-2.55, 3.4, 3.0), 270])
-
-	# --- upstairs bedroom: two beds, wardrobes, desk and dresser
-	fixed.append([23, Vector3(10.9, 3.4, -5.0), 270])
-	fixed.append([nightstand, Vector3(11.35, 3.4, -6.6), 270])
-	fixed.append([nightstand, Vector3(11.35, 3.4, -3.4), 270])
-	fixed.append([29, Vector3(11.35, 4.02, -6.6), 0])
-	fixed.append([29, Vector3(11.35, 4.02, -3.4), 0])
-	fixed.append([30, Vector3(8.7, 3.4, -5.0), 0])
-	fixed.append([wardrobe, Vector3(2.7, 3.4, -8.8), 90])
-	fixed.append([wardrobe, Vector3(2.7, 3.4, 4.6), 90])
-	fixed.append([23, Vector3(7.0, 3.4, 8.9), 180])
-	fixed.append([nightstand, Vector3(5.7, 3.4, 9.2), 180])
-	fixed.append([nightstand, Vector3(8.3, 3.4, 9.2), 180])
-	fixed.append([29, Vector3(5.7, 4.02, 9.2), 0])
-	fixed.append([43, Vector3(4.2, 3.4, 2.6), 0])
-	fixed.append([19, Vector3(4.2, 3.4, 3.5), 180])
-	fixed.append([18, Vector3(4.2, 4.15, 2.6), 0])
-	fixed.append([15, Vector3(2.8, 3.4, 9.0), 0])
-	fixed.append([15, Vector3(11.3, 3.4, 1.5), 0])
-	fixed.append([6, Vector3(3.1, 3.4, 9.2), 0])
-	fixed.append([30, Vector3(7.3, 3.4, 7.6), 0])
-	fixed.append([28, Vector3(11.55, 3.4, 2.6), 270])
-	fixed.append([37, Vector3(9.0, 3.4, -5.0), 90]) # bench at the foot of the bed
-	fixed.append([15, Vector3(2.8, 3.4, -1.0), 0])
-
-	# --- upstairs landing: console, bench, runner rugs and plants
-	fixed.append([7, Vector3(0, 3.4, -9.5), 0])
-	fixed.append([15, Vector3(-1.4, 3.4, -8.9), 0])
-	fixed.append([29, Vector3(0, 4.3, -9.5), 0])
-	fixed.append([37, Vector3(1.3, 3.4, -4.5), 270])
-	fixed.append([30, Vector3(0.7, 3.4, -6.5), 90])
-	fixed.append([30, Vector3(0.7, 3.4, -2.5), 90])
+	# Sandpit edging on the back lawn.
+	blocks.append({"r": Vector4(12.0, -18.5, 3.0, 0.2), "h": 0.25, "color": wood_dark, "mat": "wood"})
+	blocks.append({"r": Vector4(12.0, -15.5, 3.0, 0.2), "h": 0.25, "color": wood_dark, "mat": "wood"})
+	blocks.append({"r": Vector4(10.5, -17.0, 0.2, 3.2), "h": 0.25, "color": wood_dark, "mat": "wood"})
+	blocks.append({"r": Vector4(13.5, -17.0, 0.2, 3.2), "h": 0.25, "color": wood_dark, "mat": "wood"})
+	marks.append([Rect2(10.6, -18.4, 2.8, 2.8), Color(0.86, 0.78, 0.56), 0.036, "concrete"]) # sand
+	marks.append([Rect2(5.4, 0.75, 1.6, 0.65), Color(0.36, 0.34, 0.32), 0.036, "tile"]) # hearth
+	marks.append([Rect2(-9.9, 4.6, 1.3, 1.3), stone, 3.434, "tile"]) # shower tray
+	marks.append([Rect2(-9.3, -9.15, 1.6, 0.6), Color(0.55, 0.28, 0.24), 0.036, "carpet"]) # kitchen mat
+	marks.append([Rect2(-1.1, -11.3, 2.2, 1.1), stone, 0.04, "concrete"]) # back step
+	marks.append([Rect2(-0.6, -9.75, 1.2, 0.5), Color(0.45, 0.3, 0.22), 0.036, "carpet"]) # door mat
 
 	# --- floor overlays: checker tiles, hall runners, garden stone, garage parking
 	marks.append([Rect2(0.05, -9.2, 1.5, 18.4), Color(0.46, 0.16, 0.18), 0.034, "carpet"]) # ground runner
@@ -2172,12 +2507,6 @@ static func _def_house() -> Dictionary:
 	marks.append([Rect2(1.55, -9.2, 0.08, 10.0), Color(0.78, 0.64, 0.34), 3.434, "fabric"])
 	marks.append([Rect2(-0.03, 1.2, 0.08, 7.4), Color(0.78, 0.64, 0.34), 3.434, "fabric"])
 	marks.append([Rect2(1.55, 1.2, 0.08, 7.4), Color(0.78, 0.64, 0.34), 3.434, "fabric"])
-	marks.append([Rect2(3.4, -7.9, 6.4, 4.4), Color(0.5, 0.22, 0.24), 0.036, "carpet"]) # living rug
-	marks.append([Rect2(6.2, 5.9, 4.6, 3.2), Color(0.5, 0.4, 0.37), 0.036, "carpet"]) # bedroom rug
-	marks.append([Rect2(5.2, 6.0, 4.2, 3.0), Color(0.48, 0.37, 0.34), 3.438, "carpet"]) # upper bedroom rug
-	marks.append([Rect2(-8.8, 4.0, 4.6, 3.0), Color(0.35, 0.4, 0.35), 3.438, "carpet"]) # study rug
-	marks.append([Rect2(-7.8, -8.9, 2.8, 1.0), Color(0.55, 0.28, 0.24), 0.036, "carpet"]) # kitchen mat
-	marks.append([Rect2(-10.4, 8.2, 1.8, 1.0), Color(0.62, 0.72, 0.76), 0.036, "fabric"]) # bath mat
 	marks.append([Rect2(-1.0, 8.9, 2.0, 1.0), Color(0.3, 0.3, 0.32), 0.036, "fabric"]) # hall doormat
 	marks.append([Rect2(-21, -0.8, 9.0, 1.6), stone, 0.036, "concrete"]) # gate-to-house path
 	marks.append([Rect2(-17.2, 0.8, 1.6, 3.4), stone, 0.036, "concrete"]) # path to the patio
@@ -2186,76 +2515,9 @@ static func _def_house() -> Dictionary:
 	marks.append([Rect2(3.0, 10.9, 0.12, 5.6), Color(0.9, 0.75, 0.25), 0.034, "painted_metal"])
 	marks.append([Rect2(6.0, 10.9, 0.12, 5.6), Color(0.9, 0.75, 0.25), 0.034, "painted_metal"])
 	marks.append([Rect2(3.35, 11.3, 2.3, 4.8), Color(0.24, 0.24, 0.23), 0.034, "asphalt"]) # oil stain
-	marks.append([Rect2(5.4, 0.75, 3.2, 0.65), Color(0.36, 0.34, 0.32), 0.036, "tile"]) # hearth
-	marks.append([Rect2(-4.6, 2.2, 2.4, 2.4), stone, 0.036, "tile"]) # shower tray
 	marks.append([Rect2(-19.7, -11.4, 4.4, 3.3), Color(0.4, 0.4, 0.42), 0.036, "wood"]) # shed floor
 
-	# --- wall panels: cabinet faces, tiling, panelling, art, glass and roof trim
-	panels.append([Vector3(-6.9, 1.18, -9.76), Vector3(9.0, 0.52, 0.03), Color(0.55, 0.7, 0.67), "tile"])
-	panels.append([Vector3(-6.9, 0.46, -8.88), Vector3(9.0, 0.62, 0.04), Color(0.6, 0.48, 0.36), "wood"])
-	panels.append([Vector3(-10.78, 0.46, -6.38), Vector3(0.04, 0.62, 5.0), Color(0.6, 0.48, 0.36), "wood"])
-	for ux: float in [-10.9, -9.95, -9.0, -8.05, -7.1, -6.15]:
-		panels.append([Vector3(ux, 2.15, -9.76), Vector3(0.86, 0.64, 0.03), Color(0.55, 0.42, 0.3), "wood"])
-		panels.append([Vector3(ux + 0.3, 2.12, -9.73), Vector3(0.16, 0.03, 0.03), Color(0.2, 0.2, 0.2), "metal"])
-	for sx: float in [-10.5, -9.1, -7.7, -6.3, -4.9, -3.5]:
-		panels.append([Vector3(sx, 0.46, -8.86), Vector3(0.02, 0.6, 0.03), Color(0.36, 0.28, 0.2), "wood"])
-		panels.append([Vector3(sx + 0.28, 0.62, -8.85), Vector3(0.16, 0.03, 0.03), Color(0.24, 0.24, 0.24), "metal"])
-	panels.append([Vector3(-3.3, 1.55, -9.72), Vector3(1.8, 0.04, 0.28), wood, "wood"])
-	panels.append([Vector3(-3.3, 2.1, -9.72), Vector3(1.8, 0.04, 0.28), wood, "wood"])
-	panels.append([Vector3(-6.9, 0.5, -4.48), Vector3(4.0, 0.82, 0.04), Color(0.6, 0.48, 0.36), "wood"])
-	for ix: float in [-8.1, -7.1, -6.1, -5.1]:
-		panels.append([Vector3(ix, 0.5, -4.45), Vector3(0.02, 0.78, 0.03), Color(0.36, 0.28, 0.2), "wood"])
-		panels.append([Vector3(ix + 0.3, 0.68, -4.44), Vector3(0.16, 0.03, 0.03), Color(0.24, 0.24, 0.24), "metal"])
-
-	panels.append([Vector3(7, 2.0, -9.76), Vector3(4.8, 2.1, 0.03), Color(0.22, 0.36, 0.36)])
-	panels.append([Vector3(5.9, 1.35, -9.72), Vector3(1.6, 0.04, 0.25), wood])
-	panels.append([Vector3(8.1, 1.62, -9.72), Vector3(1.4, 0.04, 0.25), wood])
-	panels.append([Vector3(7, 2.1, 1.78), Vector3(2.4, 2.1, 0.04), Color(0.55, 0.35, 0.28)])
-	panels.append([Vector3(7, 1.14, 1.35), Vector3(3.2, 0.08, 0.6), wood])
-	panels.append([Vector3(7, 0.6, 1.385), Vector3(1.2, 0.64, 0.04), Color(0.09, 0.08, 0.07), "painted_metal"])
-	panels.append([Vector3(7, 0.3, 1.375), Vector3(0.86, 0.3, 0.02), Color(1.0, 0.5, 0.15), "painted"])
-	panels.append([Vector3(7, 0.16, 1.34), Vector3(0.72, 0.13, 0.14), Color(0.28, 0.18, 0.1), "wood"])
-	panels.append([Vector3(7.1, 0.3, 1.335), Vector3(0.5, 0.12, 0.12), Color(0.32, 0.2, 0.11), "wood"])
-	panels.append([Vector3(6.9, 0.32, 1.32), Vector3(0.55, 0.11, 0.11), Color(0.24, 0.15, 0.09), "wood"])
-	for fp: float in [-0.78, 0.78]:
-		panels.append([Vector3(7 + fp, 0.55, 1.36), Vector3(0.26, 1.15, 0.07), stone, "concrete"])
-	panels.append([Vector3(7, 1.17, 1.36), Vector3(1.82, 0.2, 0.08), stone, "concrete"])
-	panels.append([Vector3(7, 0.04, 1.12), Vector3(2.1, 0.1, 0.62), stone, "concrete"])
-	panels.append([Vector3(7, 2.5, 1.75), Vector3(2.5, 1.0, 0.05), trim])
-	panels.append([Vector3(7, 2.5, 1.72), Vector3(2.2, 0.75, 0.02), Color(0.85, 0.6, 0.35)])
-	panels.append([Vector3(2.22, 2.2, -7.5), Vector3(0.04, 0.9, 1.3), trim])
-	panels.append([Vector3(2.2, 2.2, -7.5), Vector3(0.02, 0.7, 1.0), Color(0.75, 0.62, 0.4)])
-
-	panels.append([Vector3(-11.77, 0.8, 6.0), Vector3(0.03, 1.6, 7.4), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(-7, 0.8, 2.23), Vector3(9.4, 1.6, 0.03), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(-2.23, 0.8, 4.0), Vector3(0.03, 1.6, 3.6), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(-2.23, 0.8, 9.0), Vector3(0.03, 1.6, 1.6), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(-7, 0.8, 9.77), Vector3(9.4, 1.6, 0.03), Color(0.8, 0.87, 0.87), "tile"])
-	for barm in [[Vector3(-11.76, 1.62, 6.0), Vector3(0.03, 0.06, 7.4)],
-			[Vector3(-7, 1.62, 2.24), Vector3(9.4, 0.06, 0.03)],
-			[Vector3(-2.24, 1.62, 6.0), Vector3(0.03, 0.06, 7.4)],
-			[Vector3(-7, 1.62, 9.76), Vector3(9.4, 0.06, 0.03)]]:
-		panels.append([barm[0], barm[1], Color(0.42, 0.58, 0.68), "tile"])
-	panels.append([Vector3(-11.76, 1.75, 6.6), Vector3(0.03, 1.0, 0.8), trim, "metal"])
-	panels.append([Vector3(-11.74, 1.75, 6.6), Vector3(0.02, 0.86, 0.66), Color(0.72, 0.86, 0.92), "glass"])
-	panels.append([Vector3(-4.6, 1.2, 2.9), Vector3(0.04, 2.2, 1.4), Color(0.74, 0.83, 0.84), "tile"])
-	panels.append([Vector3(-4.0, 1.2, 4.6), Vector3(1.2, 2.2, 0.04), Color(0.74, 0.83, 0.84), "glass"])
-	panels.append([Vector3(-4.6, 2.32, 2.9), Vector3(0.06, 0.06, 1.45), METAL_SHELF])
-	panels.append([Vector3(-4.0, 2.32, 4.6), Vector3(1.25, 0.06, 0.06), METAL_SHELF])
-	panels.append([Vector3(-6.6, 1.5, 9.76), Vector3(1.2, 0.05, 0.05), METAL_SHELF])
-	panels.append([Vector3(-6.9, 1.05, 9.73), Vector3(0.4, 0.7, 0.03), Color(0.55, 0.72, 0.62)])
-	panels.append([Vector3(-6.4, 1.05, 9.73), Vector3(0.4, 0.7, 0.03), Color(0.75, 0.55, 0.35)])
-	panels.append([Vector3(-4.2, 1.55, 9.68), Vector3(1.8, 0.05, 0.3), wood])
-	panels.append([Vector3(-2.45, 1.45, 3.25), Vector3(0.5, 0.04, 0.8), stone])
-	panels.append([Vector3(-2.26, 1.9, 2.45), Vector3(0.05, 1.2, 0.05), METAL_SHELF])
-	panels.append([Vector3(-2.26, 2.45, 2.6), Vector3(0.05, 0.05, 0.5), METAL_SHELF])
-	panels.append([Vector3(-2.26, 2.4, 2.85), Vector3(0.22, 0.04, 0.22), METAL_SHELF])
-
-	panels.append([Vector3(11.79, 2.0, 7.8), Vector3(0.02, 2.1, 3.8), Color(0.7, 0.52, 0.54)])
-	panels.append([Vector3(11.76, 2.0, 7.5), Vector3(0.03, 1.5, 2.4), Color(0.55, 0.35, 0.4)])
-	panels.append([Vector3(11.73, 2.9, 7.5), Vector3(0.04, 0.9, 1.4), trim])
-	panels.append([Vector3(11.7, 2.9, 7.5), Vector3(0.02, 0.7, 1.15), Color(0.8, 0.7, 0.5)])
-	panels.append([Vector3(-6.9, 2.0, 1.785), Vector3(9.4, 2.0, 0.03), Color(0.68, 0.74, 0.62)])
+	# --- wall panels: hall art and coat hooks, garage pegboard and door, shed shelf, porch light
 	panels.append([Vector3(1.78, 1.9, -7.0), Vector3(0.04, 0.8, 1.1), trim])
 	panels.append([Vector3(1.76, 1.9, -7.0), Vector3(0.02, 0.6, 0.9), Color(0.55, 0.68, 0.78)])
 	panels.append([Vector3(1.78, 1.9, 0.5), Vector3(0.04, 0.8, 1.1), trim])
@@ -2265,24 +2527,8 @@ static func _def_house() -> Dictionary:
 		panels.append([Vector3(1.72, 1.78, cz), Vector3(0.06, 0.08, 0.06), METAL_SHELF])
 	panels.append([Vector3(1.7, 1.35, 8.5), Vector3(0.16, 0.85, 0.35), Color(0.35, 0.42, 0.55)])
 	panels.append([Vector3(1.7, 1.35, 8.95), Vector3(0.16, 0.85, 0.35), Color(0.6, 0.45, 0.28)])
-	panels.append([Vector3(0, 2.0, -9.79), Vector3(1.2, 0.9, 0.03), trim])
-	panels.append([Vector3(0, 2.0, -9.77), Vector3(1.0, 0.72, 0.02), Color(0.72, 0.86, 0.92)])
-
-	panels.append([Vector3(-2.22, 5.3, -6.0), Vector3(0.03, 1.5, 2.4), Color(0.15, 0.24, 0.42)])
-	panels.append([Vector3(-2.2, 5.3, -6.4), Vector3(0.02, 0.6, 0.9), Color(0.3, 0.55, 0.35)])
-	panels.append([Vector3(-2.2, 5.2, -5.2), Vector3(0.02, 0.45, 0.55), Color(0.35, 0.6, 0.32)])
-	panels.append([Vector3(-2.2, 5.55, -6.8), Vector3(0.02, 0.35, 0.5), Color(0.32, 0.58, 0.36)])
-	panels.append([Vector3(-2.2, 5.65, -5.6), Vector3(0.02, 0.2, 0.35), Color(0.75, 0.75, 0.7)])
-	panels.append([Vector3(-2.24, 5.3, -6.0), Vector3(0.04, 1.7, 2.6), trim])
-	panels.append([Vector3(-11.78, 5.2, 4.0), Vector3(0.03, 1.3, 2.2), Color(0.16, 0.3, 0.24)])
-	panels.append([Vector3(-11.73, 4.55, 4.0), Vector3(0.1, 0.05, 2.0), wood_dark])
-	panels.append([Vector3(-7.0, 5.1, 9.78), Vector3(9.2, 1.6, 0.03), Color(0.62, 0.66, 0.55)])
-	panels.append([Vector3(11.79, 4.9, -4.5), Vector3(0.02, 1.5, 2.6), Color(0.55, 0.62, 0.7)])
-	panels.append([Vector3(11.75, 5.0, -5.0), Vector3(0.04, 1.1, 1.6), trim])
-	panels.append([Vector3(11.72, 5.0, -5.0), Vector3(0.02, 0.85, 1.3), Color(0.7, 0.55, 0.35)])
 	panels.append([Vector3(1.78, 4.9, -5.0), Vector3(0.04, 0.9, 1.2), trim])
 	panels.append([Vector3(1.76, 4.9, -5.0), Vector3(0.02, 0.7, 0.95), Color(0.72, 0.86, 0.92)])
-
 	panels.append([Vector3(-7.82, 1.7, 13.5), Vector3(0.03, 1.2, 4.6), Color(0.55, 0.45, 0.3)])
 	panels.append([Vector3(-7.2, 0.93, 10.99), Vector3(1.2, 0.08, 0.04), wood_dark])
 	panels.append([Vector3(7.4, 1.08, 13.1), Vector3(0.6, 0.08, 0.04), wood_dark])
@@ -2332,9 +2578,9 @@ static func _def_house() -> Dictionary:
 	for cur: Array in [
 			[Vector3(11.72, 1.95, -7.9), 2.0], [Vector3(11.72, 1.95, -4.9), 2.0],
 			[Vector3(11.72, 1.95, -2.7), 1.9], [Vector3(11.72, 1.95, -0.3), 1.9],
-			[Vector3(9.3, 1.95, 9.72), 1.8], [Vector3(11.5, 1.95, 9.72), 1.8],
+			[Vector3(9.78, 1.95, 9.72), 1.8], [Vector3(11.05, 1.95, 9.72), 1.8],
 			[Vector3(9.6, 1.95, -9.72), 1.9], [Vector3(11.4, 1.95, -9.72), 1.9],
-			[Vector3(7.5, 4.95, 9.7), 1.7], [Vector3(9.5, 4.95, 9.7), 1.7],
+			[Vector3(7.55, 4.95, 9.7), 1.7], [Vector3(9.2, 4.95, 9.7), 1.7],
 			[Vector3(11.72, 4.95, -8.0), 2.0], [Vector3(11.72, 4.95, -6.0), 2.0],
 			[Vector3(11.72, 4.95, -3.0), 2.0], [Vector3(11.72, 4.95, -1.0), 2.0],
 			[Vector3(11.72, 4.95, 3.9), 2.0], [Vector3(11.72, 4.95, 6.1), 2.0]]:
@@ -2362,15 +2608,12 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(0.82, 1.05, 23.72), Vector3(0.12, 0.05, 0.04), Color(0.2, 0.2, 0.2), "metal"]) # latch
 	panels.append([Vector3(0, 1.0, 23.775), Vector3(0.03, 1.8, 0.02), Color(0.12, 0.09, 0.06)]) # gap between the leaves
 
-	# Upstairs study / sitting room door trim.
-	for s: float in [-1.0, 1.0]:
-		panels.append([Vector3(STUDY_DOOR_X + s * 0.98, 4.5, 2.0), Vector3(0.16, 2.2, 0.46), trim, "wood"])
-	panels.append([Vector3(STUDY_DOOR_X, 5.72, 2.0), Vector3(2.12, 0.16, 0.46), trim, "wood"])
 
 	# Stair safety rails: the catwalk edge and the balcony above the front door.
 	var railings := [
 		[Vector3(-0.2, 3.4, 1.0), Vector3(-0.2, 3.4, 9.0), wood],
 		[Vector3(-1.8, 3.4, 9.0), Vector3(-0.3, 3.4, 9.0), wood],
+		[Vector3(-2.0, 3.4, 6.0), Vector3(-2.0, 3.4, 8.0), wood], # box room side of the stairwell
 	]
 
 	# Fence posts and rails, gate posts, and the shed door frame.
@@ -2387,26 +2630,67 @@ static func _def_house() -> Dictionary:
 	# --- painted ceilings under the upper floor and the roof (the slabs alone read as
 	# dark wood from below). Each room gets a soft colour match to its walls/furniture.
 	for cr: Array in [
-			[Rect2(-11.8, -9.6, 9.6, 11.4), 3.075, Color(0.95, 0.91, 0.84)], # kitchen
-			[Rect2(2.2, -9.6, 9.6, 11.4), 3.075, Color(0.96, 0.92, 0.85)], # living
-			[Rect2(-11.8, 2.2, 9.6, 7.6), 3.075, Color(0.9, 0.94, 0.95)], # bathroom
-			[Rect2(2.2, 2.2, 9.6, 7.6), 3.075, Color(0.97, 0.92, 0.89)], # bedroom
+			[Rect2(-11.8, -9.8, 5.2, 5.2), 3.075, Color(0.95, 0.91, 0.84)],
+			[Rect2(-6.4, -9.8, 4.2, 5.2), 3.075, Color(0.96, 0.92, 0.85)],
+			[Rect2(-11.8, -4.4, 4.2, 6.3), 3.075, Color(0.9, 0.94, 0.95)],
+			[Rect2(-7.4, -4.4, 2.8, 2.8), 3.075, Color(0.97, 0.92, 0.89)],
+			[Rect2(-7.4, -1.4, 2.8, 3.3), 3.075, Color(0.95, 0.91, 0.84)],
+			[Rect2(-4.4, -4.4, 2.2, 6.3), 3.075, Color(0.96, 0.92, 0.85)],
+			[Rect2(-11.8, 2.1, 3.2, 3.8), 3.075, Color(0.9, 0.94, 0.95)],
+			[Rect2(-8.4, 2.1, 6.2, 3.8), 3.075, Color(0.97, 0.92, 0.89)],
+			[Rect2(-11.8, 6.1, 5.2, 3.7), 3.075, Color(0.95, 0.91, 0.84)],
+			[Rect2(-6.4, 6.1, 4.2, 3.7), 3.075, Color(0.96, 0.92, 0.85)],
+			[Rect2(2.2, -9.8, 4.2, 5.2), 3.075, Color(0.9, 0.94, 0.95)],
+			[Rect2(6.6, -9.8, 5.2, 5.2), 3.075, Color(0.97, 0.92, 0.89)],
+			[Rect2(2.2, -4.4, 6.7, 6.3), 3.075, Color(0.95, 0.91, 0.84)],
+			[Rect2(9.1, -4.4, 2.7, 6.3), 3.075, Color(0.96, 0.92, 0.85)],
+			[Rect2(2.2, 2.1, 4.7, 3.3), 3.075, Color(0.9, 0.94, 0.95)],
+			[Rect2(2.2, 5.6, 4.7, 4.2), 3.075, Color(0.97, 0.92, 0.89)],
+			[Rect2(7.1, 2.1, 4.7, 4.8), 3.075, Color(0.95, 0.91, 0.84)],
+			[Rect2(7.1, 7.1, 2.3, 2.7), 3.075, Color(0.96, 0.92, 0.85)],
+			[Rect2(9.6, 7.1, 2.2, 2.7), 3.075, Color(0.9, 0.94, 0.95)],
+			[Rect2(-11.8, -9.8, 5.2, 5.2), 6.565, Color(0.96, 0.92, 0.85)],
+			[Rect2(-6.4, -9.8, 4.2, 5.2), 6.565, Color(0.9, 0.94, 0.95)],
+			[Rect2(-11.8, -4.4, 4.2, 6.3), 6.565, Color(0.97, 0.92, 0.89)],
+			[Rect2(-7.4, -4.4, 2.8, 2.8), 6.565, Color(0.95, 0.91, 0.84)],
+			[Rect2(-7.4, -1.4, 2.8, 3.3), 6.565, Color(0.96, 0.92, 0.85)],
+			[Rect2(-4.4, -4.4, 2.2, 6.3), 6.565, Color(0.9, 0.94, 0.95)],
+			[Rect2(-11.8, 2.1, 3.2, 3.8), 6.565, Color(0.97, 0.92, 0.89)],
+			[Rect2(-8.4, 2.1, 6.2, 3.8), 6.565, Color(0.95, 0.91, 0.84)],
+			[Rect2(-11.8, 6.1, 5.2, 3.7), 6.565, Color(0.96, 0.92, 0.85)],
+			[Rect2(-6.4, 6.1, 4.2, 3.7), 6.565, Color(0.9, 0.94, 0.95)],
+			[Rect2(2.2, -9.8, 4.2, 5.2), 6.565, Color(0.97, 0.92, 0.89)],
+			[Rect2(6.6, -9.8, 5.2, 5.2), 6.565, Color(0.95, 0.91, 0.84)],
+			[Rect2(2.2, -4.4, 6.7, 6.3), 6.565, Color(0.96, 0.92, 0.85)],
+			[Rect2(9.1, -4.4, 2.7, 6.3), 6.565, Color(0.9, 0.94, 0.95)],
+			[Rect2(2.2, 2.1, 4.7, 3.3), 6.565, Color(0.97, 0.92, 0.89)],
+			[Rect2(2.2, 5.6, 4.7, 4.2), 6.565, Color(0.95, 0.91, 0.84)],
+			[Rect2(9.6, 7.1, 2.2, 2.7), 6.565, Color(0.96, 0.92, 0.85)],
+			[Rect2(7.1, 2.1, 4.7, 4.8), 6.565, Color(0.9, 0.94, 0.95)],
+			[Rect2(7.1, 7.1, 2.3, 2.7), 6.565, Color(0.97, 0.92, 0.89)],
 			[Rect2(-1.8, -9.6, 3.6, 10.3), 3.075, Color(0.95, 0.92, 0.85)], # hall north
 			[Rect2(-0.15, 0.7, 1.95, 9.1), 3.075, Color(0.95, 0.92, 0.85)], # hall by the stair
 			[Rect2(-7.8, 10.2, 15.6, 6.6), 3.245, Color(0.83, 0.85, 0.85)], # garage
-			[Rect2(-11.8, -9.6, 9.6, 19.4), 6.565, Color(0.92, 0.93, 0.87)], # study
-			[Rect2(2.2, -9.6, 9.6, 19.4), 6.565, Color(0.97, 0.92, 0.89)], # upper bedroom
 			[Rect2(-1.8, -9.6, 3.6, 19.4), 6.565, Color(0.95, 0.92, 0.85)]]: # landing
 		var r: Rect2 = cr[0]
 		panels.append([Vector3(r.get_center().x, float(cr[1]), r.get_center().y),
 			Vector3(r.size.x, 0.03, r.size.y), cr[2], "plaster"])
 	# Crown moulding at the ceiling lines, and the upper-floor version.
 	for cr: Array in [
-			[Rect2(-11.8, -9.6, 9.6, 11.4), 3.02], [Rect2(2.2, -9.6, 9.6, 11.4), 3.02],
-			[Rect2(-11.8, 2.2, 9.6, 7.6), 3.02], [Rect2(2.2, 2.2, 9.6, 7.6), 3.02],
-			[Rect2(-1.8, -9.6, 3.6, 19.4), 3.02], [Rect2(-7.8, 10.2, 15.6, 6.6), 3.19],
-			[Rect2(-11.8, -9.6, 9.6, 19.4), 6.5], [Rect2(2.2, -9.6, 9.6, 19.4), 6.5],
-			[Rect2(-1.8, -9.6, 3.6, 19.4), 6.5]]:
+			[Rect2(-11.8, -9.8, 5.2, 5.2), 3.02], [Rect2(-6.4, -9.8, 4.2, 5.2), 3.02], [Rect2(-11.8, -4.4, 4.2, 6.3), 3.02],
+			[Rect2(-7.4, -4.4, 2.8, 2.8), 3.02], [Rect2(-7.4, -1.4, 2.8, 3.3), 3.02], [Rect2(-4.4, -4.4, 2.2, 6.3), 3.02],
+			[Rect2(-11.8, 2.1, 3.2, 3.8), 3.02], [Rect2(-8.4, 2.1, 6.2, 3.8), 3.02], [Rect2(-11.8, 6.1, 5.2, 3.7), 3.02],
+			[Rect2(-6.4, 6.1, 4.2, 3.7), 3.02], [Rect2(2.2, -9.8, 4.2, 5.2), 3.02], [Rect2(6.6, -9.8, 5.2, 5.2), 3.02],
+			[Rect2(2.2, -4.4, 6.7, 6.3), 3.02], [Rect2(9.1, -4.4, 2.7, 6.3), 3.02], [Rect2(2.2, 2.1, 4.7, 3.3), 3.02],
+			[Rect2(2.2, 5.6, 4.7, 4.2), 3.02], [Rect2(7.1, 2.1, 4.7, 4.8), 3.02], [Rect2(7.1, 7.1, 2.3, 2.7), 3.02],
+			[Rect2(9.6, 7.1, 2.2, 2.7), 3.02], [Rect2(-11.8, -9.8, 5.2, 5.2), 6.5], [Rect2(-6.4, -9.8, 4.2, 5.2), 6.5],
+			[Rect2(-11.8, -4.4, 4.2, 6.3), 6.5], [Rect2(-7.4, -4.4, 2.8, 2.8), 6.5], [Rect2(-7.4, -1.4, 2.8, 3.3), 6.5],
+			[Rect2(-4.4, -4.4, 2.2, 6.3), 6.5], [Rect2(-11.8, 2.1, 3.2, 3.8), 6.5], [Rect2(-8.4, 2.1, 6.2, 3.8), 6.5],
+			[Rect2(-11.8, 6.1, 5.2, 3.7), 6.5], [Rect2(-6.4, 6.1, 4.2, 3.7), 6.5], [Rect2(2.2, -9.8, 4.2, 5.2), 6.5],
+			[Rect2(6.6, -9.8, 5.2, 5.2), 6.5], [Rect2(2.2, -4.4, 6.7, 6.3), 6.5], [Rect2(9.1, -4.4, 2.7, 6.3), 6.5],
+			[Rect2(2.2, 2.1, 4.7, 3.3), 6.5], [Rect2(2.2, 5.6, 4.7, 4.2), 6.5], [Rect2(9.6, 7.1, 2.2, 2.7), 6.5],
+			[Rect2(7.1, 2.1, 4.7, 4.8), 6.5], [Rect2(7.1, 7.1, 2.3, 2.7), 6.5], [Rect2(-1.8, -9.6, 3.6, 19.4), 3.02],
+			[Rect2(-7.8, 10.2, 15.6, 6.6), 3.19], [Rect2(-1.8, -9.6, 3.6, 19.4), 6.5]]:
 		var r: Rect2 = cr[0]
 		var cy: float = float(cr[1])
 		panels.append([Vector3(r.get_center().x, cy, r.position.y), Vector3(r.size.x, 0.11, 0.06), trim, "wood"])
@@ -2415,14 +2699,13 @@ static func _def_house() -> Dictionary:
 		panels.append([Vector3(r.end.x, cy, r.get_center().y), Vector3(0.06, 0.11, r.size.y), trim, "wood"])
 	# Ceiling beams: a country-house touch in the living rooms, exposed joists in the garage.
 	for bm: Array in [
-			[Vector3(7.0, 2.97, -6.4), Vector3(9.5, 0.14, 0.2)], # living
-			[Vector3(7.0, 2.97, -3.2), Vector3(9.5, 0.14, 0.2)],
-			[Vector3(-6.9, 2.97, -7.4), Vector3(9.5, 0.14, 0.2)], # kitchen
-			[Vector3(7.0, 2.97, 5.6), Vector3(9.5, 0.14, 0.2)], # bedroom
-			[Vector3(-7.0, 6.46, -4.6), Vector3(9.5, 0.14, 0.2)], # study
-			[Vector3(-7.0, 6.46, 1.4), Vector3(9.5, 0.14, 0.2)],
-			[Vector3(7.0, 6.46, -4.0), Vector3(9.5, 0.14, 0.2)], # upper bedroom
-			[Vector3(7.0, 6.46, 3.0), Vector3(9.5, 0.14, 0.2)],
+			[Vector3(5.55, 2.97, -2.4), Vector3(6.6, 0.14, 0.2)], # living
+			[Vector3(5.55, 2.97, -0.2), Vector3(6.6, 0.14, 0.2)],
+			[Vector3(-9.2, 2.97, -7.2), Vector3(5.1, 0.14, 0.2)], # kitchen
+			[Vector3(9.2, 2.97, -7.2), Vector3(5.1, 0.14, 0.2)], # den
+			[Vector3(5.55, 6.46, -2.4), Vector3(6.6, 0.14, 0.2)], # family room
+			[Vector3(5.55, 6.46, -0.2), Vector3(6.6, 0.14, 0.2)],
+			[Vector3(-9.2, 6.46, -7.2), Vector3(5.1, 0.14, 0.2)], # study
 			[Vector3(0, 3.17, 11.6), Vector3(15.5, 0.16, 0.2)], # garage joists
 			[Vector3(0, 3.17, 13.5), Vector3(15.5, 0.16, 0.2)],
 			[Vector3(0, 3.17, 15.4), Vector3(15.5, 0.16, 0.2)]]:
@@ -2477,10 +2760,6 @@ static func _def_house() -> Dictionary:
 	# Garden tap and hose by the garden door.
 	panels.append([Vector3(-12.19, 0.85, 2.35), Vector3(0.12, 0.12, 0.12), METAL_SHELF, "metal"])
 	panels.append([Vector3(-12.12, 0.45, 2.35), Vector3(0.32, 0.32, 0.32), Color(0.2, 0.38, 0.28), "painted_metal"])
-	# Fixed decoys outside: a bench on the east lawn and a wheelbarrow in the garden.
-	fixed.append([37, Vector3(16.0, 0, 8.0), 90])
-	fixed.append([71, Vector3(-14.0, 0, 2.6), 20])
-	fixed.append([28, Vector3(11.5, 3.4, 7.6), 270])
 	# Trees: inside the property, then a soft tree line beyond the hedge.
 	for tr: Array in [
 			[Vector3(15.0, 0, 20.0), 7.0], [Vector3(-16.0, 0, 19.0), 6.5],
@@ -2593,10 +2872,6 @@ static func _def_house() -> Dictionary:
 			var fz := (float(fi) - 1.0) * wsize.z * 0.28
 			var fc: Color = [Color(0.85, 0.3, 0.35), Color(0.95, 0.8, 0.3), Color(0.9, 0.85, 0.8)][fi % 3]
 			panels.append([wpos + Vector3(fx, 0.2, fz), Vector3(0.18, 0.2, 0.18), fc, "fabric"])
-	# Upstairs bedroom reading nook (real decoys, so they also hide a player).
-	fixed.append([armchair, Vector3(9.8, 3.4, 3.0), 0])
-	fixed.append([11, Vector3(10.8, 3.4, 3.3), 0])
-	fixed.append([56, Vector3(9.6, 3.4, 5.0), 0])
 
 	# --- window shutters on the outside faces (flanking every pane)
 	for win: Array in windows:
@@ -2615,29 +2890,19 @@ static func _def_house() -> Dictionary:
 	for art: Array in [
 			# living room, west wall
 			[Vector3(2.23, 2.35, -6.1), Vector3(0.05, 0.9, 1.15), Color(0.33, 0.48, 0.54), Vector3(1, 0, 0)],
-			[Vector3(2.24, 2.1, -4.6), Vector3(0.04, 0.7, 0.55), Color(0.65, 0.4, 0.3), Vector3(1, 0, 0)],
-			[Vector3(2.23, 2.5, -3.4), Vector3(0.05, 1.0, 0.8), Color(0.55, 0.55, 0.35), Vector3(1, 0, 0)],
 			[Vector3(4.6, 2.35, -9.77), Vector3(1.0, 0.8, 0.05), Color(0.42, 0.28, 0.34), Vector3(0, 0, 1)], # TV wall
-			[Vector3(9.4, 2.35, -9.77), Vector3(0.75, 0.55, 0.05), Color(0.4, 0.5, 0.42), Vector3(0, 0, 1)],
 			# hall, east wall and stair wall
 			[Vector3(1.77, 2.25, -1.0), Vector3(0.05, 0.75, 0.95), Color(0.62, 0.52, 0.36), Vector3(-1, 0, 0)],
 			[Vector3(-1.76, 4.35, 3.0), Vector3(0.04, 0.8, 1.0), Color(0.38, 0.52, 0.55), Vector3(1, 0, 0)],
 			[Vector3(-1.76, 4.75, 5.1), Vector3(0.04, 0.65, 0.8), Color(0.68, 0.48, 0.3), Vector3(1, 0, 0)],
 			[Vector3(-1.76, 4.25, 7.2), Vector3(0.04, 0.9, 1.1), Color(0.55, 0.4, 0.5), Vector3(1, 0, 0)],
 			# bedroom, north wall
-			[Vector3(5.4, 2.2, 2.23), Vector3(0.7, 0.55, 0.05), Color(0.55, 0.4, 0.35), Vector3(0, 0, 1)],
-			[Vector3(8.6, 2.3, 2.23), Vector3(0.95, 0.7, 0.05), Color(0.42, 0.5, 0.58), Vector3(0, 0, 1)],
+			[Vector3(5.4, 2.2, 2.125), Vector3(0.7, 0.55, 0.05), Color(0.55, 0.4, 0.35), Vector3(0, 0, 1)],
+			[Vector3(9.5, 2.3, 2.125), Vector3(0.95, 0.7, 0.05), Color(0.42, 0.5, 0.58), Vector3(0, 0, 1)],
 			# bathroom, north wall
-			[Vector3(-9.0, 2.05, 2.23), Vector3(0.8, 0.5, 0.05), Color(0.55, 0.68, 0.7), Vector3(0, 0, 1)],
 			# study
-			[Vector3(-2.23, 5.3, -5.4), Vector3(0.05, 0.8, 1.0), Color(0.4, 0.5, 0.38), Vector3(-1, 0, 0)],
-			[Vector3(-2.23, 4.9, 7.8), Vector3(0.05, 0.65, 0.85), Color(0.62, 0.48, 0.35), Vector3(-1, 0, 0)],
 			# upper bedroom
 			[Vector3(2.23, 5.0, 4.0), Vector3(0.05, 0.8, 1.0), Color(0.58, 0.42, 0.44), Vector3(1, 0, 0)],
-			[Vector3(2.23, 5.4, 7.0), Vector3(0.05, 0.6, 0.75), Color(0.4, 0.5, 0.55), Vector3(1, 0, 0)],
-			[Vector3(7.6, 4.8, 2.23), Vector3(1.0, 0.8, 0.05), Color(0.55, 0.42, 0.3), Vector3(0, 0, 1)],
-			[Vector3(7.6, 4.8, 1.77), Vector3(1.0, 0.8, 0.05), Color(0.4, 0.48, 0.55), Vector3(0, 0, -1)],
-			[Vector3(-9.4, 4.8, 2.23), Vector3(1.2, 0.75, 0.05), Color(0.38, 0.5, 0.42), Vector3(0, 0, 1)],
 			# garage
 			[Vector3(-7.84, 2.35, 15.7), Vector3(0.05, 0.5, 0.7), Color(0.6, 0.5, 0.32), Vector3(1, 0, 0)]]:
 		var c: Vector3 = art[0]
@@ -2662,8 +2927,7 @@ static func _def_house() -> Dictionary:
 	for art2: Array in [
 			[Vector3(-1.76, 2.2, -8.2), Vector3(0.04, 0.75, 0.95), Color(0.55, 0.42, 0.32)],
 			[Vector3(-1.76, 2.35, -6.2), Vector3(0.04, 0.95, 0.7), Color(0.35, 0.48, 0.5)],
-			[Vector3(-6.8, 5.1, 9.77), Vector3(2.2, 1.0, 0.04), Color(0.55, 0.45, 0.3)],
-			[Vector3(-3.4, 4.9, 9.77), Vector3(1.0, 0.65, 0.04), Color(0.43, 0.52, 0.4)],
+			[Vector3(-3.0, 4.9, 9.77), Vector3(1.0, 0.65, 0.04), Color(0.43, 0.52, 0.4)],
 			[Vector3(11.77, 4.85, 2.8), Vector3(0.04, 1.1, 0.85), Color(0.33, 0.44, 0.5)]]:
 		var ac2: Vector3 = art2[0]
 		var as2: Vector3 = art2[1]
@@ -2673,18 +2937,9 @@ static func _def_house() -> Dictionary:
 		panels.append([ac2 + in2, as2 - Vector3(absf(in2.x) * 1.2, 0.14, absf(in2.z) * 1.2), col2, "painted"])
 	# Hall stair gallery frames are on the wall side; add curtain rods and bedroom mirror.
 	for rod: Array in [[Vector3(11.62, 2.88, -6.4), 2.9], [Vector3(11.62, 2.88, -1.4), 2.3],
-			[Vector3(11.62, 2.88, 4.8), 2.1], [Vector3(11.62, 5.85, -4.5), 3.2],
-			[Vector3(11.62, 5.85, 3.4), 3.2], [Vector3(6.7, 2.88, 9.62), 1.8]]:
+			[Vector3(11.62, 2.88, 4.8), 2.1], [Vector3(11.62, 5.85, -7.0), 2.5],
+			[Vector3(11.62, 5.85, -2.0), 2.5], [Vector3(11.62, 5.85, 5.0), 2.5]]:
 		panels.append([rod[0], Vector3(0.06, 0.06, float(rod[1])), Color(0.24, 0.2, 0.16), "metal"])
-	panels.append([Vector3(7.0, 2.05, 2.24), Vector3(1.05, 1.35, 0.05), trim, "wood"])
-	panels.append([Vector3(7.0, 2.05, 2.26), Vector3(0.9, 1.2, 0.02), Color(0.8, 0.87, 0.87), "glass"])
-	# Towel rail and towels in the bathroom.
-	panels.append([Vector3(-2.24, 1.45, 5.4), Vector3(0.06, 0.06, 1.4), METAL_SHELF, "metal"])
-	panels.append([Vector3(-2.2, 1.12, 5.05), Vector3(0.12, 0.62, 0.34), Color(0.9, 0.9, 0.86), "fabric"])
-	panels.append([Vector3(-2.2, 1.12, 5.55), Vector3(0.12, 0.58, 0.34), Color(0.55, 0.7, 0.75), "fabric"])
-	panels.append([Vector3(-11.7, 0.95, 5.3), Vector3(0.18, 0.18, 0.3), METAL_SHELF, "metal"]) # toilet roll holder
-	panels.append([Vector3(-9.7, 0.63, 9.15), Vector3(1.15, 0.05, 0.24), wood, "wood"]) # bath caddy
-	panels.append([Vector3(-10.1, 0.78, 9.15), Vector3(0.1, 0.18, 0.1), Color(0.8, 0.55, 0.35), "glass"])
 	# Garage pegboard, workbench shelf, wall cabinet and hose reel.
 	panels.append([Vector3(-7.83, 2.05, 14.5), Vector3(0.05, 1.15, 4.4), Color(0.58, 0.46, 0.3), "wood"])
 	for tool: Array in [[12.6, Color(0.55, 0.55, 0.58), 0.5], [13.2, Color(0.75, 0.15, 0.12), 0.35],
@@ -2698,45 +2953,27 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(0, 3.2, 10.2), Vector3(3.0, 0.5, 0.08), Color(0.45, 0.47, 0.5), "painted_metal"]) # garage door head
 	# Utility clutter under the workbench and by the garden door.
 	panels.append([Vector3(-7.2, 0.35, 15.6), Vector3(1.0, 0.55, 0.8), Color(0.42, 0.4, 0.36), "painted_metal"])
-	panels.append([Vector3(-11.6, 0.55, -1.4), Vector3(0.3, 1.1, 0.3), Color(0.24, 0.24, 0.26), "metal"]) # broom
-	panels.append([Vector3(-11.45, 0.2, -1.4), Vector3(0.5, 0.1, 0.5), Color(0.55, 0.45, 0.3), "wood"])
+	panels.append([Vector3(-11.6, 0.55, -1.2), Vector3(0.3, 1.1, 0.3), Color(0.24, 0.24, 0.26), "metal"]) # broom
+	panels.append([Vector3(-11.45, 0.2, -1.2), Vector3(0.5, 0.1, 0.3), Color(0.55, 0.45, 0.3), "wood"])
 	# A few cables so the rooms read as lived-in (all non-colliding).
-	panels.append([Vector3(7.0, 0.5, -9.7), Vector3(0.05, 0.9, 0.03), Color(0.08, 0.08, 0.09), "painted_metal"])
-	panels.append([Vector3(10.0, 0.03, -1.35), Vector3(3.2, 0.02, 0.04), Color(0.1, 0.1, 0.11), "painted_metal"])
 	panels.append([Vector3(-4.6, 0.03, 12.8), Vector3(5.0, 0.02, 0.05), Color(0.75, 0.65, 0.2), "painted_metal"])
-	panels.append([Vector3(-6.5, 3.42, -9.25), Vector3(0.04, 0.02, 0.9), Color(0.1, 0.1, 0.11), "painted_metal"])
 	# Smoke detectors on the hall ceilings.
 	for sd: Vector3 in [Vector3(0, 3.0, -6.8), Vector3(0, 3.0, 6.2), Vector3(-0.6, 6.49, 0.0)]:
 		panels.append([sd, Vector3(0.28, 0.06, 0.28), Color(0.9, 0.9, 0.88), "painted"])
 
 	# --- non-interactive clutter (shelf_dressing): no collision, no decoy count
 	for d: Array in [
-			# kitchen shelves and sill
-			[32, Vector3(-3.95, 1.57, -9.62), 0], [32, Vector3(-3.58, 1.57, -9.62), 0],
-			[53, Vector3(-3.05, 1.57, -9.6), 0], [75, Vector3(-3.95, 2.12, -9.62), 0],
-			[74, Vector3(-3.55, 2.12, -9.62), 0], [32, Vector3(-11.2, 1.9, -3.0), 0],
-			[32, Vector3(-10.95, 1.9, -3.0), 0], [90, Vector3(-11.65, 1.22, -6.6), 0],
-			[90, Vector3(-5.95, 0.78, 0.2), 0], [101, Vector3(-8.0, 0.95, -5.4), 0],
-			# living room
-			[75, Vector3(6.7, 0.45, -7.7), 0], [90, Vector3(11.55, 1.9, 0.5), 0],
-			[1, Vector3(3.8, 0.9, 1.55), 0],
-			# bedroom and bathroom
-			[75, Vector3(4.45, 0.75, 3.35), 0], [14, Vector3(11.3, 0, 9.4), 0],
-			[1, Vector3(-11.05, 1.0, 6.6), 0],
-			# hall
-			[1, Vector3(1.5, 0, 8.15), 0], [1, Vector3(1.5, 0, 8.35), 0],
-			# garage
-			[50, Vector3(-7.25, 0.95, 12.65), 0], [13, Vector3(-7.25, 0.95, 15.5), 0],
-			[13, Vector3(7.4, 1.1, 15.3), 0], [1, Vector3(-7.5, 2.62, 13.4), 0],
-			[13, Vector3(-7.5, 2.62, 14.6), 0],
-			# study and upper bedroom
-			[75, Vector3(-5.85, 4.15, -9.1), 0], [74, Vector3(-7.3, 4.15, -9.1), 0],
-			[90, Vector3(-10.3, 5.3, -9.5), 0], [74, Vector3(-6.95, 4.3, 5.8), 0],
-			[75, Vector3(4.45, 4.15, 2.6), 0], [74, Vector3(9.0, 4.3, -5.0), 0],
-			# landing
-			[1, Vector3(0.45, 4.3, -9.5), 0], [14, Vector3(1.35, 3.4, 8.8), 0],
-			# garden
-			[69, Vector3(-19.6, 0.03, 6.0), 0]]:
+			# pantry shelf boards: cereal, cans, pasta, crisps, juice
+			[32, Vector3(-7.1, 1.47, -4.25), 0], [32, Vector3(-6.75, 1.47, -4.25), 0], [32, Vector3(-6.4, 1.47, -4.25), 0],
+			[131, Vector3(-5.8, 1.47, -4.25), 0], [33, Vector3(-7.0, 1.97, -4.22), 0], [33, Vector3(-6.4, 1.97, -4.22), 0],
+			[130, Vector3(-7.22, 1.47, -3.3), 90], [128, Vector3(-7.22, 1.97, -2.6), 90], [131, Vector3(-7.22, 1.97, -3.4), 90],
+			# linen cupboard shelves
+			[155, Vector3(-7.0, 4.87, -4.22), 0], [155, Vector3(-6.4, 4.87, -4.22), 0], [155, Vector3(-5.8, 5.37, -4.22), 0],
+			[132, Vector3(-6.9, 4.87, -1.78), 0], [155, Vector3(-6.2, 5.37, -1.78), 0],
+			# garage wall shelf
+			[1, Vector3(-7.5, 2.62, 13.4), 0], [13, Vector3(-7.5, 2.62, 14.6), 0],
+			# shed shelf
+			[13, Vector3(-20.3, 1.45, -9.4), 0]]:
 		dressing.append([int(d[0]), d[1], float(d[2])])
 
 	# The window planes were generated together with the wall openings above, so the
@@ -2745,68 +2982,107 @@ static func _def_house() -> Dictionary:
 		[Vector2(0, 10), 4.0, "x"],
 		[Vector2(5.5, 10), 3.0, "x"],
 		[Vector2(-12, 0), 2.0, "z"],
+		[Vector2(0, -10), 1.6, "x"], # back door from the hall to the back lawn
+		[Vector2(-9.75, -4.5), 1.4, "x", false],
+		[Vector2(-3.25, -4.5), 1.4, "x", false],
+		[Vector2(-6.5, -7.25), 1.4, "z", false],
+		[Vector2(-4.5, -3.0), 1.4, "z", false],
+		[Vector2(-4.5, 0.25), 1.4, "z", false],
+		[Vector2(-10.0, 2.0), 1.4, "x", false],
+		[Vector2(-3.25, 2.0), 1.4, "x", false],
+		[Vector2(-8.5, 2.9), 1.4, "z", false],
+		[Vector2(-3.25, 6.0), 1.4, "x", false],
+		[Vector2(-6.5, 8.0), 1.4, "z", false],
+		[Vector2(4.25, -4.5), 1.4, "x", false],
+		[Vector2(7.75, -4.5), 1.4, "x", false],
+		[Vector2(10.5, -4.5), 1.4, "x", false],
+		[Vector2(6.5, -7.25), 1.4, "z", false],
+		[Vector2(9.0, -1.25), 1.4, "z", false],
+		[Vector2(3.0, 2.0), 1.4, "x", false],
+		[Vector2(8.0, 2.0), 1.4, "x", false],
+		[Vector2(7.0, 8.25), 1.4, "z", false],
+		[Vector2(4.5, 5.5), 1.4, "x", false],
+		[Vector2(9.5, 8.4), 1.4, "z", false],
 	]
 
 	lights = [
-		[Vector3(7, 0.8, 2.1), Color(1.0, 0.52, 0.22), 4.5, 0.55], # fireplace
-		[Vector3(-7, 1.6, -9.2), Color(1.0, 0.82, 0.55), 4.0, 0.6], # under-cabinet
-		[Vector3(-11.2, 1.9, 6.6), Color(0.72, 0.88, 1.0), 3.5, 0.6], # mirror light
-		[Vector3(7, 1.3, -9.3), Color(0.45, 0.7, 1.0), 4.0, 0.55], # TV glow
-		[Vector3(11.2, 0.9, 7.5), Color(1.0, 0.72, 0.4), 3.0, 0.5], # bedside
-		[Vector3(-6.5, 4.35, -9.0), Color(1.0, 0.82, 0.5), 3.5, 0.6], # study desk
-		[Vector3(11.2, 4.2, -5.0), Color(1.0, 0.72, 0.4), 3.0, 0.5], # upstairs bedside
+		[Vector3(6.2, 0.8, 1.2), Color(1.0, 0.52, 0.22), 4.5, 0.55], # fireplace
+		[Vector3(-9.6, 1.6, -9.3), Color(1.0, 0.82, 0.55), 3.5, 0.6], # under-cabinet
+		[Vector3(-11.3, 1.9, 4.25), Color(0.72, 0.88, 1.0), 3.0, 0.5], # bathroom mirror light
+		[Vector3(8.5, 1.3, -9.3), Color(0.45, 0.7, 1.0), 3.5, 0.55], # den TV glow
+		[Vector3(8.18, 1.0, 2.4), Color(1.0, 0.72, 0.4), 2.6, 0.45], # guest bedside
+		[Vector3(-10.4, 4.35, -9.0), Color(1.0, 0.82, 0.5), 3.0, 0.5], # study desks
+		[Vector3(3.4, 4.4, 9.4), Color(1.0, 0.72, 0.4), 2.8, 0.45], # main bedside
 		[Vector3(-7.0, 2.3, 13.5), Color(1.0, 0.88, 0.62), 5.5, 0.85], # garage work light
 		[Vector3(-16.0, 2.2, 7.0), Color(1.0, 0.78, 0.45), 7.0, 0.8], # patio
 		[Vector3(-21.0, 2.0, 0.0), Color(1.0, 0.8, 0.5), 4.5, 0.7], # gate
 		[Vector3(-18.3, 2.0, -9.7), Color(1.0, 0.85, 0.55), 4.0, 0.7], # shed
 		[Vector3(0, 2.6, 9.2), Color(1.0, 0.85, 0.6), 4.0, 0.7], # porch
-		[Vector3(7.0, 6.0, -5.0), Color(1.0, 0.9, 0.75), 5.0, 0.9],
-		[Vector3(-7.0, 6.0, 5.0), Color(1.0, 0.9, 0.75), 5.0, 0.9],
-		[Vector3(7.0, 6.0, 5.0), Color(1.0, 0.9, 0.75), 5.0, 0.9],
 		[Vector3(-12.5, 2.3, 2.65), Color(1.0, 0.8, 0.5), 3.2, 0.35], # garden-door lantern
 		[Vector3(0, 2.8, 18.2), Color(1.0, 0.88, 0.65), 6.0, 0.7], # driveway lamp
-		[Vector3(8.4, 1.55, -1.4), Color(1.0, 0.8, 0.5), 3.5, 0.5], # living floor lamp
-		[Vector3(7.0, 1.1, -8.1), Color(1.0, 0.86, 0.6), 3.0, 0.4], # living table lamp
-		[Vector3(11.35, 0.9, 8.8), Color(1.0, 0.72, 0.4), 3.0, 0.45], # bedroom bedside 2
-		[Vector3(4.0, 1.35, 3.4), Color(1.0, 0.82, 0.55), 3.0, 0.4], # bedroom desk
-		[Vector3(-4.5, 2.3, 3.5), Color(0.8, 0.9, 1.0), 3.0, 0.35], # shower
+		[Vector3(3.95, 1.55, 1.6), Color(1.0, 0.8, 0.5), 3.0, 0.45], # living floor lamp
+		[Vector3(11.5, 1.55, -9.5), Color(1.0, 0.8, 0.5), 3.0, 0.45], # den floor lamp
 		[Vector3(-1.6, 2.7, 5.0), Color(1.0, 0.84, 0.58), 3.5, 0.45], # stair sconce
 		[Vector3(0, 3.0, 17.0), Color(0.9, 0.95, 1.0), 4.5, 0.6], # garage opening
-		[Vector3(-10.8, 4.4, -6.8), Color(1.0, 0.82, 0.5), 3.0, 0.45], # study desk 2
-		[Vector3(-10.3, 4.3, 5.5), Color(1.0, 0.82, 0.5), 3.0, 0.4], # study reading
-		[Vector3(11.2, 4.2, -3.4), Color(1.0, 0.72, 0.4), 3.0, 0.45], # upstairs bedside 2
-		[Vector3(10.8, 4.95, 3.3), Color(1.0, 0.8, 0.5), 3.2, 0.5], # upstairs reading lamp
+		[Vector3(-8.0, 5.0, 4.0), Color(0.5, 0.62, 1.0), 4.0, 0.6], # cinema screen glow
+		[Vector3(10.3, 4.6, 1.2), Color(0.8, 0.45, 1.0), 3.0, 0.5], # arcade glow
+		[Vector3(-4.78, 4.95, -9.55), Color(1.0, 0.8, 0.5), 2.8, 0.4], # library lamp
+		[Vector3(18.5, 0.6, -3.0), Color(1.0, 0.55, 0.25), 4.0, 0.7], # fire pit
 		[Vector3(6.3, 2.5, 17.3), Color(1.0, 0.82, 0.55), 4.0, 0.55], # garage front lantern
 		[Vector3(-6.3, 2.5, 17.3), Color(1.0, 0.82, 0.55), 4.0, 0.55],
+		[Vector3(0, 2.6, -10.7), Color(1.0, 0.84, 0.58), 4.5, 0.6], # back door lantern
 	]
-
 	ceiling = [
-		[Vector3(-6.9, 3.05, -5.5), Color(1.0, 0.93, 0.8), 8.5, 1.4],
-		[Vector3(-6.9, 3.05, 0.4), Color(1.0, 0.93, 0.8), 7.5, 1.2],
-		[Vector3(6.9, 3.05, -6.4), Color(1.0, 0.9, 0.75), 9.0, 1.5],
-		[Vector3(6.9, 3.05, -0.6), Color(1.0, 0.9, 0.75), 7.5, 1.25],
-		[Vector3(-7.0, 3.05, 6.0), Color(0.85, 0.94, 1.0), 7.0, 1.15],
-		[Vector3(7.0, 3.05, 6.0), Color(1.0, 0.88, 0.72), 7.5, 1.5],
+		[Vector3(-9.2, 3.05, -7.2), Color(1.0, 0.92, 0.78), 5.1, 1.4],
+		[Vector3(-4.3, 3.05, -7.2), Color(1.0, 0.92, 0.78), 5.1, 1.4],
+		[Vector3(-9.7, 3.05, -1.25), Color(1.0, 0.92, 0.78), 5.8, 1.4],
+		[Vector3(-6.0, 3.05, -3.0), Color(1.0, 0.92, 0.78), 3.7, 0.99],
+		[Vector3(-6.0, 3.05, 0.25), Color(1.0, 0.92, 0.78), 4.0, 1.03],
+		[Vector3(-3.3, 3.05, -1.25), Color(1.0, 0.92, 0.78), 5.8, 1.17],
+		[Vector3(-10.2, 3.05, 4.0), Color(1.0, 0.92, 0.78), 4.3, 1.11],
+		[Vector3(-5.3, 3.05, 4.0), Color(1.0, 0.92, 0.78), 5.7, 1.4],
+		[Vector3(-9.2, 3.05, 7.95), Color(1.0, 0.92, 0.78), 5.1, 1.33],
+		[Vector3(-4.3, 3.05, 7.95), Color(1.0, 0.92, 0.78), 4.5, 1.22],
+		[Vector3(4.3, 3.05, -7.2), Color(1.0, 0.92, 0.78), 5.1, 1.4],
+		[Vector3(9.2, 3.05, -7.2), Color(1.0, 0.92, 0.78), 5.1, 1.4],
+		[Vector3(5.55, 3.05, -1.25), Color(1.0, 0.92, 0.78), 6.0, 1.4],
+		[Vector3(10.45, 3.05, -1.25), Color(1.0, 0.92, 0.78), 5.8, 1.26],
+		[Vector3(4.55, 3.05, 3.75), Color(1.0, 0.92, 0.78), 4.8, 1.22],
+		[Vector3(4.55, 3.05, 7.7), Color(1.0, 0.92, 0.78), 4.8, 1.34],
+		[Vector3(9.45, 3.05, 4.5), Color(1.0, 0.92, 0.78), 4.9, 1.4],
+		[Vector3(8.25, 3.05, 8.45), Color(1.0, 0.92, 0.78), 3.6, 0.94],
+		[Vector3(10.7, 3.05, 8.45), Color(1.0, 0.92, 0.78), 3.6, 0.93],
+		[Vector3(-9.2, 6.45, -7.2), Color(1.0, 0.92, 0.8), 5.1, 1.4],
+		[Vector3(-4.3, 6.45, -7.2), Color(1.0, 0.92, 0.8), 5.1, 1.4],
+		[Vector3(-9.7, 6.45, -1.25), Color(1.0, 0.92, 0.8), 5.8, 1.4],
+		[Vector3(-6.0, 6.45, -3.0), Color(1.0, 0.92, 0.8), 3.7, 0.99],
+		[Vector3(-6.0, 6.45, 0.25), Color(1.0, 0.92, 0.8), 4.0, 1.03],
+		[Vector3(-3.3, 6.45, -1.25), Color(1.0, 0.92, 0.8), 5.8, 1.17],
+		[Vector3(-10.2, 6.45, 4.0), Color(1.0, 0.92, 0.8), 4.3, 1.11],
+		[Vector3(-5.3, 6.45, 4.0), Color(1.0, 0.92, 0.8), 5.7, 1.4],
+		[Vector3(-9.2, 6.45, 7.95), Color(1.0, 0.92, 0.8), 5.1, 1.33],
+		[Vector3(-4.3, 6.45, 7.95), Color(1.0, 0.92, 0.8), 4.5, 1.22],
+		[Vector3(4.3, 6.45, -7.2), Color(1.0, 0.92, 0.8), 5.1, 1.4],
+		[Vector3(9.2, 6.45, -7.2), Color(1.0, 0.92, 0.8), 5.1, 1.4],
+		[Vector3(5.55, 6.45, -1.25), Color(1.0, 0.92, 0.8), 6.0, 1.4],
+		[Vector3(10.45, 6.45, -1.25), Color(1.0, 0.92, 0.8), 5.8, 1.26],
+		[Vector3(4.55, 6.45, 3.75), Color(1.0, 0.92, 0.8), 4.8, 1.22],
+		[Vector3(4.55, 6.45, 7.7), Color(1.0, 0.92, 0.8), 4.8, 1.34],
+		[Vector3(10.7, 6.45, 8.45), Color(1.0, 0.92, 0.8), 3.6, 0.93],
+		[Vector3(9.45, 6.45, 4.5), Color(1.0, 0.92, 0.8), 4.9, 1.4],
+		[Vector3(8.25, 6.45, 8.45), Color(1.0, 0.92, 0.8), 3.6, 0.94],
 		[Vector3(0.7, 3.05, -6.5), Color(1.0, 0.92, 0.78), 6.5, 1.1],
 		[Vector3(0.7, 3.05, 4.5), Color(1.0, 0.92, 0.78), 7.0, 1.1],
 		[Vector3(0.7, 3.05, 8.4), Color(1.0, 0.92, 0.78), 6.5, 1.05],
 		[Vector3(0, 3.10, 13.5), Color(0.92, 0.96, 1.0), 7.5, 1.35],
 		[Vector3(4.8, 3.10, 13.5), Color(0.92, 0.96, 1.0), 7.5, 1.35],
 		[Vector3(-4.5, 3.10, 13.5), Color(0.92, 0.96, 1.0), 7.5, 1.35],
-		[Vector3(10.0, 3.05, 3.0), Color(1.0, 0.88, 0.72), 6.5, 1.35],
-		[Vector3(-7.0, 6.45, -5.0), Color(1.0, 0.93, 0.8), 9.0, 1.55],
-		[Vector3(-7.0, 6.45, 5.0), Color(1.0, 0.93, 0.8), 8.5, 1.5],
-		[Vector3(7.0, 6.45, -5.0), Color(1.0, 0.9, 0.75), 9.0, 1.65],
-		[Vector3(7.0, 6.45, 0.6), Color(1.0, 0.9, 0.75), 8.0, 1.6],
-		[Vector3(7.0, 6.45, 5.0), Color(1.0, 0.9, 0.75), 8.5, 1.65],
-		[Vector3(-7.0, 6.45, 0.6), Color(1.0, 0.93, 0.8), 8.0, 1.5],
 		[Vector3(0.7, 6.45, 5.0), Color(1.0, 0.92, 0.8), 6.5, 1.1],
 		[Vector3(0, 6.45, -5.0), Color(1.0, 0.92, 0.8), 7.5, 1.15],
 	]
-
 	return {
 		"name": "House",
-		"desc": "Two floors, kitchen, bathroom, bedroom, garage and fenced garden.",
+		"desc": "A big family house: two floors of real-sized rooms, garage, fenced garden and lawns.",
 		"outside_name": "Outside",
 		"half": 24.0, "seed": 20261209, "wall_h": 6.6, "boundary_h": 2.6,
 		# a timber privacy fence you can see the neighbours over (collision still 2.6 m)
@@ -2816,23 +3092,53 @@ static func _def_house() -> Dictionary:
 		"wainscot_color": wain, "trim_color": trim,
 		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
 		"sun_rot": Vector3(-42, 55, 0), "sun_color": Color(1.0, 0.88, 0.7),
-		"prop_spawn": Vector3(7, 1, -4), "hunter_spawn": Vector3(0, 1, 14),
+		"prop_spawn": Vector3(0, 1, -13.5), "hunter_spawn": Vector3(0, 1, 14),
 		"tints": [
-			[Rect2(2, -10, 10, 12), Color(0.82, 0.58, 0.36), 0.011, 0.02, "wood_floor"], # living oak
-			[Rect2(2, 2, 10, 8), Color(0.64, 0.56, 0.46), 0.011, 0.02, "carpet"], # bedroom
+			[Rect2(-6.5, -10, 4.5, 5.5), Color(0.78, 0.58, 0.38), 0.011, 0.02, "wood_floor"], # dining
+			[Rect2(-12, -4.5, 4.5, 6.5), Color(0.74, 0.74, 0.7), 0.011, 0.02, "tile"], # utility
+			[Rect2(-7.5, -4.5, 3.0, 3.0), Color(0.7, 0.68, 0.62), 0.011, 0.02, "tile"], # pantry
+			[Rect2(-4.5, -4.5, 2.5, 6.5), Color(0.78, 0.56, 0.36), 0.011, 0.02, "wood_floor"], # back passage
+			[Rect2(-8.5, 2, 6.5, 4), Color(0.45, 0.6, 0.7), 0.011, 0.02, "carpet"], # playroom
+			[Rect2(-12, 6, 5.5, 4), Color(0.62, 0.52, 0.66), 0.011, 0.02, "carpet"], # kids' bedroom
+			[Rect2(-6.5, 6, 4.5, 4), Color(0.56, 0.42, 0.36), 0.011, 0.02, "carpet"], # snug
+			[Rect2(2, -10, 4.5, 5.5), Color(0.72, 0.54, 0.36), 0.011, 0.02, "wood_floor"], # home office
+			[Rect2(6.5, -10, 5.5, 5.5), Color(0.82, 0.58, 0.36), 0.011, 0.02, "wood_floor"], # den
+			[Rect2(2, -4.5, 10, 6.5), Color(0.82, 0.58, 0.36), 0.011, 0.02, "wood_floor"], # living + music
+			[Rect2(2, 2, 5, 3.5), Color(0.6, 0.58, 0.54), 0.011, 0.02, "concrete"], # storage
+			[Rect2(2, 5.5, 5, 4.5), Color(0.62, 0.48, 0.4), 0.011, 0.02, "tile"], # mudroom
+			[Rect2(7, 2, 5, 8), Color(0.64, 0.56, 0.46), 0.011, 0.02, "carpet"], # guest bedroom
 			[Rect2(-2, -10, 4, 20), Color(0.78, 0.56, 0.36), 0.011, 0.02, "wood_floor"], # hall
 			[Rect2(-8, 10, 16, 7), Color(0.6, 0.57, 0.5), 0.011, 0.02, "concrete"], # garage
 			[Rect2(-21, -12, 9, 24), Color(0.3, 0.46, 0.26), 0.011, 0.02, "grass"], # garden
 			[Rect2(-4.5, 17, 9, 7), Color(0.4, 0.4, 0.39), 0.011, 0.02, "asphalt"], # driveway
 			[Rect2(-1.0, 17.2, 2.0, 6.6), Color(0.62, 0.6, 0.55), 0.03, 0.02, "concrete"], # front walk
-			[Rect2(-11.6, -9.5, 9.4, 19.0), Color(0.56, 0.59, 0.48), 3.415, 0.02, "carpet"], # study
-			[Rect2(2.4, -9.5, 9.4, 19.0), Color(0.64, 0.56, 0.46), 3.415, 0.02, "carpet"], # upper bedroom
+			[Rect2(-6.5, -10, 4.5, 5.5), Color(0.72, 0.54, 0.36), 3.415, 0.02, "wood_floor"], # library
+			[Rect2(-12, -10, 5.5, 5.5), Color(0.56, 0.59, 0.48), 3.415, 0.02, "carpet"], # study
+			[Rect2(-12, -4.5, 4.5, 6.5), Color(0.4, 0.46, 0.58), 3.415, 0.02, "carpet"], # teen bedroom
+			[Rect2(-7.5, -4.5, 3.0, 3.0), Color(0.72, 0.54, 0.36), 3.415, 0.02, "wood_floor"], # linen
+			[Rect2(-7.5, -1.5, 3.0, 3.5), Color(0.86, 0.88, 0.86), 3.415, 0.02, "tile"], # upstairs WC
+			[Rect2(-4.5, -4.5, 2.5, 6.5), Color(0.78, 0.56, 0.36), 3.415, 0.02, "wood_floor"], # corridor
+			[Rect2(-12, 2, 3.5, 4), Color(0.86, 0.9, 0.9), 3.415, 0.02, "tile"], # shower room
+			[Rect2(-8.5, 2, 6.5, 4), Color(0.45, 0.16, 0.18), 3.415, 0.02, "carpet"], # home cinema
+			[Rect2(-6.5, 6, 4.5, 4), Color(0.6, 0.62, 0.5), 3.415, 0.02, "carpet"], # box room
+			[Rect2(-12, 6, 5.5, 4), Color(0.86, 0.8, 0.72), 3.415, 0.02, "carpet"], # nursery
+			[Rect2(2, -10, 4.5, 5.5), Color(0.72, 0.54, 0.36), 3.415, 0.02, "wood_floor"], # craft room
+			[Rect2(6.5, -10, 5.5, 5.5), Color(0.64, 0.56, 0.46), 3.415, 0.02, "carpet"], # spare bedroom
+			[Rect2(2, -4.5, 7, 6.5), Color(0.5, 0.56, 0.5), 3.415, 0.02, "carpet"], # family room
+			[Rect2(9, -4.5, 3, 6.5), Color(0.36, 0.4, 0.55), 3.415, 0.02, "carpet"], # games room
+			[Rect2(2, 2, 5, 3.5), Color(0.8, 0.82, 0.8), 3.415, 0.02, "tile"], # laundry
+			[Rect2(2, 5.5, 5, 4.5), Color(0.64, 0.56, 0.46), 3.415, 0.02, "carpet"], # main bedroom
+			[Rect2(7, 2, 5, 5), Color(0.55, 0.62, 0.48), 3.415, 0.02, "carpet"], # kids' bedroom 2
+			[Rect2(7, 7, 2.5, 3), Color(0.64, 0.56, 0.46), 3.415, 0.02, "carpet"], # walk-in wardrobe
+			[Rect2(9.5, 7, 2.5, 3), Color(0.86, 0.9, 0.9), 3.415, 0.02, "tile"], # en-suite
 			[Rect2(-1.6, -9.5, 3.2, 10.1), Color(0.78, 0.56, 0.36), 3.415, 0.02, "wood_floor"], # landing
 			[Rect2(-0.1, 0.6, 1.7, 8.9), Color(0.78, 0.56, 0.36), 3.415, 0.02, "wood_floor"], # catwalk
 		],
 		"checker": [
-			[Rect2(-12, -10, 10, 12), 1.0, Color(0.87, 0.82, 0.7), Color(0.52, 0.55, 0.44), "painted"],
-			[Rect2(-12, 2, 10, 8), 0.7, Color(0.9, 0.92, 0.9), Color(0.68, 0.76, 0.76), "painted"],
+			[Rect2(-12, -10, 5.5, 5.5), 0.8, Color(0.87, 0.82, 0.7), Color(0.52, 0.55, 0.44), "painted"], # kitchen
+			[Rect2(-12, 2, 3.5, 4), 0.6, Color(0.9, 0.92, 0.9), Color(0.68, 0.76, 0.76), "painted"], # bathroom
+			[Rect2(-7.5, -1.5, 3.0, 3.5), 0.6, Color(0.9, 0.92, 0.9), Color(0.62, 0.68, 0.74), "painted"], # WC
+			[Rect2(9.5, 7, 2.5, 3), 0.6, Color(0.9, 0.92, 0.9), Color(0.68, 0.76, 0.76), "painted"], # guest en-suite
 		],
 		"walls": walls,
 		"blocks": blocks,
@@ -2840,7 +3146,6 @@ static func _def_house() -> Dictionary:
 		# squeeze in there, out of every hunter's sight. Fill both gaps.
 		"barriers": [[Vector3(-20.7, 0.65, -9.75), Vector3(0.42, 1.3, 3.4)],
 			[Vector3(-18.6, 0.65, -11.68), Vector3(5.0, 1.3, 0.42)]],
-		"scatter_blockers": [[Vector2(STUDY_DOOR_X, 2.0), 1.5, 3.4]], # keep the upstairs study door clear
 		"platforms": platforms,
 		"ramps": ramps,
 		"fixed_decoys": fixed,
@@ -2853,56 +3158,60 @@ static func _def_house() -> Dictionary:
 		"windows": windows,
 		"doorways": doorways,
 		"railings": railings,
-		# Decoys standing against walls (MapBuilder._wall_scatter), added in the map quality pass.
-		"wall_clutter": [
-			[Rect2(2.5, -9.5, 9, 11), 8, _ids(["Guitar Stand", "Dog Bed", "Floor Lamp", "Bookshelf", "Vacuum", "Potted Plant"])],
-			[Rect2(-11.5, -9.5, 9, 11), 7, _ids(["Recycle Bin", "Mop Bucket", "Stool", "Dog Bed", "Vacuum"])],
-			[Rect2(-11.5, 2.5, 9, 7), 5, _ids(["Laundry Basket", "Potted Plant", "Mop Bucket"])],
-			[Rect2(2.5, 2.5, 9, 7), 8, _ids(["Teddy Bear", "Toy Chest", "Laundry Basket", "Guitar Stand", "Nightstand"])],
-			[Rect2(-7.5, 10.5, 15, 6), 12, _ids(["Workbench", "Tool Cart", "Step Ladder", "Tricycle", "Scooter", "Recycle Bin", "Hand Truck", "Skateboard"])],
-			[Rect2(-20.5, -7.5, 8, 18), 7, _ids(["Tricycle", "Scooter", "Wheelbarrow", "Garden Gnome", "Recycle Bin"])],
-			[Rect2(-11.5, -9.5, 9, 19), 10, _ids(["Bookshelf", "Teddy Bear", "Toy Chest", "Bean Bag", "Laundry Basket", "Coat Rack", "Vacuum"]), 3.4],
-			[Rect2(2.5, -9.5, 9, 19), 10, _ids(["Teddy Bear", "Toy Chest", "Bean Bag", "Laundry Basket", "Guitar Stand", "Vacuum", "Floor Lamp"]), 3.4],
-		],
-		"rooms": [
-			[Rect2(2.5, -9.5, 9, 11), 6, [10, 11, 15, 19, 1, 33]], # living
-			[Rect2(-11.5, -9.5, 9, 11), 5, [1, 32, 33, 6, 15, 20]], # kitchen
-			[Rect2(-11.5, 2.5, 9, 7), 3, [6, 13, 15]], # bathroom
-			[Rect2(2.5, 2.5, 9, 7), 5, [15, 1, 28, 19, 33]], # bedroom
-			[Rect2(-1.5, -9, 3, 5), 2, [1, 15]], # hall (north end, keep the stair clear)
-			[Rect2(-7.5, 10.5, 15, 6), 3, [47, 49, 2]], # garage
-			[Rect2(-20.5, -7.5, 8, 18), 3, [15, 1, 6]], # garden
-			# lawns round the house (gameplay pass): a little cover along the fences and hedges, so
-			# the yards are worth searching instead of 1,200 m2 of bare grass
-			[Rect2(-22.5, 17.3, 45, 6), 6, _ids(["Lawn Gnome", "Potted Flower", "Recycle Bin", "Trash Can", "Bicycle", "Planter Box"])],
-			[Rect2(-22.5, -22.5, 45, 11.8), 7, _ids(["Barbecue", "Lawn Gnome", "Wheelbarrow", "Bird Bath", "Flower Pot", "Bench", "Lawn Gnome"])],
-			[Rect2(12.6, -22.5, 10.4, 39), 6, _ids(["Bench", "Bird Bath", "Flower Pot", "Wheelbarrow", "Lawn Gnome", "Planter Box"])],
-		],
 		"room_names": [
-			[Rect2(-11.8, -9.8, 9.6, 11.6), "Kitchen", -1.0, 3.2],
-			[Rect2(2.2, -9.8, 9.6, 11.6), "Living room", -1.0, 3.2],
-			[Rect2(-11.8, 2.2, 9.6, 7.6), "Bathroom", -1.0, 3.2],
-			[Rect2(2.2, 2.2, 9.6, 7.6), "Bedroom", -1.0, 3.2],
+			[Rect2(-11.9, -9.9, 5.4, 5.4), "Kitchen", -1.0, 3.2],
+			[Rect2(-6.5, -9.9, 4.4, 5.4), "Dining room", -1.0, 3.2],
+			[Rect2(-11.9, -4.5, 4.4, 6.5), "Utility room", -1.0, 3.2],
+			[Rect2(-7.5, -4.5, 3.0, 3.0), "Pantry", -1.0, 3.2],
+			[Rect2(-7.5, -1.5, 3.0, 3.5), "WC", -1.0, 3.2],
+			[Rect2(-4.5, -4.5, 2.4, 6.5), "Back passage", -1.0, 3.2],
+			[Rect2(-11.9, 2.0, 3.4, 4.0), "Bathroom", -1.0, 3.2],
+			[Rect2(-8.5, 2.0, 6.4, 4.0), "Playroom", -1.0, 3.2],
+			[Rect2(-11.9, 6.0, 5.4, 3.9), "Kids' bedroom", -1.0, 3.2],
+			[Rect2(-6.5, 6.0, 4.4, 3.9), "Snug", -1.0, 3.2],
+			[Rect2(2.1, -9.9, 4.4, 5.4), "Home office", -1.0, 3.2],
+			[Rect2(6.5, -9.9, 5.4, 5.4), "Den", -1.0, 3.2],
+			[Rect2(2.1, -4.5, 6.9, 6.5), "Living room", -1.0, 3.2],
+			[Rect2(9.0, -4.5, 2.9, 6.5), "Music room", -1.0, 3.2],
+			[Rect2(2.1, 2.0, 4.9, 3.5), "Storage room", -1.0, 3.2],
+			[Rect2(2.1, 5.5, 4.9, 4.4), "Mudroom", -1.0, 3.2],
+			[Rect2(7.0, 2.0, 4.9, 5.0), "Guest bedroom", -1.0, 3.2],
+			[Rect2(7.0, 7.0, 2.5, 2.9), "Guest bedroom", -1.0, 3.2],
+			[Rect2(9.5, 7.0, 2.4, 2.9), "Guest en-suite", -1.0, 3.2],
+			[Rect2(-11.9, -9.9, 5.4, 5.4), "Study", 3.2, 8.0],
+			[Rect2(-6.5, -9.9, 4.4, 5.4), "Library", 3.2, 8.0],
+			[Rect2(-11.9, -4.5, 4.4, 6.5), "Teen bedroom", 3.2, 8.0],
+			[Rect2(-7.5, -4.5, 3.0, 3.0), "Linen cupboard", 3.2, 8.0],
+			[Rect2(-7.5, -1.5, 3.0, 3.5), "Upstairs WC", 3.2, 8.0],
+			[Rect2(-4.5, -4.5, 2.4, 6.5), "Upstairs corridor", 3.2, 8.0],
+			[Rect2(-11.9, 2.0, 3.4, 4.0), "Shower room", 3.2, 8.0],
+			[Rect2(-8.5, 2.0, 6.4, 4.0), "Home cinema", 3.2, 8.0],
+			[Rect2(-11.9, 6.0, 5.4, 3.9), "Nursery", 3.2, 8.0],
+			[Rect2(-6.5, 6.0, 4.4, 3.9), "Box room", 3.2, 8.0],
+			[Rect2(2.1, -9.9, 4.4, 5.4), "Craft room", 3.2, 8.0],
+			[Rect2(6.5, -9.9, 5.4, 5.4), "Spare bedroom", 3.2, 8.0],
+			[Rect2(2.1, -4.5, 6.9, 6.5), "Family room", 3.2, 8.0],
+			[Rect2(9.0, -4.5, 2.9, 6.5), "Games room", 3.2, 8.0],
+			[Rect2(2.1, 2.0, 4.9, 3.5), "Laundry", 3.2, 8.0],
+			[Rect2(2.1, 5.5, 4.9, 4.4), "Main bedroom", 3.2, 8.0],
+			[Rect2(9.5, 7.0, 2.4, 2.9), "En-suite", 3.2, 8.0],
+			[Rect2(7.0, 2.0, 4.9, 5.0), "Kids' bedroom 2", 3.2, 8.0],
+			[Rect2(7.0, 7.0, 2.5, 2.9), "Walk-in wardrobe", 3.2, 8.0],
 			[Rect2(-1.8, -9.8, 3.6, 19.6), "Hallway", -1.0, 3.2],
 			[Rect2(-8, 10, 16, 7), "Garage", -1.0, 3.2],
-			[Rect2(-20.5, -11.5, 8.5, 23), "Garden", -1.0, 3.2],
+			[Rect2(-1.8, -9.8, 3.6, 19.6), "Upstairs landing", 3.2, 8.0],
+			[Rect2(-20.9, -11.9, 8.9, 23.8), "Garden", -1.0, 3.2],
 			[Rect2(12.2, -23.0, 11.0, 40.0), "East lawn", -1.0, 3.2],
 			[Rect2(-23.0, -23.0, 46.0, 12.8), "Back garden", -1.0, 3.2],
 			[Rect2(-23.0, 17.0, 46.0, 6.6), "Front garden", -1.0, 3.2],
-			[Rect2(-11.8, -9.8, 9.6, 11.8), "Study", 3.2, 8.0],
-			[Rect2(-11.8, 2.2, 9.6, 7.6), "Upstairs sitting room", 3.2, 8.0],
-			[Rect2(2.2, -9.8, 9.6, 11.8), "Upstairs guest room", 3.2, 8.0],
-			[Rect2(2.2, 2.2, 9.6, 7.6), "Upstairs bedroom", 3.2, 8.0],
-			[Rect2(-1.8, -9.8, 3.6, 19.6), "Upstairs landing", 3.2, 8.0],
-		],
-		"upper_rooms": [
-			[Rect2(-11.5, -9.5, 9, 19), 11, [28, 15, 14, 19, 29, 18, PropLibrary.id_of("Bean Bag"), PropLibrary.id_of("Desk Fan")], 3.4], # study
-			[Rect2(2.5, -9.5, 9, 19), 10, [15, 1, 19, 29, 28, PropLibrary.id_of("Teddy Bear"), PropLibrary.id_of("Laundry Basket")], 3.4], # upper bedroom
-			[Rect2(-1.5, -9.5, 3, 10), 2, [15, 1], 3.4], # landing
 		],
 		"ceiling_lights": ceiling,
 		"lights": lights,
-		"hang_lights": [[Vector3(-6.9, 2.55, -5.4), Color(1.0, 0.9, 0.7), 5.5, 1.2]],
+		"hang_lights": [[Vector3(-9.2, 2.55, -6.8), Color(1.0, 0.9, 0.7), 4.5, 1.0],
+			[Vector3(-4.1, 2.55, -8.25), Color(1.0, 0.88, 0.66), 4.0, 0.9]],
+		"lit_panels": [[Vector3(-8.35, 5.0, 4.0), Vector3(0.02, 1.7, 3.0), Color(0.55, 0.7, 1.0), 0.8],
+			[Vector3(9.75, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(0.6, 0.4, 1.0), 1.0],
+			[Vector3(10.85, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(1.0, 0.45, 0.6), 1.0]],
 		# Replace the generic night lamp grid (its tall posts stood in the garden) with
 		# real-looking path lamps and one street lamp beyond the front hedge.
 		"night_lamps": [
@@ -6962,6 +7271,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		foliage.bush(bu[0], float(bu[1]))
 	foliage.commit(map)
 	for dw in d.get("doorways", []):
+		if dw.size() > 3 and not bool(dw[3]):
+			continue # the map draws its own trim (House interior doors stacked on two floors)
 		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d)
 	for rl in d.get("railings", []):
 		_railing(map, rl[0], rl[1], rl[2])
@@ -7056,7 +7367,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	# Floor decoys stand near walls, furniture or other decoys, backs to them (map pass 3:
 	# fully random spots and yaws made rooms look like the props had been thrown in).
 	var anchor_boxes := _solid_boxes(d)
-	for room in d["rooms"]:
+	for room in d.get("rooms", []): # the House has no scatter rooms since the prop rework
 		n += _room_scatter(map, rng, room[0], 0.0, room[1], room[2], occupied, anchor_boxes, d, n)
 	for room in d.get("upper_rooms", []):
 		n += _room_scatter(map, rng, room[0], float(room[3]), room[1], room[2], upper_occupied, anchor_boxes, d, n)
@@ -8230,6 +8541,27 @@ static func _railing(map: Node3D, a: Vector3, b: Vector3, color: Color) -> void:
 ## `axis` "x" runs along X at z = fixed, "z" runs along Z at x = fixed. Holes are
 ## [along_center, width, y0, y1]. Ground-anchored, hole-free slices stay in `walls`
 ## (they keep the shared wainscot/baseboard trim); sills and headers go to `solids`.
+## Appends [prop id, x, y, z, yaw] rows to a fixed_decoys (or shelf_dressing) list: the hand-placed
+## House rooms use one compact table per room.
+static func _put(list: Array, rows: Array) -> void:
+	for r: Array in rows:
+		list.append([int(r[0]), Vector3(float(r[1]), float(r[2]), float(r[3])), float(r[4])])
+
+
+## Jambs and head round a 1.4 m x 2.3 m interior door hole in a 0.2 m House partition.
+static func _house_door_trim(panels: Array, axis: String, fixed: float, c: float, base: float, trim: Color) -> void:
+	for s: float in [-1.0, 1.0]:
+		var p := c + s * 0.75
+		if axis == "x":
+			panels.append([Vector3(p, base + 1.15, fixed), Vector3(0.1, 2.3, 0.28), trim, "wood"])
+		else:
+			panels.append([Vector3(fixed, base + 1.15, p), Vector3(0.28, 2.3, 0.1), trim, "wood"])
+	if axis == "x":
+		panels.append([Vector3(c, base + 2.36, fixed), Vector3(1.6, 0.12, 0.28), trim, "wood"])
+	else:
+		panels.append([Vector3(fixed, base + 2.36, c), Vector3(0.28, 0.12, 1.6), trim, "wood"])
+
+
 static func _wall_openings(walls: Array, solids: Array, axis: String, fixed: float, a: float, b: float,
 		thick: float, base: float, top: float, holes: Array, color: Color, kind: String) -> void:
 	var cuts: Array = [a, b]

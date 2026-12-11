@@ -364,7 +364,7 @@ if ($Only -eq "" -or $Only -eq "H") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map House") "H: the server never built the House map"
-    Check ($st -match "built map House \((2[0-9][0-9]|3[0-2][0-9]|330) decoys") "H: House decoy density is outside 200-330"
+    Check ($st -match "built map House \((6[0-9][0-9]|7[0-9][0-9]|800) decoys") "H: House decoy density is outside 600-800"
     Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
     Check ($st -match "1 hunter\(s\) vs 2 prop\(s\)") "H: round was not 1 hunter vs 2 props"
     Check ($st -match "night on") "H: the --night=1 flag was not applied"

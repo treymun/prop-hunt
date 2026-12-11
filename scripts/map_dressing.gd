@@ -224,49 +224,16 @@ static func _office(x: Dictionary) -> void:
 static func _house(x: Dictionary) -> void:
 	x["haze"] = 0.004 # light aerial haze on clear days (outdoor depth)
 	var up := 3.4
-	# --- study (upstairs NW): writing desk, book wall, reading chair and a rug
-	_push(x, "solids", [Vector3(-8.0, up + 0.74, 1.4), Vector3(2.0, 0.06, 0.7), Color(0.45, 0.31, 0.2), "wood"])
-	for lx: float in [-8.9, -7.1]:
-		_push(x, "solids", [Vector3(lx, up + 0.36, 1.4), Vector3(0.08, 0.72, 0.62), Color(0.3, 0.21, 0.14), "wood"])
-	_dress(x, "Computer Monitor", Vector3(-8.2, up + 0.77, 1.55), 180.0)
-	_dress(x, "Table Lamp", Vector3(-8.85, up + 0.77, 1.55), 0.0)
-	_decoy(x, "Microscope", Vector3(-7.35, up + 0.77, 1.5), 160.0)
-	_decoy(x, "Armchair", Vector3(-10.4, up, 0.6), 135.0)
-	_decoy(x, "Floor Lamp", Vector3(-11.3, up, 1.4), 0.0)
-	_decoy(x, "Coffee Table", Vector3(-6.4, up + 0.06, -4.6), 0.0)
-	_decoy(x, "Bean Bag", Vector3(-4.6, up, -6.2), 30.0)
-	_push(x, "floor_marks", [Rect2(-9.2, -3.2, 3.0, 2.2), Color(0.5, 0.22, 0.18), up + 0.012, "fabric"])
-	_frame(x, Vector3(-7.75, up + 1.5, 1.8), Vector3.FORWARD, 1.2, 0.8, Color(0.35, 0.5, 0.36))
-	_frame(x, Vector3(-4.3, up + 1.5, 1.8), Vector3.FORWARD, 0.7, 0.9, Color(0.75, 0.6, 0.35))
-	# --- guest room (upstairs NE): dresser, mirror, ironing corner
-	_decoy(x, "Dresser", Vector3(5.2, up, -9.45), 0.0)
-	_decoy(x, "Floor Mirror", Vector3(2.55, up, -7.4), 90.0)
-	_decoy(x, "Ironing Board", Vector3(6.0, up, 1.4), 180.0)
-	_decoy(x, "Laundry Basket", Vector3(4.2, up, 1.4), 0.0)
-	_frame(x, Vector3(2.2, up + 1.6, -0.6), Vector3.RIGHT, 0.9, 0.7, Color(0.55, 0.45, 0.7))
-	_push(x, "floor_marks", [Rect2(6.0, -7.4, 3.2, 2.4), Color(0.28, 0.36, 0.52), up + 0.012, "fabric"])
-	# --- upstairs bedroom (SE): dresser and mirror, a gym bag by the bed
-	_decoy(x, "Dresser", Vector3(7.0, up, 2.55), 180.0)
-	_decoy(x, "Floor Mirror", Vector3(11.45, up, 3.6), 270.0)
-	_decoy(x, "Sports Bag", Vector3(4.2, up, 9.3), 10.0)
-	_frame(x, Vector3(11.8, up + 1.6, 7.0), Vector3.LEFT, 1.2, 0.8, Color(0.75, 0.42, 0.35))
-	# --- sitting room (upstairs SW): book wall, stroller parked by the stairs, art
-	_decoy(x, "Bookshelf", Vector3(-11.6, up, 7.0), 90.0)
-	_decoy(x, "Stroller", Vector3(-3.0, up, 9.2), 200.0)
-	_frame(x, Vector3(-7.75, up + 1.5, 2.2), Vector3.BACK, 1.4, 0.9, Color(0.3, 0.45, 0.65))
-	# --- ground floor: hall umbrellas, garage bike and fridge, bathroom stock, bedroom dresser
-	_decoy(x, "Umbrella Stand", Vector3(1.45, 0, -9.3), 0.0)
-	_decoy(x, "Bicycle", Vector3(4.5, 0, 16.45), 0.0)
-	_decoy(x, "Mini Fridge", Vector3(-3.0, 0, 16.4), 0.0)
-	_decoy(x, "Toilet Paper", Vector3(-11.45, 0, 9.4), 0.0)
-	_decoy(x, "Dresser", Vector3(8.9, 0, 2.55), 180.0)
-	_decoy(x, "Ironing Board", Vector3(-4.4, 0, 1.45), 180.0)
+	# The rooms themselves (and all their decoys) are hand-placed in MapBuilder._def_house since the
+	# map prop rework; this keeps only wall art and the hall clock.
+	_frame(x, Vector3(-7.75, up + 1.5, 1.9), Vector3.FORWARD, 1.2, 0.8, Color(0.35, 0.5, 0.36)) # teen bedroom
+	_frame(x, Vector3(-4.4, up + 1.6, -1.65), Vector3.RIGHT, 0.7, 0.9, Color(0.75, 0.6, 0.35)) # upstairs corridor, over the console
+	_frame(x, Vector3(2.2, up + 1.6, -0.6), Vector3.RIGHT, 0.9, 0.7, Color(0.55, 0.45, 0.7)) # family room
+	_frame(x, Vector3(-7.0, up + 1.5, 2.1), Vector3.BACK, 1.4, 0.9, Color(0.3, 0.45, 0.65)) # home cinema
 	_clock(x, Vector3(-2.2, 2.2, 0.0), Vector3.LEFT)
 	_frame(x, Vector3(1.8, 1.7, -0.5), Vector3.LEFT, 0.8, 0.6, Color(0.6, 0.35, 0.3))
 	_frame(x, Vector3(1.8, 1.7, 4.5), Vector3.LEFT, 0.8, 0.6, Color(0.3, 0.52, 0.5))
 	_frame(x, Vector3(-1.8, 1.7, 4.5), Vector3.RIGHT, 0.8, 0.6, Color(0.7, 0.62, 0.35))
-	# --- garden: a stroller on the patio
-	_decoy(x, "Stroller", Vector3(-14.2, 0, -3.0), 60.0)
 
 
 static func _supermarket(x: Dictionary) -> void:
@@ -334,18 +301,6 @@ const FLOOR_PROPS := {
 		"Corridor": ["Potted Plant", "Recycle Bin", "Trash Can"],
 		"Reception": ["Potted Plant", "Armchair", "Trash Can", "Coat Rack"],
 	},
-	2: {
-		"Living room": ["Floor Lamp", "Potted Plant", "Armchair", "Bean Bag", "Dog Bed", "Guitar Stand"],
-		"Kitchen": ["Stool", "Wooden Chair", "Trash Can", "Recycle Bin", "Mop Bucket", "Potted Plant"],
-		"Bathroom": ["Laundry Basket", "Trash Can", "Mop Bucket", "Toilet Paper", "Potted Plant"],
-		"Bedroom": ["Laundry Basket", "Toy Chest", "Teddy Bear", "Nightstand", "Potted Plant", "Sports Bag"],
-		"Hallway": ["Potted Plant", "Coat Rack"],
-		"Garage": ["Cardboard Box", "Metal Crate", "Barrel", "Tire", "Toolbox", "Paint Bucket"],
-		"Garden": ["Potted Plant", "Flower Pot", "Garden Gnome", "Wheelbarrow", "Bird Bath", "Planter Box"],
-		"Study": ["Bookshelf", "Office Chair", "Potted Plant", "Globe", "Floor Lamp", "Bean Bag", "Archive Box"],
-		"Upstairs guest room": ["Potted Plant", "Wooden Chair", "Laundry Basket", "Floor Lamp", "Nightstand", "Sports Bag"],
-		"Upstairs landing": ["Potted Plant"],
-	},
 	3: {
 		"Aisles": ["Shopping Basket", "Shopping Cart", "Cardboard Box", "Milk Crates", "Soda Crate", "Water Pack", "Wet Floor Sign", "Toilet Paper"],
 		"Freezer aisle": ["Shopping Basket", "Milk Crates", "Wet Floor Sign", "Cardboard Box"],
@@ -378,10 +333,6 @@ const FLOOR_PROPS := {
 
 ## Wall lists that had nursery toys in a study and similar mix-ups.
 const WALL_PROPS := {
-	2: {
-		"Study": ["Bookshelf", "Coat Rack", "Floor Lamp", "Filing Cabinet", "Potted Plant", "Archive Box"],
-		"Upstairs guest room": ["Laundry Basket", "Floor Lamp", "Bean Bag", "Vacuum", "Guitar Stand", "Potted Plant"],
-	},
 }
 
 
@@ -390,14 +341,6 @@ const WALL_PROPS := {
 const FIXED_SWAP := {
 	0: {"Rec room": {"Can Stack": "Juice Bottles"}},
 	1: {"Lounge": {"Small Box": "Textbook Stack"}},
-	2: {
-		"Living room": {"Can Stack": "Textbook Stack", "Lunch Tray": "Pencil Cup", "Small Box": "Flower Pot", "Water Cooler": "Floor Lamp"},
-		"Bathroom": {"Cereal Box": "Detergent Jug", "Can Stack": "Toilet Paper", "Paint Bucket": "Detergent Jug"},
-		"Bedroom": {"Can Stack": "Teddy Bear", "Small Box": "Laundry Basket"},
-		"Hallway": {"Small Box": "Sports Bag"},
-		"Garage": {"Can Stack": "Paint Bucket"},
-		"Garden": {"Watermelon": "Flower Pot"},
-	},
 	3: {
 		"Aisles": {"Paint Bucket": "Detergent Jug"},
 		"Dairy aisle": {"Watermelon": "Water Pack"},

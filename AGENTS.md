@@ -308,6 +308,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
   per10m2 uses walkable area, so densely furnished small rooms read 20-30 (compare gross area against
   the reference). Check fixed decoys for overlaps against walls, blocks, doorway zones and each other
   before the screenshots; items standing on a table or bench top are expected to touch it.
+  `hunt_audit.gd`'s hidden-pocket count samples 40 random hunter points within 9 m, which overcounts
+  badly once a map is many small rooms (House 87 clusters, School 55 cells); a nearest-first sampler
+  finds 0 on both. Read it as a pointer to look, not a pass/fail number.
 - **Prop placement rules (2026-12):** floor decoys go through `MapBuilder._room_scatter` (anchored to a
   wall/furniture face, back to it, square yaw +-7 degrees, doorways clear) - never back to random spots and
   spins. Each room's floor props come from `MapDressing.FLOOR_PROPS` by room name; when you add a room or
@@ -662,6 +665,18 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   of random scatter. New props ids 145-150 (Lunchbox, Pencil Case, Water Bottle, Binders, Music Stand,
   Snare Drum; Tripo GLBs). Smoke K range moved to 900-1100. Server process frame time in play stays
   under 16 ms with 12 bots (`smoke_test.ps1 -Only D -Map 5`).
+- [x] **House room rework** (map prop rework, 2026-12-10): 704 decoys (from 323) in 44 named areas.
+  Each floor's four big rooms became 19 real-sized rooms on shared 0.2 m partitions whose 1.4 m doors
+  stack on both floors (trims drawn by `_house_door_trim`; doorway rows with a 4th `false` get no
+  automatic frame). Ground: kitchen, dining, utility, pantry, WC, back passage, bathroom, playroom,
+  kids' bedroom, snug, home office, den, living, music, storage, mudroom, guest bedroom + en-suite.
+  Upper: study, library, teen bedroom, linen cupboard, WC, corridor, shower room, home cinema,
+  nursery, box room, craft room, spare bedroom, family room, games room, laundry, main bedroom with
+  walk-in wardrobe and en-suite, kids' bedroom 2. Garden and lawns got activity zones. A back door
+  joins the hall to the back lawn, where the props' lobby now is (0, 1, -13.5). Hand-placed tables
+  per room (`MapBuilder._put`); no scatter rooms. New props ids 151-160 (Mug, Book Pile, Cushion,
+  Shoe Pair, Towel Stack, Toaster, Kettle, Cooking Pot, Fruit Bowl, Vase; Tripo v3.1). Smoke H range
+  moved to 600-800.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with

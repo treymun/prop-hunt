@@ -1193,3 +1193,43 @@ checkout of 804d1c0 (2 of 6 runs), and here 3 of 7 alone. D on the School: in-pl
 3.6-13.2 ms with 12 bots. The check still fails on its first sample, which covers the map build
 (School 454 ms; map 0 also fails it with 56 ms), so a School load is about a 0.45 s hitch behind the
 loading card. The owner said a longer load is fine.
+
+## 2026-12-10 - Map prop rework: House (docs/MAP_PROP_REFERENCE.md)
+Right-sized the House: each floor's four big rooms are now 19 real-sized rooms on shared 0.2 m
+partitions (doors stacked on both floors), plus the garage, garden and lawns. 323 -> 704 decoys,
+16 -> 44 named areas. Audit before -> after (decoys / types with 3+ copies):
+- Ground floor: Kitchen 41/5 -> 25/4, plus dining room 19/2, utility room 20/5, pantry 13/1 (the only
+  room with cereal/cans/pasta), WC 7/1 and back passage 8/1. Living room 30/5 -> 26/4, plus den 19/3,
+  home office 23/3 and music room 12/2. Bathroom 22/3 -> 12/2, plus playroom 16/3, kids' bedroom 20/3
+  and snug 8/1. Bedroom 28/5 -> guest bedroom 22/3 with en-suite 7/1, plus storage room 12/2 and
+  mudroom 10/1. Hallway 11/2 -> 12/2. Garage 25/4 -> 31/4.
+- Upper floor: Study 30/3 -> 22/3, plus library 14/2, teen bedroom 23/3, linen cupboard 12/2,
+  upstairs WC 7/1, corridor 7/1, shower room 8/1, home cinema 14/2, nursery 17/3 and box room 12/2.
+  Sitting/guest/bedroom 24/4, 27/3, 26/2 -> craft room 19/3, spare bedroom 18/2, family room 18/3,
+  games room 13/3, laundry 13/3, main bedroom 20/3 with walk-in wardrobe 6/1 and en-suite 8/1, kids'
+  bedroom 2 21/3. Landing 8/1 -> 13/1.
+- Outside: garden 31/4 -> 31/4, back garden 5/0 -> 33/8 (washing line with baskets, vegetable plot,
+  sandpit, compost corner, benches on the house wall), east lawn 9/1 -> 22/2 (fire pit with stumps,
+  bike rack, bench and bird bath, bin store), front garden 6/0 -> 11/2 (flower beds, bench between pots).
+Layout: a back door from the hall (0, -10) to the back lawn; the props' lobby moved to the back lawn
+(0, 1, -13.5) because no right-sized room fits the 2 m / 3.5 m spawn rings. Interior doors are 1.4 m
+holes with drawn trims (`_house_door_trim`); `doorways` rows accept a 4th `false` entry for "no
+automatic frame". The House has no `rooms`/`wall_clutter` scatter any more (`build` reads
+`d.get("rooms", [])`); `map_dressing._house` keeps only wall art and the hall clock, and the map 2
+entries in its FLOOR_PROPS/WALL_PROPS/FIXED_SWAP tables are gone. New props (ids 151-160, Tripo
+v3.1 GLBs): Mug, Book Pile, Cushion, Shoe Pair, Towel Stack, Toaster, Kettle, Cooking Pot, Fruit
+Bowl, Vase, each used 3+ times wherever used.
+Hiding pockets: the official audit samples 40 random hunter points within 9 m. In small rooms that
+reports 190 cells / 87 clusters; a nearest-first sampler (`tools/_tmp/hunt_audit_near.gd`, not
+committed) reports 0. The School reads 55 / 0 and the old Office 9 / 0 the same way. The official tool
+is unchanged. No out-of-reach decoys. 8 "prop climbs above 3.8 m" are the audit's absolute height
+test meeting upstairs furniture (3 at the stairwell were there before).
+Deviations from the reference: bedrooms and the kitchen sit at 16-30% types with 3+ copies on their
+own (beds, wardrobes, cookers are singletons); counting the rooms next door (the reference allows it)
+they reach 40-87%. Lawns stay under the density target (they are the outdoor approach).
+Smoke: **H decoy range moved 200-330 -> 600-800** (built 704 on every peer); no other check changed. Full
+suite: all pass (A/B/C/E/L/S/T/G/M/H/I/J/W/K/Q/R/U/N, E included this time). D -Map 2 with 12 bots:
+in-play House server process samples 8.1/11.9/6.3/5.5/9.5 ms (an earlier run 3.4-12.0 with two 26/31 ms
+single-frame samples); the check as a whole still fails on its known first-sample and rotation spikes
+(House lobby 17-36 ms, School rebuild 1.77 s, a 25 ms Playground hunting sample). One D run lost its
+server peer right after Hiding started (no stray processes; the next run was clean).

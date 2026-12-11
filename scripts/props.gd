@@ -1026,6 +1026,17 @@ const PROPS := [
 	{"name": "Binders", "shape": "box", "size": Vector3(0.16, 0.32, 0.26), "color": Color(0.75, 0.2, 0.2)},
 	{"name": "Music Stand", "shape": "box", "size": Vector3(0.5, 1.25, 0.56), "color": Color(0.12, 0.12, 0.13)},
 	{"name": "Snare Drum", "shape": "box", "size": Vector3(0.4, 0.3, 0.35), "color": Color(0.75, 0.15, 0.15)},
+	# House small props (map prop rework, Tripo models in assets/props): ids 151-160.
+	{"name": "Mug", "shape": "cyl", "size": Vector3(0.15, 0.13, 0.12), "color": Color(0.9, 0.86, 0.75)},
+	{"name": "Book Pile", "shape": "box", "size": Vector3(0.32, 0.22, 0.26), "color": Color(0.6, 0.25, 0.2)},
+	{"name": "Cushion", "shape": "box", "size": Vector3(0.5, 0.16, 0.5), "color": Color(0.85, 0.65, 0.2)},
+	{"name": "Shoe Pair", "shape": "box", "size": Vector3(0.36, 0.14, 0.32), "color": Color(0.92, 0.92, 0.92)},
+	{"name": "Towel Stack", "shape": "box", "size": Vector3(0.42, 0.3, 0.32), "color": Color(0.7, 0.85, 0.9)},
+	{"name": "Toaster", "shape": "box", "size": Vector3(0.32, 0.22, 0.2), "color": Color(0.8, 0.2, 0.2)},
+	{"name": "Kettle", "shape": "cyl", "size": Vector3(0.24, 0.28, 0.2), "color": Color(0.92, 0.9, 0.84)},
+	{"name": "Cooking Pot", "shape": "cyl", "size": Vector3(0.36, 0.24, 0.28), "color": Color(0.72, 0.72, 0.74)},
+	{"name": "Fruit Bowl", "shape": "cyl", "size": Vector3(0.36, 0.18, 0.36), "color": Color(0.6, 0.42, 0.25)},
+	{"name": "Vase", "shape": "cyl", "size": Vector3(0.18, 0.48, 0.18), "color": Color(0.2, 0.6, 0.6)},
 ]
 
 static var _meshes := {}
