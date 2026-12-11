@@ -29,11 +29,17 @@
 #   Scenario F: the Official server button - a menu client sees the server "online" through its UDP status
 #               port and joins it with one press; one pointed at a dead address says "not answering" and
 #               fails with the restart hint; the code's official ports match server/prophunt.service.
+#   Scenario Z: lag compensation - tools/lag_comp_check.gd (rewind cap, ray vs every player shape); then a
+#               hunter bot fires at a strafing prop with each shot held back 200 ms (a far server): with the
+#               server's rewind (--lag-comp-assume=200) the shots hit, with --no-lag-comp they mostly miss.
+#   Scenario X: taunt wheel + first-time tips + tuning - a prop bot taunts big, medium, small (+3/+2/+1,
+#               3/2/1 sounds heard by the hunter) and one too early (refused); both players get their
+#               team's three tips (--tips) and finish them; tools/tuning_check.gd (grenade falloff, taunt sizes).
 #   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
 #   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd);
 #               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|O|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|O|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -658,6 +664,85 @@ if ($Only -eq "" -or $Only -eq "F") {
     $gp = [regex]::Match($ph, "OFFICIAL_SERVER_PORT := (\d+)").Groups[1].Value
     $sp = [regex]::Match($ph, "OFFICIAL_STATUS_PORT := (\d+)").Groups[1].Value
     Check ($svc -match "--port=$gp " -and $svc -match "--status-port=$sp ") "F: PH.OFFICIAL_SERVER_PORT/OFFICIAL_STATUS_PORT ($gp/$sp) do not match server/prophunt.service"
+}
+
+# ---------------- Scenario Z: lag compensation (shots checked where the shooter saw the target)
+if ($Only -eq "" -or $Only -eq "Z") {
+    $log = Join-Path $logs "Z_check.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/lag_comp_check.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(60000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $zt = Get-Content $log -Raw -ErrorAction SilentlyContinue
+    Check ($zt -match "lag comp check: OK") "Z: lag comp maths failed (see Z_check.log): $(($zt -split "`n" | Select-String 'FAIL') -join '; ')"
+    $ratios = @{}
+    foreach ($mode in @("comp", "nocomp")) {
+        $port = 29500 + (Get-Random -Maximum 200)
+        $extra = if ($mode -eq "comp") { "--lag-comp-assume=200" } else { "--no-lag-comp" }
+        # Playground (open park): the hunter stands 6 m from a prop that walks left and right.
+        $s = Start-Godot "Z_${mode}_server" @("--dedicated", "--name=Server", "--port=$port", "--map=4", "--autostart=2",
+            "--hide-time=3", "--hunt-time=45", "--first-hunter=Hunter", "--last-stand=0", "--lag-log", $extra, "--quit-after=40")
+        Start-Sleep -Seconds 3
+        $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=38")
+        $h = Start-Godot "Z_${mode}_hunter" (@("--name=Hunter", "--lag-test=hunter", "--place=0.8,5.2,0", "--shot-delay=200") + $opts)
+        $m = Start-Godot "Z_${mode}_prop" (@("--name=Mover", "--lag-test=prop", "--place=0.8,-1,0") + $opts)
+        Wait-All @($s, $h, $m) 50
+        Show @($s, $h, $m)
+        $st = Read-Log $s
+        $ht = Read-Log $h
+        Check ($ht -match "lag test: first shot at Mover, [\d.]+ m away, line of sight clear") "Z ($mode): the hunter had no clear shot at the prop"
+        Check (((Read-Log $m) -match "lag test: prop at")) "Z ($mode): the prop never took its place"
+        $shots = ([regex]::Matches($st, "lag shot: Hunter -> ")).Count
+        $hits = ([regex]::Matches($st, "lag shot: Hunter -> hit Mover")).Count
+        Check ($shots -ge 6) "Z ($mode): only $shots shots reached the server (want 6+)"
+        $ratios[$mode] = if ($shots -gt 0) { $hits / $shots } else { 0 }
+        Write-Host "Z ($mode): $hits of $shots shots hit"
+        foreach ($t in @($st, $ht)) { Check ($t -notmatch "SCRIPT ERROR|Parse Error") "Z ($mode): a log has script errors" }
+        if ($mode -eq "comp") {
+            Check ($st -match "lag comp: Hunter's shots rewound 2\d\d ms \(ping 2\d\d ms\)") "Z: the server never rewound the hunter's shots by its ping"
+        } else {
+            Check ($st -notmatch "lag comp: ") "Z: --no-lag-comp still rewound shots"
+        }
+    }
+    Check ($ratios["comp"] -ge 0.8) "Z: with lag compensation only $([int]($ratios['comp'] * 100))% of shots at the moving prop hit (want 80%+)"
+    Check ($ratios["nocomp"] -le 0.5) "Z: without lag compensation $([int]($ratios['nocomp'] * 100))% still hit - the test no longer shows the lag (want 50% or less)"
+}
+
+# ---------------- Scenario X: taunt wheel sizes, first-time tips, tuning
+if ($Only -eq "" -or $Only -eq "X") {
+    $log = Join-Path $logs "X_tuning.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/tuning_check.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(60000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $xt = Get-Content $log -Raw -ErrorAction SilentlyContinue
+    Check ($xt -match "tuning check: OK") "X: tuning check failed (see X_tuning.log): $(($xt -split "`n" | Select-String 'FAIL') -join '; ')"
+    $port = 29800 + (Get-Random -Maximum 150)
+    $s = Start-Godot "X_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--hide-time=4",
+        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=50")
+    Start-Sleep -Seconds 3
+    $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--quit-on-disconnect", "--quit-after=48")
+    $h = Start-Godot "X_hunter" (@("--name=Watcher") + $opts) # no --bot: stands still, never shoots
+    $t = Start-Godot "X_prop" (@("--name=Taunter", "--bot", "--no-taunt", "--bot-taunt=3,2,1") + $opts)
+    Wait-All @($s, $h, $t) 60
+    Show @($s, $h, $t)
+    $st = Read-Log $s
+    $ht = Read-Log $h
+    $tt = Read-Log $t
+    Check ($st -match "Taunter taunted big \(\+3\)") "X: a big taunt did not score +3"
+    Check ($st -match "Taunter taunted medium \(\+2\)") "X: a medium taunt did not score +2"
+    Check ($st -match "Taunter taunted small \(\+1\)") "X: a small taunt did not score +1"
+    Check ($st -match "Taunter: taunt refused \(cooling down\)") "X: a taunt straight after another was not refused"
+    Check ($ht -match "Taunter taunted \(big, 3 sounds\)" -and $ht -match "Taunter taunted \(medium, 2 sounds\)" `
+        -and $ht -match "Taunter taunted \(small, 1 sound\)") "X: the hunter did not hear the three taunt sizes"
+    Check ($st -match "Loudmouth: Taunter \(3 taunts\)") "X: the round awards did not count the three taunts"
+    foreach ($i in 1..3) {
+        Check ($tt -match "Taunter: tip \(prop $i/3\)") "X: the prop never got tip $i of 3"
+        Check ($ht -match "Watcher: tip \(hunter $i/3\)") "X: the hunter never got tip $i of 3"
+    }
+    Check ($tt -match "tips done \(prop\)") "X: the prop's tips never finished"
+    Check ($ht -match "tips done \(hunter\)") "X: the hunter's tips never finished"
+    foreach ($x in @($st, $ht, $tt)) { Check ($x -notmatch "SCRIPT ERROR|Parse Error") "X: a log has script errors" }
 }
 
 # ---------------- Scenario O: room names - no two separate areas of a map share a name

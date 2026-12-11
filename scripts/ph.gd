@@ -110,10 +110,15 @@ const SCANNER_TIME := 1.5
 const GRENADE_USES := 1
 const GRENADE_FUSE := 2.0
 const GRENADE_RADIUS := 4.0
-const GRENADE_DAMAGE := 70
+# Grenade (retuned 1.17.0, was 70 linear from the centre and a 12 HP miss penalty): full damage only
+# within GRENADE_FULL_RADIUS, then linear to 0 at GRENADE_RADIUS - 43 at 1 m, 29 at 2 m, 14 at 3 m.
+# A near-direct hit still finishes the smallest props (~12% have 50 HP or less; median 70); a blind
+# toss softens and reveals instead of deleting, and a toss that only hits fakes costs 20.
+const GRENADE_DAMAGE := 50
+const GRENADE_FULL_RADIUS := 0.5
 const GRENADE_THROW_SPEED := 10.0
 const GRENADE_THROW_UP := 3.0
-const GRENADE_DECOY_PENALTY := 12 # damage the hunter takes if the blast only hits fake props
+const GRENADE_DECOY_PENALTY := 20 # damage the hunter takes if the blast only hits fake props (was 12)
 
 # Props
 const TAUNT_COOLDOWN := 4.0
@@ -132,6 +137,17 @@ const FREE_CAM_FAST_MULT := 3.0
 const FREE_CAM_BOT_FLIGHT := 0.8 # --bot-freecam test hook: seconds of fast climbing
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
 const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
+# The taunt wheel (1.17.0): hold the taunt key, pick a size, release. Bigger taunts are louder and
+# longer (more sounds in a row, a longer "?" over the prop for hunters) and score more; the cooldown
+# after a taunt follows its size, so big ones score a little faster but give the prop away more.
+# A quick tap is a small taunt (as before). Auto-taunts stay small and score nothing.
+const TAUNT_TIERS := [
+	{"name": "Small", "points": 1, "cooldown": 4.0, "sounds": 1, "db": 2.0, "marker": 1.6},
+	{"name": "Medium", "points": 2, "cooldown": 7.0, "sounds": 2, "db": 7.0, "marker": 2.4},
+	{"name": "Big", "points": 3, "cooldown": 10.0, "sounds": 3, "db": 12.0, "marker": 3.2},
+]
+const TAUNT_TAP_TIME := 0.22 # s: a press shorter than this is a quick small taunt (no wheel)
+const TAUNT_WHEEL_PICK := 40.0 # px of mouse travel before the wheel picks a direction
 # Overhead name tags (1.12.0): fixed on-screen size paper tags, faded by distance, stacked when they overlap.
 const NAME_TAG_PIXEL := 0.0011 # Label3D pixel_size with fixed_size (about 0.65 screen px per tag px at 900p)
 const NAME_TAG_FONT := 40
@@ -152,7 +168,7 @@ const PROP_HEALTH_MAX := 150
 const SCORE_FIND := 3 # hunter finds a prop
 const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
 const SCORE_SURVIVE := 3 # every prop still alive at the end
-const SCORE_TAUNT := 1 # per taunt (limited by TAUNT_COOLDOWN)
+const SCORE_TAUNT := 1 # per small taunt (TAUNT_TIERS has the medium and big scores)
 
 # Footsteps: metres walked per step sound
 const HUNTER_STRIDE := 2.0
@@ -178,6 +194,11 @@ const CROSSHAIR_COLORS := {
 
 # Networking smoothing: higher = remote players follow their real position more tightly.
 const REMOTE_SMOOTHING := 18.0
+# Lag compensation (1.17.0): the server keeps ~1 s of every player's position and checks each shot
+# against where the targets were when the shooter saw them (the shooter's round trip earlier).
+const LAG_COMP_HISTORY_MS := 1000 # position history kept per player
+const LAG_COMP_MAX_MS := 300 # most a shot is rewound: a bigger ping (or a faked one) gets no more
+const LAG_COMP_EXTRA_MS := 17 # one physics tick: history is sampled before players move each tick
 const REMOTE_SNAP_DISTANCE := 6.0
 
 # Physics layers (bit values)
@@ -218,6 +239,19 @@ static func weather_from_name(word: String) -> int:
 	if w in ["snow", "snowy", "2"]:
 		return WEATHER_SNOW
 	return -1
+
+
+## Grenade damage at `dist` m from the blast (0 outside GRENADE_RADIUS).
+static func grenade_damage(dist: float) -> int:
+	if dist >= GRENADE_RADIUS:
+		return 0
+	var f := clampf((dist - GRENADE_FULL_RADIUS) / (GRENADE_RADIUS - GRENADE_FULL_RADIUS), 0.0, 1.0)
+	return roundi(GRENADE_DAMAGE * (1.0 - f))
+
+
+## How far back (ms) a shot from a player with this round trip (ms) is checked, capped.
+static func lag_rewind_ms(rtt_ms: int) -> int:
+	return clampi(rtt_ms + LAG_COMP_EXTRA_MS, 0, LAG_COMP_MAX_MS)
 
 
 static func prop_max_health(prop_id: int) -> int:

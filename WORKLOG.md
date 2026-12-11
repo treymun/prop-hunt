@@ -1608,3 +1608,34 @@ query, reply never bigger, rate limited): online with map/players/phase/ping, no
 restarting, try again in a few seconds), or a version mismatch. Failed or lost official joins say the
 server may be restarting. Host, Join, Practice and the LAN list are unchanged ("Or play with friends").
 New smoke F; service runs `--status-port=47198` (already allowed by ufw and the provider panel).
+
+## 2026-12-11 - 1.17.0: server memory, lag compensation, grenade, first-time tips, taunt wheel (Claude)
+From a read-only review; each claim was checked against the game first.
+- Server memory (claim right): the dedicated server kept every map's prop models cached (~1.3 GB after
+  a full rotation, 1.41 GB peaks; the hosted 1.4 GB limit killed it at the 4th map change). Now a
+  dedicated server frees the old map at once and drops prop models the next map does not use (clients
+  and listen hosts unchanged; `--keep-all-models` restores the old way). This PC: 0.57-0.96 GB settled
+  per map, 1.02 GB peak during a switch; a map seen before builds in 1-2 s instead of 0.4-0.7 s.
+  Real server: SERVER_RUN_RESULT
+- Lag compensation (claim right): the server now keeps 1 s of each living player's position and facing
+  (`PH.LAG_COMP_HISTORY_MS`) and checks AK and shotgun shots against where targets were at the
+  shooter's ping + 17 ms (`PH.lag_rewind_ms`), capped at 300 ms so a high or faked ping buys nothing
+  more. Rewound targets are tested analytically (`scripts/lag_comp.gd`: box, cylinder, sphere,
+  capsule) because moved kinematic bodies only reach the physics space at the next step; walls still
+  block through the normal raycast. Grenades and the sniper are unchanged. New smoke Z: with 200 ms
+  of delay 10/10 shots hit a strafing prop with compensation, 2/16 without.
+- Grenade (claim partly wrong: falloff already existed, 70 to 0 linear over 4 m): now 50 within 0.5 m,
+  falling to 0 at 4 m (43 at 1 m, 29 at 2 m, 14 at 3 m); the miss penalty is 20 (was 12). A direct hit
+  still finishes the four smallest props (43-45 HP); the median prop (70) survives any grenade.
+- First-time tips (claim partly wrong: per-round banners and a lobby hint already existed): the first
+  time a player is a prop, and the first time a hunter, three short tips appear one after another on a
+  sticker above the controls line; each fades after 7-9 s or as soon as the player does it (disguise,
+  freeze, taunt, scan, grenade). Saved as seen in Settings; Settings > HUD "First-time tips" brings
+  them back. Bots and test runs never save them.
+- Taunt wheel (claim right): hold T for a wheel of three sizes - Small +1 (1 sound, 4 s cooldown),
+  Medium +2 (2 sounds, louder, 7 s), Big +3 (3 sounds, loudest, 10 s, a bigger "?!" seen for longer).
+  Mouse direction or 1/2/3 picks, releasing taunts; a quick tap is a small taunt. The server checks
+  the size and the last taunt's cooldown. The 45 s auto-taunt stays (small, no points). Practice bots
+  sometimes go bigger. New smoke X (+ `tools/tuning_check.gd`).
+Needs a human play-test: how lag compensation feels from both sides on a real link, grenade balance,
+tip wording and timing, and whether the wheel is quick enough mid-hunt.

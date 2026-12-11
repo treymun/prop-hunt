@@ -69,6 +69,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--hide-hud` (start with the HUD hidden; F1 toggles it), `--crosshair=red,1.5` (crosshair preset for
     screenshots; never saves), `--graphics=low|medium|high` (preview a quality level for screenshots; never saves).
     `--vsync=0` (VSync off and no frame cap for this run; with `--perf-log` the log then shows uncapped `fps=`/`draws=`; never saves).
+  - Server memory (1.17.0): `--mem-report` (log static memory and cached prop models 3 s after each map
+    build), `--map-cycle=S` (dedicated server in the lobby: change map every S s, for memory runs),
+    `--keep-all-models` (dedicated server: keep every map's prop models cached, the old behaviour).
+  - Lag compensation (1.17.0): `--no-lag-comp` (server: check shots against where targets are now),
+    `--lag-comp-assume=MS` (server: add MS to every measured ping, to test a laggy link on one PC),
+    `--lag-log` (server: log each AK shot's hit or miss and how far it rewound), `--lag-test` (bot: the
+    lag-comp test - a prop strafes, a hunter fires at its centre; with `--place=x,z,yaw`,
+    `--shot-delay=MS` (hold each shot back MS before sending, like a slow link) and `--lag-shots=N`; smoke Z).
+  - Taunts and tips (1.17.0): `--bot-taunt=3,2,1` (prop bot taunts those sizes in turn, then once too
+    early; smoke X), `--taunt-wheel=N` (hold the taunt wheel open on size N, for screenshots), `--tips`
+    (show the first-time tips even if already seen; bots never get them otherwise).
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -100,11 +111,14 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   "admin login: on" and "built map"; then join from the PC: `godot --path . -- --join=<address>
   --port=47197 --name=Probe` (add `--bot --login=<pw> --bot-chat=/map_2` to test an admin map change;
   in Git Bash set `MSYS_NO_PATHCONV=1` or `/map_2` is turned into a Windows path).
-- Sizing (measured 2026-12-11): the server process caches each map's models and materials after its
-  first build, about 450 MB with one map and levelling off near 1.4 GB once all six maps have been
-  played. Map builds there took 4.5-8 s (about 3x this PC). The current 1 vCore / 1.8 GB plan is too
-  small: the 4th map change hit the 1.4 GB `MemoryMax` and the service was killed and restarted.
-  Needs 4 GB RAM (2 vCores recommended). Do not shrink visuals or caches to fit: the owner chose
+- Sizing: up to 1.16.0 the server cached every map's prop models after its first build (about 450 MB
+  with one map, levelling off near 1.4 GB after all six), and the 4th map change hit the 1.4 GB
+  `MemoryMax` and was killed. Since 1.17.0 a dedicated server frees the old map at once and drops prop
+  models the next map does not use (`PropLibrary.begin_model_usage` / `end_model_usage`; players never
+  see a difference - only the server's cache is trimmed, clients keep theirs). Measured on this PC: about
+  0.6-1.0 GB settled per map (House heaviest), 1.02 GB peak during a switch. Map builds take longer the
+  first time a map comes back (models are loaded again). See WORKLOG 1.17.0 for the real-server run.
+  More RAM (4 GB, 2 vCores) is still the comfortable size. Do not shrink visuals to fit: the owner chose
   quality over a smaller server.
 - The same box used to run the Crazy Legs lobby (`clmr-lobbies`, /opt/clmr, also UDP 47197). setup.sh
   disables it and never removes it. To switch back: `systemctl disable --now prophunt && systemctl
@@ -140,14 +154,20 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
    joins through it. Scenario F: the Official server button - a menu client sees a local dedicated server
    online through `--status-port` and joins with `--official-join`; one pointed at a dead address shows
-   "not answering" and fails with the restart hint; the official ports match `server/prophunt.service`. Scenario V: join rules - a client with another build version is refused with a
+   "not answering" and fails with the restart hint; the official ports match `server/prophunt.service`.
+   Scenario Z: lag compensation - `tools/lag_comp_check.gd` (ray-vs-shape maths and the rewind cap), then a
+   hunter bot whose shots are held back 200 ms fires at a strafing prop: with lag compensation at least 80%
+   hit, without it at most half do. Scenario X: the taunt wheel (big/medium/small score +3/+2/+1 and are
+   heard as 3/2/1 sounds, a too-early taunt is refused), each team's three first-time tips, and
+   `tools/tuning_check.gd` (grenade falloff, taunt sizes). Scenario V: join rules - a client with another build version is refused with a
    clear message, a non-admin's command and a wrong `/login` are refused on a dedicated server, an admin's
    `/login` + command works, `/bots` is refused without `--allow-bots`. Q also refuses a 20-shot burst
    (`--fire-hack`) and an out-of-reach disguise (`--disguise-hack`, remote in C too); S hides the hunter's
    HUD and the blindfold must stay up. Fails on any engine error.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
-   `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` while iterating. Add checks for new features.
+   `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
+   `-Only X` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -558,6 +578,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Rounds (lobby -> hiding -> hunting -> round over), fair hunter rotation, scores by name, recap.
 - [x] Smoothing, hit/kill markers, damage flash, confetti, prop health by size, hunter heal on hit.
 - [x] Disguise with room check, unstuck (U), rotation lock (R), 6 taunts + "?" marker, auto-taunt.
+- [x] 1.17.0: taunt wheel (+1/+2/+3), first-time tips per team, lag compensation, grenade falloff retune,
+  dedicated-server model cache trimmed per map.
 - [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
 - [x] 23 multi-part props; maps Warehouse Block and Office; footsteps.
 - [x] Guns (`weapons.gd`): hunters carry a detailed **AK-47** (curved mag, wood furniture, sights, gas
@@ -1156,7 +1178,9 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 ## Known limitations (now)
 - Client-authoritative movement (fine for friends, trivially cheatable).
 - Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
-- The server's hit check uses the server's (smoothed) copy of a prop, so very fast-moving props can be slightly behind.
+- The server's hit check rewinds targets to the shooter's ping (lag compensation, 1.17.0: AK and shotgun,
+  capped at 300 ms); grenades and the sniper still use where targets are now. The rewound position is
+  the server's (smoothed) copy, so it can still be a few ms off what the shooter saw.
 - Props are built from primitive shapes and procedural 128 px materials (no imported models/PBR textures yet);
   the House (pitched roof, painted ceilings, crown moulding), Office (interior ceiling grid, distant
   skyline) and Warehouse Block, Supermarket and School have solid roofs/ceilings and ceiling lights; the other maps are still

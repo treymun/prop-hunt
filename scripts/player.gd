@@ -58,6 +58,12 @@ var alive := true:
 var score := 0
 var finds := 0 # match stats shown on the Tab scoreboard (server-owned, synced)
 var taunts := 0
+var taunt_wheel_open := false # owner: the taunt key is held and the wheel is up
+var taunt_pick := 0 # owner: the wheel's highlighted size (PH.TAUNT_TIERS index)
+var _taunt_held := 0.0
+var _taunt_aim := Vector2.ZERO
+var _taunt_cd_total := 0.0 # owner: the running cooldown's full length (for the wheel's countdown)
+var _last_taunt_tier := 0 # server: the last taunt's size (its cooldown applies)
 var deaths := 0 # times this match the player was killed (server-owned, synced)
 var survived := 0.0 # seconds alive during hunts this match
 var armed := false: # Last Stand: the last prop has a sniper rifle
@@ -582,6 +588,8 @@ func set_name_tag_lift(px: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
+	if taunt_wheel_open and _taunt_wheel_input(event):
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
 		if zoomed: # slower aim through the scope, scaled with the zoom
@@ -644,8 +652,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_reload() # hunters: reload the AK
 	elif event.is_action_pressed("clone"):
 		_use_clone()
-	elif event.is_action_pressed("taunt"):
-		_try_taunt()
+	elif event.is_action_pressed("taunt") and not event.is_echo():
+		_open_taunt_wheel()
 	elif event.is_action_pressed("unstuck"):
 		_try_unstuck()
 
@@ -660,6 +668,15 @@ func _physics_process(delta: float) -> void:
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	_update_recoil(delta)
 	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
+	if Net.args.has("taunt-wheel") and team == PH.Team.PROP and alive and not taunt_wheel_open 			and _game().phase == PH.Phase.HUNTING: # debug: hold the wheel open on a size, for screenshots
+		_open_taunt_wheel()
+		taunt_pick = clampi(int(Net.args["taunt-wheel"]) - 1, 0, PH.TAUNT_TIERS.size() - 1)
+		_taunt_aim = Vector2(PH.TAUNT_WHEEL_PICK, 0) # counts as a pick, not a tap
+	if taunt_wheel_open:
+		_taunt_held += delta
+		var ph: int = _game().phase
+		if not alive or team != PH.Team.PROP or armed or (ph != PH.Phase.HIDING and ph != PH.Phase.HUNTING) 				or _game().input_blocked():
+			_close_taunt_wheel(false) # died, armed, round over or a menu opened: no taunt
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
 	_disguise_cd = maxf(_disguise_cd - delta, 0.0)
 	_speed_burst_left = maxf(_speed_burst_left - delta, 0.0)
@@ -950,6 +967,8 @@ func _wants(action: String) -> bool:
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
 			return true
+		if action == "shoot" and Net.args.has("lag-test"):
+			return false # the lag test fires its own timed shots
 		if action == "shoot":
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
 			return not Net.args.has("bot-scan-near")
@@ -1776,24 +1795,78 @@ func _server_clone() -> void:
 
 # ---------------------------------------------------------------- taunt
 
-func _try_taunt() -> void:
+## Owner: the taunt key went down. The wheel opens (a quick tap still taunts small on release).
+func _open_taunt_wheel() -> void:
+	if team != PH.Team.PROP or not alive or armed:
+		return
+	var phase: int = _game().phase
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	taunt_wheel_open = true
+	taunt_pick = 0
+	_taunt_held = 0.0
+	_taunt_aim = Vector2.ZERO
+
+
+## Owner, while the wheel is up: the mouse picks a size (left small, up medium, right big) and does
+## not turn the view; 1/2/3 pick and taunt at once; releasing the key taunts. True = event used.
+func _taunt_wheel_input(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion:
+		_taunt_aim = (_taunt_aim + (event as InputEventMouseMotion).relative).limit_length(PH.TAUNT_WHEEL_PICK * 2.0)
+		if _taunt_aim.length() >= PH.TAUNT_WHEEL_PICK:
+			var a := _taunt_aim.angle() # 0 = right, -PI/2 = up
+			taunt_pick = 2 if absf(a) < PI * 0.25 else (1 if a < -PI * 0.25 and a > -PI * 0.75 else 0)
+		return true
+	for i in 3:
+		if event.is_action_pressed("weapon_%d" % (i + 1)):
+			taunt_pick = i
+			_close_taunt_wheel(true)
+			return true
+	if event.is_action_released("taunt"):
+		_close_taunt_wheel(true)
+		return true
+	return false
+
+
+func _close_taunt_wheel(fire: bool) -> void:
+	if not taunt_wheel_open:
+		return
+	taunt_wheel_open = false
+	if fire:
+		_try_taunt(0 if _taunt_held < PH.TAUNT_TAP_TIME and _taunt_aim.length() < PH.TAUNT_WHEEL_PICK else taunt_pick)
+
+
+func taunt_cooldown_left() -> float:
+	return _taunt_cd
+
+
+func taunt_cooldown_total() -> float:
+	return _taunt_cd_total
+
+
+func _try_taunt(tier := 0) -> void:
 	if team != PH.Team.PROP or not alive or _taunt_cd > 0.0:
 		return
-	_taunt_cd = PH.TAUNT_COOLDOWN
-	_request_taunt.rpc_id(1)
+	tier = clampi(tier, 0, PH.TAUNT_TIERS.size() - 1)
+	_taunt_cd = float(PH.TAUNT_TIERS[tier]["cooldown"])
+	_taunt_cd_total = _taunt_cd
+	_request_taunt.rpc_id(1, tier)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _request_taunt() -> void:
+func _request_taunt(tier: int = 0) -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
 		return
-	if Time.get_ticks_msec() - last_taunt_ms < int((PH.TAUNT_COOLDOWN - 0.5) * 1000.0):
+	# The cooldown of the last taunt's size (half a second of slack for the network).
+	var cd := float(PH.TAUNT_TIERS[_last_taunt_tier]["cooldown"])
+	if Time.get_ticks_msec() - last_taunt_ms < int((cd - 0.5) * 1000.0):
+		print("[PH] %s: taunt refused (cooling down)" % display_name)
 		return
-	server_taunt(true)
+	server_taunt(true, clampi(tier, 0, PH.TAUNT_TIERS.size() - 1))
 
 
 ## Server: make this prop taunt. `award` = points (player-triggered); false for auto-taunts.
-func server_taunt(award: bool) -> void:
+func server_taunt(award: bool, tier := 0) -> void:
 	var game := _game()
 	if team != PH.Team.PROP or not alive:
 		return
@@ -1801,38 +1874,62 @@ func server_taunt(award: bool) -> void:
 		return
 	last_taunt_ms = Time.get_ticks_msec()
 	var auto := not award # an auto-taunt; a player's own taunt during HIDING also scores 0 but is not one
-	var kind := "taunted" if award else ("auto-taunted (frozen)" if freezing else "auto-taunted")
+	if auto:
+		tier = 0 # auto-taunts stay small
+	_last_taunt_tier = tier
+	var size := str(PH.TAUNT_TIERS[tier]["name"]).to_lower()
+	var kind := ("taunted %s" % size) if award else ("auto-taunted (frozen)" if freezing else "auto-taunted")
 	if award and game.phase != PH.Phase.HUNTING:
 		award = false # hunters are blindfolded while props hide: no points for a free taunt
-		kind = "taunted while hiding"
-	print("[PH] %s %s (+%d)" % [display_name, kind, PH.SCORE_TAUNT if award else 0])
+		kind = "taunted %s while hiding" % size
+	var points: int = int(PH.TAUNT_TIERS[tier]["points"]) if award else 0
+	print("[PH] %s %s (+%d)" % [display_name, kind, points])
 	if award:
-		score += PH.SCORE_TAUNT
+		score += points
 		taunts += 1
 		game.note_taunt(display_name)
 		game.note_round_taunt(peer_id)
-	_taunt.rpc(randi() % PH.TAUNT_KINDS, auto)
+	var kinds: Array = []
+	var bag := range(PH.TAUNT_KINDS)
+	bag.shuffle()
+	for i in int(PH.TAUNT_TIERS[tier]["sounds"]):
+		kinds.append(bag[i]) # different sounds back to back
+	_taunt.rpc(kinds, auto, tier)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _taunt(kind: int, forced: bool) -> void:
+func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	var game := _game()
-	print("[PH] %s: %s %s" % [Net.local_name, display_name, "auto-taunted" if forced else "taunted"])
-	Sfx.play_at(game, "taunt%d" % clampi(kind, 0, PH.TAUNT_KINDS - 1), global_position + Vector3.UP * 0.5, 2.0)
+	tier = clampi(tier, 0, PH.TAUNT_TIERS.size() - 1)
+	var t: Dictionary = PH.TAUNT_TIERS[tier]
+	print("[PH] %s: %s %s" % [Net.local_name, display_name, "auto-taunted" if forced else "taunted (%s, %s)" % [
+		str(t["name"]).to_lower(), PH.plural(kinds.size(), "sound")]])
+	_play_taunt_sounds(game, kinds, float(t["db"]))
 	game.taunt_log.append([global_position, Time.get_ticks_msec()]) # practice-bot hunters "hear" it
 	if game.taunt_log.size() > 32:
 		game.taunt_log = game.taunt_log.slice(-16)
 	var me: Node = game.local_player()
 	if me and me.team == PH.Team.HUNTER and me.alive:
-		_taunt_marker(game)
+		_taunt_marker(game, float(t["marker"]), tier == PH.TAUNT_TIERS.size() - 1)
 	if forced and is_multiplayer_authority():
 		game.notice("You were quiet too long - auto-taunt!")
 
 
+## Taunt sounds one after another from this prop (it may move between them: they follow it).
+func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
+	for i in kinds.size():
+		if i > 0:
+			await get_tree().create_timer(0.62).timeout
+			if not is_instance_valid(self) or not is_inside_tree() or not alive:
+				return
+		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_KINDS - 1),
+			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5)
+
+
 ## Hunters see a "?" float up where the taunt came from (through walls, briefly).
-func _taunt_marker(game: Node) -> void:
+func _taunt_marker(game: Node, time := PH.TAUNT_MARKER_TIME, big := false) -> void:
 	var l := Label3D.new()
 	l.text = "?"
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1845,8 +1942,11 @@ func _taunt_marker(game: Node) -> void:
 	l.global_position = global_position + Vector3.UP * (_form_height(current_form()) + 0.6)
 	var tw := l.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y + 1.0, PH.TAUNT_MARKER_TIME)
-	tw.tween_property(l, "modulate:a", 0.0, PH.TAUNT_MARKER_TIME)
+	if big:
+		l.text = "?!"
+		l.font_size = 120
+	tw.tween_property(l, "position:y", l.position.y + 1.0, time)
+	tw.tween_property(l, "modulate:a", 0.0, time)
 	tw.chain().tween_callback(l.queue_free)
 
 
@@ -1953,6 +2053,9 @@ func _bot_think(delta: float, game: Node) -> void:
 	if brain:
 		brain.think(delta, game)
 		return
+	if Net.args.has("lag-test"):
+		_lag_test_tick(delta, game)
+		return
 	if Net.args.has("bot-freeze-toggle"):
 		_bot_freeze_tick(delta, game)
 	if Net.args.has("disguise-hack") and alive and team == PH.Team.PROP and not armed 			and game.phase == PH.Phase.HUNTING and _disguise_cd <= 0.0:
@@ -1981,6 +2084,18 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
 		game.send_chat("/login " + str(Net.args["login"]))
 		Net.args.erase("login")
+	if Net.args.has("bot-taunt") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HUNTING 			and _taunt_cd <= 0.0: # test hook: taunt these sizes in turn (1 small .. 3 big), then once too early
+		var order := str(Net.args["bot-taunt"]).split(",", false)
+		if order.is_empty():
+			Net.args.erase("bot-taunt")
+		else:
+			var tier := clampi(int(order[0]) - 1, 0, PH.TAUNT_TIERS.size() - 1)
+			order.remove_at(0)
+			Net.args["bot-taunt"] = ",".join(order)
+			print("[PH] %s: test taunt %s" % [Net.local_name, PH.TAUNT_TIERS[tier]["name"]])
+			_try_taunt(tier)
+			if order.is_empty():
+				_request_taunt.rpc_id(1, 2) # straight away: the server must refuse it (cooldown)
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces, | splits lines)
 		for line in str(Net.args["bot-chat"]).split("|", false):
 			game.send_chat(line.replace("_", " "))
@@ -2079,6 +2194,68 @@ func _bot_think(delta: float, game: Node) -> void:
 			var d := decoy.global_position + Vector3.UP * 0.6 - camera.global_position
 			head.rotation.y = atan2(-d.x, -d.z)
 			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+
+
+var _lag_placed := false
+var _lag_flip := 0.0
+var _lag_sign := 1.0
+var _lag_shots := 0
+var _lag_next := 0.0
+var _lag_queue: Array = [] # [send at msec, origin, dir]
+
+
+## Test hook (smoke Z, lag compensation). `--lag-test=prop`: take the spawn crate, stand at --place
+## and walk left and right. `--lag-test=hunter`: stand at --place, aim exactly at the nearest prop as
+## this client shows it, and fire --lag-shots AK shots, each held back --shot-delay ms before it is
+## sent (the shot's trip to a far server), so the target has moved on by the time the server sees it.
+func _lag_test_tick(delta: float, game: Node) -> void:
+	var role := str(Net.args["lag-test"])
+	var now := Time.get_ticks_msec()
+	while not _lag_queue.is_empty() and int(_lag_queue[0][0]) <= now:
+		var shot: Array = _lag_queue.pop_front()
+		_server_shoot.rpc_id(1, shot[1], shot[2], 0)
+	_bot_move = Vector2.ZERO
+	if not alive:
+		return
+	if role == "prop" and team == PH.Team.PROP and prop_id < 0 and game.phase != PH.Phase.LOBBY:
+		prop_id = 0 # the spawn crate: always allowed, the same shape every run
+	if game.phase != PH.Phase.HUNTING:
+		return
+	if not _lag_placed and Net.args.has("place"):
+		_lag_placed = true
+		var v := str(Net.args["place"]).split(",")
+		global_position = Vector3(float(v[0]), global_position.y, float(v[1]))
+		head.rotation.y = deg_to_rad(float(v[2]) if v.size() > 2 else 0.0)
+		velocity = Vector3.ZERO
+		_lag_next = 1.5 # let the move reach the server and the other client first
+		print("[PH] lag test: %s at %s" % [role, str(global_position.snapped(Vector3(0.01, 0.01, 0.01)))])
+		return
+	if role == "prop" and team == PH.Team.PROP:
+		_lag_flip -= delta
+		if _lag_flip <= 0.0:
+			_lag_flip = 0.9
+			_lag_sign = -_lag_sign
+		_bot_move = Vector2(_lag_sign, 0.0)
+	elif role == "hunter" and team == PH.Team.HUNTER:
+		var target: Node3D = game.nearest_living(global_position, PH.Team.PROP)
+		if target == null:
+			return
+		var h: float = PropLibrary.size(target.current_form()).y if target.current_form() >= 0 else 1.0
+		var aim: Vector3 = target.global_position + Vector3.UP * h * 0.5
+		var d := aim - camera.global_position
+		head.rotation.y = atan2(-d.x, -d.z)
+		head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+		_lag_next -= delta
+		if _lag_next <= 0.0 and _lag_shots < int(Net.args.get("lag-shots", 16)) and ak_ammo > 0 and weapon == 0:
+			_lag_next = 0.3
+			_lag_shots += 1
+			var origin := camera.global_position
+			if _lag_shots == 1:
+				var clear := get_world_3d().direct_space_state.intersect_ray(
+					PhysicsRayQueryParameters3D.create(origin, aim, PH.LAYER_WORLD, [get_rid()])).is_empty()
+				print("[PH] lag test: first shot at %s, %.1f m away, line of sight %s" % [target.display_name,
+					d.length(), "clear" if clear else "BLOCKED"])
+			_lag_queue.append([now + int(Net.args.get("shot-delay", 0)), origin, (aim - origin).normalized()])
 
 
 ## --bot-freecam test hook: a dead prop toggles the free camera and climbs at the fast speed.

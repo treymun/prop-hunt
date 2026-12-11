@@ -24,6 +24,8 @@ var max_fps := 0 # frame cap, one of PH.MAX_FPS_CHOICES (0 = unlimited)
 var msaa := 0 # 3D anti-aliasing: 0 off, 1 = 2x, 2 = 4x
 var graphics_quality := 1 # 0 low, 1 medium, 2 high (materials + lighting quality)
 var show_fps := false # small FPS counter in the HUD corner
+var tips_enabled := true # first-time tips for each team (1.17.0); turning it back on shows them again
+var tips_done: Array = [] # teams whose first-time tips have been shown: "prop", "hunter"
 var mute_unfocused := false # silence the game while its window is in the background
 var announcer := true # announcer voice lines (hide, hunt, last stand, winner, time left)
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
@@ -73,6 +75,9 @@ func _ready() -> void:
 		msaa = clampi(int(cfg.get_value("video", "msaa", msaa)), 0, 2)
 		graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", graphics_quality)), 0, 2)
 		show_fps = bool(cfg.get_value("hud", "show_fps", show_fps))
+		tips_enabled = bool(cfg.get_value("hud", "tips_enabled", tips_enabled))
+		var done: Variant = cfg.get_value("hud", "tips_done", tips_done)
+		tips_done = (done as Array).duplicate() if done is Array else []
 		mute_unfocused = bool(cfg.get_value("audio", "mute_unfocused", mute_unfocused))
 		announcer = bool(cfg.get_value("audio", "announcer", announcer))
 		player_name = str(cfg.get_value("player", "name", player_name))
@@ -111,6 +116,8 @@ func save() -> void:
 	cfg.set_value("video", "msaa", msaa)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("audio", "mute_unfocused", mute_unfocused)
+	cfg.set_value("hud", "tips_enabled", tips_enabled)
+	cfg.set_value("hud", "tips_done", tips_done)
 	cfg.set_value("audio", "announcer", announcer)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)

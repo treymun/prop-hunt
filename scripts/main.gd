@@ -58,8 +58,9 @@ object (not a player) hurts the hunter, so watch for the objects that move.
 
 [font_size=22][color=#c4241a]Props[/color][/font_size]
 E - disguise as the object you're looking at (up to 6 m). Pick something that has twins nearby.
-F - drop a frozen decoy copy (once per round).  T - taunt (+1).  R - lock facing.  U - unstuck.
-If you don't taunt for 45 s you taunt anyway, so keep moving between hiding spots.
+F - drop a frozen decoy copy (once per round).  R - lock facing.  U - unstuck.
+Hold T for the taunt wheel: small +1, medium +2, big +3 (louder and longer; tap T for small).
+If you don't taunt for 45 s you taunt anyway (small, no points), so keep moving between spots.
 "EYES ON YOU" means a hunter is aiming right at you. A red edge means you were hit;
 if you survive a hit you get a 1 s speed burst to escape.
 [color=#b07a00]Last Stand:[/color] the last prop gets a sniper rifle with 5 rounds that drops a hunter
@@ -67,7 +68,7 @@ in one shot. Right click to zoom, Shift to steady. Each shot shows the hunters w
 
 [font_size=22][color=#c4241a]Hunters[/color][/font_size]
 Left click - shoot the AK-47.  Right click - aim.  1/2 - AK/shotgun.  R - reload.
-Q - scanner (2/round).  G - grenade (1/round).
+Q - scanner (2/round).  G - grenade (1/round; costs 20 health if it only hits fakes).
 Shooting a fake prop costs 3 health (an orange "FAKE" warning); every hit on a real prop
 gives 2 back. Listen for taunts - they are louder the closer you are.
 The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
@@ -486,6 +487,11 @@ func _build_pause_menu() -> void:
 	_header(hud, "Info")
 	_check(hud, "Show FPS counter", Settings.show_fps,
 		func(on: bool) -> void: Settings.show_fps = on)
+	_check(hud, "First-time tips (turn on again to see them again)", Settings.tips_enabled,
+		func(on: bool) -> void:
+			Settings.tips_enabled = on
+			if on:
+				Settings.tips_done = [])
 
 	var body := _tab("Match (host)")
 	_host_tab = body.get_parent().get_parent() # the tab page is the ScrollContainer

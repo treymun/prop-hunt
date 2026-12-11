@@ -45,6 +45,10 @@ var status_text := "" # round result + recap lines, shown at ROUND_OVER
 var last_stand_id := 0 # peer id of the armed last prop this round (0 = none yet)
 var _round_props_start := 0
 var _snipes := 0
+var _map_cycle_timer := 0.0
+var _pos_history := {} # server: peer id -> [[msec, position, collision yaw], ...] for lag compensation
+var _lag_comp := true
+var _lag_comp_logged := {} # peer id -> true once its first rewound shot is logged
 var map_id := 0:
 	set(v):
 		var changed := v != map_id
@@ -156,6 +160,7 @@ func _ready() -> void:
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		_perf_log = Net.args.has("perf-log")
+		_lag_comp = not Net.args.has("no-lag-comp")
 		_admin_password = str(Net.args.get("admin-password", "")).strip_edges()
 		if _admin_password.is_empty(): # the hosted server keeps it in an env file, out of the process list
 			_admin_password = OS.get_environment("PROPHUNT_ADMIN_PASSWORD").strip_edges()
@@ -328,15 +333,42 @@ func _rebuild_with_card() -> void:
 
 
 func _build_map() -> void:
+	# Dedicated servers hold one map's prop models at a time (1.17.0): the old map is freed at once
+	# (not at the end of the frame) and its models dropped before the new map loads. Holding every
+	# map's models took the hosted server to ~1.3 GB and its 1.8 GB VPS killed it.
+	var lean := Net.dedicated and not Net.args.has("keep-all-models")
+	var freed := 0
 	if _map:
 		remove_child(_map)
-		_map.queue_free()
+		if lean:
+			_map.free()
+		else:
+			_map.queue_free()
+		_map = null
+	if lean:
+		freed = PropLibrary.begin_model_usage(map_id)
 	var t0 := Time.get_ticks_msec()
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
+	if lean:
+		freed += PropLibrary.end_model_usage(map_id)
+		if freed > 0:
+			print("[PH] %s: released %d prop models the new map does not use" % [Net.local_name, freed])
 	print("[PH] %s: built map %s (%d decoys%s) in %d ms" % [Net.local_name, MapBuilder.map_name(map_id),
 		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else "", Time.get_ticks_msec() - t0])
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
+	if Net.args.has("mem-report"):
+		get_tree().create_timer(3.0).timeout.connect(_mem_report)
+
+
+## --mem-report: memory and cache sizes after each map build (the hosted server's memory checks).
+func _mem_report() -> void:
+	print("[PH] mem: %s: static %d MB (peak %d MB), %d objects, %d resources, %d nodes; prop models cached %d, prop meshes %d, shapes %d, materials %d" % [
+		MapBuilder.map_name(map_id), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0),
+		int(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), PropLibrary.cached_model_count(),
+		PropLibrary._meshes.size(), PropLibrary._shapes.size(), Materials._materials.size()])
 
 
 func _add_phase_sync() -> void:
@@ -370,6 +402,11 @@ func _process(delta: float) -> void:
 		return
 	if _perf_log:
 		_perf_tick(delta)
+	if Net.args.has("map-cycle") and phase == PH.Phase.LOBBY: # test hook: next map every S s (memory checks)
+		_map_cycle_timer += delta
+		if _map_cycle_timer >= float(Net.args["map-cycle"]):
+			_map_cycle_timer = 0.0
+			_change_map((map_id + 1) % MapBuilder.count())
 	match phase:
 		PH.Phase.LOBBY:
 			if _autostart > 0 and Net.players.size() >= _autostart:
@@ -1490,6 +1527,87 @@ func _auto_taunt() -> void:
 			p.server_taunt(false) # frozen props too: freezing must not let a prop sit silent forever
 
 
+## Server: record where every living player is, each physics tick (lag compensation).
+func _physics_process(_delta: float) -> void:
+	if not multiplayer.is_server() or not Net.is_online() or not _lag_comp:
+		return
+	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		if not _pos_history.is_empty():
+			_pos_history.clear() # a new round starts clean (spawns and respawns are teleports)
+		return
+	var now := Time.get_ticks_msec()
+	for p in all_players():
+		if not p.alive:
+			_pos_history.erase(p.peer_id)
+			continue
+		var h: Array = _pos_history.get(p.peer_id, [])
+		h.append([now, p.global_position, p.collision.rotation.y])
+		while h.size() > 2 and now - int(h[0][0]) > PH.LAG_COMP_HISTORY_MS:
+			h.pop_front()
+		_pos_history[p.peer_id] = h
+
+
+## Server: where player `id` was at time `t` (ms), interpolated; [] if unknown.
+func _history_at(id: int, t: int) -> Array:
+	var h: Array = _pos_history.get(id, [])
+	if h.is_empty() or t >= int(h[-1][0]):
+		return []
+	for i in range(h.size() - 1, 0, -1):
+		var a: Array = h[i - 1]
+		if int(a[0]) <= t:
+			var b: Array = h[i]
+			if (a[1] as Vector3).distance_to(b[1]) > PH.REMOTE_SNAP_DISTANCE: # a teleport between samples
+				return b if int(b[0]) - t < t - int(a[0]) else a
+			var f := clampf(float(t - int(a[0])) / maxf(float(int(b[0]) - int(a[0])), 1.0), 0.0, 1.0)
+			return [t, (a[1] as Vector3).lerp(b[1], f), lerp_angle(float(a[2]), float(b[2]), f)]
+	return h[0] # older than the history: the oldest sample (the cap keeps this rare)
+
+
+## Server: where every other living player was when the shooter saw them (the shooter's
+## server-measured round trip ago, capped at PH.LAG_COMP_MAX_MS): [[player, shape transform, shape]].
+## Nothing is moved: physics bodies only take a new position at the next physics step, so the shot
+## is tested against these shapes directly (_cast_shot).
+func _rewind_for(shooter: Node) -> Array:
+	if not _lag_comp or shooter.peer_id == multiplayer.get_unique_id():
+		return [] # the host's own player sees the server's world as it is
+	var rtt := Net.peer_rtt_ms(shooter.peer_id) + int(Net.args.get("lag-comp-assume", 0))
+	var ms := PH.lag_rewind_ms(rtt)
+	var t := Time.get_ticks_msec() - ms
+	var out: Array = []
+	for p in all_players():
+		if p == shooter or not p.alive or p.collision == null or p.collision.shape == null:
+			continue
+		var s := _history_at(p.peer_id, t)
+		if s.is_empty():
+			continue
+		var xf := Transform3D(Basis(Vector3.UP, float(s[2])), s[1] as Vector3) 			* Transform3D(Basis.IDENTITY, p.collision.position)
+		out.append([p, xf, p.collision.shape])
+	if not _lag_comp_logged.has(shooter.peer_id) and not out.is_empty():
+		_lag_comp_logged[shooter.peer_id] = true
+		print("[PH] lag comp: %s's shots rewound %d ms (ping %d ms%s)" % [shooter.display_name, ms, rtt,
+			", capped" if rtt + PH.LAG_COMP_EXTRA_MS > PH.LAG_COMP_MAX_MS else ""])
+	shooter.set_meta("rewound_ms", ms if not out.is_empty() else 0)
+	return out
+
+
+## Server: one shot ray. With rewound players (_rewind_for) the world is cast without them and each
+## is tested at its rewound place; the nearer of the two wins. Same result shape as intersect_ray.
+func _cast_shot(shooter: Node, origin: Vector3, to: Vector3, rewound: Array) -> Dictionary:
+	var exclude: Array[RID] = [shooter.get_rid()]
+	for r: Array in rewound:
+		exclude.append((r[0] as CollisionObject3D).get_rid())
+	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, exclude)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var best := origin.distance_to(hit["position"]) if not hit.is_empty() else origin.distance_to(to)
+	var dir := (to - origin).normalized()
+	for r: Array in rewound:
+		var d := LagComp.ray_shape(origin, dir, r[1], r[2])
+		if d >= 0.0 and d < best:
+			best = d
+			hit = {"collider": r[0], "position": origin + dir * d, "normal": -dir}
+	return hit
+
+
 ## Server: a hunter asked to fire. Ray(s) cast in the server's world.
 func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> void:
 	if phase != PH.Phase.HUNTING or not shooter.alive:
@@ -1537,7 +1655,12 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		return
 	var to := origin + dir * PH.SHOT_RANGE
 	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var moved := _rewind_for(shooter)
+	var hit := _cast_shot(shooter, origin, to, moved) if not moved.is_empty() 		else get_world_3d().direct_space_state.intersect_ray(q)
+	if Net.args.has("lag-log"): # test hook (smoke Z): what each shot hit
+		var c0: Variant = hit.get("collider")
+		print("[PH] lag shot: %s -> %s (rewound %d ms)" % [shooter.display_name,
+			"hit " + str(c0.display_name) if c0 is PlayerScript else "miss", int(shooter.get_meta("rewound_ms", 0)) if not moved.is_empty() else 0])
 	var hit_prop := false
 	if not hit.is_empty():
 		to = hit["position"]
@@ -1618,13 +1741,17 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var decoy_hits := 0
 	var clone_fooled := {} # clone owner id -> true, counted once per shotgun blast
 	var impacts: Array = [] # [pos, normal, group] for a few world pellet hits (effects only)
+	var moved := _rewind_for(shooter)
+	var hits: Array = []
 	for i in PH.SHOTGUN_PELLETS:
 		var ang := randf() * TAU
 		var spread := sqrt(randf()) * max_offset
 		var pellet_dir := (dir + basis.x * cos(ang) * spread + basis.y * sin(ang) * spread).normalized()
 		var to := origin + pellet_dir * PH.SHOTGUN_RANGE
-		var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		hits.append([to, _cast_shot(shooter, origin, to, moved)])
+	for pellet: Array in hits:
+		var to: Vector3 = pellet[0]
+		var hit: Dictionary = pellet[1]
 		if hit.is_empty():
 			ends.append(to)
 			continue
@@ -1846,7 +1973,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		if not _blast_reaches(pos, [p.global_position + Vector3.UP * h * 0.5, p.global_position + Vector3.UP * h * 0.9], g_rid, null):
 			blocked += 1
 			continue
-		var dmg := roundi(PH.GRENADE_DAMAGE * (1.0 - dist / PH.GRENADE_RADIUS))
+		var dmg := PH.grenade_damage(dist)
 		if dmg <= 0:
 			continue
 		hit_props += 1

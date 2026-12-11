@@ -282,6 +282,16 @@ func _ready() -> void:
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_center.offset_top = -200 # sit above the crosshair
 
+	# First-time tips for each team, and the props' taunt wheel (1.17.0).
+	var tips := preload("res://scripts/tips.gd").new()
+	tips.name = "Tips"
+	tips.game = game
+	add_child(tips)
+	var wheel := preload("res://scripts/taunt_wheel.gd").new()
+	wheel.name = "TauntWheel"
+	wheel.game = game
+	add_child(wheel)
+
 	# Small hint under the lobby's start prompt, for a player's first two rounds.
 	_new_hint = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
 	_new_hint.text = "New here?  Press Esc > How to play"
@@ -1779,8 +1789,8 @@ func _help(me: Node, phase: int) -> String:
 	if me.armed:
 		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim" % [_k("shoot"), _k("spectate_prev"), _k("sprint")]
 	if me.team == PH.Team.PROP:
-		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  %s taunt (+%d)  ·  %s freeze  ·  %s unstuck" % [
-			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), PH.SCORE_TAUNT, _k("freeze"), _k("unstuck")]
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s freeze  ·  %s unstuck" % [
+			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("freeze"), _k("unstuck")]
 	return ""
 
 

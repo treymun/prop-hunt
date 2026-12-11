@@ -505,6 +505,18 @@ func _fail_join(text: String) -> void:
 	connection_failed.emit(text)
 
 
+## Server: a peer's round trip in ms as ENet measures it (0 for this process's own player). The server
+## measures it itself, so a client cannot claim a bigger ping than it has.
+func peer_rtt_ms(id: int) -> int:
+	if id == multiplayer.get_unique_id():
+		return 0
+	var mp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if mp == null:
+		return 0
+	var ep: ENetPacketPeer = mp.get_peer(id)
+	return 0 if ep == null else roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+
 ## Server: every client's round trip time, so clients see everyone's ping on the scoreboard
 ## (before 1.15.0 a client saw only its own link to the host; other rows showed "-").
 func _broadcast_pings() -> void:

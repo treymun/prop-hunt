@@ -140,7 +140,9 @@ func _think_prop(delta: float, game: Node) -> void:
 		if _taunt_t <= 0.0:
 			_taunt_t = _rng.randf_range(35.0, 70.0)
 			if _rng.randf() < float(PH.BOT_TAUNT_CHANCE[skill]):
-				p._try_taunt()
+				# Mostly small taunts; bolder bots go bigger now and then (the taunt wheel).
+				var roll := _rng.randf()
+				p._try_taunt(2 if roll < 0.08 + 0.06 * skill else (1 if roll < 0.35 else 0))
 		# a hunter staring at us from close by, or getting shot: run for it
 		var threat := _closest_hunter(game)
 		var close := false

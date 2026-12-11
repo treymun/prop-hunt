@@ -1078,6 +1078,14 @@ static var _model_scenes := {} # prop id -> PackedScene or null
 static var _model_fit := {} # prop id -> Transform3D fitting the model into `size`
 
 
+static func cached_model_count() -> int:
+	var n := 0
+	for id in _model_scenes:
+		if _model_scenes[id] != null:
+			n += 1
+	return n
+
+
 static func model_path(id: int) -> String:
 	return PROP_MODEL_DIR + str(PROPS[id]["name"]).to_lower().replace(" ", "_") + ".glb"
 
@@ -1114,7 +1122,43 @@ static func finish_warm() -> void:
 			_warm_collected[path] = true
 
 
+## Dedicated servers keep only the models the current map uses (game.gd calls these around each
+## build). A server holding every map's models reached ~1.3 GB after a full map rotation and the
+## 1.8 GB VPS killed it (1.17.0). Clients and listen servers keep everything (fast map changes).
+static var _models_in_use := {} # prop id -> true: models asked for since the last begin_model_usage()
+
+
+static var _map_models := {} # map id -> {prop id: true}: the models that map used when last built
+
+
+## Before building `map_key`: drop every cached model that map is not known to use (all of them on
+## its first visit), so the old map's models are gone before the new ones load and the server's
+## memory peaks at about one map, not two. Then start recording what the build asks for.
+static func begin_model_usage(map_key: int) -> int:
+	var keep: Dictionary = _map_models.get(map_key, {})
+	var freed := 0
+	for id: int in _model_scenes.keys():
+		if not keep.has(id):
+			_model_scenes.erase(id)
+			freed += 1
+	_models_in_use = {}
+	return freed
+
+
+## After the build: remember what this map used, and drop anything else still cached. A model asked
+## for later (a disguise or clone from another map) just loads again.
+static func end_model_usage(map_key: int) -> int:
+	_map_models[map_key] = _models_in_use.duplicate()
+	var freed := 0
+	for id: int in _model_scenes.keys():
+		if not _models_in_use.has(id):
+			_model_scenes.erase(id)
+			freed += 1
+	return freed
+
+
 static func _model_scene(id: int) -> PackedScene:
+	_models_in_use[id] = true
 	if _model_scenes.has(id):
 		return _model_scenes[id]
 	var scene: PackedScene = null
