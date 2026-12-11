@@ -1616,7 +1616,12 @@ From a read-only review; each claim was checked against the game first.
   dedicated server frees the old map at once and drops prop models the next map does not use (clients
   and listen hosts unchanged; `--keep-all-models` restores the old way). This PC: 0.57-0.96 GB settled
   per map, 1.02 GB peak during a switch; a map seen before builds in 1-2 s instead of 0.4-0.7 s.
-  Real server: SERVER_RUN_RESULT
+  Real server (18 admin /map changes, three full rotations of all six maps, 17:08-17:19 UTC): no
+  restart, no OOM event (memory.events oom 0). Process memory settles at about 1.0 GB anon with a
+  1.26 GB peak (VmHWM); the cgroup reads ~1.36-1.43 GB only because it counts ~320 MB of reclaimable
+  file cache, which the kernel trims at the 1400 MiB cap. Builds there: 7.5-10.4 s the first time a map
+  appears, 2.5-6 s afterwards. Headroom under the cap is ~140 MB, so a full 16-player House or School
+  game is still tight: the 4 GB upgrade stays the recommendation.
 - Lag compensation (claim right): the server now keeps 1 s of each living player's position and facing
   (`PH.LAG_COMP_HISTORY_MS`) and checks AK and shotgun shots against where targets were at the
   shooter's ping + 17 ms (`PH.lag_rewind_ms`), capped at 300 ms so a high or faked ping buys nothing

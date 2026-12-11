@@ -117,7 +117,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   models the next map does not use (`PropLibrary.begin_model_usage` / `end_model_usage`; players never
   see a difference - only the server's cache is trimmed, clients keep theirs). Measured on this PC: about
   0.6-1.0 GB settled per map (House heaviest), 1.02 GB peak during a switch. Map builds take longer the
-  first time a map comes back (models are loaded again). See WORKLOG 1.17.0 for the real-server run.
+  first time a map comes back (models are loaded again). On the VPS (18 map changes, 2026-12-11): no
+  kill; the process holds ~1.0 GB with a 1.26 GB peak, plus ~320 MB of file cache the kernel reclaims at
+  the 1400 MiB `MemoryMax`. Headroom is thin (~140 MB).
   More RAM (4 GB, 2 vCores) is still the comfortable size. Do not shrink visuals to fit: the owner chose
   quality over a smaller server.
 - The same box used to run the Crazy Legs lobby (`clmr-lobbies`, /opt/clmr, also UDP 47197). setup.sh
