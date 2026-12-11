@@ -1062,13 +1062,16 @@ func _set_phase(p: int, duration: float) -> void:
 	time_left = duration
 
 
+func _quit_after_rounds() -> void:
+	print("[PH] quitting after %d round(s)" % round_num)
+	Sfx.quit_clean(get_tree())
+
+
 func _end_round(winner: int, text: String) -> void:
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
 		return
 	if Net.args.has("quit-after-rounds") and round_num >= int(Net.args["quit-after-rounds"]): # test hook
-		get_tree().create_timer(3.0).timeout.connect(func() -> void:
-			print("[PH] quitting after %d round(s)" % round_num)
-			Sfx.quit_clean(get_tree()))
+		get_tree().create_timer(3.0).timeout.connect(_quit_after_rounds) # a method: dropped if Game is freed
 	var survivors := PackedStringArray()
 	for p in all_players():
 		if p.team == PH.Team.PROP and p.alive:

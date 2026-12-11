@@ -157,7 +157,13 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 	if delay <= 0.0:
 		play_ui(parent, kind, volume_db)
 		return
-	parent.get_tree().create_timer(delay).timeout.connect(func() -> void: play_ui(parent, kind, volume_db))
+	# A weak reference, not the node: if the game is left before the delay ends the node is freed, and a
+	# lambda that captured it would log "Lambda capture ... was freed".
+	var ref: WeakRef = weakref(parent)
+	parent.get_tree().create_timer(delay).timeout.connect(func() -> void:
+		var n: Node = ref.get_ref()
+		if n:
+			play_ui(n, kind, volume_db))
 
 
 ## Non-positional sound (UI feedback for the local player).

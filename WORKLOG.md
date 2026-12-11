@@ -1555,3 +1555,11 @@ From a read-only review of 1.13.0; every item was checked against the code first
 10. AGENTS.md quoted 150-220 decoy guards; the scenario list now gives the current ranges (Warehouse
     600-800, Office 650-850, House 600-800, Supermarket 420-600, Playground 340-430, School 900-1100);
     dated roadmap entries keep the numbers of their time, with a note.
+
+## 2026-12-11 - Review fixes: smoke follow-ups and 1.14.0
+- Full-suite run found an intermittent "Lambda capture at index 0 was freed" on a client that lost its
+  host right after the results card appeared: the card's 0.35 s sound timer (a lambda capturing the HUD)
+  fired after the HUD was freed. Older code, not from this review. Timers that outlive their node now
+  connect to methods (`hud._card_sound`, `game._quit_after_rounds`, dropped automatically when the node
+  is freed) or capture a WeakRef (`Sfx.play_voice` with a delay).
+- Version 1.14.0 (`project.godot`); clients older than 1.14.0 are refused by the new join check.

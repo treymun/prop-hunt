@@ -736,6 +736,10 @@ func set_match_results(d: Dictionary) -> void:
 	print("[PH] %s: results card: %d score row(s) in %d column(s)" % [Net.local_name, all_scores.size(), col_boxes.size()])
 
 
+func _card_sound() -> void:
+	Sfx.play_ui(self, "ui_card", -2.0)
+
+
 ## An index card: paper with a coloured marker stripe on top and a soft shadow.
 func _index_style(color: Color, pad := 9) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -1566,7 +1570,8 @@ func _slap_edges() -> void:
 			if c == _results_card and _results_mvp != null:
 				UiTheme.slap_in(c)
 				UiTheme.slap_in(_results_mvp, 0.35) # the MVP card lands a beat later
-				get_tree().create_timer(0.35).timeout.connect(func() -> void: Sfx.play_ui(self, "ui_card", -2.0))
+				# A method (not a lambda): the connection dies with the HUD if the game is left in between.
+				get_tree().create_timer(0.35).timeout.connect(_card_sound)
 			elif c == _awards_root:
 				var i := 0
 				for card in _awards_cards.get_children():
