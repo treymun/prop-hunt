@@ -3250,6 +3250,48 @@ static func _def_house() -> Dictionary:
 		[pot_plant, -11.8, 0.0, 21.3, -17.6], [gnome, -10.9, 0.0, 21.4, 10.0], [gnome, -8.0, 0.0, 21.5, -20.0], [bench, 9.0, 0.0, 21.6, 180.0],
 		[pot_plant, 7.85, 0.0, 21.7, 2.9], [pot_plant, 10.15, 0.0, 21.7, -1.6], [planter, 12.6, 0.0, 20.3, 0.0]
 	])
+	# Polish pass 1.15.0: the lawns held 0.5-0.7 props per 10 m2 (a laundry basket alone on the
+	# grass). Ten activity zones against the fence, each a group of look-alikes with its anchor:
+	# allotment, wood store, kids' corner, flower bed and patio on the east lawn; potting row,
+	# camping gear and log store along the back fence; bins and gnomes, bikes and toys out front.
+	var picnic_table := PropLibrary.id_of("Picnic Table")
+	var picnic_basket := PropLibrary.id_of("Picnic Basket")
+	var folding := PropLibrary.id_of("Folding Chair")
+	var skateboard := PropLibrary.id_of("Skateboard")
+	_put(fixed, [
+		# east lawn: allotment in the far corner
+		[planter, 20.6, 0.0, -22.39, 0.0], [planter, 22.0, 0.0, -22.39, 0.0], [planter, 20.6, 0.0, -20.9, 0.0], [planter, 22.0, 0.0, -20.9, 0.0],
+		[pot_plant, 19.6, 0.0, -22.0, 12.0], [pot_plant, 22.45, 0.0, -21.65, -8.0], [pot_plant, 22.41, 0.0, -19.9, 21.0], [gnome, 20.9, 0.0, -21.65, -20.0],
+		[sacks, 19.7, 0.0, -19.3, 85.0], [wheelbarrow, 21.9, 0.0, -18.9, 20.0],
+		# east lawn: wood store and compost bins
+		[stump, 22.3, 0.0, -12.8, 12.0], [stump, 21.4, 0.0, -12.8, -30.0], [stump, 22.3, 0.0, -11.9, 44.0], [6, 22.4, 0.0, -10.6, 3.0],
+		[6, 22.4, 0.0, -9.9, -6.0], [sacks, 21.6, 0.0, -10.2, 80.0],
+		# east lawn: kids' corner by the fire pit
+		[4, 21.8, 0.0, -4.5, 0.0], [4, 21.0, 0.0, -3.4, 0.0], [toy_chest, 22.36, 0.0, -2.4, 270.0], [scooter, 22.25, 0.0, -0.9, 200.0],
+		[tricycle, 21.7, 0.0, -5.6, 130.0], [skateboard, 22.47, 0.0, -5.3, 75.0],
+		# east lawn: flower bed with gnomes
+		[planter, 22.39, 0.0, 4.9, 90.0], [planter, 22.39, 0.0, 6.5, 90.0], [pot_plant, 21.5, 0.0, 4.4, 9.0], [pot_plant, 21.5, 0.0, 7.4, -14.0],
+		[pot_plant, 21.5, 0.0, 5.9, 30.0], [gnome, 20.8, 0.0, 6.6, -30.0], [gnome, 20.9, 0.0, 5.1, 40.0],
+		# east lawn: patio with a picnic table, a second barbecue and coolers
+		[picnic_table, 21.0, 0.0, 15.0, 0.0], [picnic_basket, 20.7, 0.79, 15.1, 14.0], [cooler, 22.44, 0.0, 14.3, 90.0], [cooler, 22.4, 0.0, 15.3, 84.0],
+		[barbecue, 21.3, 0.0, 12.7, 0.0], [folding, 19.6, 0.0, 14.4, 250.0], [folding, 19.5, 0.0, 15.5, 290.0], [picnic_basket, 22.33, 0.0, 16.4, 25.0],
+		# back garden: potting row along the back fence
+		[planter, -3.0, 0.0, -22.39, 0.0], [planter, -1.4, 0.0, -22.39, 0.0], [planter, 1.4, 0.0, -22.39, 0.0], [pot_plant, -3.4, 0.0, -21.6, 14.0],
+		[pot_plant, -1.0, 0.0, -21.6, -9.0], [pot_plant, 2.0, 0.0, -21.6, 27.0], [sacks, 2.6, 0.0, -22.34, 85.0], [sacks, 3.25, 0.0, -22.34, 95.0],
+		[wheelbarrow, -4.8, 0.0, -21.9, 160.0],
+		# back garden: camping chairs, cooler and bags
+		[folding, 14.6, 0.0, -22.38, 20.0], [folding, 15.6, 0.0, -22.41, -10.0], [folding, 16.6, 0.0, -22.36, -30.0], [cooler, 17.6, 0.0, -22.41, 5.0],
+		[sports_bag, 14.2, 0.0, -21.7, 40.0], [sports_bag, 18.2, 0.0, -21.9, -25.0],
+		# back garden: log store and water butts
+		[stump, -22.3, 0.0, -22.3, 0.0], [stump, -21.4, 0.0, -22.3, 25.0], [stump, -22.3, 0.0, -21.4, -40.0], [2, -19.5, 0.0, -22.25, 8.0],
+		[2, -18.6, 0.0, -22.27, -5.0], [6, -17.6, 0.0, -22.38, 4.0],
+		# front garden: bins by the west gate and a gnome bed
+		[recycle, -22.39, 0.0, 19.4, 90.0], [recycle, -22.37, 0.0, 20.1, 86.0], [6, -22.39, 0.0, 20.85, 92.0], [gnome, -20.2, 0.0, 22.11, 10.0],
+		[gnome, -19.4, 0.0, 22.06, -25.0], [gnome, -18.6, 0.0, 22.05, 30.0], [pot_plant, -21.0, 0.0, 22.11, 4.0], [pot_plant, -17.9, 0.0, 22.08, -12.0],
+		# front garden: bikes along the fence, toys and a pushchair
+		[bicycle, 19.5, 0.0, 22.05, 0.0], [bicycle, 21.4, 0.0, 22.01, 3.0], [scooter, 17.6, 0.0, 21.94, 30.0], [tricycle, 22.31, 0.0, 20.6, 250.0],
+		[skateboard, 19.8, 0.0, 21.2, 80.0], [stroller, 17.6, 0.0, 20.9, 15.0], [planter, 22.39, 0.0, 19.2, 90.0]
+	])
 
 	# Kitchen: tiled splashback, wall cabinets, cooker hood and a mug shelf.
 	panels.append([Vector3(-9.7, 1.21, -9.78), Vector3(4.2, 0.58, 0.03), Color(0.55, 0.7, 0.67), "tile"])
@@ -4069,9 +4111,9 @@ static func _def_house() -> Dictionary:
 			[Rect2(-8, 10, 16, 7), "Garage", -1.0, 3.2],
 			[Rect2(-1.8, -9.8, 3.6, 19.6), "Upstairs landing", 3.2, 8.0],
 			[Rect2(-20.9, -11.9, 8.9, 23.8), "Garden", -1.0, 3.2],
-			[Rect2(12.2, -23.0, 11.0, 40.0), "East lawn", -1.0, 3.2],
-			[Rect2(-23.0, -23.0, 46.0, 12.8), "Back garden", -1.0, 3.2],
-			[Rect2(-23.0, 17.0, 46.0, 6.6), "Front garden", -1.0, 3.2],
+			[Rect2(12.2, -24.0, 11.8, 41.0), "East lawn", -1.0, 3.2],
+			[Rect2(-24.0, -24.0, 48.0, 13.8), "Back garden", -1.0, 3.2],
+			[Rect2(-24.0, 17.0, 48.0, 7.0), "Front garden", -1.0, 3.2],
 		],
 		"ceiling_lights": ceiling,
 		"lights": lights,
@@ -6270,6 +6312,17 @@ static func _def_playground() -> Dictionary:
 	_put(fixed, [
 		[pk_scooter, -3.6, 0.0, 23.4, 80.0], [pk_skateboard, 3.6, 0.0, 23.2, 10.0], [pk_sports_bag, -3.7, 0.0, 25.6, 30.0], [pk_water_bottle, 3.5, 0.0, 25.9, 0.0]
 	])
+	# Polish pass 1.15.0: the entrance held 4 props (0.3 per 10 m2): bins at the gate, planters and
+	# pots against the low walls on both sides of the path, another kit bag.
+	_put(fixed, [
+		[pk_recycle_bin, -3.9, 0.0, 24.5, 4.0], [pk_flower_pot, -3.5, 0.0, 27.2, 18.0], [pk_planter_box, -3.7, 0.0, 28.8, 90.0], [6, 3.9, 0.0, 24.6, -6.0],
+		[pk_flower_pot, 3.4, 0.0, 27.3, -11.0], [pk_planter_box, 3.7, 0.0, 28.8, 90.0], [pk_sports_bag, 3.8, 0.0, 26.6, -30.0]
+	])
+	# Family picnic: a third group on a blanket in the far corner (cushions, basket, drinks, a ball).
+	_put(fixed, [
+		[pk_cushion, -14.6, 0.0, 13.6, 12.0], [pk_cushion, -13.7, 0.0, 14.1, -20.0], [pk_picnic_basket, -14.3, 0.0, 14.6, 35.0], [pk_juice_bottles, -13.5, 0.0, 13.2, 8.0],
+		[pk_book_pile, -15.1, 0.0, 14.5, -14.0], [4, -12.4, 0.0, 14.9, 0.0], [pk_cooler, -15.2, 0.0, 12.6, 80.0]
+	])
 
 	# --- Signage and additional lighting
 	signs.append([Vector3(19.65, 2.5, 9.0), 90.0, "0 - 0", 1.0, Color(0.12, 0.2, 0.3)])
@@ -6468,7 +6521,7 @@ static func _def_playground() -> Dictionary:
 			[Rect2(-28, 8, 12, 20), "Garden beds", -1.0, 10.0],
 			[Rect2(-15, 18, 12, 10), "South lawn", -1.0, 10.0],
 			[Rect2(-4.5, 22, 9, 8), "Park entrance", -1.0, 10.0],
-			[Rect2(3, -13, 15, 9), "North lawn", -1.0, 10.0],
+			[Rect2(2.5, -21, 11.5, 8), "North lawn", -1.0, 10.0], # was Rect2(3, -13, 15, 9): under the rose garden
 		],
 		# Night lamps on the path edges (the generic grid stood bare poles in the middle of the
 		# main path and in the garden's pots).
@@ -8359,12 +8412,27 @@ const METAL_SHELF := Color(0.45, 0.47, 0.5)
 
 # ---------------------------------------------------------------- building
 
+static var _lap_ms := 0
+
+
+## Temporary build profiler (--build-profile): prints the time since the last lap.
+static func _lap(label: String) -> void:
+	if not OS.get_cmdline_user_args().has("--build-profile"):
+		return
+	var now := Time.get_ticks_msec()
+	if label != "start":
+		print("[PH] build lap: %-32s %5d ms" % [label, now - _lap_ms])
+	_lap_ms = now
+
+
 static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	var d := _def(map_id)
 	var map := Node3D.new()
 	map.name = "Map"
 	root.add_child(map)
+	_lap("start")
 	_environment(map, d, night)
+	_lap("environment")
 	var half: float = d["half"]
 	var wall_h: float = d["wall_h"]
 	var floor_kind := str(d.get("floor_mat", _default_floor_mat(map_id)))
@@ -8381,6 +8449,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_floor_tint(map, fm[0], fm[1], float(fm[2]) if fm.size() > 2 else 0.034, 0.012,
 			str(fm[3]) if fm.size() > 3 else "painted_metal")
 
+	_lap("floor + tints")
 	var wall_color: Color = d["wall_color"]
 	var boundary_h: float = float(d.get("boundary_h", wall_h))
 	if bool(d.get("open_windows", false)):
@@ -8418,12 +8487,14 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_window(map, win[0], win[1], float(win[2]), clear_glass, int(w4) if w4 is int else 1)
 	for hp in d.get("hoops", []):
 		_hoop(map, hp[0], float(hp[1]))
+	_lap("walls, panels, solids, windows")
 	var foliage := Foliage.Builder.new()
 	for tr in d.get("trees", []):
 		_tree(map, tr[0], float(tr[1]), foliage)
 	for bu in d.get("bushes", []):
 		foliage.bush(bu[0], float(bu[1]))
 	foliage.commit(map)
+	_lap("foliage")
 	for dw in d.get("doorways", []):
 		if dw.size() > 3 and not bool(dw[3]):
 			continue # the map draws its own trim (House interior doors stacked on two floors)
@@ -8458,6 +8529,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_ramp(map, rp["pos"], rp["size"], rp.get("rot", Vector3.ZERO), rp.get("color", Color(0.5, 0.4, 0.3)),
 			str(rp.get("mat", "")))
 
+	_lap("doors, lights, platforms")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(d["seed"])
 	var n := 0
@@ -8493,6 +8565,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		else:
 			occupied.append([Vector2(pos.x, pos.z), rad])
 		n += 1
+	_lap("blocks + fixed decoys")
 	_add_shelf_stock(map, d.get("shelf_dressing", []))
 	_add_set_dressing(map, d.get("set_dressing", []))
 	var wall_short: Array = [] # [rect, y, missing, ids]: placed by the anchored floor pass below
@@ -8541,10 +8614,140 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			continue
 		n += _room_scatter(map, rng, ws[0], wsy, int(ws[2]), small, upper_occupied if wsy > 1.0 else occupied,
 			anchor_boxes, d, n)
+	n += _twin_pass(map, rng, d, occupied, upper_occupied, anchor_boxes, n)
 	for sg in d.get("signs", []):
 		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
+	_lap("scatter + signs")
 	MapDetail.dress(map, d, map_id)
+	_lap("detail")
 	return map
+
+
+## Fake props that never get an automatic twin: fixtures a room has one of (a second stove or
+## car looks wrong), wall units (they need a free wall, see `_wall_scatter`) and anything big.
+const TWIN_SKIP := ["Car", "Stove", "Fridge", "Freezer", "Kitchen Sink", "Bathtub", "Upright Piano", "Bed",
+	"Dining Table", "Forklift", "Server Rack", "Copier", "TV", "Trophy Cabinet", "Vending Machine",
+	"Dumpster", "Water Fountain", "Arcade Cabinet", "Toilet", "Sink", "Cash Register", "Couch",
+	"Pallet Jack", "Workbench", "Barbecue", "Picnic Table", "Rug", "Globe", "Microscope", "Coffee Table"]
+## A fake prop with no copy of its type within this distance gets one beside it (polish pass
+## 1.15.0: 7-24% of each map's props were "the odd one out", easy picks for a hunter).
+const TWIN_RADIUS := 8.0
+const TWIN_LANE := 1.1 # free floor a twin keeps from every wall, prop and fixture but its original
+
+
+## Gives every lone fake prop a look-alike: a copy right beside it (or a hunter lane away) on the same floor or
+## surface, turned a little differently, clear of walls, doorways and other props. Fixtures in
+## TWIN_SKIP, big props and wall units are left alone. Returns how many twins were placed.
+static func _twin_pass(map: Node3D, rng: RandomNumberGenerator, d: Dictionary, occupied: Array,
+		upper_occupied: Array, boxes: Array, first_index: int) -> int:
+	if OS.get_cmdline_user_args().has("--no-twins"): # debug: compare audits without the pass
+		return 0
+	var skip := {}
+	for nm: String in TWIN_SKIP + MapDressing.WALL_FACING:
+		skip[PropLibrary.id_of(nm)] = true
+	var by_type := {} # id -> Array of Vector3
+	var all: Array = [] # [id, pos, yaw]
+	for c in map.get_children():
+		if c is StaticBody3D and c.has_meta("prop_id") and c.is_in_group("decoy"):
+			var id := int(c.get_meta("prop_id"))
+			var p: Vector3 = (c as Node3D).position
+			all.append([id, p, (c as Node3D).rotation.y])
+			if not by_type.has(id):
+				by_type[id] = []
+			(by_type[id] as Array).append(p)
+	var doors: Array = d.get("doorways", [])
+	var placed := 0
+	for e: Array in all:
+		var id: int = e[0]
+		if skip.has(id):
+			continue
+		var s := PropLibrary.size(id)
+		if s.y > 1.5 or s.x * s.z > 1.6:
+			continue
+		var pos: Vector3 = e[1]
+		var lone := true
+		for q: Vector3 in by_type[id]:
+			if q != pos and q.distance_to(pos) <= TWIN_RADIUS:
+				lone = false
+				break
+		if not lone:
+			continue
+		if _small_room(d, pos):
+			continue # a phone booth or WC has no floor to spare: a twin walled hunters out of one
+		var occ: Array = upper_occupied if pos.y > 1.0 else occupied
+		var radius := Vector2(s.x, s.z).length() * 0.5
+		var on_ground := pos.y < 0.05
+		var start := rng.randf() * TAU
+		var spot := Vector2.INF
+		for ring: float in [0.08, 0.2, TWIN_LANE + 0.05]: # touching the original, or a full lane apart
+			for k in 12:
+				var ang := start + TAU * k / 12.0
+				var c2 := Vector2(pos.x, pos.z) + Vector2(cos(ang), sin(ang)) * (radius * 2.0 + ring)
+				if not _twin_spot_ok(c2, pos.y, s, radius, on_ground, occ, boxes, d, doors, Vector2(pos.x, pos.z)):
+					continue
+				spot = c2
+				break
+			if spot != Vector2.INF:
+				break
+		if spot == Vector2.INF:
+			continue
+		var yaw: float = float(e[2]) + rng.randf_range(-0.6, 0.6)
+		var at := Vector3(spot.x, pos.y, spot.y)
+		occ.append([spot, radius])
+		(by_type[id] as Array).append(at)
+		_decoy(map, id, at, yaw, first_index + placed)
+		placed += 1
+	print("[PH] twin pass: %d look-alikes added" % placed)
+	return placed
+
+
+## True when `pos` is inside a named room under 9 m2 (first match, as `room_at`).
+static func _small_room(d: Dictionary, pos: Vector3) -> bool:
+	for r in d.get("room_names", []):
+		var rect: Rect2 = r[0]
+		if rect.has_point(Vector2(pos.x, pos.z)) and pos.y + 0.3 >= float(r[2]) and pos.y + 0.3 < float(r[3]):
+			return rect.get_area() < 9.0
+	return false
+
+
+static func _twin_spot_ok(c: Vector2, y: float, s: Vector3, radius: float, on_ground: bool, occ: Array,
+		boxes: Array, d: Dictionary, doors: Array, origin: Vector2) -> bool:
+	# Overlap with other props: the original itself is in `occ`, so allow touching it only.
+	for o in occ:
+		if o is Rect2:
+			if (o as Rect2).grow(radius + 0.3).has_point(c):
+				return false
+			continue
+		var op: Vector2 = o[0]
+		var gap := c.distance_to(op) - radius - float(o[1])
+		# Beside its original; anything else stays a full hunter lane (1.1 m) away, so a twin
+		# never turns a walkable gap into a prop-only squeeze (Office records room, 1.15.0).
+		if gap < (0.05 if op == origin else TWIN_LANE):
+			return false
+	# Same for walls and furniture: touching (back to the wall) is fine, a gap a hunter cannot
+	# pass is not.
+	for k in 8:
+		var dv := Vector2.from_angle(TAU * k / 8.0)
+		var t := radius + 0.2
+		while t < radius + TWIN_LANE:
+			if _blocked(boxes, d, c + dv * t, y + 0.2, y + 1.6):
+				return false
+			t += 0.15
+	for g: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var gp := c + g * radius * 0.7
+		if _blocked(boxes, d, gp, y + 0.05, y + maxf(s.y, 0.3)):
+			return false
+		# something to stand on: the ground, or the same floor/counter the original stands on
+		if not on_ground and not _blocked(boxes, d, gp, y - 0.12, y - 0.01):
+			return false
+	for dw in doors:
+		if c.distance_to(dw[0]) < float(dw[1]) * 0.5 + radius + 1.0:
+			return false
+	for tr in d.get("trees", []) + d.get("bushes", []): # trunks and shrubs are not in `boxes`
+		var tp: Vector3 = tr[0]
+		if c.distance_to(Vector2(tp.x, tp.z)) < radius + 0.8:
+			return false
+	return true
 
 
 ## Places up to `want` decoys inside `rect` at height `y`. Returns how many were placed.

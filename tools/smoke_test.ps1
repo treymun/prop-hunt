@@ -27,7 +27,8 @@
 #   Scenario N: LAN discovery - a client started with --discover-join finds the dedicated server's
 #               UDP beacon (which carries its random game port) and joins through the list.
 #   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
-#   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd).
+#   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd);
+#               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|O|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
@@ -393,7 +394,9 @@ if ($Only -eq "" -or $Only -eq "H") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map House") "H: the server never built the House map"
-    Check ($st -match "built map House \((6[0-9][0-9]|7[0-9][0-9]|800) decoys") "H: House decoy density is outside 600-800"
+    # 1.15.0 polish: the lawns gained ten activity zones and the twin pass gives lone props a
+    # look-alike (704 -> 800 decoys), a deliberate density change, so the band moved up with it.
+    Check ($st -match "built map House \((7[0-9][0-9]|8[0-7][0-9]|880) decoys") "H: House decoy density is outside 700-880"
     Check ((Read-Log $c1) -match "built map House") "H: the client never built the House map"
     Check ($st -match "1 hunter vs 2 props") "H: round was not 1 hunter vs 2 props"
     Check ($st -match "night on") "H: the --night=1 flag was not applied"
@@ -443,7 +446,8 @@ if ($Only -eq "" -or $Only -eq "J") {
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
     Check ($st -match "built map Playground") "J: the server never built the Playground map"
-    Check ($st -match "built map Playground \((3[4-9][0-9]|4[0-2][0-9]|430) decoys\)") "J: Playground decoy density is outside 340-430"
+    # 1.15.0 polish: entrance and picnic groups plus the twin pass (384 -> 436 decoys); band moved up.
+    Check ($st -match "built map Playground \((3[8-9][0-9]|4[0-9][0-9]|500) decoys\)") "J: Playground decoy density is outside 380-500"
     Check ((Read-Log $c1) -match "built map Playground") "J: the client never built the Playground map"
     Check ($st -match "1 hunter vs 2 props") "J: round was not 1 hunter vs 2 props"
 }
@@ -630,6 +634,20 @@ if ($Only -eq "" -or $Only -eq "O") {
     $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
     Check ($st -match "room names: OK") "O: duplicate room names (see O_rooms.log): $(($st -split "`n" | Select-String 'DUPLICATE') -join '; ')"
     Check ($st -notmatch "SCRIPT ERROR") "O: room name check had script errors"
+    # 1.15.0 polish: every map keeps 85%+ of its fake props within 8 m of a look-alike (the twin pass).
+    $log = Join-Path $logs "O_lookalike.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/lookalike_audit.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(240000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
+    $rows = [regex]::Matches($st, "lookalike: ([^:]+): \d+ decoys, (\d+)% with a twin")
+    Check ($rows.Count -eq 6) "O: the look-alike audit did not report all six maps"
+    foreach ($r in $rows) {
+        Check ([int]$r.Groups[2].Value -ge 85) "O: $($r.Groups[1].Value) has only $($r.Groups[2].Value)% of props with a look-alike within 8 m (want 85%+)"
+    }
+    Check (([regex]::Matches($st, "twin pass: \d+ look-alikes added")).Count -eq 6) "O: the twin pass did not run on every map"
+    Check ($st -notmatch "SCRIPT ERROR") "O: look-alike audit had script errors"
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots
