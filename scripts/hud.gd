@@ -1272,8 +1272,7 @@ func flash(kind: String) -> void:
 			elif me and me.team == PH.Team.HUNTER:
 				sub = "The last prop has a sniper - careful!"
 			print("[PH] %s: LAST STAND banner (%s)" % [Net.local_name, sub])
-			_intro.text = "LAST STAND
-" + sub
+			_intro.text = "LAST STAND\n" + sub
 			_intro.label_settings.font_color = Color(1.0, 0.78, 0.2)
 			_intro_left = 3.2
 			_intro_phase = -1
@@ -1490,7 +1489,8 @@ func _process(_delta: float) -> void:
 		_awards_root.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false
-		_center.text = "Connecting..."
+		_center.text = "Connecting to %s...  %d s\nEsc: menu" % [Net.join_target, int(maxf(Net.join_elapsed, 0.0))] \
+			if Net.join_elapsed >= 0.0 else "Connecting..."
 		return
 
 	_top_panel.visible = true
@@ -1610,7 +1610,7 @@ func _process(_delta: float) -> void:
 	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 \
 		and not show_board and not me.kill_cam_active()
 	if _vote.visible:
-		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
+		var vote_lines := PackedStringArray(["NEXT MAP  -  press %s to vote" % _vote_keys()])
 		for i in mini(6, MapBuilder.count()):
 			var n := int(game.vote_counts.get(i, 0))
 			var line := "[%d] %s: %d - %s" % [i + 1, MapBuilder.map_name(i), n, MapBuilder.desc(i)]
@@ -1757,23 +1757,24 @@ func _help(me: Node, phase: int) -> String:
 		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  Esc menu" % [
 			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat")]
 	if phase == PH.Phase.ROUND_OVER:
-		return "Back to the lobby in a moment  ·  1-%d: vote for the next map" % mini(6, MapBuilder.count()) \
+		return "Back to the lobby in a moment  ·  %s: vote for the next map" % _vote_keys() \
 			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
 	if not me.alive:
 		if me.team == PH.Team.NONE:
-			return "Spectating - you will join the next round."
+			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s free camera" % [
+				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
 		if target:
-			return "Watching %s (%s)  ·  Click / right click: next / previous  ·  %s free camera" % [
-				target.display_name, PH.team_name(target.team), Net.key_text("free_cam")]
+			return "Watching %s (%s)  ·  %s / %s: next / previous  ·  %s free camera" % [
+				target.display_name, PH.team_name(target.team), _k("shoot"), _k("spectate_prev"), Net.key_text("free_cam")]
 		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
 	if me.team == PH.Team.HUNTER:
-		return "Click shoot  ·  1/2 weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s" % [
-			_k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
+		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s" % [
+			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
 			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
-		return "LAST STAND  ·  Click shoot  ·  Right click zoom  ·  %s steady aim" % _k("sprint")
+		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim" % [_k("shoot"), _k("spectate_prev"), _k("sprint")]
 	if me.team == PH.Team.PROP:
 		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  %s taunt (+%d)  ·  %s freeze  ·  %s unstuck" % [
 			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), PH.SCORE_TAUNT, _k("freeze"), _k("unstuck")]
@@ -1870,15 +1871,26 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 ## The map vote as a small table: number, name, votes, your pick.
 func _vote_bbcode(me: Node) -> String:
 	var n_maps := mini(6, MapBuilder.count())
-	var lines := PackedStringArray(["[color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press 1-%d[/color]" % n_maps])
+	var lines := PackedStringArray(["[color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press %s[/color]" % _vote_keys()])
 	for i in n_maps:
 		var votes := int(game.vote_counts.get(i, 0))
 		var mine: bool = me.my_vote == i
 		var name_color := "#c4241a" if mine else "#211c1a"
-		lines.append("[color=#c4241a][b]%d[/b][/color]  [color=%s][b]%s[/b][/color]  [color=#1c7533]%s[/color]%s" % [
-			i + 1, name_color, MapBuilder.map_name(i),
+		lines.append("[color=#c4241a][b]%s[/b][/color]  [color=%s][b]%s[/b][/color]  [color=#1c7533]%s[/color]%s" % [
+			_k("weapon_%d" % (i + 1)), name_color, MapBuilder.map_name(i),
 			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#c4241a]< you[/color]" if mine else ""])
 	return "\n".join(lines)
+
+
+## The vote keys for help lines: "1-6" on default keys, else each key listed.
+func _vote_keys() -> String:
+	var n := mini(6, MapBuilder.count())
+	var keys := PackedStringArray()
+	var plain := true
+	for i in n:
+		keys.append(_k("weapon_%d" % (i + 1)))
+		plain = plain and keys[i] == str(i + 1)
+	return ("1-%d" % n) if plain else "/".join(keys)
 
 
 ## The key currently bound to an input action, for help lines.
@@ -1888,11 +1900,13 @@ func _k(action: String) -> String:
 
 ## Ping for one peer: local, the server (from a client) or another client (server only).
 func _ping_text(id: int) -> String:
-	if id == multiplayer.get_unique_id():
-		return "local"
+	if id == 1 or (id == multiplayer.get_unique_id() and multiplayer.is_server()):
+		return "host"
+	if Net.pings.has(id): # the server's table: every client's link to the host
+		return "%dms" % int(Net.pings[id])
 	var mp := multiplayer.multiplayer_peer
-	if mp is ENetMultiplayerPeer:
-		var ep: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(id)
-		if ep:
+	if mp is ENetMultiplayerPeer and not multiplayer.is_server():
+		var ep: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(1)
+		if ep and id == multiplayer.get_unique_id(): # my own link, before the first table arrives
 			return "%dms" % roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	return "-"

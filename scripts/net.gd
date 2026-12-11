@@ -31,14 +31,25 @@ var _lan_beacon_timer := 0.0
 var _lan_listener: PacketPeerUDP = null
 var _lan_expire_timer := 0.0
 var _lan_warned := false
+var join_target := "" # "address:port" while a join is in progress, for the connecting screen
+var join_elapsed := -1.0 # s since the join started; -1 when not joining
+var pings: Dictionary = {} # peer id -> round trip ms to the server (from the server's broadcasts)
+var _ping_timer := 0.0
 
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
-	"use", "lock_rotation", "scanner", "grenade", "clone", "taunt", "unstuck", "freeze", "crouch",
+	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
+	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "unstuck", "freeze", "crouch",
 	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "leave"]
+## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
+## shoot, aim and any other action can sit on a mouse button (Mouse 4/5, wheel...).
 const ACTION_LABELS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
-	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint", "use": "Disguise / use",
+	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint",
+	"shoot": "Shoot / next spectator", "spectate_prev": "Aim, zoom / previous spectator",
+	"weapon_1": "Weapon 1 (AK) / vote map 1", "weapon_2": "Weapon 2 (shotgun) / vote map 2",
+	"weapon_3": "Vote map 3", "weapon_4": "Vote map 4", "weapon_5": "Vote map 5", "weapon_6": "Vote map 6",
+	"use": "Disguise / use",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade",
 	"clone": "Decoy clone", "taunt": "Taunt", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
@@ -60,6 +71,17 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if join_elapsed >= 0.0:
+		join_elapsed += delta
+		if join_elapsed >= PH.JOIN_TIMEOUT:
+			print("[PH] join timed out after %d s (%s)" % [int(PH.JOIN_TIMEOUT), join_target])
+			_fail_join("No answer from %s after %d s.\nCheck the address and port, and that the host's firewall lets UDP port %s through." % [
+				join_target, int(PH.JOIN_TIMEOUT), join_target.get_slice(":", 1)])
+	if multiplayer.is_server() and is_online():
+		_ping_timer -= delta
+		if _ping_timer <= 0.0:
+			_ping_timer = PH.PING_BROADCAST_INTERVAL
+			_broadcast_pings()
 	if _lan_beacon != null:
 		_lan_beacon_timer -= delta
 		if _lan_beacon_timer <= 0.0:
@@ -84,6 +106,8 @@ func host(port: int, as_dedicated := false) -> Error:
 	dedicated = as_dedicated
 	players = {} if dedicated else {1: {"name": local_name}}
 	if dedicated:
+		if not args.has("name"): # was "Player" in the logs and the LAN list (the menu name default)
+			local_name = "Dedicated server"
 		print("[PH] dedicated server on port %d" % port)
 	else:
 		print("[PH] hosting on port %d as %s" % [port, local_name])
@@ -99,6 +123,8 @@ func join(address: String, port: int) -> Error:
 		return err
 	lan_stop_discovery() # done looking; the game window does not need the list
 	multiplayer.multiplayer_peer = peer
+	join_target = "%s:%d" % [address, port]
+	join_elapsed = 0.0
 	print("[PH] joining %s:%d as %s" % [address, port, local_name])
 	return OK
 
@@ -110,7 +136,9 @@ func leave() -> void:
 	lan_stop_beacon()
 	lan_stop_discovery()
 	players = {}
+	pings = {}
 	dedicated = false
+	join_elapsed = -1.0
 	roster_changed.emit()
 
 
@@ -285,17 +313,42 @@ func game_version() -> String:
 
 
 func _on_connected() -> void:
+	join_elapsed = -1.0
 	print("[PH] connected, my id is %d" % multiplayer.get_unique_id())
 	_register.rpc_id(1, local_name, game_version())
 
 
 func _on_connection_failed() -> void:
+	_fail_join("Could not connect to %s.\nCheck the address and port, and that the host is running." % join_target)
+
+
+func _fail_join(text: String) -> void:
 	leave()
 	if args.has("practice-bot"): # a bot that can't reach its host has nothing to do
 		print("[PH] could not reach the host - bot quitting")
 		Sfx.quit_clean(get_tree())
 		return
-	connection_failed.emit("Could not connect to the host.")
+	if args.has("quit-on-disconnect"): # test hook
+		print("[PH] %s - quitting" % text.replace("\n", " "))
+		Sfx.quit_clean(get_tree())
+		return
+	connection_failed.emit(text)
+
+
+## Server: every client's round trip time, so clients see everyone's ping on the scoreboard
+## (before 1.15.0 a client saw only its own link to the host; other rows showed "-").
+func _broadcast_pings() -> void:
+	var mp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if mp == null:
+		return
+	var table := {}
+	for id: int in multiplayer.get_peers():
+		var ep: ENetPacketPeer = mp.get_peer(id)
+		if ep:
+			table[id] = roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	pings = table
+	if not table.is_empty():
+		_wire_pings.rpc(table)
 
 
 func _on_server_disconnected() -> void:
@@ -414,12 +467,18 @@ func _register_inputs() -> void:
 		_default_events[action] = InputMap.action_get_events(action).duplicate()
 	if Settings.bindings is Dictionary:
 		for action in Settings.bindings:
-			if REBIND_ACTIONS.has(action) and int(Settings.bindings[action]) > 0:
+			if REBIND_ACTIONS.has(action) and int(Settings.bindings[action]) != 0:
 				_bind_key(str(action), int(Settings.bindings[action]))
+	# Test hook: --bind=action:code[,action:code] (code as saved: keycode, or -button).
+	for pair in str(args.get("bind", "")).split(",", false):
+		var kv := pair.split(":")
+		if kv.size() == 2 and REBIND_ACTIONS.has(kv[0]) and int(kv[1]) != 0:
+			_bind_key(kv[0], int(kv[1]))
+			print("[PH] bind: %s -> %s" % [kv[0], key_text(kv[0])])
 
 
 func set_binding(action: String, key: int) -> void:
-	if not REBIND_ACTIONS.has(action) or key <= 0:
+	if not REBIND_ACTIONS.has(action) or key == 0:
 		return
 	Settings.bindings[action] = key
 	_bind_key(action, key)
@@ -437,7 +496,22 @@ func key_text(action: String) -> String:
 	for ev in InputMap.action_get_events(action):
 		if ev is InputEventKey:
 			return OS.get_keycode_string((ev as InputEventKey).physical_keycode)
+		if ev is InputEventMouseButton:
+			return mouse_text((ev as InputEventMouseButton).button_index)
 	return "-"
+
+
+## Short names for mouse buttons, matching the wording used in the help ("Right click").
+func mouse_text(button: int) -> String:
+	match button:
+		MOUSE_BUTTON_LEFT: return "Left click"
+		MOUSE_BUTTON_RIGHT: return "Right click"
+		MOUSE_BUTTON_MIDDLE: return "Middle click"
+		MOUSE_BUTTON_WHEEL_UP: return "Wheel up"
+		MOUSE_BUTTON_WHEEL_DOWN: return "Wheel down"
+		MOUSE_BUTTON_XBUTTON1: return "Mouse 4"
+		MOUSE_BUTTON_XBUTTON2: return "Mouse 5"
+	return "Mouse %d" % button
 
 
 func action_label(action: String) -> String:
@@ -446,6 +520,11 @@ func action_label(action: String) -> String:
 
 func _bind_key(action: String, key: int) -> void:
 	InputMap.action_erase_events(action)
+	if key < 0:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = -key as MouseButton
+		InputMap.action_add_event(action, mb)
+		return
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
 	InputMap.action_add_event(action, ev)
@@ -472,3 +551,10 @@ func _version_mismatch(server_version: String) -> void:
 		Sfx.quit_clean(get_tree())
 		return
 	connection_failed.emit(text)
+
+
+## Server -> clients: the ping table. Declared after _version_mismatch and named to sort after
+## it, so the mismatch message keeps its RPC id for older builds whichever way ids are assigned.
+@rpc("authority", "unreliable")
+func _wire_pings(table: Dictionary) -> void:
+	pings = table

@@ -651,11 +651,13 @@ if ($Only -eq "" -or $Only -eq "O") {
     # 1.15.0 polish: a hunter walking into a pair of shoes on the Playground steps over them
     # (before the step-up the capsule stopped dead at x 2.23).
     $w = Start-Godot "O_walk" @("--host", "--name=Walker", "--map=4", "--practice-bots=1", "--autostart=2",
-        "--first-hunter=Walker", "--hide-time=1", "--walk-test=0.8,5.2,-90", "--quit-after=12")
+        "--first-hunter=Walker", "--hide-time=1", "--walk-test=0.8,5.2,-90", "--quit-after=12",
+        "--bind=shoot:-8,weapon_3:-4") # mouse buttons are bindable (1.15.0): Mouse 4, Wheel up
     Wait-All @($w) 40
     $wt = Read-Log $w
     $m = [regex]::Match($wt, "walk test: end \((-?[\d.]+), ")
     Check ($m.Success) "O: the walk test never finished"
+    Check ($wt -match "bind: shoot -> Mouse 4" -and $wt -match "bind: weapon_3 -> Wheel up") "O: mouse buttons could not be bound"
     if ($m.Success) { Check ([double]$m.Groups[1].Value -ge 3.0) "O: the hunter snagged on the shoe pair (stopped at x $($m.Groups[1].Value), want 3.0+)" }
     Check ($wt -notmatch "SCRIPT ERROR") "O: walk test had script errors"
 }

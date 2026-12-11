@@ -9,6 +9,9 @@ var mouse_sensitivity := 1.0 # multiplier on the base sensitivity
 var fov := 80.0
 var volume := 0.8 # 0..1 master volume
 var music_volume := 0.5 # 0..1 phase music, separate from the master volume
+var effects_volume := 1.0 # 0..1 game sounds (shots, steps, taunts, UI) - the "Effects" bus
+var voice_volume := 1.0 # 0..1 announcer lines - the "Voice" bus
+const BUSES := ["Effects", "Voice", "Music"] # made at start-up, all sending to Master
 var invert_y := false
 var fullscreen := false
 var vsync := true
@@ -43,12 +46,15 @@ var practice_bots := PH.BOT_PRACTICE_DEFAULT # bots "Practice vs bots" starts (l
 
 
 func _ready() -> void:
+	_ensure_buses()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 		fov = float(cfg.get_value("video", "fov", fov))
 		volume = float(cfg.get_value("audio", "volume", volume))
 		music_volume = float(cfg.get_value("audio", "music_volume", music_volume))
+		effects_volume = clampf(float(cfg.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
+		voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", voice_volume)), 0.0, 1.0)
 		invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 		bindings = cfg.get_value("controls", "bindings", bindings)
 		fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
@@ -108,6 +114,8 @@ func save() -> void:
 	cfg.set_value("audio", "announcer", announcer)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)
+	cfg.set_value("audio", "effects_volume", effects_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("network", "last_ip", last_ip)
 	cfg.set_value("network", "last_port", last_port)
@@ -127,6 +135,13 @@ func save() -> void:
 	_apply()
 
 
+func _set_bus(bus_name: String, v: float) -> void:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i >= 0:
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+
+
 ## Apply display/render settings immediately (also used by the Esc menu before a save).
 func apply_display() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -142,8 +157,29 @@ func apply_display() -> void:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(msaa, 0, 2)]
 
 
+## Effects, Voice and Music buses (1.15.0; before, everything but music shared the one Master
+## volume, so the announcer could not be turned down without the gunfire).
+func _ensure_buses() -> void:
+	for bus_name: String in BUSES:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus_name)
+			AudioServer.set_bus_send(i, "Master")
+	# Test hooks (not saved): --effects-volume=0.3 --voice-volume=0 --music-volume=1
+	var a := OS.get_cmdline_user_args()
+	for arg in a:
+		for key: String in ["effects", "voice", "music"]:
+			if arg.begins_with("--%s-volume=" % key):
+				set("%s_volume" % key, clampf(float(arg.split("=")[1]), 0.0, 1.0))
+	print("[PH] audio buses: Master, %s" % ", ".join(BUSES))
+
+
 func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	_set_bus("Effects", effects_volume)
+	_set_bus("Voice", voice_volume)
+	_set_bus("Music", music_volume)
 	apply_display()
 	changed.emit()
 

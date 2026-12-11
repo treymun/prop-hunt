@@ -119,6 +119,7 @@ static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, 
 	p.stream = stream(kind)
 	p.volume_db = volume_db
 	p.unit_size = unit_size
+	p.bus = bus("Effects")
 	parent.add_child(p)
 	p.global_position = pos
 	p.finished.connect(p.queue_free)
@@ -160,7 +161,7 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 		return
 	print("[PH] announcer: %s" % kind)
 	if delay <= 0.0:
-		play_ui(parent, kind, volume_db)
+		play_ui(parent, kind, volume_db, "Voice")
 		return
 	# A weak reference, not the node: if the game is left before the delay ends the node is freed, and a
 	# lambda that captured it would log "Lambda capture ... was freed".
@@ -168,19 +169,26 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 	parent.get_tree().create_timer(delay).timeout.connect(func() -> void:
 		var n: Node = ref.get_ref()
 		if n:
-			play_ui(n, kind, volume_db))
+			play_ui(n, kind, volume_db, "Voice"))
 
 
 ## Non-positional sound (UI feedback for the local player).
-static func play_ui(parent: Node, kind: String, volume_db := 0.0) -> void:
+static func play_ui(parent: Node, kind: String, volume_db := 0.0, bus_name := "Effects") -> void:
 	if _quitting or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)
 	p.volume_db = volume_db
+	p.bus = bus(bus_name)
 	parent.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+## A bus by name, or Master when it does not exist (tool scripts run without the Settings
+## autoload that makes the Effects / Voice / Music buses).
+static func bus(bus_name: String) -> StringName:
+	return StringName(bus_name) if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
 
 
 static func stream(kind: String) -> AudioStream:

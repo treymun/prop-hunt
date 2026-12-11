@@ -49,18 +49,23 @@ const MENU_ORBIT_RADIUS := 30.0
 const MENU_ORBIT_HEIGHT := 13.0
 const MENU_HELP_TEXT := """[font_size=22][color=#c4241a]Goal[/color][/font_size]
 Most players are props: press E while looking at an object to become it, then hide.
-Hunters must find and shoot every prop before the clock runs out. Shooting a real prop
-hurts the hunter, so watch for the objects that move.
+Hunters must find and shoot every prop before the clock runs out. Shooting an ordinary
+object (not a player) hurts the hunter, so watch for the objects that move.
 
 [font_size=22][color=#c4241a]Props[/color][/font_size]
-E - disguise as the object you're looking at (up to 6 m).
+E - disguise as the object you're looking at (up to 6 m). Pick something that has twins nearby.
 F - drop a frozen decoy copy (once per round).  T - taunt (+1).  R - lock facing.  U - unstuck.
-If you survive a hit you get a 1 s speed burst to escape.
-The last prop gets a sniper rifle (Last Stand): right click to zoom, Shift to steady.
+If you don't taunt for 45 s you taunt anyway, so keep moving between hiding spots.
+"EYES ON YOU" means a hunter is aiming right at you. A red edge means you were hit;
+if you survive a hit you get a 1 s speed burst to escape.
+[color=#b07a00]Last Stand:[/color] the last prop gets a sniper rifle with 5 rounds that drops a hunter
+in one shot. Right click to zoom, Shift to steady. Each shot shows the hunters where you are.
 
 [font_size=22][color=#c4241a]Hunters[/color][/font_size]
-Left click - shoot the AK-47.  1/2 - AK/shotgun.  R - reload.  Q - scanner (2/round).
-G - grenade (1/round). Fake props damage you when shot, so look before firing.
+Left click - shoot the AK-47.  Right click - aim.  1/2 - AK/shotgun.  R - reload.
+Q - scanner (2/round).  G - grenade (1/round).
+Shooting a fake prop costs 3 health (an orange "FAKE" warning); every hit on a real prop
+gives 2 back. Listen for taunts - they are louder the closer you are.
 The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
 The host can also pick rain or snow weather for any map (Esc menu).
 No one to play with? The host can add practice bots (Esc > Match, or type /bots 4 in chat).
@@ -76,7 +81,7 @@ WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
 Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
 Y - chat.  Enter - start the round (host).  Esc - menu.  F1 - hide the HUD.  F10 - leave.
 When you are out: click / right click to watch players, V toggles the free camera (Shift: fast).
-Every key can be changed in Esc > Controls > Change key bindings."""
+Every key and mouse button can be changed in Esc > Controls > Change key bindings."""
 
 
 func _exit_tree() -> void:
@@ -168,22 +173,36 @@ func _ready() -> void:
 		_show_controls.call_deferred(true)
 
 
+## Rebinding listens here, before the GUI, so a mouse click on the panel can become the binding
+## (mouse buttons were not bindable before 1.15.0; shoot and aim were not listed at all).
+func _input(event: InputEvent) -> void:
+	if _rebind_action == "":
+		return
+	var code := 0
+	var cancel := false
+	if event is InputEventKey and event.pressed and not event.echo:
+		code = (event as InputEventKey).physical_keycode
+		if code == 0:
+			code = (event as InputEventKey).keycode
+		cancel = code == KEY_ESCAPE
+	elif event is InputEventMouseButton and event.pressed:
+		code = -int((event as InputEventMouseButton).button_index)
+	else:
+		return
+	if code != 0 and not cancel:
+		Net.set_binding(_rebind_action, code)
+		if not Net.args.has("name"):
+			Settings.save()
+		print("[PH] rebind: %s -> %s" % [_rebind_action, Net.key_text(_rebind_action)])
+	if _rebind_button:
+		_rebind_button.text = Net.key_text(_rebind_action)
+	_rebind_action = ""
+	_rebind_button = null
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _rebind_action != "": # waiting for a new key in the controls panel
-		if event is InputEventKey and event.pressed and not event.echo:
-			var key: int = (event as InputEventKey).physical_keycode
-			if key == 0:
-				key = (event as InputEventKey).keycode
-			if key != KEY_ESCAPE and key != 0:
-				Net.set_binding(_rebind_action, key)
-				if not Net.args.has("name"):
-					Settings.save()
-				print("[PH] rebind: %s -> %s" % [_rebind_action, OS.get_keycode_string(key)])
-			if _rebind_button:
-				_rebind_button.text = Net.key_text(_rebind_action)
-			_rebind_action = ""
-			_rebind_button = null
-			get_viewport().set_input_as_handled()
+	if _rebind_action != "": # waiting for a new key in the controls panel (see _input)
 		return
 	if _controls_panel != null and _controls_panel.visible and event.is_action_pressed("ui_cancel"):
 		_show_controls(false)
@@ -416,6 +435,10 @@ func _build_pause_menu() -> void:
 	_header(audio, "Volume")
 	_slider(audio, "Master volume", 0.0, 1.0, 0.05, Settings.volume,
 		func(v: float) -> void: Settings.volume = v)
+	_slider(audio, "Effects volume", 0.0, 1.0, 0.05, Settings.effects_volume,
+		func(v: float) -> void: Settings.effects_volume = v)
+	_slider(audio, "Announcer volume", 0.0, 1.0, 0.05, Settings.voice_volume,
+		func(v: float) -> void: Settings.voice_volume = v)
 	_slider(audio, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume,
 		func(v: float) -> void: Settings.music_volume = v)
 	_check(audio, "Announcer voice", Settings.announcer,
@@ -630,7 +653,7 @@ func _build_controls_panel() -> void:
 	col.add_child(_marker_title("Controls", 44, -2.0))
 
 	var hint := Label.new()
-	hint.text = "Click a key, then press the new key. Esc cancels."
+	hint.text = "Click a binding, then press a key or mouse button. Esc cancels."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	col.add_child(hint)
@@ -694,7 +717,7 @@ func _show_controls(on: bool) -> void:
 func _start_rebind(action: String, button: Button) -> void:
 	_rebind_action = action
 	_rebind_button = button
-	button.text = "Press a key... (Esc)"
+	button.text = "Press a key or click... (Esc)"
 	button.release_focus()
 
 

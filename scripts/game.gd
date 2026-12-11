@@ -227,15 +227,19 @@ func _ready() -> void:
 		add_child(hud)
 		_last_stand_music = AudioStreamPlayer.new()
 		_last_stand_music.stream = Sfx.stream("laststand_loop")
-		_last_stand_music.volume_db = PH.MUSIC_BASE_DB
+		_last_stand_music.volume_db = PH.MUSIC_BASE_DB + 2.0
+		_last_stand_music.bus = Sfx.bus("Music")
 		add_child(_last_stand_music)
 		_music = AudioStreamPlayer.new()
 		_music.name = "Music"
+		_music.volume_db = PH.MUSIC_BASE_DB
+		_music.bus = Sfx.bus("Music") # the Music bus carries Settings.music_volume
 		add_child(_music)
 		_weather_audio = AudioStreamPlayer.new()
 		_weather_audio.name = "WeatherAudio"
 		_weather_audio.stream = Sfx.stream("rain_loop")
 		_weather_audio.volume_db = PH.RAIN_VOLUME_DB
+		_weather_audio.bus = Sfx.bus("Effects")
 		add_child(_weather_audio)
 		if DisplayServer.get_name() != "headless":
 			_amb_in = AudioStreamPlayer.new()
@@ -244,6 +248,7 @@ func _ready() -> void:
 			_amb_out.stream = Sfx.stream("amb_outdoor_loop")
 			for a: AudioStreamPlayer in [_amb_in, _amb_out]:
 				a.volume_db = -60.0
+				a.bus = Sfx.bus("Effects")
 				add_child(a)
 				a.play()
 
@@ -413,9 +418,6 @@ func _process(delta: float) -> void:
 func _update_music() -> void:
 	if _music == null:
 		return
-	_music.volume_db = PH.MUSIC_BASE_DB + linear_to_db(maxf(Settings.music_volume, 0.0001))
-	if _last_stand_music:
-		_last_stand_music.volume_db = PH.MUSIC_BASE_DB + 2.0 + linear_to_db(maxf(Settings.music_volume, 0.0001))
 	var kind := "lobby_loop"
 	if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
 		kind = "hunt_loop"

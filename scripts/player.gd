@@ -337,6 +337,7 @@ func _ready() -> void:
 		_heartbeat = AudioStreamPlayer.new()
 		_heartbeat.stream = Sfx.stream("heartbeat_loop")
 		_heartbeat.volume_db = -30.0
+		_heartbeat.bus = Sfx.bus("Effects")
 		add_child(_heartbeat)
 	_apply_form()
 

@@ -14,6 +14,8 @@ const LAN_APP := "prophunt" # beacon "app" tag, so unrelated UDP traffic is igno
 const LAN_PROTOCOL := 1 # bump when the beacon JSON changes shape
 const DISCOVERY_PORT := DEFAULT_PORT + 1
 const LAN_BEACON_INTERVAL := 1.0 # seconds between beacons
+const JOIN_TIMEOUT := 10.0 # s a join may wait for the host before giving up with a clear reason (ENet alone waited ~30 s)
+const PING_BROADCAST_INTERVAL := 2.0 # s between the server's ping table broadcasts (clients see everyone's ping)
 const LAN_GAME_EXPIRE := 4.0 # a game disappears from the list after this long without a beacon
 const LAN_DISCOVERY_TIMEOUT := 20.0 # --discover-join gives up logging after this long
 
