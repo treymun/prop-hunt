@@ -5558,18 +5558,19 @@ static func _def_playground() -> Dictionary:
 	for b: Vector4 in bushes:
 		bush_defs.append([Vector3(b.x, 0.0, b.y), minf(b.z, b.w) * 0.55])
 		blockers.append([Vector2(b.x, b.y), maxf(b.z, b.w) * 0.6])
+	var pk_lunchbox_early := PropLibrary.id_of("Lunchbox")
 	var fixed := [
 		# --- benches around the park
 		[37, Vector3(-8.2, 0, -4.0), 0],
 		[37, Vector3(4.5, 0, 14.5), 180], [37, Vector3(-14, 0, 6), 90],
 		[37, Vector3(19.2, 0, 6), 90], [37, Vector3(19.2, 0, 10.5), 90], [37, Vector3(19.2, 0, 14), 90],
-		[37, Vector3(-20.5, 0, -7.7), 180], [37, Vector3(27.6, 0, 25.0), 270],
+		[37, Vector3(-19.0, 0, -7.7), 180], [37, Vector3(27.6, 0, 25.0), 270],
 		[37, Vector3(-17, 0, 19), 270],
 		[37, Vector3(-5.2, 0, 28.2), 180], [37, Vector3(5.2, 0, 28.2), 180],
 		# swing seats hanging from the frame
 		[37, Vector3(5.8, 0.7, 12), 0], [37, Vector3(8.2, 0.7, 12), 0],
 		# --- tree stumps
-		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7), 0], [38, Vector3(20, 0, -3), 0],
+		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7.75), 0], [38, Vector3(20, 0, -3), 0],
 		[38, Vector3(1, 0, -13), 0], [38, Vector3(12, 0, 18.5), 0], [38, Vector3(-26.5, 0, -4.5), 0],
 		[38, Vector3(10, 0, 19.5), 0], [38, Vector3(-26.5, 0, 9.5), 0],
 		# --- picnic tables (gazebo and pond included)
@@ -5610,7 +5611,7 @@ static func _def_playground() -> Dictionary:
 		[52, Vector3(-21.6, 0.28, -17), 90], [52, Vector3(-18.4, 0.28, -17), 270],
 		# kiosk counter snacks
 		[53, Vector3(-5.9, 1.05, -18.4), 90], [32, Vector3(-5.9, 1.05, -17.4), 90],
-		[33, Vector3(-5.9, 1.05, -16.4), 90], [46, Vector3(-5.9, 1.05, -15.6), 90],
+		[33, Vector3(-5.9, 1.05, -16.4), 90], [pk_lunchbox_early, Vector3(-5.9, 1.05, -15.6), 90],
 		[cooler, Vector3(-4.9, 0, -18.9), 0],
 		# --- garden: flowers on the beds, pots, tools and ornaments
 		[flowerpot, Vector3(-26.2, 0.5, 11), 0], [flowerpot, Vector3(-24.8, 0.5, 14), 0],
@@ -5638,9 +5639,9 @@ static func _def_playground() -> Dictionary:
 		[45, Vector3(22.5, 0, 13.5), 0], [45, Vector3(25.8, 0, 15.8), 0],
 		[cooler, Vector3(19.2, 0, 8.2), 0],
 		# --- duck pond
-		[duck, Vector3(18.0, 0, 24.5), 20], [duck, Vector3(20.0, 0, 26.4), -30],
+		[duck, Vector3(18.0, 0, 24.5), 20], [duck, Vector3(22.6, 0, 27.3), -30],
 		[duck, Vector3(23.5, 0, 24.0), 60],
-		[basket, Vector3(12.0, 0.79, 27.8), 0], [cooler, Vector3(14.0, 0, 22.0), 0],
+		[basket, Vector3(12.0, 0.79, 27.8), 0], [cooler, Vector3(13.4, 0, 22.6), 0],
 		# --- entrance
 		[flowerpot, Vector3(-6.5, 0.5, 24.2), 0], [flowerpot, Vector3(-5.8, 0.5, 24.2), 0],
 		[flowerpot, Vector3(-5.1, 0.5, 24.2), 0], [flowerpot, Vector3(5.1, 0.5, 24.2), 0],
@@ -6327,14 +6328,14 @@ static func _def_playground() -> Dictionary:
 	# Duck pond: benches facing the water, bread for the ducks, more ducks, a bird bath
 	_put(fixed, [
 		[37, 18.3, 0.0, 21.0, 0.0], [37, 22.6, 0.0, 21.0, 0.0], [pk_bread_loaf, 18.0, 0.49, 21.0, 18.6], [pk_bread_loaf, 22.9, 0.49, 21.05, -11.8],
-		[pk_bread_loaf, 20.5, 0.0, 21.6, -39.9], [pk_picnic_basket, 24.0, 0.0, 21.3, 13.0], [pk_rubber_duck, 17.6, 0.0, 23.4, 40.0], [pk_rubber_duck, 21.4, 0.0, 25.2, 200.0],
+		[pk_bread_loaf, 20.5, 0.0, 21.6, -39.9], [pk_picnic_basket, 24.25, 0.0, 21.45, 13.0], [pk_rubber_duck, 17.6, 0.0, 23.4, 40.0], [pk_rubber_duck, 17.3, 0.0, 26.9, 200.0],
 		[pk_rubber_duck, 24.6, 0.0, 26.9, 120.0], [pk_bird_bath, 25.9, 0.0, 21.0, 0.0], [pk_book_pile, 27.6, 0.49, 24.6, 15.2], [pk_stroller, 16.6, 0.0, 20.8, 8.3]
 	])
 	# Sports court: ball cart and loose balls, bags and water by the benches, a cone drill
 	_put(fixed, [
 		[pk_ball_cart, 27.7, 0.0, 3.0, 5.4], [45, 27.0, 0.0, 3.9, 0.0], [45, 20.7, 0.0, 16.8, 0.0], [pk_sports_bag, 20.2, 0.0, 7.4, 89.7],
-		[pk_sports_bag, 20.2, 0.0, 11.9, 94.1], [pk_sports_bag, 20.2, 0.0, 15.2, 74.1], [pk_water_pack, 19.2, 0.49, 6.5, 90.0], [pk_water_pack, 19.2, 0.49, 10.9, 90.0],
-		[pk_water_pack, 20.15, 0.0, 8.6, -14.0], [pk_water_bottle, 19.2, 0.49, 14.4, 0.0], [3, 27.6, 0.0, 10.8, 0.0], [3, 27.6, 0.0, 12.3, 0.0],
+		[pk_sports_bag, 20.2, 0.0, 11.9, 94.1], [pk_sports_bag, 18.4, 0.0, 16.6, 74.1], [pk_water_pack, 19.2, 0.49, 6.5, 90.0], [pk_water_pack, 19.2, 0.49, 10.9, 90.0],
+		[pk_water_pack, 20.15, 0.0, 8.6, -14.0], [pk_water_bottle, 18.6, 0.0, 14.4, 0.0], [3, 27.6, 0.0, 10.8, 0.0], [3, 27.6, 0.0, 12.3, 0.0],
 		[3, 27.6, 0.0, 13.8, 0.0]
 	])
 	# Maintenance yard: sack piles, a barrel group, the tool cart and a ladder by the shed
@@ -6376,7 +6377,7 @@ static func _def_playground() -> Dictionary:
 	_put(fixed, [
 		[pk_towel_stack, -13.05, 0.0, 21.6, -19.1], [pk_cushion, -12.25, 0.0, 21.6, 25.2], [pk_towel_stack, -10.05, 0.0, 21.2, 3.5], [pk_cushion, -9.25, 0.0, 21.2, -20.8],
 		[pk_towel_stack, -12.65, 0.0, 25.4, 6.8], [pk_cushion, -11.85, 0.0, 25.4, 21.7], [pk_towel_stack, -9.25, 0.0, 25.8, 4.8], [pk_cushion, -8.45, 0.0, 25.8, -11.5],
-		[pk_umbrella_stand, -11.1, 0.0, 20.8, 0.0], [pk_umbrella_stand, -10.5, 0.0, 24.6, 0.0], [pk_cooler, -11.0, 0.0, 23.5, -14.0], [4, -7.4, 0.0, 23.3, 0.0],
+		[pk_cooler, -11.1, 0.0, 20.8, 10.0], [4, -10.5, 0.0, 24.6, 0.0], [pk_cooler, -11.0, 0.0, 23.5, -14.0], [4, -7.4, 0.0, 23.3, 0.0],
 		[pk_water_bottle, -12.5, 0.0, 22.4, 0.0], [pk_water_bottle, -9.2, 0.0, 25.0, 0.0], [pk_book_pile, -13.4, 0.0, 25.5, 15.8], [pk_juice_bottles, -8.0, 0.0, 21.6, 14.8],
 		[pk_sports_bag, -14.2, 0.0, 22.6, 2.0], [pk_shoe_pair, -13.4, 0.0, 21.0, 16.9]
 	])
@@ -6425,8 +6426,8 @@ static func _def_playground() -> Dictionary:
 	# Polish pass 1.15.0: the entrance held 4 props (0.3 per 10 m2): bins at the gate, planters and
 	# pots against the low walls on both sides of the path, another kit bag.
 	_put(fixed, [
-		[pk_recycle_bin, -3.9, 0.0, 24.5, 4.0], [pk_flower_pot, -3.5, 0.0, 27.2, 18.0], [pk_planter_box, -3.7, 0.0, 28.8, 90.0], [6, 3.9, 0.0, 24.6, -6.0],
-		[pk_flower_pot, 3.4, 0.0, 27.3, -11.0], [pk_planter_box, 3.7, 0.0, 28.8, 90.0], [pk_sports_bag, 3.8, 0.0, 26.6, -30.0]
+		[pk_recycle_bin, -3.9, 0.0, 24.5, 4.0], [pk_flower_pot, -3.2, 0.0, 26.6, 18.0], [pk_planter_box, -3.7, 0.0, 28.8, 90.0], [6, 3.9, 0.0, 24.6, -6.0],
+		[pk_flower_pot, 3.1, 0.0, 26.6, -11.0], [pk_planter_box, 3.7, 0.0, 28.8, 90.0], [pk_sports_bag, 3.8, 0.0, 26.6, -30.0]
 	])
 	# Family picnic: a third group on a blanket in the far corner (cushions, basket, drinks, a ball).
 	_put(fixed, [
@@ -6597,6 +6598,33 @@ static func _def_playground() -> Dictionary:
 				[Color(0.95, 0.8, 0.3), Color(0.9, 0.5, 0.7), Color(0.95, 0.92, 0.85)][i], "painted"])
 
 	panels.append_array(dress)
+
+	# --- map pass (1.19.0): fill the park centre and west gap, entrance and pond fixes (see WORKLOG)
+	_put(fixed, [
+		# Kickabout corner south of the west cross path (the garden gate path stays clear)
+		[37, -18.6, 0.0, 5.7, 180.0], [pk_sports_bag, -17.2, 0.0, 5.75, 25.0], [pk_sports_bag, -20.1, 0.0, 5.5, -15.0],
+		[pk_sports_bag, -18.0, 0.0, 4.9, 70.0], [4, -17.6, 0.0, 3.5, 0.0], [4, -19.4, 0.0, 3.2, 0.0],
+		[pk_water_bottle, -19.0, 0.0, 4.75, 0.0], [pk_water_bottle, -18.45, 0.0, 4.6, 0.0], [pk_water_bottle, -16.5, 0.0, 4.3, 0.0],
+		[pk_cooler, -20.3, 0.0, 4.4, 80.0], [6, -16.3, 0.0, 5.9, 0.0], [pk_recycle_bin, -15.6, 0.0, 5.9, 0.0],
+		# Main path: bench + bin + one dropped thing every 6-8 m, alternating sides (3 m+ off pair 3's point)
+		[37, -3.35, 0.0, -15.0, 90.0], [6, -3.35, 0.0, -13.55, 0.0], [pk_water_bottle, -3.95, 0.0, -15.5, 0.0],
+		[37, 3.35, 0.0, -9.0, 270.0], [6, 3.35, 0.0, -10.45, 0.0], [pk_sports_bag, 3.95, 0.0, -8.4, 30.0],
+		[37, -3.35, 0.0, 3.8, 90.0], [6, -3.35, 0.0, 5.25, 0.0], [pk_book_pile, -3.85, 0.0, 3.3, 15.0],
+		# North lawn: a picnic blanket by the hedge benches
+		[pk_cushion, 3.3, 0.0, -20.3, 10.0], [pk_cushion, 4.0, 0.0, -20.35, -25.0],
+		[pk_picnic_basket, 3.35, 0.0, -19.55, -10.0], [pk_picnic_basket, 4.85, 0.0, -19.5, 15.0], [pk_juice_bottles, 4.1, 0.0, -19.7, 30.0],
+		[pk_cooler, 2.95, 0.0, -18.95, 0.0],
+		# Duck pond edge: a bin and a pushchair between the benches
+		[6, 25.0, 0.0, 21.75, 0.0], [pk_stroller, 20.45, 0.0, 21.15, 85.0],
+		# Park entrance: a second scooter and skateboard (their twins had landed on the main path)
+		[pk_scooter, -3.3, 0.0, 22.6, 40.0], [pk_skateboard, 3.3, 0.0, 22.5, -25.0],
+		# Traffic signs in pairs at their junctions (each was alone)
+		[40, 4.1, 0.0, 22.0, 0.0], [40, 18.0, 0.0, -2.6, 270.0], [40, -20.0, 0.0, 2.35, 90.0], [40, 23.0, 0.0, -11.9, 0.0],
+		# Sports court: a second ball cart, water by the west benches
+		[pk_ball_cart, 25.0, 0.0, 17.2, 180.0], [pk_water_bottle, 18.7, 0.0, 7.4, 0.0], [pk_water_bottle, 18.65, 0.0, 11.8, 0.0]
+	])
+	marks.append([Rect2(2.9, -20.7, 2.4, 1.7), Color(0.78, 0.25, 0.22)]) # the north lawn blanket
+	_off_seats(fixed)
 
 	return {
 		"name": "Playground",
@@ -10116,6 +10144,48 @@ static func _railing(map: Node3D, a: Vector3, b: Vector3, color: Color) -> void:
 ## (they keep the shared wainscot/baseboard trim); sills and headers go to `solids`.
 ## Appends [prop id, x, y, z, yaw] rows to a fixed_decoys (or shelf_dressing) list: the hand-placed
 ## House rooms use one compact table per room.
+## Map pass (1.19.0): clutter inside a bench's or picnic table's collision box (seat height 0.49,
+## table 0.79) was somewhere no player could stand, so a hider using that disguise stood out. Table
+## things go up onto the box top (where a prop can stand); seat things go to the ground in front of
+## the bench (the backrest is at the back), where bags and drinks end up anyway.
+static func _off_seats(fixed: Array) -> void:
+	var seats: Array = []
+	for e: Array in fixed:
+		if (int(e[0]) == 37 or int(e[0]) == 39) and (e[1] as Vector3).y < 0.4:
+			seats.append(e)
+	var used := {} # seat index -> Array of [x0, x1] taken in front of it
+	for e: Array in fixed:
+		var id := int(e[0])
+		if id == 37 or id == 39:
+			continue
+		var pos: Vector3 = e[1]
+		for si in seats.size():
+			var st: Array = seats[si]
+			var sp: Vector3 = st[1]
+			var ss := PropLibrary.size(int(st[0]))
+			if pos.y < sp.y + 0.25 or pos.y >= sp.y + ss.y - 0.01:
+				continue
+			var basis := Basis(Vector3.UP, deg_to_rad(float(st[2])))
+			var local := basis.inverse() * (pos - sp)
+			if absf(local.x) > ss.x * 0.5 or absf(local.z) > ss.z * 0.5:
+				continue
+			if int(st[0]) == 39:
+				e[1] = Vector3(pos.x, sp.y + ss.y, pos.z)
+				break
+			var isz := PropLibrary.size(id)
+			var w := maxf(isz.x, isz.z)
+			var lx := clampf(local.x, -ss.x * 0.5 + w * 0.5, ss.x * 0.5 - w * 0.5)
+			var taken: Array = used.get(si, [])
+			for t: Array in taken: # side by side, never on top of each other
+				if lx + w * 0.5 > float(t[0]) and lx - w * 0.5 < float(t[1]):
+					lx = float(t[1]) + w * 0.5 + 0.04
+			taken.append([lx - w * 0.5, lx + w * 0.5])
+			used[si] = taken
+			var ground := sp + basis * Vector3(lx, 0.0, ss.z * 0.5 + w * 0.5 + 0.06)
+			e[1] = Vector3(ground.x, sp.y, ground.z)
+			break
+
+
 static func _put(list: Array, rows: Array) -> void:
 	for r: Array in rows:
 		list.append([int(r[0]), Vector3(float(r[1]), float(r[2]), float(r[3])), float(r[4])])
