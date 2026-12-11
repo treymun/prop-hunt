@@ -3031,7 +3031,7 @@ static func _def_house() -> Dictionary:
 		[dining, -4.1, 0.0, -8.25, 0.0], [19, -4.6, 0.0, -9.1, 17.0], [19, -3.6, 0.0, -9.1, 7.1], [19, -4.6, 0.0, -7.4, 192.0],
 		[19, -3.6, 0.0, -7.35, 167.5], [19, -5.45, 0.0, -8.25, 83.3], [19, -2.75, 0.0, -8.25, 271.2], [vase, -4.1, 0.8, -8.25, 0.0],
 		[fruit_bowl, -3.6, 0.8, -8.4, 0.0], [mug, -4.75, 0.8, -8.0, -84.0], [mug, -3.35, 0.8, -8.05, 42.8], [book_pile, -4.65, 0.8, -8.5, 26.5],
-		[7, -6.12, 0.0, -5.4, 90.0], [kettle, -6.12, 0.9, -5.75, 90.0], [mug, -6.1, 0.9, -5.38, 108.1], [mug, -6.17, 0.9, -5.18, 112.1],
+		[7, -6.12, 0.0, -5.4, 90.0], [book_pile, -6.12, 0.9, -5.75, 90.0], [mug, -6.1, 0.9, -5.38, 108.1], [mug, -6.17, 0.9, -5.18, 112.1],
 		[vase, -6.12, 0.9, -4.95, 0.0], [15, -2.55, 0.0, -9.47, 0.0], [11, -6.15, 0.0, -9.55, 0.0]
 	])
 	# Utility room: washers and dryer on the party wall, sink, ironing board, garden-door shoes
@@ -3107,7 +3107,7 @@ static func _def_house() -> Dictionary:
 		[27, 6.2, 1.05, 1.6, 180.0], [vase, 5.05, 1.05, 1.6, 0.0], [vase, 7.35, 1.05, 1.6, 0.0], [10, 6.2, 0.0, -1.6, 0.0],
 		[30, 6.2, 0.0, -0.4, 0.0], [coffee_table, 6.2, 0.06, -0.45, 0.0], [book_pile, 5.95, 0.56, -0.5, -5.2], [mug, 6.45, 0.56, -0.35, -129.1],
 		[mug, 6.53, 0.56, -0.63, -95.0], [armchair, 4.4, 0.0, 0.55, 87.8], [armchair, 8.0, 0.0, 0.55, 275.8], [11, 3.95, 0.0, 1.6, 0.0],
-		[28, 8.35, 0.0, 1.69, 180.0], [28, 8.7, 0.0, -3.4, 270.0], [7, 2.48, 0.0, -0.9, 90.0], [book_pile, 2.48, 0.9, -1.2, 5.7],
+		[28, 2.45, 0.0, -3.0, 90.0], [28, 8.7, 0.0, -3.4, 270.0], [7, 2.48, 0.0, -0.9, 90.0], [book_pile, 2.48, 0.9, -1.2, 5.7],
 		[flower_pot, 2.48, 0.9, -0.6, 0.0], [7, 6.0, 0.0, -4.12, 0.0], [vase, 5.7, 0.9, -4.12, 0.0], [fruit_bowl, 6.25, 0.9, -4.12, 0.0],
 		[15, 7.65, 0.0, -2.3, 0.0], [cushion, 4.85, 0.0, -1.6, -15.3], [cushion, 4.85, 0.16, -1.6, -6.2], [book_pile, 2.48, 1.12, -1.2, 115.0],
 		[mug, 6.52, 0.9, -4.12, 200.0], [cushion, 4.85, 0.32, -1.6, 35.0]
@@ -3132,7 +3132,7 @@ static func _def_house() -> Dictionary:
 	])
 	# Guest bedroom: bed on the north wall, wardrobe, dresser under the window
 	_put(fixed, [
-		[23, 9.5, 0.0, 2.93, 0.0], [nightstand, 8.18, 0.0, 2.37, 0.0], [nightstand, 10.82, 0.0, 2.37, 0.0], [29, 8.18, 0.62, 2.37, 0.0],
+		[23, 9.5, 0.0, 2.93, 0.0], [nightstand, 7.45, 0.0, 6.4, 90.0], [nightstand, 10.82, 0.0, 2.37, 0.0], [29, 7.45, 0.62, 6.4, 0.0],
 		[29, 10.82, 0.62, 2.37, 0.0], [cushion, 9.0, 0.75, 2.65, 3.6], [cushion, 10.0, 0.75, 2.65, -12.9], [wardrobe, 7.46, 0.0, 5.0, 90.0],
 		[dresser, 11.47, 0.0, 4.8, 270.0], [book_pile, 11.47, 0.92, 4.5, -7.1], [vase, 11.47, 0.92, 5.1, 0.0], [mirror, 11.59, 0.0, 6.15, 270.0],
 		[armchair, 9.8, 0.0, 6.2, 200.0], [basket, 11.45, 0.0, 3.3, -17.3], [sports_bag, 9.1, 0.0, 3.97, -0.5], [sports_bag, 9.85, 0.0, 3.97, 5.6],
@@ -3141,8 +3141,8 @@ static func _def_house() -> Dictionary:
 	])
 	# Guest en-suite
 	_put(fixed, [
-		[25, 11.42, 0.0, 7.55, 270.0], [26, 11.1, 0.0, 9.52, 180.0], [loo_roll, 9.85, 0.0, 7.35, 0.9], [loo_roll, 9.85, 0.45, 7.35, 24.9],
-		[loo_roll, 10.25, 0.0, 7.35, 0.9], [towels, 11.5, 0.0, 8.45, 82.2], [towels, 11.5, 0.3, 8.45, 93.1]
+		[25, 11.42, 0.0, 7.55, 270.0], [26, 11.1, 0.0, 9.52, 180.0], [loo_roll, 10.3, 0.0, 7.35, 0.9], [loo_roll, 10.3, 0.45, 7.35, 24.9],
+		[loo_roll, 10.7, 0.0, 7.35, 0.9], [towels, 11.5, 0.0, 8.45, 82.2], [towels, 11.5, 0.3, 8.45, 93.1]
 	])
 	# Hallway: back door at the north end, console, coat rack and shoes by the mudroom door
 	_put(fixed, [
@@ -3152,7 +3152,7 @@ static func _def_house() -> Dictionary:
 	])
 	# Garage: car, workbench and shelf stock, tyres, bikes, boxes, bins by the door
 	_put(fixed, [
-		[car, 4.5, 0.0, 13.6, 0.0], [50, -7.2, 0.95, 11.6, 88.9], [13, -7.3, 0.95, 12.5, 0.0], [13, -7.3, 0.95, 12.95, 0.0],
+		[50, -7.2, 0.95, 11.6, 88.9], [13, -7.3, 0.95, 12.5, 0.0], [13, -7.3, 0.95, 12.95, 0.0],
 		[13, -6.95, 0.95, 12.75, 0.0], [50, -7.2, 0.95, 15.4, 91.2], [2, -5.5, 0.0, 10.63, 0.0], [2, -4.62, 0.0, 10.63, 0.0],
 		[gas, -3.95, 0.0, 10.38, 0.0], [ladder, -3.3, 0.0, 10.7, 0.0], [tool_cart, -6.45, 0.0, 10.6, 0.0], [54, -2.7, 0.0, 10.7, 0.0],
 		[47, -7.4, 0.0, 16.47, -4.6], [47, -7.4, 0.6, 16.45, 6.0], [47, -6.65, 0.0, 16.47, -2.4], [47, -6.62, 0.6, 16.45, -6.0],
@@ -3249,8 +3249,8 @@ static func _def_house() -> Dictionary:
 		[27, 5.5, 3.9, 1.62, 180.0], [10, 5.5, 3.4, -1.3, 0.0], [30, 5.5, 3.4, 0.15, 90.0], [coffee_table, 5.5, 3.46, -0.15, 0.0],
 		[book_pile, 5.2, 3.96, -0.15, 8.9], [book_pile, 5.6, 3.96, -0.1, 4.0], [mug, 5.9, 3.96, 0.0, 44.5], [mug, 5.92, 3.96, -0.3, 154.6],
 		[bean_bag, 4.2, 3.4, 0.8, -8.1], [bean_bag, 6.85, 3.4, 0.8, -5.3], [cushion, 4.2, 3.9, 0.8, -20.5], [cushion, 6.85, 3.9, 0.8, 26.5],
-		[armchair, 3.9, 3.4, -1.0, 85.5], [11, 7.1, 3.4, -1.6, 0.0], [28, 8.7, 3.4, -3.4, 270.0], [mug, 5.2, 4.18, -0.15, 140.0],
-		[cushion, 5.0, 3.46, 0.95, 30.0], [book_pile, 8.6, 3.4, -2.6, 20.0]
+		[armchair, 3.9, 3.4, -1.0, 85.5], [11, 3.2, 3.4, 0.0, 0.0], [28, 8.7, 3.4, -3.4, 270.0], [mug, 5.2, 4.18, -0.15, 140.0],
+		[cushion, 5.0, 3.46, 0.95, 30.0], [book_pile, 3.9, 3.4, -2.2, 20.0]
 	])
 	# Games room: two arcade cabinets, a games table with stools, ball corner
 	_put(fixed, [
@@ -3271,7 +3271,7 @@ static func _def_house() -> Dictionary:
 		[23, 4.7, 3.4, 8.97, 180.0], [nightstand, 3.4, 3.4, 9.53, 180.0], [nightstand, 6.0, 3.4, 9.53, 180.0], [29, 3.4, 4.02, 9.53, 0.0],
 		[29, 6.0, 4.02, 9.53, 0.0], [cushion, 4.2, 4.15, 9.3, -11.4], [cushion, 5.2, 4.15, 9.3, -9.2], [dresser, 6.2, 3.4, 5.93, 0.0],
 		[vase, 5.9, 4.32, 5.93, 0.0], [book_pile, 6.5, 4.32, 5.93, 19.0], [mirror, 6.65, 3.4, 7.0, 270.0], [armchair, 2.68, 3.4, 8.62, 91.0],
-		[basket, 2.5, 3.4, 9.5, 15.3], [30, 4.7, 3.4, 7.5, 0.0], [cushion, 4.7, 4.15, 8.75, 15.0], [book_pile, 6.5, 4.54, 5.92, 70.0],
+		[basket, 2.65, 3.4, 9.4, 0.0], [30, 4.7, 3.4, 7.5, 0.0], [cushion, 4.7, 4.15, 8.75, 15.0], [book_pile, 6.5, 4.54, 5.92, 70.0],
 		[book_pile, 6.5, 4.76, 5.93, 40.0], [shoes, 3.5, 3.46, 7.85, 5.0], [shoes, 3.9, 3.46, 7.9, -10.0], [shoes, 4.3, 3.46, 7.85, 15.0]
 	])
 	# Kids' bedroom 2: bed by the window, desk, toy chest, scooter
@@ -3285,13 +3285,13 @@ static func _def_house() -> Dictionary:
 	])
 	# Walk-in wardrobe
 	_put(fixed, [
-		[wardrobe, 7.8, 3.4, 9.45, 180.0], [shoes, 7.45, 3.4, 7.3, 11.0], [shoes, 7.85, 3.4, 7.3, 11.8], [shoes, 8.6, 3.4, 7.3, -12.5],
+		[wardrobe, 7.8, 3.4, 9.45, 180.0], [shoes, 7.95, 3.4, 7.3, 11.0], [shoes, 8.3, 3.4, 7.3, 11.8], [shoes, 8.65, 3.4, 7.3, -12.5],
 		[shoes, 9.0, 3.4, 7.3, -4.1], [basket, 9.05, 3.4, 9.5, 0.1]
 	])
 	# En-suite
 	_put(fixed, [
-		[24, 11.37, 3.4, 7.97, 270.0], [25, 11.42, 3.4, 9.45, 270.0], [26, 10.2, 3.4, 9.52, 180.0], [loo_roll, 9.85, 3.4, 7.35, -8.7],
-		[loo_roll, 9.85, 3.85, 7.35, -20.7], [loo_roll, 10.25, 3.4, 7.35, -6.0], [towels, 11.37, 4.0, 8.42, 89.4], [towels, 11.37, 4.0, 7.77, 88.5]
+		[24, 11.37, 3.4, 7.97, 270.0], [25, 11.42, 3.4, 9.45, 270.0], [26, 10.2, 3.4, 9.52, 180.0], [loo_roll, 10.3, 3.4, 7.35, -8.7],
+		[loo_roll, 10.3, 3.85, 7.35, -20.7], [loo_roll, 10.7, 3.4, 7.35, -6.0], [towels, 11.37, 4.0, 8.42, 89.4], [towels, 11.37, 4.0, 7.77, 88.5]
 	])
 	# Upstairs landing: console, bench, bookshelf and runners
 	_put(fixed, [
@@ -4072,6 +4072,32 @@ static func _def_house() -> Dictionary:
 		[Vector3(0.7, 6.45, 5.0), Color(1.0, 0.92, 0.8), 6.5, 1.1],
 		[Vector3(0, 6.45, -5.0), Color(1.0, 0.92, 0.8), 7.5, 1.15],
 	]
+	# --- map pass (1.19.0): back-garden play corner and table, side-yard bins and bikes, garage clutter
+	# where the car was a decoy, kitchen companions, an upstairs coat corner (see WORKLOG)
+	dressing.append([car, Vector3(4.5, 0.0, 13.6), 0.0]) # solid scenery now (barrier), not a disguise
+	_put(fixed, [
+		# Back garden: kids' play corner on the bare west lawn (5 m+ off pair 1's hunter point)
+		[toy_chest, -15.0, 0.0, -20.2, 0.0], [tricycle, -13.6, 0.0, -19.6, 30.0], [4, -14.2, 0.0, -18.6, 0.0], [4, -12.9, 0.0, -20.4, 0.0],
+		[scooter, -12.4, 0.0, -19.0, 110.0], [pail, -15.6, 0.0, -19.0, 15.0], [skateboard, -15.9, 0.0, -18.3, 60.0],
+		# Back garden: a picnic table by the tree with a basket and a cooler
+		[picnic_table, -9.5, 0.0, -20.3, 0.0], [picnic_basket, -9.8, 0.9, -20.3, 10.0], [cooler, -11.2, 0.0, -20.6, 90.0],
+		[folding, -11.1, 0.0, -19.3, 250.0],
+		# Side yard by the garage: bin store, bike rack, garden tools
+		[6, -9.0, 0.0, 16.3, 0.0], [6, -9.7, 0.0, 16.3, 4.0], [recycle, -10.4, 0.0, 16.3, -3.0], [recycle, -11.1, 0.0, 16.3, 2.0],
+		[bike_rack, -14.0, 0.0, 16.6, 0.0], [bicycle, -14.4, 0.0, 15.4, 93.0], [bicycle, -13.55, 0.0, 15.4, 90.0], [scooter, -12.6, 0.0, 15.6, 80.0],
+		[wheelbarrow, -21.6, 0.0, 13.2, 90.0], [sacks, -21.9, 0.0, 14.5, 90.0], [2, -21.8, 0.0, 15.6, 0.0],
+		# Front garden: pots and a planter along the garage front (the drive stays clear)
+		[pot_plant, -7.4, 0.0, 17.45, 8.0], [planter, -6.2, 0.0, 17.45, 0.0], [pot_plant, -5.0, 0.0, 17.45, -12.0],
+		# Garage: clutter on the open floor west of the walk lane
+		[47, -5.0, 0.0, 13.0, 4.0], [47, -5.0, 0.6, 13.0, -6.0], [1, -4.25, 0.0, 13.0, 12.0], [13, -4.2, 0.0, 13.75, 0.0],
+		[13, -3.8, 0.0, 13.6, 0.0], [sacks, -5.0, 0.0, 14.0, 90.0],
+		# Kitchen: a second juice and fruit bowl
+		[juice, -11.5, 0.92, -8.07, 90.0], [fruit_bowl, -9.78, 0.92, -6.6, 0.0],
+		# Upstairs landing: coat rack and shoes at the south end
+		[coat_rack, 1.52, 3.4, 7.6, 270.0], [shoes, 1.55, 3.4, 8.3, 257.0], [shoes, 1.5, 3.4, 6.9, 290.0], [umbrella, 1.55, 3.4, 6.3, 270.0]
+	])
+	_off_seats(fixed)
+
 	return {
 		"name": "House",
 		"desc": "A big family house: two floors of real-sized rooms, garage, fenced garden and lawns.",
@@ -4147,7 +4173,8 @@ static func _def_house() -> Dictionary:
 		"blocks": blocks,
 		# The garden fences run 0.3-0.4 m behind the shed (x -21 and z -12): only a tiny prop could
 		# squeeze in there, out of every hunter's sight. Fill both gaps.
-		"barriers": [[Vector3(-20.7, 0.65, -9.75), Vector3(0.42, 1.3, 3.4)],
+		"barriers": [[Vector3(4.5, 0.775, 13.6), Vector3(1.9, 1.55, 4.2)], # the parked car (map pass 1.19.0)
+			[Vector3(-20.7, 0.65, -9.75), Vector3(0.42, 1.3, 3.4)],
 			[Vector3(-18.6, 0.65, -11.68), Vector3(5.0, 1.3, 0.42)],
 			# caps over the 2.6 m boundary: the back-garden bed (1.3 m) and the 1.8 m divider made a
 			# staircase onto the fence top, from where a hunter could walk the edge or drop outside
