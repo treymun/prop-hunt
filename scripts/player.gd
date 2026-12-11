@@ -1366,6 +1366,15 @@ func _server_shoot(origin: Vector3, dir: Vector3, requested_weapon: int = 0) -> 
 	_game().handle_shot(self, origin, dir.normalized(), clampi(requested_weapon, 0, 1))
 
 
+## Server: change max health, keeping the same fraction of health (Last Stand arming/disarming).
+func server_set_max_health(new_max: int, full := false) -> void:
+	var frac := 1.0 if full else clampf(float(health) / maxf(max_health, 1.0), 0.0, 1.0)
+	max_health = new_max
+	health = clampi(roundi(frac * new_max), 1, new_max)
+	_form_hp = -1 # the next disguise change measures the fraction afresh
+	_form_max = -1
+
+
 ## Server only. Returns true if this hit killed the player.
 func server_damage(amount: int) -> bool:
 	health = maxi(health - amount, 0)
@@ -1627,7 +1636,7 @@ func _find_free_spot(form: int, yaw: float) -> Variant:
 ## Owner: ask the server to drop a frozen copy of our current disguise where we stand.
 func _use_clone() -> void:
 	var game := _game()
-	if team != PH.Team.PROP or not alive or clones_left <= 0:
+	if team != PH.Team.PROP or not alive or armed or clones_left <= 0:
 		return
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
 		return
@@ -1824,6 +1833,12 @@ func _bot_think(delta: float, game: Node) -> void:
 		var far := _far_form(game)
 		print("[PH] %s: disguise hack -> %s" % [Net.local_name, PropLibrary.prop_name(far)])
 		prop_id = far
+	if Net.args.has("armed-hack") and alive and armed and game.phase == PH.Phase.HUNTING:
+		Net.args.erase("armed-hack") # test hook (smoke S): the armed sniper tries a disguise and a clone
+		print("[PH] %s: armed hack: disguise + clone" % Net.local_name)
+		prop_id = _far_form(game) if current_form() != 1 else 2
+		_server_clone.rpc_id(1)
+		_fire_cd = 2.0 # hold fire so a quick snipe can't end the round before the sync arrives
 	if Net.args.has("fire-hack") and alive and team == PH.Team.HUNTER and weapon == 0 			and game.phase == PH.Phase.HUNTING and ak_ammo == PH.AK_MAG:
 		Net.args.erase("fire-hack") # test hook (smoke Q): 20 AK shots in one frame
 		print("[PH] %s: fire hack: 20 shots at once" % Net.local_name)

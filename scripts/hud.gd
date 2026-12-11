@@ -1599,8 +1599,7 @@ func _help(me: Node, phase: int) -> String:
 			_k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
 			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
-		return "LAST STAND  ·  Click shoot  ·  Right click zoom  ·  %s steady aim  ·  %s disguise" % [
-			_k("sprint"), _k("use")]
+		return "LAST STAND  ·  Click shoot  ·  Right click zoom  ·  %s steady aim" % _k("sprint")
 	if me.team == PH.Team.PROP:
 		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  %s taunt (+%d)  ·  %s freeze  ·  %s unstuck" % [
 			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), PH.SCORE_TAUNT, _k("freeze"), _k("unstuck")]

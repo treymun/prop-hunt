@@ -1402,14 +1402,30 @@ func _start_last_stand(solo := false) -> void:
 			last_stand_id = p.peer_id
 			p.armed = true
 			p.ammo = PH.SNIPER_AMMO
-			p.health = p.max_health
+			p.server_set_max_health(PH.PLAYER_HEALTH, true) # a full-size fighter, whatever it was hiding as
 			time_left = maxf(time_left, PH.LAST_STAND_MIN_TIME)
 			var tag := "SOLO LAST STAND" if solo else "LAST STAND"
-			print("[PH] %s: %s is armed (rifle %d/%d)" % [tag, p.display_name, PH.SNIPER_AMMO, PH.SNIPER_AMMO])
+			print("[PH] %s: %s is armed (rifle %d/%d), %d/%d hp" % [tag, p.display_name, PH.SNIPER_AMMO,
+				PH.SNIPER_AMMO, p.health, p.max_health])
 			_feed.rpc("LAST STAND! %s is the last prop and got a sniper rifle!" % p.display_name)
 			for q in all_players(): # own message per player (the armed flag may not have synced yet)
 				_notify.rpc_id(q.peer_id, "laststand_you" if q == p else "laststand")
 			return
+
+
+## Server: the Last Stand sniper fired its last round. It drops the rifle and is a prop again (same
+## disguise as before it was armed), its health scaled back from 100 to that prop's size.
+## last_stand_id stays set: the Last Stand happened (recap, music) and does not re-arm.
+func _disarm_empty_sniper(peer_id: int) -> void:
+	var p := get_player(peer_id)
+	if p == null or not p.alive or not p.armed or p.ammo > 0 or phase != PH.Phase.HUNTING:
+		return
+	p.armed = false
+	p.server_set_max_health(PH.prop_max_health(p.current_form()))
+	print("[PH] %s is out of rifle rounds - a prop again as a %s (%d/%d hp)" % [p.display_name,
+		PropLibrary.prop_name(p.current_form()), p.health, p.max_health])
+	_notify.rpc_id(p.peer_id, "sniper_empty")
+	_feed.rpc("[sniper] %s is out of rounds and went back into hiding!" % p.display_name)
 
 
 ## Server: props that stay quiet too long taunt automatically (no points), so rounds can't stall.
@@ -1452,6 +1468,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 	if sniper:
 		shooter.ammo -= 1
 		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, PH.SNIPER_AMMO - shooter.ammo, PH.SNIPER_AMMO])
+		if shooter.ammo <= 0: # an empty rifle is dead weight: drop it and hide again
+			get_tree().create_timer(PH.SNIPER_EMPTY_DISARM).timeout.connect(_disarm_empty_sniper.bind(shooter.peer_id))
 		_sniper_reveal.rpc(shooter.global_position) # firing reveals the sniper to the hunters
 	var eye: Vector3 = shooter.head.global_position
 	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
@@ -1478,8 +1496,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					_snipes += 1
 					_notify.rpc_id(shooter.peer_id, "kill")
 					_death_fx.rpc(c.global_position)
-					_feed.rpc("[sniper] %s (the %s) sniped %s!" % [shooter.display_name,
-							PropLibrary.prop_name(shooter.current_form()), c.display_name], "snipe")
+					_feed.rpc("[sniper] %s sniped %s!" % [shooter.display_name, c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			_hit_puff.rpc(to, c.peer_id, to - origin)
@@ -1710,6 +1727,9 @@ func handle_scanner(hunter: Node) -> void:
 ## static body (RPC, no movement to sync); it joins the "decoy" group so shooting it is a penalty.
 func use_clone(p: Node) -> void:
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	if p.armed:
+		print("[PH] clone refused for %s: the Last Stand sniper has no disguise to copy" % p.display_name)
 		return
 	if not p.alive or p.team != PH.Team.PROP or p.clones_left <= 0:
 		return
@@ -2061,6 +2081,9 @@ func _notify(kind: String) -> void:
 				me.sprayed_ack = true
 			if hud:
 				hud.notice("Marked that fake prop with an X for the team.")
+		"sniper_empty":
+			if hud:
+				hud.notice("Out of rounds - the rifle is gone. You're a prop again: hide!")
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand", -2.0)
 			Sfx.play_voice(self, "vo_laststand", 0.6)

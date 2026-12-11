@@ -223,6 +223,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ((Read-Log $c1) -match "LAST STAND!") "C: clients never heard about the Last Stand"
     Check ((Read-Log $c1) -match "Prop.: Last Stand character") "C: the armed prop never turned into the Last Stand character"
     Check ($st -match "LAST STAND: Prop. is armed \(rifle 5/5\)") "C: the rifle did not start with 5 rounds"
+    Check ($st -match "LAST STAND: Prop. is armed \(rifle 5/5\), 100/100 hp") "C: the armed prop did not get 100 health"
     Check ($st -match "sniper shot 1/5") "C: the armed bot never fired the rifle"
     Check ((Read-Log $c1) -match "sniper revealed by the shot") "C: the hunter never got the sniper reveal marker"
     Check ($st -match "used the scanner") "C: the hunter bot never used the scanner"
@@ -285,7 +286,7 @@ if ($Only -eq "" -or $Only -eq "S") {
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=65")
     $c1 = Start-Godot "S_hunter" (@("--name=Hunter", "--hide-hud") + $opts)
-    $c2 = Start-Godot "S_prop" (@("--name=Prop") + $opts)
+    $c2 = Start-Godot "S_prop" (@("--name=Prop", "--armed-hack") + $opts)
     Wait-All @($s, $c1, $c2) 70
     Show @($s, $c1, $c2)
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
@@ -293,6 +294,13 @@ if ($Only -eq "" -or $Only -eq "S") {
     Check ($st -match "1 hunter vs 1 prop\b") "S: round was not 1 hunter vs 1 prop"
     Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\)") "S: the lone prop never got the sniper at 30 s"
     Check ((Read-Log $c1) -match "Hunter: blindfold stays up with the HUD hidden") "S: hiding the HUD (F1) lifted the hunter's blindfold"
+    Check ($st -match "SOLO LAST STAND: Prop is armed \(rifle 5/5\), 100/100 hp") "S: the armed prop did not get 100 health"
+    Check ($st -match "refused Prop's disguise as a .+: the Last Stand sniper has no disguise") "S: the armed sniper could change disguise"
+    Check ($st -match "clone refused for Prop: the Last Stand sniper") "S: the armed sniper could drop a decoy clone"
+    if ($st -match "sniper shot 5/5") {
+        Check ($st -match "Prop is out of rifle rounds - a prop again as a .+ \(\d+/\d+ hp\)") "S: the empty sniper stayed armed"
+    }
+    Check (((Read-Log $c1) + (Read-Log $c2)) -notmatch "\[sniper\] \S+ \(the ") "S: the sniper kill feed named its disguise"
 }
 
 # ---------------- Scenario T: timer warnings (calm hunt, no hunters, crosses 30 s)

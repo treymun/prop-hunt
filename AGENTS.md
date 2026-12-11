@@ -476,6 +476,12 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   view, and the clock tops up to `LAST_STAND_MIN_TIME`. Hold right click to scope in: smooth zoom,
   full scope overlay (black ring, reticle, mil dots, red dot - shader in `hud.gd`), slower aim while
   scoped. Hunters see the rifle on the prop. Smoke scenario C checks it.
+  Since 1.14.0 the sniper always fights at `PLAYER_HEALTH` (100/100, not its prop size), cannot change
+  disguise or drop a clone while armed (server refuses both; smoke S `--armed-hack`), the kill feed no
+  longer names its disguise, and `SNIPER_EMPTY_DISARM` (1 s) after the last round
+  (`game._disarm_empty_sniper`) it drops the empty rifle and is a prop again in its old disguise, health
+  scaled back to that prop's size (`player.server_set_max_health`); `last_stand_id` stays set, so the
+  recap and music still count it and it never re-arms.
 
 - [x] **Hunter character models** (owner's request): two characters modelled on the owner's friends, with
   photo-textured heads cut from their turntable videos (real face, hair and ears from front/back/side) and

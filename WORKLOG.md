@@ -1453,3 +1453,19 @@ From a read-only review of 1.13.0; every item was checked against the code first
    "Version mismatch: the host runs X" (menu message) and dropped. Tested with `--fake-version` (smoke V)
    and with the real 1.13.0 export: it is refused too (it cannot show the new message; Godot logs its own
    RPC checksum errors for it).
+
+## 2026-12-11 - Review fixes 2: Last Stand
+1. Arming set `health = max_health`, so a small prop fought with its prop maximum (a paint bucket ~52).
+   The sniper now always gets 100/100 (`player.server_set_max_health(PLAYER_HEALTH, true)`); the arm log
+   says the health and smoke C/S check "100/100 hp".
+2. An empty rifle kept the prop armed (no disguise, a human body, nothing to shoot) for the rest of the
+   round. One second after the last round it drops the rifle and is a prop again in the disguise it had,
+   health scaled from 100 back to that prop's size; the feed says it went back into hiding. Smoke S
+   checks this whenever its bot fires all five rounds (often the first hit already ends the round).
+3. The snipe feed line named the sniper's disguise ("PropB (the Crate) sniped ...") - useless while armed
+   and a giveaway after the disarm. It is now "[sniper] PropB sniped Hunter!"; smoke S checks no
+   "[sniper] X (the" line reaches clients.
+4. Disguise and decoy clone had no armed checks (a disguise change also rescaled the sniper's health).
+   The server refuses both (the disguise via the new form check, the clone in `use_clone`); the owner
+   side and the armed key hint ("E disguise" removed) match. Smoke S uses `--armed-hack` (tries both, then
+   holds fire 2 s so a quick snipe cannot end the round before the sync arrives).
