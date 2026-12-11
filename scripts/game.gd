@@ -157,6 +157,10 @@ func _ready() -> void:
 		_kill_player_name = str(Net.args.get("kill-player", ""))
 		_perf_log = Net.args.has("perf-log")
 		_admin_password = str(Net.args.get("admin-password", "")).strip_edges()
+		if _admin_password.is_empty(): # the hosted server keeps it in an env file, out of the process list
+			_admin_password = OS.get_environment("PROPHUNT_ADMIN_PASSWORD").strip_edges()
+		if Net.dedicated:
+			print("[PH] admin login: %s" % ("on (/login)" if not _admin_password.is_empty() else "off (no password set)"))
 		_allow_bots_cmd = Net.args.has("allow-bots")
 		_auto_taunt_interval = float(Net.args.get("auto-taunt", PH.AUTO_TAUNT_INTERVAL))
 		_allow_solo = Net.args.has("allow-solo")

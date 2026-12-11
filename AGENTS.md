@@ -69,6 +69,37 @@ and shoot props; props disguise themselves as objects on the map and hide.
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
+## Hosted server (the owner's VPS)
+Players can always host and join each other from the menu (default UDP 24565; the host forwards that
+port on their router, or plays on one LAN). The owner also rents a Linux VPS that can run an always-on
+dedicated server. Its address, SSH key and admin password live only on the owner's PC
+(`~/PropHuntServer/README.txt` and `admin-password.txt`, outside the repo). Never put them in the repo.
+- Files: `server/deploy.sh` (run on the PC), `server/setup.sh` (runs on the server as root),
+  `server/prophunt.service` (systemd, starts on boot, `Restart=always`), export preset "Linux Server"
+  -> `builds/linux-server/prophunt_server.x86_64` (full export, run with `--headless`).
+- Server flags: `--dedicated --port=47197 --no-lan --autostart=2`, no `--allow-bots` (so `/bots` is
+  refused). The admin password comes from `PROPHUNT_ADMIN_PASSWORD` in the root-only
+  `/etc/prophunt/admin.env`, not the command line. UDP 47197 is used because the provider's panel
+  firewall already passes 47197-47199/udp; the server's own ufw needs nothing new.
+- **Redeploy after each release** (after the version bump, smoke suite and commit), from the repo in
+  Git Bash: `bash server/deploy.sh root@<server address>`. It exports the Linux build, uploads it with
+  the service and setup script, sends the password through ssh stdin, keeps the previous binary as
+  `prophunt_server.previous.x86_64`, and restarts the service. Clients must run the same version
+  (exact match), so redeploy whenever the Desktop build changes.
+- Check after a deploy: `ssh ... "journalctl -u prophunt -n 30"` shows "dedicated server on port 47197",
+  "admin login: on" and "built map"; then join from the PC: `godot --path . -- --join=<address>
+  --port=47197 --name=Probe` (add `--bot --login=<pw> --bot-chat=/map_2` to test an admin map change;
+  in Git Bash set `MSYS_NO_PATHCONV=1` or `/map_2` is turned into a Windows path).
+- Sizing (measured 2026-12-11): the server process caches each map's models and materials after its
+  first build, about 450 MB with one map and levelling off near 1.4 GB once all six maps have been
+  played. Map builds there took 4.5-8 s (about 3x this PC). The current 1 vCore / 1.8 GB plan is too
+  small: the 4th map change hit the 1.4 GB `MemoryMax` and the service was killed and restarted.
+  Needs 4 GB RAM (2 vCores recommended). Do not shrink visuals or caches to fit: the owner chose
+  quality over a smaller server.
+- The same box used to run the Crazy Legs lobby (`clmr-lobbies`, /opt/clmr, also UDP 47197). setup.sh
+  disables it and never removes it. To switch back: `systemctl disable --now prophunt && systemctl
+  enable --now clmr-lobbies` (only one can hold the port).
+
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
 2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).

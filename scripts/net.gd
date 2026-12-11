@@ -111,7 +111,10 @@ func host(port: int, as_dedicated := false) -> Error:
 		print("[PH] dedicated server on port %d" % port)
 	else:
 		print("[PH] hosting on port %d as %s" % [port, local_name])
-	lan_start_beacon(port)
+	if args.has("no-lan"): # an internet server (the IONOS box) has no LAN players to tell
+		print("[PH] LAN beacon off (--no-lan)")
+	else:
+		lan_start_beacon(port)
 	roster_changed.emit()
 	return OK
 

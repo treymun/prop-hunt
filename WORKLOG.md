@@ -1590,3 +1590,12 @@ hunt modes (Call of Duty, Fortnite's design guide, a Witch It review). Commits c
 Not changed on purpose: auto-taunt stays 45 s (CoD 30 s), fake-hit cost 3 HP matches Fortnite, no
 prop stun flash or shape-change limit. Needs human play-testing: twin placement feel, step-up on
 stairs and kerbs, EYES ON YOU fairness (does it make props too safe?), audio bus balance.
+
+## 2026-12-11 - Hosted server groundwork (Claude)
+Prop Hunt runs as a systemd service (`prophunt`) on the owner's VPS in place of the Crazy Legs lobby
+(disabled, not removed). New `server/` deploy files, a "Linux Server" export preset, `--no-lan` (no
+LAN beacon from a VPS) and the admin password from `PROPHUNT_ADMIN_PASSWORD`. Checked over the
+internet: an admin client logged in and changed the map, two rounds ran (one with a solo Last Stand),
+/bots refused. Smoke B and N pass. Found: the VPS (1 vCore, 1.8 GB) is too small for six cached maps
+(~1.4 GB plateau; out-of-memory kill at the 4th map change); the owner will upgrade later. See
+AGENTS.md "Hosted server".

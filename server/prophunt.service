@@ -1,0 +1,29 @@
+[Unit]
+Description=Prop Hunt dedicated server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=prophunt
+Group=prophunt
+WorkingDirectory=/opt/prophunt
+Environment=HOME=/opt/prophunt
+# PROPHUNT_ADMIN_PASSWORD=... (root-only file written by setup.sh; empty = nobody can /login).
+EnvironmentFile=-/etc/prophunt/admin.env
+# UDP 47197: the IONOS panel firewall already passes 47197-47199/udp (opened for Crazy Legs), so
+# the server uses it rather than the game's default 24565, which the panel would block.
+# No --allow-bots: /bots stays refused. --no-lan: no LAN beacon broadcasts from a VPS.
+ExecStart=/usr/bin/stdbuf -oL /opt/prophunt/prophunt_server.x86_64 --headless -- --dedicated --port=47197 --no-lan --autostart=2 --motd=Welcome_to_Prop_Hunt!_A_round_starts_when_2_players_are_in.
+Restart=always
+RestartSec=5
+Nice=-5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/prophunt
+PrivateTmp=true
+# 1.8 GB box with no swap: keep the rest of the system alive if the game ever runs away.
+MemoryMax=1400M
+
+[Install]
+WantedBy=multi-user.target
