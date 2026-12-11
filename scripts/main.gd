@@ -91,6 +91,9 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	# Prop models load on worker threads while the menu is up (tool scripts never get here, so
+	# they do not quit with loads still running).
+	PropLibrary.warm_models()
 	# Debug hook: --crosshair=red,1.5 previews a preset for screenshots (never saves it).
 	if Net.args.has("crosshair"):
 		var cross := str(Net.args["crosshair"]).split(",")
@@ -147,6 +150,8 @@ func _ready() -> void:
 	elif Net.args.has("practice"): # same as the menu's Practice vs bots button
 		_practice()
 	elif Net.args.has("host"):
+		if Net.args.has("menu-wait"): # debug: sit in the main menu first, as a player would
+			await get_tree().create_timer(float(Net.args["menu-wait"])).timeout
 		_host()
 		if Net.args.has("open-menu"): # debug: for screenshots of the Esc menu (--open-menu=N picks a tab)
 			_set_pause(true)
@@ -992,6 +997,8 @@ func _process(delta: float) -> void:
 		elif _discover_wait >= PH.LAN_DISCOVERY_TIMEOUT and not _discover_timeout_logged:
 			_discover_timeout_logged = true
 			print("[PH] LAN discovery: no game found after %d s" % int(PH.LAN_DISCOVERY_TIMEOUT))
+	if game == null:
+		Materials.warm_step() # surface textures, one kind a frame, before the first map build
 	if _menu != null and _menu.visible and game == null:
 		_lan_timer -= delta
 		if _lan_timer <= 0.0:

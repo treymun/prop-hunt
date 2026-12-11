@@ -1082,12 +1082,43 @@ static func model_path(id: int) -> String:
 	return PROP_MODEL_DIR + str(PROPS[id]["name"]).to_lower().replace(" ", "_") + ".glb"
 
 
+static var _warm_requested: Dictionary = {} # path -> true once a background load was asked for
+static var _warm_collected: Dictionary = {} # path -> true once load_threaded_get returned it
+
+
+## Starts loading every prop model on background threads (called once at start-up). The first
+## map build used to load them on the main thread inside the build: 3-4 s of a 4.5-6 s build
+## (polish pass 1.15.0). Builds that run before the loads finish just wait for those files.
+static func warm_models() -> void:
+	if _bare_visuals() or OS.get_cmdline_user_args().has("--no-prop-models") or not _warm_requested.is_empty():
+		return
+	for id in PROPS.size():
+		var path := model_path(id)
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+			_warm_requested[path] = true
+	print("[PH] warming %d prop models in the background" % _warm_requested.size())
+
+
+## Waits for background loads nobody collected yet (called before quitting: a load still
+## running at exit leaks its objects).
+static func finish_warm() -> void:
+	# Every request must be collected, finished or not: an uncollected threaded load keeps its
+	# resource alive past exit (about 250 "ObjectDB instances leaked").
+	for path: String in _warm_requested.keys():
+		if not _warm_collected.has(path):
+			ResourceLoader.load_threaded_get(path)
+			_warm_collected[path] = true
+
+
 static func _model_scene(id: int) -> PackedScene:
 	if _model_scenes.has(id):
 		return _model_scenes[id]
 	var scene: PackedScene = null
 	var path := model_path(id)
-	if not OS.get_cmdline_user_args().has("--no-prop-models") and ResourceLoader.exists(path):
+	if _warm_requested.has(path):
+		scene = ResourceLoader.load_threaded_get(path) as PackedScene
+		_warm_collected[path] = true
+	elif not OS.get_cmdline_user_args().has("--no-prop-models") and ResourceLoader.exists(path):
 		scene = load(path) as PackedScene
 	_model_scenes[id] = scene
 	return scene

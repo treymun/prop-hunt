@@ -136,6 +136,7 @@ static func quit_clean(tree: SceneTree, code := 0) -> void:
 	# A delayed announcer line or round sound can fire inside the 0.2 s quit window and load a
 	# fresh .ogg that is still playing at exit (seen as "2 resources still in use" under load).
 	_quitting = true
+	PropLibrary.finish_warm()
 	for t in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for n in tree.root.find_children("*", t, true, false):
 			n.stop()

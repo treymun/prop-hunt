@@ -322,10 +322,11 @@ func _build_map() -> void:
 	if _map:
 		remove_child(_map)
 		_map.queue_free()
+	var t0 := Time.get_ticks_msec()
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
-	print("[PH] %s: built map %s (%d decoys%s)" % [Net.local_name, MapBuilder.map_name(map_id),
-		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else ""])
+	print("[PH] %s: built map %s (%d decoys%s) in %d ms" % [Net.local_name, MapBuilder.map_name(map_id),
+		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else "", Time.get_ticks_msec() - t0])
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 
 

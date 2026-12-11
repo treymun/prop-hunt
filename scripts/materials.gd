@@ -61,6 +61,7 @@ static func refresh() -> void:
 	_images.clear()
 	_textures.clear()
 	_normals.clear()
+	_warm_index = 0
 
 
 static func has_kind(kind: String) -> bool:
@@ -193,6 +194,24 @@ static func _surface_image(kind: String) -> Image:
 	var img := _make_image(kind)
 	_images[kind] = img
 	return img
+
+
+static var _warm_index := 0
+
+
+## Generates one surface kind's textures per call (the main menu calls it each frame), so the
+## first map build does not make them all at once: about 1.2 s of a 1.8 s School build
+## (polish pass 1.15.0). Returns false when every kind is ready.
+static func warm_step() -> bool:
+	var keys := KINDS.keys()
+	if _warm_index >= keys.size() or quality() < QUALITY_MEDIUM:
+		return false
+	var kind := str(keys[_warm_index])
+	_warm_index += 1
+	_surface_texture(kind)
+	if float((KINDS[kind] as Dictionary).get("bump", 0.0)) > 0.0:
+		_normal_texture(kind)
+	return true
 
 
 static func _surface_texture(kind: String) -> Texture2D:
