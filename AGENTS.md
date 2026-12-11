@@ -711,6 +711,16 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   meeting room; rec room, security office, parts store, tool crib, cleaner's store, PPE store. Cell
   doors are 2.2 m framed. `map_dressing._warehouse` keeps one whiteboard; no FLOOR_PROPS/FIXED_SWAP for
   map 0. Smoke A Warehouse range moved to 600-800.
+- [x] **Playground rework** (map prop rework, 2026-12-10): 384 decoys (from 296), all hand-placed in
+  groups (the 19 random lawn scatter lists are gone; `"rooms": []`). Zones: play area toys, parents'
+  bench row (south of the play area), picnic lawn, family picnic (west lawn), rose garden (hedged, north
+  lawn), garden beds, south lawn sunbathing towels, sports court kit, duck pond edge, maintenance yard,
+  bike park by the entrance, bench + bin groups every 6-8 m on the cross paths, two planted beds on the
+  east lawn. The north meadow (z < -21) is closed scenery behind a 3 m hedge and a locked gate; the
+  yard's west hedge is 3 m too. `barriers` cap the 2.6 m boundary hedge and the yard's east hedge (the
+  shed roof let a hunter walk the map edge). Nothing near the 3 m hedges may be tall enough to step
+  onto them (the audit stands on any top). `map_dressing._playground` keeps the haze, a stroller, cable
+  spool and gas bottle; no FLOOR_PROPS for map 4. Smoke J range moved to 340-430.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with

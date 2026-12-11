@@ -1345,3 +1345,52 @@ Smoke: **A Warehouse decoy range moved 200-330 -> 600-800** (built 656 on every 
 changed. Full suite: all pass. D -Map 0 with 12 bots: in-play Warehouse server process samples
 9.7/5.3/15.2 ms hunting, 2.9 ms round over; the check still fails on its known spikes (41 ms on the
 first Hunting frame, 43 ms at round end and 756 ms when the match rotated to the next map).
+
+## 2026-12-10 - Map prop rework: Playground (docs/MAP_PROP_REFERENCE.md)
+The park was a 2000 m2 open lawn with about 144 decoys sprinkled at random over it (19 scatter
+lists, the north meadow included). The scatter is gone; every prop is now hand-placed in a group with
+a reason to be there, and the north meadow is closed off as scenery so less open grass is left in play.
+296 -> 384 decoys, hunter-walkable 2964 -> 2355 m2 (1.0 -> 1.6 decoys per 10 m2), types with 3+
+copies 57% -> 72%, tiny/small share 45%. Audit before -> after (decoys / types with 3+ copies):
+- Park lawn 69/7 (2013 m2) -> 103/13 (1207 m2, about half of it paths): bench + bin groups every
+  6-8 m along the cross paths with drinks, books and bags left on them, a bench walk along the meadow
+  hedge, two planted beds with flowers and gnome on the east lawn (each with a bench), a compost
+  corner (sacks, water-butt barrels, barrow, planters) by the garden path, a bench with a pushchair on
+  the toilet path.
+- North lawn 18/3 -> Rose garden 16/2: a 1 m hedge square with two gaps, four planter boxes, two
+  benches facing a bird bath, flower pots (two old benches there removed).
+- Playground 43/7 -> 39/8 plus Parents' benches 26/5: tricycles, scooters, skateboards, a teddy and a
+  toy chest left in the play area, shoes by the sandbox; a row of four benches on the south side
+  with pushchairs between them, lunchboxes, bottles, bags, coolers and juice.
+- Picnic lawn 50/8 -> 39/5 plus Family picnic 22/2 (the lawn west of the main path): drinks and
+  lunchboxes on every table, coolers, a blanket group with cushions and a book; the new spot has two
+  tables with baskets, a grill with a charcoal sack, a blanket, bins.
+- Garden beds 40/6 -> 39/5 (compost sacks, water butts, pots waiting to be planted, a second barrow,
+  gnomes, ladder, bench). South lawn 20/4 -> 25/3 (four towels with cushions, umbrellas, cooler,
+  ball, drinks, books, shoes). Toilet block 8/1 -> 13/2 (loo rolls, mop, wet floor sign). Maintenance
+  yard 28/3 -> 22/3 (sacks, barrel, tool cart, paint; the random workbench/hand truck/barrier scatter
+  went). Sports court 12/1 -> 19/4 (ball cart and balls, bags and water by the benches, a cone drill and
+  hurdles). Duck pond 3/1 -> 8/1 (more ducks; benches with bread, a basket and a bird bath on the
+  edge). Park entrance 5/0 -> 13/1 (a bike park with two racks and four bikes, bins, a scooter and
+  skateboard inside the gate).
+Closing the meadow: a 3 m hedge from the west edge to the toilet block with a locked field gate on
+the path ("MEADOW CLOSED"), and the yard's west hedge raised to 3 m and run to the edge. The audit then
+still reached the meadow: from the yard a hunter could hop a pallet, the 1.2 m yard hedge and the tool
+shed roof onto the 2.6 m boundary hedge and walk the whole map edge (an old exploit). The Playground
+now has `barriers` over the boundary (like the Supermarket) and over the yard's east hedge; the top
+box of the yard crate stack (a step onto the toilet roof) and the traffic sign that pointed up the
+closed path are gone. `map_dressing._playground` lost five extras that sat on paths or in the new
+groups (bicycle, stroller, sports bag, water pack, umbrella stand) and the map 4 FLOOR_PROPS (no
+scatter lists left). No new props.
+Audit: no out-of-reach decoys, no climbs; random sampler 9 pocket cells in 4 clusters (slide tower
+deck, gazebo floor, yard corners - the same spots as before), nearest-first 0.
+Deviations from the reference: the paths, the play area's sand and the court stay open by design;
+the remaining open grass (east lawn, the strip north of the hunter path, the west lawn) is broken up
+by the beds and bench groups and is about a quarter of the walkable area, above the 15% guide.
+Duck pond and the rose garden sit under 60% types with 3+ copies on their own (benches, ducks and
+flower pots repeat across the park).
+Smoke: **J Playground decoy range moved 200-330 -> 340-430** (built 384 on every peer); no other check
+changed. Full suite: all pass. D -Map 4 with 12 bots: the first run stalled in the lobby while 13
+Godot processes loaded the park at once (one perf sample, then the server dropped to the menu; no
+round), the re-run passed outright: in-play Playground server process samples 12.2/7.0/7.5/6.0 ms
+hunting, 3.0 ms round over, worst sample 15.0 ms (the lobby).

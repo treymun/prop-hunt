@@ -5303,7 +5303,7 @@ static func _def_playground() -> Dictionary:
 		# maintenance yard hedge with a 2 m gate on the park side
 		{"r": Vector4(26, -28.5, 6.8, 0.35), "h": 1.2, "color": hedge},
 		{"r": Vector4(29.4, -21.55, 0.35, 13.9), "h": 1.2, "color": hedge},
-		{"r": Vector4(22.6, -25.35, 0.35, 6.3), "h": 1.2, "color": hedge},
+		{"r": Vector4(22.6, -26.1, 0.35, 7.8), "h": 3.0, "color": hedge}, # backs onto the closed meadow
 		{"r": Vector4(22.6, -15.3, 0.35, 1.4), "h": 1.2, "color": hedge},
 		{"r": Vector4(23.3, -14.6, 1.4, 0.35), "h": 1.2, "color": hedge},
 		{"r": Vector4(27.7, -14.6, 3.4, 0.35), "h": 1.2, "color": hedge},
@@ -5402,19 +5402,17 @@ static func _def_playground() -> Dictionary:
 		blockers.append([Vector2(b.x, b.y), maxf(b.z, b.w) * 0.6])
 	var fixed := [
 		# --- benches around the park
-		[37, Vector3(-8.2, 0, -4.0), 0], [37, Vector3(8.5, 0, -10.5), 0],
+		[37, Vector3(-8.2, 0, -4.0), 0],
 		[37, Vector3(4.5, 0, 14.5), 180], [37, Vector3(-14, 0, 6), 90],
 		[37, Vector3(19.2, 0, 6), 90], [37, Vector3(19.2, 0, 10.5), 90], [37, Vector3(19.2, 0, 14), 90],
 		[37, Vector3(-20.5, 0, -7.7), 180], [37, Vector3(27.6, 0, 25.0), 270],
-		[37, Vector3(-17, 0, 19), 270], [37, Vector3(-8, 0, -24.5), 0],
+		[37, Vector3(-17, 0, 19), 270],
 		[37, Vector3(-5.2, 0, 28.2), 180], [37, Vector3(5.2, 0, 28.2), 180],
-		[37, Vector3(12.0, 0, -13.0), 0],
 		# swing seats hanging from the frame
 		[37, Vector3(5.8, 0.7, 12), 0], [37, Vector3(8.2, 0.7, 12), 0],
 		# --- tree stumps
 		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7), 0], [38, Vector3(20, 0, -3), 0],
 		[38, Vector3(1, 0, -13), 0], [38, Vector3(12, 0, 18.5), 0], [38, Vector3(-26.5, 0, -4.5), 0],
-		[38, Vector3(-12, 0, -25), 0], [38, Vector3(-25, 0, -23), 0], [38, Vector3(7, 0, -26), 0],
 		[38, Vector3(10, 0, 19.5), 0], [38, Vector3(-26.5, 0, 9.5), 0],
 		# --- picnic tables (gazebo and pond included)
 		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90],
@@ -5422,14 +5420,14 @@ static func _def_playground() -> Dictionary:
 		[39, Vector3(-10.5, 0, -18.5), 0], [39, Vector3(-20, 0.28, -17), 0],
 		[39, Vector3(12, 0, 27.8), 0],
 		# --- traffic signs / hydrants
-		[40, Vector3(-4, 0, 22), 0], [40, Vector3(4, 0, -20), 90], [40, Vector3(18, 0, 4), 270],
+		[40, Vector3(-4, 0, 22), 0], [40, Vector3(18, 0, 4), 270],
 		[40, Vector3(-20, 0, -2), 90], [40, Vector3(21.8, 0, -13.0), 0],
 		[41, Vector3(4.2, 0, 16), 0], [41, Vector3(-10, 0, -4), 90], [41, Vector3(10, 0, 18.5), 0],
 		[41, Vector3(21.5, 0, -13.5), 0], [41, Vector3(-6.5, 0, 20.5), 0], [41, Vector3(15.8, 0, 20.5), 0],
-		# --- bins (toilet, kiosk, court, pond, garden, meadow, entrance)
+		# --- bins (toilet, kiosk, court, pond, garden, entrance)
 		[6, Vector3(-6.5, 0, -4.6), 0], [6, Vector3(8.5, 0, -9.5), 0], [6, Vector3(-11, 0, 5.5), 0],
 		[6, Vector3(21.2, 0, -16.8), 0], [6, Vector3(-5.0, 0, -19.6), 0], [6, Vector3(29.2, 0, 2.9), 0],
-		[6, Vector3(15.2, 0, 21.6), 0], [6, Vector3(-17.0, 0, 9.0), 0], [6, Vector3(-8.8, 0, -23.2), 0],
+		[6, Vector3(15.2, 0, 21.6), 0], [6, Vector3(-17.0, 0, 9.0), 0],
 		[6, Vector3(28.7, 0, -15.4), 0], [6, Vector3(7.6, 0, 24.2), 0], [6, Vector3(13.0, 0, -17.0), 0],
 		[6, Vector3(2.9, 0, 13.8), 0], [6, Vector3(5.0, 0, 25.8), 0],
 		# --- toilet block interior
@@ -5472,7 +5470,7 @@ static func _def_playground() -> Dictionary:
 		# --- maintenance yard
 		[dumpster, Vector3(23.8, 0, -26.5), 90],
 		[48, Vector3(23.4, 0, -18.5), 90], [47, Vector3(23.4, 0.45, -18.5), 0],
-		[47, Vector3(23.4, 1.05, -18.5), 0], [49, Vector3(23.4, 0, -20.2), 0],
+		[49, Vector3(23.4, 0, -20.2), 0],
 		[2, Vector3(23.4, 0, -21.4), 0], [2, Vector3(24.5, 0, -21.8), 0],
 		[50, Vector3(27.0, 0.95, -27.57), 0], [50, Vector3(28.2, 0.95, -27.57), 0],
 		[13, Vector3(26.8, 0, -25.0), 0], [wheelbarrow, Vector3(27.8, 0, -20.5), 90],
@@ -5485,10 +5483,6 @@ static func _def_playground() -> Dictionary:
 		[duck, Vector3(18.0, 0, 24.5), 20], [duck, Vector3(20.0, 0, 26.4), -30],
 		[duck, Vector3(23.5, 0, 24.0), 60],
 		[basket, Vector3(12.0, 0.79, 27.8), 0], [cooler, Vector3(14.0, 0, 22.0), 0],
-		# --- north meadow
-		[basket, Vector3(-8.4, 0.49, -24.5), 0],
-		[37, Vector3(-20, 0, -24.5), 0], [39, Vector3(-23, 0, -25.5), 0],
-		[flowerpot, Vector3(-18.5, 0, -25.0), 0],
 		# --- entrance
 		[flowerpot, Vector3(-6.5, 0.5, 24.2), 0], [flowerpot, Vector3(-5.8, 0.5, 24.2), 0],
 		[flowerpot, Vector3(-5.1, 0.5, 24.2), 0], [flowerpot, Vector3(5.1, 0.5, 24.2), 0],
@@ -6063,6 +6057,214 @@ static func _def_playground() -> Dictionary:
 	for i in 6:
 		tints.append([Rect2(-29.0 + float(i) * 4.0, -29.0, 2.2, 6.0), Color(0.34, 0.55, 0.3), 0.006, 0.01, "grass"])
 
+	# --- Map prop rework: hand-placed activity zones (replaces the random lawn scatter).
+	# Every group sits where park users would leave it: toys in the play area, bags and
+	# pushchairs by the parents' benches, baskets on the picnic tables, kit by the court.
+	var pk_park_grill := PropLibrary.id_of("Park Grill")
+	var pk_picnic_basket := PropLibrary.id_of("Picnic Basket")
+	var pk_planter_box := PropLibrary.id_of("Planter Box")
+	var pk_bird_bath := PropLibrary.id_of("Bird Bath")
+	var pk_garden_gnome := PropLibrary.id_of("Garden Gnome")
+	var pk_flower_pot := PropLibrary.id_of("Flower Pot")
+	var pk_sand_pail := PropLibrary.id_of("Sand Pail")
+	var pk_cooler := PropLibrary.id_of("Cooler")
+	var pk_wheelbarrow := PropLibrary.id_of("Wheelbarrow")
+	var pk_rubber_duck := PropLibrary.id_of("Rubber Duck")
+	var pk_hurdle := PropLibrary.id_of("Hurdle")
+	var pk_bike_rack := PropLibrary.id_of("Bike Rack")
+	var pk_potted_flower := PropLibrary.id_of("Potted Flower")
+	var pk_wet_floor_sign := PropLibrary.id_of("Wet Floor Sign")
+	var pk_mop_bucket := PropLibrary.id_of("Mop Bucket")
+	var pk_bread_loaf := PropLibrary.id_of("Bread Loaf")
+	var pk_step_ladder := PropLibrary.id_of("Step Ladder")
+	var pk_sack_pile := PropLibrary.id_of("Sack Pile")
+	var pk_recycle_bin := PropLibrary.id_of("Recycle Bin")
+	var pk_teddy_bear := PropLibrary.id_of("Teddy Bear")
+	var pk_toy_chest := PropLibrary.id_of("Toy Chest")
+	var pk_tricycle := PropLibrary.id_of("Tricycle")
+	var pk_scooter := PropLibrary.id_of("Scooter")
+	var pk_tool_cart := PropLibrary.id_of("Tool Cart")
+	var pk_ball_cart := PropLibrary.id_of("Ball Cart")
+	var pk_skateboard := PropLibrary.id_of("Skateboard")
+	var pk_juice_bottles := PropLibrary.id_of("Juice Bottles")
+	var pk_toilet_paper := PropLibrary.id_of("Toilet Paper")
+	var pk_water_pack := PropLibrary.id_of("Water Pack")
+	var pk_sports_bag := PropLibrary.id_of("Sports Bag")
+	var pk_bicycle := PropLibrary.id_of("Bicycle")
+	var pk_stroller := PropLibrary.id_of("Stroller")
+	var pk_umbrella_stand := PropLibrary.id_of("Umbrella Stand")
+	var pk_lunchbox := PropLibrary.id_of("Lunchbox")
+	var pk_water_bottle := PropLibrary.id_of("Water Bottle")
+	var pk_book_pile := PropLibrary.id_of("Book Pile")
+	var pk_cushion := PropLibrary.id_of("Cushion")
+	var pk_shoe_pair := PropLibrary.id_of("Shoe Pair")
+	var pk_towel_stack := PropLibrary.id_of("Towel Stack")
+	# The north meadow is closed off as scenery behind a 2.2 m hedge and a locked field gate
+	# (both above the jump apex), so the open lawn left in play is small.
+	blocks.append({"r": Vector4(-16.25, -21.0, 27.5, 0.4), "h": 3.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(8.15, -21.0, 11.3, 0.4), "h": 3.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(0.0, -21.0, 5.0, 0.3), "h": 3.0, "color": Color(0.42, 0.3, 0.18), "mat": "wood"})
+	blocks.append({"r": Vector4(22.425, -22.0, 0.75, 0.8), "h": 3.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(11.1, -12.725, 11.0, 0.35), "h": 1.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(7.8, -5.075, 4.4, 0.35), "h": 1.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(14.4, -5.075, 4.4, 0.35), "h": 1.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(5.775, -11.175, 0.35, 2.75), "h": 1.0, "color": hedge, "mat": "grass"})
+	blocks.append({"r": Vector4(16.425, -8.9, 0.35, 7.3), "h": 1.0, "color": hedge, "mat": "grass"})
+	signs.append([Vector3(0, 1.6, -20.8), 0.0, "MEADOW CLOSED", 1.1, Color(0.3, 0.22, 0.12)])
+	# gate detail on the park face: board seams, top and bottom rails, posts with caps
+	for gx in 9:
+		panels.append([Vector3(-2.0 + float(gx) * 0.5, 1.5, -20.83), Vector3(0.04, 2.95, 0.03), Color(0.3, 0.21, 0.12), "wood"])
+	for gy: float in [0.35, 2.7]:
+		panels.append([Vector3(0, gy, -20.81), Vector3(4.8, 0.18, 0.06), Color(0.34, 0.24, 0.14), "wood"])
+	for gx: float in [-2.42, 2.42]:
+		panels.append([Vector3(gx, 1.55, -20.8), Vector3(0.26, 3.1, 0.14), Color(0.32, 0.23, 0.13), "wood"])
+		panels.append([Vector3(gx, 3.13, -20.8), Vector3(0.34, 0.08, 0.2), Color(0.25, 0.18, 0.1), "wood"])
+	blocks.append({"r": Vector4(20.6, -8.2, 4.0, 2.0), "h": 0.45, "color": soil, "mat": "dirt"})
+	blocks.append({"r": Vector4(28.0, -8.5, 2.4, 6.0), "h": 0.45, "color": soil, "mat": "dirt"})
+	marks.append([Rect2(-6.6, 7.6, 2.2, 1.6), Color(0.72, 0.2, 0.18)])
+	marks.append([Rect2(-6.45, 7.75, 1.9, 0.08), Color(0.92, 0.9, 0.84)])
+	marks.append([Rect2(-6.45, 8.95, 1.9, 0.08), Color(0.92, 0.9, 0.84)])
+	marks.append([Rect2(-17.6, -9.2, 2.0, 1.5), Color(0.2, 0.42, 0.7)])
+	marks.append([Rect2(-13.4, 21.05, 1.6, 1.1), Color(0.95, 0.75, 0.3)])
+	marks.append([Rect2(-10.4, 20.65, 1.6, 1.1), Color(0.3, 0.62, 0.8)])
+	marks.append([Rect2(-13.0, 24.85, 1.6, 1.1), Color(0.95, 0.75, 0.3)])
+	marks.append([Rect2(-9.6, 25.25, 1.6, 1.1), Color(0.3, 0.62, 0.8)])
+	# Playground: tricycles, scooters and skateboards left lying, a teddy in the sand, a toy chest
+	_put(fixed, [
+		[pk_tricycle, 9.6, 0.0, 9.0, 35.0], [pk_tricycle, 14.2, 0.0, 10.6, 200.0], [pk_tricycle, 3.9, 0.0, 9.6, 290.0], [pk_scooter, 11.2, 0.0, 13.4, 70.0],
+		[pk_scooter, 16.8, 0.0, 11.8, 160.0], [pk_scooter, 6.8, 0.0, 9.3, 250.0], [pk_skateboard, 10.8, 0.0, 11.0, 20.0], [pk_skateboard, 13.4, 0.0, 9.0, 110.0],
+		[pk_skateboard, 16.2, 0.0, 4.0, 300.0], [4, 4.4, 0.0, 7.0, 0.0], [pk_teddy_bear, 4.9, 0.0, 4.35, 140.0], [pk_teddy_bear, 15.9, 0.0, 14.9, 220.0],
+		[pk_sand_pail, 3.6, 0.0, 6.4, 0.0], [pk_toy_chest, 17.0, 0.0, 9.0, 270.0]
+	])
+	# Parents' benches: four benches facing the play area, pushchairs between, bags, coolers and drinks
+	_put(fixed, [
+		[37, 4.6, 0.0, 17.1, 180.0], [37, 8.4, 0.0, 17.1, 180.0], [37, 12.2, 0.0, 17.1, 180.0], [37, 16.0, 0.0, 17.1, 180.0],
+		[pk_stroller, 6.5, 0.0, 17.25, 100.5], [pk_stroller, 10.3, 0.0, 17.25, 81.5], [pk_stroller, 14.1, 0.0, 17.25, 106.3], [pk_picnic_basket, 8.9, 0.49, 17.1, 188.3],
+		[pk_sports_bag, 15.4, 0.49, 17.1, 189.2], [pk_water_bottle, 4.0, 0.49, 17.05, 0.0], [pk_water_bottle, 12.75, 0.49, 17.1, 0.0], [pk_water_bottle, 16.6, 0.49, 17.05, 0.0],
+		[pk_lunchbox, 5.1, 0.49, 17.1, -23.3], [pk_lunchbox, 11.7, 0.49, 17.15, 7.6], [pk_lunchbox, 15.95, 0.49, 17.15, 27.4], [pk_cooler, 4.6, 0.0, 18.05, -2.1],
+		[pk_cooler, 11.0, 0.0, 18.05, 1.5], [pk_sports_bag, 9.4, 0.0, 18.0, 24.1], [pk_sports_bag, 16.0, 0.0, 18.1, -23.3], [pk_juice_bottles, 5.4, 0.0, 18.1, 28.5],
+		[pk_juice_bottles, 13.0, 0.0, 18.05, 29.1], [6, 17.7, 0.0, 17.0, -4.7], [pk_recycle_bin, 17.7, 0.0, 17.75, -8.3]
+	])
+	# Family picnic: two tables with baskets and coolers, a grill, a blanket with cushions and books, bins
+	_put(fixed, [
+		[39, -9.6, 0.0, 7.0, 0.0], [pk_picnic_basket, -9.9, 0.79, 6.9, -11.9], [pk_juice_bottles, -9.0, 0.79, 7.1, -11.1], [pk_cooler, -11.25, 0.0, 8.4, 13.1],
+		[39, -8.6, 0.0, 12.6, 90.0], [pk_picnic_basket, -8.5, 0.79, 12.3, 4.5], [pk_lunchbox, -8.7, 0.79, 13.1, 24.1], [pk_cooler, -7.2, 0.0, 14.2, 102.8],
+		[pk_park_grill, -13.4, 0.0, 9.6, 90.0], [pk_sack_pile, -13.4, 0.0, 10.75, 4.0], [pk_cushion, -6.0, 0.0, 8.0, 16.9], [pk_cushion, -4.9, 0.0, 8.6, -4.2],
+		[pk_book_pile, -5.6, 0.0, 8.75, 32.8], [pk_picnic_basket, -6.2, 0.0, 8.75, 32.9], [pk_juice_bottles, -4.9, 0.0, 7.95, 39.6], [pk_teddy_bear, -5.3, 0.0, 9.6, 200.0],
+		[6, -3.25, 0.0, 10.6, 1.5], [pk_recycle_bin, -3.25, 0.0, 11.3, -7.7]
+	])
+	# Rose garden: low hedge square with planters, two benches facing a bird bath, flower pots
+	_put(fixed, [
+		[pk_planter_box, 7.0, 0.0, -11.9, 0.0], [pk_planter_box, 15.2, 0.0, -11.9, 0.0], [pk_planter_box, 7.0, 0.0, -6.0, 0.0], [pk_planter_box, 15.2, 0.0, -6.0, 0.0],
+		[pk_bird_bath, 11.1, 0.0, -9.0, 0.0], [37, 11.1, 0.0, -11.4, 0.0], [37, 11.1, 0.0, -6.6, 180.0], [pk_flower_pot, 9.4, 0.0, -11.9, -16.9],
+		[pk_flower_pot, 12.8, 0.0, -11.9, -14.3], [pk_flower_pot, 6.6, 0.0, -8.7, 7.5], [pk_flower_pot, 15.6, 0.0, -8.0, -8.3], [pk_flower_pot, 13.9, 0.0, -9.0, 23.1],
+		[pk_flower_pot, 13.9, 0.0, -10.4, -15.0], [pk_book_pile, 11.6, 0.49, -11.4, -0.3], [pk_water_bottle, 10.6, 0.49, -6.6, 0.0]
+	])
+	# Park entrance: two racks with four bikes, bins and a helmet bag
+	_put(fixed, [
+		[pk_bike_rack, 8.2, 0.0, 29.3, 0.0], [pk_bike_rack, 10.2, 0.0, 29.3, 0.0], [pk_bicycle, 7.7, 0.0, 28.05, 93.0], [pk_bicycle, 8.7, 0.0, 28.05, 90.5],
+		[pk_bicycle, 9.7, 0.0, 28.05, 91.7], [pk_bicycle, 10.7, 0.0, 28.05, 90.8], [pk_sports_bag, 11.4, 0.0, 29.4, -22.5], [6, 15.0, 0.0, 29.1, 8.3],
+		[pk_recycle_bin, 15.7, 0.0, 29.1, -6.5]
+	])
+	# Duck pond: benches facing the water, bread for the ducks, more ducks, a bird bath
+	_put(fixed, [
+		[37, 18.3, 0.0, 21.0, 0.0], [37, 22.6, 0.0, 21.0, 0.0], [pk_bread_loaf, 18.0, 0.49, 21.0, 18.6], [pk_bread_loaf, 22.9, 0.49, 21.05, -11.8],
+		[pk_bread_loaf, 20.5, 0.0, 21.6, -39.9], [pk_picnic_basket, 24.0, 0.0, 21.3, 13.0], [pk_rubber_duck, 17.6, 0.0, 23.4, 40.0], [pk_rubber_duck, 21.4, 0.0, 25.2, 200.0],
+		[pk_rubber_duck, 24.6, 0.0, 26.9, 120.0], [pk_bird_bath, 25.9, 0.0, 21.0, 0.0], [pk_book_pile, 27.6, 0.49, 24.6, 15.2], [pk_stroller, 16.6, 0.0, 20.8, 8.3]
+	])
+	# Sports court: ball cart and loose balls, bags and water by the benches, a cone drill
+	_put(fixed, [
+		[pk_ball_cart, 27.7, 0.0, 3.0, 5.4], [45, 27.0, 0.0, 3.9, 0.0], [45, 20.7, 0.0, 16.8, 0.0], [pk_sports_bag, 20.2, 0.0, 7.4, 89.7],
+		[pk_sports_bag, 20.2, 0.0, 11.9, 94.1], [pk_sports_bag, 20.2, 0.0, 15.2, 74.1], [pk_water_pack, 19.2, 0.49, 6.5, 90.0], [pk_water_pack, 19.2, 0.49, 10.9, 90.0],
+		[pk_water_pack, 20.15, 0.0, 8.6, -14.0], [pk_water_bottle, 19.2, 0.49, 14.4, 0.0], [3, 27.6, 0.0, 10.8, 0.0], [3, 27.6, 0.0, 12.3, 0.0],
+		[3, 27.6, 0.0, 13.8, 0.0]
+	])
+	# Maintenance yard: sack piles, a barrel group, the tool cart and a ladder by the shed
+	_put(fixed, [
+		[pk_sack_pile, 25.2, 0.0, -15.4, 5.9], [pk_sack_pile, 25.9, 0.0, -15.4, 7.5], [pk_sack_pile, 25.55, 0.8, -15.4, 2.1], [2, 24.9, 0.0, -22.9, 16.8],
+		[pk_tool_cart, 26.0, 0.0, -22.4, 82.9], [13, 25.5, 0.0, -24.0, -28.6], [13, 25.0, 0.0, -24.2, 20.6]
+	])
+	# Park lawn: bench and bin groups along the cross paths, alternating sides
+	_put(fixed, [
+		[37, -12.5, 0.0, 2.75, 180.0], [6, -11.3, 0.0, 2.75, -0.3], [37, -19.0, 0.0, -2.75, 0.0], [6, -17.8, 0.0, -2.75, -7.5],
+		[37, -26.0, 0.0, 2.75, 180.0], [6, -24.8, 0.0, 2.75, 4.9], [37, 21.5, 0.0, -2.75, 0.0], [6, 22.75, 0.0, -2.75, 3.5],
+		[37, 3.3, 0.0, 20.5, 270.0], [37, -3.3, 0.0, 17.0, 90.0], [6, 3.35, 0.0, 21.75, -5.8], [6, -3.35, 0.0, 15.75, -6.3]
+	])
+	# Playground: kids' shoes by the sandbox, more pails and balls, drinks on the bench
+	_put(fixed, [
+		[pk_shoe_pair, 2.7, 0.0, 5.2, 80.0], [pk_shoe_pair, 2.7, 0.0, 6.0, 95.0], [pk_shoe_pair, 7.5, 0.0, 8.6, 30.0], [pk_sand_pail, 4.4, 0.0, 5.3, 0.0],
+		[pk_sand_pail, 6.4, 0.0, 5.7, 0.0], [4, 13.9, 0.0, 12.6, 0.0], [pk_water_bottle, 4.1, 0.49, 14.5, 0.0], [pk_juice_bottles, 3.5, 0.0, 13.6, 18.1]
+	])
+	# Garden beds: compost sacks and water butts, pots waiting to be planted, a second barrow, gnomes
+	_put(fixed, [
+		[pk_sack_pile, -27.3, 0.0, 9.0, 84.2], [pk_sack_pile, -27.3, 0.0, 9.75, 90.4], [pk_sack_pile, -27.3, 0.8, 9.35, 83.5], [2, -19.0, 0.0, 9.9, 8.1],
+		[2, -17.75, 0.0, 10.3, -2.6], [pk_potted_flower, -19.3, 0.0, 18.9, -10.5], [pk_potted_flower, -18.8, 0.0, 18.5, -1.7], [pk_potted_flower, -19.5, 0.0, 18.2, -27.4],
+		[pk_potted_flower, -18.6, 0.0, 19.25, 24.6], [pk_wheelbarrow, -23.3, 0.0, 19.6, 31.5], [pk_garden_gnome, -27.3, 0.0, 27.0, 120.0], [pk_garden_gnome, -21.0, 0.0, 26.8, 230.0],
+		[pk_step_ladder, -27.4, 0.0, 16.0, 90.0], [pk_flower_pot, -26.8, 0.0, 19.4, 26.7], [37, -17.0, 0.0, 23.5, 270.0]
+	])
+	# Picnic lawn: drinks and lunchboxes on every table, coolers, a blanket group, bins by the kiosk
+	_put(fixed, [
+		[pk_juice_bottles, -18.5, 0.79, -12.2, -26.6], [pk_lunchbox, -17.4, 0.79, -11.8, -23.5], [pk_juice_bottles, -12.2, 0.79, -7.3, -19.4], [pk_picnic_basket, -11.8, 0.79, -6.8, -6.1],
+		[pk_lunchbox, -13.2, 0.79, -15.0, 1.1], [pk_bread_loaf, -10.6, 0.79, -18.8, 4.0], [pk_juice_bottles, -10.2, 0.79, -18.3, -17.0], [pk_cooler, -14.4, 0.0, -7.4, -2.9],
+		[pk_cooler, -11.3, 0.0, -20.2, -3.3], [pk_cushion, -17.1, 0.0, -8.8, -1.5], [pk_cushion, -16.2, 0.0, -8.4, 21.6], [pk_book_pile, -16.6, 0.0, -8.9, -7.2],
+		[pk_sports_bag, -15.3, 0.0, -8.6, -15.9], [pk_recycle_bin, -4.4, 0.0, -19.6, 0.6], [6, -15.0, 0.0, -19.6, 0.9]
+	])
+	# Toilet block: loo rolls by the stalls, a mop and sign at the door
+	_put(fixed, [
+		[pk_toilet_paper, 16.6, 0.0, -21.5, -16.9], [pk_toilet_paper, 19.65, 0.0, -21.5, -12.7], [pk_toilet_paper, 21.5, 0.0, -20.2, 12.8], [pk_mop_bucket, 21.35, 0.0, -18.6, -8.2],
+		[pk_wet_floor_sign, 20.45, 0.0, -16.85, 4.3]
+	])
+	# South lawn: towels and cushions laid out, umbrellas, a cooler, balls and drinks
+	_put(fixed, [
+		[pk_towel_stack, -13.05, 0.0, 21.6, -19.1], [pk_cushion, -12.25, 0.0, 21.6, 25.2], [pk_towel_stack, -10.05, 0.0, 21.2, 3.5], [pk_cushion, -9.25, 0.0, 21.2, -20.8],
+		[pk_towel_stack, -12.65, 0.0, 25.4, 6.8], [pk_cushion, -11.85, 0.0, 25.4, 21.7], [pk_towel_stack, -9.25, 0.0, 25.8, 4.8], [pk_cushion, -8.45, 0.0, 25.8, -11.5],
+		[pk_umbrella_stand, -11.1, 0.0, 20.8, 0.0], [pk_umbrella_stand, -10.5, 0.0, 24.6, 0.0], [pk_cooler, -11.0, 0.0, 23.5, -14.0], [4, -7.4, 0.0, 23.3, 0.0],
+		[pk_water_bottle, -12.5, 0.0, 22.4, 0.0], [pk_water_bottle, -9.2, 0.0, 25.0, 0.0], [pk_book_pile, -13.4, 0.0, 25.5, 15.8], [pk_juice_bottles, -8.0, 0.0, 21.6, 14.8],
+		[pk_sports_bag, -14.2, 0.0, 22.6, 2.0], [pk_shoe_pair, -13.4, 0.0, 21.0, 16.9]
+	])
+	# Park lawn: compost bays: sacks, barrels as water butts, a barrow and planters
+	_put(fixed, [
+		[pk_sack_pile, -28.9, 0.0, 3.0, 95.5], [pk_sack_pile, -28.9, 0.0, 3.7, 84.9], [2, -28.95, 0.0, 4.9, -7.2], [2, -28.95, 0.0, 5.9, 9.1],
+		[pk_wheelbarrow, -25.4, 0.0, 5.4, 78.6], [pk_planter_box, -27.6, 0.0, -4.6, 90.0], [pk_planter_box, -27.6, 0.0, -6.2, 90.0]
+	])
+	# Park lawn: a bench by the toilet path with a pushchair and bags
+	_put(fixed, [
+		[37, 20.5, 0.0, -12.9, 0.0], [pk_stroller, 22.0, 0.0, -12.6, 81.4], [pk_sports_bag, 20.0, 0.49, -12.9, 2.4], [6, 18.9, 0.0, -12.9, 0.3]
+	])
+	# Sports court: a hurdle drill and stray balls
+	_put(fixed, [
+		[pk_hurdle, 25.0, 0.0, 4.5, 90.0], [pk_hurdle, 25.0, 0.0, 6.3, 90.0], [pk_hurdle, 25.0, 0.0, 8.1, 90.0], [45, 23.6, 0.0, 9.4, 0.0],
+		[45, 28.3, 0.0, 16.8, 0.0]
+	])
+	# Duck pond: more ducks and bread by the table
+	_put(fixed, [
+		[pk_rubber_duck, 19.3, 0.0, 26.6, 80.0], [pk_rubber_duck, 25.2, 0.0, 23.4, 300.0]
+	])
+	# Park lawn: planted beds on the east lawn with flowers to hide among, a bench facing each
+	_put(fixed, [
+		[pk_potted_flower, 19.2, 0.45, -8.6, -5.8], [pk_potted_flower, 20.4, 0.45, -7.8, 28.3], [pk_potted_flower, 21.9, 0.45, -8.5, 26.8], [pk_flower_pot, 19.9, 0.45, -8.7, 2.9],
+		[pk_flower_pot, 21.2, 0.45, -7.75, 19.5], [37, 20.6, 0.0, -5.8, 180.0], [pk_book_pile, 20.1, 0.49, -5.8, -13.5], [pk_potted_flower, 27.4, 0.45, -10.8, 29.3],
+		[pk_potted_flower, 28.5, 0.45, -9.4, -2.9], [pk_potted_flower, 27.5, 0.45, -7.6, 12.5], [pk_potted_flower, 28.6, 0.45, -6.2, -11.3], [pk_flower_pot, 28.6, 0.45, -10.9, 20.5],
+		[pk_flower_pot, 27.4, 0.45, -9.1, 8.9], [pk_flower_pot, 28.4, 0.45, -7.7, -28.2], [pk_flower_pot, 27.4, 0.45, -6.1, 2.5], [pk_garden_gnome, 28.0, 0.45, -8.5, 250.0],
+		[pk_bird_bath, 28.0, 0.0, -4.4, 0.0], [37, 26.9, 0.0, -13.2, 0.0], [pk_water_bottle, 27.4, 0.49, -13.2, 0.0]
+	])
+	# Park lawn: a bench walk along the meadow hedge
+	_put(fixed, [
+		[37, 6.5, 0.0, -20.45, 0.0], [37, 10.5, 0.0, -20.45, 0.0], [6, 8.5, 0.0, -20.45, 0.8], [pk_flower_pot, 4.9, 0.0, -20.5, 20.7],
+		[pk_flower_pot, 12.1, 0.0, -20.5, -11.2], [pk_water_bottle, 6.0, 0.49, -20.45, 0.0], [pk_lunchbox, 10.9, 0.49, -20.45, 20.0]
+	])
+	# Park lawn: drinks, books and bags left on the path benches
+	_put(fixed, [
+		[pk_book_pile, -12.0, 0.49, 2.75, 16.7], [pk_water_bottle, -13.1, 0.49, 2.75, 0.0], [pk_lunchbox, -18.5, 0.49, -2.75, -25.7], [pk_juice_bottles, -20.3, 0.0, -2.85, -11.4],
+		[pk_water_bottle, -25.5, 0.49, 2.75, 0.0], [pk_sports_bag, -27.25, 0.0, 2.8, -20.9], [pk_book_pile, 21.0, 0.49, -2.75, -1.8], [pk_water_bottle, 22.0, 0.49, -2.75, 0.0],
+		[pk_lunchbox, 3.3, 0.49, 20.0, -30.0], [pk_water_bottle, 3.3, 0.49, 21.0, 0.0], [pk_book_pile, -3.3, 0.49, 16.6, 28.7], [pk_juice_bottles, -3.3, 0.49, 17.5, 15.7],
+		[pk_water_bottle, 21.0, 0.49, -12.9, 0.0]
+	])
+	# Park entrance: a scooter and skateboard left inside the gate, a kit bag and a bottle
+	_put(fixed, [
+		[pk_scooter, -3.6, 0.0, 23.4, 80.0], [pk_skateboard, 3.6, 0.0, 23.2, 10.0], [pk_sports_bag, -3.7, 0.0, 25.6, 30.0], [pk_water_bottle, 3.5, 0.0, 25.9, 0.0]
+	])
+
 	# --- Signage and additional lighting
 	signs.append([Vector3(19.65, 2.5, 9.0), 90.0, "0 - 0", 1.0, Color(0.12, 0.2, 0.3)])
 	signs.append([Vector3(19.65, 1.4, 6.0), 90.0, "COURT RULES", 1.3, Color(0.13, 0.2, 0.3)])
@@ -6245,29 +6447,12 @@ static func _def_playground() -> Dictionary:
 		"platforms": platforms,
 		"ramps": ramps,
 		"fixed_decoys": fixed,
-		"rooms": [
-			# open lawns: the quality-pass props are scattered (there are no walls to line)
-			[Rect2(3, 3, 14.5, 12.5), 12, _ids(["Tricycle", "Scooter", "Skateboard", "Ball Cart", "Sand Pail", "Bike Rack"])],
-			[Rect2(-23, -19, 18, 12), 10, _ids(["Cooler", "Picnic Basket", "Recycle Bin", "Bike Rack", "Barbecue"])],
-			[Rect2(-27, 9, 10, 18), 8, _ids(["Wheelbarrow", "Sack Pile", "Garden Gnome", "Recycle Bin", "Step Ladder"])],
-			[Rect2(3, -13, 15, 9), 8, _ids(["Scooter", "Tricycle", "Recycle Bin", "Bike Rack", "Skateboard"])],
-			[Rect2(-15, 18, 12, 9), 8, _ids(["Scooter", "Tricycle", "Recycle Bin", "Bike Rack", "Skateboard"])],
-			[Rect2(-4.5, 22, 9, 8), 6, _ids(["Bike Rack", "Scooter", "Road Barrier", "Recycle Bin"])],
-			[Rect2(22.5, -28.5, 7, 14), 12, _ids(["Workbench", "Hand Truck", "Gas Cylinder", "Step Ladder", "Road Barrier", "Wheelbarrow", "Tool Cart", "Sack Pile"])],
-			[Rect2(14, -22, 8, 6), 4, _ids(["Mop Bucket", "Recycle Bin", "Wet Floor Sign"])],
-			[Rect2(19.6, 2, 9.2, 16), 8, _ids(["Ball Cart", "Bench", "Skateboard", "Recycle Bin"])],
-			[Rect2(3.0, 3.0, 14.5, 12.5), 14, [spring, pail, 4, basket, cooler, 3, 1, 6, 15, 20, 37]], # playground
-			[Rect2(-23, -19, 18, 12), 14, [grill, basket, cooler, 39, 37, 6, 15, 1, 0, 13]], # picnic
-			[Rect2(-27, 9, 10, 18), 8, [flowerpot, planter, 15, 13, 1, 6, 20, 38]], # garden
-			[Rect2(3, -13, 15, 9), 7, [15, 38, 6, 1, 13, 20, 37, 40]], # north lawn
-			[Rect2(-28, -29, 24, 6), 5, [15, 38, 6, 1, 13, 20, 37]], # north meadow (west)
-			[Rect2(3, -29, 18, 6), 4, [15, 38, 6, 1, 13, 20, 37]], # north meadow (east)
-			[Rect2(-15, 18, 12, 9), 6, [38, 15, 6, 1, 13, 20, 37]], # south lawn
-			[Rect2(3, 18, 12, 4.5), 5, [duck, 6, 15, 1, 13, 20, 37, 38]], # pond surround
-			[Rect2(-29, 2.5, 4, 5), 3, [38, 15, 1, 13, 6]], # west lawn
-			[Rect2(20, 18.5, 8, 3), 2, [45, 15, 1, 6, 20]], # behind the hoop
-		],
+		"rooms": [],
 		"room_names": [
+			[Rect2(3.0, 16.0, 15.6, 3.0), "Parents' benches", -1.0, 10.0],
+			[Rect2(-16.0, 4.0, 13.5, 12.0), "Family picnic", -1.0, 10.0],
+			[Rect2(5.6, -12.9, 11.0, 8.0), "Rose garden", -1.0, 10.0],
+			[Rect2(7.0, 26.6, 9.5, 3.2), "Park entrance", -1.0, 10.0],
 			[Rect2(14, -22, 8, 6), "Toilet block", -1.0, 10.0],
 			[Rect2(22.5, -28.5, 7, 14), "Maintenance yard", -1.0, 10.0],
 			[Rect2(19.6, 2, 9.2, 16), "Sports court", -1.0, 10.0],
@@ -6284,6 +6469,16 @@ static func _def_playground() -> Dictionary:
 		"windows": windows,
 		"signs": signs,
 		"solids": solid_extra,
+		# invisible caps over the 2.6 m boundary hedge: from the yard shed roof a hunter could get
+		# onto it and walk the whole map edge (and drop into the closed meadow)
+		"barriers": [
+			[Vector3(0, 7.0, 30.0), Vector3(60.0, 8.8, 0.5)],
+			[Vector3(0, 7.0, -30.0), Vector3(60.0, 8.8, 0.5)],
+			[Vector3(-30.0, 7.0, 0), Vector3(0.5, 8.8, 60.0)],
+			[Vector3(30.0, 7.0, 0), Vector3(0.5, 8.8, 60.0)],
+			# and over the yard hedge by the shed, where a prop could balance out of sight
+			[Vector3(29.4, 3.1, -21.55), Vector3(0.35, 3.8, 13.9)],
+		],
 		"ceiling_lights": ceiling,
 		"shelf_dressing": shelf,
 		"railings": rail_extra,

@@ -214,14 +214,9 @@ static func _supermarket(x: Dictionary) -> void:
 
 static func _playground(x: Dictionary) -> void:
 	x["haze"] = 0.0045 # light aerial haze on clear days (outdoor depth)
-	_decoy(x, "Bicycle", Vector3(-1.6, 0, 20.4), 0.0)
-	_decoy(x, "Stroller", Vector3(7.0, 0, 2.0), 120.0)
 	_decoy(x, "Stroller", Vector3(-20.0, 0, -4.6), 200.0)
-	_decoy(x, "Sports Bag", Vector3(20.6, 0, 1.4), 30.0)
-	_decoy(x, "Water Pack", Vector3(-17.0, 0, -9.0), 20.0)
 	_decoy(x, "Cable Spool", Vector3(28.4, 0, -18.2), 90.0)
 	_decoy(x, "Gas Cylinder", Vector3(24.0, 0, -21.0), 0.0)
-	_decoy(x, "Umbrella Stand", Vector3(14.6, 0, -15.4), 0.0)
 
 
 static func _school(x: Dictionary) -> void:
@@ -247,17 +242,6 @@ static func _school(x: Dictionary) -> void:
 ## things that made rooms look random (printers in the rec room, paint buckets in the bathroom,
 ## can stacks on the bedroom floor, boxes and stools on park lawns). Counts are unchanged.
 const FLOOR_PROPS := {
-	4: {
-		"Playground": ["Tricycle", "Scooter", "Ball Cart", "Sand Pail", "Spring Rider", "Beach Ball", "Bench", "Trash Can", "Skateboard"],
-		"Picnic lawn": ["Picnic Basket", "Cooler", "Park Grill", "Picnic Table", "Bench", "Trash Can", "Recycle Bin", "Barbecue"],
-		"Garden beds": ["Flower Pot", "Planter Box", "Wheelbarrow", "Garden Gnome", "Sack Pile", "Bird Bath", "Tree Stump"],
-		"North lawn": ["Bench", "Tree Stump", "Trash Can", "Recycle Bin", "Bird Bath", "Stroller", "Scooter"],
-		"South lawn": ["Bench", "Tree Stump", "Trash Can", "Recycle Bin", "Bird Bath", "Stroller", "Skateboard"],
-		"Park lawn": ["Bench", "Tree Stump", "Trash Can", "Recycle Bin", "Bird Bath"],
-		"Park entrance": ["Bike Rack", "Recycle Bin", "Trash Can", "Bench"],
-		"Sports court": ["Ball Cart", "Bench", "Basketball", "Sports Bag", "Recycle Bin"],
-		"Duck pond": ["Bench", "Rubber Duck", "Trash Can", "Tree Stump"],
-	},
 	5: {
 		"Classroom A": ["School Desk", "School Chair", "Book Bag", "Globe", "Trash Can", "Textbook Stack"],
 		"Classroom B": ["School Desk", "School Chair", "Book Bag", "Globe", "Trash Can", "Textbook Stack"],
