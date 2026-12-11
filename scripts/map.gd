@@ -226,12 +226,13 @@ static func _def_warehouse() -> Dictionary:
 		for side: float in [-1.0, 1.0]:
 			marks.append([Rect2(rx + side * 0.72 - 0.06, -28.2, 0.12, 16.4), hud_yellow])
 			marks.append([Rect2(rx + side * 0.72 - 0.06, 11.8, 0.12, 16.4), hud_yellow])
-	for fb: Vector2 in [Vector2(-6.6, -7.2), Vector2(6.6, -7.2), Vector2(-6.6, 8.3), Vector2(6.6, 8.3)]:
+	for fb: Vector2 in [Vector2(-6.6, -7.2), Vector2(6.6, -7.2), Vector2(-6.6, 8.3), Vector2(6.6, 8.3),
+			Vector2(-3.0, -6.0), Vector2(3.0, 6.0)]: # the last two: map pass 1.19.0
 		marks.append([Rect2(fb.x - 1.4, fb.y - 0.7, 2.8, 0.1), hud_yellow])
 		marks.append([Rect2(fb.x - 1.4, fb.y + 0.6, 2.8, 0.1), hud_yellow])
 		marks.append([Rect2(fb.x - 1.4, fb.y - 0.7, 0.1, 1.4), hud_yellow])
 		marks.append([Rect2(fb.x + 1.3, fb.y - 0.7, 0.1, 1.4), hud_yellow])
-	for lz: float in [-7.3, -4.95, -2.6]:
+	for lz: float in [-7.3, -4.95, -2.6, 0.85, 2.15]: # 0.85 / 2.15: the third staging row (1.19.0)
 		marks.append([Rect2(12.8, lz, 6.0, 0.12), hud_yellow])
 	marks.append([Rect2(23.4, -5.2, 0.12, 10.4), amber])
 	marks.append([Rect2(16.0, -24.1, 8.0, 0.14), Color(0.95, 0.55, 0.2)])
@@ -1270,7 +1271,7 @@ static func _def_warehouse() -> Dictionary:
 		[134, -7.4, 0.0, 10.8, 86.7], [107, -2.5, 0.0, -14.6, 5.9], [102, 2.6, 0.0, 25.4, 175.1], [ladder, -3.9, 0.0, 15.0, 90.0],
 		[ladder, 3.9, 0.0, -25.2, 270.0], [ladder, 1.1, 0.0, 13.2, 90.0], [94, 2.6, 0.0, -19.2, 26.7], [mop, 3.2, 0.0, -20.4, -3.7],
 		[3, 1.9, 0.0, -21.0, 13.6], [3, 3.4, 0.0, -18.6, -5.3], [3, 1.8, 0.0, -18.2, -16.0], [54, -9.0, 0.0, -23.55, 90.0],
-		[54, -9.0, 0.0, 12.45, 90.0], [54, -9.0, 0.0, 24.45, 90.0], [54, 9.0, 0.0, -12.45, 270.0], [6, -8.9, 0.0, -0.6, -3.1],
+		[54, -9.0, 0.0, 12.45, 90.0], [54, -9.0, 0.0, 27.0, 90.0], [54, 9.0, 0.0, -12.45, 270.0], [6, -8.9, 0.0, -0.6, -3.1],
 		[recycle, -8.9, 0.0, 0.6, 9.6], [recycle, 8.9, 0.0, 0.6, -1.1], [6, 8.9, 0.0, -0.6, 2.4], [recycle, 9.0, 0.0, 23.4, 7.5]
 	])
 	# Storage room: four racks (one on the back wall) with 3.6 m aisles, a sack corner and a packing bench
@@ -1461,6 +1462,71 @@ static func _def_warehouse() -> Dictionary:
 		[47, -12.0, 0.0, 14.9, 3.9], [47, -13.4, 0.6, 14.89, 1.4], [1, -11.25, 0.0, 14.85, 4.0], [1, -10.6, 0.0, 14.84, -1.3],
 		[1, -10.9, 0.45, 14.88, -10.6], [3, -10.55, 0.0, 16.4, -7.9], [3, -10.55, 0.0, 17.0, -9.5], [3, -10.55, 0.0, 17.6, -11.9],
 		[125, -11.6, 0.0, 18.4, 0.3], [shoes, -16.7, 0.0, 18.4, 10.6], [shoes, -16.25, 0.0, 18.45, 15.2], [shoes, -16.45, 0.0, 18.05, -21.3]
+	])
+	# --- map pass (1.19.0): fill the open east/west floor and the bare corners (see WORKLOG)
+	# Stock racks at x = +-10 (like the hall's) split the packing bay, hall and loading dock: a hunter
+	# in the middle of the hall saw both outer walls. The z 0 cross aisle between the side doors stays open.
+	var rack_mix := [47, 1, 47, 59, 47, 133, 1, 47, 132, 47, 1, 59, 47, 129]
+	var rk := 0
+	for rc: Vector2 in [Vector2(-10.0, -5.2), Vector2(-10.0, 5.2), Vector2(10.0, -5.2), Vector2(10.0, 5.2)]:
+		blocks.append({"r": Vector4(rc.x, rc.y, 1.2, 5.6), "h": 0.15, "color": steel_dark, "mat": "metal"})
+		for uz: float in [-2.71, 0.0, 2.71]:
+			blocks.append({"r": Vector4(rc.x, rc.y + uz, 1.2, 0.18), "h": 2.6, "color": steel, "mat": "metal"})
+		# Mesh back panel down the middle: without it the gaps between boxes still showed the far wall.
+		blocks.append({"r": Vector4(rc.x, rc.y, 0.04, 5.6), "h": 2.6, "color": steel_dark, "mat": "painted_metal"})
+		for py: float in [0.85, 1.55, 2.25]:
+			platforms.append({"r": Vector4(rc.x, rc.y, 1.2, 5.6), "y": py, "t": 0.08, "color": steel, "mat": "metal"})
+		for fx: float in [-0.38, 0.38]: # boxes overhang the 1.2 m deck a little, clear of the back panel
+			for lvl: float in [0.15, 0.89, 1.59, 2.29]:
+				for sz: float in [-2.2, -1.36, -0.52, 0.52, 1.36, 2.2]:
+					rk += 1
+					if rk % 9 == 4:
+						continue # a gap now and then: room for one more box
+					var rid: int = rack_mix[rk % rack_mix.size()]
+					var ryaw := (90.0 if fx > 0.0 else 270.0) + float((rk * 37) % 11 - 5)
+					var rpos := Vector3(rc.x + fx, lvl, rc.y + sz)
+					if lvl < 1.0 and rk % 8 == 0:
+						fixed.append([rid, rpos, ryaw]) # a few real hiding spots in each rack
+					else:
+						dressing.append([rid, rpos, ryaw])
+	_put(fixed, [
+		# Hall middle: two more floor-stock bays and a restock group (pallet jack, hand truck, boxes)
+		[48, -3.63, 0.0, -6.0, -0.9], [48, -2.37, 0.0, -6.0, 2.9], [47, -3.63, 0.45, -6.0, 2.9], [47, -3.63, 1.05, -6.0, -8.0],
+		[49, -2.37, 0.45, -6.0, 1.0], [48, 2.37, 0.0, 6.0, 1.0], [48, 3.63, 0.0, 6.0, 2.0], [49, 2.37, 0.45, 6.0, 3.4],
+		[sacks, 3.63, 0.45, 5.8, 5.4], [sacks, 3.63, 0.45, 6.28, -2.0], [102, -4.75, 0.0, 5.0, 20.0], [107, -3.2, 0.0, 5.4, 80.0],
+		[47, -4.0, 0.0, 6.35, 12.0], [47, -3.25, 0.0, 6.42, -20.0], [47, -3.62, 0.6, 6.38, 31.0], [47, -2.1, 0.0, 6.0, -25.0],
+		# Hunter staging: a returns cage, a tyre and barrier store, a second bench row (the pad stays clear)
+		[49, 12.5, 0.0, -14.2, 2.0], [49, 13.35, 0.0, -14.25, -5.0], [49, 12.55, 0.8, -14.2, 8.0], [47, 14.3, 0.0, -14.3, 14.0],
+		[47, 12.6, 0.0, -15.2, -9.0], [47, 13.4, 0.0, -15.25, 21.0], [47, 14.25, 0.0, -15.2, -4.0], [1, 13.4, 0.6, -15.25, 33.0],
+		[1, 14.3, 0.6, -14.3, -17.0], [102, 15.3, 0.0, -15.0, 250.0],
+		[9, 12.2, 0.0, -25.6, 10.0], [9, 12.2, 0.3, -25.6, -15.0], [9, 12.2, 0.6, -25.6, 30.0], [9, 13.1, 0.0, -25.7, 5.0],
+		[125, 14.6, 0.0, -24.4, 88.0], [125, 14.6, 0.0, -26.0, 92.0], [3, 15.55, 0.0, -23.6, 12.0], [3, 15.4, 0.0, -26.9, -20.0],
+		[bench, 18.05, 0.0, -14.6, 0.0], [bench, 19.95, 0.0, -14.6, 0.0], [sports_bag, 16.6, 0.0, -14.2, 20.0],
+		[sports_bag, 21.2, 0.0, -14.25, -30.0], [sports_bag, 18.9, 0.0, -13.85, 8.0], [water_pack, 21.3, 0.0, -15.2, 0.0],
+		[water_pack, 21.68, 0.0, -15.2, 5.0],
+		# Loading dock: a third staging row at z 1.5 and a parcel group at (22, 2)
+		[48, 13.4, 0.0, 1.5, 0.5], [47, 13.15, 0.45, 1.5, -7.1], [48, 14.6, 0.0, 1.5, -0.6], [sacks, 14.6, 0.45, 1.3, 3.4],
+		[sacks, 14.6, 0.45, 1.78, 4.1], [48, 17.0, 0.0, 1.5, 0.5], [48, 18.2, 0.0, 1.5, 0.8], [water_pack, 17.8, 0.45, 1.3, -4.1],
+		[water_pack, 18.2, 0.45, 1.3, -3.2], [47, 21.6, 0.0, 1.6, 12.0], [47, 22.35, 0.0, 1.65, -8.0], [47, 21.95, 0.6, 1.62, 20.0],
+		[47, 22.4, 0.0, 2.45, 30.0], [1, 21.5, 0.0, 2.5, -14.0], [102, 23.2, 0.0, 2.0, 95.0],
+		# Packing bay: a second outgoing-pallet lane (3 m clear of pair 3's prop point) and a parcel trolley
+		[48, -13.6, 0.0, 2.2, 91.0], [47, -13.6, 0.45, 2.1, -10.0], [48, -13.6, 0.0, 3.6, 89.5], [47, -13.6, 0.45, 3.5, 8.0],
+		[48, -13.6, 0.0, 5.0, 90.4], [102, -17.2, 0.0, 4.6, 200.0], [47, -18.05, 0.0, 3.9, 15.0], [47, -17.2, 0.0, 3.75, -12.0],
+		[1, -17.55, 0.6, 3.85, 30.0],
+		# Staff corridor (2.4 m): wall groups no deeper than 0.7 m, 3 m clear round pair 3's hunter point
+		[water_pack, 15.4, 0.0, 20.86, 3.0], [water_pack, 15.8, 0.0, 20.86, -6.0], [94, 24.6, 0.0, 20.82, 8.0], [mop, 25.25, 0.0, 20.82, -12.0],
+		[6, 14.3, 0.0, 19.22, 4.0], [recycle, 15.0, 0.0, 19.23, -3.0], [47, 25.6, 0.0, 19.29, 6.0], [47, 26.35, 0.0, 19.29, -9.0],
+		# Rec corridor
+		[water_pack, -28.4, 0.0, 20.86, -4.0], [water_pack, -28.0, 0.0, 20.86, 7.0], [6, -22.7, 0.0, 20.78, -5.0], [recycle, -22.0, 0.0, 20.77, 3.0],
+		[94, -17.7, 0.0, 19.16, -8.0], [mop, -17.05, 0.0, 19.16, 10.0], [47, -12.6, 0.0, 19.29, -4.0], [47, -11.85, 0.0, 19.29, 11.0],
+		# Copies for lone disguises (the twin pass put the ladder's and plant's copies in walls)
+		[desk_fan, 24.15, 0.75, 27.97, 160.0], [cushion, 22.3, 0.62, 10.6, -12.0], [11, -22.1, 0.0, 26.5, 0.0],
+		[guitar, -22.35, 0.0, 29.39, 175.0], [ladder, -27.3, 0.0, 18.25, 0.0], [15, 23.0, 0.0, 14.95, 0.0]
+	])
+	dressing.append_array([
+		[1, Vector3(-3.63, 1.65, -6.0), 5.8], [49, Vector3(2.37, 1.25, 6.0), -1.7], [47, Vector3(13.15, 1.05, 1.5), -6.7],
+		[133, Vector3(18.6, 0.45, 1.3), -2.5], [133, Vector3(18.2, 0.45, 1.72), -3.3], [47, Vector3(-13.6, 1.05, 3.6), -6.0],
+		[1, Vector3(-13.55, 0.45, 5.0), 12.0]
 	])
 	# Staff corridor W: extinguisher and bin
 	_put(fixed, [
