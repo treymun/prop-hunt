@@ -2138,7 +2138,7 @@ static func _def_office() -> Dictionary:
 	_put(fixed, [
 		[14, 17.14, 0.0, -13.25, -7.2], [14, 17.13, 0.0, -10.75, 168.4], [14, 18.42, 0.0, -13.7, 15.6], [14, 18.34, 0.0, -10.75, 162.8],
 		[14, 19.52, 0.0, -13.25, 17.5], [14, 19.69, 0.0, -10.25, 172.6], [14, 20.73, 0.0, -13.25, 12.2], [14, 20.83, 0.0, -10.75, 195.2],
-		[14, 16.0, 0.0, -12.0, 89.5], [14, 22.2, 0.0, -12.0, 289.3], [bottle, 17.5, 0.75, -12.3, 32.6], [binders, 19.2, 0.75, -11.7, 9.7],
+		[14, 16.6, 0.0, -8.75, 180.0], [14, 22.2, 0.0, -12.0, 289.3], [bottle, 17.5, 0.75, -12.3, 32.6], [binders, 19.2, 0.75, -11.7, 9.7],
 		[mug, 20.6, 0.75, -12.2, -22.7], [pencil_cup, 18.3, 0.75, -12.1, 0.0], [7, 23.47, 0.0, -12.0, 270.0], [27, 23.45, 0.9, -12.0, 270.0],
 		[58, 22.8, 0.0, -15.52, 0.0], [7, 18.0, 0.0, -8.38, 180.0], [53, 17.6, 0.9, -8.37, 180.0], [mug, 18.25, 0.9, -8.35, 0.0],
 		[mug, 18.5, 0.9, -8.4, 70.0], [15, 14.55, 0.0, -15.4, 0.0], [15, 23.4, 0.0, -8.55, 0.0], [6, 15.0, 0.0, -8.55, -1.8]
@@ -2194,8 +2194,8 @@ static func _def_office() -> Dictionary:
 	])
 	# Lounge: two seating groups on rugs, bookshelf, plants and lamps
 	_put(fixed, [
-		[30, -10.6, 0.0, 13.6, 90.0], [10, -12.05, 0.0, 13.6, 90.0], [book_pile, -10.6, 0.45, 13.4, 39.0], [mug, -10.55, 0.45, 13.95, 11.5],
-		[mug, -10.7, 0.45, 13.7, -10.0], [armchair, -9.35, 0.0, 12.6, 264.9], [armchair, -9.35, 0.0, 14.65, 264.4], [30, -5.4, 0.0, 13.6, 90.0],
+		[10, -12.05, 0.0, 13.6, 90.0], [book_pile, -10.6, 0.45, 13.4, 39.0], [mug, -10.55, 0.45, 13.95, 11.5],
+		[mug, -10.7, 0.45, 13.7, -10.0], [armchair, -9.35, 0.0, 12.6, 264.9], [armchair, -9.35, 0.0, 14.65, 264.4],
 		[10, -3.95, 0.0, 13.6, 270.0], [book_pile, -5.4, 0.45, 13.4, 22.7], [mug, -5.35, 0.45, 13.95, 79.8], [armchair, -6.65, 0.0, 12.6, 77.2],
 		[armchair, -6.65, 0.0, 14.65, 84.8], [28, -8.0, 0.0, 16.69, 180.0], [11, -13.6, 0.0, 16.55, 0.0], [11, -2.4, 0.0, 10.5, 0.0],
 		[15, -13.55, 0.0, 10.45, 0.0], [15, -2.45, 0.0, 16.5, 0.0], [book_pile, -9.0, 0.0, 16.5, 30.0], [book_pile, -9.0, 0.22, 16.5, 70.0]
@@ -2592,6 +2592,32 @@ static func _def_office() -> Dictionary:
 	lit.append([Vector3(-10.0, 3.1, 16.88), Vector3(0.42, 0.18, 0.06), Color(0.2, 1.0, 0.45), 1.6])
 	for uz: float in [8.75, 10.05, 11.35, 12.65]:
 		lit.append([Vector3(-23.4, 1.78, uz), Vector3(0.18, 0.02, 1.1), Color(1.0, 0.9, 0.7), 0.8])
+	# --- map pass (1.19.0): small clutter in the lounge, games room, library and server room,
+	# reception companions, a second projector cart (see WORKLOG)
+	set_dress.append([30, Vector3(-10.6, 0.0, 13.6), 90.0]) # lounge rugs: floor dressing now
+	set_dress.append([30, Vector3(-5.4, 0.0, 13.6), 90.0])
+	var toolbox := PropLibrary.id_of("Toolbox")
+	_put(fixed, [
+		# Lounge: cushions, mugs on the coffee tables, books by the armchairs
+		[cushion, -13.4, 0.0, 15.05, 15.0], [cushion, -13.4, 0.0, 15.6, -20.0], [cushion, -7.0, 0.0, 16.4, 30.0], [cushion, -6.45, 0.0, 16.45, -10.0],
+		[mug, -5.5, 0.45, 13.7, 40.0], [mug, -10.45, 0.45, 13.1, 160.0], [book_pile, -9.3, 0.0, 11.6, 25.0], [book_pile, -6.6, 0.0, 15.5, -15.0],
+		# Games room: two more bean bags, water and kit bags
+		[bean_bag, 2.9, 0.0, 13.9, 8.0], [bean_bag, 4.0, 0.0, 14.1, -6.0], [bottle, 5.2, 0.0, 13.0, 0.0], [bottle, 1.6, 0.0, 13.4, 0.0],
+		[bottle, 5.1, 0.0, 14.6, 0.0], [sports_bag, -1.45, 0.0, 12.4, 80.0], [sports_bag, 2.9, 0.0, 15.6, -10.0],
+		# Library: books by the shelf wall, mugs on the coffee table, floor cushions
+		[book_pile, 13.25, 0.0, 12.0, 20.0], [book_pile, 13.25, 0.0, 14.0, -30.0], [book_pile, 10.1, 0.0, 12.2, 45.0],
+		[mug, 7.95, 0.5, 13.5, 10.0], [mug, 8.25, 0.5, 13.5, 100.0], [cushion, 10.85, 0.0, 12.6, 20.0], [cushion, 12.0, 0.0, 13.1, -25.0],
+		# Server room: boxes, archive boxes, toolboxes by the tool cart, a third cable spool
+		[47, 15.0, 0.0, 15.35, 6.0], [47, 15.0, 0.6, 15.35, -8.0], [47, 15.8, 0.0, 15.4, 3.0], [47, 15.8, 0.6, 15.4, -5.0],
+		[47, 19.6, 0.6, -1.45, 7.0], # records room: a stacked box, so its automatic twin no longer lands in the wall
+		[archive, 14.5, 0.0, 20.0, 90.0], [archive, 14.5, 0.0, 20.5, 92.0], [archive, 14.5, 0.38, 20.0, 88.0],
+		[toolbox, 16.0, 0.0, 23.3, 4.0], [toolbox, 16.7, 0.0, 23.3, -6.0], [135, 20.4, 0.0, 23.25, 0.0],
+		# Reception: a second umbrella stand and floor lamp, a third armchair facing the couch
+		[umbrella, -0.6, 0.0, -23.48, 0.0], [11, -5.65, 0.0, -17.4, 0.0], [armchair, -3.2, 0.0, -20.0, 270.0],
+		# Small meeting room: the projector cart's companion (its automatic twin clipped the wall)
+		[124, 16.1, 0.0, -2.65, 90.0]
+	])
+
 	return {
 		"name": "Office",
 		"desc": "A full office floor: lobby, private offices, cubicle rows, meeting rooms, stores, IT, a break room, lounge and lockers.",
@@ -2610,8 +2636,8 @@ static func _def_office() -> Dictionary:
 		"hunt_time": 185.0,
 		"spawn_pairs": [
 			[Vector3(0, 1, -20), Vector3(-10, 1, 19.5)],
-			[Vector3(0.25, 1, -9.75), Vector3(20.25, 1, 16.25)],
-			[Vector3(-19.5, 1, 14.5), Vector3(16.5, 1, -13.5)],
+			[Vector3(0.25, 1, -9.75), Vector3(19.8, 1, 14.9)], # 2 m+ off the racks (map pass 1.19.0)
+			[Vector3(-19.5, 1, 14.5), Vector3(15.3, 1, -12.0)], # out of the meeting table's chair ring
 			[Vector3(10.5, 1, 14.5), Vector3(-21.5, 1, 12.5)],
 		],
 		"tints": [
