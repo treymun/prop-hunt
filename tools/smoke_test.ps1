@@ -35,11 +35,17 @@
 #   Scenario X: taunt wheel + first-time tips + tuning - a prop bot taunts big, medium, small (+3/+2/+1,
 #               3/2/1 sounds heard by the hunter) and one too early (refused); both players get their
 #               team's three tips (--tips) and finish them; tools/tuning_check.gd (grenade falloff, taunt sizes).
+#   Scenario P: the dedicated lobby (1.18.0) - a countdown that starts over when someone joins, "X joined"
+#               / "X left" feed lines, automatic hunt time, a spawn pair 30 m+ apart, and a round voided
+#               (no survival points) when its only hunter leaves; network traffic per second is logged.
+#   Scenario RL: reload + out hunters + found props (1.18.0) - switching weapon mid reload keeps the AK's
+#               rounds, an empty AK reloads on the trigger, a killed hunter watches only hunters (no prop
+#               labels, no free camera), and with the host option on a found prop comes back as a hunter.
 #   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
 #   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd);
 #               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|O|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -56,6 +62,11 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 
 function Start-Godot([string]$name, [string[]]$gameArgs) {
     $log = Join-Path $logs "$name.log"
+    # Dedicated servers count the lobby down 25 s by default (1.18.0); the scenarios keep the old quick
+    # 2 s start unless they pass their own --lobby-countdown (scenario P tests the real countdown).
+    if (($gameArgs -contains "--dedicated") -and -not ($gameArgs -match "^--lobby-countdown")) {
+        $gameArgs = $gameArgs + @("--lobby-countdown=2")
+    }
     $all = @("--headless", "--path", $root, "--") + $gameArgs
     $p = Start-Process -FilePath $Godot -ArgumentList $all -RedirectStandardOutput $log `
         -RedirectStandardError "$log.err" -PassThru -NoNewWindow
@@ -151,6 +162,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "room ->") "A: the HUD room label was never computed"
     Check ((Read-Log $h) -match "built map Warehouse Block \((6[0-9][0-9]|7[0-9][0-9]|800) decoys\)") "A: Warehouse Block decoy density is outside 600-800"
     Check ((Read-Log $h) -match "badge: Round MVP") "A: the recap badges were not printed"
+    Check ((Read-Log $h) -match "badge: Round MVP: \S+ with \d+ points? this round") "A: the Round MVP is not from this round's points"
     Check ((Read-Log $c) -match "round awards:") "A: the client never got the end-of-round awards"
     Check ((Read-Log $c) -match "hiding spots revealed") "A: the client never got the end-of-round hiding-spot reveal"
     Check ((Read-Log $c) -match "crosshair preset: red 1.50x") "A: the --crosshair test arg was not applied"
@@ -217,7 +229,8 @@ if ($Only -eq "" -or $Only -eq "B") {
 if ($Only -eq "" -or $Only -eq "C") {
     $port = 25000 + (Get-Random -Maximum 200)
     $s = Start-Godot "C_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
-        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=90")
+        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=90",
+        "--spawn-pair=0") # the map's main pair: the test bot must reach a prop in time (P covers the pairs)
     Start-Sleep -Seconds 2
     # The round can run up to hide + hunt + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
@@ -278,7 +291,7 @@ if ($Only -eq "" -or $Only -eq "L") {
     $port = 25200 + (Get-Random -Maximum 200)
     $s = Start-Godot "L_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
         "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--last-stand=0", "--auto-taunt=6",
-        "--quit-after-rounds=1", "--quit-after=70")
+        "--quit-after-rounds=1", "--quit-after=70", "--spawn-pair=0") # main pair, as in C
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
     $c1 = Start-Godot "L_hunter" (@("--name=Hunter") + $opts)
@@ -719,9 +732,9 @@ if ($Only -eq "" -or $Only -eq "X") {
     Check ($xt -match "tuning check: OK") "X: tuning check failed (see X_tuning.log): $(($xt -split "`n" | Select-String 'FAIL') -join '; ')"
     $port = 29800 + (Get-Random -Maximum 150)
     $s = Start-Godot "X_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--hide-time=4",
-        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=50")
+        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=50", "--map=0", "--spawn-pair=0")
     Start-Sleep -Seconds 3
-    $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--quit-on-disconnect", "--quit-after=48")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--occlusion-log", "--quit-on-disconnect", "--quit-after=48")
     $h = Start-Godot "X_hunter" (@("--name=Watcher") + $opts) # no --bot: stands still, never shoots
     $t = Start-Godot "X_prop" (@("--name=Taunter", "--bot", "--no-taunt", "--bot-taunt=3,2,1") + $opts)
     Wait-All @($s, $h, $t) 60
@@ -741,8 +754,100 @@ if ($Only -eq "" -or $Only -eq "X") {
         Check ($ht -match "Watcher: tip \(hunter $i/3\)") "X: the hunter never got tip $i of 3"
     }
     Check ($tt -match "tips done \(prop\)") "X: the prop's tips never finished"
+    # 1.18.0 sound: the hunt track is muffled while props hide and opens up for the hunt; the last 30 s
+    # add the intensity layer; footsteps/taunts through walls are quieter (props hide in the main hall,
+    # the hunter starts in the staging room).
+    Check ($ht -match "music: hiding cue \(muffled\)" -and $ht -match "music: the hunt opens up") "X: no separate hiding music cue"
+    Check ($ht -match "music: last 30 s intensity layer on") "X: the last 30 s intensity layer never started"
+    Check (($ht + $tt) -match "sfx occluded: (taunt\d|step|scrape)\S* behind [12] walls?") "X: no footstep or taunt was muffled by a wall"
     Check ($ht -match "tips done \(hunter\)") "X: the hunter's tips never finished"
     foreach ($x in @($st, $ht, $tt)) { Check ($x -notmatch "SCRIPT ERROR|Parse Error") "X: a log has script errors" }
+}
+
+# ---------------- Scenario P: dedicated lobby countdown, join/leave lines, void round, auto hunt time
+if ($Only -eq "" -or $Only -eq "P") {
+    $port = 30000 + (Get-Random -Maximum 150)
+    $s = Start-Godot "P_server" @("--dedicated", "--name=Server", "--port=$port", "--map=0", "--autostart=2",
+        "--lobby-countdown=8", "--hide-time=4", "--first-hunter=Quitter", "--last-stand=0", "--net-stats", "--quit-after=55")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect")
+    $a = Start-Godot "P_A" (@("--name=Alpha", "--brightness=1.3", "--quit-after=52") + $opts)
+    Start-Sleep -Seconds 3
+    $b = Start-Godot "P_B" (@("--name=Bravo", "--quit-after=48") + $opts)
+    Start-Sleep -Seconds 4
+    $q = Start-Godot "P_Q" (@("--name=Quitter", "--quit-after=24") + $opts) # the hunter leaves mid hunt
+    Wait-All @($s, $a, $b, $q) 70
+    Show @($s, $a, $b, $q)
+    $st = Read-Log $s
+    $at = Read-Log $a
+    $qt = Read-Log $q
+    Check ($st -match "lobby countdown: 8 s \(2 players\)") "P: the lobby countdown did not start with 2 players"
+    Check ($st -match "lobby countdown: 8 s \(3 players\)") "P: the lobby countdown did not start over when a third player joined"
+    Check ($at -match "feed: Bravo joined" -and $at -match "feed: Quitter joined") "P: no 'X joined' lines in the feed"
+    Check ($at -match "feed: Quitter left") "P: no 'X left' line in the feed"
+    Check ($qt -notmatch "feed: Quitter joined") "P: a joining player was told it joined"
+    Check ($st -match "hunt time: 180 s \(Warehouse Block 180 s \+ 0 s for 2 props\)") "P: the automatic hunt time was not the map's"
+    $sp = [regex]::Match($st, "round spawns: pair \d of 4 - props in .+, hunters in .+, ([\d.]+) m apart")
+    Check ($sp.Success) "P: no spawn pair was picked"
+    if ($sp.Success) { Check ([double]$sp.Groups[1].Value -ge 30.0) "P: props and hunters spawned only $($sp.Groups[1].Value) m apart" }
+    Check ($st -match "round 1 void: Round void - every hunter left") "P: the round was not voided when its only hunter left"
+    $sc = [regex]::Match($st, "scores: (.+)")
+    Check ($sc.Success -and $sc.Groups[1].Value -match "Alpha=0" -and $sc.Groups[1].Value -match "Bravo=0") "P: props got points from a void round ($($sc.Groups[1].Value))"
+    Check ($at -match "Alpha: round void") "P: the clients were not told the round was void"
+    Check ($at -match "brightness 1\.30 on [1-9]") "P: the brightness setting was not applied to the map"
+    $net = [regex]::Matches($st, "net: ([\d.]+) KB/s sent")
+    Check ($net.Count -ge 1) "P: no network traffic was logged"
+    foreach ($n in $net) { Check ([double]$n.Groups[1].Value -lt 40.0) "P: the server sent $($n.Groups[1].Value) KB/s with 3 players (want under 40)" }
+    foreach ($x in @($st, $at, $qt)) { Check ($x -notmatch "SCRIPT ERROR|Parse Error") "P: a log has script errors" }
+}
+
+# ---------------- Scenario RL: reload, out hunters, found props joining the hunters
+if ($Only -eq "" -or $Only -eq "RL") {
+    $port = 30200 + (Get-Random -Maximum 150)
+    $s = Start-Godot "RL_server" @("--dedicated", "--name=Server", "--port=$port", "--map=0", "--autostart=5", "--ratio=2",
+        "--hide-time=6", "--hunt-time=45", "--first-hunter=Gunner", "--last-stand=0", "--found-join=1",
+        "--kill-player=@hunter,@prop", "--quit-after=60")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=57")
+    $g = Start-Godot "RL_gunner" (@("--name=Gunner", "--bot-reload", "--reload-cancel", "--trigger-reload") + $opts)
+    $others = @()
+    # Only the Gunner shoots, so the found prop's round lasts long enough for it to come back as a hunter.
+    foreach ($n in @("Pat", "Quin", "Rae", "Sam")) { $others += Start-Godot "RL_$n" (@("--name=$n", "--bot-freecam", "--bot-hold-fire") + $opts) }
+    Wait-All (@($s, $g) + $others) 75
+    Show (@($s, $g) + $others)
+    $st = Read-Log $s
+    $gt = Read-Log $g
+    $c = [regex]::Match($st, "Gunner cancelled the AK reload \(switched weapon, (\d+) rounds kept\)")
+    Check ($c.Success) "RL: switching weapon did not cancel the AK reload"
+    $back = [regex]::Match($gt, "back to the AK with (\d+) rounds")
+    Check ($back.Success) "RL: the hunter never switched back to the AK"
+    if ($c.Success -and $back.Success) {
+        Check ([int]$c.Groups[1].Value -gt 0 -and $back.Groups[1].Value -eq $c.Groups[1].Value) "RL: the AK did not keep its rounds through a cancelled reload ($($c.Groups[1].Value) -> $($back.Groups[1].Value))"
+    }
+    Check ($gt -match "empty AK - auto reload") "RL: an empty AK did not reload on the trigger"
+    Check ($st -match "Gunner reloaded the AK") "RL: the trigger reload never finished"
+    Check ($st -match "test hook: killed \S+ \(Hunter\)") "RL: the second hunter was not taken out"
+    Check ($st -match "test hook: killed \S+ \(Prop\)") "RL: no prop was found"
+    $joined = [regex]::Match($st, "(\S+) was found and joins the hunters")
+    Check ($joined.Success) "RL: a found prop did not join the hunters (host option on)"
+    Check ($st -match "round 1 over" -and $st.IndexOf("was found and joins the hunters") -lt $st.IndexOf("round 1 over")) "RL: the found prop did not join the hunters in round 1"
+    $out = $null
+    foreach ($o in $others) { if ((Read-Log $o) -match "out hunter - watching hunters only") { $out = $o } }
+    Check ($out -ne $null) "RL: the killed hunter was not limited to watching hunters"
+    if ($out -ne $null) {
+        $ot = Read-Log $out
+        $ot = $ot.Substring($ot.IndexOf("out hunter - watching hunters only")) # only while out as a hunter
+        $end = $ot.IndexOf("phase -> ")
+        if ($end -gt 0) { $ot = $ot.Substring(0, $end) }
+        Check ($ot -match "free cam refused \(out hunter\)") "RL: an out hunter could fly the free camera"
+        foreach ($w in [regex]::Matches($ot, "watching (\S+) \((\w+)\)")) {
+            Check ($w.Groups[2].Value -eq "Hunter") "RL: an out hunter watched a $($w.Groups[2].Value) ($($w.Groups[1].Value))"
+        }
+        foreach ($l in [regex]::Matches($ot, "spectator label: (.+)")) {
+            Check (@("Gunner", "Pat", "Quin", "Rae", "Sam") -contains $l.Groups[1].Value.Trim()) "RL: an out hunter saw a prop's label ($($l.Groups[1].Value.Trim()))"
+        }
+    }
+    foreach ($x in (@($st, $gt) + ($others | ForEach-Object { Read-Log $_ }))) { Check ($x -notmatch "SCRIPT ERROR|Parse Error") "RL: a log has script errors" }
 }
 
 # ---------------- Scenario O: room names - no two separate areas of a map share a name
@@ -769,6 +874,15 @@ if ($Only -eq "" -or $Only -eq "O") {
     }
     Check (([regex]::Matches($st, "twin pass: \d+ look-alikes added")).Count -eq 6) "O: the twin pass did not run on every map"
     Check ($st -notmatch "SCRIPT ERROR") "O: look-alike audit had script errors"
+    # 1.18.0: every map's spawn pairs (room for 16 props / 9 hunters, reachable, 30 m+ apart).
+    $log = Join-Path $logs "O_spawns.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/spawn_check.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(600000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
+    Check ($st -match "spawn check: OK \((\d+) pairs on 6 maps\)") "O: spawn check failed (see O_spawns.log): $(($st -split "`n" | Select-String 'FAIL') -join '; ')"
+    Check ($st -notmatch "SCRIPT ERROR") "O: spawn check had script errors"
     # 1.15.0 polish: a hunter walking into a pair of shoes on the Playground steps over them
     # (before the step-up the capsule stopped dead at x 2.23).
     $w = Start-Godot "O_walk" @("--host", "--name=Walker", "--map=4", "--practice-bots=1", "--autostart=2",

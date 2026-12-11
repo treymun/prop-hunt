@@ -51,9 +51,11 @@ override file exists (also in an external `--sfx-dir` folder).
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
+| `hide_loop` | Optional hiding-phase music (without it the hunt track plays muffled) | 8.00 s | **yes** |
 | `hit` | Bullet or pellet hit confirm | 0.07 s | no |
 | `horn` | Hunt start horn | 0.50 s | no |
-| `hunt_loop` | Tense hiding/hunting background music | 8.00 s | **yes** |
+| `hunt_intensity_loop` | Last 30 s of a hunt: layer under the music (clock ticks, low rumble) | 2.00 s | **yes** |
+| `hunt_loop` | Tense hiding/hunting background music (muffled while props hide) | 8.00 s | **yes** |
 | `hurt` | Local player hurt buzz | 0.12 s | no |
 | `impact_carpet` | Bullet hitting carpet or fabric (muffled) | 0.18 s | no |
 | `impact_concrete` | Bullet hitting concrete or plaster | 0.25 s | no |

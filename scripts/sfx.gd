@@ -96,7 +96,9 @@ const CATALOG := {
 	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 0.9, false],
 	# music / ambience (looping)
 	"lobby_loop": ["Calm lobby background music", 8.0, true],
-	"hunt_loop": ["Tense hiding/hunting background music", 8.0, true],
+	"hunt_loop": ["Tense hiding/hunting background music (muffled while props hide)", 8.0, true],
+	"hide_loop": ["Optional hiding-phase music (without it the hunt track plays muffled)", 8.0, true],
+	"hunt_intensity_loop": ["Last 30 s of a hunt: layer under the music (clock ticks, low rumble)", 2.0, true],
 	"laststand_loop": ["Last Stand background music", 4.0, true],
 	"heartbeat_loop": ["Hunter heartbeat while the sniper is scoped nearby", 1.0, true],
 	"rain_loop": ["Rain weather ambience", 2.0, true],
@@ -112,7 +114,9 @@ static var _dir_parsed := false
 static var _quitting := false # set by quit_clean: nothing new may start playing after it
 
 
-static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, unit_size := 6.0) -> void:
+## `occlude` (footsteps, taunts): quieter and muffled for each wall or floor between the sound and
+## whoever is listening (the camera) - small props and shelf stock do not count.
+static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, unit_size := 6.0, occlude := false) -> void:
 	if _quitting or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer3D.new()
@@ -120,10 +124,65 @@ static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, 
 	p.volume_db = volume_db
 	p.unit_size = unit_size
 	p.bus = bus("Effects")
+	if occlude:
+		var walls := walls_between(parent, pos)
+		if walls > 0:
+			p.volume_db -= PH.OCCLUSION_DB * walls
+			p.bus = _muffled_bus(walls)
+			if occlusion_log and _occl_logged < 6:
+				_occl_logged += 1
+				print("[PH] sfx occluded: %s behind %s (-%d dB, muffled): %s" % [kind,
+					PH.plural(walls, "wall"), roundi(PH.OCCLUSION_DB * walls), last_wall])
 	parent.add_child(p)
 	p.global_position = pos
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+static var _occl_logged := 0
+static var occlusion_log := false
+static var last_wall := "" # game.gd sets it from --occlusion-log (smoke X)
+
+
+## Walls/floors (world colliders that are not decoys or shelf stock) between the camera and `pos`,
+## counted up to 2.
+static func walls_between(parent: Node, pos: Vector3) -> int:
+	var vp := parent.get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
+	if cam == null or not cam.is_inside_tree():
+		return 0
+	var space := cam.get_world_3d().direct_space_state
+	pos += Vector3.UP * 0.25 # footsteps sit on the floor: test just above it, not into it
+	var exclude: Array[RID] = []
+	var walls := 0
+	for i in 6:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, pos, PH.LAYER_WORLD, exclude))
+		if hit.is_empty():
+			break
+		exclude.append(hit["rid"])
+		var c: Object = hit["collider"]
+		if c is Node and ((c as Node).is_in_group("decoy") or (c as Node).is_in_group("lookalike")):
+			continue
+		walls += 1
+		last_wall = "%s at %.1f m (listener %.1f m away)" % [str((c as Node).name) if c is Node else "?",
+			cam.global_position.distance_to(hit["position"]), cam.global_position.distance_to(pos)]
+		if walls >= 2:
+			break
+	return walls
+
+
+## An Effects sub-bus with a low-pass: one wall muffles, two muffle more.
+static func _muffled_bus(walls: int) -> StringName:
+	var name := "EffectsMuffled%d" % clampi(walls, 1, 2)
+	if AudioServer.get_bus_index(name) < 0:
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, name)
+		AudioServer.set_bus_send(i, bus("Effects"))
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = PH.OCCLUSION_CUTOFF_HZ / clampi(walls, 1, 2)
+		AudioServer.add_bus_effect(i, lp)
+	return StringName(name)
 
 
 ## Drop every cached stream (main.gd calls this on exit, so loaded .ogg files are not reported
@@ -237,6 +296,8 @@ static func stream(kind: String) -> AudioStream:
 			samples = _lobby_loop()
 		"hunt_loop": # tense 8 s pulse while the props hide and the hunt runs
 			samples = _hunt_loop()
+		"hunt_intensity_loop": # the last 30 s: a clock tick each second over a low swelling rumble
+			samples = _intensity_loop()
 		"heartbeat_loop": # hunter's heartbeat when the sniper's scope is near
 			samples = _heartbeat_loop()
 		"amb_indoor_loop":
@@ -531,6 +592,22 @@ static func _hunt_loop() -> PackedFloat32Array:
 	var lead := [293.66, 349.23, 440.0, 349.23] # D4 F4 A4 F4
 	for i in 4:
 		_add_at(out, _sweep(lead[i], lead[i], beat * 0.35, 0.03, "sine", 0.0), int((6 + i * 3) * beat * RATE))
+	return out
+
+
+## The hunt's last 30 s: tick / tock a second apart (in step with the round clock) over filtered
+## noise that swells and settles once per loop, so the seam never clicks.
+static func _intensity_loop() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(2.0 * RATE))
+	var rumble := _lowpass(_noise(2.0, 0.16), 70)
+	for i in out.size():
+		var t := float(i) / out.size()
+		out[i] = rumble[i] * (0.55 + 0.45 * sin(t * TAU - PI * 0.5) * 0.5 + 0.225)
+	_add_at(out, _mix([_tone(2300.0, 0.018, 0.16, true), _noise(0.01, 0.06)]), 0)
+	_add_at(out, _mix([_tone(1650.0, 0.02, 0.13, true), _noise(0.01, 0.05)]), int(1.0 * RATE))
+	_add_at(out, _sweep(70.0, 45.0, 0.18, 0.22, "sine", 0.0), 0)
+	_add_at(out, _sweep(66.0, 42.0, 0.16, 0.16, "sine", 0.0), int(1.0 * RATE))
 	return out
 
 

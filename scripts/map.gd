@@ -1478,6 +1478,17 @@ static func _def_warehouse() -> Dictionary:
 		"sky_top": Color(0.35, 0.55, 0.85), "sky_horizon": Color(0.75, 0.82, 0.9),
 		"sun_rot": Vector3(-55, -35, 0), "sun_color": Color(1.0, 0.96, 0.88),
 		"prop_spawn": Vector3(0, 1, 2), "hunter_spawn": Vector3(20, 1, -20),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (679 decoys, one big hall); the game adds 10 s per prop above 4.
+		"hunt_time": 180.0,
+		"spawn_pairs": [
+			[Vector3(0, 1, 2), Vector3(21.5, 1, -21.5)],
+			[Vector3(-21.5, 1, 14.5), Vector3(-21.5, 1, -25.5)],
+			[Vector3(6.5, 1, -11.5), Vector3(-7.5, 1, 24.5)],
+			[Vector3(-13.5, 1, -1.5), Vector3(20.5, 1, 18.5)],
+		],
 		"tints": [
 			[Rect2(-30, 21.2, 9.5, 8.8), rec_floor, "wood_floor"], # rec room boards
 			[Rect2(-30, -30, 20, 20), Color(0.48, 0.48, 0.47), "concrete"], # storage concrete
@@ -2526,6 +2537,17 @@ static func _def_office() -> Dictionary:
 		"sky_top": Color(0.2, 0.3, 0.55), "sky_horizon": Color(0.85, 0.65, 0.5),
 		"sun_rot": Vector3(-35, 60, 0), "sun_color": Color(1.0, 0.82, 0.62),
 		"prop_spawn": Vector3(0, 1, -20), "hunter_spawn": Vector3(-10, 1, 19.5),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (791 decoys, many small rooms); the game adds 10 s per prop above 4.
+		"hunt_time": 185.0,
+		"spawn_pairs": [
+			[Vector3(0, 1, -20), Vector3(-10, 1, 19.5)],
+			[Vector3(0.25, 1, -9.75), Vector3(20.25, 1, 16.25)],
+			[Vector3(-19.5, 1, 14.5), Vector3(16.5, 1, -13.5)],
+			[Vector3(10.5, 1, 14.5), Vector3(-21.5, 1, 12.5)],
+		],
 		"tints": [
 			[Rect2(-14, -16, 28, 26), Color(0.47, 0.51, 0.59), "carpet"], # cubicle farm
 			[Rect2(-6.0, -24.0, 12.0, 8.0), Color(0.7, 0.66, 0.6), "tile"], # Reception
@@ -3997,6 +4019,17 @@ static func _def_house() -> Dictionary:
 		"sky_top": Color(0.3, 0.5, 0.82), "sky_horizon": Color(0.82, 0.78, 0.66),
 		"sun_rot": Vector3(-42, 55, 0), "sun_color": Color(1.0, 0.88, 0.7),
 		"prop_spawn": Vector3(0, 1, -13.5), "hunter_spawn": Vector3(0, 1, 14),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (800 decoys on two storeys + gardens); the game adds 10 s per prop above 4.
+		"hunt_time": 200.0,
+		"spawn_pairs": [
+			[Vector3(-1.5, 1, -11.5), Vector3(-17.5, 1, 20.5)],
+			[Vector3(6.5, 1, 22.5), Vector3(-21.5, 1, -17.5)],
+			[Vector3(-11.5, 1, 0.5), Vector3(20.5, 1, 18.5)],
+			[Vector3(-21.5, 1, -15.5), Vector3(8.5, 4.4, -1.5)],
+		],
 		"tints": [
 			[Rect2(-6.5, -10, 4.5, 5.5), Color(0.78, 0.58, 0.38), 0.011, 0.02, "wood_floor"], # dining
 			[Rect2(-12, -4.5, 4.5, 6.5), Color(0.74, 0.74, 0.7), 0.011, 0.02, "tile"], # utility
@@ -5210,6 +5243,17 @@ static func _def_supermarket() -> Dictionary:
 		"sky_top": Color(0.3, 0.48, 0.8), "sky_horizon": Color(0.8, 0.82, 0.85),
 		"sun_rot": Vector3(-70, 20, 0), "sun_color": Color(1.0, 0.95, 0.85),
 		"prop_spawn": Vector3(0, 1, 21.8), "hunter_spawn": Vector3(-17, 1, -14),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (511 decoys, long aisles); the game adds 10 s per prop above 4.
+		"hunt_time": 165.0,
+		"spawn_pairs": [
+			[Vector3(0, 1, 21.8), Vector3(-17, 1, -14)],
+			[Vector3(-5.5, 1, 6.5), Vector3(20.5, 1, -19.5)],
+			[Vector3(18.5, 1, 4.5), Vector3(-15.5, 1, 16.5)],
+			[Vector3(-15.5, 1, -11.5), Vector3(14.5, 1, 14.5)],
+		],
 		"tints": [
 			[Rect2(-22, -18, 44, 36), Color(0.58, 0.59, 0.57), 0.006, 0.012, "concrete"], # sales floor
 			[Rect2(-22, -18, 10, 9), Color(0.45, 0.46, 0.46), 0.018, 0.012, "concrete"], # storage
@@ -6498,6 +6542,17 @@ static func _def_playground() -> Dictionary:
 		"sky_top": Color(0.3, 0.55, 0.9), "sky_horizon": Color(0.78, 0.85, 0.92),
 		"sun_rot": Vector3(-35, 40, 0), "sun_color": Color(1.0, 0.92, 0.78),
 		"prop_spawn": Vector3(0, 1, 0), "hunter_spawn": Vector3(18, 1, -19),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (436 decoys, open park); the game adds 10 s per prop above 4.
+		"hunt_time": 160.0,
+		"spawn_pairs": [
+			[Vector3(-9.5, 1, 4.5), Vector3(20.5, 1, 24.5)],
+			[Vector3(20.5, 1, 14.5), Vector3(-19.5, 1, -11.5)],
+			[Vector3(8.5, 1, -15.5), Vector3(-23.5, 1, -1.5)],
+			[Vector3(0.5, 1, -3.5), Vector3(28.5, 1, 8.5)],
+		],
 		"tints": tints,
 		"checker": checker,
 		"floor_marks": marks,
@@ -8296,6 +8351,17 @@ static func _def_school() -> Dictionary:
 		"sky_top": Color(0.32, 0.52, 0.85), "sky_horizon": Color(0.8, 0.83, 0.88),
 		"sun_rot": Vector3(-50, 35, 0), "sun_color": Color(1.0, 0.95, 0.85),
 		"prop_spawn": Vector3(21.5, 1, 0.0), "hunter_spawn": Vector3(16.4, 1, -16.4),
+		# Round spawns (1.18.0): a round picks one pair; props and hunters start 30 m+ apart
+		# (tools/spawn_check.gd). The lobby keeps prop_spawn.
+		# Default hunt time for this map (1.18.0): 130 s + 7 s per 100 decoys, +15 s for a second storey,
+		# rounded to 5 s (1,010 decoys, the most rooms); the game adds 10 s per prop above 4.
+		"hunt_time": 200.0,
+		"spawn_pairs": [
+			[Vector3(20.5, 1, 0.5), Vector3(-25.5, 1, -23.5)],
+			[Vector3(-9.5, 1, 16.5), Vector3(24.5, 1, 22.5)],
+			[Vector3(12.5, 1, -17.5), Vector3(-3.5, 1, 12.5)],
+			[Vector3(12.5, 1, 14.5), Vector3(-21.5, 1, 12.5)],
+		],
 		"tints": [
 			[Rect2(-20, -20, 12, 9), Color(0.6, 0.5, 0.39), "wood_floor"], # classroom A boards
 			[Rect2(-24, -20, 4, 9), Color(0.72, 0.72, 0.7), "tile"], # book store + supply room
@@ -9020,18 +9086,102 @@ static func _shelf_row(out: Array, ids: Array, x: float, y: float, yaw: float,
 
 
 static func lobby_spawn(map_id: int, i: int) -> Vector3:
+	return prop_spawn_at(_def(map_id)["prop_spawn"], i)
+
+
+## Default hunting time on this map (the host's automatic hunt time starts from it).
+static func hunt_time(map_id: int) -> float:
+	return float(_def(map_id).get("hunt_time", PH.HUNT_TIME))
+
+
+## The map's round spawn pairs, [[prop centre, hunter centre], ...] (1.18.0): the def's
+## "spawn_pairs", or else its main pair. A round picks one (game.gd); tools/spawn_check.gd checks
+## them all. The lobby always uses the main prop_spawn.
+static func spawn_pairs(map_id: int) -> Array:
+	var d := _def(map_id)
+	if d.has("spawn_pairs"):
+		return d["spawn_pairs"]
+	return [[d["prop_spawn"], d["hunter_spawn"]]]
+
+
+static func prop_spawn(map_id: int, i: int, pair := 0) -> Vector3:
+	var pairs := spawn_pairs(map_id)
+	return prop_spawn_at(pairs[clampi(pair, 0, pairs.size() - 1)][0], i)
+
+
+static func hunter_spawn(map_id: int, i: int, pair := 0) -> Vector3:
+	var pairs := spawn_pairs(map_id)
+	return hunter_spawn_at(pairs[clampi(pair, 0, pairs.size() - 1)][1], i)
+
+
+## Prop spots: two rings around the centre (8 at 2 m, then 8 at 3.5 m).
+static func prop_spawn_at(center: Vector3, i: int) -> Vector3:
 	var a := i * TAU / 8.0
-	var center: Vector3 = _def(map_id)["prop_spawn"]
 	return center + Vector3(cos(a), 0, sin(a)) * (2.0 + floori(i / 8.0) * 1.5)
 
 
-static func prop_spawn(map_id: int, i: int) -> Vector3:
-	return lobby_spawn(map_id, i)
-
-
-static func hunter_spawn(map_id: int, i: int) -> Vector3:
-	var center: Vector3 = _def(map_id)["hunter_spawn"]
+## Hunter spots: rows of three, 1.5 m apart.
+static func hunter_spawn_at(center: Vector3, i: int) -> Vector3:
 	return center + Vector3((i % 3) * 1.5 - 1.5, 0, floori(i / 3.0) * 1.5)
+
+
+static var _spawn_shape: CapsuleShape3D
+
+
+## Server (and tools/spawn_check.gd): `count` free standing spots around a spawn centre on the built
+## map - the usual ring/grid first, then wider circles - each with floor at the centre's level, room
+## for a standing player, a clear line from the centre (never through a wall) and 1.1 m from the
+## others. Spots are feet + 1 m, like the map defs. Short of room, the plain pattern fills the rest.
+static func spawn_spots(space: PhysicsDirectSpaceState3D, center: Vector3, count: int, hunters: bool, pad := true) -> Array:
+	if _spawn_shape == null:
+		_spawn_shape = CapsuleShape3D.new()
+		_spawn_shape.radius = 0.4
+		_spawn_shape.height = 1.8
+	var tries: Array = []
+	for i in 16 if not hunters else 9:
+		tries.append(hunter_spawn_at(center, i) if hunters else prop_spawn_at(center, i))
+	for r: float in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]:
+		for i in 12:
+			var a := (i + 0.5 * (int(r) % 2)) * TAU / 12.0
+			tries.append(center + Vector3(cos(a), 0, sin(a)) * r)
+	var floor0 := center.y - 1.0
+	var out: Array = []
+	for t: Vector3 in tries:
+		if out.size() >= count:
+			break
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(t + Vector3.UP * 0.5, t + Vector3.DOWN * 1.6, PH.LAYER_WORLD))
+		if hit.is_empty():
+			continue
+		var fy: float = (hit["position"] as Vector3).y
+		if absf(fy - floor0) > 0.45:
+			continue # another level (a deck, a table top, a step down)
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = _spawn_shape
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(t.x, fy + 0.96, t.z))
+		q.collision_mask = PH.LAYER_WORLD
+		if not space.intersect_shape(q, 1).is_empty():
+			continue
+		var spot := Vector3(t.x, fy + 1.0, t.z)
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(center + Vector3.UP * 0.1, spot + Vector3.UP * 0.1, PH.LAYER_WORLD)).is_empty():
+			continue # through a wall or furniture: another room, or behind a shelf
+		var crowded := false
+		for o: Vector3 in out:
+			if Vector2(o.x - spot.x, o.z - spot.z).length() < 1.1:
+				crowded = true
+				break
+		if not crowded:
+			out.append(spot)
+	var k := 0
+	while pad and out.size() < count: # no room left: the plain pattern (players may nudge each other apart)
+		out.append(hunter_spawn_at(center, k) if hunters else prop_spawn_at(center, k))
+		k += 1
+	return out
+
+
+## How many free spots spawn_spots finds without padding (tools/spawn_check.gd).
+static func spawn_room(space: PhysicsDirectSpaceState3D, center: Vector3, want: int, hunters: bool) -> int:
+	return spawn_spots(space, center, want, hunters, false).size()
+
 
 
 static func _free(occupied: Array, pos: Vector2, radius: float) -> bool:

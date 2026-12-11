@@ -30,8 +30,18 @@ const LAN_GAME_EXPIRE := 4.0 # a game disappears from the list after this long w
 const LAN_DISCOVERY_TIMEOUT := 20.0 # --discover-join gives up logging after this long
 
 # Round timing (seconds). Can be overridden with --hide-time= / --hunt-time= on the command line.
+const SPAWN_MIN_APART := 30.0 # m between a spawn pair's prop and hunter centres (tools/spawn_check.gd)
+const BRIGHTNESS_MIN := 0.6 # Settings > Video > Brightness range (1 = as the map is lit)
+const BRIGHTNESS_MAX := 1.6
 const HIDE_TIME := 30.0
-const HUNT_TIME := 180.0
+const HUNT_TIME := 180.0 # fixed hunt time when the host turns automatic off (and the old default)
+const HUNT_TIME_FREE_PROPS := 4 # automatic hunt time: the map's own time covers this many props...
+const HUNT_TIME_PER_PROP := 10.0 # ...and each prop above that adds this many seconds
+
+
+## Automatic hunt time (1.18.0): the map's default plus HUNT_TIME_PER_PROP for each prop above 4.
+static func auto_hunt_time(map_time: float, props: int) -> float:
+	return map_time + HUNT_TIME_PER_PROP * maxi(props - HUNT_TIME_FREE_PROPS, 0)
 const ROUND_OVER_TIME := 8.0
 const LOADING_CARD_MIN := 0.9 # seconds the map-change card stays up at least (then fades)
 const MATCH_ROUNDS := 6 # default rounds per match (host setting)
@@ -77,7 +87,9 @@ const BOT_DECOY_MISTAKE := [0.010, 0.006, 0.003] # chance per 0.2 s look to shoo
 const BOT_FLEE_WATCH := [2.4, 1.6, 1.1] # props run after a hunter stares this long (s)
 const BOT_TAUNT_CHANCE := [0.8, 0.55, 0.35] # chance a prop taunts when its taunt timer comes up
 const MATCH_SUMMARY_TIME := 12.0
-const LOBBY_AUTOSTART_DELAY := 2.0
+const LOBBY_AUTOSTART_DELAY := 2.0 # listen host autostart (practice bots), and test runs
+const LOBBY_COUNTDOWN := 25.0 # dedicated server lobby: s before a round, restarted on each join (--lobby-countdown=S)
+const LOBBY_FULL_COUNTDOWN := 5.0 # ...cut to this once the server is full
 const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many players (host can change)
 
 # Combat
@@ -131,6 +143,7 @@ const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
 const KILL_CAM_TIME := 2.5 # a dead prop sees the killer's view of its hiding spot
+const FOUND_JOIN_DELAY := 4.0 # s after being found before a prop joins the hunters (host option; after the kill cam)
 # Spectator free camera (V when out): fly speed and the Shift boost.
 const FREE_CAM_SPEED := 12.0
 const FREE_CAM_FAST_MULT := 3.0
@@ -194,6 +207,15 @@ const CROSSHAIR_COLORS := {
 
 # Networking smoothing: higher = remote players follow their real position more tightly.
 const REMOTE_SMOOTHING := 18.0
+const OCCLUSION_DB := 7.0 # footsteps/taunts lose this much per wall or floor in the way (up to 2)
+const OCCLUSION_CUTOFF_HZ := 1600.0 # ...and are low-passed here (one wall; two walls: half)
+const MUSIC_INTENSITY_TIME := 30.0 # s: the last stretch of a hunt adds the intensity layer
+const MUSIC_INTENSITY_DB := -3.0 # the intensity layer, relative to MUSIC_BASE_DB
+const HIDE_MUSIC_CUTOFF_HZ := 650.0 # the muffled hunt track while props hide
+const REMOTE_EXTRAPOLATE := 0.05 # s: remote players glide on along their velocity this long between updates
+const REMOTE_MAX_UPDATE_HZ := 60.0 # velocity from two updates never assumes them closer than this
+const INPUT_SYNC_HZ := 30.0 # position/look syncs per second (0 = every physics frame). 30 + the glide above: 4.5x less
+# traffic than every frame and smoother remote players (WORKLOG 1.18.0); the glide is tuned for 30.
 # Lag compensation (1.17.0): the server keeps ~1 s of every player's position and checks each shot
 # against where the targets were when the shooter saw them (the shooter's round trip earlier).
 const LAG_COMP_HISTORY_MS := 1000 # position history kept per player

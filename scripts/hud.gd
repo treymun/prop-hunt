@@ -1536,8 +1536,9 @@ func _process(_delta: float) -> void:
 		for id in Net.players:
 			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))
 		lines.append("")
-		lines.append("Hide %ds  ·  Hunt %d:%02d  ·  1 hunter per %d" % [
-			roundi(game.hide_time), floori(game.hunt_time / 60.0), roundi(game.hunt_time) % 60, game.players_per_hunter])
+		var hunt_s: float = MapBuilder.hunt_time(game.map_id) if game.hunt_auto else float(game.hunt_time)
+		lines.append("Hide %ds  ·  Hunt %d:%02d%s  ·  1 hunter per %d" % [roundi(game.hide_time), floori(hunt_s / 60.0),
+			roundi(hunt_s) % 60, " (+10 s a prop above 4)" if game.hunt_auto else "", game.players_per_hunter])
 		if multiplayer.is_server():
 			lines.append("(change map and times in the Esc menu)")
 		_roster.text = "\n".join(lines)
@@ -1583,7 +1584,10 @@ func _process(_delta: float) -> void:
 	elif phase == PH.Phase.LOBBY:
 		_center.label_settings.font_color = UiTheme.PAPER
 		var can_start: bool = multiplayer.is_server() or game.dedicated
-		_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
+		if float(game.time_left) > 0.0: # the dedicated server's lobby countdown
+			_center.text = "Round starts in %d s\nmore players can still join" % ceili(float(game.time_left))
+		else:
+			_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
 	else:
 		_center.text = ""
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and not show_board:
@@ -1777,6 +1781,9 @@ func _help(me: Node, phase: int) -> String:
 			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s free camera" % [
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
+		if target and me.restricted_view(): # out hunters only watch their team (no free camera)
+			return "Watching %s (hunter)  ·  %s / %s: next / previous hunter" % [
+				target.display_name, _k("shoot"), _k("spectate_prev")]
 		if target:
 			return "Watching %s (%s)  ·  %s / %s: next / previous  ·  %s free camera" % [
 				target.display_name, PH.team_name(target.team), _k("shoot"), _k("spectate_prev"), Net.key_text("free_cam")]

@@ -20,6 +20,8 @@ var _host_box: VBoxContainer
 var _map_pick: OptionButton
 var _map_desc: Label
 var _last_stand_check: CheckButton
+var _found_join_check: CheckButton
+var _hunt_auto_check: CheckButton
 var _night_check: CheckButton
 var _low_gravity_check: CheckButton
 var _weather_pick: OptionButton
@@ -442,6 +444,10 @@ func _build_pause_menu() -> void:
 		Settings.apply_display())
 	_slider(video, "Field of view", 60.0, 110.0, 1.0, Settings.fov,
 		func(v: float) -> void: Settings.fov = v)
+	_slider(video, "Brightness (raise it if night maps look too dark)", PH.BRIGHTNESS_MIN, PH.BRIGHTNESS_MAX, 0.05,
+		Settings.brightness, func(v: float) -> void:
+			Settings.brightness = v
+			Settings.apply_brightness())
 	_header(video, "Quality")
 	_option(video, "Graphics quality", PH.GRAPHICS_QUALITY_NAMES, Settings.graphics_quality, func(i: int) -> void:
 		Settings.graphics_quality = i
@@ -520,8 +526,18 @@ func _build_pause_menu() -> void:
 	_host_box.add_child(_map_desc)
 	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
 		_host_setting.bind("hide_time"))
-	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s)", 60.0, 600.0, 30.0, Settings.host_hunt_time,
-		_host_setting.bind("hunt_time"))
+	_hunt_auto_check = CheckButton.new()
+	_hunt_auto_check.text = "Automatic hunting time (fits the map and number of props)"
+	_hunt_auto_check.button_pressed = Settings.host_hunt_auto
+	_hunt_auto_check.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -3.0)
+		if game:
+			game.set_match_setting("hunt_auto", on))
+	_host_box.add_child(_hunt_auto_check)
+	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s, turns automatic off)", 60.0, 600.0, 30.0,
+		Settings.host_hunt_time, func(v: float) -> void:
+			_host_setting(v, "hunt_time")
+			_hunt_auto_check.set_pressed_no_signal(false))
 	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
 		Settings.host_players_per_hunter,
 		_host_setting.bind("players_per_hunter"))
@@ -541,6 +557,14 @@ func _build_pause_menu() -> void:
 		if game:
 			game.set_match_setting("laststand", on))
 	_host_box.add_child(_last_stand_check)
+	_found_join_check = CheckButton.new()
+	_found_join_check.text = "Found props join the hunters (for the rest of the round)"
+	_found_join_check.button_pressed = Settings.host_found_join
+	_found_join_check.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -3.0)
+		if game:
+			game.set_match_setting("found_join", on))
+	_host_box.add_child(_found_join_check)
 	_night_check = CheckButton.new()
 	_night_check.text = "Night (dark map, lamps lit, hunter flashlights)"
 	_night_check.button_pressed = Settings.host_night
@@ -789,6 +813,8 @@ func _refresh_host_box() -> void:
 	_map_pick.select(game.map_id)
 	_map_desc.text = MapBuilder.desc(game.map_id)
 	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
+	_found_join_check.set_pressed_no_signal(game.found_join)
+	_hunt_auto_check.set_pressed_no_signal(game.hunt_auto)
 	_night_check.set_pressed_no_signal(game.night)
 	_low_gravity_check.set_pressed_no_signal(game.low_gravity)
 	_weather_pick.select(game.weather)
@@ -1023,6 +1049,7 @@ func _build_menu_world() -> void:
 	_menu_world.name = "MenuWorld"
 	add_child(_menu_world)
 	MapBuilder.build(_menu_world, MENU_MAP)
+	Settings.apply_brightness.call_deferred()
 	_menu_cam = Camera3D.new()
 	_menu_cam.fov = 70.0
 	_menu_world.add_child(_menu_cam)

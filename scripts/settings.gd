@@ -24,6 +24,7 @@ var max_fps := 0 # frame cap, one of PH.MAX_FPS_CHOICES (0 = unlimited)
 var msaa := 0 # 3D anti-aliasing: 0 off, 1 = 2x, 2 = 4x
 var graphics_quality := 1 # 0 low, 1 medium, 2 high (materials + lighting quality)
 var show_fps := false # small FPS counter in the HUD corner
+var brightness := 1.0 # 1.18.0: picture brightness (Esc > Video), for dark night maps and dim screens
 var tips_enabled := true # first-time tips for each team (1.17.0); turning it back on shows them again
 var tips_done: Array = [] # teams whose first-time tips have been shown: "prop", "hunter"
 var mute_unfocused := false # silence the game while its window is in the background
@@ -36,9 +37,11 @@ var last_port := PH.DEFAULT_PORT
 var host_map := 0
 var host_hide_time := PH.HIDE_TIME
 var host_hunt_time := PH.HUNT_TIME
+var host_hunt_auto := true # 1.18.0: hunt time from the map and number of props; a slider move turns it off
 var host_players_per_hunter := PH.PLAYERS_PER_HUNTER
 var host_match_rounds := PH.MATCH_ROUNDS
 var host_last_stand := true
+var host_found_join := false # found props come back as hunters (1.18.0, off by default)
 var host_night := false
 var host_low_gravity := false
 var host_weather := PH.WEATHER_OFF # 0 off, 1 rain, 2 snow
@@ -75,6 +78,7 @@ func _ready() -> void:
 		msaa = clampi(int(cfg.get_value("video", "msaa", msaa)), 0, 2)
 		graphics_quality = clampi(int(cfg.get_value("video", "graphics_quality", graphics_quality)), 0, 2)
 		show_fps = bool(cfg.get_value("hud", "show_fps", show_fps))
+		brightness = clampf(float(cfg.get_value("video", "brightness", brightness)), PH.BRIGHTNESS_MIN, PH.BRIGHTNESS_MAX)
 		tips_enabled = bool(cfg.get_value("hud", "tips_enabled", tips_enabled))
 		var done: Variant = cfg.get_value("hud", "tips_done", tips_done)
 		tips_done = (done as Array).duplicate() if done is Array else []
@@ -86,9 +90,11 @@ func _ready() -> void:
 		host_map = int(cfg.get_value("host", "map", host_map))
 		host_hide_time = float(cfg.get_value("host", "hide_time", host_hide_time))
 		host_hunt_time = float(cfg.get_value("host", "hunt_time", host_hunt_time))
+		host_hunt_auto = bool(cfg.get_value("host", "hunt_auto", host_hunt_auto))
 		host_players_per_hunter = int(cfg.get_value("host", "players_per_hunter", host_players_per_hunter))
 		host_match_rounds = int(cfg.get_value("host", "match_rounds", host_match_rounds))
 		host_last_stand = bool(cfg.get_value("host", "last_stand", host_last_stand))
+		host_found_join = bool(cfg.get_value("host", "found_join", host_found_join))
 		host_night = bool(cfg.get_value("host", "night", host_night))
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
@@ -113,6 +119,7 @@ func save() -> void:
 	cfg.set_value("controls", "freeze_toggle", freeze_toggle)
 	cfg.set_value("controls", "scope_sensitivity", scope_sensitivity)
 	cfg.set_value("video", "max_fps", max_fps)
+	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("video", "msaa", msaa)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("audio", "mute_unfocused", mute_unfocused)
@@ -129,9 +136,11 @@ func save() -> void:
 	cfg.set_value("host", "map", host_map)
 	cfg.set_value("host", "hide_time", host_hide_time)
 	cfg.set_value("host", "hunt_time", host_hunt_time)
+	cfg.set_value("host", "hunt_auto", host_hunt_auto)
 	cfg.set_value("host", "players_per_hunter", host_players_per_hunter)
 	cfg.set_value("host", "match_rounds", host_match_rounds)
 	cfg.set_value("host", "last_stand", host_last_stand)
+	cfg.set_value("host", "found_join", host_found_join)
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.set_value("host", "weather", host_weather)
@@ -158,10 +167,38 @@ func apply_display() -> void:
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
 	Engine.max_fps = max_fps
+	apply_brightness()
 	var vp := get_viewport()
 	if vp:
 		vp.scaling_3d_scale = clampf(render_scale, 0.5, 1.5)
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(msaa, 0, 2)]
+
+
+## Brightness on every WorldEnvironment in the tree (the map's, the menu's orbiting map): the
+## map's own adjustment times the player's setting. `--brightness=V` previews a value (never saved).
+var _brightness_logged := 1.0
+
+
+func apply_brightness() -> void:
+	if not is_inside_tree():
+		return
+	var b := brightness
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--brightness="):
+			b = clampf(float(a.split("=")[1]), PH.BRIGHTNESS_MIN, PH.BRIGHTNESS_MAX)
+	var count := 0
+	for n in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var env := (n as WorldEnvironment).environment
+		if env == null:
+			continue
+		if not env.has_meta("base_brightness"):
+			env.set_meta("base_brightness", env.adjustment_brightness if env.adjustment_enabled else 1.0)
+		env.adjustment_enabled = true
+		env.adjustment_brightness = float(env.get_meta("base_brightness")) * b
+		count += 1
+	if count > 0 and not is_equal_approx(b, _brightness_logged):
+		_brightness_logged = b
+		print("[PH] brightness %.2f on %d environment%s" % [b, count, "" if count == 1 else "s"])
 
 
 ## Effects, Voice and Music buses (1.15.0; before, everything but music shared the one Master

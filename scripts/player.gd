@@ -317,12 +317,15 @@ func _add_synchronizers() -> void:
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
 	input_sync.replication_config = input_cfg
+	var hz := float(Net.args.get("input-sync-hz", PH.INPUT_SYNC_HZ))
+	if hz > 0.0: # position/look updates per second (0 = every physics frame)
+		input_sync.replication_interval = 1.0 / hz
 	add_child(input_sync)
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
 			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left",
-			".:finds", ".:taunts", ".:deaths", ".:survived"]:
+			".:finds", ".:taunts", ".:deaths"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -533,6 +536,8 @@ func _process(_delta: float) -> void:
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
 		team == PH.Team.NONE or me.team == team or not me.alive)
+	if name_label.visible and team == PH.Team.PROP and me.restricted_view():
+		name_label.visible = false # an out hunter sees no prop labels
 	if not name_label.visible:
 		return
 	# Spectators see hunters' player names and props' disguise names; living teammates keep names.
@@ -668,14 +673,16 @@ func _physics_process(delta: float) -> void:
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	_update_recoil(delta)
 	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
-	if Net.args.has("taunt-wheel") and team == PH.Team.PROP and alive and not taunt_wheel_open 			and _game().phase == PH.Phase.HUNTING: # debug: hold the wheel open on a size, for screenshots
+	if Net.args.has("taunt-wheel") and team == PH.Team.PROP and alive and not taunt_wheel_open \
+			and _game().phase == PH.Phase.HUNTING: # debug: hold the wheel open on a size, for screenshots
 		_open_taunt_wheel()
 		taunt_pick = clampi(int(Net.args["taunt-wheel"]) - 1, 0, PH.TAUNT_TIERS.size() - 1)
 		_taunt_aim = Vector2(PH.TAUNT_WHEEL_PICK, 0) # counts as a pick, not a tap
 	if taunt_wheel_open:
 		_taunt_held += delta
 		var ph: int = _game().phase
-		if not alive or team != PH.Team.PROP or armed or (ph != PH.Phase.HIDING and ph != PH.Phase.HUNTING) 				or _game().input_blocked():
+		if not alive or team != PH.Team.PROP or armed or (ph != PH.Phase.HIDING and ph != PH.Phase.HUNTING) \
+				or _game().input_blocked():
 			_close_taunt_wheel(false) # died, armed, round over or a menu opened: no taunt
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
 	_disguise_cd = maxf(_disguise_cd - delta, 0.0)
@@ -776,9 +783,10 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_ui(self, "dry", -6.0)
 	elif team == PH.Team.HUNTER and weapon == 0 and alive and not reloading and ak_ammo <= 0 \
 			and game.phase == PH.Phase.HUNTING and not _ak_dry_notified and _wants("shoot"):
-		_ak_dry_notified = true
-		game.notice("AK empty - press R to reload")
+		_ak_dry_notified = true # pulling the trigger on an empty AK reloads it
+		print("[PH] %s: empty AK - auto reload" % Net.local_name)
 		Sfx.play_ui(self, "dry", -6.0)
+		_request_reload()
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
 			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))
@@ -872,16 +880,64 @@ func _server_check_movement() -> void:
 
 
 ## Everyone else: glide towards the owner's last reported state.
+var _rs_pos := Vector3.ZERO # remote smoothing: the last sync_pos seen, when it came and its velocity
+var _rs_t := 0.0
+var _rs_vel := Vector3.ZERO
+
+
 func _follow_remote(delta: float) -> void:
 	var w := 1.0 - exp(-PH.REMOTE_SMOOTHING * delta)
+	# Updates arrive PH.INPUT_SYNC_HZ times a second, so between two of them the target is carried
+	# on along the last known velocity (at most PH.REMOTE_EXTRAPOLATE s) and the body glides instead
+	# of stepping at the update rate.
+	var now := Time.get_ticks_msec() * 0.001
+	if sync_pos != _rs_pos:
+		var dt := now - _rs_t
+		var step := sync_pos - _rs_pos
+		if dt > 0.0 and dt < 0.25 and step.length() < PH.REMOTE_SNAP_DISTANCE:
+			_rs_vel = _rs_vel.lerp(step / maxf(dt, 1.0 / PH.REMOTE_MAX_UPDATE_HZ), 0.6)
+		else:
+			_rs_vel = Vector3.ZERO
+		_rs_pos = sync_pos
+		_rs_t = now
+	elif now - _rs_t > 0.25:
+		_rs_vel = Vector3.ZERO # stopped (or the updates stopped): no drifting
+	var target := sync_pos + _rs_vel * minf(now - _rs_t, PH.REMOTE_EXTRAPOLATE)
 	if position.distance_to(sync_pos) > PH.REMOTE_SNAP_DISTANCE:
 		position = sync_pos
+		_rs_vel = Vector3.ZERO
 	else:
-		position = position.lerp(sync_pos, w)
+		position = position.lerp(target, w)
 	head.rotation.x = lerp_angle(head.rotation.x, sync_look.x, w)
 	head.rotation.y = lerp_angle(head.rotation.y, sync_look.y, w)
 	model.rotation.y = lerp_angle(model.rotation.y, sync_model_yaw, w)
 	collision.rotation.y = model.rotation.y
+	if Net.args.has("smooth-log") and not multiplayer.is_server():
+		_smooth_sample(delta)
+
+
+var _sm_prev := Vector3.ZERO
+var _sm_v := -1.0
+var _sm := [0, 0.0, 0.0, 0.0, 0.0] # samples, speed sum, jitter sq sum, behind sum, timer
+
+
+## Test hook (--smooth-log, client): how smoothly this remote player is drawn - mean speed,
+## frame-to-frame speed jitter (rms) and how far the drawn body trails the latest update.
+func _smooth_sample(delta: float) -> void:
+	var v := Vector2(position.x - _sm_prev.x, position.z - _sm_prev.z).length() / maxf(delta, 0.0001)
+	_sm_prev = position
+	_sm[4] += delta
+	if _sm_v >= 0.0 and v > 0.5 and v < 20.0 and _sm_v > 0.5:
+		_sm[0] += 1
+		_sm[1] += v
+		_sm[2] += (v - _sm_v) * (v - _sm_v)
+		_sm[3] += Vector2(position.x - sync_pos.x, position.z - sync_pos.z).length()
+	_sm_v = v
+	if _sm[4] >= 5.0:
+		if _sm[0] > 30:
+			print("[PH] %s: smooth %s: %.2f m/s, jitter %.3f m/s rms, %.3f m behind (%d frames)" % [Net.local_name,
+				display_name, _sm[1] / _sm[0], sqrt(_sm[2] / _sm[0]), _sm[3] / _sm[0], _sm[0]])
+		_sm = [0, 0.0, 0.0, 0.0, 0.0]
 
 
 ## Simple walk cycle for human bodies (lobby + hunters): legs and the free arm swing with speed.
@@ -967,8 +1023,8 @@ func _wants(action: String) -> bool:
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
 			return true
-		if action == "shoot" and Net.args.has("lag-test"):
-			return false # the lag test fires its own timed shots
+		if action == "shoot" and (Net.args.has("lag-test") or Net.args.has("bot-hold-fire")):
+			return false # the lag test fires its own timed shots; --bot-hold-fire hunters never shoot
 		if action == "shoot":
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
 			return not Net.args.has("bot-scan-near")
@@ -1059,6 +1115,8 @@ func _spectate(delta: float) -> void:
 		return
 	spring.spring_length = 0.0
 	head.position.y = 1.6
+	if restricted_view():
+		return # nobody to watch (an out hunter does not fly around): the view holds still
 	var input := _move_input()
 	var dir := head.global_transform.basis * Vector3(input.x, 0, input.y)
 	var up := 0.0
@@ -1079,6 +1137,10 @@ func _spectate(delta: float) -> void:
 func _toggle_free_cam() -> void:
 	if alive:
 		return
+	if restricted_view():
+		_game().notice("Out hunters can only watch the other hunters")
+		print("[PH] %s: free cam refused (out hunter)" % Net.local_name)
+		return
 	free_cam = not free_cam
 	free_cam_fast = false
 	if free_cam:
@@ -1095,11 +1157,45 @@ func free_cam_speed() -> float:
 
 
 ## Owner, when out: who we're following, or null for the free camera.
-func spectate_target() -> Node:
-	if free_cam or alive:
-		return null
+## A hunter who is out during a round watches only the other hunters (no free camera, no prop
+## labels), so they cannot call out hiding props to their team. Found props keep the full view.
+func restricted_view() -> bool:
+	if alive or team != PH.Team.HUNTER:
+		return false
+	var ph: int = _game().phase
+	return ph == PH.Phase.HIDING or ph == PH.Phase.HUNTING
+
+
+## Players this spectator may follow.
+func _watchable() -> Array:
 	var living: Array = _game().living_players()
 	living.erase(self)
+	if restricted_view():
+		living = living.filter(func(p: Node) -> bool: return p.team == PH.Team.HUNTER)
+	return living
+
+
+var _restricted_logged := false
+var _watch_logged := -1
+
+
+func spectate_target() -> Node:
+	if (free_cam and not restricted_view()) or alive:
+		return null
+	var living: Array = _watchable()
+	if restricted_view() and is_multiplayer_authority():
+		if not _restricted_logged:
+			_restricted_logged = true
+			print("[PH] %s: out hunter - watching hunters only (%d to watch)" % [Net.local_name, living.size()])
+		if not living.is_empty() and spectate_id != _watch_logged:
+			var t: Node = living[0]
+			for q in living:
+				if q.peer_id == spectate_id:
+					t = q
+			_watch_logged = t.peer_id
+			print("[PH] %s: watching %s (%s)" % [Net.local_name, t.display_name, PH.team_name(t.team)])
+	elif alive:
+		_restricted_logged = false
 	if living.is_empty():
 		return null
 	for p in living:
@@ -1110,8 +1206,7 @@ func spectate_target() -> Node:
 
 
 func _cycle_spectate(step: int) -> void:
-	var living: Array = _game().living_players()
-	living.erase(self)
+	var living: Array = _watchable()
 	if living.is_empty():
 		return
 	free_cam = false
@@ -1144,7 +1239,7 @@ func _footsteps(is_self: bool) -> void:
 	var snd := "step" if group == "" else "step_" + group
 	if is_prop:
 		snd = "scrape_soft" if group == "grass" or group == "carpet" else "scrape"
-	Sfx.play_at(_game(), snd, p, vol)
+	Sfx.play_at(_game(), snd, p, vol, 6.0, not is_self) # others' steps are muffled through walls and floors
 
 
 const AIR := "<air>"
@@ -1324,6 +1419,9 @@ func _select_weapon(w: int) -> void:
 		return
 	if weapon == w:
 		return
+	if reloading and weapon == 0: # switching weapon drops the reload; the AK keeps the rounds it had
+		_animate_reload(false)
+		_server_cancel_reload.rpc_id(1)
 	weapon = w
 	Sfx.play_ui(self, "weapon_switch", -6.0)
 
@@ -1338,6 +1436,13 @@ func _request_reload() -> void:
 	if ak_ammo >= PH.AK_MAG:
 		return
 	_server_reload.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_cancel_reload() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().cancel_reload(self, "switched weapon")
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1925,7 +2030,7 @@ func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
 			if not is_instance_valid(self) or not is_inside_tree() or not alive:
 				return
 		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_KINDS - 1),
-			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5)
+			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5, not is_multiplayer_authority())
 
 
 ## Hunters see a "?" float up where the taunt came from (through walls, briefly).
@@ -2058,7 +2163,8 @@ func _bot_think(delta: float, game: Node) -> void:
 		return
 	if Net.args.has("bot-freeze-toggle"):
 		_bot_freeze_tick(delta, game)
-	if Net.args.has("disguise-hack") and alive and team == PH.Team.PROP and not armed 			and game.phase == PH.Phase.HUNTING and _disguise_cd <= 0.0:
+	if Net.args.has("disguise-hack") and alive and team == PH.Team.PROP and not armed \
+			and game.phase == PH.Phase.HUNTING and _disguise_cd <= 0.0:
 		Net.args.erase("disguise-hack") # test hook (smoke Q/C): skip become(), claim a form from afar
 		var far := _far_form(game)
 		print("[PH] %s: disguise hack -> %s" % [Net.local_name, PropLibrary.prop_name(far)])
@@ -2069,12 +2175,14 @@ func _bot_think(delta: float, game: Node) -> void:
 		prop_id = _far_form(game) if current_form() != 1 else 2
 		_server_clone.rpc_id(1)
 		_fire_cd = 2.0 # hold fire so a quick snipe can't end the round before the sync arrives
-	if Net.args.has("fire-hack") and alive and team == PH.Team.HUNTER and weapon == 0 			and game.phase == PH.Phase.HUNTING and ak_ammo == PH.AK_MAG:
+	if Net.args.has("fire-hack") and alive and team == PH.Team.HUNTER and weapon == 0 \
+			and game.phase == PH.Phase.HUNTING and ak_ammo == PH.AK_MAG:
 		Net.args.erase("fire-hack") # test hook (smoke Q): 20 AK shots in one frame
 		print("[PH] %s: fire hack: 20 shots at once" % Net.local_name)
 		for i in 20:
 			_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 0)
-	if Net.args.has("reload-swap") and alive and team == PH.Team.HUNTER and reloading 			and game.phase == PH.Phase.HUNTING:
+	if Net.args.has("reload-swap") and alive and team == PH.Team.HUNTER and reloading \
+			and game.phase == PH.Phase.HUNTING:
 		Net.args.erase("reload-swap") # test hook (smoke C): shotgun shot in the middle of an AK reload
 		print("[PH] %s: reload swap: shotgun shot while reloading" % Net.local_name)
 		_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 1)
@@ -2084,7 +2192,8 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
 		game.send_chat("/login " + str(Net.args["login"]))
 		Net.args.erase("login")
-	if Net.args.has("bot-taunt") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HUNTING 			and _taunt_cd <= 0.0: # test hook: taunt these sizes in turn (1 small .. 3 big), then once too early
+	if Net.args.has("bot-taunt") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HUNTING \
+			and _taunt_cd <= 0.0: # test hook: taunt these sizes in turn (1 small .. 3 big), then once too early
 		var order := str(Net.args["bot-taunt"]).split(",", false)
 		if order.is_empty():
 			Net.args.erase("bot-taunt")
@@ -2138,8 +2247,17 @@ func _bot_think(delta: float, game: Node) -> void:
 		Net.args.erase("bot-reload") # test hook: reload after the first shot (not before the mag syncs)
 		_request_reload()
 	if team == PH.Team.HUNTER and alive and weapon == 0 and not reloading and ak_ammo <= 0 \
-			and (game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING):
-		_request_reload() # bots keep themselves loaded
+			and (game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING) and not Net.args.has("trigger-reload"):
+		_request_reload() # bots keep themselves loaded (--trigger-reload: leave it to the empty-trigger reload)
+	if Net.args.has("reload-cancel") and alive and team == PH.Team.HUNTER and weapon == 0 and reloading \
+			and game.phase == PH.Phase.HUNTING: # test hook: switch weapon mid reload, then back after 1 s
+		Net.args.erase("reload-cancel")
+		print("[PH] %s: reload cancel test: switching to the shotgun with %d rounds in the AK" % [Net.local_name, ak_ammo])
+		_select_weapon(1)
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			if is_instance_valid(self) and alive:
+				print("[PH] %s: back to the AK with %d rounds" % [Net.local_name, ak_ammo])
+				_select_weapon(0))
 	if Net.args.has("bot-clone") and alive and team == PH.Team.PROP and clones_left > 0 \
 			and prop_id >= 0 and (game.phase == PH.Phase.HIDING or game.phase == PH.Phase.HUNTING):
 		_use_clone() # test hook: retries once a second until the synced use is available
@@ -2260,7 +2378,12 @@ func _lag_test_tick(delta: float, game: Node) -> void:
 
 ## --bot-freecam test hook: a dead prop toggles the free camera and climbs at the fast speed.
 func _bot_freecam_tick(delta: float) -> void:
-	if not Net.args.has("bot-freecam") or team != PH.Team.PROP or _kill_cam_left > 0.0:
+	if not Net.args.has("bot-freecam") or _kill_cam_left > 0.0:
+		return
+	if team == PH.Team.HUNTER: # an out hunter tries it once: refused, it may only watch hunters
+		if restricted_view():
+			Net.args.erase("bot-freecam")
+			_toggle_free_cam()
 		return
 	match _bot_freecam_state:
 		0:
