@@ -1673,3 +1673,28 @@ School's old spawns were 17.2 m apart, not 16.5).
 Smoke: new P and RL, plus checks in A (round MVP), X (music cues, occlusion) and O (spawn check).
 Needs a human play-test: the 30 Hz glide on a real internet link, lobby countdown length, whether found
 props joining feels fair, the hunt times per map, the muffled hiding music and occlusion strength.
+
+## 2026-12-11 - 1.19.0 map pass (Claude)
+Placement and density only, all six maps (the helper's list, each item checked against the built map
+first). One commit per map. Decoys before -> after (limits): Warehouse 679 -> 775 (800), Playground 436 -> 476
+(500), Supermarket 511 -> 587 (600), House 800 -> 841 (880), School 1010 -> 1031 (1100), Office 791 -> 824
+(850). Per-map `hunt_time` values unchanged.
+- Warehouse: stocked pallet racks (mesh back, so they also block the long hall sightline), hall bays,
+  staging cage/tyres/bench row, dock rows, packing lane, corridor clutter, lone types paired.
+- Playground: new `_off_seats` (clutter in bench/table collision boxes: clips 80 -> 0); kickabout corner,
+  main-path bench groups, north-lawn blanket, pond/entrance/court fixes; ducks and a bag off spawns.
+- Supermarket: bakery island + racks + restock, dairy promo island (bench and vending machine moved
+  to Customer service / Staff room), returns pile, freezer restock, car-park cart bays, alley pallets.
+- House: garage car is solid scenery (barrier + look-alike), garden play corner and table, side-yard
+  bins/bikes, door (8, 2) unblocked, pair 3's upstairs point cleared, kitchen companions.
+- School: Classroom B re-laid in five groups with a 1.3 m centre aisle (A unchanged: already 1.24 m
+  aisles and a 1.27 m back lane), gym south sideline, lobby companions, yard tables apart round pair 0.
+- Office: side-room clutter, reception companions, rugs as dressing, pair 1 and 2 hunter points moved.
+Helper items that were wrong: Playground north strip (closed meadow behind an existing hedge); House
+potting corner and hallway groups (already there); Office cubicle-farm climbs (they are the House's
+upper floor; hunt_audit prints climbs before the next header). Bare 1 m cells per map now: only paths,
+drives, the gym court and spawn surrounds.
+Checked: place/empty/sight audits per map, room_names, dress_check, lookalike_audit (86-95%),
+spawn_check (24 pairs), full smoke suite.
+Needs a human look on screen: the Warehouse racks, Classroom B's groups, the Playground bench clutter
+now on the ground, the Supermarket cart bays, the House car (solid but not a disguise).

@@ -475,6 +475,15 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   `hunt_audit.gd`'s hidden-pocket count samples 40 random hunter points within 9 m, which overcounts
   badly once a map is many small rooms (House 87 clusters, School 55 cells); a nearest-first sampler
   finds 0 on both. Read it as a pointer to look, not a pass/fail number.
+  Its "prop climbs above 3.8 m" lines print during a map's audit, before that map's `===` header
+  (the header carries the timing), so in an all-maps run they sit under the previous map's section.
+  Run `--maps=N` alone when in doubt. On the House they are the upper floor's furniture tops.
+- **Seats and tables (1.19.0):** a decoy's collision is its whole box, so a bench (0.9 m) or picnic
+  table box swallows anything placed at seat (0.49) or top (0.79) height. `MapBuilder._off_seats(fixed)`
+  at the end of a def moves table things up onto the box top and bench things to the ground in front
+  (Playground, House, School call it). Place new seat/table clutter at y 0 or on the box top (0.9).
+  A lone decoy gets an automatic twin near it (`_twin_pass`); if a twin lands somewhere bad, place
+  the companion yourself (a second copy within 8 m stops the twin).
 - **Prop placement rules (2026-12):** floor decoys go through `MapBuilder._room_scatter` (anchored to a
   wall/furniture face, back to it, square yaw +-7 degrees, doorways clear) - never back to random spots and
   spins. Each room's floor props come from `MapDressing.FLOOR_PROPS` by room name; when you add a room or
@@ -605,6 +614,11 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   3-4 spawn pairs per map (30 m+ apart), "found props join the hunters" host option (`/foundjoin`),
   per-map automatic hunt time (`/hunt auto`), per-round MVP, muffled hiding music + last-30-s layer +
   footstep/taunt occlusion, brightness setting.
+- [x] 1.19.0: map pass (placement and density only, all six maps): bare floors filled with grouped
+  props, clutter moved off bench seats and out of table boxes (`MapBuilder._off_seats`), items moved
+  2 m+ off spawn points, door lanes cleared, the House car made solid scenery (not a disguise),
+  Classroom B re-laid in groups. Decoys: Warehouse 775, Office 824, House 841, Supermarket 587,
+  Playground 476, School 1031. Per-map `hunt_time` values unchanged.
 - [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
 - [x] 23 multi-part props; maps Warehouse Block and Office; footsteps.
 - [x] Guns (`weapons.gd`): hunters carry a detailed **AK-47** (curved mag, wood furniture, sights, gas
