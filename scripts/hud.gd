@@ -334,7 +334,19 @@ func _ready() -> void:
 	_vote_panel = _hud_panel("paper_tape")
 	_vote_panel.visible = false
 	add_child(_vote_panel)
-	_center_below(_vote_panel, -60)
+	# Docked at the right edge for the whole ROUND_OVER, beside the recap (it used to replace the
+	# recap for the last 5 s only, centred, and the School's long description pushed it off both
+	# screen edges - the keys and vote counts were cut off).
+	_vote_panel.anchor_left = 1.0
+	_vote_panel.anchor_right = 1.0
+	_vote_panel.anchor_top = 0.5
+	_vote_panel.anchor_bottom = 0.5
+	_vote_panel.offset_left = -24
+	_vote_panel.offset_right = -24
+	_vote_panel.offset_top = -150
+	_vote_panel.offset_bottom = -150
+	_vote_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_vote_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_vote_text = RichTextLabel.new()
 	_vote_text.bbcode_enabled = true
 	_vote_text.fit_content = true
@@ -1251,12 +1263,21 @@ func flash(kind: String) -> void:
 			tw.tween_property(_hitmarker, "modulate:a", 0.0, 0.35 if kind == "hitmarker" else 0.8)
 		"laststand", "laststand_you":
 			var me: Node = game.local_player()
+			# The centrepiece gets a centre-screen banner and a gold edge flare for everyone
+			# (before: a notice line and a feed entry, easy to miss mid-fight; polish 1.15.0).
+			# (The banner replaces the old notice line, which sat on top of it.)
+			var sub := "The last prop has a sniper!"
 			if kind == "laststand_you":
-				notice("LAST STAND! You have a sniper rifle - take the hunters out! (Right click: zoom)")
+				sub = "You have the sniper!"
 			elif me and me.team == PH.Team.HUNTER:
-				notice("LAST STAND! The last prop has a sniper rifle - careful!")
-			else:
-				notice("LAST STAND! The last prop has a sniper rifle!")
+				sub = "The last prop has a sniper - careful!"
+			print("[PH] %s: LAST STAND banner (%s)" % [Net.local_name, sub])
+			_intro.text = "LAST STAND
+" + sub
+			_intro.label_settings.font_color = Color(1.0, 0.78, 0.2)
+			_intro_left = 3.2
+			_intro_phase = -1
+			_last_stand_flare()
 		"hurt":
 			_pulse_damage(1.0, 0.45)
 		_ when kind.begins_with("penalty:"):
@@ -1272,6 +1293,28 @@ func flash(kind: String) -> void:
 
 
 var _damage_tween: Tween
+var _flare: ColorRect
+
+
+## Last Stand: a gold edge flare that beats three times (same edge shader as the hurt pulse).
+func _last_stand_flare() -> void:
+	if _flare == null:
+		_flare = ColorRect.new()
+		var fm := ShaderMaterial.new()
+		var fsh := Shader.new()
+		fsh.code = LOW_HP_SHADER.replace("vec4(0.7, 0.0, 0.02,", "vec4(1.0, 0.72, 0.1,")
+		fm.shader = fsh
+		fm.set_shader_parameter("strength", 0.0)
+		_flare.material = fm
+		_flare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_flare)
+		move_child(_flare, 0)
+		_flare.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m := _flare.material as ShaderMaterial
+	var tw := create_tween()
+	for i in 3:
+		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 0.0, 1.1, 0.12)
+		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 1.1, 0.0, 0.5)
 
 
 ## Red edge pulse: `strength` 1 for a real hit, less for a self-inflicted fake-prop penalty.
@@ -1564,7 +1607,7 @@ func _process(_delta: float) -> void:
 		_intro.modulate.a = clampf(_intro_left / 0.5, 0.0, 1.0)
 		if _intro_left <= 0.0:
 			_intro.visible = false
-	_vote.visible = phase == PH.Phase.ROUND_OVER and game.time_left <= 5.0 and MapBuilder.count() > 1 \
+	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 \
 		and not show_board and not me.kill_cam_active()
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press 1-%d to vote" % mini(6, MapBuilder.count())])
@@ -1576,7 +1619,6 @@ func _process(_delta: float) -> void:
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
 		_vote_text.text = _vote_bbcode(me)
-		_recap.text = "" # the vote replaces the recap for the last 5 s
 	_vote_panel.visible = _vote.visible
 	if phase == PH.Phase.LOBBY and not _results.is_empty() and not Net.args.has("hold-results"):
 		set_match_results({})
@@ -1828,14 +1870,14 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 ## The map vote as a small table: number, name, votes, your pick.
 func _vote_bbcode(me: Node) -> String:
 	var n_maps := mini(6, MapBuilder.count())
-	var lines := PackedStringArray(["[center][color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press 1-%d to vote[/color][/center]" % n_maps])
+	var lines := PackedStringArray(["[color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press 1-%d[/color]" % n_maps])
 	for i in n_maps:
 		var votes := int(game.vote_counts.get(i, 0))
 		var mine: bool = me.my_vote == i
 		var name_color := "#c4241a" if mine else "#211c1a"
-		lines.append("[color=#c4241a][b]%d[/b][/color]   [color=%s][b]%s[/b][/color]  [color=#211c1a99]%s[/color]   [color=#1c7533]%s[/color]%s" % [
-			i + 1, name_color, MapBuilder.map_name(i), MapBuilder.desc(i),
-			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#c4241a]< your vote[/color]" if mine else ""])
+		lines.append("[color=#c4241a][b]%d[/b][/color]  [color=%s][b]%s[/b][/color]  [color=#1c7533]%s[/color]%s" % [
+			i + 1, name_color, MapBuilder.map_name(i),
+			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#c4241a]< you[/color]" if mine else ""])
 	return "\n".join(lines)
 
 
