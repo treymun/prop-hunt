@@ -129,7 +129,7 @@ if ($Only -eq "" -or $Only -eq "A") {
     Check ((Read-Log $h) -match "voted for Office") "A: the map vote was never received"
     Check ((Read-Log $h) -match "Map vote: Office wins") "A: the Office map did not win the vote"
     Check ((Read-Log $h) -match "built map Office") "A: the vote did not switch the map"
-    Check ((Read-Log $h) -match "built map Office \((2[0-9][0-9]|3[0-2][0-9]|330) decoys\)") "A: Office decoy density is outside 200-330"
+    Check ((Read-Log $h) -match "built map Office \((6[5-9][0-9]|7[0-9][0-9]|8[0-4][0-9]|850) decoys\)") "A: Office decoy density is outside 650-850"
     Check ((Read-Log $h) -match "low gravity on") "A: the --low-gravity flag was not applied"
     Check ((Read-Log $h) -match "round jingle") "A: no win/lose jingle at round end"
     Check ((Read-Log $h) -match "music -> lobby_loop") "A: the lobby music never started"

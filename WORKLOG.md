@@ -1233,3 +1233,39 @@ in-play House server process samples 8.1/11.9/6.3/5.5/9.5 ms (an earlier run 3.4
 single-frame samples); the check as a whole still fails on its known first-sample and rotation spikes
 (House lobby 17-36 ms, School rebuild 1.77 s, a 25 ms Playground hunting sample). One D run lost its
 server peer right after Hiding started (no stray processes; the next run was clean).
+## 2026-12-10 - Map prop rework: Office (docs/MAP_PROP_REFERENCE.md)
+Right-sized the Office: the old ten big zones (two of them ~300 m2 open plans) are now 34 named areas
+on 0.2 m partitions with 1.4 m doors and drawn trims (`_house_door_trim`, doorway rows with `false`).
+314 -> 782 decoys; tiny/small share 28% -> 48%. Audit before -> after (decoys / types with 3+ copies):
+- Cubicle farm 64/8 -> 246/15 (28 x 26 m: three double rows of 2.4 m cubicles, 48 desks with monitor,
+  chair and 1-2 desk things, a filing/archive/bag slot per cubicle with vacancies, one cubicle being
+  moved out of, a chair left in the aisle, printers/coolers/recycling on the spine, benches north).
+- Reception 37/3 -> 23/3 (a short counter with one seat and a walkable strip behind it, waiting
+  group, coats; centre kept clear for the props' spawn rings). Corridor 11/1 -> 8/2 (a 2 m corridor: plants, cooler, recycling only).
+- New offices on the south band: HR 17/4, interview 13/2, accounts 19/3, director 14/2, manager
+  14/2, IT helpdesk 16/3.
+- West column: Storage 40/6 -> storage room 22/4, archive room 16/1, stationery store 16/4; Copy
+  19/2 -> copy room 18/3 (copiers, paper stock, collating table); Mail 18/2 -> mail room 11/2; plus training room 24/4, cleaner's store 14/3.
+  Break room 36/4 -> 31/4 (kettles, mugs, fruit bowls, table groups); men's and women's toilets 11/2.
+- East column: Conference 27/4 -> meeting room 24/2 and small meeting room 14/2; print room 9/1,
+  records room 25/1, phone booths A/B 7/1 (armchair, side table, books), IT office 18/4; Server room 25/2 -> 18/2 (ten racks, cable
+  spools, a tool cart and stock boxes).
+- North band: Lounge 37/4 -> lounge 20/3, games room 12/3, library 14/3; plus locker room 22/3, bike
+  store 17/3 (two bike rows, scooters, bike boxes), wellness room 17/4 (mats, cushions, plants), first
+  aid room 14/1 (treatment couch, towel stacks, cabinet, basin, waiting chairs).
+Spawns: props (0, 1, -20) in reception, hunters (-10, 1, 19.5) in the locker room, both kept clear.
+`map_dressing._office` keeps only servers, clocks, boards and frames (the team board moved to x 5
+off a doorway); the map 1 FLOOR_PROPS/FIXED_SWAP entries are gone. No new props.
+The lounge and games-room feature panels are split around the north-band doors (they had covered
+them). Audit: no out-of-reach decoys (one shelf-top box behind floor stock was removed) and no
+climbs. Pockets 55 cells / 35 clusters with the official random sampler, 5 / 4 nearest-first (old
+Office 9 / 7).
+Deviations from the reference: many single-purpose rooms (offices, phone booths, print, first aid)
+have under 60% of types at 3+ copies on their own; copies are shared across neighbouring rooms
+(chairs, monitors, binders, mugs, archive boxes). Reception's centre (props' spawn rings) and the
+locker room's centre (hunter spawn) are bare floor by design. Phone booths are 5 m2 rooms.
+Smoke: **A decoy range moved 200-330 -> 650-850** (Office built 782 on every peer); no other check
+changed. Full suite: all pass, E included. D -Map 1 with 12 bots: in-play Office server process
+samples 7.8/8.5/5.6/5.0/4.7/4.7/3.5/8.8/7.3/4.5 ms; the check still fails on its known spikes (a
+27 ms lobby sample with 12 joins, 21.5 ms on the first Hiding frame and one 33.7 ms sample on the
+first Hunting frame after the round-2 rotation).

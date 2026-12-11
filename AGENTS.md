@@ -677,6 +677,16 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   per room (`MapBuilder._put`); no scatter rooms. New props ids 151-160 (Mug, Book Pile, Cushion,
   Shoe Pair, Towel Stack, Toaster, Kettle, Cooking Pot, Fruit Bowl, Vase; Tripo v3.1). Smoke H range
   moved to 600-800.
+- [x] **Office room rework** (map prop rework, 2026-12-10): 782 decoys (from 314) in 34 named areas.
+  A 28 x 26 m cubicle farm (three double rows of 2.4 m cubicles, 48 desks, a spine of printers,
+  coolers and recycling) is ringed by real rooms on 0.2 m partitions with 1.4 m doors: reception
+  (props' lobby, prop spawn (0, 1, -20)), HR, interview, accounts, director, manager and IT helpdesk
+  offices on the south band behind a 2 m corridor; storage, archive, copy, stationery, training, mail,
+  cleaner's store, break room and toilets in the west column; meeting, small meeting, print, records,
+  two phone booths, IT office and server room in the east column; lounge, games room, library, locker
+  room (hunter spawn (-10, 1, 19.5)), bike store, wellness and first aid on the north band.
+  Hand-placed tables per room (`MapBuilder._put`); no scatter, no FLOOR_PROPS/FIXED_SWAP entries for
+  map 1. Smoke A range moved to 650-850.
 - [x] **Playground quality/density pass** (1.0): 215 decoys (from 137) over nine dressed areas -
   Playground (slide tower planks, swings with chains, seesaw, climbing frame, sandbox toys, spring-rider
   row, benches/bins), Picnic lawn (gazebo with four chairs, grills, coolers, baskets, snack kiosk with

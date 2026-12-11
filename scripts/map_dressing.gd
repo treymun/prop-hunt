@@ -192,33 +192,18 @@ static func _warehouse(x: Dictionary) -> void:
 
 
 static func _office(x: Dictionary) -> void:
-	# --- server room: lit cabinets along the north wall and a cool fill light, so the
-	# rack rows read as equipment instead of black slabs
+	# The rooms and their decoys are hand-placed in MapBuilder._def_office since the map prop rework;
+	# this adds the lit server cabinets, clocks, noticeboards and frames on the new partitions.
 	for i in 3:
-		_server(x, Vector2(16.75 + float(i) * 0.64, 8.72), Vector3.BACK, i)
-	_push(x, "ceiling_lights", [Vector3(17.0, 3.98, 11.0), Color(0.85, 0.93, 1.0), 7.0, 1.25])
-	_push(x, "ceiling_lights", [Vector3(17.0, 3.98, 18.5), Color(0.85, 0.93, 1.0), 7.0, 1.15])
-	_decoy(x, "Cable Spool", Vector3(16.0, 0, 23.3), 0.0)
-	# --- storage room: a stock rack on the east wall and a cable drum
-	_rack(x, Vector2(-14.85, -11.7), 3.6, false, [1.0, 1.9], ["Archive Box", "Cardboard Box", "Toilet Paper",
-		"Water Pack", "Detergent Jug", "Archive Box"], ["Archive Box", "Water Pack"], 3)
-	_decoy(x, "Cable Spool", Vector3(-16.6, 0, -8.2), 0.0)
-	# a delivery waiting on pallets in the empty south half
-	_decoy(x, "Pallet Stack", Vector3(-18.5, 0, -3.0), 0.0)
-	_decoy(x, "Water Pack", Vector3(-18.8, 0.45, -3.1), 0.0)
-	_decoy(x, "Water Pack", Vector3(-18.2, 0.45, -2.9), 10.0)
-	_decoy(x, "Toilet Paper", Vector3(-20.6, 0, -2.0), 0.0)
-	# --- break room: mini fridge under the counter end; lounge: a bike and umbrellas by the door
-	_decoy(x, "Mini Fridge", Vector3(-23.35, 0, 21.0), 90.0)
-	_decoy(x, "Umbrella Stand", Vector3(-13.4, 0, 23.4), 0.0)
-	_decoy(x, "Bicycle", Vector3(7.0, 0, 23.35), 0.0)
-	_decoy(x, "Sports Bag", Vector3(-12.6, 0, 13.0), 70.0)
-	# --- wall decor: clocks, boards and frames on the bare partitions
-	_clock(x, Vector3(-14.2, 2.7, -8.0), Vector3.RIGHT)
-	_board(x, Vector3(13.8, 1.7, -12.0), Vector3.LEFT, 2.2, 1.1, Color(0.95, 0.95, 0.93), 1)
-	_frame(x, Vector3(-14.2, 1.9, -12.5), Vector3.RIGHT, 1.2, 0.8, Color(0.3, 0.5, 0.62))
-	_frame(x, Vector3(-6.0, 1.9, -16.2), Vector3.FORWARD, 1.4, 0.9, Color(0.4, 0.6, 0.45))
-	_frame(x, Vector3(6.0, 1.9, -16.2), Vector3.FORWARD, 1.4, 0.9, Color(0.62, 0.4, 0.5))
+		_server(x, Vector2(17.8 + float(i) * 0.64, 23.25), Vector3.FORWARD, i)
+	_clock(x, Vector3(3.5, 2.9, -23.75), Vector3.BACK) # lobby
+	_clock(x, Vector3(-6.0, 2.9, -15.9), Vector3.BACK) # cubicle farm
+	_clock(x, Vector3(-16.6, 2.6, 8.1), Vector3.BACK) # break room
+	_board(x, Vector3(5.0, 1.8, -15.9), Vector3.BACK, 2.4, 1.1, Color(0.62, 0.48, 0.32), 2) # team board
+	_board(x, Vector3(-20.0, 1.7, 15.9), Vector3.FORWARD, 2.0, 1.0, Color(0.62, 0.48, 0.32), 4) # break room
+	_frame(x, Vector3(-5.9, 1.9, -20.0), Vector3.RIGHT, 1.4, 0.9, Color(0.3, 0.5, 0.62)) # lobby, over the couch
+	for fx: float in [-18.0, -12.0, 12.0, 18.0]:
+		_frame(x, Vector3(fx, 1.8, -17.9), Vector3.BACK, 1.1, 0.75, Color(0.4 + fx * 0.01, 0.55, 0.45)) # corridor
 
 
 static func _house(x: Dictionary) -> void:
@@ -289,18 +274,6 @@ const FLOOR_PROPS := {
 		"Break room": ["Wooden Chair", "Stool", "Trash Can", "Potted Plant", "Recycle Bin", "Folding Chair"],
 		"Rec room": ["Bean Bag", "Floor Lamp", "Potted Plant", "Folding Chair", "Stool", "Beach Ball", "Basketball", "Trash Can"],
 	},
-	1: {
-		"Cubicle farm": ["Office Chair", "Trash Can", "Recycle Bin", "Archive Box", "Potted Plant", "Cardboard Box"],
-		"Conference room": ["Office Chair", "Potted Plant", "Flipchart", "Recycle Bin"],
-		"Storage room": ["Archive Box", "Cardboard Box", "Toolbox", "Paint Bucket", "Water Pack", "Toilet Paper"],
-		"Break room": ["Trash Can", "Recycle Bin", "Stool", "Wooden Chair", "Potted Plant"],
-		"Server room": ["Server Rack", "Toolbox", "Cardboard Box", "Cable Spool", "Tool Cart"],
-		"Lounge": ["Bean Bag", "Armchair", "Floor Lamp", "Potted Plant", "Trash Can"],
-		"Mail room": ["Archive Box", "Cardboard Box", "Hand Truck"],
-		"Copy room": ["Archive Box", "Recycle Bin", "Cardboard Box"],
-		"Corridor": ["Potted Plant", "Recycle Bin", "Trash Can"],
-		"Reception": ["Potted Plant", "Armchair", "Trash Can", "Coat Rack"],
-	},
 	3: {
 		"Aisles": ["Shopping Basket", "Shopping Cart", "Cardboard Box", "Milk Crates", "Soda Crate", "Water Pack", "Wet Floor Sign", "Toilet Paper"],
 		"Freezer aisle": ["Shopping Basket", "Milk Crates", "Wet Floor Sign", "Cardboard Box"],
@@ -340,7 +313,6 @@ const WALL_PROPS := {
 ## smaller footprint that does (cereal and cans in the bathroom, paint on supermarket shelves...).
 const FIXED_SWAP := {
 	0: {"Rec room": {"Can Stack": "Juice Bottles"}},
-	1: {"Lounge": {"Small Box": "Textbook Stack"}},
 	3: {
 		"Aisles": {"Paint Bucket": "Detergent Jug"},
 		"Dairy aisle": {"Watermelon": "Water Pack"},
