@@ -216,6 +216,7 @@ func _ready() -> void:
 	var dsh := Shader.new()
 	dsh.code = LOW_HP_SHADER
 	dm.shader = dsh
+	dm.set_shader_parameter("strength", 0.0)
 	_damage.material = dm
 	_damage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_damage)
@@ -1276,13 +1277,67 @@ var _damage_tween: Tween
 ## Red edge pulse: `strength` 1 for a real hit, less for a self-inflicted fake-prop penalty.
 func _pulse_damage(strength: float, time: float) -> void:
 	var m := _damage.material as ShaderMaterial
-	var now := float(m.get_shader_parameter("strength"))
+	var cur: Variant = m.get_shader_parameter("strength") # null until first set
+	var now: float = float(cur) if cur != null else 0.0
 	if _damage_tween:
 		_damage_tween.kill()
 	m.set_shader_parameter("strength", maxf(now, strength))
 	_damage_tween = create_tween()
 	_damage_tween.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v),
 		maxf(now, strength), 0.0, time)
+
+
+var _watched: Label # "EYES ON YOU": a hunter is aiming straight at this prop
+var _watched_for := 0.0
+var _watched_logged := false
+
+
+## Props: show "EYES ON YOU" once a hunter within PH.WATCHED_RANGE has held their aim on us for
+## PH.WATCHED_HOLD seconds with a clear line of sight (worked out locally from the hunters'
+## synced look). Before, a prop could only guess whether it had been seen (polish pass 1.15.0).
+func _update_watched(me: Node, phase: int) -> void:
+	if _watched == null:
+		_watched = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+		_watched.text = "EYES ON YOU"
+		_watched.modulate = Color(1.0, 0.45, 0.2, 0.0)
+		add_child(_watched)
+		_watched.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_watched.offset_top = 118
+		_watched.offset_left = -200
+		_watched.offset_right = 200
+	var on := false
+	if me.alive and me.team == PH.Team.PROP and not me.armed and phase == PH.Phase.HUNTING:
+		var size := PropLibrary.size(me.current_form())
+		var target: Vector3 = me.global_position + Vector3.UP * size.y * 0.5
+		var radius := maxf(Vector2(size.x, size.z).length() * 0.5, size.y * 0.5) + 0.25
+		var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
+		for h: Node in game.all_players():
+			if h == me or not h.alive or h.team != PH.Team.HUNTER:
+				continue
+			var eye: Vector3 = h.head.global_position
+			var to := target - eye
+			var dist := to.length()
+			if dist > PH.WATCHED_RANGE or dist < 0.5:
+				continue
+			var look: Vector2 = h.sync_look
+			var fwd := Basis.from_euler(Vector3(look.x, look.y, 0.0)) * Vector3.FORWARD
+			if fwd.angle_to(to) > atan(radius / dist) + deg_to_rad(2.0):
+				continue
+			var q := PhysicsRayQueryParameters3D.create(eye, target, PH.LAYER_WORLD, [me.get_rid(), h.get_rid()])
+			var hit := space.intersect_ray(q)
+			if hit.is_empty() or hit["collider"] == me:
+				on = true
+				break
+	on = on or (Net.args.has("hold-watched") and me.team == PH.Team.PROP and me.alive) # debug: screenshots
+	_watched_for = _watched_for + get_process_delta_time() if on else 0.0
+	var show := _watched_for >= PH.WATCHED_HOLD
+	if show and not _watched_logged:
+		_watched_logged = true
+		print("[PH] %s: eyes on you (a hunter is aiming at this prop)" % Net.local_name)
+	if not on:
+		_watched_logged = false
+	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.012)
+	_watched.modulate.a = move_toward(_watched.modulate.a, pulse if show else 0.0, get_process_delta_time() * 6.0)
 
 
 ## A Last Stand sniper fired: mark where the shot came from for a couple of seconds.
@@ -1573,6 +1628,7 @@ func _process(_delta: float) -> void:
 	if _dmg_view.visible:
 		_dmg_view.queue_redraw()
 	_update_sniper_marker(me)
+	_update_watched(me, phase)
 	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	_death_label.visible = dying or Net.args.has("hold-death")
 	_death_band.visible = _death_label.visible
