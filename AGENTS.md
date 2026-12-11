@@ -80,6 +80,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Taunts and tips (1.17.0): `--bot-taunt=3,2,1` (prop bot taunts those sizes in turn, then once too
     early; smoke X), `--taunt-wheel=N` (hold the taunt wheel open on size N, for screenshots), `--tips`
     (show the first-time tips even if already seen; bots never get them otherwise).
+  - Lobby, network, rounds (1.18.0): `--lobby-countdown=S` (dedicated lobby countdown, default 25 s, cut to
+    5 s once full; the smoke script passes 2 to every dedicated server that sets none), `--net-stats`
+    (server: log KB/s sent/received every 5 s while hunting), `--input-sync-hz=N` (input/position sync
+    rate, default 30; 0 = every frame), `--smooth-log` (log how smoothly remote players move),
+    `--spawn-pair=N` (force round spawn pair N), `--found-join=1` (found props join the hunters),
+    `--kill-player=NAME,@hunter,@prop` (the kill hook now takes a list; @hunter = a hunter other than
+    `--first-hunter`), `--trigger-reload` (bot: empty the AK and let the trigger reload it),
+    `--reload-cancel` (bot: switch to the shotgun mid reload and back), `--bot-hold-fire` (bot hunter never
+    shoots), `--occlusion-log` (log footsteps/taunts muffled by walls), `--brightness=V` (preview the
+    brightness setting; never saves). `tools/spawn_check.gd [--find]` checks every map's spawn pairs
+    (or lists candidate spots); it takes several minutes.
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -161,7 +172,14 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    hunter bot whose shots are held back 200 ms fires at a strafing prop: with lag compensation at least 80%
    hit, without it at most half do. Scenario X: the taunt wheel (big/medium/small score +3/+2/+1 and are
    heard as 3/2/1 sounds, a too-early taunt is refused), each team's three first-time tips, and
-   `tools/tuning_check.gd` (grenade falloff, taunt sizes). Scenario V: join rules - a client with another build version is refused with a
+   `tools/tuning_check.gd` (grenade falloff, taunt sizes); since 1.18.0 also the muffled hiding music, the
+   last-30-s intensity layer and a footstep/taunt muffled by a wall. Scenario P: the dedicated lobby -
+   the countdown starts over on each join, "X joined"/"X left" feed lines, the automatic hunt time, a spawn
+   pair 30 m+ apart, a round voided (no survival points) when its only hunter leaves, the brightness
+   setting, server traffic under 40 KB/s with 3 players. Scenario RL: switching weapon mid reload keeps the
+   AK's rounds, an empty AK reloads on the trigger, a killed hunter only watches hunters (no prop labels,
+   no free camera), and with the host option a found prop comes back as a hunter. O also runs
+   `tools/spawn_check.gd`, and A checks the Round MVP comes from that round's points. Scenario V: join rules - a client with another build version is refused with a
    clear message, a non-admin's command and a wrong `/login` are refused on a dedicated server, an admin's
    `/login` + command works, `/bots` is refused without `--allow-bots`. Q also refuses a 20-shot burst
    (`--fire-hack`) and an out-of-reach disguise (`--disguise-hack`, remote in C too); S hides the hunter's
@@ -169,7 +187,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
-   `-Only X` while iterating. Add checks for new features.
+   `-Only X` / `-Only P` / `-Only RL` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -582,6 +600,11 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
 - [x] Disguise with room check, unstuck (U), rotation lock (R), 6 taunts + "?" marker, auto-taunt.
 - [x] 1.17.0: taunt wheel (+1/+2/+3), first-time tips per team, lag compensation, grenade falloff retune,
   dedicated-server model cache trimmed per map.
+- [x] 1.18.0: dedicated lobby countdown + join/leave lines + void rounds, 30 Hz input sync with a
+  velocity glide (4.5x less traffic), out hunters watch hunters only, auto reload + reload cancel,
+  3-4 spawn pairs per map (30 m+ apart), "found props join the hunters" host option (`/foundjoin`),
+  per-map automatic hunt time (`/hunt auto`), per-round MVP, muffled hiding music + last-30-s layer +
+  footstep/taunt occlusion, brightness setting.
 - [x] Spectator follow-cam, chat (Y) + host commands, dedicated server, host match settings (Esc).
 - [x] 23 multi-part props; maps Warehouse Block and Office; footsteps.
 - [x] Guns (`weapons.gd`): hunters carry a detailed **AK-47** (curved mag, wood furniture, sights, gas
@@ -1179,7 +1202,10 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
 
 ## Known limitations (now)
 - Client-authoritative movement (fine for friends, trivially cheatable).
-- Remote smoothing is a simple follow (no buffered interpolation/extrapolation); on high ping players lag ~1 frame of the network behind.
+- Remote smoothing is a follow with a short velocity glide (1.18.0, up to 50 ms of extrapolation at
+  30 Hz updates), not a buffered interpolation; on high ping players lag ~1 frame of the network behind.
+- Sound occlusion is one ray from the camera (walls/floors count, decoys and stock do not), up to 2
+  walls; no reflections or path finding around doors.
 - The server's hit check rewinds targets to the shooter's ping (lag compensation, 1.17.0: AK and shotgun,
   capped at 300 ms); grenades and the sniper still use where targets are now. The rewound position is
   the server's (smoothed) copy, so it can still be a few ms off what the shooter saw.

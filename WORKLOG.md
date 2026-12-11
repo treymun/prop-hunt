@@ -1644,3 +1644,32 @@ From a read-only review; each claim was checked against the game first.
   sometimes go bigger. New smoke X (+ `tools/tuning_check.gd`).
 Needs a human play-test: how lag compensation feels from both sides on a real link, grenade balance,
 tip wording and timing, and whether the wheel is quick enough mid-hunt.
+
+## 2026-12-11 - 1.18.0: lobby, traffic, spawns, round clock, sound, found props (Claude)
+Nine gaps from a read-only review of 1.16.0, each checked against the game first (all nine were real;
+School's old spawns were 17.2 m apart, not 16.5).
+- Dedicated lobby: 25 s countdown (`--lobby-countdown`), started over on every join, cut to 5 s when full;
+  "X joined" / "X left" in everyone else's feed. If every hunter leaves, the round is void ("Round void -
+  every hunter left. No survival points this round."); likewise every prop leaving gives hunters no win.
+- Traffic: `survived` is server-side only (sent with the results). Input sync 60 -> 30 Hz. Measured with 7
+  players hunting on Playground: 386 -> 86 KB/s sent, 432 -> 87 KB/s received (4.5x less). A short
+  velocity glide in the remote follow keeps it smooth: speed jitter 0.756 m/s rms at the old 60 Hz,
+  0.697 with glide at 30 Hz (glide at 60 Hz jittered 3.9, so 30 Hz is the pair); 0.19 m behind vs 0.24.
+- Out hunters watch only hunters, see no prop labels and get no free camera; dead props keep full view.
+- Reload: the empty AK's trigger starts a reload; switching weapon cancels it and the AK keeps its rounds.
+- Spawns: 4 pairs per map (24 total), picked per round (never the same twice running), 30.5-51.9 m apart;
+  placement adapts to the room (floor, headroom, line of sight). `tools/spawn_check.gd` checks them.
+- Host option "Found props join the hunters" (off by default, `/foundjoin`, `--found-join`): 4 s after
+  being found a prop respawns at the hunters' spawn with an AK; it earns no hunters-win bonus.
+- Automatic hunt time (default on; a slider move or `--hunt-time` turns it off, `/hunt auto` back on):
+  130 s + 7 s per 100 decoys, +15 s for House's upper floor, rounded to 5 s - Playground 160 s,
+  Supermarket 165, Warehouse 180, Office 185, House 200, School 200 - plus 10 s per prop above 4.
+- Round MVP is now the most points scored in that round (badge "Round MVP: X with N points this round").
+- Sound: while props hide the hunt track plays through a 650 Hz low-pass (a separate hiding cue; a
+  `hide_loop` file in assets/sfx replaces it) and opens up over 1.5 s when the hunt starts; the last 30 s
+  add `hunt_intensity_loop` (synth ticks on the clock's seconds + low rumble). Other players' footsteps
+  and taunts lose 7 dB per wall/floor (up to 2) and are low-passed (1600 / 800 Hz).
+- Settings > Video > Brightness (0.6-1.6), multiplies each map's own adjustment.
+Smoke: new P and RL, plus checks in A (round MVP), X (music cues, occlusion) and O (spawn check).
+Needs a human play-test: the 30 Hz glide on a real internet link, lobby countdown length, whether found
+props joining feels fair, the hunt times per map, the muffled hiding music and occlusion strength.
