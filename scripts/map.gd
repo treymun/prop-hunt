@@ -4900,29 +4900,29 @@ static func _def_supermarket() -> Dictionary:
 	fixed.append([32, Vector3(-17.1, 1.0, 2.3), 90.0])
 	fixed.append([33, Vector3(-16.2, 1.0, 2.9), 0.0])
 	fixed.append([soda_crate, Vector3(-15.3, 1.0, 2.4), 0.0])
-	fixed.append([37, Vector3(-16.6, 0, 6.8), 0.0]) # break bench
-	fixed.append([55, Vector3(-21.2, 0, 7.6), 90.0]) # vending machine
+	# (map pass 1.19.0: the break bench and vending machine moved to Customer service; a restock
+	# group stands where they were)
 	fixed.append([6, Vector3(-12.7, 0, 7.4), 0.0]) # bin
 	fixed.append([54, Vector3(-21.7, 0, -8.6), 90.0]) # extinguisher
 
 	# ---- produce corner: display tables, a low bin, a scale and a spill
 	blocks.append({"r": Vector4(-17.6, 9.5, 5.6, 1.4), "h": 0.85, "color": counter})
 	blocks.append({"r": Vector4(-21.0, 14.2, 1.4, 5.6), "h": 0.85, "color": counter})
-	blocks.append({"r": Vector4(-13.7, 16.6, 2.4, 1.2), "h": 0.55, "color": wood})
+	blocks.append({"r": Vector4(-12.9, 16.6, 2.4, 1.2), "h": 0.55, "color": wood}) # 2 m+ off pair 2's hunter point
 	fixed.append([34, Vector3(-19.4, 0.85, 9.5), 20.0])
 	fixed.append([produce_crate, Vector3(-18.4, 0.85, 9.4), 90.0])
 	fixed.append([produce_crate, Vector3(-17.3, 0.85, 9.5), 270.0])
 	fixed.append([scale, Vector3(-16.2, 0.85, 9.4), 90.0])
 	fixed.append([produce_crate, Vector3(-21.0, 0.85, 12.6), 90.0])
 	fixed.append([34, Vector3(-21.0, 0.85, 13.6), 0.0])
-	fixed.append([34, Vector3(-14.4, 0.55, 16.6), 0.0])
-	fixed.append([produce_crate, Vector3(-13.2, 0.55, 16.5), 0.0])
+	fixed.append([34, Vector3(-13.45, 0.55, 16.6), 0.0])
+	fixed.append([produce_crate, Vector3(-12.25, 0.55, 16.5), 0.0])
 	fixed.append([wet_sign, Vector3(-15.2, 0, 12.0), 20.0])
 	panels.append([Vector3(-17.6, 0.42, 10.21), Vector3(5.4, 0.7, 0.02), Color(0.42, 0.58, 0.36)])
 	panels.append([Vector3(-17.6, 0.86, 9.5), Vector3(5.7, 0.02, 1.5), Color(0.36, 0.5, 0.3)])
 	panels.append([Vector3(-20.29, 0.42, 14.2), Vector3(0.02, 0.7, 5.4), Color(0.42, 0.58, 0.36)])
 	panels.append([Vector3(-21.0, 0.86, 14.2), Vector3(1.5, 0.02, 5.7), Color(0.36, 0.5, 0.3)])
-	panels.append([Vector3(-13.7, 0.28, 17.21), Vector3(2.3, 0.4, 0.02), Color(0.45, 0.32, 0.18)])
+	panels.append([Vector3(-12.9, 0.28, 17.21), Vector3(2.3, 0.4, 0.02), Color(0.45, 0.32, 0.18)])
 	marks.append([Rect2(-21.7, 7.9, 9.5, 0.12), Color(0.85, 0.9, 0.75)])
 	# Table joinery: stone tops, slatted skirts, corner posts and price cards.
 	for side: float in [-1.0, 1.0]:
@@ -4959,7 +4959,7 @@ static func _def_supermarket() -> Dictionary:
 	fixed.append([loaf, Vector3(21.2, 1.05, 0.0), 90.0])
 	fixed.append([loaf, Vector3(21.2, 1.05, 0.9), 90.0])
 	fixed.append([loaf, Vector3(21.2, 1.05, 1.8), 90.0])
-	fixed.append([46, Vector3(21.2, 1.05, 3.2), 90.0])
+	fixed.append([loaf, Vector3(21.2, 1.05, 3.2), 90.0])
 	fixed.append([32, Vector3(21.2, 1.05, 4.4), 90.0])
 	fixed.append([33, Vector3(21.2, 1.05, 5.6), 90.0])
 	fixed.append([loaf, Vector3(16.0, 0.9, -2.8), 10.0])
@@ -5223,7 +5223,7 @@ static func _def_supermarket() -> Dictionary:
 		[47, -19.6, 0.6, -16.25, -2.6], [47, -18.85, 0.6, -16.25, -8.4], [47, -18.85, 0.6, -15.5, 5.2], [122, -21.4, 0.0, -9.6, -3.3],
 		[122, -20.85, 0.0, -9.6, 2.4], [122, -20.3, 0.0, -9.6, 2.6], [122, -19.75, 0.0, -9.6, 0.7], [122, -19.2, 0.0, -9.6, -1.3],
 		[122, -15.45, 0.0, -9.6, -3.8], [122, -14.9, 0.0, -9.6, -3.6], [122, -14.35, 0.0, -9.6, -1.5], [107, -16.2, 0.0, -16.0, 85.8],
-		[102, -21.25, 0.0, -11.6, 85.3], [ladder, -16.2, 0.0, -14.9, 90.0], [sacks, -21.35, 0.0, -10.6, 97.1], [sacks, -21.35, 0.8, -10.6, 93.1],
+		[102, -21.25, 0.0, -11.6, 85.3], [ladder, -14.9, 0.0, -14.9, 90.0], [sacks, -21.35, 0.0, -10.6, 97.1], [sacks, -21.35, 0.8, -10.6, 93.1],
 		[54, -12.5, 0.0, -13.3, 270.0]
 	])
 	# Staff room: kitchenette counter, table for four, fridge, lockers, coats
@@ -5239,15 +5239,15 @@ static func _def_supermarket() -> Dictionary:
 	_put(fixed, [
 		[14, 19.6, 0.0, -16.95, -7.7], [18, 19.8, 0.75, -16.15, 0.0], [binders, 18.85, 0.75, -15.95, 18.9], [binders, 20.3, 0.75, -15.95, 12.8],
 		[binders, 21.45, 1.3, -16.7, 90.0], [14, 19.4, 0.0, -14.9, 160.1], [17, 21.47, 0.0, -17.3, 270.0], [17, 21.47, 0.0, -16.7, 270.0],
-		[17, 21.47, 0.0, -16.1, 270.0], [49, 21.3, 0.0, -14.4, 1.9], [archive, 21.5, 0.0, -13.45, 96.9], [archive, 21.5, 0.0, -12.95, 86.7],
+		[17, 21.47, 0.0, -16.1, 270.0], [archive, 21.5, 0.0, -14.4, 91.9], [archive, 21.5, 0.0, -13.45, 96.9], [archive, 21.5, 0.0, -12.95, 86.7],
 		[archive, 21.5, 0.38, -13.45, 89.9], [15, 17.7, 0.0, -17.4, 0.0], [coat_rack, 17.75, 0.0, -12.75, 0.0]
 	])
 	# Produce: fruit bin block, crates stacked beside it, watermelons, a basket
 	_put(fixed, [
 		[123, -18.3, 0.0, 12.3, -0.8], [123, -18.3, 0.0, 13.25, -0.1], [123, -17.35, 0.0, 12.3, -1.9], [123, -17.35, 0.0, 13.25, -2.8],
 		[123, -16.4, 0.0, 12.3, -0.1], [123, -16.4, 0.0, 13.25, -1.6], [95, -15.55, 0.0, 13.3, -6.3], [95, -15.55, 0.4, 13.3, 3.4],
-		[95, -15.55, 0.0, 13.9, 7.6], [34, -14.1, 0.0, 15.25, 29.2], [34, -13.4, 0.0, 15.35, 6.4], [34, -13.6, 0.0, 14.45, 12.9],
-		[97, -18.6, 0.0, 15.6, -18.0], [95, -19.5, 0.85, 9.5, -9.2]
+		[95, -15.55, 0.0, 13.9, 7.6], [34, -13.1, 0.0, 15.25, 29.2], [34, -12.4, 0.0, 15.35, 6.4], [34, -12.6, 0.0, 14.45, 12.9],
+		[97, -18.6, 0.0, 15.6, -18.0], [95, -15.3, 0.85, 9.5, -9.2]
 	])
 	# Checkout: chip bags by each register, nested basket stacks at the lane heads
 	_put(fixed, [
@@ -5269,13 +5269,13 @@ static func _def_supermarket() -> Dictionary:
 	])
 	# Customer service: parcels behind the desk, a pushchair and a plant
 	_put(fixed, [
-		[47, 21.35, 0.0, 14.2, -2.7], [47, 21.35, 0.6, 14.2, 4.3], [1, 21.4, 0.0, 15.0, 11.8], [stroller, 14.3, 0.0, 15.5, 296.0],
+		[47, 21.35, 0.0, 14.2, -2.7], [47, 21.35, 0.6, 14.2, 4.3], [1, 21.4, 0.0, 15.0, 11.8], [stroller, 11.9, 0.0, 15.4, 0.0], [stroller, 12.75, 0.0, 15.6, 14.0],
 		[recycle, 18.4, 0.0, 17.4, 4.7]
 	])
 	# Dairy aisle: milk crates restock and a basket
 	_put(fixed, [
 		[122, -20.35, 0.0, -7.4, -4.2], [122, -20.35, 0.0, -6.85, 2.1], [122, -20.35, 0.0, -6.3, 1.8], [97, -16.2, 0.0, -3.0, -3.0],
-		[96, -16.6, 1.0, 2.6, 3.5]
+		[96, -17.1, 1.0, 3.0, 3.5]
 	])
 	# Car park: stray carts, a coned-off bay, bins by the doors, plants
 	_put(fixed, [
@@ -5295,6 +5295,44 @@ static func _def_supermarket() -> Dictionary:
 		[122, -23.0, 0.0, 12.5, -2.0], [122, -23.0, 0.0, 13.05, 0.1], [122, -23.0, 0.0, 13.6, 1.7], [125, 23.4, 0.0, 12.0, 90.6],
 		[3, 23.0, 0.0, 10.5, 17.1], [3, 23.1, 0.0, 13.5, 16.7], [3, 23.5, 0.0, 14.2, 17.6], [122, 23.0, 0.0, -12.5, -3.8],
 		[122, 23.0, 0.0, -13.05, -6.7], [122, 23.0, 0.0, -13.6, 5.0]
+	])
+	# --- map pass (1.19.0): fill the bare bakery, dairy and customer-service floors, cart bays and
+	# alley pallets (see WORKLOG)
+	blocks.append({"r": Vector4(14.5, 2.5, 2.4, 1.2), "h": 0.9, "color": counter}) # bakery display island
+	blocks.append({"r": Vector4(-16.0, -5.5, 1.2, 2.4), "h": 0.9, "color": counter}) # dairy promo island
+	for bx: float in [-14.6, 9.55]: # car park cart bays: a back rail and two side rails
+		blocks.append({"r": Vector4(bx, 22.7, 3.0, 0.06), "h": 0.9, "color": Color(0.2, 0.42, 0.24), "mat": "metal"})
+		for sx: float in [-1.5, 1.5]:
+			blocks.append({"r": Vector4(bx + sx, 21.95, 0.06, 1.5), "h": 0.9, "color": Color(0.2, 0.42, 0.24), "mat": "metal"})
+	_put(fixed, [
+		# Bakery: bread and juice on the island, two bread racks, a restock group, a cart in the queue
+		[101, 13.65, 0.9, 2.25, 4.0], [101, 13.65, 0.9, 2.75, -8.0], [101, 14.15, 0.9, 2.25, 12.0], [101, 14.15, 0.9, 2.75, 0.0],
+		[128, 15.0, 0.9, 2.5, 0.0], [128, 15.5, 0.9, 2.5, 6.0], [98, 14.2, 0.0, -6.8, 0.0], [98, 15.3, 0.0, -6.8, 0.0],
+		[122, 13.4, 0.0, -9.6, 2.0], [122, 13.95, 0.0, -9.6, -3.0], [122, 14.5, 0.0, -9.6, 4.0], [sacks, 15.4, 0.0, -9.7, 2.0],
+		[sacks, 15.4, 0.8, -9.7, -4.0], [47, 13.6, 0.0, -10.4, 5.0], [31, 17.4, 0.0, -0.6, 10.0], [97, 17.2, 0.0, 0.9, -12.0],
+		[97, 16.6, 0.0, 1.3, 20.0],
+		# Dairy: a promo island with crates at its end, a restock where the bench was
+		[128, -16.25, 0.9, -6.2, 0.0], [128, -15.75, 0.9, -6.2, 5.0], [128, -16.25, 0.9, -5.6, -4.0], [32, -15.75, 0.9, -5.6, 0.0],
+		[32, -16.0, 0.9, -4.9, 6.0], [122, -16.35, 0.0, -7.1, 1.0], [122, -15.75, 0.0, -7.1, -2.0], [122, -15.15, 0.0, -7.1, 3.0],
+		[102, -18.6, 0.0, 6.8, 0.0], [47, -17.7, 0.0, 6.8, 3.0], [47, -17.7, 0.6, 6.8, -5.0], [47, -16.95, 0.0, 6.8, -2.0],
+		[47, -16.2, 0.0, 6.8, 6.0], [122, -15.3, 0.0, 6.8, 2.0], [122, -15.3, 0.0, 6.25, -3.0],
+		# Customer service: the moved bench (waiting, facing the desk) and a returns pile
+		[37, 12.8, 0.0, 10.6, 90.0], [55, 12.6, 0.0, -14.6, 90.0], # vending machine in the Staff room
+		[47, 17.7, 0.0, 9.0, 4.0], [47, 17.7, 0.6, 9.0, -6.0], [47, 16.9, 0.0, 9.0, 8.0], [47, 17.7, 0.0, 9.8, -3.0],
+		[1, 16.9, 0.6, 9.0, 15.0], [1, 16.15, 0.0, 9.0, -10.0], [1, 16.9, 0.0, 9.75, 22.0], [97, 15.4, 0.0, 9.1, -5.0],
+		[97, 15.4, 0.35, 9.1, 8.0],
+		# Freezer aisle: a cart and baskets, a water and milk restock
+		[31, 6.2, 0.0, -15.0, 75.0], [97, 7.4, 0.0, -16.6, 10.0], [97, -8.0, 0.0, -15.2, -20.0], [water_pack, -8.5, 0.0, -16.7, 3.0],
+		[water_pack, -8.1, 0.0, -16.7, -4.0], [water_pack, -8.3, 0.37, -16.7, 6.0], [122, -7.5, 0.0, -16.7, 2.0], [122, -6.95, 0.0, -16.7, -3.0],
+		# Car park: two cart bays (8 m+ off pair 0's prop point), bin pairs at the far corners
+		[31, -15.55, 0.0, 21.9, 0.0], [31, -14.6, 0.0, 21.9, 1.0], [31, -13.65, 0.0, 21.9, -1.0],
+		[31, 8.6, 0.0, 21.9, 0.0], [31, 9.55, 0.0, 21.9, -1.0], [31, 10.5, 0.0, 21.9, 1.0],
+		[6, -23.6, 0.0, 19.4, 0.0], [recycle, -23.0, 0.0, 19.4, 4.0], [6, 22.4, 0.0, 19.4, -3.0], [recycle, 23.0, 0.0, 19.4, 0.0],
+		# Service alley: pallet clusters at both ends
+		[48, -21.6, 0.0, -22.2, 90.0], [47, -21.6, 0.45, -22.2, 5.0], [48, -20.3, 0.0, -22.2, 92.0], [water_pack, -20.5, 0.45, -22.4, 0.0],
+		[water_pack, -20.1, 0.45, -22.4, 4.0], [122, -19.2, 0.0, -22.4, 2.0],
+		[48, 17.0, 0.0, -22.2, 88.0], [47, 17.0, 0.45, -22.2, -4.0], [48, 18.3, 0.0, -22.2, 91.0], [sacks, 18.3, 0.45, -22.2, 90.0],
+		[122, 19.4, 0.0, -22.4, 15.0], [122, 19.95, 0.0, -22.4, 0.0], [48, -24.0, 0.0, 9.3, 88.0]
 	])
 
 	return {
