@@ -117,6 +117,7 @@ var _recap_panel: PanelContainer
 var _vote_panel: PanelContainer
 var _vote_text: RichTextLabel
 var _low_hp: ColorRect # red edge vignette at low health
+var _penalty: Label # "-3 FAKE" under the crosshair after shooting a fake prop
 var _blind_bar_back: ColorRect
 var _blind_bar: ColorRect
 const LOW_HP_SHADER := """
@@ -209,10 +210,24 @@ func _ready() -> void:
 	_low_hp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_damage = ColorRect.new()
-	_damage.color = Color(0.9, 0.05, 0.05, 0.0)
+	# Hurt feedback is a red edge vignette scaled by the hit, not a full-screen wash: the old
+	# 0.35-alpha flash tinted the whole view red on every fake-prop penalty (polish 1.15.0).
+	var dm := ShaderMaterial.new()
+	var dsh := Shader.new()
+	dsh.code = LOW_HP_SHADER
+	dm.shader = dsh
+	_damage.material = dm
 	_damage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_damage)
 	_damage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# Fake-prop penalty: "-3 FAKE" under the crosshair, so a miss reads differently from a hit.
+	_penalty = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+	_penalty.modulate = Color(1.0, 0.55, 0.15, 0.0)
+	add_child(_penalty)
+	_penalty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_penalty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_penalty.offset_top = 70
 
 	_hitmarker = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
 	_hitmarker.text = "X"
@@ -1242,9 +1257,32 @@ func flash(kind: String) -> void:
 			else:
 				notice("LAST STAND! The last prop has a sniper rifle!")
 		"hurt":
-			_damage.color.a = 0.35
-			var tw := _damage.create_tween()
-			tw.tween_property(_damage, "color:a", 0.0, 0.4)
+			_pulse_damage(1.0, 0.45)
+		_ when kind.begins_with("penalty:"):
+			_pulse_damage(0.45, 0.3)
+			_penalty.text = "-%s HP  FAKE" % kind.get_slice(":", 1)
+			_penalty.modulate.a = 1.0
+			var pt := _penalty.create_tween()
+			pt.tween_interval(0.35)
+			pt.tween_property(_penalty, "modulate:a", 0.0, 0.45)
+			_hitmarker.modulate = Color(1.0, 0.55, 0.15, 0.9)
+			var ht := _hitmarker.create_tween()
+			ht.tween_property(_hitmarker, "modulate:a", 0.0, 0.3)
+
+
+var _damage_tween: Tween
+
+
+## Red edge pulse: `strength` 1 for a real hit, less for a self-inflicted fake-prop penalty.
+func _pulse_damage(strength: float, time: float) -> void:
+	var m := _damage.material as ShaderMaterial
+	var now := float(m.get_shader_parameter("strength"))
+	if _damage_tween:
+		_damage_tween.kill()
+	m.set_shader_parameter("strength", maxf(now, strength))
+	_damage_tween = create_tween()
+	_damage_tween.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v),
+		maxf(now, strength), 0.0, time)
 
 
 ## A Last Stand sniper fired: mark where the shot came from for a couple of seconds.

@@ -1092,6 +1092,10 @@ static var _warm_collected: Dictionary = {} # path -> true once load_threaded_ge
 static func warm_models() -> void:
 	if _bare_visuals() or OS.get_cmdline_user_args().has("--no-prop-models") or not _warm_requested.is_empty():
 		return
+	# Headless (dedicated servers, bots, smoke tests): threaded loads race the dummy renderer
+	# ("Attempting to initialize the wrong RID"), and nobody waits on a loading card there.
+	if DisplayServer.get_name() == "headless":
+		return
 	for id in PROPS.size():
 		var path := model_path(id)
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:

@@ -1570,7 +1570,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			else:
 				_maybe_boost(c)
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
-			_notify.rpc_id(shooter.peer_id, "hurt")
+			_notify.rpc_id(shooter.peer_id, "penalty:%d" % PH.DECOY_PENALTY)
 			_note_decoy(shooter.display_name)
 			if c is Node:
 				_note_clone_fooled(c)
@@ -1670,7 +1670,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
 		penalty = PH.SHOTGUN_DECOY_PENALTY * decoy_hits
 		_note_decoy(shooter.display_name, decoy_hits)
-		_notify.rpc_id(shooter.peer_id, "hurt")
+		_notify.rpc_id(shooter.peer_id, "penalty:%d" % penalty)
 		if shooter.server_damage(penalty):
 			_death_fx.rpc(shooter.global_position)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
@@ -1881,7 +1881,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		if decoy_hit and thrower and thrower.alive:
 			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
-			_notify.rpc_id(thrower.peer_id, "hurt")
+			_notify.rpc_id(thrower.peer_id, "penalty:%d" % PH.GRENADE_DECOY_PENALTY)
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
 				_death_fx.rpc(thrower.global_position)
 	print("[PH] grenade exploded: %d prop(s) hit" % hit_props)
@@ -2146,6 +2146,8 @@ func _notify(kind: String) -> void:
 			var me: Node = local_player()
 			if me and me.has_method("add_camera_shake"):
 				me.add_camera_shake(PH.HIT_SHAKE_DEG * 0.7, 0.14)
+		_ when kind.begins_with("penalty:"): # shot a fake prop: softer than a real hit, no shake
+			Sfx.play_ui(self, "penalty", -8.0)
 		"boost":
 			var me: Node = local_player()
 			if me:

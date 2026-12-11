@@ -728,7 +728,11 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x * speed + _knockback.x
 	velocity.z = dir.z * speed + _knockback.z
 	_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
+	var pre_step := global_position
+	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta # before the slide zeroes it
 	move_and_slide()
+	if team == PH.Team.HUNTER:
+		_step_up(pre_step, step_motion)
 	if was_air and is_on_floor() and fall_speed < -4.0:
 		Sfx.play_at(self, "scrape" if team == PH.Team.PROP else "land", global_position, -3.0)
 	_animate_walk(delta)
@@ -792,6 +796,34 @@ func _publish() -> void:
 
 
 ## Server: repeated impossible jumps in a remote player's reported position get snapped back.
+## Owner, hunters: walk up onto a low object (a shoe pair, cushion, book pile, skateboard, up
+## to PH.HUNTER_STEP_HEIGHT) instead of snagging on it. The capsule alone climbs about 0.1 m, so
+## crowded rooms stopped hunters dead on things a person steps over (polish pass 1.15.0).
+## Props do not step: a box shape that can climb could chain low props into new hiding routes.
+func _step_up(from: Vector3, motion: Vector3) -> void:
+	if not is_on_floor() or not is_on_wall() or motion.length() < 0.001 or Net.args.has("no-step-up"):
+		return
+	var moved := Vector2(global_position.x - from.x, global_position.z - from.z).length()
+	if moved > motion.length() * 0.7:
+		return # barely slowed: not a snag
+	var xf := global_transform
+	xf.origin = from
+	var lift := Vector3.UP * PH.HUNTER_STEP_HEIGHT
+	if test_move(xf, lift):
+		return # ceiling or something overhead
+	xf.origin += lift
+	if test_move(xf, motion):
+		return # still blocked one step up: a real wall or furniture
+	xf.origin += motion
+	var col := KinematicCollision3D.new()
+	if not test_move(xf, -lift, col):
+		return # nothing to stand on (a gap): let the normal slide handle it
+	if col.get_normal().angle_to(Vector3.UP) > floor_max_angle:
+		return
+	global_position = xf.origin + col.get_travel()
+	apply_floor_snap()
+
+
 func _server_check_movement() -> void:
 	if not multiplayer.is_server() or not alive:
 		return
@@ -871,9 +903,15 @@ func _animate_prop_wobble(delta: float, speed: float) -> void:
 	model.scale = model.scale.lerp(target_scale, w)
 
 
+var _walk_test := -1.0 # --walk-test=x,z,yaw_deg: seconds walked so far (-1 = not started)
+var _walk_top := 0.0
+
+
 func _move_input() -> Vector2:
 	if freezing:
 		return Vector2.ZERO
+	if Net.args.has("walk-test") and not is_bot and _game().phase == PH.Phase.HUNTING:
+		return _walk_test_input()
 	if is_bot:
 		return _bot_move
 	if _game().input_blocked():
@@ -881,6 +919,27 @@ func _move_input() -> Vector2:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		return Vector2.ZERO # menu open
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+
+
+## Debug (--walk-test=x,z,yaw_deg): put the local player at x,z facing yaw and walk straight ahead
+## for 2.5 s, then log the start, the highest foot height and the end (the step-up check).
+func _walk_test_input() -> Vector2:
+	var v := str(Net.args["walk-test"]).split(",")
+	if _walk_test < 0.0:
+		_walk_test = 0.0
+		global_position = Vector3(float(v[0]), global_position.y, float(v[1]))
+		head.rotation.y = deg_to_rad(float(v[2]))
+		_walk_top = global_position.y
+		print("[PH] walk test: start %s" % str(global_position.snapped(Vector3(0.01, 0.01, 0.01))))
+		return Vector2.ZERO
+	_walk_test += get_physics_process_delta_time()
+	_walk_top = maxf(_walk_top, global_position.y)
+	if _walk_test < 2.5:
+		return Vector2(0, -1)
+	if _walk_test < 2.6:
+		print("[PH] walk test: end %s, highest foot %.2f m" % [str(global_position.snapped(Vector3(0.01, 0.01, 0.01))), _walk_top])
+		_walk_test = 99.0
+	return Vector2.ZERO
 
 
 func _wants(action: String) -> bool:
@@ -1058,21 +1117,28 @@ func _footsteps(is_self: bool) -> void:
 	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
 	if crouching:
 		vol -= 5.0
-	var group := str(PH.STEP_SURFACE.get(_surface_under(), ""))
+	var under := _surface_under()
+	if under == AIR:
+		return # jumping or falling: no footstep (the landing thud covers touchdown); the stride carries on
+	var group := str(PH.STEP_SURFACE.get(under, ""))
 	var snd := "step" if group == "" else "step_" + group
 	if is_prop:
 		snd = "scrape_soft" if group == "grass" or group == "carpet" else "scrape"
 	Sfx.play_at(_game(), snd, p, vol)
 
 
-## The surface kind under our feet (for footstep sounds), "" when unknown.
+const AIR := "<air>"
+
+
+## The surface kind under our feet (for footstep sounds), "" when unknown, AIR when nothing is
+## within 0.25 m below the feet (works for remote players too, who have no is_on_floor()).
 func _surface_under() -> String:
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3,
-		global_position + Vector3.DOWN * 0.5, PH.LAYER_WORLD, [get_rid()])
+		global_position + Vector3.DOWN * 0.25, PH.LAYER_WORLD, [get_rid()])
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
-		return ""
+		return AIR
 	return MapBuilder.surface_kind(_game().map_id, hit["collider"], hit["position"])
 
 
@@ -1227,7 +1293,7 @@ func _vote_map(id: int) -> void:
 		return
 	my_vote = id
 	game._vote_request.rpc_id(1, id)
-	Sfx.play_ui(self, "scope", -8.0)
+	Sfx.play_ui(self, "vote", -6.0)
 
 
 func _select_weapon(w: int) -> void:
@@ -1239,7 +1305,7 @@ func _select_weapon(w: int) -> void:
 	if weapon == w:
 		return
 	weapon = w
-	Sfx.play_ui(self, "scope", -8.0)
+	Sfx.play_ui(self, "weapon_switch", -6.0)
 
 
 ## Owner: ask the server to reload the AK. R still locks rotation for props.
@@ -1467,7 +1533,7 @@ func _use_grenade() -> void:
 	if grenades_left <= 0:
 		return
 	_server_grenade.rpc_id(1)
-	Sfx.play_ui(self, "scope", -8.0) # pin click
+	Sfx.play_ui(self, "grenade_pin", -6.0)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1733,6 +1799,7 @@ func server_taunt(award: bool) -> void:
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
 		return
 	last_taunt_ms = Time.get_ticks_msec()
+	var auto := not award # an auto-taunt; a player's own taunt during HIDING also scores 0 but is not one
 	var kind := "taunted" if award else ("auto-taunted (frozen)" if freezing else "auto-taunted")
 	if award and game.phase != PH.Phase.HUNTING:
 		award = false # hunters are blindfolded while props hide: no points for a free taunt
@@ -1743,7 +1810,7 @@ func server_taunt(award: bool) -> void:
 		taunts += 1
 		game.note_taunt(display_name)
 		game.note_round_taunt(peer_id)
-	_taunt.rpc(randi() % PH.TAUNT_KINDS, not award)
+	_taunt.rpc(randi() % PH.TAUNT_KINDS, auto)
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -47,6 +47,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
+| `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
@@ -71,8 +72,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `morph` | Prop disguise change poof | 0.40 s | no |
+| `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
-| `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
@@ -83,6 +84,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
+| `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
 | `step` | Hunter footstep | 0.07 s | no |
 | `step_carpet` | Hunter footstep on carpet or a rug (soft) | 0.10 s | no |
 | `step_grass` | Hunter footstep on grass or dirt | 0.12 s | no |
@@ -111,6 +113,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_one_minute` | Announcer: "One minute remaining." | 0.90 s | no |
 | `vo_props_win` | Announcer: "Props win!" | 0.70 s | no |
 | `vo_thirty` | Announcer: "Thirty seconds!" | 0.90 s | no |
+| `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
+| `weapon_switch` | Hunter swaps weapon (sling rattle, gun handling clack) | 0.30 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 
 Notes:

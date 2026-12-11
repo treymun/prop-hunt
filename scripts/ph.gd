@@ -36,6 +36,7 @@ const AK_SPREAD_AIR := 2.4 # extra degrees while airborne
 const AK_BLOOM_PER_SHOT := 0.3 # each AK shot widens the cone...
 const AK_BLOOM_MAX := 2.2
 const AK_BLOOM_RECOVER := 6.0 # ...and it closes again at this many degrees per second
+const HUNTER_STEP_HEIGHT := 0.32 # hunters step onto low objects up to this height (no snagging)
 const AK_CROUCH_SPREAD := 0.6 # spread multipliers
 const AK_ADS_SPREAD := 0.4
 const AK_ADS_FOV := 0.72 # aim down sights: x the player's field of view

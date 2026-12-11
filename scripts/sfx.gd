@@ -29,6 +29,9 @@ const CATALOG := {
 	"boost": ["Prop adrenaline speed-burst whoosh", 0.28, false],
 	"scan": ["Hunter scanner ping", 0.22, false],
 	"scope": ["Sniper scope in/out click", 0.04, false],
+	"penalty": ["Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud)", 0.4, false],
+	"weapon_switch": ["Hunter swaps weapon (sling rattle, gun handling clack)", 0.3, false],
+	"grenade_pin": ["Grenade pin pulled before the throw (metal ping)", 0.3, false],
 	"laststand": ["Last Stand start alarm", 0.66, false],
 	"reload": ["AK-47 reload (magazine out/in, bolt)", 1.8, false],
 	"dry": ["Empty gun dry-fire click", 0.1, false],
@@ -77,6 +80,7 @@ const CATALOG := {
 	"ui_close": ["Settings/help card closes (cardboard laid down)", 0.35, false],
 	"ui_tab": ["Settings tab change (paper flick)", 0.25, false],
 	"ui_card": ["Scoreboard/recap/results card slides onto the table", 0.27, false],
+	"vote": ["Map vote cast (rubber stamp on a card)", 0.15, false],
 	"timer": ["Round timer warning beep (60 s and 30 s)", 0.14, false],
 	"tick": ["Tick for each of the last 10 seconds", 0.05, false],
 	"horn": ["Hunt start horn", 0.50, false],
@@ -254,6 +258,15 @@ static func stream(kind: String) -> AudioStream:
 				samples.append_array(_tone(f, 0.07, 0.4, true))
 		"hurt":
 			samples = _tone(140.0, 0.12, 0.6, true)
+		"penalty": # low two-note buzz
+			samples = _tone(220.0, 0.09, 0.35, true)
+			samples.append_array(_tone(165.0, 0.12, 0.35, true))
+		"weapon_switch": # clack
+			samples = _mix([_noise(0.05, 0.5), _tone(700.0, 0.04, 0.25, true)])
+		"grenade_pin": # ping
+			samples = _sweep(3200.0, 2600.0, 0.12, 0.25, "sine", 0.0)
+		"vote": # stamp thump
+			samples = _mix([_noise(0.04, 0.4), _sweep(180.0, 90.0, 0.08, 0.6, "sine", 0.0)])
 		"die":
 			for i in 8:
 				samples.append_array(_tone(600.0 - i * 60.0, 0.05, 0.4, true))
