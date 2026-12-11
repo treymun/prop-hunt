@@ -262,13 +262,13 @@ if ($Only -eq "" -or $Only -eq "C") {
 if ($Only -eq "" -or $Only -eq "L") {
     $port = 25200 + (Get-Random -Maximum 200)
     $s = Start-Godot "L_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
-        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--last-stand=0",
+        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--last-stand=0", "--auto-taunt=6",
         "--quit-after-rounds=1", "--quit-after=70")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
     $c1 = Start-Godot "L_hunter" (@("--name=Hunter") + $opts)
     $c2 = Start-Godot "L_propA" (@("--name=PropA") + $opts)
-    $c3 = Start-Godot "L_propB" (@("--name=PropB") + $opts)
+    $c3 = Start-Godot "L_propB" (@("--name=PropB", "--bot-freeze", "--no-taunt") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 85
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
@@ -278,6 +278,8 @@ if ($Only -eq "" -or $Only -eq "L") {
     Check ($st -match "Hunter found Prop") "L: the hunter never found a prop (cannot verify the disabled Last Stand)"
     Check ($st -cnotmatch "LAST STAND") "L: Last Stand happened even though it was disabled"
     Check ($st -cnotmatch "sniper") "L: a sniper rifle appeared even though Last Stand was disabled"
+    Check ($st -match "PropB auto-taunted \(frozen\)") "L: a frozen prop was never auto-taunted"
+    Check ($st -notmatch "(?s)phase -> Hiding(?:(?!phase -> Hunting).)*taunted \(\+1\)") "L: a taunt during hiding scored a point"
 }
 
 # ---------------- Scenario S: solo prop Last Stand (2 players, hunt clock starts below 30 s)
@@ -308,10 +310,10 @@ if ($Only -eq "" -or $Only -eq "S") {
 # ---------------- Scenario T: timer warnings (calm hunt, no hunters, crosses 30 s)
 if ($Only -eq "" -or $Only -eq "T") {
     $port = 25600 + (Get-Random -Maximum 200)
-    $s = Start-Godot "T_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=1",
+    $s = Start-Godot "T_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=1", "--allow-solo",
         "--hide-time=2", "--hunt-time=32", "--quit-after=12")
     Start-Sleep -Seconds 2
-    $c1 = Start-Godot "T_client" @("--join=127.0.0.1", "--port=$port", "--name=Loner", "--bot",
+    $c1 = Start-Godot "T_client" @("--join=127.0.0.1", "--port=$port", "--name=Loner", "--bot", "--bot-sprint", "--unstuck-wall-test",
         "--bot-freeze-toggle", "--quit-on-disconnect", "--quit-after=15")
     Wait-All @($s, $c1) 20
     Show @($s, $c1)
@@ -320,6 +322,8 @@ if ($Only -eq "" -or $Only -eq "T") {
     Check ((Read-Log $c1) -match "Loner: freeze on") "T: the prop never toggled freeze on"
     Check ((Read-Log $c1) -match "frozen 3 s, moved 0\.0\d m") "T: a frozen prop still moved"
     Check ((Read-Log $c1) -match "Loner: freeze off") "T: the prop never toggled freeze off"
+    Check ((Read-Log $c1) -match "Loner: stamina empty") "T: a sprinting prop never ran out of stamina"
+    Check ((Read-Log $c1) -match "Loner: unstuck wall test \(.+\): stays on this side") "T: the unstuck spot search went through a wall"
 }
 
 # ---------------- Scenario G: shotgun pellet rays
@@ -363,6 +367,7 @@ if ($Only -eq "" -or $Only -eq "M") {
     Check ($st -match "Longest survivor:") "M: no longest-survivor line"
     Check ($st -match "Most fake props shot:") "M: no most-fake-props line"
     Check ($st -match "scores reset") "M: the scores were never reset after the summary"
+    Check ($st -match "scores reset, hunter turns reset") "M: the hunter rotation was not reset with the match"
     Check ((Read-Log $c) -match "phase -> Match over") "M: the client missed the match summary"
 }
 
@@ -471,8 +476,12 @@ if ($Only -eq "" -or $Only -eq "V") {
     $old = Start-Godot "V_old" (@("--name=Oldie", "--fake-version=0.9.0") + $opts)
     $user = Start-Godot "V_user" (@("--name=User", "--bot-chat=/night_on|/login_wrong") + $opts)
     $adm = Start-Godot "V_admin" (@("--name=Admin", "--login=vpass", "--bot-chat=/hide_45|/bots_2") + $opts)
-    Wait-All @($s, $old, $user, $adm) 30
-    Show @($s, $old, $user, $adm)
+    $solo = Start-Godot "V_solo" @("--host", "--name=Solo", "--bot", "--port=$($port + 300)", "--autostart=1",
+        "--hide-time=2", "--quit-after=8")
+    Wait-All @($s, $old, $user, $adm, $solo) 30
+    Show @($s, $old, $user, $adm, $solo)
+    Check ((Read-Log $solo) -match "a round needs at least 2 players \(1 here\)") "V: a solo host was not told it needs 2 players"
+    Check ((Read-Log $solo) -notmatch "Round 1 on") "V: a solo host started a round with no hunters"
     $st = Read-Log $s
     Check ($st -match "refused Oldie: version 0\.9\.0") "V: the server let in a client with another build"
     Check ($st -notmatch "Oldie joined") "V: the client with another build joined anyway"

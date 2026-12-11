@@ -1615,10 +1615,10 @@ func _status(me: Node, phase: int) -> String:
 			mode = "Free cam - %d m/s (Shift: fast)" % roundi(me.free_cam_speed())
 		return "Room: %s\n%s" % [me.room_name, mode]
 	var s := "Room: %s" % me.room_name
+	if me.stamina < PH.STAMINA_MAX - 0.01 and not me.armed: # props sprint on stamina too (1.14.0)
+		s += "\nStamina %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
+			"  (recovering)" if me.stamina <= 0.0 else ""]
 	if me.team == PH.Team.HUNTER:
-		if me.stamina < PH.STAMINA_MAX - 0.01:
-			s += "\nStamina %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
-				"  (recovering)" if me.stamina <= 0.0 else ""]
 		if me.crouching:
 			s += "\nCrouching - smaller and quieter"
 	if me.team == PH.Team.PROP and not me.armed:

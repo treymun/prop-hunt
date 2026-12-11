@@ -1484,3 +1484,34 @@ From a read-only review of 1.13.0; every item was checked against the code first
 4. Non-lethal grenade hits posted "[grenade] X's grenade hit PropA (23)" to everyone, naming hidden
    props. Now only the thrower gets a hit marker (plus the existing health tag); kills still go to the
    feed. Smoke C checks no "grenade hit" feed line reaches clients.
+
+## 2026-12-11 - Review fixes 4: rules and balance
+1. Taunts scored during HIDING, when hunters are blindfolded. They still play (sound, practice-bot
+   hunters "hear" them) but give 0 until the hunt starts. Server log "X taunted while hiding (+0)";
+   smoke L checks no hiding-phase taunt scored.
+2. Freezing skipped the auto-taunt, so a frozen prop could stay silent all round. Frozen props are now
+   auto-taunted like everyone else. Smoke L freezes a prop (`--bot-freeze --no-taunt`) with a 6 s
+   interval (`--auto-taunt=6`) and checks "PropB auto-taunted (frozen)".
+3. `_times_hunter` never reset: across matches, and a newcomer started at 0, so they were hunter round
+   after round. It now resets with each match ("scores reset, hunter turns reset", smoke M) and a new
+   name starts at the fewest turns among the players present.
+4. A solo host started a round with 0 hunters. A round now needs 2 players; the feed says to add
+   practice bots or wait. `--allow-solo` keeps smoke T's deliberate calm solo hunt (smoke V checks a
+   solo host does not start).
+5. Unstuck (and the free-spot search a disguise change uses) could put a prop on the far side of a
+   thin wall: the ring search took the first spot that fit. Spots now need a clear straight line from
+   the player at mid height, ignoring only what the player's current shape is stuck in. Smoke T's
+   prop stands 0.55 m from a wall and asks for a couch spot (`--unstuck-wall-test`).
+6. Props sprinted without limit. They now use the same stamina as hunters (5 s of sprint, 0.9/s
+   regen after 0.6 s, usable again at 30%); the bulk slowdown of big props applies only while actually
+   sprinting; the HUD shows the bar for props too. Smoke T's prop sprints until "stamina empty".
+7. AK heal per hit (4) beat the fake-prop penalty (2), so spraying everything paid. Numbers changed:
+   - `HUNTER_HEAL_ON_HIT` 4 -> 3
+   - `DECOY_PENALTY` (AK, per bullet) 2 -> 4: spraying now only pays when more than 4 in 7 bullets hit
+     real props
+   - new `SHOTGUN_DECOY_PENALTY` 2 (the shotgun's per-pellet value, unchanged; it used DECOY_PENALTY)
+   - new `MIN_ROUND_PLAYERS` 2
+   - props: stamina added (same `STAMINA_*` values as hunters, unchanged)
+   Earlier groups added: `DISGUISE_COOLDOWN` 1.0 s, `DISGUISE_JITTER_SLACK` 0.25 s,
+   `DISGUISE_SERVER_SLACK` 2.5 m, `SHOT_JITTER_SLACK` 0.06 s, `ADMIN_LOGIN_TRIES` 5,
+   `SNIPER_EMPTY_DISARM` 1.0 s, and the Last Stand sniper's health is now 100.

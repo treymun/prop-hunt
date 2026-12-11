@@ -132,6 +132,9 @@ var _match_finds := {} # display name -> props found
 var _match_survival := {} # display name -> seconds alive during hunts
 var _match_decoys := {} # display name -> fake props shot
 var _auto_taunt_timer := 0.0
+var _auto_taunt_interval := PH.AUTO_TAUNT_INTERVAL # --auto-taunt=S shortens it for tests (smoke L)
+var _allow_solo := false # --allow-solo: a 1-player round with no hunters (smoke T's calm hunt)
+var _solo_warned := false
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
 var _kill_done := false
 var _kill_timer := 0.3 # long enough for clients to see Hunting, short enough to beat the hunter's shots
@@ -155,6 +158,8 @@ func _ready() -> void:
 		_perf_log = Net.args.has("perf-log")
 		_admin_password = str(Net.args.get("admin-password", "")).strip_edges()
 		_allow_bots_cmd = Net.args.has("allow-bots")
+		_auto_taunt_interval = float(Net.args.get("auto-taunt", PH.AUTO_TAUNT_INTERVAL))
+		_allow_solo = Net.args.has("allow-solo")
 		if Net.args.has("practice-bots"): # test hook / quick start: --practice-bots=N
 			set_match_setting.call_deferred("bots", int(Net.args["practice-bots"]))
 		if _perf_log and str(Net.args.get("vsync", "")) != "0":
@@ -952,7 +957,24 @@ func start_round() -> void:
 	var players := all_players()
 	if players.is_empty():
 		return
-	# Fair rotation: whoever has been hunter the fewest times goes first (ties random).
+	if players.size() < PH.MIN_ROUND_PLAYERS and not _allow_solo:
+		if not _solo_warned: # autostart retries every lobby tick; say it once per lobby
+			_solo_warned = true
+			print("[PH] a round needs at least %d players (%d here)" % [PH.MIN_ROUND_PLAYERS, players.size()])
+			_feed.rpc("A round needs at least %d players - add practice bots (Esc > Match) or wait for friends." % PH.MIN_ROUND_PLAYERS)
+		return
+	_solo_warned = false
+	# Fair rotation: whoever has been hunter the fewest times goes first (ties random). Someone new
+	# starts level with the fewest turns among the players here, not at 0, so a late joiner is not
+	# made hunter round after round to "catch up".
+	var least := -1
+	for p in players:
+		if _times_hunter.has(p.display_name):
+			var t := int(_times_hunter[p.display_name])
+			least = t if least < 0 else mini(least, t)
+	for p in players:
+		if not _times_hunter.has(p.display_name):
+			_times_hunter[p.display_name] = maxi(least, 0)
 	players.shuffle()
 	players.sort_custom(func(a: Node, b: Node) -> bool:
 		return int(_times_hunter.get(a.display_name, 0)) < int(_times_hunter.get(b.display_name, 0)))
@@ -1283,9 +1305,10 @@ func _return_to_lobby() -> void:
 			p.survived = 0.0
 		_saved_scores.clear()
 		_reset_match_stats()
+		_times_hunter.clear() # a new match starts the hunter rotation afresh
 		round_num = 0
 		_match_done = false
-		print("[PH] match over: scores reset")
+		print("[PH] match over: scores reset, hunter turns reset")
 	if _pending_map >= 0: # host force beats the vote
 		var forced := _pending_map
 		_pending_map = -1
@@ -1432,8 +1455,8 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 func _auto_taunt() -> void:
 	var now := Time.get_ticks_msec()
 	for p in all_players():
-		if p.alive and p.team == PH.Team.PROP and not p.freezing and now - p.last_taunt_ms > int(PH.AUTO_TAUNT_INTERVAL * 1000.0):
-			p.server_taunt(false)
+		if p.alive and p.team == PH.Team.PROP and now - p.last_taunt_ms > int(_auto_taunt_interval * 1000.0):
+			p.server_taunt(false) # frozen props too: freezing must not let a prop sit silent forever
 
 
 ## Server: a hunter asked to fire. Ray(s) cast in the server's world.
@@ -1620,7 +1643,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
 	var penalty := 0
 	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
-		penalty = PH.DECOY_PENALTY * decoy_hits
+		penalty = PH.SHOTGUN_DECOY_PENALTY * decoy_hits
 		_note_decoy(shooter.display_name, decoy_hits)
 		_notify.rpc_id(shooter.peer_id, "hurt")
 		if shooter.server_damage(penalty):

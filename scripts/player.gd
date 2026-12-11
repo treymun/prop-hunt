@@ -175,7 +175,7 @@ var crouching := false: # owner: hunters crouch to move quietly (synced in Input
 			model.scale.y = 0.72 if crouching else 1.0
 			if is_multiplayer_authority():
 				print("[PH] %s: %s" % [Net.local_name, "crouched" if crouching else "stood up"])
-var stamina := PH.STAMINA_MAX # owner: hunter sprint stamina
+var stamina := PH.STAMINA_MAX # owner: sprint stamina (hunters and props)
 var _stamina_regen := 0.0
 var _stamina_exhausted := false
 var _stamina_notified := false
@@ -686,7 +686,7 @@ func _physics_process(delta: float) -> void:
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
 	var want_sprint := _wants("sprint") and not frozen and not aiming
 	var sprinting := want_sprint
-	if team == PH.Team.HUNTER:
+	if team == PH.Team.HUNTER or team == PH.Team.PROP: # props too: no endless sprint across the map
 		if _stamina_exhausted and stamina >= PH.STAMINA_MAX * PH.STAMINA_RECOVER_AT:
 			_stamina_exhausted = false
 		if want_sprint and not _stamina_exhausted and stamina > 0.0:
@@ -707,7 +707,7 @@ func _physics_process(delta: float) -> void:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if team == PH.Team.PROP and _speed_burst_left > 0.0:
 		speed *= PH.SPEED_BURST_MULT
-	if team == PH.Team.PROP and want_sprint: # heavy disguises sprint slower
+	if team == PH.Team.PROP and sprinting: # heavy disguises sprint slower
 		var prop_size := PropLibrary.size(current_form())
 		var bulk := clampf((maxf(prop_size.x, prop_size.z) - 0.6) / 1.4, 0.0, 1.0)
 		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
@@ -1618,17 +1618,68 @@ func _fits(form: int, at: Vector3, yaw: float) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
-## The current position if the form fits there, else the nearest free spot within 3 m, else null.
+## The current position if the form fits there, else the nearest free spot within 3 m that can be
+## reached in a straight line (so a thin wall is never stepped through), else null. Only what the
+## player's current shape is already stuck in is ignored by that line.
 func _find_free_spot(form: int, yaw: float) -> Variant:
 	if _fits(form, position, yaw):
 		return position
+	var stuck_in := _overlapping_rids()
+	var lift := Vector3.UP * clampf(_form_height(form) * 0.5, 0.3, 1.0)
 	for r: float in [0.5, 1.0, 1.5, 2.0, 3.0]:
 		for i in 8:
 			var a := i * TAU / 8.0
 			var p := position + Vector3(cos(a), 0, sin(a)) * r
-			if _fits(form, p, yaw):
+			if _fits(form, p, yaw) and _line_clear(position + lift, p + lift, stuck_in):
 				return p
 	return null
+
+
+## World colliders the player's current collision shape overlaps right now.
+func _overlapping_rids() -> Array[RID]:
+	var out: Array[RID] = [get_rid()]
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = collision.shape
+	q.transform = collision.global_transform
+	q.collision_mask = PH.LAYER_WORLD
+	q.exclude = [get_rid()]
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 16):
+		out.append(h["rid"])
+	return out
+
+
+func _line_clear(from: Vector3, to: Vector3, exclude: Array[RID]) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, PH.LAYER_WORLD, exclude)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Test hook (smoke T): stand 0.55 m from the nearest wall, ask for a spot for the widest prop and
+## log whether it stayed on this side of the wall.
+func _unstuck_wall_test() -> void:
+	var space := get_world_3d().direct_space_state
+	var base := position
+	var wall := {}
+	for i in 16:
+		var a := i * TAU / 16.0
+		var from := base + Vector3.UP * 0.5
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(cos(a), 0, sin(a)) * 12.0, PH.LAYER_WORLD, [get_rid()]))
+		if not hit.is_empty() and absf(hit["normal"].y) < 0.3 and (wall.is_empty() or from.distance_to(hit["position"]) < base.distance_to(wall["position"])):
+			wall = hit
+	if wall.is_empty():
+		print("[PH] %s: unstuck wall test: no wall nearby" % Net.local_name)
+		return
+	var n: Vector3 = wall["normal"]
+	var widest := 0
+	for id in PropLibrary.count():
+		if PropLibrary.size(id).x > PropLibrary.size(widest).x:
+			widest = id
+	var test_at := Vector3(wall["position"].x, base.y, wall["position"].z) + Vector3(n.x, 0, n.z).normalized() * 0.55
+	position = test_at
+	var spot: Variant = _find_free_spot(widest, atan2(n.x, n.z))
+	position = base
+	var ok := spot == null or (spot as Vector3 - Vector3(wall["position"].x, base.y, wall["position"].z)).dot(n) > 0.0
+	print("[PH] %s: unstuck wall test (%s): %s" % [Net.local_name, PropLibrary.prop_name(widest),
+		"stays on this side" if ok else "THROUGH THE WALL"])
 
 
 # ---------------------------------------------------------------- decoy clone
@@ -1679,6 +1730,11 @@ func server_taunt(award: bool) -> void:
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
 		return
 	last_taunt_ms = Time.get_ticks_msec()
+	var kind := "taunted" if award else ("auto-taunted (frozen)" if freezing else "auto-taunted")
+	if award and game.phase != PH.Phase.HUNTING:
+		award = false # hunters are blindfolded while props hide: no points for a free taunt
+		kind = "taunted while hiding"
+	print("[PH] %s %s (+%d)" % [display_name, kind, PH.SCORE_TAUNT if award else 0])
 	if award:
 		score += PH.SCORE_TAUNT
 		taunts += 1
@@ -1848,6 +1904,9 @@ func _bot_think(delta: float, game: Node) -> void:
 		Net.args.erase("reload-swap") # test hook (smoke C): shotgun shot in the middle of an AK reload
 		print("[PH] %s: reload swap: shotgun shot while reloading" % Net.local_name)
 		_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 1)
+	if Net.args.has("unstuck-wall-test") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HIDING:
+		Net.args.erase("unstuck-wall-test")
+		_unstuck_wall_test()
 	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
 		game.send_chat("/login " + str(Net.args["login"]))
 		Net.args.erase("login")
@@ -1913,7 +1972,7 @@ func _bot_think(delta: float, game: Node) -> void:
 		_bot_timer = randf_range(0.8, 2.0)
 		_bot_move = Vector2(randf_range(-0.5, 0.5), -1.0).normalized() if randf() < 0.8 else Vector2.ZERO
 		head.rotation.y += randf_range(-1.5, 1.5)
-		if team == PH.Team.PROP and randf() < 0.3:
+		if team == PH.Team.PROP and randf() < 0.3 and not Net.args.has("no-taunt"):
 			_try_taunt()
 		if team == PH.Team.PROP and clones_left > 0 and prop_id >= 0 and randf() < 0.15:
 			_use_clone()

@@ -68,8 +68,10 @@ const PLAYERS_PER_HUNTER := 3 # default team split: 1 hunter per this many playe
 # Combat
 const PLAYER_HEALTH := 100
 const HUNTER_DAMAGE := 10 # damage one AK bullet does to a prop player
-const HUNTER_HEAL_ON_HIT := 4 # hunters regain this much health per bullet that hits a real prop
-const DECOY_PENALTY := 2 # damage a hunter takes per bullet that hits a fake (world) prop
+const HUNTER_HEAL_ON_HIT := 3 # hunters regain this much health per bullet that hits a real prop (was 4)
+const DECOY_PENALTY := 4 # damage a hunter takes per AK bullet that hits a fake (world) prop (was 2):
+# spraying everything only pays off when more than 4 in 7 bullets find real props
+const SHOTGUN_DECOY_PENALTY := 2 # per fake pellet, only when the blast hit no real prop (unchanged)
 const FIRE_COOLDOWN := 0.12 # AK-47: automatic fire (hold left click), ~8 shots per second
 const SHOT_RANGE := 200.0
 
@@ -223,6 +225,7 @@ static func team_name(t: int) -> String:
 	return "Lobby"
 
 # Sprint stamina (hunters) and heavy props: a couch cannot sprint as fast as a paint bucket.
+const MIN_ROUND_PLAYERS := 2 # a round needs a hunter and a prop (solo hosts add practice bots)
 const STAMINA_MAX := 5.0
 const STAMINA_DRAIN := 1.0 # per second while sprinting
 const STAMINA_REGEN := 0.9 # per second while not sprinting
