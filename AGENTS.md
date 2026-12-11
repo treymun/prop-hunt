@@ -52,7 +52,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--bot-crouch` (bot crouches), `--bot-flashlight` (night bot drains its battery fast; smoke H),
     `--bot-freecam` (a dead bot flies the spectator free camera; smoke E),
     `--sfx-dir=DIR` (read sound-file overrides from DIR instead of `res://assets/sfx`; smoke A points
-    this at a generated `.wav` so no placeholder audio is committed)
+    this at a generated `.wav` so no placeholder audio is committed),
+    `--build-profile` (log the time of each map build step), `--no-twins` (skip the look-alike twin pass,
+    for before/after audits), `--walk-test=x,z,yaw` (the local hunter walks straight from x,z and logs where
+    it stopped and its highest foot; smoke O), `--no-step-up` (turn off the hunter step-up, to compare),
+    `--hold-watched` (keep the prop's EYES ON YOU warning up, for screenshots), `--menu-wait=S` (sit in the
+    main menu S seconds before `--host`, as a player would; the menu warms textures and prop models),
+    `--bind=action:code[,...]` (bind for this run, never saved; code = keycode, or minus a mouse button index,
+    e.g. `shoot:-8` = Mouse 4), `--effects-volume=V` / `--voice-volume=V` / `--music-volume=V` (0..1, this run only)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu; without `--host` it opens Settings from the main menu),
     `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
@@ -76,14 +83,17 @@ and shoot props; props disguise themselves as objects on the map and hide.
    prop is armed at 30 s left. Scenario T: a calm 32 s hunt crosses the 30 s timer warning. Scenario G:
    a hunter bot switches to the shotgun and fires its pellets. Scenario M: a 1-round match ends with the
    MVP summary and score reset. Scenario H: the two-storey House map builds on every peer at night
-   (`--night=1`, hunter flashlights) and a round runs (decoy guard 600-800).
+   (`--night=1`, hunter flashlights) and a round runs (decoy guard 700-880 since the 1.15.0 lawn fill).
    Scenario I: the Supermarket map builds on every peer (decoy density 420-600, 300+ static shelf stock) and a round runs. Scenario J: the Playground park
-   builds on every peer and a round runs, with a decoy-density guard (340-430). Scenario W: `--weather=rain` gives a client the rain view and
+   builds on every peer and a round runs, with a decoy-density guard (380-500 since the 1.15.0 lawn fill). Scenario W: `--weather=rain` gives a client the rain view and
    sound, and the `/weather snow` chat command switches every peer to snow live. Scenario K: the School map builds on every peer and a round
    runs (decoy guard 900-1100). Current decoy guards, all maps: Warehouse 600-800, Office 650-850, House
-   600-800, Supermarket 420-600, Playground 340-430, School 900-1100 (dated roadmap entries below quote the
+   700-880, Supermarket 420-600, Playground 380-500, School 900-1100 (dated roadmap entries below quote the
    150-220 guard of their time). Scenario O: no two separate areas of a map share a room name
-   (`tools/room_names.gd`; an L- or U-shaped room may use several touching rects). Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
+   (`tools/room_names.gd`; an L- or U-shaped room may use several touching rects); every map keeps 85%+ of
+   its decoys with a look-alike within 8 m (`tools/lookalike_audit.gd`) and logs its twin pass; a hunter
+   walking across the Playground shoe pair is not stopped by it (`--walk-test`, step-up); `--bind` puts
+   shoot and a vote slot on mouse buttons. Scenario Q: a client reports impossible position jumps (`--teleport-hack`) and the server snaps it
    back. Scenario R: a late joiner spectates during round 1 and plays round 2. Scenario U: the host quits and
    the client returns to the menu with a clear message. Scenario N: LAN discovery - a client started with
    `--discover-join=LanHost` finds the dedicated server's UDP beacon (carrying its random game port) and
@@ -294,6 +304,20 @@ and shoot props; props disguise themselves as objects on the map and hide.
   Every room must have hunter walkable area, no decoy should be "out of reach" except top-shelf
   stock, and pockets (prop-reachable, unseen by hunters within 9 m) should be 1-4 cells. `--ascii`
   draws a top-down H (hunter) / p (prop only) map of a rect to find what blocks a passage.
+- **Look-alike twins (1.15.0):** after the furniture and wall passes, `map.gd _twin_pass` gives a lone
+  small decoy (not on `TWIN_SKIP`, not wall-facing, under 1.5 m tall and 1.6 m2, in a room of 9 m2+) a
+  copy that touches it or leaves a full hunter lane (`TWIN_LANE` 1.1 m) to every other prop and wall,
+  never near a door, tree or bush. Check with `tools/lookalike_audit.gd [--maps=] [--rooms] [--r=8]`
+  and `hunt_audit.gd` (pockets must not jump; the first version doubled Office pockets by blocking
+  the records room, hence the lane rules). Hunters step up 0.32 m (`HUNTER_STEP_HEIGHT`), so small
+  floor clutter does not snag them; props do not step.
+- **Load warm-up (1.15.0):** the main menu warms the material textures one per frame
+  (`Materials.warm_step`) and requests every prop model on a loader thread (`PropLibrary.warm_models`;
+  skipped headless, where threaded loads race the dummy renderer). `Sfx.quit_clean` collects them all
+  (`finish_warm`) or the exit leak check fails. The "built map" log line ends with "in N ms".
+- **Audio buses (1.15.0):** Settings makes Effects, Voice and Music buses at start-up. `Sfx.play_at` /
+  `play_ui` use Effects, `play_voice` (announcer) uses Voice, the game's music players use Music.
+  New players must set a bus (`Sfx.bus("Effects")`), or they ignore the Effects volume.
 - **Shots and look-alikes (2026-12):** set dressing and shelf stock are `StaticBody3D`s on
   `PH.LAYER_SHOTS` in group `lookalike` (no movement collision). Shots and grenades use
   WORLD|PLAYERS|SHOTS and treat a look-alike like a decoy (penalty). Keep new decorative props on

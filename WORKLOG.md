@@ -1563,3 +1563,30 @@ From a read-only review of 1.13.0; every item was checked against the code first
   connect to methods (`hud._card_sound`, `game._quit_after_rounds`, dropped automatically when the node
   is freed) or capture a WeakRef (`Sfx.play_voice` with a delay).
 - Version 1.14.0 (`project.godot`); clients older than 1.14.0 are refused by the new join check.
+
+## 2026-12-11 - Heavy polish pass and 1.15.0 (Claude)
+Played every map on both teams with practice bots and screenshots, compared against published prop
+hunt modes (Call of Duty, Fortnite's design guide, a Witch It review). Commits ce1fa13..cd8bef6.
+- Maps: House lawns (east lawn, back and front garden) and Playground (park entrance, north lawn,
+  picnic) filled with grouped garden/street props. A new twin pass gives lone small decoys a look-alike
+  that touches them or leaves a full hunter lane. Share of decoys with a twin within 8 m: Warehouse
+  88->92%, Office 89->90%, House 83->86%, Supermarket 87->91%, Playground 76->87%, School 93->94%. Decoy
+  guards House 700-880 and Playground 380-500. Smoke O runs the look-alike audit (all maps 85%+).
+- Build spike: School 4.9 s -> 0.8 s after a few seconds in the menu (1.8 s hosting straight away),
+  House 5.7 s -> 1.5 s, by warming textures and prop models in the menu.
+- Hunter: 0.32 m step-up so floor clutter does not snag (walk test across the shoe pair: stopped at
+  x 2.2 before, reaches 4.0 now; in smoke O); orange "-3 HP FAKE" warning, an orange hitmarker and a
+  softer edge pulse on fake hits; new penalty, weapon switch and grenade pin sounds (zoom keeps "scope").
+- Prop: "EYES ON YOU" when a hunter within 18 m holds its aim on you for 0.4 s; red edge pulse on a hit;
+  no footsteps in mid-air; a taunt bug fix.
+- Round flow: Last Stand gets a centre banner and a gold edge flare for everyone; the map vote is shown
+  for all of ROUND_OVER, docked right next to the recap (was the last 5 s only, and cut off).
+- Controls: shoot, aim and slots 1-6 rebindable, mouse buttons allowed; hints show the bound keys.
+- Audio: Effects / Voice (announcer) / Music buses with their own sliders.
+- Online: 10 s join timeout with a clear reason and the address; connecting screen shows the address
+  and time; every client's ping on the scoreboard; dedicated server named "Dedicated server".
+- How to play: fixed the Goal sentence that said shooting a real prop hurts the hunter; added fake-hit
+  cost, auto-taunt, EYES ON YOU and the Last Stand rifle.
+Not changed on purpose: auto-taunt stays 45 s (CoD 30 s), fake-hit cost 3 HP matches Fortnite, no
+prop stun flash or shape-change limit. Needs human play-testing: twin placement feel, step-up on
+stairs and kerbs, EYES ON YOU fairness (does it make props too safe?), audio bus balance.

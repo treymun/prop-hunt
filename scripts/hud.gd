@@ -1340,8 +1340,11 @@ var _watched_logged := false
 func _update_watched(me: Node, phase: int) -> void:
 	if _watched == null:
 		_watched = _label(22, HORIZONTAL_ALIGNMENT_CENTER)
+		# Marker font with a dark outline like the other banners: the plain 22 px label was hard to
+		# read against a bright sky (seen in the 4K play-test shots).
+		_watched.label_settings = UiTheme.marker_settings(34, Color(1.0, 0.5, 0.22), 8, UiTheme.INK)
 		_watched.text = "EYES ON YOU"
-		_watched.modulate = Color(1.0, 0.45, 0.2, 0.0)
+		_watched.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		add_child(_watched)
 		_watched.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_watched.offset_top = 118
@@ -1378,7 +1381,7 @@ func _update_watched(me: Node, phase: int) -> void:
 		print("[PH] %s: eyes on you (a hunter is aiming at this prop)" % Net.local_name)
 	if not on:
 		_watched_logged = false
-	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.012)
+	var pulse := 0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.012) # was 0.5-1.0: too see-through over a bright sky
 	_watched.modulate.a = move_toward(_watched.modulate.a, pulse if show else 0.0, get_process_delta_time() * 6.0)
 
 
