@@ -6957,58 +6957,105 @@ static func _def_school() -> Dictionary:
 	# boards hang on it), with its own seed so chairs and desk clutter differ.
 	for m: float in [1.0, -1.0]:
 		rj.seed = 51213 if m > 0.0 else 61213
-		# Classroom B: teacher's corner by the board (north-west).
-		blocks.append({"r": Vector4(-8.0 + m * 1.8, -18.3, 0.7, 1.5), "h": 0.76, "color": desk, "mat": "wood"})
-		_mx(fixed, m, 14, Vector3(-7.15, 0, -18.25), 90.0 + rj.randf_range(-30.0, 30.0)) # teacher chair
-		_mx(fixed, m, 18, Vector3(-6.25, 0.76, -18.55), 270)
-		_mx(fixed, m, binders, Vector3(-6.2, 0.76, -17.85), 268)
-		_mx(fixed, m, pencil_cup, Vector3(-6.0, 0.76, -18.95), 0)
-		_mx(fixed, m, 44, Vector3(-7.35, 0, -19.45), rj.randf_range(0.0, 360.0)) # globe (hero)
-		_mx(fixed, m, 6, Vector3(-5.4, 0, -19.38), rj.randf_range(-15.0, 15.0))
-		_mx(fixed, m, 111, Vector3(-4.7, 0, -19.45), rj.randf_range(-20.0, 20.0))
-		_mx(fixed, m, 124, Vector3(-7.0, 0, -12.0), 90) # projector cart
-		_mx(fixed, m, 6, Vector3(-2.6, 0, -11.62), rj.randf_range(-15.0, 15.0))
-		_mx(fixed, m, 6, Vector3(3.35, 0, -19.38), rj.randf_range(-15.0, 15.0))
-		# 12 two-pupil desks, 3 columns x 4 rows facing west, 1.2 m aisles and 1.3 m outer lanes.
-		var cols_b: Array[float] = [-18.25, -15.65, -13.05]
-		var rows_b: Array[float] = [-4.8, -2.9, -1.0, 0.9]
 		var seat_spots: Array = []
-		var empty_seats := {"1:1": true, "8:0": true} # two missing chairs (vacancies)
-		for ri in rows_b.size():
-			for ci in cols_b.size():
-				var dx: float = rows_b[ri] + rj.randf_range(-0.05, 0.05)
-				var dz: float = cols_b[ci] + rj.randf_range(-0.06, 0.06)
-				var di := ri * cols_b.size() + ci
-				_mx(fixed, m, 43, Vector3(dx, 0, dz), 90.0 + rj.randf_range(-2.0, 2.0))
-				for side in 2:
-					var sz := dz + (-0.3 if side == 0 else 0.3)
-					if empty_seats.has("%d:%d" % [di, side]):
-						continue
-					seat_spots.append(Vector3(dx + rj.randf_range(-0.1, 0.1), 0.75, sz + rj.randf_range(-0.05, 0.05)))
-					var cx := dx + 0.75 + rj.randf_range(0.0, 0.08)
-					var cyaw := 270.0 + rj.randf_range(-6.0, 6.0)
-					var roll := rj.randf()
-					var last_row := ri == rows_b.size() - 1
-					if roll < 0.34: # pulled out and turned
-						cx += rj.randf_range(0.05, 0.15) if last_row else rj.randf_range(0.2, 0.45)
-						cyaw += rj.randf_range(12.0, 30.0) * (1.0 if rj.randf() < 0.5 else -1.0)
-						sz += -0.04 if side == 0 else 0.04 # turned chairs splay apart
-					elif roll > 0.82: # clearly out of place: swung side-on to chat
-						cx += 0.1 if last_row else 0.3
-						cyaw = (180.0 if side == 0 else 0.0) + rj.randf_range(-25.0, 25.0)
-					_mx(fixed, m, school_chair, Vector3(cx, 0, sz + rj.randf_range(-0.04, 0.04)), cyaw)
-				# book bags beside 8 desks, one per row in each inner aisle
-				var bag_side := 0
-				if ci == 0 and ri % 2 == 0:
-					bag_side = 1
-				elif ci == 1:
-					bag_side = -1 if ri % 2 == 1 else 0
-					if ri % 2 == 1:
-						_mx(fixed, m, book_bag, Vector3(dx + 0.75 + rj.randf_range(-0.05, 0.1), 0, dz + 0.86), rj.randf_range(-12.0, 12.0))
-				elif ci == 2 and ri % 2 == 0:
-					bag_side = -1
-				if bag_side != 0:
-					_mx(fixed, m, book_bag, Vector3(dx + 0.75 + rj.randf_range(-0.05, 0.1), 0, dz + 0.86 * bag_side), rj.randf_range(-12.0, 12.0) + (180.0 if rj.randf() < 0.5 else 0.0))
+		if m < 0.0:
+			# Classroom B: teacher's corner by the board (north-west).
+			blocks.append({"r": Vector4(-8.0 + m * 1.8, -18.3, 0.7, 1.5), "h": 0.76, "color": desk, "mat": "wood"})
+			_mx(fixed, m, 14, Vector3(-7.15, 0, -18.25), 90.0 + rj.randf_range(-30.0, 30.0)) # teacher chair
+			_mx(fixed, m, 18, Vector3(-6.25, 0.76, -18.55), 270)
+			_mx(fixed, m, binders, Vector3(-6.2, 0.76, -17.85), 268)
+			_mx(fixed, m, pencil_cup, Vector3(-6.0, 0.76, -18.95), 0)
+			_mx(fixed, m, 44, Vector3(-7.35, 0, -19.45), rj.randf_range(0.0, 360.0)) # globe (hero)
+			_mx(fixed, m, 6, Vector3(-5.4, 0, -19.38), rj.randf_range(-15.0, 15.0))
+			_mx(fixed, m, 111, Vector3(-4.7, 0, -19.45), rj.randf_range(-20.0, 20.0))
+			_mx(fixed, m, 124, Vector3(-7.0, 0, -12.0), 90) # projector cart
+			_mx(fixed, m, 6, Vector3(-2.6, 0, -11.62), rj.randf_range(-15.0, 15.0))
+			_mx(fixed, m, 6, Vector3(3.35, 0, -19.38), rj.randf_range(-15.0, 15.0))
+			# 12 two-pupil desks, 3 columns x 4 rows facing west, 1.2 m aisles and 1.3 m outer lanes.
+			var cols_b: Array[float] = [-18.25, -15.65, -13.05]
+			var rows_b: Array[float] = [-4.8, -2.9, -1.0, 0.9]
+			var empty_seats := {"1:1": true, "8:0": true} # two missing chairs (vacancies)
+			for ri in rows_b.size():
+				for ci in cols_b.size():
+					var dx: float = rows_b[ri] + rj.randf_range(-0.05, 0.05)
+					var dz: float = cols_b[ci] + rj.randf_range(-0.06, 0.06)
+					var di := ri * cols_b.size() + ci
+					_mx(fixed, m, 43, Vector3(dx, 0, dz), 90.0 + rj.randf_range(-2.0, 2.0))
+					for side in 2:
+						var sz := dz + (-0.3 if side == 0 else 0.3)
+						if empty_seats.has("%d:%d" % [di, side]):
+							continue
+						seat_spots.append(Vector3(dx + rj.randf_range(-0.1, 0.1), 0.75, sz + rj.randf_range(-0.05, 0.05)))
+						var cx := dx + 0.75 + rj.randf_range(0.0, 0.08)
+						var cyaw := 270.0 + rj.randf_range(-6.0, 6.0)
+						var roll := rj.randf()
+						var last_row := ri == rows_b.size() - 1
+						if roll < 0.34: # pulled out and turned
+							cx += rj.randf_range(0.05, 0.15) if last_row else rj.randf_range(0.2, 0.45)
+							cyaw += rj.randf_range(12.0, 30.0) * (1.0 if rj.randf() < 0.5 else -1.0)
+							sz += -0.04 if side == 0 else 0.04 # turned chairs splay apart
+						elif roll > 0.82: # clearly out of place: swung side-on to chat
+							cx += 0.1 if last_row else 0.3
+							cyaw = (180.0 if side == 0 else 0.0) + rj.randf_range(-25.0, 25.0)
+						_mx(fixed, m, school_chair, Vector3(cx, 0, sz + rj.randf_range(-0.04, 0.04)), cyaw)
+					# book bags beside 8 desks, one per row in each inner aisle
+					var bag_side := 0
+					if ci == 0 and ri % 2 == 0:
+						bag_side = 1
+					elif ci == 1:
+						bag_side = -1 if ri % 2 == 1 else 0
+						if ri % 2 == 1:
+							_mx(fixed, m, book_bag, Vector3(dx + 0.75 + rj.randf_range(-0.05, 0.1), 0, dz + 0.86), rj.randf_range(-12.0, 12.0))
+					elif ci == 2 and ri % 2 == 0:
+						bag_side = -1
+					if bag_side != 0:
+						_mx(fixed, m, book_bag, Vector3(dx + 0.75 + rj.randf_range(-0.05, 0.1), 0, dz + 0.86 * bag_side), rj.randf_range(-12.0, 12.0) + (180.0 if rj.randf() < 0.5 else 0.0))
+		else:
+			# Classroom B (map pass 1.19.0): no longer A's mirror. Teacher's corner at the south end of
+			# the board wall, ten desks pushed into five face-to-face groups of four, a reading corner
+			# in the sixth slot, a 1.3 m centre aisle (x -1.7..-0.4) and a 1 m+ back lane.
+			blocks.append({"r": Vector4(-6.2, -12.8, 0.7, 1.5), "h": 0.76, "color": desk, "mat": "wood"})
+			fixed.append([14, Vector3(-7.15, 0, -12.85), 90.0 + rj.randf_range(-30.0, 30.0)]) # teacher chair
+			fixed.append([18, Vector3(-6.25, 0.76, -12.55), 270])
+			fixed.append([binders, Vector3(-6.2, 0.76, -13.25), 268])
+			fixed.append([pencil_cup, Vector3(-6.0, 0.76, -12.2), 0])
+			fixed.append([44, Vector3(-7.35, 0, -11.6), rj.randf_range(0.0, 360.0)]) # globe (hero)
+			fixed.append([6, Vector3(-5.4, 0, -11.6), rj.randf_range(-15.0, 15.0)])
+			fixed.append([111, Vector3(-4.7, 0, -11.55), rj.randf_range(-20.0, 20.0)])
+			fixed.append([124, Vector3(-7.0, 0, -18.9), 90]) # projector cart
+			fixed.append([6, Vector3(-2.6, 0, -11.62), rj.randf_range(-15.0, 15.0)])
+			fixed.append([6, Vector3(3.35, 0, -19.38), rj.randf_range(-15.0, 15.0)])
+			for pc: Vector2 in [Vector2(-3.0, -18.5), Vector2(0.9, -18.5), Vector2(-3.0, -15.6), Vector2(0.9, -15.6), Vector2(-3.0, -12.7)]:
+				for dside: float in [-1.0, 1.0]: # -1: the west desk, its pupils sit west of it facing east
+					var gdx := pc.x + dside * 0.3 + rj.randf_range(-0.03, 0.03)
+					fixed.append([43, Vector3(gdx, 0, pc.y + rj.randf_range(-0.04, 0.04)), (90.0 if dside < 0.0 else 270.0) + rj.randf_range(-3.0, 3.0)])
+					# chairs never pull out into the centre aisle, and only a little into the back lane
+					var pull_max := 0.25
+					if (pc.x < -1.0 and dside > 0.0) or (pc.x > -1.0 and dside < 0.0):
+						pull_max = 0.0
+					elif pc.x > -1.0:
+						pull_max = 0.1
+					for gsz: float in [-0.3, 0.3]:
+						seat_spots.append(Vector3(gdx + rj.randf_range(-0.1, 0.1), 0.75, pc.y + gsz + rj.randf_range(-0.05, 0.05)))
+						var gcx := pc.x + dside * 1.05
+						var gyaw := (90.0 if dside < 0.0 else 270.0) + rj.randf_range(-6.0, 6.0)
+						var groll := rj.randf()
+						if groll < 0.3 and pull_max > 0.0: # pulled out and turned
+							gcx += dside * rj.randf_range(0.05, pull_max)
+							gyaw += rj.randf_range(12.0, 30.0) * (1.0 if rj.randf() < 0.5 else -1.0)
+						elif groll > 0.85: # swung side-on to chat
+							gyaw = (180.0 if gsz < 0.0 else 0.0) + rj.randf_range(-25.0, 25.0)
+						fixed.append([school_chair, Vector3(gcx, 0, pc.y + gsz * 1.05 + rj.randf_range(-0.03, 0.03)), gyaw])
+			for gbb: Vector2 in [Vector2(-4.05, -17.6), Vector2(-1.95, -19.4), Vector2(-0.15, -17.6), Vector2(1.95, -19.4),
+					Vector2(-4.05, -14.7), Vector2(1.95, -14.7), Vector2(-1.95, -13.6), Vector2(-4.0, -11.75)]:
+				fixed.append([book_bag, Vector3(gbb.x, 0, gbb.y), rj.randf_range(-12.0, 12.0) + (180.0 if rj.randf() < 0.5 else 0.0)])
+			# reading corner in the empty group slot
+			fixed.append([bean_bag, Vector3(0.3, 0, -12.45), 20.0])
+			fixed.append([bean_bag, Vector3(1.6, 0, -12.0), -15.0])
+			fixed.append([textbooks, Vector3(0.9, 0, -13.4), rj.randf_range(-20.0, 20.0)])
+			fixed.append([textbooks, Vector3(1.4, 0.0, -13.1), rj.randf_range(-20.0, 20.0)])
+			fixed.append([bottle, Vector3(0.95, 0, -11.6), 0])
+			fixed.append([pencil_case, Vector3(0.4, 0, -13.4), rj.randf_range(0.0, 360.0)])
 		# Desk-top clutter: 20 small things over 22 seats, leaving two bare places.
 		for i in range(seat_spots.size() - 1, 0, -1):
 			var j := rj.randi_range(0, i)
@@ -7018,9 +7065,9 @@ static func _def_school() -> Dictionary:
 		var desk_items: Array = [textbooks, textbooks, textbooks, textbooks, pencil_cup, pencil_cup, pencil_cup,
 			pencil_cup, pencil_case, pencil_case, pencil_case, pencil_case, bottle, bottle, bottle, bottle, bottle,
 			lunchbox, lunchbox, lunchbox]
-		for k in desk_items.size():
+		for k in (desk_items.size() if m < 0.0 else desk_items.size() - 2): # B: 18 over 20 seats
 			_mx(fixed, m, desk_items[k], seat_spots[k], rj.randf_range(0.0, 360.0))
-		_mx(fixed, m, lunchbox, Vector3(-1.7, 0, -14.2), rj.randf_range(0.0, 360.0)) # dropped by a bag
+		_mx(fixed, m, lunchbox, Vector3(-2.1, 0, -14.2), rj.randf_range(0.0, 360.0)) # dropped by a bag (out of B's centre aisle)
 		# Back wall: two bookshelves, a cabinet with binders, the cubby with bags.
 		_mx(fixed, m, 28, Vector3(3.62, 0, -16.65), 270)
 		_mx(fixed, m, 28, Vector3(3.62, 0, -15.62), 270)
@@ -7068,7 +7115,7 @@ static func _def_school() -> Dictionary:
 		fixed.append([office_chair, Vector3(ix3 + rj.randf_range(-0.1, 0.1), 0, -7.75), 180.0 + rj.randf_range(-30.0, 30.0)])
 	for dfan: Vector3 in [Vector3(-23.45, 0.75, -4.55), Vector3(-23.5, 0.75, -8.3), Vector3(-19.6, 0.75, -8.9)]:
 		fixed.append([PropLibrary.id_of("Desk Fan"), dfan, rj.randf_range(0.0, 360.0)])
-	for cpc: Vector3 in [Vector3(-19.75, 0.75, -4.45), Vector3(-23.55, 0.75, -6.9), Vector3(-21.0, 0.75, -9.0)]:
+	for cpc: Vector3 in [Vector3(-19.35, 0.75, -4.45), Vector3(-23.55, 0.75, -6.9), Vector3(-21.0, 0.75, -9.0)]:
 		fixed.append([pencil_cup, cpc, 0])
 	for cbt: Vector3 in [Vector3(-23.45, 0.75, -5.6), Vector3(-18.3, 0.75, -4.4), Vector3(-20.0, 0.75, -9.25)]:
 		fixed.append([bottle, cbt, rj.randf_range(0.0, 360.0)])
@@ -7190,7 +7237,7 @@ static func _def_school() -> Dictionary:
 		fixed.append([music_stand, Vector3(ms.x, 0, ms.y), 90.0 + rj.randf_range(-15.0, 15.0)])
 	for mb: Vector2 in [Vector2(-3.45, -9.75), Vector2(-3.55, -5.6), Vector2(-3.4, -4.75)]:
 		fixed.append([book_bag, Vector3(mb.x, 0, mb.y), rj.randf_range(0.0, 360.0)])
-	for mw: Vector2 in [Vector2(-4.7, -9.55), Vector2(-4.65, -5.75), Vector2(-3.7, -9.05), Vector2(-5.75, -4.85)]:
+	for mw: Vector2 in [Vector2(-4.7, -9.55), Vector2(-4.65, -5.75), Vector2(-3.45, -8.95), Vector2(-5.75, -4.85)]:
 		fixed.append([bottle, Vector3(mw.x, 0, mw.y), rj.randf_range(0.0, 360.0)])
 
 	rj.seed = 51215
@@ -7292,7 +7339,7 @@ static func _def_school() -> Dictionary:
 	var filing := PropLibrary.id_of("Filing Cabinet")
 	rj.seed = 51226
 	# Staff room: kitchenette on the north wall, a six-seat table, the sofa group by the south wall.
-	blocks.append({"r": Vector4(15.9, -19.15, 4.6, 0.9), "h": 0.95, "color": cream, "mat": "painted", "top": [53, 12, 46], "n": 3})
+	blocks.append({"r": Vector4(15.9, -19.15, 4.6, 0.9), "h": 0.95, "color": cream, "mat": "painted", "top": [53, 12, 46, lunchbox], "n": 4})
 	blocks.append({"r": Vector4(11.3, -19.2, 2.4, 0.8), "h": 1.8, "color": Color(0.78, 0.76, 0.7), "mat": "painted", "top": [32, 33], "n": 2})
 	blocks.append({"r": Vector4(12.8, -14.6, 2.8, 1.4), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	fixed.append([5, Vector3(9.0, 0, -19.05), 0]) # fridge
@@ -7319,7 +7366,7 @@ static func _def_school() -> Dictionary:
 	fixed.append([15, Vector3(8.6, 0, -10.55), 0])
 	fixed.append([28, Vector3(14.7, 0, -10.375), 180])
 	fixed.append([28, Vector3(15.75, 0, -10.375), 180])
-	fixed.append([lunchbox, Vector3(14.2, 0.95, -19.0), rj.randf_range(-20.0, 20.0)])
+	rj.randf_range(-20.0, 20.0) # (the lunchbox is part of the counter top now: it clipped the coffee maker)
 	for ctb: Vector3 in [Vector3(9.75, 0.5, -12.7), Vector3(9.75, 0.5, -12.1), Vector3(15.2, 0, -10.75)]:
 		fixed.append([textbooks, ctb, rj.randf_range(-25.0, 25.0)])
 	fixed.append([6, Vector3(12.3, 0, -18.45), rj.randf_range(-10.0, 10.0)])
@@ -7581,8 +7628,10 @@ static func _def_school() -> Dictionary:
 		[Vector2(-18.0, 13.0), 1.3, "z"], [Vector2(-18.0, 17.5), 1.3, "z"], [Vector2(-19.4, 14.6), 1.3, "x"],
 	])
 	rj.seed = 51231
-	blocks.append({"r": Vector4(-18.0, 9.0, 0.8, 6.0), "h": 0.95, "color": Color(0.62, 0.65, 0.66), "mat": "metal", "top": [46], "n": 3})
-	for jbz: float in [9.9, 10.7]:
+	blocks.append({"r": Vector4(-18.0, 9.0, 0.8, 6.0), "h": 0.95, "color": Color(0.62, 0.65, 0.66), "mat": "metal"})
+	for tbz: float in [7.6, 8.9, 10.2]: # trays placed, not scattered: a random one kept landing on a juice
+		fixed.append([46, Vector3(-18.0, 0.95, tbz), 90.0 + rj.randf_range(-10.0, 10.0)])
+	for jbz: float in [6.3, 6.85]: # at the counter's south end (MapDressing adds one at 11.5)
 		fixed.append([PropLibrary.id_of("Juice Bottles"), Vector3(-18.0, 0.95, jbz), 90.0 + rj.randf_range(-10.0, 10.0)])
 	# Kitchen: counter and stoves, an island, fridge and freezer, milk crates by the hatch.
 	blocks.append({"r": Vector4(-23.45, 9.0, 0.7, 6.0), "h": 0.95, "color": Color(0.62, 0.65, 0.66), "mat": "metal", "top": [12, 53, 46], "n": 3})
@@ -7636,7 +7685,7 @@ static func _def_school() -> Dictionary:
 				fixed.append([lunch_items[(caf_seat + it * 3) % lunch_items.size()], Vector3(ix, 0.76, iz), rj.randf_range(-20.0, 20.0)])
 	# Two stool tables by the east wall.
 	var stool := PropLibrary.id_of("Stool")
-	for stz: float in [9.4, 14.6]:
+	for stz: float in [9.4, 15.5]: # 2 m+ off pair 2's hunter point (map pass 1.19.0)
 		blocks.append({"r": Vector4(-4.4, stz, 1.1, 1.1), "h": 0.76, "color": Color(0.72, 0.6, 0.42), "mat": "wood", "table": true})
 		for so: Vector2 in [Vector2(-0.92, 0), Vector2(0.92, 0), Vector2(0, -0.92), Vector2(0, 0.92)]:
 			fixed.append([stool, Vector3(-4.4 + so.x + rj.randf_range(-0.04, 0.04), 0, stz + so.y + rj.randf_range(-0.04, 0.04)), rj.randf_range(0.0, 90.0)])
@@ -7770,14 +7819,15 @@ static func _def_school() -> Dictionary:
 	var y_bike := PropLibrary.id_of("Bicycle")
 	var y_sports := PropLibrary.id_of("Sports Bag")
 	# North-west picnic spot: two tables, cooler, bin pair.
-	for ypt: Vector2 in [Vector2(-24.6, -25.6), Vector2(-24.6, -22.4)]:
+	for ypt: Vector2 in [Vector2(-24.6, -26.9), Vector2(-24.6, -21.0)]: # apart: pair 0's hunter point was between
 		fixed.append([39, Vector3(ypt.x, 0, ypt.y), 0])
 		fixed.append([46, Vector3(ypt.x - 0.4, 0.79, ypt.y + rj.randf_range(-0.2, 0.2)), rj.randf_range(-20.0, 20.0)])
 		fixed.append([bottle, Vector3(ypt.x + 0.35, 0.79, ypt.y + 0.15), 0])
 		fixed.append([lunchbox, Vector3(ypt.x + 0.1, 0.79, ypt.y - 0.25), rj.randf_range(-30.0, 30.0)])
-	fixed.append([PropLibrary.id_of("Cooler"), Vector3(-26.85, 0, -24.0), 90.0 + rj.randf_range(-10.0, 10.0)])
+	fixed.append([PropLibrary.id_of("Cooler"), Vector3(-26.85, 0, -27.2), 90.0 + rj.randf_range(-10.0, 10.0)])
 	fixed.append([6, Vector3(-26.95, 0, -20.95), 0])
 	fixed.append([111, Vector3(-26.95, 0, -21.6), 0])
+	fixed.append([111, Vector3(-26.95, 0, -20.3), 0]) # its own pair, so no automatic twin lands on pair 0's point
 	# North strip: bench + bin groups alternating sides, bike parking in the middle.
 	fixed.append([y_bench, Vector3(-14.5, 0, -26.95), 0])
 	fixed.append([6, Vector3(-13.25, 0, -27.0), rj.randf_range(-8.0, 8.0)])
@@ -8005,10 +8055,11 @@ static func _def_school() -> Dictionary:
 				book_cols[bin_j % book_cols.size()]])
 			panels.append([_mxv(m, Vector3(3.37, 0.52, -12.5 + float(bin_j) * 0.5)), Vector3(0.05, 0.26, 0.34),
 				book_cols[(bin_j + 2) % book_cols.size()], "fabric"])
-		panels.append([_mxv(m, Vector3(-5.84, 0.42, -18.3)), Vector3(0.03, 0.52, 1.46), Color(0.57, 0.43, 0.28)])
-		panels.append([_mxv(m, Vector3(-5.84, 0.1, -18.3)), Vector3(0.03, 0.14, 1.46), Color(0.3, 0.21, 0.13)])
+		var tdz := -18.3 if m < 0.0 else -12.8 # B's teacher desk moved south (map pass 1.19.0)
+		panels.append([_mxv(m, Vector3(-5.84, 0.42, tdz)), Vector3(0.03, 0.52, 1.46), Color(0.57, 0.43, 0.28)])
+		panels.append([_mxv(m, Vector3(-5.84, 0.1, tdz)), Vector3(0.03, 0.14, 1.46), Color(0.3, 0.21, 0.13)])
 		for oz2: float in [-0.4, 0.4]:
-			panels.append([_mxv(m, Vector3(-5.82, 0.48, -18.3 + oz2)), Vector3(0.02, 0.035, 0.4), Color(0.28, 0.3, 0.32)])
+			panels.append([_mxv(m, Vector3(-5.82, 0.48, tdz + oz2)), Vector3(0.02, 0.035, 0.4), Color(0.28, 0.3, 0.32)])
 	# Science prep bench edge and a periodic-table style chart above it.
 	panels.append([Vector3(7.08, 0.9, -13.9), Vector3(0.03, 0.05, 2.8), Color(0.55, 0.57, 0.6), "metal"])
 	panels.append([Vector3(4.22, 2.05, -13.4), Vector3(0.02, 1.0, 1.7), Color(0.95, 0.95, 0.92)])
@@ -8497,6 +8548,21 @@ static func _def_school() -> Dictionary:
 		[Vector3(-13.0, 2.9, 20.45), Color(1.0, 0.82, 0.55), 6.0, 0.9],
 		[Vector3(10.0, 2.9, 20.45), Color(1.0, 0.82, 0.55), 6.0, 0.9],
 	]
+	# --- map pass (1.19.0): gym south sideline, lobby companions, yard picnic copies (see WORKLOG)
+	_put(fixed, [
+		# Gym: a bench row on the south sideline facing the court (the court stays clear)
+		[37, 5.0, 0.0, 16.55, 180.0], [37, 7.0, 0.0, 16.55, 180.0], [37, 9.0, 0.0, 16.55, 180.0],
+		[g_sports, 4.6, 0.0, 15.95, 15.0], [g_sports, 6.4, 0.0, 15.95, -20.0], [g_sports, 8.2, 0.0, 15.9, 10.0], [g_sports, 9.6, 0.0, 15.95, -5.0],
+		[bottle, 5.4, 0.0, 15.9, 0.0], [bottle, 7.5, 0.0, 15.85, 0.0], [bottle, 8.8, 0.0, 15.8, 0.0], [bottle, 10.15, 0.0, 16.2, 0.0],
+		[g_water, 10.8, 0.0, 16.5, 5.0], [g_water, 11.25, 0.0, 16.5, -8.0],
+		[gym_mat, 16.9, 0.0, 16.6, 0.0], [gym_mat, 16.9, 0.55, 16.6, 3.0], [ball_cart, 14.0, 0.0, 16.55, 4.0],
+		# Entrance lobby: a second umbrella stand and book bag (2.5 m+ off pair 0's prop point)
+		[PropLibrary.id_of("Umbrella Stand"), 23.55, 0.0, -1.95, 90.0], [book_bag, 21.7, 0.0, -2.9, 160.0],
+		# Yard: a couple of lunches on the ground by the south tables
+		[lunchbox, -5.9, 0.0, 25.6, 30.0], [bottle, 6.4, 0.0, 24.1, 0.0]
+	])
+	_off_seats(fixed)
+
 	return {
 		"name": "School",
 		"desc": "Two classroom wings (computer lab, library, music, art, science, lost property), toilets, nurse and offices off the locker hallway, a staff suite, cafeteria with kitchen, gym with PE store and changing room, and the school yard.",
