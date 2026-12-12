@@ -234,6 +234,7 @@ var _bot_freecam_time := 0.0
 var _bot_freecam_start := Vector3.ZERO
 var _last_step_pos := Vector3.ZERO
 var _step_dist := 0.0
+var _left_foot := false # whose print comes next in the snow
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
 var _seek_nav: BotBrain = null # --bot-seek: navmesh walking for the test hunter
@@ -1342,6 +1343,7 @@ func _cycle_spectate(step: int) -> void:
 func _footsteps(is_self: bool) -> void:
 	var p := global_position
 	var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
+	var heading := p - _last_step_pos
 	_last_step_pos = p
 	if not alive or moved > 1.0 or moved < 0.001:
 		return
@@ -1358,6 +1360,10 @@ func _footsteps(is_self: bool) -> void:
 		return # jumping or falling: no footstep (the landing thud covers touchdown); the stride carries on
 	var group := str(PH.STEP_SURFACE.get(under, ""))
 	var snd := "step" if group == "" else "step_" + group
+	if not is_prop and _game().weather == PH.WEATHER_SNOW:
+		var way := Vector3(heading.x, 0, heading.z) * 100.0 # two prints for each step sound: a stride is two metres
+		MapWeather.step(p - way.normalized() * PH.HUNTER_STRIDE * 0.5, way, not _left_foot)
+		MapWeather.step(p, way, _left_foot)
 	if is_prop:
 		snd = "scrape_soft" if group == "grass" or group == "carpet" else "scrape"
 	Sfx.play_at(_game(), snd, p, vol, 6.0, not is_self) # others' steps are muffled through walls and floors

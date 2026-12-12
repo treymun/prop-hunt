@@ -92,6 +92,7 @@ render_mode world_vertex_coords, diffuse_burley;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0; uniform float ice = 0.0;
 uniform vec4 box; // centre x, centre z, half width, half depth
+uniform vec3 ducks[24]; uniform int duck_count = 0; // x, z, how strong its rings are
 varying vec3 wp;
 void vertex() { wp = VERTEX; }
 float h(vec2 p) {
@@ -109,17 +110,37 @@ void fragment() {
 	vec2 p = wp.xz; float e = 0.06;
 	float a = h(p); vec2 g = vec2(h(p + vec2(e, 0.0)) - a, h(p + vec2(0.0, e)) - a) / e;
 	if (rain > 0.0) { float r0 = drop(p * 2.2); g += vec2(drop((p + vec2(e, 0.0)) * 2.2) - r0, drop((p + vec2(0.0, e)) * 2.2) - r0) * 1.5 * rain; }
+	vec2 rings = vec2(0.0); // round everything that bobs
+	for (int i = 0; i < duck_count; i++) {
+		vec2 to = p - ducks[i].xy; float d = length(to);
+		if (d < 1.5) { rings += to / max(d, 0.01) * cos(d * 34.0 - TIME * 5.0) * smoothstep(0.1, 0.2, d) * pow(1.0 - d / 1.5, 2.0) * ducks[i].z; }
+	}
+	g += rings * 0.9 * (1.0 - ice);
 	vec3 n = normalize(vec3(-g.x * 0.2, 1.0, -g.y * 0.2));
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), ice * 0.9));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec2 q = box.zw - abs(p - box.xy);
-	float edge = smoothstep(0.0, 1.3, min(q.x, q.y)); // shallow at the rim, deep in the middle
+	float rim = min(q.x, q.y) + (a - 0.85) * 0.22;
+	float edge = smoothstep(0.0, 1.3, rim); // shallow at the rim, deep in the middle
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec3 deep = mix(vec3(0.10, 0.20, 0.17), vec3(0.015, 0.075, 0.095), edge);
 	deep += vec3(0.05, 0.09, 0.08) * smoothstep(1.05, 1.35, a);
 	deep = mix(deep, vec3(0.62, 0.72, 0.78), ice * 0.75);
-	ALBEDO = mix(deep, vec3(0.35, 0.5, 0.62), f * 0.35);
-	ROUGHNESS = mix(0.06, 0.28, ice); SPECULAR = 0.6; METALLIC = 0.0;
+	// clear water over pebbles along the rim, seen a little bent by the ripples
+	vec2 bed = p + g * 0.02;
+	float stone = texture(noise, bed * 1.7).r * 0.6 + texture(noise, bed * 4.3).r * 0.4;
+	vec3 pebbles = mix(vec3(0.07, 0.065, 0.045), vec3(0.3, 0.27, 0.2), smoothstep(0.3, 0.7, stone));
+	float caustic = smoothstep(0.82, 1.0, 1.0 - abs(texture(noise, p * 0.9 + vec2(TIME * 0.03, 0.0)).r - texture(noise, p * 0.9 - vec2(0.0, TIME * 0.026)).r) * 2.2);
+	pebbles += vec3(0.1, 0.11, 0.08) * caustic;
+	deep = mix(deep, pebbles, (1.0 - smoothstep(0.1, 0.75, rim)) * 0.85 * (1.0 - ice));
+	// foam lapping at the stones
+	float lap = 0.015 + 0.03 * sin(TIME * 0.9 + (p.x + p.y) * 1.3);
+	float froth = texture(noise, p * 2.6 + g * 0.05 + vec2(TIME * 0.02)).r;
+	float foam = smoothstep(lap + 0.05, lap - 0.04, rim + (froth - 0.5) * 0.3) * smoothstep(0.35, 0.6, froth);
+	foam += smoothstep(0.02, 0.0, abs(rim - lap * 2.6 - (froth - 0.5) * 0.12)) * 0.35;
+	foam = clamp(foam, 0.0, 1.0) * (1.0 - ice);
+	ALBEDO = mix(mix(deep, vec3(0.35, 0.5, 0.62), f * 0.35), vec3(0.5, 0.56, 0.58), foam * 0.75);
+	ROUGHNESS = mix(mix(0.06, 0.28, ice), 0.8, foam); SPECULAR = 0.6; METALLIC = 0.0;
 }
 """
 const PAD := """
@@ -184,6 +205,8 @@ const FANS := {
 const FIELD := 22.0 # metres across the patch of blades that follows the camera
 
 static var _pond := Rect2()
+static var _rings := {} # where something bobbed -> when (seconds); one that swims leaves a wake
+var _water_mat: ShaderMaterial
 
 var _hands: Array = [] # [node, 0 hour / 1 minute / 2 second]
 var _ducks: Array = [] # [visual, body, rest position]
@@ -208,6 +231,7 @@ static func bob(at: Vector3) -> Transform3D:
 	if at.y > 0.2 or not _pond.has_point(Vector2(at.x, at.z)):
 		return Transform3D.IDENTITY
 	var t := Time.get_ticks_msec() * 0.001
+	_rings[Vector2i(roundi(at.x * 12.0), roundi(at.z * 12.0))] = t # the water makes rings round whatever bobs
 	var a := t * 1.35 + at.x * 1.7 + at.z * 1.3
 	return Transform3D(Basis.from_euler(Vector3(sin(a * 0.83) * 0.035, sin(a * 0.31) * 0.05, cos(a) * 0.045)),
 		Vector3(0, 0.02 + sin(a) * 0.014, 0))
@@ -220,6 +244,7 @@ static func of(map: Node3D) -> MapLife:
 ## First step of a map build: the node that the clocks, fans and washing are hung on.
 static func begin(map: Node3D, map_id: int) -> void:
 	_pond = Rect2(16.2, 22.2, 9.6, 5.6) if map_id == 4 else Rect2()
+	_rings.clear()
 	if quiet():
 		return
 	var life := MapLife.new()
@@ -254,6 +279,18 @@ static func finish(map: Node3D, d: Dictionary, map_id: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _water_mat != null and not _rings.is_empty():
+		var now := Time.get_ticks_msec() * 0.001
+		var list := PackedVector3Array()
+		for k: Vector2i in _rings.keys():
+			var left := 1.0 - (now - float(_rings[k])) / 0.6
+			if left <= 0.0:
+				_rings.erase(k)
+			elif list.size() < 24:
+				list.append(Vector3(k.x / 12.0, k.y / 12.0, left))
+		_water_mat.set_shader_parameter("duck_count", list.size())
+		list.resize(24)
+		_water_mat.set_shader_parameter("ducks", list)
 	for k: Array in _ducks:
 		if is_instance_valid(k[0]) and is_instance_valid(k[1]):
 			var v := k[0] as Node3D
@@ -433,6 +470,18 @@ func _water() -> void:
 	mi.position = Vector3(c.x, 0.046, c.y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	_water_mat = m
+	if Materials.quality() >= Materials.QUALITY_MEDIUM: # trees and hedge mirrored in it, taken once
+		var p := ReflectionProbe.new()
+		p.name = "PondMirror"
+		p.size = Vector3(_pond.size.x + 0.4, 1.2, _pond.size.y + 0.4)
+		p.position = Vector3(c.x, 0.5, c.y)
+		p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		p.update_mode = ReflectionProbe.UPDATE_ONCE
+		p.cull_mask = 1 | MapLight.SWAYING
+		p.max_distance = 90.0
+		p.blend_distance = 0.0
+		add_child(p)
 	var pad := ShaderMaterial.new()
 	pad.shader = Fx.shader("pad", PAD)
 	var mesh := _pad_mesh()
@@ -630,6 +679,9 @@ func fan(at: Vector3, ceiling: float, r: float, blades: int, speed: float, colou
 ## Snow on leaves, hedges and grass; rings or ice on the pond.
 static func weather(map: Node3D, kind: int) -> void:
 	var snow := 1.0 if kind == PH.WEATHER_SNOW else 0.0
+	var mirror := map.find_child("PondMirror", true, false) as ReflectionProbe
+	if mirror: # moving it takes the picture again
+		mirror.position.y = 0.5 + 0.01 * (kind + 1)
 	for n: Node in map.find_children("*", "GeometryInstance3D", true, false):
 		var m := (n as GeometryInstance3D).material_override as ShaderMaterial
 		if m == null:

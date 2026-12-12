@@ -7,6 +7,8 @@ extends Node3D
 ##    The same on every graphics setting. Hunters and guns stay out of it (see `dry`).
 ##  - `particles`: the streaks or flakes around the local camera (game.gd moves them and adds the roof map).
 ##  - splashes: little rings where drops land, found with a few rays a frame. Never on a prop, real or fake.
+##  - in snow: loose snow drifting over the ground, and hunters leave prints that fill up again. Props
+##    leave none: a disguise that gave itself away by its tracks would be a new rule.
 ##  - `lamps`: soft light cones and halos under the outdoor lamps at night.
 
 const SNOW_LAMP := 0.4 # outdoor lamps on lying snow at night
@@ -43,13 +45,63 @@ void fragment() {
 }
 """
 
+## Loose snow sliding over the ground: a thin sheet just above it, cut to where the sky is open.
+const DRIFT := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform sampler2D open : repeat_disable, filter_linear;
+uniform vec4 tint : source_color; uniform float reach = 30.0; uniform float shift = 0.0;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz; vec2 wind = normalize(vec2(1.0, 0.35)); vec2 across = vec2(-wind.y, wind.x);
+	vec2 q = vec2(dot(p, wind), dot(p, across)); float t = TIME * 2.1 + shift * 37.0;
+	q.y += sin(q.x * 0.35 + t * 0.3) * 0.5;
+	float band = texture(noise, vec2((q.x - t * 0.8) * 0.02, q.y * 0.05 + shift)).r; // gusts
+	float wisp = texture(noise, vec2((q.x - t) * 0.07, q.y * 0.55 + shift)).r * 0.65 + texture(noise, vec2((q.x - t * 1.3) * 0.19, q.y * 1.5)).r * 0.35;
+	float a = smoothstep(0.52, 0.85, wisp) * smoothstep(0.42, 0.68, band);
+	float sky = texture(open, p / (reach * 2.0) + 0.5).r;
+	float far = length(wp - CAMERA_POSITION_WORLD);
+	ALBEDO = tint.rgb; ALPHA = a * tint.a * smoothstep(0.6, 1.0, sky) * smoothstep(0.6, 2.5, far) * smoothstep(45.0, 25.0, far);
+}
+"""
+
+## A boot print: darkens what it lies on, with a lighter rim, and fills up again.
+const PRINT := """
+shader_type spatial;
+render_mode unshaded, blend_mul, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform float now = 0.0; uniform float life = 30.0;
+varying float k;
+void vertex() {
+	k = (now - INSTANCE_CUSTOM.x - INSTANCE_CUSTOM.z) / life;
+	if (k > 1.0 || k < 0.0) { VERTEX = vec3(0.0); }
+	// paths and mats are drawn up to 6 cm above the ground that feet stand on: pull the print towards the
+	// camera until it is on top of them (it stays at the same place on the screen)
+	float high = CAMERA_POSITION_WORLD.y - (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * (1.0 - clamp(0.06 / max(high, 0.01), 0.0, 0.25));
+	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
+}
+float blob(vec2 p, vec2 c, vec2 r) { return length((p - c) / r) - 1.0; }
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float d = min(blob(p, vec2(0.06, -0.3), vec2(0.62, 0.52)), blob(p, vec2(0.0, 0.58), vec2(0.46, 0.3))); // sole and heel
+	d = min(d, max(abs(p.x) - 0.34, abs(p.y - 0.25) - 0.25));
+	float tread = 0.9 + 0.1 * step(0.5, fract(p.y * 5.0));
+	float inside = smoothstep(0.08, -0.16, d); float rim = smoothstep(0.34, 0.1, d) * (1.0 - inside);
+	float there = (1.0 - smoothstep(0.35, 1.0, k)) * smoothstep(26.0, 12.0, length(VERTEX));
+	vec3 hole = vec3(0.5, 0.59, 0.74) * tread;
+	ALBEDO = mix(vec3(1.0), mix(vec3(1.0 + rim * 0.1), hole, inside), there);
+}
+"""
+
 const SPLASH := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 tint : source_color; uniform float now = 0.0; uniform float life = 0.3;
 varying float k; varying float kind;
 void vertex() {
-	k = (now - INSTANCE_CUSTOM.x) / life; kind = UV2.x;
+	k = (now - INSTANCE_CUSTOM.x - INSTANCE_CUSTOM.z) / life; kind = UV2.x;
 	float r = INSTANCE_CUSTOM.y * (kind < 0.5 ? mix(0.25, 1.0, sqrt(clamp(k, 0.0, 1.0))) : mix(0.5, 1.0, k));
 	VERTEX.xz *= r; VERTEX.y *= INSTANCE_CUSTOM.y * 4.0 * k * (1.0 - k) * 1.6;
 	if (k > 1.0 || k < 0.0) { VERTEX = vec3(0.0); }
@@ -88,6 +140,11 @@ var _mm: MultiMesh = null
 var _mat: ShaderMaterial = null
 var _next := 0
 var _due := 0.0
+var _open: Image = null # in snow: where the sky is open, for the prints
+var _half := 0.0
+var _prints: MultiMesh = null
+var _print_mat: ShaderMaterial = null
+static var _here: MapWeather = null # the one on this screen
 
 
 ## Keeps snow and wet shine off hunters and guns: they would turn white under the sky and back indoors.
@@ -188,6 +245,14 @@ static func dress(map: Node3D, d: Dictionary, weather: int, night := false) -> v
 				full_tex, one_tex, mix, 0.0)
 	if not snow:
 		root._start_splashes()
+		return
+	root._open = s["open"]
+	root._half = reach
+	_here = root
+	root._start_prints()
+	if Materials.quality() >= Materials.QUALITY_MEDIUM:
+		for i in 2:
+			root._drift(i, reach, _tex((s["open"] as Image).duplicate()))
 
 
 ## Fresh snow throws back two to three times as much light as grass or asphalt: at full strength the
@@ -204,6 +269,12 @@ static func _dim_lamps(map: Node3D, d: Dictionary, snowy_night: bool) -> void:
 			lamp.set_meta("full", lamp.light_energy)
 		var dim := snowy_night and _under_sky(s, lamp.position)
 		lamp.light_energy = float(lamp.get_meta("full")) * (SNOW_LAMP if dim else 1.0)
+
+
+## When an instance appeared, for its shader. These four numbers are kept with 11 bits each, so the
+## seconds and their fraction go in separately (in one number, every splash was half a second off after a few minutes).
+static func _born(now: float, size: float) -> Color:
+	return Color(floorf(now), size, now - floorf(now), 0.0)
 
 
 static func _under_sky(s: Dictionary, at: Vector3) -> bool:
@@ -231,6 +302,74 @@ func _decal(at: Vector3, size: Vector3, colour: Texture2D, orm: Texture2D, mix: 
 	d.normal_fade = 0.72 # only what faces up
 	d.cull_mask = MapLight.DECALS_ON
 	add_child(d)
+
+
+# ------------------------------------------------------------------ loose snow and boot prints
+
+func _drift(i: int, reach: float, open: Texture2D) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("drift", DRIFT)
+	m.set_shader_parameter("noise", MapSky.noise_tex())
+	m.set_shader_parameter("open", open)
+	m.set_shader_parameter("reach", reach)
+	m.set_shader_parameter("shift", i * 0.37)
+	var lit := lerpf(Fx.ambient, 1.0, 0.25)
+	m.set_shader_parameter("tint", Color(0.96 * lit, 0.98 * lit, lit, 0.42))
+	var mi := MeshInstance3D.new()
+	mi.name = "Drift%d" % i
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * reach * 2.0
+	mi.mesh = pm
+	mi.material_override = m
+	mi.position.y = 0.09 + i * 0.13
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 2
+	add_child(mi)
+
+
+func _start_prints() -> void:
+	_prints = MultiMesh.new()
+	_prints.transform_format = MultiMesh.TRANSFORM_3D
+	_prints.use_custom_data = true
+	var q := PlaneMesh.new()
+	q.size = Vector2(0.15, 0.34)
+	_prints.mesh = q
+	_prints.instance_count = 260
+	for i in _prints.instance_count:
+		_prints.set_instance_custom_data(i, Color(-100, 0, 0))
+	_print_mat = ShaderMaterial.new()
+	_print_mat.shader = Fx.shader("print", PRINT)
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Prints"
+	mi.multimesh = _prints
+	mi.material_override = _print_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-200, -5, -200), Vector3(400, 60, 400))
+	mi.layers = 2
+	add_child(mi)
+
+
+## A hunter put a foot down: a print if snow lies there. `heading` = the way it walks.
+static func step(at: Vector3, heading: Vector3, left: bool) -> void:
+	if _here == null or not is_instance_valid(_here) or _here._prints == null or heading.length() < 0.01:
+		return
+	if not _under_sky({"open": _here._open, "half": _here._half}, at) or at.y > SNOW_DEPTH:
+		return
+	var ahead := Vector3(heading.x, 0, heading.z).normalized()
+	var from := at + ahead.cross(Vector3.UP) * (-0.11 if left else 0.11) + Vector3.UP * 0.4
+	var hit := _here.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.8, PH.LAYER_WORLD))
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.75:
+		return
+	var o := hit["collider"] as Node
+	if o == null or o.is_in_group("decoy") or o.has_meta("look_id") or o.has_meta("prop_id"):
+		return
+	var up: Vector3 = hit["normal"]
+	var right := ahead.cross(up).normalized()
+	var t := Transform3D(Basis(right * (-1.0 if left else 1.0), up, right.cross(up)), hit["position"] as Vector3 + up * 0.02)
+	_here._prints.set_instance_transform(_here._next, t)
+	_here._prints.set_instance_custom_data(_here._next, _born(float(Time.get_ticks_msec() % 1000000) * 0.001, 0.0))
+	_here._next = (_here._next + 1) % _here._prints.instance_count
 
 
 # ------------------------------------------------------------------ splashes
@@ -271,6 +410,8 @@ func _start_splashes() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _print_mat != null:
+		_print_mat.set_shader_parameter("now", float(Time.get_ticks_msec() % 1000000) * 0.001)
 	if _mm == null:
 		return
 	var now := float(Time.get_ticks_msec() % 1000000) * 0.001
@@ -294,7 +435,7 @@ func _physics_process(delta: float) -> void:
 		if o == null or o is CharacterBody3D or o.is_in_group("decoy") or o.has_meta("look_id") or o.has_meta("prop_id"):
 			continue # never on a prop or a person: rings would tell the two apart
 		_mm.set_instance_transform(_next, Transform3D(Basis(Vector3.UP, t), hit["position"] as Vector3 + Vector3.UP * 0.035))
-		_mm.set_instance_custom_data(_next, Color(now, randf_range(0.025, 0.06), 0, 0))
+		_mm.set_instance_custom_data(_next, _born(now, randf_range(0.025, 0.06)))
 		_next = (_next + 1) % _mm.instance_count
 
 
