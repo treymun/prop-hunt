@@ -209,6 +209,8 @@ var _last_step_pos := Vector3.ZERO
 var _step_dist := 0.0
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
+var _seek_nav: BotBrain = null # --bot-seek: navmesh walking for the test hunter
+var _seek_sees := false # --bot-seek: the nearest prop is in clear view (fire only then)
 var _bot_scan_timer := 0.0
 var _bot_grenade_timer := 0.0
 var _built := false
@@ -788,15 +790,15 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_ui(self, "dry", -6.0)
 		_request_reload()
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
-	var want_zoom := armed and (Net.args.has("bot-zoom") if is_bot else (
+	var want_zoom := armed and ((Net.args.has("bot-zoom") or (brain != null and brain.zoom)) if is_bot else (
 			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))
 	if want_zoom != zoomed:
 		zoomed = want_zoom
 		Sfx.play_ui(self, "scope", -8.0)
 	# Hunters aim the AK down its sights with right click (--ads forces it for screenshots).
 	var want_ads := team == PH.Team.HUNTER and weapon == 0 and alive and not reloading and not armed \
-		and not is_bot and (Net.args.has("ads") or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-			and Input.is_action_pressed("spectate_prev")))
+		and (brain.aim if brain != null else (not is_bot and (Net.args.has("ads") or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			and Input.is_action_pressed("spectate_prev")))))
 	if want_ads != aiming:
 		aiming = want_ads
 		Sfx.play_ui(self, "ads", -10.0)
@@ -1026,8 +1028,9 @@ func _wants(action: String) -> bool:
 		if action == "shoot" and (Net.args.has("lag-test") or Net.args.has("bot-hold-fire")):
 			return false # the lag test fires its own timed shots; --bot-hold-fire hunters never shoot
 		if action == "shoot":
-			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook).
-			return not Net.args.has("bot-scan-near")
+			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook);
+			# --bot-seek hunters hold fire until the prop is in clear view.
+			return not Net.args.has("bot-scan-near") and (_seek_sees or not Net.args.has("bot-seek") or team != PH.Team.HUNTER)
 		return false
 	if action == "shoot" and Net.args.has("hold-fire"): # test hook: the local hunter sprays
 		return true
@@ -2303,6 +2306,18 @@ func _bot_think(delta: float, game: Node) -> void:
 			var d := target.global_position + Vector3.UP * 0.4 - camera.global_position
 			head.rotation.y = atan2(-d.x, -d.z)
 			head.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
+			if Net.args.has("bot-seek"): # test hook (smoke L): walk the navmesh to the prop, fire once in view
+				if _seek_nav == null:
+					_seek_nav = BotBrain.new(self)
+				_seek_nav._ensure_nav(game)
+				_seek_sees = _seek_nav._can_see(target.global_position + Vector3.UP * 0.4, target)
+				if _seek_sees and d.length() < 12.0:
+					_bot_move = Vector2.ZERO
+				else:
+					_seek_nav._set_goal(target.global_position)
+					_seek_nav._follow(delta, game, true)
+		else:
+			_seek_sees = false
 	if sprayed_ack: # test hook: the server confirmed the fake-prop hit
 		sprayed_ack = false
 		Net.args.erase("bot-spray")

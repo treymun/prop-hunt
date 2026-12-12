@@ -83,7 +83,6 @@ const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts
 const BOT_SEE_MULT := [0.55, 1.0, 1.6] # how fast hunters grow suspicious of what they see
 const BOT_AIM_SPEED := [3.0, 5.0, 8.0] # aim follow rate (1/s)
 const BOT_AIM_SPREAD := [0.16, 0.09, 0.045] # starting aim error (rad), settles while on target
-const BOT_DECOY_MISTAKE := [0.010, 0.006, 0.003] # chance per 0.2 s look to shoot a decoy
 const BOT_FLEE_WATCH := [2.4, 1.6, 1.1] # props run after a hunter stares this long (s)
 const BOT_TAUNT_CHANCE := [0.8, 0.55, 0.35] # chance a prop taunts when its taunt timer comes up
 const MATCH_SUMMARY_TIME := 12.0

@@ -28,10 +28,14 @@ and shoot props; props disguise themselves as objects on the map and hide.
     `--admin-password=X` (dedicated server: players who type `/login X` may run chat commands; without it
     nobody can), `--allow-bots` (dedicated server: allow the `/bots` command)
   - Practice bots: `--practice-bot` makes this client a practice bot (`BotBrain`: hides and hunts fairly,
-    bakes its own navmesh). The host starts them with `BotLauncher` (Esc > Match slider, `/bots N`);
+    bakes its own navmesh; `--bot-skill=0..2`; `--bot-trace` logs its state every 5 s and a
+    "bot round stats" line per hunt). The host starts them with `BotLauncher` (Esc > Match slider, `/bots N`);
     they are separate headless processes, skip prop models (`PropLibrary._bare_visuals`) and cap at
-    30 FPS. `--bot` is still the dumb test bot the smoke scenarios rely on - don't change its behaviour.
-  - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-zoom`
+    30 FPS. `--bot` is still the dumb test bot the smoke scenarios rely on - don't change its behaviour
+    (new behaviour goes behind an opt-in flag, like `--bot-seek`).
+  - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-seek`
+    (a `--bot` hunter walks the navmesh to the nearest prop and holds fire until it is in clear view;
+    smoke L), `--bot-zoom`
     (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
     `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
@@ -194,9 +198,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    sound played in `scripts/` is missing from `Sfx.CATALOG` (the ElevenLabs slot list).
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
-   Scenario C and L depend on the hunter bot finding a prop within 35 s; that is very likely but random.
-   If C fails only with "never got the sniper" (or L with "never found a prop"), run that scenario again
-   before assuming a bug.
+   Scenario C depends on the hunter bot finding a prop within 35 s, which is random (3 of 6 runs in 1.20.0, 1 of 6 in 1.19.1).
+   If C fails only with "never got the sniper", run that scenario again before assuming a bug. L's hunter
+   uses `--bot-seek` (1.20.0), so an L "never found a prop" is worth a look.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -215,7 +219,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `map_detail.gd` (`MapDetail`) | Visual-only detail added at the end of `MapBuilder.build` (quality pass 4): furniture fronts/worktops on box furniture, wall decor on blank stretches, door switches, House curtains. All batched by surface kind (`MapDetail.Batch`, vertex colours). Nothing here has collision or is a hiding spot |
 | `map_dressing.gd` (`MapDressing`) | Map pass 3 additions merged into each map definition by `MapBuilder.defs()` (`merge`; `extra(map_id)` returns one map's additions): `_rack` pallet racks (uprights, walkable decks, look-alike stock, real decoys on the base), `_server` lit server cabinets, `_frame` / `_board` / `_clock` wall decor, the 2026-12 Tripo props, per-map `haze`. Same keys as a map definition; arrays are appended. Check every placement with `godot --headless --path . -s tools/dress_check.gd` (overlaps with walls/blocks/solids/fixed decoys, doorway and spawn clearance, map edge) - it must print `DRESS CHECK: 0 problems` |
-| `bot_brain.gd` (`BotBrain`) | Practice-bot brain (owner side of a `--practice-bot` client): runtime navmesh from the map's collision, prop hiding/fleeing, hunter patrol and sight-based suspicion (movement, odd-one-out, taunts heard via `game.taunt_log`, scanner via `game.scan_log`), human-ish aim. `bot_launcher.gd` (`BotLauncher`) starts/stops the bot processes, one per 0.8 s (simultaneous ENet connects log send errors) |
+| `bot_brain.gd` (`BotBrain`) | Practice-bot brain (owner side of a `--practice-bot` client), rewritten in 1.20.0 - see "Practice bots (1.20.0)" below. Runtime navmesh from the map's collision, room-by-room hunter search, sight/sound/memory suspicion, test shots, smart props, Last Stand play. `bot_launcher.gd` (`BotLauncher`) starts/stops the bot processes, one per 0.8 s (simultaneous ENet connects log send errors) |
 | `gun_fx.gd` (`GunFx`) | Client-side gun effects (quality pass 6): per-surface bullet impacts (debris or sparks, a dust puff, impact sound) with fading bullet-hole decals capped at `PH.IMPACT_HOLE_MAX`, muzzle smoke, ejected casings. The server picks the group (`game._impact_group` -> `MapBuilder.surface_kind`) and sends it with `_shot_fx` / `_shotgun_fx` |
 | `foliage.gd` (`Foliage`) | Procedural trees and bushes (quality pass 5): tapered trunk, branches, noise-displaced leaf clumps with vertex-colour shading; all of a map's foliage batched into one bark and one leaf mesh. `MapBuilder._tree` keeps the trunk collision |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
@@ -489,6 +493,31 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   "z-fighting guard: N boxes, R relaxed, U unresolved"; check new geometry with
   `tools/zfight_check.gd` (`-- MAP`, `props` for the prop models). So: no need to hand-offset trims by
   a millimetre; just build boxes where they belong.
+- **Practice bots (1.20.0):** `BotBrain` may only act on what a player could see or hear. The client
+  knows every position, so each new use of one needs a sight or hearing test first (props: `_note_hunters`
+  -> `_known_hunters`; team mates are the one exception), and decoys, clones and real props must get the
+  same treatment until one bleeds or moves. Hunters: rooms from `MapBuilder.room_at` over open-floor navmesh points
+  (furniture tops are islands: never goals), searched least-recently first with a look-around at each
+  stop (not the room another hunter is in); suspicion = a capped "looks odd" level from `_oddness`
+  (alone of its kind, off-square, in the open, floating, a kind the room has none of - the same test for
+  decoys and disguised players) plus clues that add up (movement, "not where it stood", "stands where
+  the floor was bare", taunts, footsteps within ~11 m, scanner glow); test-shoots the most suspicious
+  object in a room within a health budget (bolder in the last minute), up to two test rounds, then it is
+  furniture until it moves. Aim = a skill-scaled flick then a smooth settle, leading by the target's
+  velocity relative to the bot (other players' velocity: `_rs_vel`, the remote smoothing estimate -
+  their own `velocity` is zero on a client); AK with sights and crouch at range, shotgun under 5.5 m
+  (back to the AK past 9 m). Last Stand: a visible sniper is a known target - strafe, stop, burst; a
+  sniper shot sends hunters there; grenade a sniper that ducked into cover. Props: a floor-level spot in
+  line with a matching decoy (same facing, a hand beside it, wall behind) that a full path reaches in
+  time; freeze; flee when shot, stared at or when the hunter tests objects right beside them, to a room
+  the hunters already searched, dropping a clone; taunt only unseen and far from hunters. Bot sniper:
+  view cone (turns only to footsteps or the last sighting), reaction time `SNIPER_REACT`, holds Shift
+  when nearly lined up, ducks into cover after each shot, backs off under 8 m, moves to an overwatch
+  spot when the hunter stays hidden. Navmesh: cell 0.2, agent radius 0.4 (the player capsule - a fatter
+  agent seals real doorways), climb 0.4. Paths: `_plan` never returns a partial path and starts from a
+  floor point next to the bot when the closest point is an island. Bot-only tuning lives in
+  `bot_brain.gd`; never change game rules (sniper damage, penalties) to balance bots. Measure with
+  bots-only rounds (a dedicated server plus N `--practice-bot` clients, `--bot-trace`), not one run.
 - **Seats and tables (1.19.0):** a decoy's collision is its whole box, so a bench (0.9 m) or picnic
   table box swallows anything placed at seat (0.49) or top (0.79) height. `MapBuilder._off_seats(fixed)`
   at the end of a def moves table things up onto the box top and bench things to the ground in front
@@ -630,6 +659,11 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   2 m+ off spawn points, door lanes cleared, the House car made solid scenery (not a disguise),
   Classroom B re-laid in groups. Decoys: Warehouse 775, Office 824, House 841, Supermarket 587,
   Playground 476, School 1031. Per-map `hunt_time` values unchanged.
+- [x] 1.20.0: practice bots rewritten (see "Practice bots (1.20.0)"): room search, odd-one-out and memory
+  suspicion, hearing, test shots, flick aim with relative lead, weapon choice, Last Stand tactics on both
+  sides, props that line up with matching decoys and flee to searched rooms; many bot bugs fixed (see
+  WORKLOG). Smoke L's test hunter got `--bot-seek`. Open: Normal and Hard hunters search about equally well;
+  smoke C still passes only about half the time (its `--bot` hunter wanders at random).
 - [x] 1.19.1: z-fighting fix: MapBuilder's z-fighting guard (`MapDetail.ZGuard`) grows every map box a few
   millimetres so no two share a face plane (visible fighting faces 784 m2 -> about 1 m2 on all six maps);
   `tools/zfight_check.gd` audits it.

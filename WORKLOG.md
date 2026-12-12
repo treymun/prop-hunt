@@ -1712,3 +1712,42 @@ only; collision is unchanged. Before/after screenshots: same views, the flicker 
 Left: tiny overlaps inside a few generated prop models (cable spool, bicycle, about 0.2 m2 each).
 Checked: zfight_check, room_names, dress_check, lookalike_audit, spawn_check, full smoke suite (P failed
 only because the owner's settings.cfg has automatic hunt time off; it passes with default settings).
+
+## 2026-12-11 - 1.20.0 practice bots rewrite (Claude)
+Owner: "improve bots heavily and check for bugs etc, I want them to actually be advanced". `BotBrain`
+(`scripts/bot_brain.gd`) rewritten; rules in AGENTS.md "Practice bots (1.20.0)".
+New behaviour. Hunters search room by room (least recently searched, not another hunter's room, a
+look-around at each stop); suspect any object (decoy or player) by the odd-one-out cues a person uses
+plus memory ("that was not there", "that moved") and hearing (taunts, footsteps); test-shoot the most
+suspicious object per room within a health budget; flick-then-settle aim with lead relative to their
+own motion; AK with sights and crouch at range, shotgun up close; scanner in busy rooms, grenades on
+still targets. Last Stand: strafe-stop-burst against the sniper, go to sniper shots, grenade a sniper in
+cover. Props stand in line with a matching decoy on open floor, freeze, flee (with a clone) when shot,
+stared at or when a hunter tests things beside them, to rooms already searched; taunt only when safe.
+Bot sniper: view cone, reaction time by skill, holds breath, ducks back after each shot, keeps range.
+Bugs found and fixed (old and new code): hunters only ever judged real props (decoys never suspected)
+and always got first look at players; props settled metres off their spot or on spots up on shelves;
+partial navmesh paths counted as arrival; the navmesh agent was fatter than the player (radius 0.5 vs
+0.4) and sealed real gaps (School cafeteria); room points on furniture tops; paths from a counter top
+always failed; the stuck handler dropped the goal; target speed estimated from network-rate position
+steps (noisy lead, still props counted as moving); footsteps never heard (remote `velocity` is zero);
+look-around compared a signed angle; endless re-target of the same decoy; unlimited suspicion growth;
+hunter weapon flapping AK/shotgun; bot sniper saw all round and walked up to the hunter; pick spots
+before the navmesh was ready; navmesh bake warnings (radius/climb not on whole cells).
+Fairness pass (the first version broke its own "only what a player could see or hear" rule): props used
+every hunter's true position to pick spots and time taunts (now: seen, or footsteps within 11 m); hunters
+saw a sniper behind their back; a real prop got two test rounds where a decoy got one; clones were never
+looked at (now they can fool a bot). Known exception: bots do know where their own team mates are.
+Smoke L: its `--bot` hunter wandered at random and fired through walls (5/8). The TEST SETUP changed, not
+the checks: new opt-in `--bot-seek` for L's hunter. So L says nothing about the practice bots.
+Smoke C has the same weakness and was left alone: 1/6 on a clean 1.19.1 copy, 3/6 with this change, always
+"never got the sniper" (no prop found in 35 s), so it is not a regression.
+Measured after the fairness pass (dedicated server + practice-bot clients, 30 s hide, 150 s hunt, Normal
+unless noted; small samples). 2 hunters vs 4 props, one match per map: hunters won 5 of 6. 1 hunter vs 3
+Normal props, Last Stand off, 9 matches per level (Warehouse, House, School): Easy finds 1.7 (props last
+104 s on average), Normal 2.6 (83 s), Hard 2.7 (73 s). Easy is easier; Normal and Hard searching are NOT
+told apart by this (about 21 s spread per match); Hard running between rooms did not change that. 1 hunter vs 3 props
+with the Last Stand on: the sniper mostly wins (hunters 2 of 18). The old brain was only run once per map
+(1 vs 3, Last Stand on): it found 0-2 props and won none, too few runs for a firm before/after.
+Needs a human look on screen: how hunters move (look-arounds, glances while walking, test shots) and
+whether it reads as human; props' lined-up spots; the sniper ducking back; practice difficulty feel.

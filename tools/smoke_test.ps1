@@ -294,7 +294,9 @@ if ($Only -eq "" -or $Only -eq "L") {
         "--quit-after-rounds=1", "--quit-after=70", "--spawn-pair=0") # main pair, as in C
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
-    $c1 = Start-Godot "L_hunter" (@("--name=Hunter") + $opts)
+    # --bot-seek: the hunter walks the navmesh to a prop and holds fire until it is in view, so it
+    # finds one in the 35 s hunt instead of spraying fakes through walls until the penalty drops it
+    $c1 = Start-Godot "L_hunter" (@("--name=Hunter", "--bot-seek") + $opts)
     $c2 = Start-Godot "L_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "L_propB" (@("--name=PropB") + $opts)
     Wait-All @($s, $c1, $c2, $c3) 85
