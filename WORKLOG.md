@@ -1822,7 +1822,7 @@ ideas of a second picture review. Rules in AGENTS.md "Looks (1.23.0)". No hitbox
 - Hands: five fingers with bones on every character; they close round each gun and work the magazine, handle, pump,
   bolt and grenade. Torn sleeves and shoulders closed, an inside-out patch in the hips mended.
 - Guns: AK, shotgun and sniper made again from our own drawings (Tripo multiview, highest settings, about 210 credits
-  for the three). 42k triangles, 4K colour, normal and shine maps; before 12k and 2K (the older entry below says 4K: wrong).
+  for the three). 42k triangles, 4K colour, normal and shine maps; before 12k and 2K (an older entry says 4K: wrong).
 - Flicker: pictures hung twice, the old pond water under the new, doubled faces in 28 prop models, white flashes in
   rain and snow. The checks photograph a view twice from a hair's breadth apart and count pixels that flip.
 - Last Stand: the sniper is never frozen and never taunts by itself. Esc: "Back to main menu" and "Quit to desktop" (a host with players in the game is asked first).
