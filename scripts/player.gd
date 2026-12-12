@@ -1049,7 +1049,7 @@ func show_damage() -> void:
 
 
 ## Everyone: this player just went down at `pos`. The server has already marked them dead.
-func death_show(pos: Vector3, dir: Vector3) -> void:
+func death_show(pos: Vector3, dir: Vector3, power := 0.0) -> void:
 	if Fx.off():
 		return
 	var game := _game()
@@ -1061,11 +1061,11 @@ func death_show(pos: Vector3, dir: Vector3) -> void:
 		game.add_child(who)
 		who.global_transform = Transform3D(yaw, pos)
 		who.step(0.016, Vector3.ZERO, false, 0.0, model.rotation.y, false)
-		who.fall_copy(game, dir, 1.6)
+		who.fall_copy(game, dir, 2.3, power)
 		who.queue_free()
 		who.visible = false
 	elif body != null:
-		body.fall_copy(game, dir)
+		body.fall_copy(game, dir, 3.6, power)
 
 
 ## Everyone: this player's gun just went off.

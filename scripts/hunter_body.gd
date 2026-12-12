@@ -101,7 +101,6 @@ var cheer := false # both arms up and a little jump (the winner's photo)
 var _cheer := 0.0
 # falling over (a killed hunter or sniper)
 var _dead := -1.0
-var _dead_dir := Vector3.BACK
 var _fade_at := 3.6
 var _dead_bones: Array[Transform3D] = []
 
@@ -762,31 +761,116 @@ static func apply_deltas(s: Skeleton3D, bones: PackedInt32Array, rest: Array[Tra
 
 # ------------------------------------------------------------------ going down
 
+## How somebody goes down (1.23.0; before that everybody fell the same way). Picked by where the shot came from
+## and how hard it hit: from behind = to the knees and on the face, from the front = two steps back and on the
+## back, from the side = spun round, a close or heavy hit = off the feet. A wall in the way picks another way.
+enum Fall { KNEES, STUMBLE, SPIN, THROWN }
+const BEFORE := [0.62, 0.72, 0.46, 0.0] # seconds until the body tips over
+const TIPS := [0.6, 0.62, 0.6, 0.62] # and how long it then takes to lie
+const GOES := [0.0, 0.62, 0.35, 1.05] # how far it travels on the way (m)
+const LIES := 1.3 # the room a person needs to lie down (m)
+
+static var pace := 1.0 # the last find of a round: falls and loose pieces run slower for a moment (RoundMoments)
+static var last_fall := -100000 # when somebody last went down on this screen (Time.get_ticks_msec)
+
+var _fall_kind := Fall.STUMBLE
+var _fall_from := Vector3.ZERO
+var _fall_yaw := 0.0
+var _fall_way := Vector3.BACK # the way the body falls (world, flat)
+var _fall_go := 0.0
+var _fall_spin := 0.0
+var _tipped := false
+var _limp := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] # where the hands (out, up) and the feet (down, out) end up
+var _roll := 0.0 # the way the head rolls
+
+
 ## A copy of this person that falls over where they stood, drops the gun and fades. Everyone sees it.
-func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6) -> void:
+## `power`: how hard the shot hit, 0 (or unknown) .. 1 (sniper rifle, grenade, shotgun from close by).
+func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6, power := 0.0) -> HunterBody:
 	var b := HunterBody.make(load(get_child(0).scene_file_path), -1)
 	b.name = "Fallen"
 	b.mesh.set_surface_override_material(0, mesh.get_surface_override_material(0))
 	game.add_child(b)
-	b.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
+	b.global_transform = Transform3D(Basis(Vector3.UP, global_basis.get_euler().y), global_position)
 	b._d = _d.duplicate()
 	b._f_now = [_f_now[0].duplicate(), _f_now[1].duplicate()]
 	b._dead_bones = _d.duplicate()
-	var l := b.global_basis.inverse() * Vector3(dir.x, 0, dir.z)
-	b._dead_dir = l.normalized() if l.length() > 0.05 else Vector3.BACK
+	b._plan_fall(Vector3(dir.x, 0, dir.z), power)
 	b._dead = 0.0
 	b._fade_at = fade_at
 	b._apply()
+	last_fall = Time.get_ticks_msec()
 	if gun:
 		var g := Weapons.make_sniper(true) if gun_kind == 2 else (Weapons.make_shotgun(true) if gun_kind == 1 else Weapons.make_ak47(true))
-		FxBits.of(game).add(g, gun.global_transform.orthonormalized(), dir.normalized() * 1.2 + Vector3(randf_range(-0.6, 0.6), 1.5, randf_range(-0.6, 0.6)),
-			5.0, 0.05, 0.25, 4.0)
+		FxBits.of(game).add(g, gun.global_transform.orthonormalized(), dir.normalized() * (0.5 + power) + dir.normalized().cross(Vector3.UP) * (1.1 if randf() < 0.5 else -1.1) + Vector3.UP * 0.5,
+			5.0, 0.035, 0.22, 3.0, true)
+	return b
+
+
+func _plan_fall(way: Vector3, power: float) -> void:
+	_fall_from = global_position
+	_fall_yaw = rotation.y
+	var rng := RandomNumberGenerator.new() # the same fall on every screen
+	rng.seed = hash([roundi(_fall_from.x * 4.0), roundi(_fall_from.z * 4.0)])
+	var l := (global_basis.inverse() * way).normalized()
+	if way.length() < 0.05: # nobody shot: the legs just go
+		_fall_kind = Fall.KNEES
+		way = global_basis * Vector3(rng.randf_range(-1, 1), 0, -0.6)
+	elif power > 0.7:
+		_fall_kind = Fall.THROWN
+	elif absf(l.x) > 0.7:
+		_fall_kind = Fall.SPIN
+	elif l.z > 0.0:
+		_fall_kind = Fall.STUMBLE if rng.randf() < 0.75 else Fall.SPIN
+	else:
+		_fall_kind = Fall.KNEES if rng.randf() < 0.75 else Fall.SPIN
+	way = way.normalized()
+	var free := _room(way)
+	if free < LIES: # a wall: down on the spot, towards the freest side
+		var best := way
+		for turn: float in [0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
+			var w := way.rotated(Vector3.UP, turn)
+			var r := _room(w)
+			if r > free + 0.1:
+				free = r
+				best = w
+			if free >= LIES:
+				break
+		way = best
+		_fall_kind = Fall.KNEES
+	_fall_way = way
+	_fall_go = clampf(free - LIES, 0.0, GOES[_fall_kind])
+	if _fall_kind == Fall.SPIN:
+		var side := signf(l.x) if absf(l.x) > 0.2 else (1.0 if rng.randf() < 0.5 else -1.0)
+		_fall_spin = -side * rng.randf_range(1.9, 2.7)
+	elif _fall_kind == Fall.THROWN:
+		_fall_spin = rng.randf_range(-0.5, 0.5)
+	for i in 2:
+		_limp[i] = Vector2(rng.randf_range(0.3, 0.46), rng.randf_range(1.0, 1.22) if rng.randf() < 0.5 else rng.randf_range(1.52, 1.76)) # (in the chest's own space: out, up)
+		_limp[2 + i] = Vector2(rng.randf_range(0.54, 0.78), rng.randf_range(0.1, 0.3))
+	_roll = rng.randf_range(0.45, 0.8) * (1.0 if rng.randf() < 0.5 else -1.0)
+
+
+## How far it is free along `w`, with floor to lie on (m, LIES + 1.1 at most).
+func _room(w: Vector3) -> float:
+	var space := get_world_3d().direct_space_state
+	var reach := LIES + 1.1
+	for y: float in [0.35, 1.0]:
+		var from := _fall_from + Vector3.UP * y
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + w * reach, PH.LAYER_WORLD))
+		if not hit.is_empty():
+			reach = minf(reach, from.distance_to(hit["position"]))
+	for at: float in [0.6, 1.2, 1.9]:
+		var from := _fall_from + w * at + Vector3.UP * 0.5
+		if at < reach and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.9, PH.LAYER_WORLD)).is_empty():
+			return at
+	return reach
 
 
 func _process(delta: float) -> void:
 	if _dead < 0.0:
 		return
-	_dead += delta
+	_dead += delta * pace
 	_fall_pose()
 	if _dead > _fade_at:
 		mesh.transparency = clampf((_dead - _fade_at) / 0.7, 0.0, 1.0)
@@ -794,40 +878,145 @@ func _process(delta: float) -> void:
 		queue_free()
 
 
+## Like _turn, but `t` of the way from how the bone was held when this part of the fall began.
+func _sag(b: int, parent: int, euler: Vector3, t: float) -> void:
+	var was := (_dead_bones[parent].basis.inverse() * _dead_bones[b].basis).get_rotation_quaternion()
+	_d[b] = _d[parent] * Transform3D(Basis(was.slerp(Quaternion.from_euler(euler), t)), _j[b]) * Transform3D(Basis.IDENTITY, -_j[b])
+
+
 func _fall_pose() -> void:
-	var d := _dead_dir
-	var buckle := smoothstep(0.0, 0.35, _dead)
-	var t := clampf((_dead - 0.08) / 0.72, 0.0, 1.0)
-	t = t * t * (1.6 - 0.6 * t) # slow start, then gravity
-	var settle := sin(clampf((_dead - 0.8) / 0.3, 0, 1) * PI) * 0.035
-	var axis := Vector3.UP.cross(d).normalized()
+	var before: float = BEFORE[_fall_kind]
+	var all: float = before + TIPS[_fall_kind]
+	var on := clampf(_dead / all, 0.0, 1.0)
+	var gone := _fall_go * (1.0 - pow(1.0 - on, 1.8 if _fall_kind == Fall.THROWN else 1.4))
+	var hop := 0.0
+	if _fall_kind == Fall.THROWN:
+		hop = 0.3 * 4.0 * on * (1.0 - on)
+	rotation.y = _fall_yaw + _fall_spin * (1.0 - pow(1.0 - on, 1.7))
+	global_position = _fall_from + _fall_way * gone + Vector3.UP * hop
+	var d := (global_basis.inverse() * _fall_way).normalized()
+	if _dead < before:
+		_fall_upright(clampf(_dead / before, 0.0, 1.0), d, gone)
+	else:
+		if not _tipped: # whatever the pose is now is where the body tips over from
+			_tipped = true
+			if before > 0.0:
+				_fall_upright(1.0, d, gone)
+				_dead_bones = _d.duplicate()
+		_fall_over(clampf((_dead - before) / TIPS[_fall_kind], 0.0, 1.0), maxf(_dead - all, 0.0), d)
+	for i in 2:
+		_f_now[i] = _mixed(_f_now[i], fingers("relax"), 0.12) # the grip lets go
+	_apply()
+
+
+## Still on the feet (or the knees), going. `x` 0..1; `d` = the way it goes, in the body's own space.
+func _fall_upright(x: float, d: Vector3, gone: float) -> void:
+	var soft := smoothstep(0.0, 1.0, x)
 	var h0 := _dead_bones[B.HIPS] * _j[B.HIPS]
-	var h := h0 + d * (0.42 * t)
-	h.y = lerpf(h0.y - buckle * 0.12 * (1.0 - t), 0.14, t) + settle
-	var fall := Basis(axis, (PI * 0.5 - 0.04) * t)
-	_d[B.HIPS] = Transform3D(fall * _dead_bones[B.HIPS].basis.slerp(Basis.IDENTITY, t), h) * Transform3D(Basis.IDENTITY, -_j[B.HIPS])
-	var back := d.z > 0.0 # shot from the front: lands on the back
-	var curl := (0.25 * sin(t * PI) + 0.06) * (-1.0 if back else 1.0)
-	_turn(B.SPINE, B.HIPS, Vector3(curl * 0.5, 0, 0))
-	_turn(B.CHEST, B.SPINE, Vector3(curl * 0.5, 0.12 * t, 0))
-	_turn(B.NECK, B.CHEST, Vector3(curl, 0.2 * t, 0.0))
-	_turn(B.HEAD, B.NECK, Vector3(-0.1 * t, 0.45 * t, 0.1 * t))
+	var thigh := _j[B.ULL].distance_to(_j[B.LLL])
+	var shin := _j[B.LLL].distance_to(_j[B.FL])
+	var jolt := sin(minf(x * 2.4, 1.0) * PI) # the shot itself
+	var h := h0
+	var lean := 0.0 # the trunk: + = along d
+	var bow := 0.0 # chest, neck and head forward (-) or back (+)
+	match _fall_kind:
+		Fall.KNEES:
+			var drop := minf(x / 0.72, 1.0)
+			h.y = lerpf(h0.y, thigh + 0.07 + _j[B.HIPS].y - _j[B.ULL].y, drop * drop) + 0.03 * sin(clampf((x - 0.72) / 0.28, 0, 1) * PI)
+			lean = 0.16 * smoothstep(0.5, 1.0, x)
+			bow = -0.34 * soft + 0.2 * jolt
+		Fall.STUMBLE:
+			h.y -= 0.05 * soft + 0.05 * sin(x * PI * 2.0) * soft
+			lean = 0.1 + 0.2 * soft
+			bow = -0.3 * jolt + 0.22 * soft
+		Fall.SPIN:
+			h.y -= 0.16 * soft
+			lean = 0.26 * soft
+			bow = -0.2 * jolt
+	var tip := Basis(Vector3.UP.cross(d).normalized(), lean)
+	_d[B.HIPS] = Transform3D(tip * Basis(_dead_bones[B.HIPS].basis.get_rotation_quaternion().slerp(Quaternion.IDENTITY, soft)), h) \
+		* Transform3D(Basis.IDENTITY, -_j[B.HIPS])
+	var lead := clampf(_fall_spin, -1, 1) * 0.5 * jolt # the chest goes round first
+	_sag(B.SPINE, B.HIPS, Vector3(bow * 0.5, lead * 0.5, 0), minf(x * 3.0, 1.0))
+	_sag(B.CHEST, B.SPINE, Vector3(bow * 0.6, lead * 0.5, 0), minf(x * 3.0, 1.0))
+	_sag(B.NECK, B.CHEST, Vector3(bow * 0.7, -lead * 0.6, 0), minf(x * 3.0, 1.0))
+	_sag(B.HEAD, B.NECK, Vector3(bow * 0.8, 0, _roll * 0.3 * soft), minf(x * 3.0, 1.0))
 	for i in 2:
 		var sgn := -1.0 if i == 0 else 1.0
 		var ul := B.ULL if i == 0 else B.ULR
 		var foot0 := _dead_bones[ul + 2] * _j[ul + 2]
-		var sideways := axis * (sgn * (1.0 if d.z > 0.0 else -1.0))
-		var lie := h - d * (0.74 if i == 0 else 0.56) + sideways * (0.16 if i == 0 else 0.26)
-		lie.y = 0.1
-		var foot := foot0.lerp(lie, smoothstep(0.25, 1.0, t))
-		var pole := (Vector3.FORWARD).slerp((Vector3.UP * 0.6 + sideways).normalized(), clampf(t, 0.01, 0.99))
+		var foot := foot0
+		var point := 0.0
+		var pole := Vector3.FORWARD
+		match _fall_kind:
+			Fall.KNEES:
+				var down := smoothstep(0.15, 0.75, x)
+				foot = foot0.lerp(Vector3(h.x + sgn * 0.13, 0.08, h.z + shin * 0.96), down)
+				point = -1.15 * down
+				pole = Vector3(sgn * 0.15, -0.3, -1)
+			Fall.STUMBLE: # a step back with one foot, then the other; in between they stay where they are
+				var at := clampf((x - (0.05 if i == 0 else 0.46)) / 0.46, 0.0, 1.0)
+				foot = foot0 - d * gone + d * ((0.52 if i == 0 else 0.7) * smoothstep(0.0, 1.0, at) * _fall_go / GOES[Fall.STUMBLE])
+				foot.y = foot0.y + 0.13 * sin(at * PI)
+			Fall.SPIN: # dragged round
+				foot = foot0 - d * gone * 0.6
+				foot.y = foot0.y + 0.07 * absf(sin((x + 0.5 * i) * PI * 2.0)) * (1.0 - x)
 		_limb(ul, foot, Vector3.FORWARD, pole)
-		_d[ul + 2] = Transform3D(_d[ul + 1].basis * Basis.from_euler(Vector3(-0.45 * t, 0, 0)), _d[ul + 1] * _j[ul + 2]) * Transform3D(Basis.IDENTITY, -_j[ul + 2])
+		_d[ul + 2] = Transform3D(_d[ul + 1].basis * Basis.from_euler(Vector3(point, 0, 0)) if _fall_kind == Fall.KNEES
+			else _dead_bones[ul + 2].basis, _d[ul + 1] * _j[ul + 2]) * Transform3D(Basis.IDENTITY, -_j[ul + 2])
 		var ua := B.UAL if i == 0 else B.UAR
 		var hand0 := _dead_bones[ua + 2] * _j[ua + 2]
-		var flung := _d[B.CHEST] * Vector3(_j[ua].x + sgn * (0.42 if i == 0 else 0.3), 1.36 if i == 0 else 1.62, 0.05)
-		flung.y = maxf(flung.y, 0.07)
-		_limb(ua, hand0.lerp(flung, smoothstep(0.05, 0.8, t)), _elbow_rest(ua), _d[B.CHEST].basis * Vector3(sgn, -0.4, 0.5))
+		var sh := _d[B.CHEST] * _j[ua]
+		var to := sh + Vector3(sgn * 0.1, -0.55, -0.06) # hanging
+		if _fall_kind == Fall.STUMBLE: # arms out for balance
+			to = sh + _d[B.CHEST].basis * Vector3(sgn * 0.44, 0.06 + 0.22 * sin(x * 7.0 + i * 1.8), -0.22)
+		elif _fall_kind == Fall.SPIN: # flung out by the turn
+			to = sh + _d[B.CHEST].basis * Vector3(sgn * 0.5, -0.12 + 0.1 * jolt, 0.12 * signf(_fall_spin) * sgn)
+		_limb(ua, hand0.lerp(to, smoothstep(0.06, 0.62, x)), _elbow_rest(ua), _d[B.CHEST].basis * Vector3(sgn * 0.6, -0.5, 0.7))
 		_d[ua + 2] = Transform3D(_d[ua + 1].basis, _d[ua + 1] * _j[ua + 2]) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
-		_f_now[i] = _mixed(_f_now[i], fingers("relax"), 0.12) # the grip lets go
-	_apply()
+
+
+## Tipping over until it lies. `s` 0..1, `after` = seconds since it landed.
+func _fall_over(s: float, after: float, d: Vector3) -> void:
+	var t := s * s * (1.6 - 0.6 * s) # slow start, then gravity
+	if _fall_kind == Fall.THROWN:
+		t = s * (1.3 - 0.3 * s)
+	var bump := exp(-6.0 * after) * absf(sin(after * 10.0)) if after > 0.0 else 0.0 # one small bounce, then still
+	var axis := Vector3.UP.cross(d).normalized()
+	var h0 := _dead_bones[B.HIPS] * _j[B.HIPS]
+	var h := h0 + d * (0.42 * t)
+	h.y = lerpf(h0.y - smoothstep(0.0, 0.5, s) * 0.12 * (1.0 - t), 0.14, t) + bump * 0.05
+	var stood := Basis(_dead_bones[B.HIPS].basis.get_rotation_quaternion().slerp(Quaternion.IDENTITY, t))
+	_d[B.HIPS] = Transform3D(Basis(axis, (PI * 0.5 - 0.04) * t) * stood, h) * Transform3D(Basis.IDENTITY, -_j[B.HIPS])
+	var back := d.z > 0.0 # lands on the back
+	var curl := (0.3 * sin(t * PI) + 0.06 + bump * 0.12) * (-1.0 if back else 1.0)
+	var ease := smoothstep(0.0, 0.7, s)
+	_sag(B.SPINE, B.HIPS, Vector3(curl * 0.5, 0, 0), ease)
+	_sag(B.CHEST, B.SPINE, Vector3(curl * 0.5, 0.12 * t, 0), ease)
+	# The head comes down last and rolls to one side; somebody on their face has it turned right over.
+	var rolled := (_roll if back else signf(_roll) * 1.15) * (smoothstep(0.5, 1.0, s) + (0.0 if after <= 0.0 else 0.22 * exp(-5.0 * after) * sin(after * 12.0)))
+	_sag(B.NECK, B.CHEST, Vector3(curl * (1.0 - 0.6 * s) + bump * (-0.3 if back else 0.3), rolled * 0.45, 0), ease)
+	_sag(B.HEAD, B.NECK, Vector3(-0.08 * t, rolled * 0.55, 0.1 * t), ease)
+	for i in 2:
+		var sgn := -1.0 if i == 0 else 1.0
+		var ul := B.ULL if i == 0 else B.ULR
+		var foot0 := _dead_bones[ul + 2] * _j[ul + 2]
+		var sideways := axis * (sgn * (1.0 if back else -1.0))
+		var lie: Vector3 = h - d * _limp[2 + i].x + sideways * _limp[2 + i].y
+		lie.y = 0.1
+		var foot := foot0.lerp(lie, smoothstep(0.25, 1.0, t))
+		if _fall_kind == Fall.THROWN: # the legs trail through the air
+			foot.y += 0.3 * sin(s * PI) * (1.0 if i == 0 else 0.7)
+		var pole := (Vector3.FORWARD).slerp((Vector3.UP * 0.6 + sideways).normalized(), clampf(t, 0.01, 0.99))
+		_limb(ul, foot, Vector3.FORWARD, pole)
+		var turned := (_dead_bones[ul + 1].basis.inverse() * _dead_bones[ul + 2].basis).get_rotation_quaternion()
+		_d[ul + 2] = Transform3D(_d[ul + 1].basis * Basis(turned.slerp(Quaternion.from_euler(Vector3(-0.45, 0, 0)), t)), _d[ul + 1] * _j[ul + 2]) \
+			* Transform3D(Basis.IDENTITY, -_j[ul + 2])
+		# The arms are thrown up by the fall, slap down just after the body and come to rest.
+		var ua := B.UAL if i == 0 else B.UAR
+		var hand0 := _dead_bones[ua + 2] * _j[ua + 2]
+		var flung: Vector3 = _d[B.CHEST] * Vector3(_j[ua].x + sgn * _limp[i].x, _limp[i].y, 0.05)
+		var late := clampf((s + after * 1.6) * 0.82, 0.0, 1.0)
+		flung.y = maxf(flung.y, 0.07) + (0.42 if _fall_kind == Fall.THROWN else 0.2) * sin(late * PI) * smoothstep(0.1, 0.5, s) + (0.1 * exp(-7.0 * after) * absf(sin(after * 9.0 + i)) if late >= 1.0 else 0.0)
+		_limb(ua, hand0.lerp(flung, smoothstep(0.0, 0.8, s)), _elbow_rest(ua), _d[B.CHEST].basis * Vector3(sgn, -0.4, 0.5).lerp(Vector3(sgn * 0.4, -1.0, -0.12 if back else 0.12), t)) # (in the end the elbows lie on the floor)
+		_d[ua + 2] = Transform3D(_d[ua + 1].basis, _d[ua + 1] * _j[ua + 2]) * Transform3D(Basis.IDENTITY, -_j[ua + 2])

@@ -19,6 +19,7 @@ const WINNERS_MAX := 7
 
 var game: Node
 var _spots: Array = [] # ranked, best first
+var _slow: Tween # the last find's slow moment
 var _t := -1.0 # seconds into the round end (-1 = no round end running)
 var _cam: Camera3D
 var _stop := -1 # the place the camera is at
@@ -97,6 +98,8 @@ func begin(spots: Array) -> void:
 	_spots = spots.filter(func(s: Array) -> bool: return s.size() >= 10)
 	_spots.sort_custom(func(a: Array, b: Array) -> bool: return worth(a) > worth(b))
 	_t = 0.0
+	if Time.get_ticks_msec() - HunterBody.last_fall < 700:
+		_last_fall()
 	var me: Node = game.local_player()
 	if me:
 		me.put_gun_away(true)
@@ -104,11 +107,34 @@ func begin(spots: Array) -> void:
 		_marks.append(_mark(s))
 
 
+## The round ended with somebody going down: that fall, the pieces and the smoke run slowly for a moment.
+## Looks only, on this screen; nothing in the game itself slows down.
+func _last_fall() -> void:
+	var slowed := []
+	for kind in ["GPUParticles3D", "CPUParticles3D"]:
+		for p in game.find_children("*", kind, true, false):
+			slowed.append([weakref(p), p.speed_scale])
+	if _slow:
+		_slow.kill()
+	_slow = create_tween()
+	_slow.tween_method(func(v: float) -> void:
+		HunterBody.pace = v
+		_hang(slowed, v), 0.22, 0.3, 0.8)
+	_slow.tween_method(func(v: float) -> void:
+		HunterBody.pace = v
+		_hang(slowed, v), 0.3, 1.0, 0.5)
+	print("[PH] %s: the last find, in slow motion" % Net.local_name)
+
+
 ## How good a hiding place was: surviving counts most, then the time, then hunters standing right
 ## next to it without seeing it. The armed Last Stand prop was not hiding any more.
 static func worth(s: Array) -> float:
 	return (300.0 if bool(s[3]) else 0.0) + float(s[6]) + float(s[8]) * 4.0 - float(s[7]) * 6.0 \
 		- (1000.0 if int(s[4]) < 0 else 0.0)
+
+
+func _exit_tree() -> void:
+	HunterBody.pace = 1.0 # (shared by every game this program plays)
 
 
 func end() -> void:
@@ -120,6 +146,10 @@ func end() -> void:
 	_spots = []
 	_stop = -1
 	_cut = 0.0
+	if _slow:
+		_slow.kill()
+		_slow = null
+	HunterBody.pace = 1.0
 	if _t < 0.0:
 		return
 	_t = -1.0
