@@ -666,6 +666,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   silent. `sfx.gd` must not name the `Settings` autoload directly (tools/sfx_list.gd runs without
   autoloads), so `play_voice` looks it up by path. The generator/processing scripts and raw takes live
   outside the repo in `C:\PropHuntBoss\elevenlabs` (never put the API key in the repo).
+- **Menu music (12 Dec 2026):** `menu_loop.ogg`, 62 bars at 112 BPM (2:13): the props sing that they are only
+  furniture, then the band plays a round. Two ElevenLabs Music v2.5 takes joined on the bar line by
+  `C:\PropHuntBoss\elevenlabs\process_menu.py` (raw takes in `raw_menu/`: C2 is the song, E3 the band). The file opens
+  on the band's last hit, so it starts without a fade. `main.gd` starts it with the menu scene, so it never plays on
+  headless runs or with `--host` / `--join`, and fades it out once a game has been built. It follows the Music volume slider.
+- **Closing from the menu:** `MenuScene._exit_tree` calls `Fx.shutdown()`, as the game does. Anything that uses
+  `PropAnim` outside a game must do the same, or the engine crashes while closing (smoke MN checks it in a window).
 - **Break sounds (1.22.0):** `break_<material>` (wood, cloth, paper, glass, ceramic, plant, plastic, metal;
   the names come from `PropFeel.MATERIALS`) plays with `die` when a disguised prop goes down
   (`game._death_fx`), and `impact_water` when a shot hits the pond. Three takes each, made with the

@@ -29,6 +29,7 @@ var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
 var _tabs: TabContainer # Esc menu pages: Controls, Video, Audio, HUD, Match (host)
 var _host_tab: Control # the Match tab page, hidden for clients
+var _menu_music: AudioStreamPlayer # the theme tune: only while the menu is up
 var _menu_world: Node3D # the map and the little scene behind the main menu (menu_scene.gd)
 var _starting := false # a menu button is already starting a game
 var _menu_help: PanelContainer
@@ -286,6 +287,7 @@ func _host_dedicated() -> void:
 		Sfx.quit_clean(get_tree(), 1)
 		return
 	_destroy_menu_world()
+	_stop_menu_music()
 	game = GameScript.new()
 	game.name = "Game"
 	add_child(game)
@@ -325,6 +327,7 @@ func _start_game() -> void:
 		Settings.player_name = Net.local_name
 		Settings.save()
 	_destroy_menu_world()
+	_stop_menu_music()
 	game = GameScript.new()
 	game.name = "Game"
 	add_child(game)
@@ -1074,7 +1077,41 @@ func _build_menu_world() -> void:
 	var scene := MenuScene.new()
 	scene.name = "MenuScene"
 	_menu_world.add_child(scene)
+	_start_menu_music()
 	print("[PH] menu: scene on the %s map" % MapBuilder.map_name(MENU_MAP))
+
+
+## The main menu's own tune: the props sing, then the band plays a round. The file opens on the band's last
+## hit, so there is no fade-in. It plays on while Settings rebuild the scene behind the menu, and fades out
+## under the lobby music when a game starts.
+func _start_menu_music() -> void:
+	if _menu_music != null:
+		return
+	var b := AudioServer.get_bus_index("Music")
+	for i in (AudioServer.get_bus_effect_count(b) if b >= 0 else 0):
+		AudioServer.set_bus_effect_enabled(b, i, false) # the game's muffle stays on when you leave while props hide
+	_menu_music = AudioStreamPlayer.new()
+	_menu_music.name = "MenuMusic"
+	_menu_music.stream = Sfx.stream("menu_loop")
+	_menu_music.bus = Sfx.bus("Music")
+	_menu_music.volume_db = PH.MUSIC_BASE_DB
+	add_child(_menu_music)
+	_menu_music.play()
+	print("[PH] menu: music on")
+
+
+func _stop_menu_music() -> void:
+	if _menu_music == null:
+		return
+	var p := _menu_music
+	_menu_music = null
+	print("[PH] menu: music off")
+	await get_tree().process_frame # building the map holds one long frame: fade after it, not inside it
+	await get_tree().process_frame
+	var tw := create_tween()
+	tw.tween_property(p, "volume_db", -50.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(p.queue_free)
+
 
 func _destroy_menu_world() -> void:
 	if _menu_world == null:

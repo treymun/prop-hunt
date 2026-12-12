@@ -105,6 +105,7 @@ const CATALOG := {
 	"vo_one_minute": ["Announcer: \"One minute remaining.\"", 0.9, false],
 	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 0.9, false],
 	# music / ambience (looping)
+	"menu_loop": ["Main menu theme: the props sing that they are only furniture, then the band plays", 8.0, true],
 	"lobby_loop": ["Calm lobby background music", 8.0, true],
 	"hunt_loop": ["Tense hiding/hunting background music (muffled while props hide)", 8.0, true],
 	"hide_loop": ["Optional hiding-phase music (without it the hunt track plays muffled)", 8.0, true],
@@ -302,7 +303,7 @@ static func stream(kind: String) -> AudioStream:
 				samples.append_array(_sweep(300.0 + i * 120.0, 900.0 + i * 120.0, 0.22, 0.45, "square", 0.0))
 		"laststand_loop": # tense 4 s synth loop (8 beats at 120 BPM)
 			samples = _last_stand_loop()
-		"lobby_loop": # calm 8 s lounge loop for the lobby
+		"lobby_loop", "menu_loop": # calm 8 s lounge loop for the lobby
 			samples = _lobby_loop()
 		"hunt_loop": # tense 8 s pulse while the props hide and the hunt runs
 			samples = _hunt_loop()

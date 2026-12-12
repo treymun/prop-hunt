@@ -71,6 +71,12 @@ func _ready() -> void:
 	_cam.make_current()
 
 
+## Like the game does when it closes. Every disguise here is also cut into pieces ahead of time (`PropAnim`);
+## leaving those until the engine has gone crashed 1.22.0 each time it was closed from the menu.
+func _exit_tree() -> void:
+	Fx.shutdown()
+
+
 ## Model yaw for walking towards screen right (1) or left (-1).
 func _facing(dir: float) -> float:
 	var d := ALONG * dir

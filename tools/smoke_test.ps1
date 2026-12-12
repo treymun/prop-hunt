@@ -46,8 +46,10 @@
 #               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
 #   Scenario MC: the map checker (tools/map_check.gd, 1.21.0) - no blocked doorway, prop in a wall or in the air,
 #               unreachable floor, covered window or sign on any map; its self-test still catches all 11 kinds.
+#   Scenario MN: the main menu in a small window (1.22.0 crashed each time it was closed from there, and every
+#               other scenario is headless): its music plays, stops for a game, comes back after it, clean exit.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -915,6 +917,30 @@ if ($Only -eq "" -or $Only -eq "MC") {
         Check ($st -match $run[2]) "MC: $($run[0]) failed (see $($run[0]).log): $said"
         Check ("$st$er" -notmatch "SCRIPT ERROR") "MC: $($run[0]) had script errors"
     }
+}
+
+# ---------------- Scenario MN: the main menu in a window - music, into a game and back, closing without a crash
+if ($Only -eq "" -or $Only -eq "MN") {
+    $port = 29400 + (Get-Random -Maximum 200)
+    $h = Start-Godot "MN_host" @("--host", "--name=TuneHost", "--port=$port", "--map=3", "--quit-after=20")
+    foreach ($run in @(@("MN_menu", "--no-lan", "--quit-after=6"), @("MN_trip", "--discover-join=TuneHost", "--quit-after=32"))) {
+        $log = Join-Path $logs "$($run[0]).log"
+        $p = Start-Process -FilePath $Godot -ArgumentList @("--path", $root, "--resolution", "480x270", "--",
+            "--name=$($run[0])", "--graphics=low", $run[1], $run[2]) `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+        $null = $p.Handle # without this Windows PowerShell forgets the exit code
+        $p.WaitForExit(90000) | Out-Null
+        if (-not $p.HasExited) { $p.Kill() }
+        $p.WaitForExit()
+        $mt = Read-Log @{ Log = $log }
+        Check ($p.ExitCode -eq 0) "MN: $($run[0]) crashed while closing (exit code $($p.ExitCode))"
+        Check ($mt -match "sfx file: menu_loop") "MN: $($run[0]) did not load the menu music"
+        Check ($mt -notmatch "SCRIPT ERROR|ERROR:") "MN: $($run[0]) log has errors"
+        if ($run[0] -eq "MN_trip") {
+            Check ($mt -match "(?s)menu: music on.*menu: music off.*music -> lobby_loop.*back to menu.*menu: music on") "MN: the menu music did not stop for the game and come back after it"
+        }
+    }
+    Wait-All @($h) 30
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

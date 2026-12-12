@@ -1803,3 +1803,13 @@ Left alone on purpose: live bounced light (tried: darker on High, so unfair, and
 and guns; the 8 s round-end and 12 s match-end lengths; cracks stay only 4 s so a hurt prop can hide again.
 Z-fighting guard: two Office wall panels had no clear level, because the guard also kept undersides standing on the
 floor apart, which nobody sees; it now ignores those. 0 unresolved on all maps; audit 0.94 m2 (0.97 in 1.19.1).
+
+## 2026-12-12 - menu music, and a crash on closing (Claude)
+Owner: "main menu music from elevenlabs, really good and unique". Three ideas, two takes each (furniture funk, toy-box
+heist, a song sung by the props), then five instrumental takes in the song's key. Used: the song (take C2, every word right in a
+transcription; C1 garbled two lines) and a saxophone round (E3, same key and tempo). About 7,300 credits. Chosen by
+measurement (key, tempo, words, joins on the beat), not by ear.
+Found while testing: 1.22.0 crashed every time it was closed from the main menu. The menu's prop is cut into pieces
+on worker threads and nothing cleaned those up there. Fixed in `menu_scene.gd`; new smoke scenario MN opens the menu in
+a window (all others are headless, which is why nobody saw it) and fails without the fix.
+The version stays 1.22.0: nothing on the network changed, and a new number would lock out the server and older copies.

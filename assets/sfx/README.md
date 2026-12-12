@@ -82,6 +82,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `lose` | Round/match loss jingle | 0.76 s | no |
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
+| `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
