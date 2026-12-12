@@ -73,7 +73,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | Click / Right click | when you're out: watch next / previous player |
 | V | when you're out: toggle follow-cam / free-cam (WASD/Space/Ctrl fly, hold Shift: 3x faster) |
 | Enter | start round (host) |
-| Esc | settings (tabs): Controls, Video, Audio, HUD and Match (host) - plus change keys and leave |
+| Esc | the game menu: **Back to main menu**, **Quit to desktop**, change keys and the settings (Controls, Video, Audio, HUD, and Match for the host) |
 | F10 | leave to menu |
 
 ## Rules

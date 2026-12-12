@@ -509,13 +509,45 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   treats fakes and players alike. The disguise puff is no louder or longer than its sound; cracks on a hurt
   prop fade after `PH.CRACK_TIME` so it can hide again. Brightness (ambient, lamps, exposure), snow and wet
   ground are the same on Low, Medium and High: quality may add detail, never sight.
+- **Looks (1.23.0)** - the rules of 1.22.0 above still hold. What was added, and what to keep to:
+  - *Only scenery moves by itself.* `MapRooms` (`scripts/map_rooms.gd`, node `Life/Rooms`) swings lamps and signs
+    on rods, stirs the House curtains, floats dust in sunbeams (clear days only), steam and cold air, and runs one
+    tired lamp. Papers on notice boards lift only for a running *hunter* (`MapRooms.passing`) or a blast
+    (`MapRooms.blast`): a prop that slips by must never be given away. Never animate a thing players can turn into
+    unless the disguise moves the same way.
+  - *Boards:* `MapBoards` (`scripts/map_boards.gd`) lists every notice board, whiteboard, menu and screen by the
+    centre of its panel in the map; move the panel and the row together. Pictures come from `tools/bake_boards.py`
+    (`assets/art/boards.png`, `notes.png`, `screens.png`). Keep drawings clear of a cell's edge: far away the
+    neighbour cell bleeds in. `MapArt._spots` gets every board, so no framed picture is hung over one.
+  - *Tins:* `can_stack.glb` is our own (`tools/bake_tins.py`, then `blender -b -P tools/blender/make_tins.py`). Its
+    surface named "label" holds six labels. Fakes get one by place (`PropLibrary.label_at`), players by peer and
+    round (`game.tin_label`); both are mixed evenly, so a label tells nothing. Anything that draws a player's
+    disguise must pass the label on (`make_visual(id, label)`), or the copy gives itself away.
+  - *Falls:* `HunterBody.fall_copy(game, dir, fade_at, power)` picks knees, stumble, spin or thrown; `_room` keeps
+    the body out of walls and off ledges. `HunterBody.pace` slows falls and loose pieces for the last find of a
+    round (`RoundMoments._last_fall`): looks only, never `Engine.time_scale`, and always put back to 1.
+  - *A prop's own view:* `PropView` (`scripts/prop_view.gd`), on the owner's screen only. Never through or over walls.
+  - *Trees:* leaf pictures from `tools/bake_leaves.py`, bark from `tools/bake_bark.py` (`Foliage.TRUNK`); Low draws
+    fewer, larger leaves with the same outline. SSAO blackens whatever is within a metre or two of the camera, so leaves
+    and bark get a little light of their own there (`fill`, set in `MapLife.weather`; none on Low, which has no SSAO).
+  - *Pond, snow and wet:* prints and drifts are looks; props leave no tracks. Visible ground lies up to 6 cm above
+    the collision ground, so anything laid on it needs a decal or a lift. MultiMesh custom data holds about 11
+    bits a number: do not put world positions in it.
+  - *Surfaces:* `Materials.for_box` picks the grain direction (`wood_up`) and the matte `ceiling` kind.
+  - *Flicker:* after adding panels or models look for shared planes: `tools/zfight_check.gd` for map boxes,
+    `python tools/fix_model_flicker.py` for prop models (run it on the untouched model: it moves faces apart and
+    drags their neighbours along so that no crack opens). Double-sided shaders need
+    `if (!FRONT_FACING) NORMAL = -NORMAL;`.
 - **Effects:** start every burst with `Fx.emit()` (a CPUParticles3D is already emitting when `add_child`
   runs, so a node placed afterwards bursts at the parent's origin). Loose pieces go in `FxBits`: no
   collision bodies, capped per quality, gone within seconds. Make shared textures, meshes and materials
   once (`Fx.warm`) - never a new material per shot. Nothing visual runs on headless peers (`Fx.off()`) or
   practice-bot processes (`MapLife.quiet()`).
 - **People:** `assets/hunters/*.glb` are one skinned mesh with 16 bones, written by
-  `tools/blender/rig_hunters.py` from the 1.21.0 models (the look is unchanged). Hunters and guns are on
+  `tools/blender/rig_hunters.py` from the 1.21.0 models (the look is unchanged). Hands (1.23.0): five fingers with
+  bones, `hand_shape.py` -> `build_hand.py` -> `fit_grips.py` (closes the fingers round each gun) -> `add_hands.py`
+  -> `write_poses.py` (writes `scripts/hand_poses.gd`), then `tools/mend_shoulders.py` (shoulder and sleeve holes,
+  the inside-out cap Tripo left in the hips). A new gun needs `fit_grips.py` and `write_poses.py` again. Hunters and guns are on
   visual layer 2 as well (`MapWeather.dry`), so snow and puddle decals skip them. The hitbox never follows
   the pose.
 - **Walls, pictures, light:** a room's wall covering is a row in `WallLooks` by room name; its lighting is
@@ -625,13 +657,16 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   Source images, Tripo task ids and raw GLBs live outside the repo in `C:\PropHuntBoss\players` and
   `C:\PropHuntBoss\tripo` (jobs_hd.txt). The older code-built boxes came from
   `tools/blender/build_hunters.py`, kept for reference.
-- **Gun models** (2026-12, Tripo HD v3.5, 4K textures): `assets/guns/ak47.glb`, `sniper.glb`, `shotgun.glb`
-  replace the primitive parts in `Weapons._build` when present (`--no-gun-models` forces the old look).
-  Fitted with `blender -b --python tools/blender/fit_gun.py -- in.glb out.glb ZMIN ZMAX MUZZLE_Y
-  [--mag box] [--cut box] [--preview png]`: longest axis becomes the barrel (-Z), the thinner end the
-  muzzle, scaled to the old gun length and placed so the barrel tip sits on the old muzzle marker.
-  The AK magazine is split into a "Mag" node (Godot box -0.06 -0.40 -0.175 .. 0.06 -0.118 0.005) so the
-  reload animation still drops it; the sniper's bipod was cut off (box -0.3 -0.6 -0.7 .. 0.3 -0.035 -0.2).
+- **Gun models** (remade for 1.23.0, 42k triangles, real 4K textures with normal, shine and metal maps):
+  `assets/guns/ak47.glb`, `sniper.glb`, `shotgun.glb`, used by `Weapons._build` (`--no-gun-models` forces the simple
+  look). How they are made: `tools/blender/gun_refs.py` draws each gun from four sides in the game's own measures;
+  Tripo turns the four pictures into a model (multiview, HD v3.5, detailed geometry, 4K texture, PBR, delight, a
+  million faces; about 70 credits each, ask the owner first); `decompress_glb.py`; `fit_tripo_gun.py -- raw.glb
+  ref.blend GUN OUT [mirror=1]` lines it up with the drawing, cuts the moving parts loose and bakes a light copy
+  (`mirror=1` when Tripo built it left-handed: look where the port and the bolt are); `--import`,
+  `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
+  The raw models are in `C:\PropHuntBoss\tripo`. The guns before these had 12k triangles and 2K textures without
+  normal maps (older notes say 4K: that was the order, not the result). `fit_gun.py` is kept for reference.
 - The Rug uses `assets/props/rug.glb`, a flat box with a code-drawn texture (C:\PropHuntBoss\rug).
 - (old notes) Hunter character models used to be built by `tools/blender/build_hunters.py`
   (`blender --background --python tools/blender/build_hunters.py -- C:/PropHunt/assets/hunters [preview_dir]`).
@@ -714,6 +749,8 @@ comes in later phases. Put every tuning number in `ph.gd`. Add a smoke-test chec
 a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots can exercise it.
 
 ### Done so far
+- [x] 1.23.0: five-fingered hands, remade guns, flicker fixes, Last Stand no longer acts like a prop, Back to main
+  menu, and the second picture review's ten ideas (rules: "Looks (1.23.0)").
 - [x] Rounds (lobby -> hiding -> hunting -> round over), fair hunter rotation, scores by name, recap.
 - [x] Smoothing, hit/kill markers, damage flash, confetti, prop health by size, hunter heal on hit.
 - [x] Disguise with room check, unstuck (U), rotation lock (R), 6 taunts + "?" marker, auto-taunt.
