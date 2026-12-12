@@ -9913,7 +9913,7 @@ static func apply_weather(map: Node3D, map_id: int, weather: int, night: bool) -
 	_build_id = map_id
 	_style_environment(env, env.sky.sky_material as ProceduralSkyMaterial, sun, _def(map_id), night, weather)
 	MapSky.style(map, _def(map_id), night, weather)
-	MapLife.weather(map, weather)
+	MapLife.weather(map, weather, night)
 	MapRooms.weather(map, _def(map_id), weather, night)
 	MapWeather.dress(map, _def(map_id), weather, night)
 

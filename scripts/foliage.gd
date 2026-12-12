@@ -10,14 +10,16 @@ extends RefCounted
 ## (assets/surfaces/leaves.png, tools/bake_leaves.py) that make the outline leafy, and there are
 ## three kinds of tree: broad-leaved, birch and fir. Crowns keep their old size and height, and
 ## Low draws half as many, larger leaves with the same outline, so nobody sees more than others.
+## The stems have bark of their own (assets/surfaces/bark.png, tools/bake_bark.py).
 
-const BARK := Color(0.36, 0.26, 0.17)
+const BARK := Color(0.6, 0.47, 0.35)
 const LEAF_TONES: Array[Color] = [Color(0.24, 0.45, 0.22), Color(0.29, 0.5, 0.24), Color(0.2, 0.4, 0.21),
 	Color(0.34, 0.5, 0.22), Color(0.23, 0.43, 0.27), Color(0.3, 0.46, 0.19)]
 const BIRCH_TONES: Array[Color] = [Color(0.38, 0.54, 0.22), Color(0.43, 0.56, 0.24), Color(0.35, 0.53, 0.27)]
 const FIR_TONES: Array[Color] = [Color(0.17, 0.35, 0.24), Color(0.16, 0.33, 0.2), Color(0.2, 0.38, 0.28)]
-const BIRCH_BARK := Color(1.5, 1.45, 1.36) # the wood picture it is laid over is dark
+const BIRCH_BARK := Color(0.9, 0.87, 0.81)
 enum { OAK, BIRCH, FIR, BOX } # the tile of the leaf sheet
+const BARK_TILE := Vector2(0.62, 1.24) # m: one bark picture
 const CHUNK := 22.0 # m: leaves are built in pieces this wide, so those out of view are not drawn
 
 const CARDS := """
@@ -25,6 +27,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 uniform sampler2D tex : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform float snow = 0.0;
+uniform float fill = 0.0; // sky light of its own close by: the corner shading (SSAO) turns what is near the camera black
 varying vec3 wn;
 %s
 void vertex() {
@@ -41,8 +44,43 @@ void fragment() {
 	float white = snow * smoothstep(0.2, 0.62, normalize(wn).y + (t.g - 0.45) * 0.7);
 	ALBEDO = mix(COLOR.rgb * t.rgb * 2.1, vec3(0.86, 0.9, 0.95), white);
 	ROUGHNESS = 0.8; SPECULAR = 0.2;
+	ALBEDO *= 1.0 + 1.3 * smoothstep(0.1, 0.8, -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y); // from below the light comes through
+	EMISSION = ALBEDO * fill * smoothstep(5.0, 0.8, -VERTEX.z);
 	BACKLIGHT = COLOR.rgb * t.rgb * 1.7 * (1.0 - white); // sun through the leaves
 	if (!FRONT_FACING) { NORMAL = -NORMAL; } // both sides are lit as a part of the round crown
+}
+"""
+
+const TRUNK := """
+shader_type spatial;
+render_mode diffuse_burley;
+uniform sampler2D tex : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float deep = 1.0; // 0 = no bumps (Low)
+uniform float snow = 0.0;
+uniform float fill = 0.0; // as in CARDS
+varying float up;
+void vertex() {
+	up = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+}
+void fragment() { // COLOR.a: 1 = furrowed bark, 0 = birch
+	vec4 t = texture(tex, UV);
+	float h = mix(t.g, t.r, COLOR.a);
+	if (deep > 0.0) {
+		vec2 e = 1.5 / vec2(textureSize(tex, 0));
+		vec4 tx = texture(tex, UV + vec2(e.x, 0.0)); vec4 ty = texture(tex, UV + vec2(0.0, e.y));
+		vec2 d = vec2(mix(tx.g, tx.r, COLOR.a), mix(ty.g, ty.r, COLOR.a)) - h;
+		NORMAL_MAP = vec3(0.5 - d.x * 1.6, 0.5 + d.y * 1.6, 1.0);
+		NORMAL_MAP_DEPTH = mix(0.45, 1.5, COLOR.a);
+	}
+	vec3 c = COLOR.rgb * mix(h * h, h * 1.15, COLOR.a);
+	float foot = smoothstep(1.1, 0.0, UV.y * 1.24 + (t.b - 0.5) * 1.5); // UV.y = how high up the tree
+	c = mix(c, vec3(0.09, 0.13, 0.04) * (0.4 + h), foot * 0.6 * smoothstep(0.35, 0.65, t.b)); // moss near the ground
+	c *= 0.82 + 0.36 * t.b;
+	float white = snow * smoothstep(0.3, 0.6, up + (h - 0.5) * 0.3);
+	ALBEDO = mix(c, vec3(0.86, 0.9, 0.95), white);
+	EMISSION = ALBEDO * fill * 0.6 * smoothstep(2.5, 0.6, -VERTEX.z);
+	ROUGHNESS = mix(0.7, 0.95, COLOR.a); SPECULAR = 0.2;
 }
 """
 
@@ -127,13 +165,10 @@ class Builder:
 		var lean := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12)) * s
 		var top := base + Vector3(0, height * 0.66, 0) + lean
 		var bark_col: Color = (Foliage.BIRCH_BARK if kind == Foliage.BIRCH else Foliage.BARK) * rng.randf_range(0.85, 1.1)
-		if low and kind == Foliage.BIRCH: # no wood picture on Low
-			bark_col *= 0.55
+		var rough := 0.0 if kind == Foliage.BIRCH else 1.0
 		# trunk: a short flare at the foot, then the tapering stem
-		Foliage._limb(bark, base + Vector3(0, -0.05, 0), base + Vector3(0, 0.45, 0) + lean * 0.1, 0.27 * s, 0.2 * s, bark_col)
-		Foliage._limb(bark, base + Vector3(0, 0.4, 0) + lean * 0.1, top, 0.2 * s, 0.1 * s, bark_col)
-		if kind == Foliage.BIRCH:
-			_birch_marks(base + Vector3(0, 0.4, 0) + lean * 0.1, top, 0.2 * s, 0.1 * s, rng)
+		Foliage._limb(bark, base + Vector3(0, -0.05, 0), base + Vector3(0, 0.45, 0) + lean * 0.1, 0.27 * s, 0.2 * s, bark_col, rough, base.y)
+		Foliage._limb(bark, base + Vector3(0, 0.4, 0) + lean * 0.1, top, 0.2 * s, 0.1 * s, bark_col, rough, base.y)
 		var crown := base + Vector3(0, height * 0.8, 0) + lean * 1.2
 		var clumps: Array = [] # [centre, radius]
 		var n := rng.randi_range(3, 5)
@@ -143,7 +178,7 @@ class Builder:
 			var from := base + Vector3(0, height * rng.randf_range(0.45, 0.6), 0) + lean * 0.8
 			var dir := Vector3(cos(a), rng.randf_range(0.75, 1.25), sin(a)).normalized()
 			var to := from + dir * height * rng.randf_range(0.26, 0.34)
-			Foliage._limb(bark, from, to, 0.075 * s, 0.035 * s, bark_col)
+			Foliage._limb(bark, from, to, 0.075 * s, 0.035 * s, bark_col, rough, base.y)
 			clumps.append([to + Vector3(0, 0.25 * s, 0), rng.randf_range(0.85, 1.05) * s])
 		clumps.append([top + Vector3(0, 0.55 * s, 0), 1.05 * s])
 		clumps.append([crown + Vector3(rng.randf_range(-0.3, 0.3), 0.75 * s, rng.randf_range(-0.3, 0.3)), 0.85 * s])
@@ -224,32 +259,13 @@ class Builder:
 		ch.i.append_array(PackedInt32Array([first, first + 1, first + 2, first, first + 2, first + 3]))
 		cards += 1
 
-	## Dark bands round a birch's pale stem.
-	func _birch_marks(a: Vector3, b: Vector3, r0: float, r1: float, rng: RandomNumberGenerator) -> void:
-		var axis := b - a
-		for i in int(axis.length() * 4.5):
-			var t := rng.randf()
-			var p := a + axis * t
-			var r := lerpf(r0, r1, t) * 1.012
-			var h := rng.randf_range(0.012, 0.04)
-			var from := rng.randf() * TAU
-			var dark := Color(0.16, 0.15, 0.14) * rng.randf_range(0.8, 1.6)
-			for k in rng.randi_range(2, 4):
-				var d0 := Vector3(cos(from + k * 0.4), 0, sin(from + k * 0.4))
-				var d1 := Vector3(cos(from + (k + 1) * 0.4), 0, sin(from + (k + 1) * 0.4))
-				var up := Vector3(0, h, 0)
-				for v: Array in [[d0 * r - up, d0], [d0 * r + up, d0], [d1 * r + up, d1], [d0 * r - up, d0], [d1 * r + up, d1], [d1 * r - up, d1]]:
-					bark.set_color(dark)
-					bark.set_normal(v[1])
-					bark.add_vertex(p + (v[0] as Vector3))
-
 	## A fir of the same height: skirts of drooping branches round a straight stem. They start above head height.
 	func _fir(base: Vector3, height: float, s: float, rng: RandomNumberGenerator) -> void:
 		var tone: Color = Foliage.FIR_TONES[rng.randi() % Foliage.FIR_TONES.size()]
 		var bark_col := Foliage.BARK * rng.randf_range(0.7, 0.85)
 		var tip := base + Vector3(rng.randf_range(-0.08, 0.08), height + 0.55 * s, rng.randf_range(-0.08, 0.08))
-		Foliage._limb(bark, base + Vector3(0, -0.05, 0), base + Vector3(0, 0.45, 0), 0.26 * s, 0.19 * s, bark_col)
-		Foliage._limb(bark, base + Vector3(0, 0.4, 0), tip, 0.19 * s, 0.02, bark_col)
+		Foliage._limb(bark, base + Vector3(0, -0.05, 0), base + Vector3(0, 0.45, 0), 0.26 * s, 0.19 * s, bark_col, 1.0, base.y)
+		Foliage._limb(bark, base + Vector3(0, 0.4, 0), tip, 0.19 * s, 0.02, bark_col, 1.0, base.y)
 		var y0 := maxf(height * 0.36, 2.1)
 		var y1 := height + 0.5 * s
 		var wide := 0.3 * height + 0.15
@@ -258,7 +274,7 @@ class Builder:
 		for k in 2:
 			var f0 := 0.06 + 0.42 * k
 			var foot := base + Vector3(0, lerpf(y0, y1, f0), 0)
-			Foliage._limb(leaf, foot, foot + (tip - foot) * (0.72 if k == 0 else 0.94), wide * 0.56 * (1.0 - f0), 0.04, tone * 0.5, 0.25)
+			Foliage._limb(leaf, foot, foot + (tip - foot) * (0.72 if k == 0 else 0.94), wide * 0.56 * (1.0 - f0), 0.04, tone * 0.7, 0.25)
 		var ch := chunk(crown)
 		var step := (0.62 if low else 0.44) * s
 		var layers := int((y1 - y0) / step)
@@ -291,7 +307,7 @@ class Builder:
 				ch.v.append(p)
 				ch.n.append((Vector3.UP * 0.75 + (p - crown).normalized() * 0.7 + out * 0.2).normalized())
 				ch.uv.append(Vector2(0.25 + 0.246 * sx, 0.996 - 0.246 * k))
-				var lit := 0.62 + 0.21 * k # darker near the stem
+				var lit := 0.72 + 0.16 * k # darker near the stem
 				ch.c.append(Color(col.r * lit, col.g * lit, col.b * lit, col.a))
 		for k in 2:
 			var q := first + k * 2
@@ -324,8 +340,9 @@ class Builder:
 		if trees > 0:
 			var bm := MeshInstance3D.new()
 			bm.name = "Bark"
+			bark.generate_tangents()
 			bm.mesh = bark.commit()
-			bm.material_override = MapDetail.vertex_material("wood")
+			bm.material_override = Foliage.bark_material()
 			root.add_child(bm)
 		var lm := MeshInstance3D.new()
 		lm.name = "Leaves"
@@ -393,8 +410,17 @@ static func card_material() -> ShaderMaterial:
 	return m
 
 
-## Tapered 8-sided limb from a (radius r0) to b (radius r1), with a cap on top.
-static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color, sway := 1.0) -> void:
+static func bark_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("bark", TRUNK)
+	m.set_shader_parameter("tex", Materials._surface_texture("bark"))
+	m.set_shader_parameter("deep", 0.0 if Materials.quality() < Materials.QUALITY_MEDIUM else 1.0)
+	return m
+
+
+## Tapered 8-sided limb from a (radius r0) to b (radius r1), with a cap on top. `ground` = where the tree
+## stands: the bark picture runs up from there without a seam.
+static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color, sway := 1.0, ground := 0.0) -> void:
 	var axis := (b - a).normalized()
 	var side := axis.cross(Vector3.FORWARD if absf(axis.y) > 0.9 else Vector3.UP)
 	if side.length() < 0.01:
@@ -402,6 +428,9 @@ static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float,
 	side = side.normalized()
 	var up2 := side.cross(axis).normalized()
 	var segs := 8
+	var around := maxf(1.0, roundf(TAU * (r0 + r1) * 0.5 / BARK_TILE.x)) / segs # whole pictures, so they meet
+	var v0 := (a.y - ground) / BARK_TILE.y
+	var v1 := v0 + a.distance_to(b) / BARK_TILE.y
 	for i in segs:
 		var t0 := TAU * float(i) / float(segs)
 		var t1 := TAU * float(i + 1) / float(segs)
@@ -413,13 +442,17 @@ static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float,
 		var p01 := a + d1 * r0
 		var p10 := b + d0 * r1
 		var p11 := b + d1 * r1
-		for v: Array in [[p00, d0], [p10, d0], [p11, d1], [p00, d0], [p11, d1], [p01, d1]]:
+		var u0 := i * around
+		var u1 := (i + 1) * around
+		for v: Array in [[p00, d0, u0, v0], [p10, d0, u0, v1], [p11, d1, u1, v1], [p00, d0, u0, v0], [p11, d1, u1, v1], [p01, d1, u1, v0]]:
 			st.set_color(c)
 			st.set_normal(v[1])
+			st.set_uv(Vector2(v[2], v[3]))
 			st.add_vertex(v[0])
 		for v: Vector3 in [b, b + d1 * r1, b + d0 * r1]: # cap
 			st.set_color(c)
 			st.set_normal(axis)
+			st.set_uv(Vector2((v - b).dot(side), (v - b).dot(up2)) + Vector2(0, v1))
 			st.add_vertex(v)
 
 
@@ -452,6 +485,7 @@ static func _clump(st: SurfaceTool, noise: FastNoiseLite, c: Vector3, r: float, 
 			var vi := _ico_tris[t + j]
 			st.set_color(cols[vi])
 			st.set_normal(nrm[vi])
+			st.set_uv(Vector2.ZERO)
 			st.add_vertex(pts[vi])
 
 

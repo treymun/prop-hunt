@@ -60,7 +60,7 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 grid;
-uniform vec2 px; // half a pixel of a cell, as a part of it
+uniform vec2 px; // a cell's outermost strip, which is not shown
 instance uniform vec4 show = vec4(0.0, 1.0, 0.0, 1.0); // first cell, how many, where it starts, the panel's shape against a slide's
 vec3 slide(float k, vec2 uv) {
 	float c = show.x + mod(k, show.y);
@@ -215,7 +215,7 @@ static func screen(map: Node3D, c: Vector3, n: Vector3, size: Vector2, first: in
 		_screen_mat.shader = Fx.shader("slides", SCREEN)
 		_screen_mat.set_shader_parameter("tex", load("res://assets/art/screens.png"))
 		_screen_mat.set_shader_parameter("grid", Vector2(SCREEN_GRID))
-		_screen_mat.set_shader_parameter("px", Vector2(1.5 / 768.0, 1.5 / 432.0))
+		_screen_mat.set_shader_parameter("px", Vector2(10.0 / 768.0, 10.0 / 432.0)) # (far away the next picture bleeds over a cell's edge)
 	var qm := QuadMesh.new()
 	qm.size = size
 	var mi := _hang(map, qm, _screen_mat, c, n, size, "Screen")

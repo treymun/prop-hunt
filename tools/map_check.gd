@@ -854,7 +854,8 @@ func _check_signs() -> void:
 						lab = g
 		if lab == null:
 			continue
-		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.font_size).x * lab.pixel_size
+		var used: Font = lab.font if lab.font else font # the letters that are really on it
+		var tw := used.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.font_size).x * lab.pixel_size
 		if tw > width + 0.02:
 			_fail("sign", "\"%s\" at %s: the text is %.2f m wide on a %.2f m board" % [text, _v(pos), tw, width])
 		# anything opaque within 25 cm in front of the board, or crossing it

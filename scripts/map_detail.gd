@@ -733,6 +733,8 @@ static func _curtains(b: Batch, d: Dictionary) -> void:
 			_flat(b, Vector3(face.x, top, face.z) + nrm * 0.055, nrm, axis, rail_w, 0.035, 0.035, Color(0.2, 0.18, 0.16), "metal")
 			var drop := s.y + 0.55
 			for side: float in [-1.0, 1.0]:
+				_flat(b, Vector3(face.x, top, face.z) + _along(axis, side * (rail_w * 0.5 - 0.05)) - nrm * 0.05, nrm, axis, 0.03, 0.03, 0.2,
+					Color(0.2, 0.18, 0.16), "metal") # what the rail hangs on
 				var off := _along(axis, side * (s.x * 0.5 + 0.12))
 				if rooms: # cloth that stirs (1.23.0: it was three flat boxes)
 					rooms.drape(Vector3(face.x, top - 0.015, face.z) + off + nrm * 0.055, nrm, 0.36, drop, col)

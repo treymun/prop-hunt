@@ -677,8 +677,9 @@ func fan(at: Vector3, ceiling: float, r: float, blades: int, speed: float, colou
 
 
 ## Snow on leaves, hedges and grass; rings or ice on the pond.
-static func weather(map: Node3D, kind: int) -> void:
+static func weather(map: Node3D, kind: int, night: bool) -> void:
 	var snow := 1.0 if kind == PH.WEATHER_SNOW else 0.0
+	var fill := 0.0 if Materials.quality() < Materials.QUALITY_MEDIUM else (0.02 if night else 0.4)
 	var mirror := map.find_child("PondMirror", true, false) as ReflectionProbe
 	if mirror: # moving it takes the picture again
 		mirror.position.y = 0.5 + 0.01 * (kind + 1)
@@ -691,3 +692,4 @@ static func weather(map: Node3D, kind: int) -> void:
 			m.set_shader_parameter("ice", snow)
 		elif n.name != "CloudDome":
 			m.set_shader_parameter("snow", snow)
+			m.set_shader_parameter("fill", fill)
