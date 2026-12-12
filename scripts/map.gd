@@ -9014,6 +9014,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_lit_box(map, lp[0], lp[1], lp[2], float(lp[3]) if lp.size() > 3 else 1.2)
 	for s in d.get("solids", []):
 		_solid(map, s[0], s[1], s[2], str(s[3]) if s.size() > 3 else "")
+		if (s[0] as Vector3).y - (s[1] as Vector3).y * 0.5 < 0.3:
+			_furniture(map, s[1])
 	for br in d.get("barriers", []):
 		var body := StaticBody3D.new()
 		body.collision_layer = PH.LAYER_WORLD
@@ -9090,6 +9092,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		var h: float = b["h"]
 		_solid(map, Vector3(r.x, h / 2, r.y), Vector3(r.z, h, r.w), b.get("color", Color(0.4, 0.32, 0.25)),
 			str(b.get("mat", "")))
+		_furniture(map, Vector3(r.z, h, r.w))
 		occupied.append(Rect2(r.x - r.z / 2, r.y - r.w / 2, r.z, r.w))
 		# Decoys on top of the block.
 		if b.has("top"):
@@ -10113,6 +10116,13 @@ static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color, ki
 	mi.material_override = wall if wall != null else Materials.surface(Materials.for_box(kind if kind != "" else Materials.guess_block(color), center, size), color)
 	body.add_child(mi)
 	map.add_child(body)
+
+
+## Marks the block just built as low furniture when it is one (not a partition, not a floor or a stage):
+## it may go see-through on a prop's own screen while it stands between the camera and that prop.
+static func _furniture(map: Node3D, size: Vector3) -> void:
+	if size.y < 1.7 and size.y > 0.3 and minf(size.x, size.z) > 0.3 and size.x * size.z < 80.0:
+		map.get_child(-1).add_to_group("furniture")
 
 
 ## The four outer walls, built in segments around optional high window openings so a

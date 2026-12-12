@@ -374,6 +374,8 @@ func _ready() -> void:
 		if Net.args.has("practice-bot"):
 			brain = BotBrain.new(self)
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
+		if not is_bot and DisplayServer.get_name() != "headless":
+			add_child(PropView.new())
 		_heartbeat = AudioStreamPlayer.new()
 		_heartbeat.stream = Sfx.stream("heartbeat_loop")
 		_heartbeat.volume_db = -30.0
@@ -2002,7 +2004,8 @@ func _server_refuses_form(old: int, v: int) -> bool:
 func _decoy_in_reach(form: int) -> bool:
 	var reach := PH.DISGUISE_RANGE + PROP_CAMERA_DISTANCE + PH.DISGUISE_SERVER_SLACK
 	var space := get_world_3d().direct_space_state
-	var eyes: Array[Vector3] = [global_position + Vector3.UP * 1.0, camera.global_position]
+	var eyes: Array[Vector3] = [global_position + Vector3.UP * 1.0, camera.global_position,
+		camera.global_position + Vector3.UP * PropView.LIFTS[-1]] # the owner's view may have risen (PropView)
 	var h := PropLibrary.size(form).y
 	for d: Node in get_tree().get_nodes_in_group("decoy"):
 		var dn := d as Node3D

@@ -30,6 +30,7 @@ var _dance_tier := 0
 var _drag := 0.0
 var _crack: ShaderMaterial
 var _crack_left := 0.0
+var _veil: Array[ShaderMaterial] = [] # the owner's own soft outline where something covers the prop (PropView)
 var floats := false # a duck: bobs on the pond exactly like the look-alike ducks do (MapLife.bob)
 
 
@@ -75,7 +76,23 @@ func show_damage() -> void:
 	if _crack == null:
 		_crack = Fx.crack_material()
 	_crack_left = PH.CRACK_TIME
-	Fx.overlay(vis, _crack)
+	_dress()
+
+
+func set_veil(m: Array[ShaderMaterial], on: bool) -> void:
+	if on == _veil.is_empty():
+		_veil = m.duplicate() if on else ([] as Array[ShaderMaterial])
+		_dress()
+
+
+## Cracks and the outline are both drawn over the prop: one overlay, the others as its next passes.
+func _dress() -> void:
+	var top: Material = _crack if _crack_left > 0.0 else null
+	if not _veil.is_empty():
+		_veil[1].next_pass = top
+		_veil[0].next_pass = _veil[1]
+		top = _veil[0]
+	Fx.overlay(vis, top)
 
 
 ## Once per physics frame. `vel` = this frame's movement in the model's own axes (m/s).
@@ -85,7 +102,7 @@ func step(delta: float, vel: Vector3, air: bool, yaw_rate: float, hurt: float) -
 		_crack.set_shader_parameter("amount", clampf(0.35 + hurt * 0.75, 0.0, 1.0))
 		_crack.set_shader_parameter("fade", clampf(_crack_left / 1.2, 0.0, 1.0))
 		if _crack_left <= 0.0:
-			Fx.overlay(vis, null)
+			_dress()
 	var flat := Vector3(vel.x, 0, vel.z)
 	var speed := flat.length()
 	if speed > 30.0: # a teleport, not a walk
