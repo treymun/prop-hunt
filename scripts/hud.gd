@@ -20,7 +20,8 @@ var _board_row_nodes := {} # peer id -> PanelContainer
 var _board_row_labels := {} # peer id -> {bar, alive, name, host, you, team, score, finds, deaths, taunts, ping, style}
 var _board_refresh_ms := 0
 var _awards_root: VBoxContainer
-var _awards_cards: HBoxContainer
+var _awards_cards: VBoxContainer
+var _awards_text := "-" # the recap lines the cards were made from
 var _awards: Array = []
 var _cards: MomentCards # the staged moments: headline, hiding places, found by, Last Stand
 var _intro: Label
@@ -68,7 +69,7 @@ const BLIND_TIPS := [
 	"Watch for objects that don't match the room.",
 	"Shooting a fake prop hurts you - look before you fire.",
 	"Q scans for nearby real props, twice per round.",
-	"A moving prop tilts slightly - catch it on the move.",
+	"A moving prop rolls, hops or waddles - catch it on the move.",
 	"R reloads the AK. G throws your one grenade.",
 	"The last prop gets a sniper rifle - keep your distance.",
 	"Check corners, behind furniture and under desks.",
@@ -246,7 +247,7 @@ func _ready() -> void:
 	add_child(_center)
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_center.offset_top = -200 # sit above the crosshair
+	_center.offset_top = -200 # sit above the crosshair (in the lobby it moves to the bottom: see _process)
 
 	# First-time tips for each team, and the props' taunt wheel (1.17.0).
 	var tips := preload("res://scripts/tips.gd").new()
@@ -265,19 +266,20 @@ func _ready() -> void:
 	_new_hint.visible = false
 	add_child(_new_hint)
 	_new_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_new_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_new_hint.offset_top = -80
+	_new_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_new_hint.offset_bottom = -34
 
 	_build_scoreboard()
 
 	_intro = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
 	_intro.label_settings = UiTheme.marker_settings(46, UiTheme.FLUORO, 10, UiTheme.INK)
 	_intro.modulate = Color(1, 1, 1) # colour comes from label_settings (gold intro, red/green hunt banner)
-	_intro.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_intro.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_intro.visible = false
 	add_child(_intro)
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_intro.offset_top = -60
+	_intro.anchor_bottom = 0.5 # above the crosshair, never over it
+	_intro.offset_bottom = -110
 
 	_recap_panel = _hud_panel("paper_tape")
 	_recap_panel.visible = false
@@ -303,8 +305,8 @@ func _ready() -> void:
 	_vote_panel.anchor_bottom = 0.5
 	_vote_panel.offset_left = -24
 	_vote_panel.offset_right = -24
-	_vote_panel.offset_top = -40
-	_vote_panel.offset_bottom = -40
+	_vote_panel.offset_top = -20
+	_vote_panel.offset_bottom = -20
 	_vote_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_vote_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_vote_board = MomentCards.VoteBoard.new()
@@ -320,17 +322,19 @@ func _ready() -> void:
 	_awards_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_awards_root.visible = false
 	add_child(_awards_root)
-	_awards_root.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_awards_root.anchor_top = 0.5 # down the left edge, opposite the vote: the middle is for the hiding places
+	_awards_root.anchor_bottom = 0.5
 	_awards_root.offset_left = 24
-	_awards_root.offset_right = -24
-	_awards_root.offset_top = 128
-	_awards_root.offset_bottom = 270
-	_awards_root.add_theme_constant_override("separation", 8)
-	_awards_root.add_child(UiTheme.dymo_label("Round awards", 15, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
-	_awards_cards = HBoxContainer.new()
+	_awards_root.offset_right = 24
+	_awards_root.offset_top = -20
+	_awards_root.offset_bottom = -20
+	_awards_root.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_awards_root.grow_horizontal = Control.GROW_DIRECTION_END
+	_awards_root.add_theme_constant_override("separation", 10)
+	_awards_root.add_child(UiTheme.dymo_label("Round awards", 17, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
+	_awards_cards = VBoxContainer.new()
 	_awards_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_awards_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	_awards_cards.add_theme_constant_override("separation", 16)
+	_awards_cards.add_theme_constant_override("separation", 10)
 	_awards_root.add_child(_awards_cards)
 
 	_chat_box = VBoxContainer.new()
@@ -989,14 +993,40 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	row.modulate = Color(1, 1, 1, 1.0 if (not playing or p.alive) else 0.7)
 
 
-## Server award list -> cards. Empty list hides the row.
+## Server award list: shown as cards at the round end (see _make_round_cards).
 func set_awards(items: Array) -> void:
 	_awards = items
+	_awards_text = "-"
+
+
+## The cards down the left edge: the server's awards, and what the recap under the result adds to them
+## ("Round MVP: Bo with 4 points this round"). The survivors are not listed: the camera names them.
+func _make_round_cards(recap: String) -> void:
+	if recap == _awards_text:
+		return
+	_awards_text = recap
 	for c in _awards_cards.get_children():
 		_awards_cards.remove_child(c)
 		c.queue_free()
-	for a in items:
+	var kinds := {}
+	for a in _awards:
+		kinds[str((a as Dictionary).get("award", ""))] = true
 		_awards_cards.add_child(_make_award_card(a as Dictionary))
+	for line in recap.split("\n", false):
+		var title := line.get_slice(":", 0)
+		if title == "Survivors" or (title == "Best hunter" and kinds.has("sharpshooter")) \
+				or (title == "Taunt master" and kinds.has("loudmouth")) or (title == "Decoy magnet" and kinds.has("decoy_master")) \
+				or _awards_cards.get_child_count() >= 6:
+			continue
+		var who := line.substr(title.length() + 1).strip_edges()
+		var detail := ""
+		for mark in [" (", " with ", " sniped "]: # "Ghost: Bo (never hit)", "Last Stand: Cy sniped 2 hunters"
+			var at := who.rfind(mark)
+			if at > 0:
+				detail = who.substr(at).strip_edges().trim_prefix("(").trim_suffix(")").trim_prefix("with ")
+				who = who.substr(0, at)
+				break
+		_awards_cards.add_child(_make_award_card({"award": "", "title": title, "name": who, "detail": detail}))
 
 
 func _make_award_card(a: Dictionary) -> PanelContainer:
@@ -1004,7 +1034,7 @@ func _make_award_card(a: Dictionary) -> PanelContainer:
 	var color := _award_color(kind)
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.custom_minimum_size = Vector2(170, 76)
+	panel.custom_minimum_size = Vector2(212, 80)
 	var st := StyleBoxFlat.new() # an index card with a coloured marker stripe
 	st.bg_color = UiTheme.PAPER
 	st.set_content_margin_all(9)
@@ -1018,15 +1048,15 @@ func _make_award_card(a: Dictionary) -> PanelContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	panel.add_child(box)
-	box.add_child(_plain_label(str(a.get("title", "")).to_upper(), 13, color))
+	box.add_child(_plain_label(str(a.get("title", "")).to_upper(), 14, color))
 	var name := Label.new()
 	name.text = str(a.get("name", ""))
-	name.label_settings = UiTheme.marker_settings(21, UiTheme.INK)
+	name.label_settings = UiTheme.marker_settings(24, UiTheme.INK)
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name.clip_text = true
-	name.custom_minimum_size.x = 154
+	name.custom_minimum_size.x = 194
 	box.add_child(name)
-	var detail := _plain_label(str(a.get("detail", "")), 14, UiTheme.INK_SOFT)
+	var detail := _plain_label(str(a.get("detail", "")), 16, UiTheme.INK_SOFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(detail)
 	return panel
@@ -1459,12 +1489,12 @@ func _process(_delta: float) -> void:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
 		result = parts[0] # the headline card says it
 		_center.text = ""
-		_recap.text = parts[1] if parts.size() > 1 and moments.show_awards() else ""
+		_make_round_cards(parts[1] if parts.size() > 1 else "")
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
 		result = str(_results.get("result", str(game.status_text).get_slice("\n", 0)))
 		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
-	elif phase == PH.Phase.LOBBY:
+	elif phase == PH.Phase.LOBBY: # at the bottom: people stand in the middle, with their names over them
 		_center.label_settings.font_color = UiTheme.PAPER
 		var can_start: bool = multiplayer.is_server() or game.dedicated
 		if float(game.time_left) > 0.0: # the dedicated server's lobby countdown
@@ -1473,6 +1503,8 @@ func _process(_delta: float) -> void:
 			_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
 	else:
 		_center.text = ""
+	_center.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if phase == PH.Phase.LOBBY else VERTICAL_ALIGNMENT_CENTER
+	_center.offset_bottom = -66.0 if phase == PH.Phase.LOBBY else 0.0
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and not show_board:
 		_center.text += "\n\n(click to play  -  F10 to leave)"
 	_new_hint.visible = phase == PH.Phase.LOBBY and _rounds_seen < 2 and not show_board
@@ -1525,10 +1557,11 @@ func _process(_delta: float) -> void:
 	_results_root.visible = ((phase == PH.Phase.MATCH_OVER and moments.show_awards()) or Net.args.has("hold-results")) \
 		and not _results.is_empty() and not show_board
 	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
-	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board \
+	_awards_root.visible = phase == PH.Phase.ROUND_OVER and _awards_cards.get_child_count() > 0 and not show_board \
 		and moments.show_awards()
-	if phase == PH.Phase.LOBBY and not _awards.is_empty():
+	if phase == PH.Phase.LOBBY and _awards_text != "-":
 		_awards.clear()
+		_awards_text = "-"
 		for c in _awards_cards.get_children():
 			_awards_cards.remove_child(c)
 			c.queue_free()

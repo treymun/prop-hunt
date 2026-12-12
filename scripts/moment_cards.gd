@@ -188,6 +188,36 @@ static func _body(parent: Control, size: int, color: Color) -> Label:
 	return l
 
 
+## Paper bits raining from a box around `at` (its half size `half`).
+static func confetti(root: Node3D, at: Vector3, half: Vector3) -> void:
+	for i in 4:
+		var bits := CPUParticles3D.new()
+		bits.amount = 14
+		bits.lifetime = 4.5
+		bits.preprocess = 4.0
+		var q := QuadMesh.new()
+		q.size = Vector2(0.085, 0.05)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = [UiTheme.RED, UiTheme.FLUORO, UiTheme.PAPER, UiTheme.GREEN][i]
+		q.material = m
+		bits.mesh = q
+		bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		bits.emission_box_extents = half
+		bits.position = at
+		bits.direction = Vector3.DOWN
+		bits.spread = 25.0
+		bits.initial_velocity_min = 0.3
+		bits.initial_velocity_max = 0.7
+		bits.gravity = Vector3(0, -0.25, 0)
+		bits.particle_flag_rotate_y = true
+		bits.angular_velocity_min = -220.0
+		bits.angular_velocity_max = 220.0
+		bits.angle_max = 360.0
+		root.add_child(bits)
+
+
 ## Show or hide a card; it slaps onto the table when it appears.
 func _up(c: Control, on: bool, sound := true) -> void:
 	c.visible = on
@@ -209,9 +239,13 @@ func update(delta: float, dying: bool, board_up: bool, result: String) -> bool:
 		_headline(result)
 	_shown["headed"] = run
 	_up(_strip, run and moments.show_caption() and not board_up, false)
-	if _strip.visible and moments.caption_spot() != _strip_spot:
-		_strip_spot = moments.caption_spot()
-		_name_place(_strip_spot, moments.caption_is_best())
+	var spot: Array = moments.caption_spot() if moments.winners().is_empty() else [moments.winners()]
+	if _strip.visible and spot != _strip_spot:
+		_strip_spot = spot
+		if moments.winners().is_empty():
+			_name_place(spot, moments.caption_is_best())
+		else:
+			_name_winners(moments.winners(), result)
 		UiTheme.slap_in(_strip)
 	if not run:
 		_strip_spot = []
@@ -273,6 +307,14 @@ func _name_place(s: Array, best: bool) -> void:
 		if float(s[8]) >= 2.0:
 			bits.append("a hunter stood right there for %d s" % roundi(float(s[8])))
 	_strip_line.text = "  ·  ".join(bits)
+
+
+func _name_winners(who: PackedStringArray, result: String) -> void:
+	_headline(result)
+	_strip_tag.text = "THE WINNERS"
+	_strip_tag.add_theme_stylebox_override("normal", UiTheme.dymo_box(10, 2, UiTheme.GREEN))
+	_strip_name.text = _head_text.text
+	_strip_line.text = who[0] if who.size() == 1 else "%s and %s" % [", ".join(who.slice(0, -1)), who[-1]]
 
 
 func set_found(killer: String, weapon: String) -> void:
@@ -454,7 +496,7 @@ class LoadingCard extends ColorRect:
 
 ## Six little prints with the key to press, the votes as dots, and a red frame round your own pick.
 class VoteBoard extends VBoxContainer:
-	const CELL := Vector2(164, 92)
+	const CELL := Vector2(138, 78)
 	var _cells: Array = [] # [panel style, votes label, "your vote" label, name label]
 	var _sig := ""
 
@@ -610,32 +652,7 @@ class WinnerPhoto extends SubViewportContainer:
 		var far := maxf(1.26, ((right - left) * 0.5 + 0.08) * px.y / px.x) / tan(deg_to_rad(16.0))
 		cam.position = mid + Vector3(0, 0.2, far)
 		cam.look_at_from_position(cam.position, mid, Vector3.UP)
-		for i in 4:
-			var bits := CPUParticles3D.new()
-			bits.amount = 14
-			bits.lifetime = 4.5
-			bits.preprocess = 4.0
-			var q := QuadMesh.new()
-			q.size = Vector2(0.085, 0.05)
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.albedo_color = [UiTheme.RED, UiTheme.FLUORO, UiTheme.PAPER, UiTheme.GREEN][i]
-			q.material = m
-			bits.mesh = q
-			bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-			bits.emission_box_extents = Vector3(1.8, 0.1, 0.9)
-			bits.position = Vector3(mid.x, 3.2, 0)
-			bits.direction = Vector3.DOWN
-			bits.spread = 25.0
-			bits.initial_velocity_min = 0.3
-			bits.initial_velocity_max = 0.7
-			bits.gravity = Vector3(0, -0.25, 0)
-			bits.particle_flag_rotate_y = true
-			bits.angular_velocity_min = -220.0
-			bits.angular_velocity_max = 220.0
-			bits.angle_max = 360.0
-			root.add_child(bits)
+		MomentCards.confetti(root, Vector3(mid.x, 3.2, 0), Vector3(1.8, 0.1, 0.9))
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree() or _body == null:

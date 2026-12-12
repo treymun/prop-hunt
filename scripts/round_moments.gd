@@ -2,8 +2,9 @@ class_name RoundMoments
 extends Node3D
 ## The staged moments of a round, on this screen only (1.22.0). Nothing here changes the game: the
 ## server's clock, scores and votes run on underneath.
-##   Round end: the headline, then a camera at the best hiding place (and after it the others), with
-##   the vote and the awards coming in one after another. The HUD asks `show_*()` what may be up yet.
+##   Round end: the headline, then a camera at the best hiding place (and after it the others), then
+##   the winners together, with the vote and the awards coming in at the sides. The HUD asks `show_*()`
+##   what may be up yet.
 ##   Being found: `find_eye` picks the spot the kill camera films the breaking prop from.
 ##   Last Stand: the colour drains out of the world for a moment while falling rain, dust and smoke
 ##   hang in the air, then it floods back behind a golden ring.
@@ -13,6 +14,8 @@ const VOTE_AT := 2.6
 const BEST_UNTIL := 4.3 # awards and recap (or the match results) from here; then the other places
 const STOP_MIN := 1.3 # shortest look at each of the other places
 const STOP_MAX := 2.4
+const WINNERS_LAST := 3.0 # the last seconds before the lobby: everyone who won, side by side
+const WINNERS_MAX := 7
 
 var game: Node
 var _spots: Array = [] # ranked, best first
@@ -29,6 +32,10 @@ var _marks: Array = [] # [root, arrow, label, spot]
 var _stand_in: Node3D
 var _lamp: OmniLight3D
 var _cut := 0.0 # the quick dip to dark at a cut
+var _crowd: Node3D # the winners' shot
+var _winners: Array = [] # [node, floor height, phase, is it a disguise?]
+var _winner_names := PackedStringArray()
+var _tried := false # (no room for that shot: the tour goes on)
 
 
 # ------------------------------------------------------------------ what the HUD may show
@@ -48,6 +55,11 @@ func show_headline() -> bool:
 ## The strip naming the hiding place on screen.
 func show_caption() -> bool:
 	return running() and _stop >= 0 and (_t < BEST_UNTIL or game.phase == PH.Phase.ROUND_OVER)
+
+
+## The winners are on screen: their names (empty before that).
+func winners() -> PackedStringArray:
+	return _winner_names
 
 
 func caption_spot() -> Array:
@@ -104,6 +116,7 @@ func end() -> void:
 		(m[0] as Node3D).queue_free()
 	_marks.clear()
 	_drop_stand_in()
+	_drop_crowd()
 	_spots = []
 	_stop = -1
 	_cut = 0.0
@@ -142,6 +155,12 @@ func _process(delta: float) -> void:
 
 func _tour(delta: float) -> void:
 	_stop_t += delta
+	if _stop >= 0 and not _tried and game.phase == PH.Phase.ROUND_OVER and float(game.time_left) <= WINNERS_LAST:
+		_tried = true
+		_show_winners()
+	if _crowd != null:
+		_film_winners(delta)
+		return
 	if _stop < 0:
 		_go_to(0, BEST_UNTIL - HEADLINE)
 	elif _stop_t >= _stop_len and _spots.size() > 1 and game.phase == PH.Phase.ROUND_OVER:
@@ -213,6 +232,177 @@ func _go_to(i: int, seconds: float) -> void:
 			and get_world_3d().direct_space_state.intersect_ray(
 				PhysicsRayQueryParameters3D.create(from, at + Vector3.UP * 0.6, PH.LAYER_WORLD)).is_empty()
 	print("[PH] %s: hiding place %d of %d on screen (%s, %s)" % [Net.local_name, i + 1, _spots.size(), str(s[2]), str(s[1])])
+
+
+# ------------------------------------------------------------------ the winners
+
+## Everyone who won, side by side in a clear spot: the props still in their disguises, or the hunters.
+func _show_winners() -> void:
+	if _cam == null or str(game.status_text).to_lower().contains("void"):
+		return
+	var list: Array = [] # [form (-1 = the Last Stand sniper, -2 = a hunter), name, look, width]
+	for s: Array in _spots:
+		if bool(s[3]):
+			var size := _size(s)
+			list.append([maxi(int(s[4]), -1), str(s[2]), 0, maxf(maxf(size.x, size.z), 0.7)])
+	if list.is_empty():
+		var found := _spots.map(func(s: Array) -> int: return int(s[9])) # (a found prop that hunts on did not win)
+		for p: Node in game.all_players():
+			if p.team == PH.Team.HUNTER and not found.has(p.peer_id):
+				list.append([-2, str(p.display_name), int(p.look), 0.95])
+	list = list.slice(0, WINNERS_MAX)
+	var place: Array = []
+	while not list.is_empty():
+		place = _clear_place(_row_width(list))
+		if not place.is_empty():
+			break
+		list.pop_back()
+	if list.is_empty():
+		return
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3])
+	var line: Array = [] # the small ones outside, the biggest in the middle
+	for i in list.size():
+		line.insert((i + 1) / 2, list[i])
+	_crowd = Node3D.new()
+	add_child(_crowd)
+	_crowd.global_position = place[0]
+	_crowd.rotation.y = place[1] # local +Z towards the camera
+	var wide := _row_width(line)
+	var x := -wide * 0.5
+	for w: Array in line:
+		x += float(w[3]) * 0.5
+		var who: Node3D
+		var top := 1.85
+		if int(w[0]) >= 0:
+			who = PropLibrary.make_visual(int(w[0]))
+			top = PropLibrary.size(int(w[0])).y
+		elif int(w[0]) == -1:
+			who = PropLibrary.make_laststand_visual()
+		else:
+			who = PropLibrary.make_hunter_visual(int(w[2]), -1)
+		_crowd.add_child(who)
+		who.position = Vector3(x, 0, 0)
+		who.rotation.y = PI
+		_winners.append([who, 0.0, _winners.size() * 0.9, int(w[0]) >= 0])
+		var label := Label3D.new()
+		label.text = str(w[1])
+		label.font = UiTheme.marker()
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.fixed_size = true
+		label.pixel_size = 0.0008
+		label.font_size = 44
+		label.outline_size = 14
+		label.modulate = PH.REVEAL_SURVIVED if int(w[0]) >= -1 else Color(1.0, 0.82, 0.4)
+		label.position = Vector3(x, top + 0.34, 0)
+		_crowd.add_child(label)
+		_winner_names.append(str(w[1]))
+		x += float(w[3]) * 0.5 + GAP
+	MomentCards.confetti(_crowd, Vector3(0, 3.0, 0.3), Vector3(wide * 0.5 + 0.8, 0.1, 0.8))
+	_drop_stand_in()
+	_cut = 1.0
+	_stop_t = 0.0
+	_look = (place[0] as Vector3) + Vector3.UP * 0.72 # (the name strip covers the bottom of the picture)
+	_dir = Basis(Vector3.UP, place[1]) * Vector3(0, 0.16, 1).normalized()
+	_dist = place[2]
+	_cam.h_offset = _dist * 0.07 # the vote takes more of the right side than the awards of the left
+	for m: Array in _marks:
+		(m[0] as Node3D).visible = false
+	if _lamp:
+		_lamp.global_position = _look + _dir * _dist * 0.6 + Vector3.UP * 0.6
+		_lamp.omni_range = _dist * 2.0
+	print("[PH] %s: winners on screen (%s)" % [Net.local_name, ", ".join(_winner_names)])
+
+
+const GAP := 0.32
+
+
+static func _row_width(list: Array) -> float:
+	var w := -GAP
+	for e: Array in list:
+		w += float(e[3]) + GAP
+	return w
+
+
+func _film_winners(delta: float) -> void:
+	var f := _stop_t / WINNERS_LAST
+	var d := Basis(Vector3.UP, lerpf(0.1, -0.06, f)) * _dir
+	_cam.global_position = _look + d * _dist * lerpf(1.0, 0.9, f)
+	_cam.look_at(_look, Vector3.UP)
+	for w: Array in _winners:
+		var who: Node3D = w[0]
+		if bool(w[3]): # a disguise hops and wiggles
+			var t := _stop_t * 5.6 + float(w[2])
+			who.position.y = absf(sin(t)) * 0.16
+			who.rotation = Vector3(0, PI + sin(t * 0.5) * 0.3, sin(t) * 0.07)
+		else:
+			var b := who as HunterBody
+			b.cheer = true
+			b.step(minf(delta, 0.05), Vector3.ZERO, false, 0.0, b.global_rotation.y, false)
+
+
+func _drop_crowd() -> void:
+	if _crowd != null:
+		_crowd.queue_free()
+		_crowd = null
+	_winners.clear()
+	_winner_names = PackedStringArray()
+	_tried = false
+
+
+## Clear floor for a row this wide, with room for a camera in front of it, as near the best hiding
+## place as it gets: [middle on the floor, yaw towards the camera, distance]. Empty = none found.
+func _clear_place(wide: float) -> Array:
+	var space := get_world_3d().direct_space_state
+	var near: Vector3 = _spots[0][0]
+	var tries: Array = []
+	for r: Array in MapBuilder._def(game.map_id).get("room_names", []):
+		var rect: Rect2 = r[0]
+		if rect.get_area() > 2000.0: # the grounds: only round the hiding place
+			rect = Rect2(Vector2(near.x, near.z) - Vector2(12, 12), Vector2(24, 24)).intersection(rect)
+		for fx in [0.25, 0.5, 0.75]:
+			for fz in [0.25, 0.5, 0.75]:
+				var at := rect.position + rect.size * Vector2(fx, fz)
+				tries.append(Vector3(at.x, maxf(float(r[2]), 0.0), at.y))
+	tries.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(near) < b.distance_squared_to(near))
+	var need := maxf((wide * 0.5 + 0.35) / (tan(deg_to_rad(_cam.fov * 0.5)) * 1.78 * 0.55), 3.3)
+	var box := BoxShape3D.new()
+	box.size = Vector3(wide + 0.3, 1.9, 1.1)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.collision_mask = PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS
+	var best := -INF
+	var out: Array = []
+	for t: Vector3 in tries.slice(0, 90):
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(t + Vector3.UP * 1.4, t + Vector3.DOWN * 0.5, PH.LAYER_WORLD))
+		if hit.is_empty() or (hit["position"] as Vector3).y > t.y + 0.3:
+			continue
+		var at: Vector3 = hit["position"]
+		for i in 8:
+			var yaw := TAU * i / 8.0
+			var turn := Basis(Vector3.UP, yaw)
+			q.transform = Transform3D(turn, at + Vector3.UP * 1.06)
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			var eye := at + Vector3.UP * (1.0 + need * 0.16) + turn.z * need
+			var fine := space.intersect_point(_point(eye)).is_empty()
+			for side in [-0.5, 0.0, 0.5]:
+				for h in [0.35, 1.6]:
+					var p := at + turn.x * wide * float(side) + Vector3.UP * float(h)
+					fine = fine and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, p, q.collision_mask)).is_empty()
+				var foot := at + turn.x * wide * float(side) # the same floor all along
+				var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.5, foot + Vector3.DOWN * 0.1, PH.LAYER_WORLD))
+				fine = fine and not under.is_empty() and absf((under["position"] as Vector3).y - at.y) < 0.04
+			if not fine:
+				continue
+			# an open room reads best: air behind them, and nothing close beside the camera
+			var score := minf(_free(space, at + Vector3.UP * 1.2, -turn.z, 8.0), 8.0) * 0.5 - at.distance_to(near) * 0.04
+			for side in [-1.0, 1.0]:
+				score += _free(space, eye, (turn.x * float(side) * 0.75 - turn.z).normalized(), 5.0) * 0.4
+				score += _free(space, eye + Vector3.DOWN * 0.6, (turn.x * float(side) * 0.4 - turn.z).normalized(), 3.0) * 0.5
+			if score > best:
+				best = score
+				out = [at, yaw, need]
+	return out
 
 
 func _drop_stand_in() -> void:
