@@ -59,17 +59,30 @@ void fragment() { ALBEDO = tone; ROUGHNESS = 1.0; SPECULAR = 0.05; if (!FRONT_FA
 """
 const HEDGE := """
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled, shadows_disabled, diffuse_burley;
+render_mode world_vertex_coords, cull_disabled, diffuse_burley;
+// Small leaves on the faces of a hedge: pictures of them (Foliage.BOX), lying nearly flat on the green block.
+uniform sampler2D tex : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform float snow = 0.0;
 varying vec3 tone; varying float up;
 %s
 void vertex() {
-	float tip = UV.y;
-	VERTEX += wind(MODEL_MATRIX[3].xyz, 0.045) * tip;
-	up = max(NORMAL.y, normalize(MODEL_MATRIX[1].xyz).y * 1.15);
-	tone = pow(COLOR.rgb, vec3(2.2)) * mix(0.75, 1.3, tip);
+	VERTEX += wind(VERTEX, 0.02) * (1.0 - UV.y);
+	up = NORMAL.y;
+	tone = pow(COLOR.rgb, vec3(2.2));
+	UV = vec2(0.502, 0.502) + UV * 0.496;
 }
-void fragment() { ALBEDO = mix(tone, vec3(0.84, 0.88, 0.94), snow * smoothstep(0.4, 0.9, up)); ROUGHNESS = 0.95; SPECULAR = 0.1; }
+void fragment() {
+	vec4 t = texture(tex, UV);
+	vec2 px = UV * vec2(textureSize(tex, 0));
+	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+	ALPHA = t.a * (1.0 + lod * 0.22);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	float white = snow * smoothstep(0.35, 0.8, up + (t.g - 0.45) * 0.6);
+	ALBEDO = mix(tone * t.rgb * 2.0, vec3(0.84, 0.88, 0.94), white);
+	ROUGHNESS = 0.8; SPECULAR = 0.2;
+	BACKLIGHT = tone * t.rgb * (1.0 - white);
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+}
 """
 const CLOTH := """
 shader_type spatial;
@@ -362,13 +375,16 @@ static func _tuft(blades: int) -> Mesh:
 	return st.commit()
 
 
-## Small leaves standing a few centimetres out of every hedge, so the green boxes read as hedges.
+## Small leaves all over every hedge, a few centimetres proud of it, so the green boxes read as hedges.
 func _hedges(map: Node3D) -> void:
 	var high := Materials.quality() >= Materials.QUALITY_HIGH
-	var per_m2 := 46.0 if high else 24.0
-	var mesh := _leaf_tuft()
+	var per_m2 := 36.0 if high else 28.0
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * 0.33
+	mesh.orientation = PlaneMesh.FACE_Y
 	var mat := ShaderMaterial.new()
 	mat.shader = Fx.shader("hedge", HEDGE % WIND)
+	mat.set_shader_parameter("tex", Materials._surface_texture("leaves"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var lim := 31.0
@@ -397,7 +413,7 @@ func _hedges(map: Node3D) -> void:
 			var mid := box.get_center() + n * (box.size * 0.5).dot(n.abs())
 			if absf(mid.x) > lim or absf(mid.z) > lim or (absf(mid.x) > lim - 1.6 and n.x * mid.x > 0.0) or (absf(mid.z) > lim - 1.6 and n.z * mid.z > 0.0):
 				continue # the far side of the map edge: nobody gets there
-			total += _leaf_face(rng, mesh, mat, mid, n, f[1], f[2], box.size, b[1], per_m2, 34.0 if high else 24.0)
+			total += _leaf_face(rng, mesh, mat, mid, n, f[1], f[2], box.size, b[1], per_m2, 62.0 if high else 40.0)
 	if total > 0:
 		print("[PH] hedges: %d leaves on %d hedges" % [total, boxes.size()])
 
@@ -411,6 +427,7 @@ func _leaf_face(rng: RandomNumberGenerator, mesh: Mesh, mat: Material, mid: Vect
 	var count := mini(int(pw * h * per_m2), 2600)
 	if count < 4:
 		return 0
+	var face := Basis(u, n, u.cross(n))
 	for part in parts:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -419,11 +436,10 @@ func _leaf_face(rng: RandomNumberGenerator, mesh: Mesh, mat: Material, mid: Vect
 		mm.instance_count = count
 		var centre := mid + u * (-w * 0.5 + pw * (part + 0.5))
 		for i in count:
-			var p := u * rng.randf_range(-0.5, 0.5) * pw + v * rng.randf_range(-0.5, 0.5) * h
-			var tilt := (n + u * rng.randf_range(-0.7, 0.7) + v * rng.randf_range(-0.4, 0.8)).normalized()
-			var bx := tilt.cross(Vector3.UP if absf(tilt.y) < 0.9 else Vector3.RIGHT).normalized().rotated(tilt, rng.randf() * TAU)
-			mm.set_instance_transform(i, Transform3D(Basis(bx, tilt, bx.cross(tilt)) * rng.randf_range(0.7, 1.25), p))
-			mm.set_instance_color(i, col * rng.randf_range(0.8, 1.25))
+			var p := u * rng.randf_range(-0.5, 0.5) * pw + v * rng.randf_range(-0.5, 0.5) * h + n * rng.randf_range(0.012, 0.034)
+			var lean := Basis.from_euler(Vector3(rng.randf_range(-0.13, 0.13), 0, rng.randf_range(-0.13, 0.13))) * Basis(Vector3.UP, rng.randf() * TAU)
+			mm.set_instance_transform(i, Transform3D(face * lean * rng.randf_range(0.8, 1.2), p))
+			mm.set_instance_color(i, col.lerp(Color(0.45, 0.5, 0.15), rng.randf_range(0.0, 0.1)) * rng.randf_range(0.93, 1.07))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = mat
@@ -432,25 +448,6 @@ func _leaf_face(rng: RandomNumberGenerator, mesh: Mesh, mat: Material, mid: Vect
 		mi.visibility_range_end = seen
 		add_child(mi)
 	return count * parts
-
-
-## Three small leaves pointing up (local +Y), 5 cm long.
-static func _leaf_tuft() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 3:
-		var a := TAU * float(i) / 3.0
-		var out := Vector3(cos(a), 0, sin(a))
-		var side := Vector3(-out.z, 0, out.x) * 0.016
-		var foot := out * 0.004 - Vector3(0, 0.01, 0)
-		var mid := out * 0.018 + Vector3(0, 0.024, 0)
-		var tip := out * 0.042 + Vector3(0, 0.046, 0)
-		var n := (Vector3.UP + out * 0.4).normalized()
-		for v: Array in [[foot, 0.0], [mid - side, 0.5], [mid + side, 0.5], [mid - side, 0.5], [tip, 1.0], [mid + side, 0.5]]:
-			st.set_normal(n)
-			st.set_uv(Vector2(0, v[1]))
-			st.add_vertex(v[0])
-	return st.commit()
 
 
 # ------------------------------------------------------------------------ the pond
