@@ -26,6 +26,15 @@ const CATALOG := {
 	"kill": ["Hunter kill confirm jingle", 0.21, false],
 	"hurt": ["Local player hurt buzz", 0.12, false],
 	"die": ["Player death sound (played at the body)", 0.40, false],
+	# a disguised prop goes down: what it was made of breaks (with "die"; names = PropFeel.MATERIALS)
+	"break_wood": ["Prop breaking: wood (crack, splinters, planks)", 0.75, false],
+	"break_cloth": ["Prop breaking: cloth (rip, soft thump)", 0.4, false],
+	"break_paper": ["Prop breaking: cardboard or paper (crunch, rip)", 0.45, false],
+	"break_glass": ["Prop breaking: glass (shatter, tinkle)", 0.8, false],
+	"break_ceramic": ["Prop breaking: clay or ceramic (crack, pieces)", 0.6, false],
+	"break_plant": ["Prop breaking: plant or fruit (wet crunch)", 0.55, false],
+	"break_plastic": ["Prop breaking: plastic (snap, hollow pieces)", 0.6, false],
+	"break_metal": ["Prop breaking: metal (clang, loose parts)", 0.7, false],
 	"boost": ["Prop adrenaline speed-burst whoosh", 0.28, false],
 	"scan": ["Hunter scanner ping", 0.22, false],
 	"scope": ["Sniper scope in/out click", 0.04, false],
@@ -57,6 +66,7 @@ const CATALOG := {
 	"impact_tile": ["Bullet hitting ceramic tile", 0.25, false],
 	"impact_carpet": ["Bullet hitting carpet or fabric (muffled)", 0.18, false],
 	"impact_glass": ["Bullet hitting glass (crack, tinkle)", 0.4, false],
+	"impact_water": ["Bullet hitting water (plop, short splash)", 0.35, false],
 	"impact_prop": ["Bullet hitting a plastic or cardboard object", 0.22, false],
 	"step_grass": ["Hunter footstep on grass or dirt", 0.12, false],
 	"step_wood": ["Hunter footstep on a wooden floor", 0.10, false],
@@ -387,6 +397,14 @@ static func stream(kind: String) -> AudioStream:
 			samples = _lowpass(_noise(0.5, 0.25), 8)
 		"gun_tail_outdoor":
 			samples = _lowpass(_noise(1.1, 0.2), 18)
+		"break_wood":
+			samples = _mix([_sweep(240.0, 80.0, 0.2, 0.7, "sine", 0.0), _noise(0.25, 0.4)])
+		"break_cloth", "break_plant", "break_paper":
+			samples = _lowpass(_noise(0.3, 0.6), 5)
+		"break_glass", "break_ceramic":
+			samples = _mix([_tone(3600.0, 0.4, 0.3, true), _tone(4900.0, 0.3, 0.2, true), _noise(0.15, 0.45)])
+		"break_plastic", "break_metal":
+			samples = _mix([_sweep(900.0, 300.0, 0.25, 0.4, "sine", 0.0), _noise(0.12, 0.4)])
 		"impact_concrete", "impact_tile", "impact_prop":
 			samples = _mix([_noise(0.08, 0.5), _sweep(400.0, 150.0, 0.06, 0.4, "sine", 0.0)])
 		"impact_wood":
@@ -397,6 +415,8 @@ static func stream(kind: String) -> AudioStream:
 			samples = _lowpass(_noise(0.12, 0.5), 6)
 		"impact_glass":
 			samples = _mix([_tone(3800.0, 0.3, 0.3, true), _tone(5200.0, 0.25, 0.2, true), _noise(0.06, 0.4)])
+		"impact_water":
+			samples = _mix([_sweep(260.0, 620.0, 0.09, 0.5, "sine", 0.0), _lowpass(_noise(0.3, 0.45), 5)])
 		"scrape_soft":
 			samples = _lowpass(_noise(0.16, 0.35), 12)
 		"step_grass":

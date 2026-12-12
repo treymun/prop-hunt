@@ -1204,11 +1204,55 @@ static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 		var centre := box.get_center()
 		var fit := Transform3D(Basis.from_scale(k), Vector3(-centre.x * k.x, -box.position.y * k.y, -centre.z * k.z))
 		_model_fit[id] = fit * rot * model.transform.affine_inverse()
+		_finish_model(id, model, maxf(k.x, maxf(k.y, k.z)))
 	var holder := Node3D.new()
 	holder.name = "Visual"
 	model.transform = _model_fit[id] * model.transform
 	holder.add_child(model)
 	return holder
+
+
+## The finish depends on the graphics quality: work it out again for the next map.
+static func refresh_graphics() -> void:
+	_model_fit.clear()
+
+
+## material (PropFeel) -> [roughness, metallic, specular, bump texture, bumps per metre, bump strength]
+const FINISH := {
+	"wood": [0.62, 0.0, 0.4, "wood", 1.2, 0.55], "cloth": [0.95, 0.0, 0.2, "fabric", 3.0, 0.6],
+	"paper": [0.85, 0.0, 0.25, "plaster", 1.5, 0.45], "glass": [0.3, 0.05, 0.55, "", 0.0, 0.0],
+	"ceramic": [0.22, 0.0, 0.55, "", 0.0, 0.0], "plant": [0.8, 0.0, 0.3, "", 0.0, 0.0],
+	"plastic": [0.42, 0.0, 0.45, "painted_metal", 1.6, 0.4], "metal": [0.4, 0.25, 0.55, "painted_metal", 1.2, 0.45],
+}
+
+
+## The models came with one flat finish (all equally dull). Give each the shine of what it is made of,
+## and the bigger ones a fine grain or weave (1.22.0). The material is shared by every copy of the prop,
+## so real and fake props always match.
+static func _finish_model(id: int, model: Node, per_unit: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var f: Array = FINISH.get(PropFeel.material(id), FINISH["plastic"])
+	var s: Vector3 = PROPS[id]["size"]
+	var big := maxf(s.x, maxf(s.y, s.z)) > 0.5
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			if m == null or m.emission_enabled or m.roughness_texture != null:
+				continue
+			m.roughness = f[0]
+			m.metallic = f[1]
+			m.metallic_specular = f[2]
+			var bumpy: bool = big and f[3] != "" and Materials.quality() >= Materials.QUALITY_MEDIUM
+			m.detail_enabled = bumpy
+			if bumpy:
+				m.normal_enabled = true
+				m.normal_scale = float(f[5]) * (1.0 if Materials.quality() >= Materials.QUALITY_HIGH else 0.6)
+				m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+				m.detail_normal = Materials._normal_texture(f[3])
+				m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+				m.uv2_triplanar = true
+				m.uv2_scale = Vector3.ONE * float(f[4]) * per_unit
 
 
 ## The prop's look as a Node3D (origin at the floor, centred). Shared meshes/materials.
@@ -1326,124 +1370,48 @@ const LASTSTAND_MODEL := "res://assets/hunters/laststand.glb"
 static var _laststand_scene: PackedScene
 
 
-## The Last Stand sniper character, holding the rifle in the raised right hand.
-static func make_laststand_visual() -> Node3D:
-	if _laststand_scene == null:
-		_laststand_scene = load(LASTSTAND_MODEL)
-	var model: Node3D = _laststand_scene.instantiate()
-	model.name = "Visual"
-	var rifle := Weapons.make_sniper(true)
-	if _mount_gun(model, rifle):
-		return model
-	var arm: Node3D = model.get_node("ArmR")
-	rifle.position = Vector3(0, -0.55, 0)
-	rifle.rotation.x = -1.05
-	arm.add_child(rifle)
-	arm.rotation.x = 1.05
-	return model
+## The character model for a hunter `look`; -1 = the Last Stand sniper.
+static func character_scene(look: int) -> PackedScene:
+	if look < 0:
+		if _laststand_scene == null:
+			_laststand_scene = load(LASTSTAND_MODEL)
+		return _laststand_scene
+	look = clampi(look, 0, HUNTER_MODELS.size() - 1)
+	if not _hunter_scenes.has(look):
+		_hunter_scenes[look] = load(HUNTER_MODELS[look])
+	return _hunter_scenes[look]
 
 
-## Lobby / hunter look. Hunters with a valid `look` get that character model; otherwise a box body
-## (visor for hunters, eyes in the lobby). Hunters carry the AK in the raised right hand.
-## `gun`: 0 = AK-47, 1 = shotgun (the hunter's current weapon, so others see what it holds).
-static func make_human_visual(color: Color, with_gun: bool, look := -1, gun := 0) -> Node3D:
-	if with_gun and look >= 0 and look < HUNTER_MODELS.size():
-		if not _hunter_scenes.has(look):
-			_hunter_scenes[look] = load(HUNTER_MODELS[look])
-		var scene: PackedScene = _hunter_scenes[look]
-		if scene:
-			var model: Node3D = scene.instantiate()
-			model.name = "Visual"
-			_attach_hunter_gun(model, gun)
-			return model
-	var root := Node3D.new()
-	root.name = "Visual"
-	var pants := Color(0.16, 0.18, 0.23)
-	var skin := Color(0.82, 0.64, 0.5)
-	var shoes := Color(0.08, 0.08, 0.1)
-	var visor := Color(0.06, 0.08, 0.12)
-	# Torso, hips, neck and head (boxes keep the low-poly prop-hunt look).
-	var body_parts := [
-		["Torso", Vector3(0.52, 0.56, 0.3), Vector3(0, 1.2, 0), color],
-		["Hips", Vector3(0.4, 0.18, 0.28), Vector3(0, 0.9, 0), pants],
-		["Neck", Vector3(0.16, 0.1, 0.16), Vector3(0, 1.5, 0), skin],
-		["Head", Vector3(0.32, 0.3, 0.3), Vector3(0, 1.64, 0), skin],
-	]
-	for p in body_parts:
-		var part := MeshInstance3D.new()
-		part.name = str(p[0])
-		part.mesh = part_mesh("box", p[1])
-		part.material_override = color_material(p[3])
-		part.position = p[2]
-		root.add_child(part)
-	if with_gun: # hunters wear a dark visor and carry the AK-47
-		var v := MeshInstance3D.new()
-		v.mesh = part_mesh("box", Vector3(0.26, 0.09, 0.03))
-		v.material_override = color_material(visor)
-		v.position = Vector3(0, 1.67, -0.16)
-		root.add_child(v)
-	else: # lobby humans get two simple eyes
-		for side in [-1, 1]:
-			var eye := MeshInstance3D.new()
-			eye.mesh = part_mesh("box", Vector3(0.06, 0.06, 0.03))
-			eye.material_override = color_material(visor)
-			eye.position = Vector3(0.08 * side, 1.66, -0.16)
-			root.add_child(eye)
-	# Arms and legs are pivots so player.gd can swing them while walking.
-	for side in [-1, 1]:
-		var arm := Node3D.new()
-		arm.name = "ArmL" if side < 0 else "ArmR"
-		arm.position = Vector3(0.35 * side, 1.4, 0)
-		root.add_child(arm)
-		var sleeve := MeshInstance3D.new()
-		sleeve.mesh = part_mesh("box", Vector3(0.15, 0.5, 0.17))
-		sleeve.material_override = color_material(color)
-		sleeve.position.y = -0.25
-		arm.add_child(sleeve)
-		var hand := MeshInstance3D.new()
-		hand.mesh = part_mesh("box", Vector3(0.13, 0.13, 0.13))
-		hand.material_override = color_material(skin)
-		hand.position.y = -0.54
-		arm.add_child(hand)
-		var leg := Node3D.new()
-		leg.name = "LegL" if side < 0 else "LegR"
-		leg.position = Vector3(0.13 * side, 0.86, 0)
-		root.add_child(leg)
-		var trouser := MeshInstance3D.new()
-		trouser.mesh = part_mesh("box", Vector3(0.19, 0.72, 0.2))
-		trouser.material_override = color_material(pants)
-		trouser.position.y = -0.36
-		leg.add_child(trouser)
-		var shoe := MeshInstance3D.new()
-		shoe.mesh = part_mesh("box", Vector3(0.2, 0.12, 0.3))
-		shoe.material_override = color_material(shoes)
-		shoe.position = Vector3(0, -0.79, -0.04)
-		leg.add_child(shoe)
-	if with_gun:
-		_attach_hunter_gun(root, gun)
-	return root
+## The Last Stand sniper character, holding the rifle.
+static func make_laststand_visual() -> HunterBody:
+	return HunterBody.make(character_scene(-1), 2)
 
 
-## Character models converted with a baked aiming pose (tools/blender/tripo_character.py hold=...)
-## carry a "GunMount" node where the gun sits between both hands; their arms stay still.
-static func _mount_gun(model: Node3D, gun: Node3D) -> bool:
-	var mount := model.get_node_or_null("GunMount") as Node3D
-	if mount == null:
-		return false
-	mount.add_child(gun)
-	return true
+## A hunter with character model `look`. `gun`: 0 = AK-47, 1 = shotgun (so others see what it holds).
+static func make_hunter_visual(look: int, gun := 0) -> HunterBody:
+	return HunterBody.make(character_scene(maxi(look, 0)), gun)
 
 
-## Held in the right hand, so props see hunters carrying their gun.
-static func _attach_hunter_gun(root: Node3D, which := 0) -> void:
-	var gun := Weapons.make_shotgun(true) if which == 1 else Weapons.make_ak47(true)
-	if _mount_gun(root, gun):
-		return
-	var arm: Node3D = root.get_node("ArmR")
-	gun.position = Vector3(0, -0.55, 0) # at the right hand, level in front
-	gun.rotation.x = -1.05
-	arm.add_child(gun)
-	arm.rotation.x = 1.05 # arm raised so the hand holds the rifle
+## Shirt colours in the lobby, so friends can tell each other apart.
+const SHIRTS := [Color(0.78, 0.16, 0.14), Color(0.13, 0.36, 0.75), Color(0.95, 0.72, 0.12), Color(0.16, 0.55, 0.28),
+	Color(0.52, 0.24, 0.66), Color(0.93, 0.45, 0.12), Color(0.1, 0.6, 0.63), Color(0.88, 0.42, 0.6),
+	Color(0.86, 0.86, 0.83), Color(0.4, 0.27, 0.18)]
+
+
+## Someone waiting in the lobby: one of the same characters, empty hands, a dyed shirt.
+static func make_lobby_visual(slot: int) -> HunterBody:
+	var scenes := HUNTER_MODELS + [LASTSTAND_MODEL]
+	var pick := slot % scenes.size()
+	var b: HunterBody
+	if pick < HUNTER_MODELS.size():
+		b = make_hunter_visual(pick, -1)
+	else:
+		b = make_laststand_visual()
+		b.set_gun(-1)
+	if DisplayServer.get_name() != "headless":
+		b.tint(SHIRTS[slot % SHIRTS.size()])
+	b.idle_style = slot % 3
+	return b
 
 
 static func human_shape() -> Shape3D:

@@ -1772,3 +1772,34 @@ the ray: it enters through the glass at y 2.8). hunt_audit's few "pockets" are i
 Smoke suite: everything passed except C (random, see above); C on its own then passed 5 of 6. Open ground is still
 below the density target (Supermarket car park 1.2 and alley 0.9, Playground lawn 1.4, House gardens about 2,
 Warehouse hall 2.3 per 10 m2 in hunt_audit, which does not count solids and look-alikes): the fake-prop limits stay.
+
+## 2026-12-12 - 1.22.0 looks pass, twelve areas (Claude)
+Owner: "Send all 12" (a list of twelve visual and animation areas from a picture review) - substantial improvement,
+not a rebuild: the hunter and prop models, guns, map layouts and cardboard menu style stay. Rules in AGENTS.md
+"Looks (1.22.0)". No game rule, hitbox, speed, damage, timer or score changed.
+1. Props move like what they are (`PropAnim`, `PropFeel`): balls roll, tall things waddle, boxes hop, wheels roll. A
+   still or frozen prop is drawn exactly like a fake one. Disguise change: short pop and puff.
+2. Hunters have joints (`HunterBody`, `rig_hunters.py`): steps match the speed, they aim, reload, throw, crouch, fall.
+3. First-person arms (`ViewArms`), sway, recoil, a real magazine swap, rifle bolt, gun pulled back near a wall.
+4. Explosion, muzzle flash, travelling tracers, smoke, scorch mark (`Fx`); 5. props break into their own pieces
+   (`FxBits`), cracks on a hurt one; 6. scanner pulse, flinch, camera shake, blast rocks real and fake props alike.
+7. Light per map (`MapLight`), clouds and stars (`MapSky`); 8. moving scenery (`MapLife`: wind, pond, clocks, fans,
+   washing, film), grass blades; 9. wall coverings per room (`WallLooks`), pictures and posters (`MapArt`), baked
+   surface textures; 10. wet ground, puddles, lying snow, splashes, lamp cones (`MapWeather`).
+11. Round end visits the best hiding place first; found: film of the prop breaking, then the finder; Last Stand pause
+   and title; waiting board for blindfolded hunters (`RoundMoments`, `MomentCards`).
+12. Menu scene (`MenuScene`), loading card from the menu too, vote with photos, winner photo (`MapPhotos`).
+Snow at night: the Playground lanterns burned the new lying snow out to plain white; outdoor lamps run at 0.4 of their
+strength on snowy nights (`MapWeather._dim_lamps`), on every quality.
+Speed, 2560x1440 without the frame limit, 1.21.0 -> 1.22.0: Low about the same (House 254-274 -> 252-285, Playground
+484-489 -> 484-490), snow at night on Low 410-422 -> 359-362, Medium House 193-198 -> 185-193, Medium Playground 340 -> 272,
+High Playground 248-267 -> 212-214, High House 143-170 -> 121-128. First measured at 70 in the House on High: 30 shadow lamps
+were fighting over shadow places; fixed (see AGENTS.md "Lamp shadows").
+Smoke S is luck-dependent, like C: the check wants the rifle emptied without ending the round, and a last bullet that
+hits the last hunter (or a round that ends sooner) breaks it. Compared side by side, 8 rounds each: 1.22.0 0 early ends,
+1.21.0 4. The check was left as it is.
+New sounds (ElevenLabs, through its MCP plugin): eight `break_<material>` sounds and a pond splash, three takes each.
+Left alone on purpose: live bounced light (tried: darker on High, so unfair, and slower); desk fans; snow on hunters
+and guns; the 8 s round-end and 12 s match-end lengths; cracks stay only 4 s so a hurt prop can hide again.
+Z-fighting guard: two Office wall panels had no clear level, because the guard also kept undersides standing on the
+floor apart, which nobody sees; it now ignores those. 0 unresolved on all maps; audit 0.94 m2 (0.97 in 1.19.1).

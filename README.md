@@ -99,15 +99,15 @@ the clients go back to the main menu with a "Lost connection" message.
   during a round applies when everyone is back in the lobby.
 - The host can also pick **Rain** or **Snow** weather on any map (Esc menu, `/weather rain`, or the
   `--weather=rain|snow` server flag). Rain streaks (with a quiet rain loop) or snowflakes fall around
-  each player's camera, and the sky turns grey with a dimmer sun. Weather changes apply immediately,
-  even mid-round, because only the sky tint and the local particles change (maps have no ceilings, so
-  indoor maps show it too).
+  each player's camera, the sky closes over, the ground gets wet with puddles or white with snow, and it stays
+  dry indoors. Weather changes apply immediately, even mid-round.
 - Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
   costs the hunter health like any other decoy, and it vanishes at the end of the round.
 - A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s.
 - When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
-- A dead prop gets a 2.5 s kill cam: its screen looks from the killer's eyes at the hiding spot.
+- A found prop gets a 2.5 s kill cam: it watches itself break apart, then sees who found it. When the round
+  ends, the camera visits the best hiding place first, then the others, while everyone votes.
 - While spectating, you see hunters' names and props' disguise names above the players.
 - After each round, vote for the next map with 1-6 during the round-over screen (one key per map, most
   votes wins, ties are random). The host can still force a map with `/map` or the Esc menu.

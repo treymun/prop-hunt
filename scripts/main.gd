@@ -29,9 +29,8 @@ var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
 var _tabs: TabContainer # Esc menu pages: Controls, Video, Audio, HUD, Match (host)
 var _host_tab: Control # the Match tab page, hidden for clients
-var _menu_world: Node3D # slowly orbiting map behind the main menu
-var _menu_cam: Camera3D
-var _menu_orbit := 0.4
+var _menu_world: Node3D # the map and the little scene behind the main menu (menu_scene.gd)
+var _starting := false # a menu button is already starting a game
 var _menu_help: PanelContainer
 var _controls_panel: PanelContainer
 var _rebind_buttons := {} # action -> Button in the controls panel
@@ -49,10 +48,7 @@ var _discover_pending := false # --discover-join: wait for a beacon, then join i
 var _discover_name := ""
 var _discover_wait := 0.0
 var _discover_timeout_logged := false
-const MENU_ORBIT_SPEED := 0.07 # radians per second
-const MENU_MAP := 4 # the open-air Playground reads best from the orbit camera
-const MENU_ORBIT_RADIUS := 30.0
-const MENU_ORBIT_HEIGHT := 13.0
+const MENU_MAP := 4 # the open-air Playground
 const MENU_HELP_TEXT := """[font_size=22][color=#c4241a]Goal[/color][/font_size]
 Most players are props: press E while looking at an object to become it, then hide.
 Hunters must find and shoot every prop before the clock runs out. Shooting an ordinary
@@ -241,6 +237,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## The menu's own buttons: put the map's card up first, so the wait while the map is built shows
+## where you are going instead of a frozen menu.
+func _with_card(start: Callable) -> void:
+	if _starting or DisplayServer.get_name() == "headless":
+		return
+	_starting = true
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	add_child(layer)
+	var card := MomentCards.LoadingCard.new()
+	layer.add_child(card)
+	card.show_map(clampi(int(Net.args.get("map", Settings.host_map)), 0, MapBuilder.count() - 1), Settings.host_night)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	start.call()
+	_starting = false
+	await get_tree().process_frame
+	var tw := layer.create_tween()
+	tw.tween_interval(0.25 if game else 0.0) # (no game: the port was busy, the menu says so)
+	tw.tween_property(card, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(layer.queue_free)
+
+
 ## Main menu "Practice vs bots": host as usual, then the game adds the bots and starts.
 func _practice() -> void:
 	_host()
@@ -369,7 +388,7 @@ func _set_pause(on: bool) -> void:
 		_refresh_host_box()
 	_resume_btn.text = "Resume" if game else "Back"
 	_leave_btn.visible = game != null
-	if game == null: # opened from the main menu: settings replace the menu card, the map keeps orbiting
+	if game == null: # opened from the main menu: settings replace the menu card, the scene plays on
 		_menu.visible = not on
 		print("[PH] settings %s from the main menu" % ("opened" if on else "closed"))
 		return
@@ -454,7 +473,7 @@ func _build_pause_menu() -> void:
 		MapBuilder.refresh_graphics()
 		if game != null and game.phase == PH.Phase.LOBBY:
 			game._build_map() # safe only before a round starts; otherwise it applies on the next map
-		elif game == null and _menu_world != null: # main menu Settings: rebuild the orbiting map
+		elif game == null and _menu_world != null: # main menu Settings: rebuild the map behind it
 			_destroy_menu_world()
 			_build_menu_world()
 		print("[PH] graphics quality: %s" % PH.GRAPHICS_QUALITY_NAMES[i]))
@@ -866,12 +885,14 @@ func _build_menu() -> void:
 	add_child(_menu)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.05, 0.02, 0.32) # warm wash; the orbiting map stays visible behind the menu
+	bg.color = Color(0.08, 0.05, 0.02, 0.1) # a light warm wash; the scene behind stays bright
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(bg)
 
-	var center := CenterContainer.new()
+	var center := CenterContainer.new() # the card on the left, the scene to the right of it
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.anchor_right = 0.42
 	_menu.add_child(center)
 
 	var panel := PanelContainer.new()
@@ -903,7 +924,7 @@ func _build_menu() -> void:
 	host_btn.text = "Host game"
 	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_btn.custom_minimum_size.y = 44
-	host_btn.pressed.connect(_host)
+	host_btn.pressed.connect(_with_card.bind(_host))
 	row.add_child(host_btn)
 	_click(host_btn)
 	var join_btn := Button.new()
@@ -920,7 +941,7 @@ func _build_menu() -> void:
 	practice_btn.custom_minimum_size.y = 40
 	practice_btn.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO)) # a sale sticker
 	practice_btn.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
-	practice_btn.pressed.connect(_practice)
+	practice_btn.pressed.connect(_with_card.bind(_practice))
 	box.add_child(practice_btn)
 	_click(practice_btn)
 
@@ -1039,7 +1060,7 @@ func _card_overlay(parent: Control, card_size: Vector2) -> PanelContainer:
 	return overlay
 
 
-## Slowly orbit a real map behind the main menu (windowed, menu only).
+## A real map behind the main menu, with a hunter and a prop on its path (windowed, menu only).
 func _build_menu_world() -> void:
 	if _menu_world != null or game != null or DisplayServer.get_name() == "headless":
 		return
@@ -1050,13 +1071,10 @@ func _build_menu_world() -> void:
 	add_child(_menu_world)
 	MapBuilder.build(_menu_world, MENU_MAP)
 	Settings.apply_brightness.call_deferred()
-	_menu_cam = Camera3D.new()
-	_menu_cam.fov = 70.0
-	_menu_world.add_child(_menu_cam)
-	_menu_cam.make_current()
-	_update_menu_camera()
-	print("[PH] menu: orbiting the %s map" % MapBuilder.map_name(MENU_MAP))
-
+	var scene := MenuScene.new()
+	scene.name = "MenuScene"
+	_menu_world.add_child(scene)
+	print("[PH] menu: scene on the %s map" % MapBuilder.map_name(MENU_MAP))
 
 func _destroy_menu_world() -> void:
 	if _menu_world == null:
@@ -1064,15 +1082,6 @@ func _destroy_menu_world() -> void:
 	remove_child(_menu_world)
 	_menu_world.queue_free()
 	_menu_world = null
-	_menu_cam = null
-
-
-func _update_menu_camera() -> void:
-	if _menu_cam == null:
-		return
-	_menu_cam.position = Vector3(cos(_menu_orbit) * MENU_ORBIT_RADIUS, MENU_ORBIT_HEIGHT,
-		sin(_menu_orbit) * MENU_ORBIT_RADIUS)
-	_menu_cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 
 
 func _process(delta: float) -> void:
@@ -1093,9 +1102,6 @@ func _process(delta: float) -> void:
 			_lan_timer = 0.4
 			_refresh_lan_list()
 			_refresh_official()
-	if _menu_world != null and game == null:
-		_menu_orbit += delta * MENU_ORBIT_SPEED
-		_update_menu_camera()
 
 
 ## Pick the freshest matching beacon (only present games are in Net.lan_games; expired ones drop out).

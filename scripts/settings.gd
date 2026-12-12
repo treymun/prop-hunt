@@ -174,7 +174,7 @@ func apply_display() -> void:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(msaa, 0, 2)]
 
 
-## Brightness on every WorldEnvironment in the tree (the map's, the menu's orbiting map): the
+## Brightness on every WorldEnvironment in the tree (the map's, the one behind the menu): the
 ## map's own adjustment times the player's setting. `--brightness=V` previews a value (never saved).
 var _brightness_logged := 1.0
 

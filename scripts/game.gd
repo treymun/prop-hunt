@@ -37,7 +37,10 @@ var bots: int: # host: practice bots running (the Esc menu slider reads it)
 		return BotLauncher.count()
 var _bots_wanted := 0
 var _round_spots: Array = [] # server: [pos, disguise, player, survived] for the end-of-round reveal
-var _reveal_root: Node3D = null # local: the reveal markers shown during ROUND_OVER / MATCH_OVER
+var moments: RoundMoments = null # local (everyone with a HUD): the staged round end, Last Stand and their cameras
+var _round_close := {} # server: peer id -> seconds a hunter stood right next to this hidden prop
+var _close_t := 0.0
+var _match_best := {} # server: display name -> [form, seconds] of the disguise that hid them longest
 var taunt_log: Array = [] # local: [position, msec] of taunts heard (practice bots listen)
 var scan_log: Array = [] # local: our scanner results, newest last (practice bots read them)
 var round_num := 0
@@ -251,6 +254,10 @@ func _ready() -> void:
 	_add_phase_sync()
 
 	if not (dedicated and multiplayer.is_server()):
+		moments = RoundMoments.new()
+		moments.name = "Moments"
+		moments.game = self
+		add_child(moments)
 		hud = HudScript.new()
 		hud.game = self
 		add_child(hud)
@@ -352,6 +359,10 @@ func _perf_tick(delta: float) -> void:
 	_perf_timer = 0.0
 
 
+func _exit_tree() -> void:
+	Fx.shutdown() # worker threads splitting props must be done before the engine goes
+
+
 ## A map/night change mid-session: windowed peers drop the old map, show the "Setting up..." card for
 ## two frames so it is on screen during the build's freeze, then build. Headless peers build at once.
 func _rebuild_with_card() -> void:
@@ -390,6 +401,8 @@ func _build_map() -> void:
 		_map = null
 	if lean:
 		freed = PropLibrary.begin_model_usage(map_id)
+	elif not Fx.off():
+		FxBits.of(self).clear() # splinters of the old map's last prop
 	var t0 := Time.get_ticks_msec()
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
@@ -399,6 +412,7 @@ func _build_map() -> void:
 			print("[PH] %s: released %d prop models the new map does not use" % [Net.local_name, freed])
 	print("[PH] %s: built map %s (%d decoys%s) in %d ms" % [Net.local_name, MapBuilder.map_name(map_id),
 		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else "", Time.get_ticks_msec() - t0])
+	Fx.warm(self, night)
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 	Settings.apply_brightness()
 	if Net.args.has("mem-report"):
@@ -432,9 +446,6 @@ func _add_phase_sync() -> void:
 
 func _process(delta: float) -> void:
 	_update_music()
-	if _reveal_root != null and phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER:
-		_reveal_root.queue_free()
-		_reveal_root = null
 	_update_last_stand_music()
 	_update_weather_fx()
 	_update_ambience(delta)
@@ -468,6 +479,7 @@ func _process(delta: float) -> void:
 					_match_survival[p.display_name] = float(_match_survival.get(p.display_name, 0.0)) + delta
 					_round_survival[p.peer_id] = float(_round_survival.get(p.peer_id, 0.0)) + delta
 					p.survived += delta
+			_note_close_calls(delta)
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -679,6 +691,9 @@ func _spawn_grenade(data: Variant) -> Node:
 	cap.material_override = PropLibrary.color_material(Color(0.5, 0.5, 0.48))
 	g.add_child(cap)
 	g.position = data["pos"]
+	var thrower := get_player(int(data["by"]))
+	if thrower and thrower.body:
+		thrower.body.throw()
 	if multiplayer.is_server():
 		g.linear_velocity = data["vel"]
 	else:
@@ -1022,7 +1037,6 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 	var fx := GPUParticles3D.new()
 	fx.name = "Weather"
 	fx.local_coords = true # the whole drum follows the camera, so density stays the same on the move
-	fx.amount = PH.RAIN_AMOUNT if rain else PH.SNOW_AMOUNT
 	fx.lifetime = PH.RAIN_LIFETIME if rain else PH.SNOW_LIFETIME
 	fx.preprocess = 1.0 if rain else 4.0 # start with the air already full
 	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1056,27 +1070,7 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 	fx.add_child(roof)
 	print("[PH] %s: weather roof map on (drops stop at roofs)" % Net.local_name)
 
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = PH.RAIN_COLOR if rain else PH.SNOW_COLOR
-	if rain:
-		var streak := BoxMesh.new()
-		streak.size = PH.RAIN_STREAK
-		streak.material = mat
-		fx.draw_pass_1 = streak
-	else:
-		mat.emission_enabled = true # snowflakes stay visible against the grey sky
-		mat.emission = Color(1, 1, 1)
-		mat.emission_energy_multiplier = 0.35
-		var flake := SphereMesh.new()
-		flake.radius = PH.SNOW_FLAKE
-		flake.height = PH.SNOW_FLAKE * 2.0
-		flake.radial_segments = 6
-		flake.rings = 3
-		flake.material = mat
-		fx.draw_pass_1 = flake
+	MapWeather.particles(fx, pm, rain)
 	return fx
 
 
@@ -1098,68 +1092,36 @@ func note_hide_spot(p: Node, survived: bool) -> void:
 	if not multiplayer.is_server() or (phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING):
 		return
 	var what: String = "Last Stand" if p.armed else PropLibrary.prop_name(p.current_form())
-	_round_spots.append([p.global_position, what, str(p.display_name), survived])
+	var form: int = -1 if p.armed else p.current_form()
+	var secs := float(_round_survival.get(p.peer_id, 0.0))
+	_round_spots.append([p.global_position, what, str(p.display_name), survived, form, p.model.rotation.y, secs,
+		int(_round_hits.get(p.peer_id, 0)), float(_round_close.get(p.peer_id, 0.0)), p.peer_id])
+	if p.prop_id >= 0 and secs >= float(_match_best.get(p.display_name, [0, -1.0])[1]):
+		_match_best[p.display_name] = [p.prop_id, secs]
 
 
-## Everyone: mark every prop's hiding spot until the next round (seen through walls).
+## Server, during the hunt: how long hunters stand right next to a hidden prop without finding it
+## (only for the "best hiding place" at the round end - no points).
+func _note_close_calls(delta: float) -> void:
+	_close_t += delta
+	if _close_t < 0.25:
+		return
+	for p in all_players():
+		if p.team != PH.Team.PROP or not p.alive or p.armed or p.prop_id < 0:
+			continue
+		for h in all_players():
+			if h.team == PH.Team.HUNTER and h.alive and h.global_position.distance_squared_to(p.global_position) < 9.0:
+				_round_close[p.peer_id] = float(_round_close.get(p.peer_id, 0.0)) + _close_t
+				break
+	_close_t = 0.0
+
+
+## Everyone: the round end is staged around where everyone was hiding (see round_moments.gd).
 @rpc("authority", "call_local", "reliable")
 func _reveal_spots(spots: Array) -> void:
-	if _reveal_root != null:
-		_reveal_root.queue_free()
-	_reveal_root = Node3D.new()
-	_reveal_root.name = "HideReveal"
-	add_child(_reveal_root)
-	var placed: Array[Vector3] = []
-	for s: Array in spots:
-		var pos: Vector3 = s[0]
-		var survived := bool(s[3])
-		var stack := 0 # labels of props that hid close together are stacked, not drawn on top
-		for q: Vector3 in placed:
-			if q.distance_to(pos) < 4.0:
-				stack += 1
-		placed.append(pos)
-		var col := PH.REVEAL_SURVIVED if survived else PH.REVEAL_FOUND
-		var beam := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.07
-		cyl.bottom_radius = 0.12
-		cyl.height = 2.6
-		beam.mesh = cyl
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.no_depth_test = true
-		mat.albedo_color = Color(col.r, col.g, col.b, 0.6)
-		beam.material_override = mat
-		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		beam.position = pos + Vector3.UP * 1.3
-		_reveal_root.add_child(beam)
-		var ring := MeshInstance3D.new()
-		var disc := CylinderMesh.new()
-		disc.top_radius = 0.7
-		disc.bottom_radius = 0.7
-		disc.height = 0.03
-		ring.mesh = disc
-		ring.material_override = mat
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.position = pos + Vector3.UP * 0.05
-		_reveal_root.add_child(ring)
-		var label := Label3D.new()
-		label.text = "%s
-%s - %s" % [str(s[2]), str(s[1]), "survived" if survived else "found"]
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.fixed_size = true
-		label.pixel_size = 0.0011
-		label.font_size = 40
-		label.outline_size = 12
-		label.modulate = col
-		label.offset = Vector2(0, 100 * stack)
-		label.position = pos + Vector3.UP * 2.75
-		_reveal_root.add_child(label)
+	if moments:
+		moments.begin(spots)
 	print("[PH] %s: hiding spots revealed (%d)" % [Net.local_name, spots.size()])
-	if hud:
-		hud.notice("Hiding spots are marked - see where everyone was!")
 
 
 ## Server, in the lobby: the autostart countdown. It starts once enough players are in, starts over
@@ -1240,6 +1202,7 @@ func start_round() -> void:
 	_round_taunts.clear()
 	_round_decoys.clear()
 	_round_survival.clear()
+	_round_close.clear()
 	_round_clone_fooled.clear()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
@@ -1517,7 +1480,7 @@ func _match_results_data(text: String) -> Dictionary:
 	if not players.is_empty():
 		var m: Node = players[0]
 		d["mvp"] = {"name": m.display_name, "score": m.score, "finds": m.finds, "taunts": m.taunts,
-			"survived": m.survived}
+			"survived": m.survived, "id": m.peer_id, "form": int(_match_best.get(m.display_name, [-1])[0])}
 	var stats: Array = []
 	for row in [["Most finds", _match_finds, "find", "finds"], ["Most taunts", _match_taunts, "taunt", "taunts"],
 			["Most fakes shot", _match_decoys, "fake", "fakes"]]:
@@ -1573,6 +1536,7 @@ func _top_survival() -> String:
 func _reset_match_stats() -> void:
 	_match_taunts.clear()
 	_match_finds.clear()
+	_match_best.clear()
 	_match_survival.clear()
 	_match_decoys.clear()
 
@@ -1937,7 +1901,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					shooter.score += PH.SCORE_SNIPE
 					_snipes += 1
 					_notify.rpc_id(shooter.peer_id, "kill")
-					_death_fx.rpc(c.global_position)
+					_death_fx.rpc(c.global_position, c.peer_id, to - origin)
 					_feed.rpc("[sniper] %s sniped %s!" % [shooter.display_name, c.display_name], "snipe")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
@@ -1955,7 +1919,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_note_find(shooter.display_name)
 				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
-				_death_fx.rpc(c.global_position)
+				_death_fx.rpc(c.global_position, c.peer_id, to - origin)
 				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 			else:
@@ -1973,7 +1937,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_notify.rpc_id(shooter.peer_id, "sprayed")
 				print("[PH] decoy sprayed")
 			if shooter.server_damage(PH.DECOY_PENALTY):
-				_death_fx.rpc(shooter.global_position)
+				_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 				_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 	var impact := ""
 	var normal := Vector3.UP
@@ -1987,7 +1951,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 ## Server: which bullet-impact set (dust, sparks, splinters...) a world hit uses.
 func _impact_group(c: Object, at: Vector3) -> String:
 	if c is Node and ((c as Node).is_in_group("decoy") or (c as Node).is_in_group("lookalike")):
-		return "prop"
+		return "prop:%d" % int(c.get_meta("prop_id", c.get_meta("look_id", -1))) # which prop, so the bits match
 	return str(PH.IMPACT_SURFACE.get(MapBuilder.surface_kind(map_id, c, at), "concrete"))
 
 
@@ -2050,7 +2014,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_note_find(shooter.display_name)
 			shooter.finds += 1
 			_notify.rpc_id(shooter.peer_id, "kill")
-			_death_fx.rpc(p.global_position)
+			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin)
 			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
@@ -2067,7 +2031,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_note_decoy(shooter.display_name, decoy_hits)
 		_notify.rpc_id(shooter.peer_id, "penalty:%d" % penalty)
 		if shooter.server_damage(penalty):
-			_death_fx.rpc(shooter.global_position)
+			_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any, impacts)
 	print("[PH] %s fired the shotgun (%d prop(s) hit, %d fake pellet(s), penalty %d)" % [shooter.display_name,
@@ -2110,7 +2074,7 @@ func _finish_reload(peer_id: int, seq: int = -1) -> void:
 		print("[PH] %s reloaded the AK" % p.display_name)
 
 
-## Server -> dead prop: show a short kill cam from the killer's eyes.
+## Server -> dead prop: show a short kill cam of it being found.
 func _send_kill_cam(victim: Node, killer_id: int, pos: Vector3, weapon := "") -> void:
 	_kill_cam.rpc_id(victim.peer_id, killer_id, pos, weapon)
 	print("[PH] kill cam for %s (%s)" % [victim.display_name, weapon])
@@ -2215,7 +2179,7 @@ func throw_grenade(hunter: Node) -> void:
 	var pos: Vector3 = hunter.camera.global_position + dir * 0.6 - Vector3.UP * 0.15
 	var vel: Vector3 = dir * PH.GRENADE_THROW_SPEED + Vector3.UP * PH.GRENADE_THROW_UP
 	_grenade_seq += 1
-	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel}) as Node3D
+	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel, "by": hunter.peer_id}) as Node3D
 	get_tree().create_timer(PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id))
 	print("[PH] %s threw a grenade (%d left)" % [hunter.display_name, hunter.grenades_left])
 
@@ -2265,7 +2229,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				_note_find(thrower.display_name)
 				thrower.finds += 1
 				_notify.rpc_id(thrower.peer_id, "kill")
-			_death_fx.rpc(p.global_position)
+			_death_fx.rpc(p.global_position, p.peer_id, p.global_position - pos)
 			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					PropLibrary.prop_name(p.current_form())], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
@@ -2292,7 +2256,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_note_decoy(thrower.display_name)
 			_notify.rpc_id(thrower.peer_id, "penalty:%d" % PH.GRENADE_DECOY_PENALTY)
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
-				_death_fx.rpc(thrower.global_position)
+				_death_fx.rpc(thrower.global_position, thrower.peer_id)
 	print("[PH] grenade exploded: %d prop(s) hit" % hit_props)
 	_check_win()
 
@@ -2609,14 +2573,21 @@ func _notify(kind: String) -> void:
 			Sfx.play_ui(self, "laststand", -2.0)
 			Sfx.play_voice(self, "vo_laststand", 0.6)
 			_play_last_stand_music()
+			if moments and not Fx.off():
+				moments.last_stand()
+				if _last_stand_music: # the music winds up with it
+					_last_stand_music.pitch_scale = 0.6
+					var tw := create_tween()
+					tw.tween_interval(0.5)
+					tw.tween_property(_last_stand_music, "pitch_scale", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
 
 
 @rpc("authority", "call_local", "reliable")
 func _clone_fx(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
-	_add_clone(owner_id, form, pos, yaw)
+	_add_clone(owner_id, form, pos, yaw, true)
 
 
-func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
+func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float, split := false) -> void:
 	if clones_root == null:
 		return
 	_clone_seq += 1
@@ -2640,6 +2611,15 @@ func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float) -> void:
 	var owner_p := get_player(owner_id)
 	if owner_p is PhysicsBody3D: # let the real prop walk out of its own clone
 		body.add_collision_exception_with(owner_p)
+	if split and not Fx.off(): # the copy peels off the prop: both bulge, then settle
+		var vis := body.get_node_or_null("Visual") as Node3D
+		if vis:
+			vis.scale = Vector3(1.35, 0.7, 1.35)
+			var tw := vis.create_tween()
+			tw.tween_property(vis, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		if owner_p and owner_p.prop_anim:
+			owner_p.prop_anim.squash(4.5)
+		Fx.morph_puff(self, pos, s)
 
 
 ## Server: a late joiner gets the decoy copies already standing (they were sent as one-off RPCs).
@@ -2686,69 +2666,44 @@ func _scanner_result(ids: Array) -> void:
 			hud.notice("Scanner: no props within %d m." % roundi(PH.SCANNER_RANGE))
 		else:
 			hud.notice("Scanner: %s within %d m!" % [PH.plural(ids.size(), "prop"), roundi(PH.SCANNER_RANGE)])
+	var me := local_player()
+	var from: Vector3 = me.global_position if me else Vector3.ZERO
+	Fx.sonar(self, from + Vector3.UP, PH.SCANNER_RANGE, PH.SCANNER_SWEEP)
 	for id in ids:
 		var p := get_player(int(id))
 		if p:
-			p.show_scanner_glow(PH.SCANNER_TIME)
+			p.show_scanner_glow(PH.SCANNER_TIME, from.distance_to(p.global_position) / PH.SCANNER_RANGE * PH.SCANNER_SWEEP)
 
 
 @rpc("authority", "call_local", "reliable")
 func _grenade_fx(pos: Vector3) -> void:
 	Sfx.play_at(self, "grenade", pos, 2.0)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.6, 0.2)
-	light.light_energy = 10.0
-	light.omni_range = 14.0
-	add_child(light)
-	light.global_position = pos + Vector3.UP * 0.5
-	var tw := light.create_tween()
-	tw.tween_property(light, "light_energy", 0.0, 0.4)
-	tw.tween_callback(light.queue_free)
-	var sphere := MeshInstance3D.new()
-	sphere.mesh = PropLibrary.part_mesh("sphere", Vector3.ONE)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.55, 0.15, 0.9)
-	sphere.material_override = mat
-	sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sphere)
-	sphere.global_position = pos + Vector3.UP * 0.4
-	sphere.scale = Vector3.ONE * 0.5
-	var tw2 := sphere.create_tween()
-	tw2.set_parallel(true)
-	tw2.tween_property(sphere, "scale", Vector3.ONE * 5.0, 0.4)
-	tw2.tween_property(mat, "albedo_color:a", 0.0, 0.4)
-	tw2.chain().tween_callback(sphere.queue_free)
-	var parts := CPUParticles3D.new()
-	parts.one_shot = true
-	parts.amount = 90
-	parts.lifetime = 1.2
-	parts.explosiveness = 1.0
-	parts.direction = Vector3.UP
-	parts.spread = 180.0
-	parts.initial_velocity_min = 3.0
-	parts.initial_velocity_max = 9.0
-	parts.gravity = Vector3(0, -10, 0)
-	parts.scale_amount_min = 0.6
-	parts.scale_amount_max = 1.8
-	var ember := SphereMesh.new()
-	ember.radius = 0.11
-	ember.height = 0.22
-	var ember_mat := StandardMaterial3D.new()
-	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ember_mat.vertex_color_use_as_albedo = true
-	ember.material = ember_mat
-	parts.mesh = ember
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.9, 0.35))
-	ramp.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
-	parts.color_ramp = ramp
-	add_child(parts)
-	parts.global_position = pos + Vector3.UP * 0.4
-	parts.emitting = true
-	parts.finished.connect(parts.queue_free)
+	Fx.explosion(self, pos)
+	_jolt_decoys(pos, PH.GRENADE_RADIUS * 1.3)
+	var me := local_player()
+	if me and me.alive: # everybody near it feels it, hunter or prop
+		var d: float = me.global_position.distance_to(pos)
+		var k := 1.0 - smoothstep(2.0, PH.GRENADE_SHAKE_RANGE, d)
+		if k > 0.02:
+			me.add_camera_shake(PH.GRENADE_SHAKE_DEG * k, 0.5)
+
+
+## The blast rocks everything loose around it for a moment. Looks only, and every prop near it rocks the
+## same way, real or fake, so it gives nobody away.
+func _jolt_decoys(pos: Vector3, reach: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var bodies: Array = get_tree().get_nodes_in_group("decoy") + get_tree().get_nodes_in_group("lookalike")
+	for p in all_players():
+		if p.alive and p.team == PH.Team.PROP and not p.armed:
+			bodies.append(p)
+	for c in bodies:
+		var body := c as Node3D
+		if body == null or body.global_position.distance_to(pos) > reach:
+			continue
+		var vis: Node3D = body.prop_visual() if body is PlayerScript else body.get_node_or_null("Visual")
+		if vis != null:
+			Fx.rock(vis, body.global_position - pos, 0.28 * (1.0 - body.global_position.distance_to(pos) / reach * 0.5))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -2782,82 +2737,31 @@ func _hit_puff(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 	var victim := get_player(victim_id)
 	if victim:
 		victim.flinch(dir)
-	var parts := CPUParticles3D.new()
-	parts.one_shot = true
-	parts.amount = 14
-	parts.lifetime = 0.55
-	parts.explosiveness = 0.9
-	parts.direction = Vector3.UP
-	parts.spread = 80.0
-	parts.initial_velocity_min = 1.0
-	parts.initial_velocity_max = 3.0
-	parts.gravity = Vector3(0, -2, 0)
-	parts.scale_amount_min = 0.5
-	parts.scale_amount_max = 1.2
-	var puff := SphereMesh.new()
-	puff.radius = 0.06
-	puff.height = 0.12
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.vertex_color_use_as_albedo = true
-	puff.material = pmat
-	parts.mesh = puff
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.95, 0.8))
-	ramp.set_color(1, Color(0.7, 0.65, 0.55, 0.0))
-	parts.color_ramp = ramp
-	add_child(parts)
-	parts.global_position = pos + Vector3.UP * 0.05
-	parts.emitting = true
-	parts.finished.connect(parts.queue_free)
+	if victim and victim.team == PH.Team.PROP and victim.current_form() >= 0 and not victim.armed:
+		Fx.prop_bits(self, pos, dir, victim.current_form(), 14, 3.2)
+		victim.show_damage()
+	else:
+		GunFx.impact(self, pos, -dir.normalized() if dir.length() > 0.01 else Vector3.UP, "carpet", false)
 
 
+## A player went down at `pos`. Props fly apart into pieces of what they were; people fall over.
+## `dir` = which way the shot was going (zero when unknown).
 @rpc("authority", "call_local", "reliable")
-func _death_fx(pos: Vector3) -> void:
+func _death_fx(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 	Sfx.play_at(self, "die", pos + Vector3.UP * 0.5)
-	# A quick puff of confetti so everyone sees where the player went down.
-	var parts := CPUParticles3D.new()
-	parts.one_shot = true
-	parts.amount = 40
-	parts.lifetime = 0.9
-	parts.explosiveness = 1.0
-	parts.direction = Vector3.UP
-	parts.spread = 80.0
-	parts.initial_velocity_min = 3.0
-	parts.initial_velocity_max = 6.0
-	parts.scale_amount_min = 0.6
-	parts.scale_amount_max = 1.2
-	var m := BoxMesh.new()
-	m.size = Vector3(0.12, 0.12, 0.12)
-	parts.mesh = m
-	parts.color_ramp = Gradient.new()
-	parts.color_ramp.set_color(0, Color(1.0, 0.85, 0.3))
-	parts.color_ramp.set_color(1, Color(1.0, 0.3, 0.6, 0.0))
-	add_child(parts)
-	parts.global_position = pos + Vector3.UP * 0.6
-	parts.emitting = true
-	parts.finished.connect(parts.queue_free)
+	var victim := get_player(victim_id)
+	if victim:
+		if victim.team == PH.Team.PROP and not victim.armed and victim.current_form() >= 0:
+			Sfx.play_at(self, "break_" + PropFeel.material(victim.current_form()), pos + Vector3.UP * 0.5, -1.0)
+		victim.death_show(pos, dir)
 
 
-func _muzzle_flash(at: Vector3, big: bool) -> void:
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.75, 0.4)
-	light.light_energy = 4.0 if big else 2.5
-	light.omni_range = 5.0 if big else 3.0
-	add_child(light)
-	light.global_position = at
-	var flash := MeshInstance3D.new()
-	flash.mesh = PropLibrary.part_mesh("sphere", Vector3.ONE * (0.16 if big else 0.09))
-	flash.material_override = PropLibrary.color_material(Color(1.0, 0.8, 0.35), true)
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flash)
-	flash.global_position = at
-	flash.scale = Vector3(1, 1, 1.8)
-	for n: Node in [light, flash]: # tweens die with their node, so nothing fires after a shutdown
-		var tw := n.create_tween()
-		tw.tween_interval(0.045)
-		tw.tween_callback(n.queue_free)
+func _muzzle_flash(shooter: Node, at: Vector3, big: bool) -> void:
+	var dir: Vector3 = -shooter.camera.global_basis.z if shooter.camera else Vector3.FORWARD
+	var size := 0.42 if big else 0.3
+	if shooter.is_multiplayer_authority(): # close to the eye: smaller, and smaller still down the sights
+		size *= lerpf(0.62, 0.3, shooter.ads_amount())
+	Fx.muzzle_flash(self, at, dir, size, big)
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -2870,11 +2774,12 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 		Sfx.play_at(self, "hit", to)
 	if shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
-		_muzzle_flash(from, sniper)
-		_gun_smoke(from, 5 if sniper else 2)
+		shooter.gun_fired()
+		_muzzle_flash(shooter, from, sniper)
+		_gun_smoke(from, 6 if sniper else 2)
 		_eject_casing(shooter, Color(0.85, 0.66, 0.3), 0.4)
-	_tracer(from, to, Color(1.0, 0.3, 0.25) if sniper else Color(1.0, 0.85, 0.35),
-			0.035 if sniper else 0.018, 0.5 if sniper else 0.15)
+	Fx.tracer(self, from, to, Color(1.0, 0.35, 0.25) if sniper else Color(1.0, 0.8, 0.35),
+			0.02 if sniper else 0.011, 0.5 if sniper else 0.0)
 	if impact != "":
 		GunFx.impact(self, to, normal, impact)
 
@@ -2887,14 +2792,15 @@ func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, im
 		Sfx.play_at(self, "hit", from, -2.0)
 	if shooter:
 		from = shooter.muzzle_position()
-		_muzzle_flash(from, false)
+		shooter.gun_fired()
+		_muzzle_flash(shooter, from, true)
 		_gun_smoke(from, 6)
-		_eject_casing(shooter, Color(0.72, 0.16, 0.12), 0.55)
+		_eject_casing(shooter, Color(0.72, 0.16, 0.12), 0.55, true)
 	for i in impacts.size():
 		var imp: Array = impacts[i]
 		GunFx.impact(self, imp[0], imp[1], str(imp[2]), i == 0) # one impact sound per blast
 	for e in ends:
-		_tracer(from, e, Color(1.0, 0.78, 0.32), 0.018, 0.12)
+		Fx.tracer(self, from, e, Color(1.0, 0.75, 0.32), 0.008, 0.0)
 
 
 ## Gunshot audio in layers: the close report fades into a distant crack with range, plus an
@@ -2920,36 +2826,13 @@ func _gun_smoke(at: Vector3, puffs: int) -> void:
 
 
 ## A spent case (or shotgun shell) flips out of the shooter's gun and tinkles on the floor.
-func _eject_casing(shooter: Node, color: Color, delay: float) -> void:
+func _eject_casing(shooter: Node, color: Color, delay: float, shell := false) -> void:
 	if DisplayServer.get_name() == "headless" or shooter.camera == null:
 		return
 	var b: Basis = shooter.camera.global_transform.basis
 	var at: Vector3 = shooter.muzzle_position() + b.z * 0.42 + b.x * 0.03 + b.y * 0.04
-	GunFx.casing(self, at, b.x * 1.0 + b.y * 0.9 + b.z * 0.3, color)
+	GunFx.casing(self, at, b.x * 1.0 + b.y * 0.9 + b.z * 0.3, color, shell)
 	var floor_at: Vector3 = shooter.global_position + b.x * 0.6
 	var tw := create_tween()
 	tw.tween_interval(delay)
 	tw.tween_callback(func() -> void: Sfx.play_at(self, "casing", floor_at, -12.0))
-
-
-func _tracer(from: Vector3, to: Vector3, color: Color, width: float, fade: float) -> void:
-	var length := from.distance_to(to)
-	if length < 0.2:
-		return
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(width, width, length)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.9)
-	var tracer := MeshInstance3D.new()
-	tracer.mesh = mesh
-	tracer.material_override = mat
-	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(tracer)
-	var dir := (to - from).normalized()
-	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
-	tracer.look_at_from_position((from + to) * 0.5, to, up)
-	var tw := tracer.create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, fade)
-	tw.tween_callback(tracer.queue_free)

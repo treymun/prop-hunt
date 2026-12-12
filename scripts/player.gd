@@ -105,16 +105,20 @@ var _kill_cam_left := 0.0 # owner, when dead: seconds of killer-view camera left
 var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
 var _kill_cam_weapon := ""
-var _kill_cam_hidden_model: Node3D
-var _scan_glow: MeshInstance3D # local-only scanner glow on this prop
+var _gun_away := false # round over: no gun in the view
+var _away_t := 0.0 # 0..1 through lowering it
+var _body_shown := false # the camera is not in our head: draw our own body
+var _scan_glow: Node3D # local-only scanner glow on this prop
 var _health_tag: Label3D # local-only health readout above a prop the local hunter hit
 var _health_tag_left := 0.0
 var _heartbeat: AudioStreamPlayer # local hunter: sniper-scope proximity heartbeat
-var _walk_parts := {} # human limb pivots (ArmL/ArmR/LegL/LegR) for the walk cycle
-var _walk_phase := 0.0
-var _walk_gun_arm := false # hunters keep the right arm raised, holding the AK
-var _wobble_phase := 0.0 # prop movement wobble
+var body: HunterBody = null # the person (hunter, Last Stand sniper, lobby), null while disguised
+var _held := -1 # the weapon last put in the body's hands
+var _wave_in := -1.0 # lobby: seconds until this person waves
+var _was_reloading := false
+var prop_anim: PropAnim = null # a disguised prop's movement, taunt dance and disguise change
 var _anim_prev_pos := Vector3.ZERO
+var _anim_prev_yaw := 0.0
 var _check_pos := Vector3.ZERO # server: last accepted reported position
 var _check_ms := 0
 var _check_bad := 0
@@ -145,6 +149,23 @@ const AK_ADS_POS := Vector3(0.0, -0.118, -0.4) # AK raised to the sights (camera
 const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
 var zoomed := false # owner: looking through the sniper scope
 var _bob_t := 0.0 # view model walk bob phase
+var _arms: ViewArms = null # owner: first-person arms
+var _arms_key := ""
+var _swap_from: Node3D = null # owner: the gun being put away
+var _swap_t := 1.0
+var _throw_t := -1.0 # owner: 0..1 through a grenade throw
+var _work_t := -1.0 # owner: 0..1 through a pump / bolt stroke
+var _feel_t := 0.0 # owner: see _view_feel
+var _feel_look := Vector2.ZERO
+var _feel_lag := Vector2.ZERO
+var _feel_fall := 0.0
+var _feel_land := 0.0
+var _feel_land_v := 0.0
+var _feel_air := 0.0
+var _feel_wall := 0.0
+var _feel_run := 0.0
+var _feel_off := Vector3.ZERO
+var _feel_rot := Vector3.ZERO
 var aiming := false # owner: AK aimed down the sights (right click)
 var _ads_t := 0.0 # owner: 0 = hip, 1 = fully aimed
 var _kick := 0.0 # owner: view model recoil push-back (metres, tweened)
@@ -178,7 +199,6 @@ var crouching := false: # owner: hunters crouch to move quietly (synced in Input
 			collision.shape = _form_shape(-1)
 			collision.position = Vector3(0, h * 0.5, 0)
 			head.position = Vector3(0, 1.1 if crouching else 1.6, 0)
-			model.scale.y = 0.72 if crouching else 1.0
 			if is_multiplayer_authority():
 				print("[PH] %s: %s" % [Net.local_name, "crouched" if crouching else "stood up"])
 var stamina := PH.STAMINA_MAX # owner: sprint stamina (hunters and props)
@@ -259,6 +279,7 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	sniper_view.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2)
 	sniper_view.visible = false
 	camera.add_child(sniper_view)
+	MapWeather.dry(camera)
 	flashlight = SpotLight3D.new()
 	flashlight.name = "Flashlight"
 	flashlight.position = Vector3(0.22, -0.16, -0.05)
@@ -380,41 +401,47 @@ func _apply_form() -> void:
 		form = -1
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
-	var key := "%d/%d/%s/%d/%d" % [form, team, armed, look, weapon if team == PH.Team.HUNTER else 0]
+	var key := "%d/%d/%s/%d" % [form, team, armed, look]
 	if key != _visual_key:
 		_visual_key = key
-		_walk_parts.clear()
+		var morphing := form >= 0 and prop_anim != null and prop_anim.form != form and alive and not Fx.off()
 		model.rotation.x = 0.0
 		model.rotation.z = 0.0
 		model.scale = Vector3.ONE
 		for c in model.get_children():
+			if morphing and c == prop_anim:
+				prop_anim.vanish()
+				continue
 			model.remove_child(c)
 			c.queue_free()
+		prop_anim = null
+		body = null
 		if form < 0:
-			var hunter := team == PH.Team.HUNTER
-			var color := Color(0.85, 0.25, 0.2) if hunter else Color(0.6, 0.62, 0.7)
-			var vis: Node3D
 			if armed:
-				vis = PropLibrary.make_laststand_visual()
+				body = PropLibrary.make_laststand_visual()
 				print("[PH] %s: Last Stand character" % display_name)
+			elif team == PH.Team.HUNTER:
+				body = PropLibrary.make_hunter_visual(look, weapon)
 			else:
-				vis = PropLibrary.make_human_visual(color, hunter, look if hunter else -1, weapon if hunter else 0)
-				if hunter and not is_multiplayer_authority():
-					print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, "shotgun" if weapon == 1 else "AK-47"])
-			model.add_child(vis)
-			_walk_gun_arm = hunter or armed
-			# Models with a baked two-handed gun pose keep their arms still (only the legs walk).
-			var limbs := ["LegL", "LegR"] if vis.get_node_or_null("GunMount") else ["ArmL", "ArmR", "LegL", "LegR"]
-			for n in limbs:
-				var part: Node3D = vis.get_node_or_null(n)
-				if part:
-					_walk_parts[n] = part
+				body = PropLibrary.make_lobby_visual(_lobby_slot())
+				_wave_in = randf_range(0.6, 1.6) # hello
+			model.add_child(body)
+			_held = -1
 			_anim_prev_pos = global_position
 		else:
-			model.add_child(PropLibrary.make_visual(form))
+			prop_anim = PropAnim.new()
+			prop_anim.setup(form, _game())
+			model.add_child(prop_anim)
+			if morphing:
+				prop_anim.pop()
+				Fx.morph_puff(_game(), global_position, PropLibrary.size(form))
+	if body != null and team == PH.Team.HUNTER and not armed and _held != weapon:
+		_held = weapon
+		body.set_gun(weapon)
+		if not is_multiplayer_authority():
+			print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, "shotgun" if weapon == 1 else "AK-47"])
 	if form < 0:
 		head.position = Vector3(0, 1.1 if crouching else 1.6, 0)
-		model.scale.y = 0.72 if crouching else 1.0
 		spring.spring_length = 0.0
 	else:
 		head.position = Vector3(0, height + 0.4, 0)
@@ -425,7 +452,7 @@ func _apply_form() -> void:
 	collision.disabled = not alive
 	if not alive or armed:
 		spring.spring_length = 0.0 # armed props aim in first person
-	var first_person_self := is_multiplayer_authority() and spring.spring_length == 0.0
+	var first_person_self := is_multiplayer_authority() and spring.spring_length == 0.0 and not _body_shown
 	model.visible = alive and not first_person_self
 	var local_view := is_multiplayer_authority() and alive
 	view_gun.visible = local_view and team == PH.Team.HUNTER and weapon == 0
@@ -803,7 +830,7 @@ func _physics_process(delta: float) -> void:
 		aiming = want_ads
 		Sfx.play_ui(self, "ads", -10.0)
 	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, delta / PH.AK_ADS_TIME)
-	var hip_fov := lerpf(Settings.fov, Settings.fov * PH.AK_ADS_FOV, ads_amount())
+	var hip_fov := lerpf(Settings.fov, Settings.fov * PH.AK_ADS_FOV, ads_amount()) - _moment_fov
 	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else hip_fov, 1.0 - exp(-delta * 20.0))
 	sniper_view.visible = armed and alive and camera.fov > PH.SNIPER_ZOOM_FOV + 12.0
 	_update_scope_sway(delta)
@@ -942,41 +969,94 @@ func _smooth_sample(delta: float) -> void:
 		_sm = [0, 0.0, 0.0, 0.0, 0.0]
 
 
-## Simple walk cycle for human bodies (lobby + hunters): legs and the free arm swing with speed.
-## Moving props get a slight tilt/squash instead, so hunters can spot them.
+## Looks only: people walk, aim and gesture (HunterBody), moving props hop, roll or shuffle (PropAnim),
+## so hunters can spot them.
 func _animate_walk(delta: float) -> void:
 	var moved := global_position - _anim_prev_pos
 	_anim_prev_pos = global_position
 	var speed := Vector2(moved.x, moved.z).length() / maxf(delta, 0.0001)
 	if not alive:
 		speed = 0.0
-	if team == PH.Team.PROP and current_form() >= 0 and not armed:
-		_animate_prop_wobble(delta, speed)
-	if _walk_parts.is_empty():
+	if prop_anim != null:
+		_animate_prop(delta, moved / maxf(delta, 0.0001))
+	if body != null:
+		_animate_body(delta, moved / maxf(delta, 0.0001))
+
+
+func _animate_body(delta: float, vel: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or not alive or not model.visible:
 		return
-	var amp := clampf(speed / 5.0, 0.0, 1.0) * 0.65
-	_walk_phase += speed * delta * 2.2
-	var swing := sin(_walk_phase) * amp
-	var arm_r := (1.05 + swing * 0.2) if _walk_gun_arm else (-swing * 0.8)
-	var targets := {"LegL": swing, "LegR": -swing, "ArmL": -swing * 0.8, "ArmR": arm_r}
-	var w := 1.0 - exp(-delta * 14.0)
-	for n in targets:
-		var part: Node3D = _walk_parts.get(n)
-		if part:
-			part.rotation.x = lerp_angle(part.rotation.x, float(targets[n]), w)
+	if reloading != _was_reloading:
+		_was_reloading = reloading
+		if reloading and weapon == 0:
+			body.reload()
+		else:
+			body.stop_reload()
+	if _wave_in > 0.0 and team != PH.Team.HUNTER:
+		_wave_in -= delta
+		if _wave_in <= 0.0:
+			body.wave()
+			_wave_in = randf_range(14.0, 40.0)
+	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.6
+	var yaw := model.rotation.y
+	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 
 
-func _animate_prop_wobble(delta: float, speed: float) -> void:
-	var amp := clampf(speed / WALK_SPEED, 0.0, 1.0)
-	_wobble_phase += speed * delta * 2.6
-	var w := 1.0 - exp(-delta * 10.0)
-	var tilt := deg_to_rad(PH.PROP_WOBBLE_DEG) * amp * sin(_wobble_phase)
-	var rock := deg_to_rad(PH.PROP_WOBBLE_DEG * 0.5) * amp * cos(_wobble_phase * 0.7)
-	model.rotation.z = lerp_angle(model.rotation.z, tilt, w)
-	model.rotation.x = lerp_angle(model.rotation.x, rock, w)
-	var squash := 1.0 + sin(_wobble_phase * 2.0) * PH.PROP_WOBBLE_SQUASH * amp
-	var target_scale := Vector3(squash, 1.0 - (squash - 1.0) * 0.7, squash)
-	model.scale = model.scale.lerp(target_scale, w)
+## Which look and shirt this player wears in the lobby: their place in the player list, the same on every PC.
+func _lobby_slot() -> int:
+	var ids := Net.players.keys()
+	ids.sort()
+	return maxi(ids.find(peer_id), 0)
+
+
+func _animate_prop(delta: float, vel: Vector3) -> void:
+	var w := 1.0 - exp(-delta * 10.0) # a hit's jolt (flinch) settles back
+	model.rotation.z = lerp_angle(model.rotation.z, 0.0, w)
+	model.rotation.x = lerp_angle(model.rotation.x, 0.0, w)
+	model.scale = model.scale.lerp(Vector3.ONE, w)
+	if DisplayServer.get_name() == "headless" or not alive:
+		return
+	var yaw := model.rotation.y
+	var rate := angle_difference(_anim_prev_yaw, yaw) / maxf(delta, 0.0001)
+	_anim_prev_yaw = yaw
+	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.2
+	prop_anim.step(delta, Basis(Vector3.UP, -yaw) * vel, air, rate, 1.0 - float(health) / maxf(max_health, 1.0))
+
+
+## The prop's own look (null for people): effects rock it without touching the hitbox.
+func prop_visual() -> Node3D:
+	return prop_anim.vis if prop_anim != null else null
+
+
+func show_damage() -> void:
+	if prop_anim != null:
+		prop_anim.show_damage()
+
+
+## Everyone: this player just went down at `pos`. The server has already marked them dead.
+func death_show(pos: Vector3, dir: Vector3) -> void:
+	if Fx.off():
+		return
+	var game := _game()
+	var yaw := Basis(Vector3.UP, model.rotation.y)
+	if team == PH.Team.PROP and not armed:
+		Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir)
+		# ...and the person who was hiding tumbles out of it.
+		var who := PropLibrary.make_lobby_visual(_lobby_slot())
+		game.add_child(who)
+		who.global_transform = Transform3D(yaw, pos)
+		who.step(0.016, Vector3.ZERO, false, 0.0, model.rotation.y, false)
+		who.fall_copy(game, dir, 1.6)
+		who.queue_free()
+		who.visible = false
+	elif body != null:
+		body.fall_copy(game, dir)
+
+
+## Everyone: this player's gun just went off.
+func gun_fired() -> void:
+	if body != null:
+		body.fired()
 
 
 var _walk_test := -1.0 # --walk-test=x,z,yaw_deg: seconds walked so far (-1 = not started)
@@ -1039,7 +1119,13 @@ func _wants(action: String) -> bool:
 	return Input.is_action_pressed(action)
 
 
-## Server told us who killed us: look through their eyes at the spot we died for a moment.
+var _kill_eye := Vector3.ZERO
+var _kill_look := Vector3.ZERO
+var _moment_fov := 0.0 # Last Stand: the view draws a breath (degrees, eases back to 0)
+
+
+## Server told us who killed us: film the prop breaking apart from close by, if possible with the one
+## who found it in the same picture, then turn to them.
 func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	var killer := _game().get_player(killer_id) as Node3D
 	if killer == null:
@@ -1051,9 +1137,11 @@ func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	free_cam = false
 	camera.fov = Settings.fov
 	camera.rotation = Vector3.ZERO
-	if killer.model:
-		_kill_cam_hidden_model = killer.model
-		killer.model.visible = false
+	var tall := 1.6 if team == PH.Team.HUNTER or armed else PropLibrary.size(current_form()).y
+	_kill_look = target + Vector3.UP * clampf(tall * 0.5, 0.25, 1.1)
+	var eye := RoundMoments.find_eye(get_world_3d().direct_space_state, _kill_look,
+		clampf(tall * 1.3 + 1.6, 2.2, 3.8), killer.camera.global_position)
+	_kill_eye = _kill_look + (eye[0] as Vector3) * float(eye[1])
 	print("[PH] %s: kill cam (killed by %s)" % [Net.local_name, killer.display_name])
 	print("[PH] %s: death screen (found by %s with the %s)" % [
 		Net.local_name, killer.display_name, weapon if weapon != "" else "unknown weapon"])
@@ -1063,29 +1151,54 @@ func _kill_cam_update(delta: float) -> void:
 	_kill_cam_left = maxf(_kill_cam_left - delta, 0.0)
 	if _kill_cam_left <= 0.0 or _kill_cam_killer == null or not is_instance_valid(_kill_cam_killer):
 		_kill_cam_left = 0.0
-		_end_kill_cam()
+		end_kill_cam()
 		return
-	var killer := _kill_cam_killer
-	var eye: Vector3 = killer.camera.global_position
-	position = eye - killer.head.position
-	head.position = killer.head.position
+	var t := 1.0 - _kill_cam_left / PH.KILL_CAM_TIME
+	head.position = Vector3(0, 1.6, 0)
 	spring.spring_length = 0.0
-	var to: Vector3 = _kill_cam_target + Vector3.UP * 0.7 - eye
-	head.rotation.y = atan2(-to.x, -to.z)
-	head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	var eye := _kill_eye.move_toward(_kill_look, 0.35 * t) # a slow push in
+	position = eye - head.position
+	var look := (_kill_look - eye).normalized()
+	var foe: Vector3 = _kill_cam_killer.camera.global_position - Vector3.UP * 0.25 - eye
+	if foe.length() > 0.8: # then up to whoever did it
+		look = look.slerp(foe.normalized(), smoothstep(0.42, 0.72, t) * 0.85)
+	head.rotation.y = atan2(-look.x, -look.z)
+	head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
 	velocity = Vector3.ZERO
 
 
-func _end_kill_cam() -> void:
-	if _kill_cam_hidden_model and is_instance_valid(_kill_cam_hidden_model):
-		var visible := false
-		if _kill_cam_killer and is_instance_valid(_kill_cam_killer):
-			visible = bool(_kill_cam_killer.alive)
-		_kill_cam_hidden_model.visible = visible
-	_kill_cam_hidden_model = null
+func end_kill_cam() -> void:
 	_kill_cam_killer = null
 	_kill_cam_weapon = ""
 	_kill_cam_left = 0.0
+
+
+## The round is over: the gun is lowered and the camera is about to leave for the hiding places.
+func put_gun_away(away: bool) -> void:
+	_gun_away = away
+	if away:
+		zoomed = false
+		return
+	_away_t = 0.0
+	_body_shown = false
+	_apply_form()
+
+
+## The camera is elsewhere: our own body stands where we stand.
+func show_own_body() -> void:
+	_body_shown = true
+	model.visible = alive
+
+
+## Last Stand: the view narrows for a moment and opens again (looks only: shots leave from the same
+## place and go to the middle of the screen as ever).
+func breath_in() -> void:
+	if zoomed or aiming:
+		return
+	_moment_fov = 9.0
+	var tw := create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_property(self, "_moment_fov", 0.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func kill_cam_active() -> bool:
@@ -1310,14 +1423,113 @@ func _update_recoil(delta: float) -> void:
 func _view_bob(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_bob_t += delta * speed * 1.6
-	var amount := clampf(speed / SPRINT_SPEED, 0.0, 1.0) * (1.0 if is_on_floor() else 0.3)
+	var ads := ads_amount()
+	var loose := 1.0 - ads * 0.8
+	var amount := clampf(speed / SPRINT_SPEED, 0.0, 1.0) * (1.0 if is_on_floor() else 0.3) * loose
 	var gun := _view_model()
-	var rest := _view_rest_pos()
-	amount *= 1.0 - ads_amount() * 0.8
-	gun.position = rest + _reload_off + Vector3(sin(_bob_t) * 0.008 * amount,
-		-absf(cos(_bob_t)) * 0.007 * amount, _kick)
+	var off := Vector3(sin(_bob_t) * 0.008 * amount, -absf(cos(_bob_t)) * 0.007 * amount, _kick)
+	var rot := Vector3(0, VIEW_GUN_YAW, -2).lerp(Vector3.ZERO, ads) # degrees
+	if DisplayServer.get_name() != "headless":
+		_view_feel(delta, speed, loose)
+		off += _feel_off
+		rot += _feel_rot
 	if gun == view_gun:
-		gun.rotation_degrees = Vector3(0, VIEW_GUN_YAW, -2).lerp(Vector3.ZERO, ads_amount()) + _reload_rot
+		off += _reload_off
+		rot += _reload_rot
+	_away_t = move_toward(_away_t, 1.0 if _gun_away else 0.0, delta * 3.5)
+	if _away_t > 0.0: # round over: the gun goes down out of sight
+		off.y -= _away_t * _away_t * 0.45
+		rot.x -= _away_t * 34.0
+	gun.position = _view_rest_pos() + off
+	gun.rotation_degrees = rot
+	if _swap_from != null: # the old gun goes down first, then the new one comes up
+		_swap_t += delta / 0.34
+		var first := _swap_t < 0.35
+		_swap_from.visible = first
+		gun.visible = not first
+		var down := _swap_t / 0.35 if first else 1.0 - ease((_swap_t - 0.35) / 0.65, 0.4)
+		var g := _swap_from if first else gun
+		g.position += Vector3(0.02, -0.24, 0.06) * down
+		g.rotation_degrees += Vector3(-38, 14, 10) * down
+		if _swap_t >= 1.0:
+			_swap_from.visible = false
+			gun.visible = true
+			_swap_from = null
+		gun = g
+	if _away_t >= 1.0:
+		gun.visible = false
+	_update_arms(delta, gun)
+
+
+## Owner: what makes the gun feel held - it breathes, trails the view, dips on landing and pulls back
+## from walls. Looks only: shots always leave from the camera.
+func _view_feel(delta: float, speed: float, loose: float) -> void:
+	_feel_t += delta
+	var look := Vector2(head.rotation.x, head.rotation.y)
+	var turn := Vector2(angle_difference(_feel_look.x, look.x), angle_difference(_feel_look.y, look.y)) / maxf(delta, 0.001)
+	_feel_look = look
+	_feel_lag = _feel_lag.lerp((turn * 0.9).limit_length(5.0) * loose, 1.0 - exp(-delta * 11.0))
+	var air := not is_on_floor()
+	if air:
+		_feel_fall = minf(_feel_fall, velocity.y)
+	elif _feel_fall < -1.0:
+		_feel_land_v -= clampf(-_feel_fall * 0.09, 0.1, 0.8)
+		_feel_fall = 0.0
+	_feel_land_v += (-_feel_land * 160.0 - _feel_land_v * 16.0) * delta
+	_feel_land = clampf(_feel_land + _feel_land_v * delta, -0.07, 0.02)
+	var float_up := clampf(-velocity.y * 0.004, -0.02, 0.02) if air else 0.0
+	_feel_air = lerpf(_feel_air, float_up, 1.0 - exp(-delta * 9.0))
+	# Walls: the closer something is in front, the further the gun tucks in and points down.
+	var from := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * 1.15, PH.LAYER_WORLD, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var near := 0.0 if hit.is_empty() else clampf((1.15 - from.distance_to(hit["position"])) / 0.65, 0.0, 1.0)
+	_feel_wall = lerpf(_feel_wall, near, 1.0 - exp(-delta * 10.0))
+	var run := clampf((speed - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED), 0.0, 1.0) * loose if _since_shot > 0.5 and not air else 0.0
+	_feel_run = lerpf(_feel_run, run, 1.0 - exp(-delta * 8.0))
+	var still := loose * (1.0 - clampf(speed / 3.0, 0.0, 1.0))
+	var breath := sin(_feel_t * 1.6)
+	_throw_t = _throw_t + delta / HunterBody.THROW_TIME if _throw_t >= 0.0 and _throw_t < 1.0 else -1.0
+	var dip := smoothstep(0.0, 0.15, _throw_t) * (1.0 - smoothstep(0.6, 1.0, _throw_t)) if _throw_t >= 0.0 else 0.0
+	_work_t = _work_t + delta / (HunterBody.BOLT_TIME if armed else HunterBody.PUMP_TIME) if _work_t >= 0.0 and _work_t < 1.0 else -1.0
+	var w := _work_amount()
+	_feel_off = Vector3(_feel_lag.y * 0.0022 + sin(_feel_t * 0.8) * 0.0015 * still,
+		_feel_lag.x * -0.002 + breath * 0.0022 * still + _feel_land + _feel_air - _feel_wall * 0.07 - dip * 0.09 - _feel_run * 0.025 - w * 0.012,
+		_feel_wall * 0.26 + w * 0.02)
+	_feel_rot = Vector3(-_feel_lag.x * 0.8 + breath * 0.25 * still + _feel_land * 130.0 - _feel_wall * 34.0 - dip * 16.0 - _feel_run * 9.0 + w * 5.0,
+		-_feel_lag.y * 0.9 + _feel_wall * 12.0 + dip * 10.0 + _feel_run * 13.0,
+		_feel_lag.y * -0.5 - dip * 8.0 + _feel_run * 5.0 - w * (10.0 if armed else 5.0))
+
+
+## Owner: 0..1, how far back the pump or the bolt is.
+func _work_amount() -> float:
+	return sin(clampf((_work_t - 0.22) / 0.68, 0.0, 1.0) * PI) if _work_t >= 0.0 else 0.0
+
+
+func _update_arms(_delta: float, gun: Node3D) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _arms == null or _arms_key != _visual_key:
+		if _arms:
+			_arms.queue_free()
+			_arms = null
+		_arms_key = _visual_key
+		if team == PH.Team.HUNTER or armed:
+			_arms = ViewArms.make_arms(PropLibrary.character_scene(-1 if armed else look))
+			camera.add_child(_arms)
+	if _arms == null:
+		return
+	_arms.visible = alive and gun.visible
+	if not _arms.visible:
+		return
+	var kind := 2 if gun == sniper_view else (1 if gun == shotgun_view else 0)
+	var w := _work_amount()
+	if kind > 0:
+		Weapons.work(gun, w)
+	var s := -1.0
+	if kind == 0 and _reload_tween and _reload_tween.is_valid() and _reload_tween.is_running():
+		s = _reload_tween.get_total_elapsed_time()
+	_arms.hold(gun, kind, s, _reload_mag, w, _throw_t)
 
 
 ## Owner: the scoped view drifts slowly. Holding Shift steadies it for a few seconds.
@@ -1425,7 +1637,12 @@ func _select_weapon(w: int) -> void:
 	if reloading and weapon == 0: # switching weapon drops the reload; the AK keeps the rounds it had
 		_animate_reload(false)
 		_server_cancel_reload.rpc_id(1)
+	var old := _view_model()
 	weapon = w
+	_swap_from = old
+	_swap_t = 0.0
+	_work_t = -1.0
+	_view_bob(0.0)
 	Sfx.play_ui(self, "weapon_switch", -6.0)
 
 
@@ -1477,18 +1694,18 @@ func _animate_reload(on: bool) -> void:
 	var t := create_tween()
 	_reload_tween = t
 	t.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t.tween_property(self, "_reload_rot", Vector3(-10, -6, 26), 0.2)
-	t.parallel().tween_property(self, "_reload_off", Vector3(-0.05, -0.04, 0.03), 0.2)
+	t.tween_property(self, "_reload_rot", Vector3(13, 9, -30), 0.2)
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.075, 0.07, -0.03), 0.2)
 	t.tween_callback(func() -> void: # the old magazine drops out of the gun
 		_reload_mag.visible = true
 		_reload_mag.position = Vector3.ZERO
 		_reload_mag.rotation_degrees = Vector3.ZERO
 		if mag:
 			mag.visible = false)
-	t.tween_property(self, "_reload_off", Vector3(-0.05, -0.025, 0.03), 0.06) # jolt as it releases
+	t.tween_property(self, "_reload_off", Vector3(-0.075, 0.085, -0.03), 0.06) # jolt as it releases
 	t.parallel().tween_property(_reload_mag, "position", Vector3(0, -0.5, 0.08), 0.32).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3(40, 0, 10), 0.32)
-	t.tween_property(self, "_reload_off", Vector3(-0.05, -0.04, 0.03), 0.26)
+	t.tween_property(self, "_reload_off", Vector3(-0.075, 0.07, -0.03), 0.26)
 	t.tween_callback(func() -> void: # a fresh one comes up from below...
 		_reload_mag.position = Vector3(0, -0.34, 0.05)
 		_reload_mag.rotation_degrees = Vector3(18, 0, 0))
@@ -1496,15 +1713,15 @@ func _animate_reload(on: bool) -> void:
 	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3(3, 0, 0), 0.3)
 	t.tween_property(_reload_mag, "position", Vector3.ZERO, 0.06) # ...and clicks in (mag_in)
 	t.parallel().tween_property(_reload_mag, "rotation_degrees", Vector3.ZERO, 0.06)
-	t.parallel().tween_property(self, "_reload_off", Vector3(-0.05, -0.02, 0.03), 0.06)
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.075, 0.095, -0.03), 0.06)
 	t.tween_callback(func() -> void:
 		_reload_mag.visible = false
 		if mag:
 			mag.visible = true)
-	t.tween_property(self, "_reload_rot", Vector3(-4, -10, -14), 0.3) # roll over to the bolt
-	t.parallel().tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.02), 0.3)
-	t.tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.07), 0.07) # rack it (bolt)
-	t.tween_property(self, "_reload_off", Vector3(-0.02, -0.03, 0.02), 0.08)
+	t.tween_property(self, "_reload_rot", Vector3(4, -6, 12), 0.3) # roll over to the bolt
+	t.parallel().tween_property(self, "_reload_off", Vector3(-0.03, 0.01, 0.0), 0.3)
+	t.tween_property(self, "_reload_off", Vector3(-0.03, 0.01, 0.05), 0.07) # rack it (bolt)
+	t.tween_property(self, "_reload_off", Vector3(-0.03, 0.01, 0.0), 0.08)
 	t.tween_property(self, "_reload_rot", Vector3.ZERO, 0.2)
 	t.parallel().tween_property(self, "_reload_off", Vector3.ZERO, 0.2)
 
@@ -1515,6 +1732,12 @@ func _shoot() -> void:
 	# Recoil: kick the view model back and the aim up (the AK follows a learnable pattern).
 	var ak := not armed and weapon == 0
 	var ads := ads_amount()
+	if _swap_from != null: # firing straight after a switch: the new gun is simply there
+		_swap_from.visible = false
+		_view_model().visible = true
+		_swap_from = null
+	if not ak:
+		_work_t = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "_kick", (0.12 if armed else (0.07 if weapon == 1 else 0.035)) * (1.0 - ads * 0.5), 0.03)
 	tw.tween_property(self, "_kick", 0.0, 0.35 if armed else (0.22 if weapon == 1 else 0.08))
@@ -1548,6 +1771,9 @@ func _shoot() -> void:
 
 ## Everyone: a visible jolt when this prop is hit (dir = shooter -> prop).
 func flinch(dir: Vector3) -> void:
+	if body != null:
+		body.flinch(model.global_basis.inverse() * dir)
+		return
 	if model == null or team != PH.Team.PROP:
 		return
 	var local := model.global_transform.basis.inverse() * Vector3(dir.x, 0.0, dir.z).normalized()
@@ -1620,35 +1846,35 @@ func _server_scanner() -> void:
 	_game().handle_scanner(self)
 
 
-## Local-only: a faint yellow glow that shows through walls for a moment (hunter's scanner).
-## Called only on the scanning hunter's peer, for real prop players the server picked.
-func show_scanner_glow(duration: float) -> void:
+## Local-only: the prop's own shape glows through walls for a moment (hunter's scanner), from when the
+## sweep reaches it (`delay`). Called only on the scanning hunter's peer, for real props the server picked.
+func show_scanner_glow(duration: float, delay := 0.0) -> void:
 	if not alive or team != PH.Team.PROP:
 		return
 	if _scan_glow and is_instance_valid(_scan_glow):
 		_scan_glow.queue_free()
-	var glow := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	glow.mesh = sphere
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.no_depth_test = true # visible through walls, like the scanner says
-	mat.albedo_color = Color(1.0, 0.9, 0.3, 0.2)
-	glow.material_override = mat
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(glow)
-	var height := _form_height(current_form())
-	glow.position = Vector3(0, height * 0.5, 0)
-	glow.scale = PropLibrary.size(current_form()) + Vector3.ONE * 0.5
+	var glow := PropLibrary.make_visual(current_form())
+	var mats: Array = Fx.outline_material()
+	_set_glow(glow, mats[0])
+	model.add_child(glow)
 	_scan_glow = glow
+	glow.visible = delay <= 0.0
 	var tw := glow.create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, duration)
+	if delay > 0.0:
+		tw.tween_interval(delay)
+		tw.tween_callback(glow.show)
+	tw.tween_interval(0.0)
+	for m: ShaderMaterial in mats[1]:
+		tw.parallel().tween_property(m, "shader_parameter/fade", 0.0, duration * 0.55).set_delay(duration * 0.45)
 	tw.tween_callback(glow.queue_free)
+
+
+func _set_glow(n: Node, mat: Material) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).material_override = mat
+		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_set_glow(c, mat)
 
 
 # ---------------------------------------------------------------- hunter grenade
@@ -1661,6 +1887,7 @@ func _use_grenade() -> void:
 	if grenades_left <= 0:
 		return
 	_server_grenade.rpc_id(1)
+	_throw_t = 0.0
 	Sfx.play_ui(self, "grenade_pin", -6.0)
 
 
@@ -2015,6 +2242,8 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
 	print("[PH] %s: %s %s" % [Net.local_name, display_name, "auto-taunted" if forced else "taunted (%s, %s)" % [
 		str(t["name"]).to_lower(), PH.plural(kinds.size(), "sound")]])
 	_play_taunt_sounds(game, kinds, float(t["db"]))
+	if prop_anim != null:
+		prop_anim.dance(tier)
 	game.taunt_log.append([global_position, Time.get_ticks_msec()]) # practice-bot hunters "hear" it
 	if game.taunt_log.size() > 32:
 		game.taunt_log = game.taunt_log.slice(-16)
@@ -2064,7 +2293,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	if _kill_cam_left > 0.0 or _kill_cam_killer != null:
-		_end_kill_cam() # round over/lobby: drop any leftover kill cam and restore the killer's model
+		end_kill_cam() # round over/lobby: drop any leftover kill cam and restore the killer's model
 	if not multiplayer.is_server() and _teleport_started and not _teleport_hack_done:
 		_teleport_hack_done = true
 		print("[PH] %s: teleport hack stopped by the server" % Net.local_name)
@@ -2089,7 +2318,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_stamina_exhausted = false
 	_stamina_notified = false
 	my_vote = -1
-	_end_kill_cam()
+	end_kill_cam()
 	if _reload_tween and _reload_tween.is_valid():
 		_reload_tween.kill()
 	_reload_off = Vector3.ZERO
@@ -2099,6 +2328,9 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	var mag := view_gun.get_node_or_null("Mag") as Node3D
 	if mag:
 		mag.visible = true
+	_swap_from = null
+	_throw_t = -1.0
+	_work_t = -1.0
 	aiming = false
 	_ads_t = 0.0
 	_bloom = 0.0
@@ -2116,6 +2348,8 @@ func steady_time_left() -> float:
 
 ## Where shots appear to come from (the gun), for tracers.
 func muzzle_position() -> Vector3:
+	if not is_multiplayer_authority() and body != null:
+		return body.muzzle()
 	var gun := _view_model()
 	if armed and zoomed and is_multiplayer_authority():
 		return camera.global_position - camera.global_transform.basis.y * 0.08 # from the scope's centre

@@ -39,6 +39,7 @@ extends RefCounted
 ##   ceiling_lights: [[Vector3 pos (ceiling), Color, range, energy]]  flush ceiling lamps
 ##   night_lamps: [[Vector3 pos, Color, range, energy]] (optional; replaces the generic night lamp grid; [] = none)
 ##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
+##   arts: [[Vector3 centre, Vector3 facing, float w, float h]]  a picture or poster (scripts/map_art.gd)
 ##   wall_panels: [[Vector3 center, Vector3 size, Color, mat?]]  non-colliding accent panels
 ##   solids: [[Vector3 center, Vector3 size, Color, mat?]]        extra solid boxes (headers, upper infill)
 ##   windows: [[Vector3 center, Vector3 size, yaw, clear_or_sides?]]  windows with frames; a bool 4th
@@ -51,6 +52,7 @@ extends RefCounted
 ##   set_dressing: [[prop id, Vector3 pos, yaw]]     non-interactive prop visuals (decor only)
 ##   lit_panels: [[Vector3 center, Vector3 size, Color, energy?]]  glowing visual panels
 ##     (screens, LED strips, exit signs, city windows at night)
+##   films: [[Vector3 center, Vector2 size, Vector3 facing]]  screens with a film running on them (MapLife)
 ##   hoops: [[Vector3 center, yaw]]                  wall-mounted basketball hoops (visual only)
 ##   trees: [[Vector3 base, height]]                 leafy yard trees (solid trunk, round canopy)
 ##   beams: [[Vector3 center, Vector3 size, Color]]  non-colliding roof trusses
@@ -90,6 +92,9 @@ static func refresh_graphics() -> void:
 	_window_mat = null
 	_window_mat_clear = null
 	Materials.refresh()
+	WallLooks.refresh()
+	MapArt.refresh()
+	PropLibrary.refresh_graphics()
 
 
 static func map_name(id: int) -> String:
@@ -2735,6 +2740,7 @@ static func _def_office() -> Dictionary:
 		"fixed_decoys": fixed,
 		"floor_marks": marks,
 		"wall_panels": panels,
+		"films": [[Vector3(-23.69, 1.9, -1.0), Vector2(2.85, 1.55), Vector3.RIGHT]], # training room projector
 		"lit_panels": lit,
 		"set_dressing": set_dress,
 		"windows": windows,
@@ -3519,7 +3525,7 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(0, 2.1, -14.5), Vector3(6.0, 0.02, 0.02), Color(0.85, 0.85, 0.85), "painted"])
 	for cl: Array in [[-2.1, Color(0.85, 0.85, 0.8), 0.55], [-1.3, Color(0.4, 0.55, 0.75), 0.7], [-0.4, Color(0.8, 0.4, 0.35), 0.5],
 			[0.5, Color(0.9, 0.85, 0.55), 0.6], [1.4, Color(0.55, 0.7, 0.6), 0.75], [2.2, Color(0.85, 0.85, 0.8), 0.5]]:
-		panels.append([Vector3(float(cl[0]), 2.08 - float(cl[2]) * 0.5, -14.5), Vector3(0.55, float(cl[2]), 0.02), cl[1], "fabric"])
+		panels.append([Vector3(float(cl[0]), 2.08 - float(cl[2]) * 0.5, -14.5), Vector3(0.55, float(cl[2]), 0.02), cl[1], "washing"])
 	# Fire pit stones and logs on the east lawn.
 	for fs in range(8):
 		var fa := float(fs) * TAU / 8.0
@@ -4344,6 +4350,7 @@ static func _def_house() -> Dictionary:
 		"lights": lights,
 		"hang_lights": [[Vector3(-9.2, 2.3, -6.8), Color(1.0, 0.9, 0.7), 4.5, 1.0, 3.08],
 			[Vector3(-4.1, 2.3, -8.25), Color(1.0, 0.88, 0.66), 4.0, 0.9, 3.08]],
+		"films": [[Vector3(-8.34, 5.0, 4.0), Vector2(3.0, 1.7), Vector3.RIGHT]],
 		"lit_panels": [[Vector3(-8.35, 5.0, 4.0), Vector3(0.02, 1.7, 3.0), Color(0.55, 0.7, 1.0), 0.8],
 			[Vector3(9.75, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(0.6, 0.4, 1.0), 1.0],
 			[Vector3(10.85, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(1.0, 0.45, 0.6), 1.0]],
@@ -6026,14 +6033,11 @@ static func _def_playground() -> Dictionary:
 		[Vector3(24.6, 2.55, 18.4), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
 		[Vector3(23.8, 2.55, 19.0), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
 		[Vector3(24.6, 2.55, 19.0), Vector3(0.02, 0.55, 0.02), Color(0.9, 0.9, 0.85)],
-		# pond stones, reeds and ripples
+		# pond stones and reeds
 		[Vector3(16.2, 0.05, 27.3), Vector3(0.8, 0.1, 0.5), Color(0.6, 0.61, 0.57)],
 		[Vector3(25.6, 0.05, 22.3), Vector3(0.9, 0.1, 0.5), Color(0.6, 0.61, 0.57)],
 		[Vector3(22.3, 0.05, 22.2), Vector3(1.2, 0.1, 0.4), Color(0.6, 0.61, 0.57)],
 		[Vector3(18.2, 0.05, 22.2), Vector3(1.0, 0.1, 0.4), Color(0.6, 0.61, 0.57)],
-		[Vector3(22.0, 0.055, 25.0), Vector3(2.4, 0.01, 0.16), Color(0.42, 0.65, 0.78)],
-		[Vector3(19.0, 0.055, 24.2), Vector3(1.6, 0.01, 0.12), Color(0.42, 0.65, 0.78)],
-		[Vector3(24.5, 0.055, 26.8), Vector3(1.8, 0.01, 0.12), Color(0.42, 0.65, 0.78)],
 		[Vector3(16.6, 0.6, 22.4), Vector3(0.06, 1.2, 0.06), Color(0.28, 0.5, 0.24)],
 		[Vector3(16.9, 0.5, 22.2), Vector3(0.06, 1.0, 0.06), Color(0.32, 0.55, 0.26)],
 		[Vector3(25.5, 0.55, 27.5), Vector3(0.06, 1.1, 0.06), Color(0.28, 0.5, 0.24)],
@@ -6326,10 +6330,7 @@ static func _def_playground() -> Dictionary:
 	dress.append([Vector3(26.2, 0.075, 25), Vector3(0.45, 0.15, 6.8), Color(0.47, 0.48, 0.44), "concrete"])
 	for c: Vector2 in [Vector2(15.9, 22.1), Vector2(26.1, 22.1), Vector2(15.9, 27.9), Vector2(26.1, 27.9)]:
 		dress.append([Vector3(c.x, 0.07, c.y), Vector3(0.55, 0.14, 0.55), Color(0.5, 0.51, 0.47), "concrete"])
-	tints.append([Rect2(16.35, 22.35, 9.3, 5.3), Color(0.2, 0.38, 0.48), 0.024, 0.012, "painted_metal"])
-	for pad: Vector3 in [Vector3(17.4, 0.045, 24.4), Vector3(18.6, 0.045, 26.2), Vector3(22.8, 0.045, 25.6),
-			Vector3(24.5, 0.045, 23.2), Vector3(25.2, 0.045, 26.8), Vector3(19.7, 0.045, 23.1)]:
-		dress.append([pad, Vector3(0.42, 0.018, 0.32), Color(0.28, 0.52, 0.26), "grass"])
+	tints.append([Rect2(16, 22, 10, 6), Color(0.2, 0.38, 0.48), 0.024, 0.012, "water"]) # MapLife draws the water over it
 	for reed: Vector3 in [Vector3(16.3, 0.6, 22.4), Vector3(16.5, 0.5, 27.6), Vector3(25.7, 0.55, 22.4),
 			Vector3(25.6, 0.65, 27.5), Vector3(22.5, 0.5, 22.3), Vector3(19.0, 0.45, 27.7),
 			Vector3(18.0, 0.6, 22.4), Vector3(24.2, 0.5, 27.6)]:
@@ -8947,19 +8948,26 @@ static func _lap(label: String) -> void:
 	_lap_ms = now
 
 
+static var _build_id := 0 # the map being built or restyled (MapLight looks)
+
+
 static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	var d := _def(map_id)
 	var map := Node3D.new()
 	map.name = "Map"
 	root.add_child(map)
 	_lap("start")
+	_build_id = map_id
 	_environment(map, d, night)
+	MapLife.begin(map, map_id)
 	_lap("environment")
 	var half: float = d["half"]
 	var wall_h: float = d["wall_h"]
 	var floor_kind := str(d.get("floor_mat", _default_floor_mat(map_id)))
 	var wall_kind := str(d.get("wall_mat", _default_wall_mat(map_id)))
 
+	WallLooks.begin(d, map_id, wall_kind)
+	MapArt.begin()
 	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"], floor_kind)
 	for t in d["tints"]:
 		var ty: float = float(t[2]) if t.size() > 2 and not (t[2] is String) else 0.01
@@ -8983,9 +8991,24 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_solid(map, Vector3(w.x, wall_h / 2, w.y), Vector3(w.z, wall_h, w.w), wall_color, wall_kind)
 	if d.has("wainscot_color"):
 		_wall_trim(map, d)
+	var life := MapLife.of(map)
 	for p in d.get("wall_panels", []):
-		_visual_box(map, p[0], p[1], p[2], str(p[3]) if p.size() > 3 else "")
+		var pk := str(p[3]) if p.size() > 3 else ""
+		if pk == "clock": # hands that move (see _wall_clock)
+			if life:
+				life.clock(p[0], p[4], p[5])
+		elif pk == "washing" and life:
+			life.cloth(p[0], p[1], p[2])
+		else:
+			_visual_box(map, p[0], p[1], p[2], pk if pk != "washing" else "fabric")
+	MapArt.fill_frames(d, map_id)
+	for ar in d.get("arts", []):
+		MapArt.hang(map_id, ar[0], ar[1], ar[2], ar[3])
 	for lp in d.get("lit_panels", []):
+		var ls: Vector3 = lp[1]
+		if life and ls.x * ls.y * ls.z < 0.0001: # status lights on racks and machines
+			life.blink(lp[0], ls, lp[2])
+			continue
 		_lit_box(map, lp[0], lp[1], lp[2], float(lp[3]) if lp.size() > 3 else 1.2)
 	for s in d.get("solids", []):
 		_solid(map, s[0], s[1], s[2], str(s[3]) if s.size() > 3 else "")
@@ -9007,6 +9030,9 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		# the yard and car park instead of a pale frosted panel (quality pass 4).
 		var clear_glass := (w4 is bool and bool(w4)) or (w4 is int and int(w4) >= 2)
 		_window(map, win[0], win[1], float(win[2]), clear_glass, int(w4) if w4 is int else 1)
+	if life:
+		for fm2 in d.get("films", []):
+			life.film(fm2[0], fm2[1], fm2[2])
 	for hp in d.get("hoops", []):
 		_hoop(map, hp[0], float(hp[1]))
 	_lap("walls, panels, solids, windows")
@@ -9033,6 +9059,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		light.omni_range = float(l[2]) * (1.25 if night else 1.0)
 		var night_scale := float(l[3]) if l.size() > 3 else 1.0
 		light.light_energy = PH.NIGHT_LIGHT_ENERGY * night_scale if night else 1.5 * PH.GRAPHICS_LAMP_DAY_SCALE
+		MapLight.place(light, map_id, night, light.position.y + MapLight.CEILING_GAP)
 		map.add_child(light)
 		if night:
 			_lamp_fixture(map, l[0])
@@ -9142,10 +9169,17 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	_lap("scatter + signs")
 	_zguard_pass(map)
 	MapDetail.dress(map, d, map_id)
+	MapArt.commit(map)
+	WallLooks.floor_dirt(map, d, map_id)
 	var zg := MapDetail.zguard
 	print("[PH] z-fighting guard: %d boxes, %d relaxed, %d unresolved" % [zg.boxes.size(), zg.relaxed, zg.unresolved])
 	MapDetail.zguard = null
 	_lap("detail + z-fighting guard")
+	MapLight.finish(map, d, map_id)
+	MapLife.finish(map, d, map_id)
+	if night:
+		MapWeather.lamps(map, d)
+	_lap("lamps, grass, hedges")
 	return map
 
 
@@ -9158,7 +9192,7 @@ static func _zguard_pass(map: Node3D) -> void:
 	var found: Array = [] # [MeshInstance3D, Transform3D in map space, structure?]
 	var flat: Array = [] # AABBs of floor planes and sign text: nothing grows through them
 	_zguard_collect(map, Transform3D(), found, flat)
-	for bb: AABB in flat:
+	for bb: AABB in flat + MapArt.held:
 		MapDetail.zguard.hold(bb)
 	for want_structure in [true, false]:
 		for e: Array in found:
@@ -9788,6 +9822,8 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	sun.shadow_normal_bias = 2.0
 	map.add_child(sun)
 	_style_environment(env, sky_mat, sun, d, night, PH.WEATHER_OFF)
+	MapSky.make(map)
+	MapSky.style(map, d, night, PH.WEATHER_OFF)
 
 
 ## Sky, sun, fog and glow for a map at night and/or in rain or snow. Called at build time and
@@ -9799,7 +9835,6 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	var ground_horizon := horizon
 	var sky_energy := 1.0
 	var ground_energy := 1.0
-	var ambient := PH.GRAPHICS_AMBIENT_DAY
 	var glow := PH.GRAPHICS_GLOW_DAY
 	var glow_threshold := 1.25
 	var exposure := PH.GRAPHICS_EXPOSURE_DAY
@@ -9814,7 +9849,6 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		ground_horizon = Color(0.03, 0.04, 0.09)
 		sky_energy = 0.5
 		ground_energy = 0.4
-		ambient = PH.NIGHT_AMBIENT
 		glow = PH.GRAPHICS_GLOW_NIGHT
 		glow_threshold = 1.15
 		exposure = PH.GRAPHICS_EXPOSURE_NIGHT
@@ -9829,7 +9863,6 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		ground_horizon = ground_horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)
 		sky_energy *= 0.72
 		ground_energy *= 0.72
-		ambient = PH.WEATHER_AMBIENT_NIGHT if night else PH.WEATHER_AMBIENT_DAY
 		glow = 0.3
 		glow_threshold = 1.0
 		exposure = PH.GRAPHICS_EXPOSURE_WEATHER_NIGHT if night else PH.GRAPHICS_EXPOSURE_WEATHER_DAY
@@ -9846,11 +9879,11 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	sky_mat.sun_curve = 0.12
 	sky_mat.sky_energy_multiplier = sky_energy
 	sky_mat.ground_energy_multiplier = ground_energy
-	env.ambient_light_energy = ambient
-	# A blue sky as the only ambient source turns every grey floor navy indoors. Mix in a
-	# neutral warm ambient by day; night and storms keep the cooler sky light.
-	env.ambient_light_color = d.get("ambient_color", Color(0.8, 0.77, 0.72))
-	env.ambient_light_sky_contribution = 0.75 if night or weather != PH.WEATHER_OFF else float(d.get("sky_ambient", 0.4))
+	# A blue sky as the only ambient source turns every grey floor navy indoors, so each map has its own.
+	MapLight.ambient(env, _build_id, night)
+	if weather != PH.WEATHER_OFF:
+		env.ambient_light_energy *= 0.92
+		env.ambient_light_color = env.ambient_light_color.lerp(PH.WEATHER_SKY_GREY * 1.6, 0.35)
 	env.glow_intensity = glow
 	env.glow_hdr_threshold = glow_threshold
 	env.tonemap_exposure = exposure
@@ -9883,7 +9916,11 @@ static func apply_weather(map: Node3D, map_id: int, weather: int, night: bool) -
 	var env: Environment = we.environment
 	if env.sky == null or not (env.sky.sky_material is ProceduralSkyMaterial):
 		return
+	_build_id = map_id
 	_style_environment(env, env.sky.sky_material as ProceduralSkyMaterial, sun, _def(map_id), night, weather)
+	MapSky.style(map, _def(map_id), night, weather)
+	MapLife.weather(map, weather)
+	MapWeather.dress(map, _def(map_id), weather, night)
 
 
 ## Warm glowing bulb for the map's own lamps (visual only).
@@ -9936,6 +9973,7 @@ static func _ceiling_lamp(map: Node3D, pos: Vector3, color: Color, range_m: floa
 	light.omni_range = range_m * (1.2 if night else 1.0)
 	light.light_energy = energy * (1.35 if night else PH.GRAPHICS_LAMP_DAY_SCALE)
 	light.shadow_enabled = false
+	MapLight.place(light, _build_id, night, pos.y)
 	map.add_child(light)
 
 
@@ -9971,6 +10009,7 @@ static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energ
 	light.omni_range = range_m
 	light.light_energy = energy
 	light.shadow_enabled = false
+	MapLight.place(light, _build_id, true, pos.y + MapLight.CEILING_GAP)
 	map.add_child(light)
 	_lamp_fixture(map, pos)
 	var post := MeshInstance3D.new()
@@ -10068,7 +10107,8 @@ static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color, ki
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _surface_material(color, kind)
+	var wall := WallLooks.for_box(color, kind)
+	mi.material_override = wall if wall != null else _surface_material(color, kind)
 	body.add_child(mi)
 	map.add_child(body)
 
@@ -10229,7 +10269,8 @@ static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Colo
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = PropLibrary.color_material(color, false, kind)
+	var wall := WallLooks.for_panel(color, kind)
+	mi.material_override = wall if wall != null else PropLibrary.color_material(color, false, kind)
 	mi.position = center
 	if kind == "glass": # skylights must let the sun through, not shade the whole roof
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -10905,10 +10946,7 @@ static func _wall_clock(out: Array, center: Vector3, facing: String, radius := 0
 		out.append([center + tick * (d * 0.72) + n * 0.05,
 			rs * (0.035 if long else d * 0.22) + up * (d * 0.22 if long else 0.035) + ns * 0.012,
 			ink, "painted"])
-	out.append([center + up * (d * 0.38) + n * 0.065, rs * 0.025 + up * (d * 0.7) + ns * 0.01,
-		ink, "painted"])
-	out.append([center + right * (d * 0.26) + n * 0.07, rs * (d * 0.5) + up * 0.03 + ns * 0.01,
-		ink, "painted"])
+	out.append([center, Vector3.ONE * 0.01, ink, "clock", n, d]) # the hands
 
 
 ## A high strip window: dark frame, mullions, lit glass and a sill that faces the room.
@@ -11104,6 +11142,7 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	light.omni_range = range_m * (1.25 if night else 1.0)
 	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy * PH.GRAPHICS_LAMP_DAY_SCALE
 	light.shadow_enabled = false
+	MapLight.place(light, _build_id, night, ceiling)
 	map.add_child(light)
 
 
@@ -11221,6 +11260,7 @@ static func _add_lookalikes(map: Node3D, entries: Array, root_name: String, grou
 		body.position = e[1]
 		body.rotation.y = deg_to_rad(float(e[2]))
 		body.add_to_group("lookalike")
+		body.set_meta("look_id", id) # bits that fly off it match (not a disguise: no prop_id)
 		var cs := CollisionShape3D.new()
 		cs.shape = PropLibrary.shape(id)
 		cs.position.y = PropLibrary.size(id).y * 0.5

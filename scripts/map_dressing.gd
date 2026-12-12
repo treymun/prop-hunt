@@ -115,10 +115,7 @@ static func _frame(x: Dictionary, pos: Vector3, normal: Vector3, w: float, h: fl
 	var inner := Vector3(0.012, h - 0.1, w - 0.1) if thin_x else Vector3(w - 0.1, h - 0.1, 0.012)
 	_push(x, "wall_panels", [pos + normal * 0.02, outer, frame, "wood"])
 	_push(x, "wall_panels", [pos + normal * 0.042, inner, art, "painted"])
-	# two-tone "picture": a darker lower band (landscape horizon / poster block)
-	var band := Vector3(inner.x, inner.y * 0.42, inner.z)
-	_push(x, "wall_panels", [pos + normal * 0.046 + Vector3(0, -inner.y * 0.29, 0), band
-		if thin_x else Vector3(inner.x, inner.y * 0.42, inner.z), art.darkened(0.35), "painted"])
+	_push(x, "arts", [pos + normal * 0.059, normal, w - 0.12, h - 0.12])
 
 
 ## Pin board / whiteboard with a few coloured notes.

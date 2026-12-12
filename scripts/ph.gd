@@ -48,7 +48,7 @@ const MATCH_ROUNDS := 6 # default rounds per match (host setting)
 # Footstep sound set per surface kind (Materials kinds); anything else uses the plain "step"
 const STEP_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",
 	"tile": "tile", "vinyl": "tile", "painted": "tile", "plaster": "tile", "carpet": "carpet",
-	"fabric": "carpet", "metal": "metal", "painted_metal": "metal"}
+	"fabric": "carpet", "metal": "metal", "painted_metal": "metal", "water": "grass"}
 const REVEAL_SURVIVED := Color(0.45, 1.0, 0.55) # end-of-round hiding spot markers
 const REVEAL_FOUND := Color(1.0, 0.45, 0.4)
 # Gunplay (quality pass 6). Damage, fire rate and the decoy penalty are unchanged.
@@ -76,7 +76,7 @@ const IMPACT_HOLE_MAX := 48
 # Bullet impact set per surface kind; anything else is "concrete" (decoys use "prop")
 const IMPACT_SURFACE := {"grass": "grass", "dirt": "grass", "wood": "wood", "wood_floor": "wood",
 	"tile": "tile", "vinyl": "tile", "carpet": "carpet", "fabric": "carpet", "metal": "metal",
-	"painted_metal": "metal", "glass": "glass"}
+	"painted_metal": "metal", "glass": "glass", "water": "water"}
 # Practice bots (BotBrain), indexed by difficulty 0 Easy, 1 Normal, 2 Hard
 const BOT_DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const BOT_PRACTICE_DEFAULT := 5 # bots the main menu's "Practice vs bots" starts
@@ -116,11 +116,14 @@ const MAX_SHOT_ORIGIN_OFFSET := 3.0 # server ignores shot origins further than t
 const SCANNER_USES := 2
 const SCANNER_RANGE := 12.0
 const SCANNER_TIME := 1.5
+const SCANNER_SWEEP := 0.45 # seconds the pulse takes to reach SCANNER_RANGE (looks only)
 
 # Hunter grenade (G): one per round, thrown by the server, 2 s fuse, falls off to the edge of its radius.
 const GRENADE_USES := 1
 const GRENADE_FUSE := 2.0
 const GRENADE_RADIUS := 4.0
+const GRENADE_SHAKE_DEG := 2.2 # camera shake right beside the blast...
+const GRENADE_SHAKE_RANGE := 18.0 # ...fading to nothing this far away
 # Grenade (retuned 1.17.0, was 70 linear from the centre and a 12 HP miss penalty): full damage only
 # within GRENADE_FULL_RADIUS, then linear to 0 at GRENADE_RADIUS - 43 at 1 m, 29 at 2 m, 14 at 3 m.
 # A near-direct hit still finishes the smallest props (~12% have 50 HP or less; median 70); a blind
@@ -134,14 +137,12 @@ const GRENADE_DECOY_PENALTY := 20 # damage the hunter takes if the blast only hi
 # Props
 const TAUNT_COOLDOWN := 4.0
 const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
-# Moving props tilt and squash slightly, so a hunter can spot a prop on the move.
-const PROP_WOBBLE_DEG := 4.5
-const PROP_WOBBLE_SQUASH := 0.035
+const CRACK_TIME := 4.0 # cracks show on a hit prop this long, then fade (it may hide again)
 # A prop that survives a hit gets a short escape burst, with a cooldown.
 const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
-const KILL_CAM_TIME := 2.5 # a dead prop sees the killer's view of its hiding spot
+const KILL_CAM_TIME := 2.5 # a found prop watches itself break apart, then whoever found it
 const FOUND_JOIN_DELAY := 4.0 # s after being found before a prop joins the hunters (host option; after the kill cam)
 # Spectator free camera (V when out): fly speed and the Shift boost.
 const FREE_CAM_SPEED := 12.0
@@ -343,7 +344,6 @@ const FLASHLIGHT_DRAIN := 0.012 # battery fraction per second while on (~83 s)
 const FLASHLIGHT_RECHARGE := 0.02 # battery fraction per second while off
 const FLASHLIGHT_MIN_RESTART := 0.12 # an empty light comes back on at this charge (or a manual toggle)
 const NIGHT_LIGHT_ENERGY := 2.1 # (was 2.6) extra brightness for the map's own lamps at night
-const NIGHT_AMBIENT := 0.2 # (was 0.35) ambient light energy at night (day maps use PH.GRAPHICS_AMBIENT_DAY)
 
 # Graphics quality (Esc > Video): Low = flat colours, no SSAO/glow; Medium = textures, soft normal
 # maps, SSAO/glow; High = full-strength normal maps and stronger SSAO/glow. Rendering only, never synced.
@@ -352,7 +352,6 @@ const GRAPHICS_EXPOSURE_DAY := 0.75
 const GRAPHICS_EXPOSURE_NIGHT := 0.92 # (was 1.05)
 const GRAPHICS_EXPOSURE_WEATHER_DAY := 0.76
 const GRAPHICS_EXPOSURE_WEATHER_NIGHT := 0.9 # (was 1.0)
-const GRAPHICS_AMBIENT_DAY := 0.58
 const GRAPHICS_GLOW_DAY := 0.28
 const GRAPHICS_GLOW_NIGHT := 0.5
 const GRAPHICS_LAMP_DAY_SCALE := 0.75 # daytime point lamps are fill only, so they don't blow out ceilings
@@ -364,8 +363,6 @@ const WEATHER_SNOW := 2
 const WEATHER_NAMES := ["off", "rain", "snow"]
 const WEATHER_SKY_GREY := Color(0.42, 0.47, 0.55) # map sky colours fade into this
 const WEATHER_SKY_BLEND := 0.85 # how far the sky moves towards the grey
-const WEATHER_AMBIENT_DAY := 0.55 # ambient light energy on a rainy day (clear day maps use 0.75)
-const WEATHER_AMBIENT_NIGHT := 0.16 # (was 0.26)
 const WEATHER_SUN_DAY := 0.52 # directional light energy on a rainy day (clear day maps use 1.1)
 const WEATHER_SUN_NIGHT := 0.1
 const WEATHER_FOG_COLOR := Color(0.52, 0.57, 0.64)
@@ -374,20 +371,18 @@ const WEATHER_FOG_DENSITY := 0.006 # light haze, thinner than night fog
 const WEATHER_RADIUS := 13.0 # particles are emitted in this drum around the local camera
 const WEATHER_RAIN_HEIGHT := 8.0 # rain is emitted this far above the camera
 const WEATHER_SNOW_HEIGHT := 6.0
-const RAIN_AMOUNT := 1600
 const RAIN_LIFETIME := 1.1
 const RAIN_SPEED_MIN := 15.0
 const RAIN_SPEED_MAX := 20.0
-const RAIN_STREAK := Vector3(0.016, 0.55, 0.016) # thin vertical box, reads as a streak
-const RAIN_COLOR := Color(0.7, 0.78, 0.9, 0.34)
+const RAIN_STREAK := Vector3(0.007, 0.6, 0.007) # half width and length of a streak (see MapWeather)
+const RAIN_COLOR := Color(0.78, 0.84, 0.93, 0.42)
 const RAIN_VOLUME_DB := -14.0
 const AMBIENCE_DB := -12.0 # indoor room tone / outdoor birds-and-breeze beds (files at about -26 dB RMS)
 const MUSIC_BASE_DB := -9.0 # phase music level before the Music volume slider (files mastered at about -17 dB RMS)
-const SNOW_AMOUNT := 1800
 const SNOW_LIFETIME := 5.5
 const SNOW_SPEED_MIN := 1.0
 const SNOW_SPEED_MAX := 2.2
-const SNOW_FLAKE := 0.022 # sphere radius
+const SNOW_FLAKE := 0.02 # flake radius
 const SNOW_COLOR := Color(1.0, 1.0, 1.0, 0.9)
 
 # Scope sway: while scoped in, the view drifts slowly. Hold Shift to steady it for a limited time.

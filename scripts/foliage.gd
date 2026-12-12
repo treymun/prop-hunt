@@ -71,13 +71,13 @@ class Builder:
 		rng.seed = hash(Vector3i(roundi(base.x * 10.0), 7, roundi(base.z * 10.0)))
 		var tone: Color = Foliage.LEAF_TONES[rng.randi() % Foliage.LEAF_TONES.size()] * 0.95
 		var centre := base + Vector3(0, r * 0.7, 0)
-		Foliage._clump(leaf, noise, base + Vector3(0, r * 0.78, 0), r, Vector3(1.0, 0.82, 1.0), tone, centre, r * 1.2, rng.randi())
+		Foliage._clump(leaf, noise, base + Vector3(0, r * 0.78, 0), r, Vector3(1.0, 0.82, 1.0), tone, centre, r * 1.2, rng.randi(), 0.4)
 		var n := rng.randi_range(2, 4)
 		for i in n:
 			var a := rng.randf() * TAU
 			var rr := r * rng.randf_range(0.55, 0.72)
 			var p := base + Vector3(cos(a) * r * 0.55, rr * 0.75, sin(a) * r * 0.55)
-			Foliage._clump(leaf, noise, p, rr, Vector3(1.0, 0.8, 1.0), tone * rng.randf_range(0.88, 1.1), centre, r * 1.2, rng.randi())
+			Foliage._clump(leaf, noise, p, rr, Vector3(1.0, 0.8, 1.0), tone * rng.randf_range(0.88, 1.1), centre, r * 1.2, rng.randi(), 0.4)
 
 	func commit(parent: Node3D) -> void:
 		if trees + bushes == 0:
@@ -94,7 +94,8 @@ class Builder:
 		var lm := MeshInstance3D.new()
 		lm.name = "Leaves"
 		lm.mesh = leaf.commit()
-		lm.material_override = MapDetail.vertex_material("grass")
+		lm.material_override = MapLife.leaf_material() # sways in the wind
+		lm.layers = MapLight.SWAYING
 		root.add_child(lm)
 		print("[PH] foliage: %d trees, %d bushes" % [trees, bushes])
 
@@ -133,7 +134,7 @@ static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float,
 ## centre (soft, rounded light like a real canopy instead of faceted rock); colour darkens
 ## underneath and towards the inside of the crown.
 static func _clump(st: SurfaceTool, noise: FastNoiseLite, c: Vector3, r: float, squash: Vector3, tone: Color,
-		crown: Vector3, crown_r: float, salt: int) -> void:
+		crown: Vector3, crown_r: float, salt: int, sway := 1.0) -> void:
 	_ensure_ico()
 	var off := Vector3(float(salt % 97), float(salt % 53), float(salt % 31)) * 3.1
 	var pts := PackedVector3Array()
@@ -152,7 +153,7 @@ static func _clump(st: SurfaceTool, noise: FastNoiseLite, c: Vector3, r: float, 
 		var height_t := clampf(d.y * 0.5 + 0.5, 0.0, 1.0)
 		var inner := clampf((p - crown).length() / maxf(crown_r, 0.1), 0.0, 1.0)
 		var k := (0.72 + 0.34 * height_t) * (0.84 + 0.18 * inner) * (0.94 + bump * 0.5)
-		cols[i] = Color(tone.r * k, tone.g * k, tone.b * k)
+		cols[i] = Color(tone.r * k, tone.g * k, tone.b * k, sway * (0.35 + 0.65 * height_t)) # a = how far the wind moves it
 	for t in range(0, _ico_tris.size(), 3):
 		for j in 3:
 			var vi := _ico_tris[t + j]

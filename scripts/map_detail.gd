@@ -90,6 +90,7 @@ class ZGuard:
 					_add(bb, lv)
 					return lv
 		unresolved += 1 # stays as built
+		print("[PH] z-fighting guard: no clear level for the box at ", bb)
 		_add(bb, 0)
 		return 0
 
@@ -136,11 +137,13 @@ class ZGuard:
 				continue
 			if not _rects_meet(a, b, k, TOUCH):
 				continue
-			for pair in [[d_top, d_top + ga - gb], [-d_bot, -d_bot + ga - gb]]: # outward = positive
+			for pair in [[d_top, d_top + ga - gb, false], [-d_bot, -d_bot + ga - gb, true]]: # outward = positive
 				var d0: float = pair[0]
 				var d1: float = pair[1]
 				if absf(d0) >= ORDER:
 					continue
+				if k == 1 and pair[2] and maxf(a.position.y, b.position.y) < 0.05:
+					continue # undersides standing on the floor are never seen
 				if absf(d1) < NEAR:
 					return true
 				if strict and absf(d0) >= NEAR and signf(d0) != signf(d1):
@@ -153,7 +156,8 @@ class Batch:
 	var tools := {} # kind -> SurfaceTool
 	var count := 0
 
-	func box(center: Vector3, size: Vector3, color: Color, kind := "painted") -> void:
+	## Returns how far the z-fighting guard made the box stand out on each side.
+	func box(center: Vector3, size: Vector3, color: Color, kind := "painted") -> float:
 		var st: SurfaceTool = tools.get(kind)
 		if st == null:
 			st = SurfaceTool.new()
@@ -161,8 +165,10 @@ class Batch:
 			tools[kind] = st
 		count += 1
 		var h := size * 0.5
+		var grown := 0.0
 		if MapDetail.zguard != null: # decoration: in front of the block or wall it dresses
-			h += Vector3.ONE * (MapDetail.zguard.pick(AABB(center - h, size), 4, true) * ZGuard.STEP)
+			grown = MapDetail.zguard.pick(AABB(center - h, size), 4, true) * ZGuard.STEP
+			h += Vector3.ONE * grown
 		# +x, -x, +y, -y, +z, -z faces: normal, then two tangent axes
 		var faces := [
 			# tangent axes chosen so a x b == normal on every face (consistent winding)
@@ -185,6 +191,7 @@ class Batch:
 				st.set_color(color)
 				st.set_normal(n)
 				st.add_vertex(p)
+		return grown
 
 	func commit(parent: Node3D, name: String, shadows := true) -> void:
 		if tools.is_empty():
@@ -633,37 +640,19 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 					x += 0.12
 
 
-## Framed picture: frame, mat and a simple landscape (sky, hills, ground) or abstract blocks.
+## Framed picture: frame, mat and one of the painted pictures (MapArt).
 static func _art(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vector3, axis: String, w: float, h: float) -> void:
 	var frame := [Color(0.12, 0.1, 0.09), Color(0.45, 0.3, 0.18), Color(0.8, 0.78, 0.72), Color(0.62, 0.5, 0.25)][rng.randi() % 4] as Color
 	_flat(b, c, nrm, axis, w, h, 0.035, frame, "wood")
-	_flat(b, c, nrm, axis, w - 0.07, h - 0.07, 0.04, Color(0.93, 0.92, 0.88), "painted")
-	var iw := w - 0.16
-	var ih := h - 0.16
-	if rng.randf() < 0.6:
-		var sky := Color.from_hsv(rng.randf_range(0.52, 0.62), rng.randf_range(0.25, 0.55), rng.randf_range(0.75, 0.95))
-		var land := Color.from_hsv(rng.randf_range(0.18, 0.33), rng.randf_range(0.35, 0.6), rng.randf_range(0.35, 0.6))
-		_flat(b, c, nrm, axis, iw, ih, 0.044, sky, "painted")
-		_flat(b, c + Vector3(0, -ih * 0.25, 0), nrm, axis, iw, ih * 0.5, 0.047, land, "painted")
-		_flat(b, c + Vector3(0, -ih * 0.06, 0) + _along(axis, iw * 0.15), nrm, axis, iw * 0.5, ih * 0.14, 0.046, land.lightened(0.15), "painted")
-		_flat(b, c + Vector3(0, ih * 0.25, 0) + _along(axis, -iw * 0.28), nrm, axis, ih * 0.13, ih * 0.13, 0.047, Color(1.0, 0.9, 0.55), "painted")
-	else:
-		var hue := rng.randf()
-		_flat(b, c, nrm, axis, iw, ih, 0.044, Color.from_hsv(hue, 0.25, 0.9), "painted")
-		for k in 3:
-			var bw := iw * rng.randf_range(0.2, 0.45)
-			var bh := ih * rng.randf_range(0.2, 0.5)
-			var off := Vector3(0, rng.randf_range(-0.5, 0.5) * (ih - bh), 0) + _along(axis, rng.randf_range(-0.5, 0.5) * (iw - bw))
-			_flat(b, c + off, nrm, axis, bw, bh, 0.046 + 0.002 * float(k), Color.from_hsv(fmod(hue + 0.15 * float(k + 1), 1.0), 0.6, 0.75), "painted")
+	var g := _flat(b, c, nrm, axis, w - 0.07, h - 0.07, 0.04, Color(0.93, 0.92, 0.88), "painted")
+	var rim := minf(0.16, minf(w, h) * 0.3)
+	MapArt.hang(MapBuilder._build_id, c + nrm * (0.042 + g), nrm, w - rim, h - rim)
 
 
 static func _poster(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vector3, axis: String, w: float, h: float) -> void:
-	var hue := rng.randf()
-	_flat(b, c, nrm, axis, w, h, 0.012, Color.from_hsv(hue, 0.55, 0.85), "painted")
-	_flat(b, c + Vector3(0, h * 0.34, 0), nrm, axis, w * 0.84, h * 0.16, 0.016, Color(0.97, 0.96, 0.92), "painted")
-	_flat(b, c + Vector3(0, -h * 0.05, 0), nrm, axis, w * 0.7, h * 0.4, 0.016, Color.from_hsv(fmod(hue + 0.5, 1.0), 0.5, 0.65), "painted")
-	for k in 3:
-		_flat(b, c + Vector3(0, -h * 0.33 - 0.045 * float(k), 0), nrm, axis, w * (0.7 - 0.12 * float(k)), 0.022, 0.016, Color(0.97, 0.96, 0.92), "painted")
+	var edge := Color(0.95, 0.94, 0.9) if rng.randf() < 0.6 else Color(0.14, 0.14, 0.16)
+	var g := _flat(b, c, nrm, axis, w, h, 0.012, edge, "painted")
+	MapArt.hang(MapBuilder._build_id, c + nrm * (0.014 + g), nrm, w - 0.03, h - 0.03)
 
 
 static func _notice(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vector3, axis: String, w: float, h: float) -> void:
@@ -683,9 +672,9 @@ static func _along(axis: String, v: float) -> Vector3:
 
 ## A flat box on a wall face: width along the wall, height, and how far it stands out.
 static func _flat(b: Batch, c: Vector3, nrm: Vector3, axis: String, w: float, h: float, depth: float,
-		col: Color, kind: String) -> void:
+		col: Color, kind: String) -> float:
 	var size := Vector3(w, h, depth) if axis == "x" else Vector3(depth, h, w)
-	b.box(c + nrm * (depth * 0.5), size, col, kind)
+	return b.box(c + nrm * (depth * 0.5), size, col, kind)
 
 
 ## Light switch plates beside every interior doorway, on each side that is indoors.

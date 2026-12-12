@@ -22,12 +22,11 @@ var _board_refresh_ms := 0
 var _awards_root: VBoxContainer
 var _awards_cards: HBoxContainer
 var _awards: Array = []
-var _death_label: Label
+var _cards: MomentCards # the staged moments: headline, hiding places, found by, Last Stand
 var _intro: Label
 var _intro_left := 0.0
 var _intro_phase := -1
 var _banner_phase := -1 # HUNTING start banner ("THE HUNT IS ON" / "HUNTERS RELEASED")
-var _death_band: ColorRect
 var _cross: Label
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
@@ -78,9 +77,7 @@ const BLIND_TIPS := [
 var _blind: ColorRect
 var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must never lift the blindfold
 var _blind_logged_round := -1
-var _blind_label: Label
-var _blind_count: Label
-var _blind_tip: Label
+var _blind_board: MomentCards.WaitBoard
 var _feed: VBoxContainer
 var _hitmarker: Label
 var _spread_view: Control # AK spread ticks around the crosshair
@@ -115,11 +112,9 @@ var _ammo_name: Label
 var _ammo_extra: Label
 var _recap_panel: PanelContainer
 var _vote_panel: PanelContainer
-var _vote_text: RichTextLabel
+var _vote_board: MomentCards.VoteBoard
 var _low_hp: ColorRect # red edge vignette at low health
 var _penalty: Label # "-3 FAKE" under the crosshair after shooting a fake prop
-var _blind_bar_back: ColorRect
-var _blind_bar: ColorRect
 const LOW_HP_SHADER := """
 shader_type canvas_item;
 uniform float strength = 0.0;
@@ -135,9 +130,7 @@ var _results_card: Control
 var _results_body: VBoxContainer
 var _results_mvp: Control
 var _results := {} # game._match_results_data(); cleared back in the lobby
-var _loading: ColorRect # map-change card
-var _loading_name: Label
-var _loading_desc: Label
+var _loading: MomentCards.LoadingCard # map-change card
 var _loading_tween: Tween
 var _loading_shown_ms := 0
 var _battery_box: ColorRect # night hunter flashlight charge (background)
@@ -162,41 +155,14 @@ func _ready() -> void:
 	box_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blind.add_child(box_tex)
 	box_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_blind_label = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
-	_blind.add_child(_blind_label)
-	_blind_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_blind_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_blind_label.offset_top = -220
-	_blind_label.label_settings = UiTheme.marker_settings(34, UiTheme.PAPER, 8, UiTheme.INK)
-	_blind_count = _label(96, HORIZONTAL_ALIGNMENT_CENTER)
-	_blind_count.label_settings = UiTheme.marker_settings(120, UiTheme.FLUORO, 14, UiTheme.INK)
-	_blind.add_child(_blind_count)
-	_blind_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_blind_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_blind_count.offset_top = -60
-	_blind_tip = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
-	_blind_tip.label_settings.font_color = UiTheme.PAPER
-	_blind.add_child(_blind_tip)
-	_blind_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_blind_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_blind_tip.offset_top = 130
-	_blind_bar_back = ColorRect.new()
-	_blind_bar_back.color = Color(UiTheme.INK, 0.55)
-	_blind_bar_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_blind.add_child(_blind_bar_back)
-	_blind_bar = ColorRect.new()
-	_blind_bar.color = UiTheme.FLUORO
-	_blind_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_blind.add_child(_blind_bar)
-	for bar: ColorRect in [_blind_bar_back, _blind_bar]:
-		bar.anchor_left = 0.5
-		bar.anchor_right = 0.5
-		bar.anchor_top = 0.5
-		bar.anchor_bottom = 0.5
-		bar.offset_left = -190
-		bar.offset_right = 190
-		bar.offset_top = 40
-		bar.offset_bottom = 48
+	_blind_board = MomentCards.WaitBoard.new()
+	_blind.add_child(_blind_board)
+
+	_cards = MomentCards.new()
+	_cards.game = game
+	_cards.moments = game.moments
+	_cards.name = "MomentCards"
+	add_child(_cards) # first: its grey-out veil must not cover the other panels
 
 	_low_hp = ColorRect.new()
 	var lm := ShaderMaterial.new()
@@ -304,26 +270,6 @@ func _ready() -> void:
 
 	_build_scoreboard()
 
-	_death_band = ColorRect.new() # dark band behind the death text so it reads over any scene
-	_death_band.color = Color(UiTheme.INK, 0.62)
-	_death_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_death_band.visible = false
-	add_child(_death_band)
-	_death_band.anchor_left = 0.0
-	_death_band.anchor_right = 1.0
-	_death_band.anchor_top = 0.5
-	_death_band.anchor_bottom = 0.5
-	_death_band.offset_top = -150
-	_death_band.offset_bottom = 30
-
-	_death_label = _label(46, HORIZONTAL_ALIGNMENT_CENTER)
-	_death_label.label_settings = UiTheme.marker_settings(50, Color(1.0, 0.36, 0.28), 10, UiTheme.INK)
-	_death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_death_label.visible = false
-	add_child(_death_label)
-	_death_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_death_label.offset_top = -120
-
 	_intro = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
 	_intro.label_settings = UiTheme.marker_settings(46, UiTheme.FLUORO, 10, UiTheme.INK)
 	_intro.modulate = Color(1, 1, 1) # colour comes from label_settings (gold intro, red/green hunt banner)
@@ -336,7 +282,11 @@ func _ready() -> void:
 	_recap_panel = _hud_panel("paper_tape")
 	_recap_panel.visible = false
 	add_child(_recap_panel)
-	_center_below(_recap_panel, -60)
+	_recap_panel.anchor_top = 0.5 # left of the hiding place on screen, opposite the vote
+	_recap_panel.anchor_bottom = 0.5
+	_recap_panel.offset_left = 24
+	_recap_panel.offset_top = -60
+	_recap_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_recap = _ink_label(22, HORIZONTAL_ALIGNMENT_CENTER)
 	_recap.label_settings.line_spacing = 4
 	_recap_panel.add_child(_recap)
@@ -353,21 +303,13 @@ func _ready() -> void:
 	_vote_panel.anchor_bottom = 0.5
 	_vote_panel.offset_left = -24
 	_vote_panel.offset_right = -24
-	_vote_panel.offset_top = -150
-	_vote_panel.offset_bottom = -150
+	_vote_panel.offset_top = -40
+	_vote_panel.offset_bottom = -40
 	_vote_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_vote_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_vote_text = RichTextLabel.new()
-	_vote_text.bbcode_enabled = true
-	_vote_text.fit_content = true
-	_vote_text.scroll_active = false
-	_vote_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_vote_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vote_text.add_theme_font_size_override("normal_font_size", 20)
-	_vote_text.add_theme_font_size_override("bold_font_size", 20)
-	_vote_text.add_theme_color_override("default_color", UiTheme.INK)
-	_vote_text.add_theme_constant_override("line_separation", 5)
-	_vote_panel.add_child(_vote_text)
+	_vote_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_vote_board = MomentCards.VoteBoard.new()
+	_vote_panel.add_child(_vote_board)
+	_vote_board.build(_vote_keys(), _k)
 	_vote = _label(18, HORIZONTAL_ALIGNMENT_CENTER) # plain-text copy of the vote list; only its visibility is used
 	_vote.visible = false
 	_vote.modulate.a = 0.0
@@ -568,7 +510,8 @@ func _ready() -> void:
 		for i in range(sample.size(), rows):
 			sample.append(["Bot %d" % (i + 1), maxi(100 - i * 6, 0), 100 + i])
 		set_match_results({"result": "Time's up - the props survived!",
-			"mvp": {"name": "Shot", "score": 940, "finds": 3, "taunts": 7, "survived": 312.0},
+			"mvp": {"name": "Shot", "score": 940, "finds": 3, "taunts": 7, "survived": 312.0,
+				"id": multiplayer.get_unique_id(), "form": int(Net.args.get("hold-results-form", 3))},
 			"stats": [["Most finds", "Bot Ada", "5 finds"], ["Longest hidden", "Shot", "5:12"],
 				["Most taunts", "Shot", "7 taunts"], ["Most fakes shot", "Bot Bix", "11 fakes"]],
 			"scores": sample})
@@ -581,36 +524,9 @@ func _ready() -> void:
 
 ## "Setting up the House..." card shown while a windowed peer rebuilds the map (game._rebuild_with_card).
 func _build_loading_card() -> void:
-	_loading = ColorRect.new()
-	_loading.color = Color(0.09, 0.06, 0.03, 0.97)
-	_loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading = MomentCards.LoadingCard.new()
 	_loading.visible = false
 	add_child(_loading)
-	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_loading.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := PanelContainer.new()
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 40, 34))
-	center.add_child(card)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(col)
-	var title := Label.new()
-	title.text = "Setting up..."
-	title.label_settings = UiTheme.marker_settings(40, UiTheme.INK)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(title)
-	_loading_name = UiTheme.dymo_label("", 22, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER)
-	col.add_child(_loading_name)
-	_loading_desc = _ink_label(19, HORIZONTAL_ALIGNMENT_CENTER, UiTheme.INK_SOFT)
-	_loading_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_loading_desc)
 
 
 ## MATCH_OVER: a kraft board with the MVP index card, the match's best-of rows and the final scores.
@@ -655,43 +571,51 @@ func set_match_results(d: Dictionary) -> void:
 	row.add_theme_constant_override("separation", 26)
 	_results_body.add_child(row)
 
-	# MVP: a big index card, pinned at a slight tilt (a plain holder: containers reset rotation).
+	# MVP: their photo, with the disguise that hid them longest, pinned at a slight tilt.
 	var mvp: Dictionary = d.get("mvp", {})
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.custom_minimum_size = Vector2(300, 330)
+	holder.custom_minimum_size = Vector2(336, 440)
 	row.add_child(holder)
 	var mcard := PanelContainer.new()
 	mcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mcard.add_theme_stylebox_override("panel", _index_style(UiTheme.RED, 18))
-	mcard.position = Vector2(8, 14)
-	mcard.size = Vector2(284, 300)
+	mcard.add_theme_stylebox_override("panel", _index_style(UiTheme.RED, 14))
+	mcard.position = Vector2(8, 6)
+	mcard.size = Vector2(320, 424)
 	mcard.pivot_offset = mcard.size * 0.5
 	mcard.rotation = deg_to_rad(-2.5)
 	mcard.set_meta("rest_rotation", mcard.rotation) # slap_in settles back to this tilt
 	holder.add_child(mcard)
 	var mcol := VBoxContainer.new()
 	mcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mcol.add_theme_constant_override("separation", 6)
+	mcol.add_theme_constant_override("separation", 3)
 	mcard.add_child(mcol)
-	mcol.add_child(UiTheme.dymo_label("MATCH MVP", 17, UiTheme.RED, Control.SIZE_SHRINK_BEGIN))
+	if DisplayServer.get_name() != "headless" and not mvp.is_empty():
+		var photo := MomentCards.WinnerPhoto.new()
+		var ids := Net.players.keys()
+		ids.sort()
+		photo.build(maxi(ids.find(int(mvp.get("id", 0))), 0), int(mvp.get("form", -1)), Vector2(292, 246))
+		mcol.add_child(photo)
+		var tag := UiTheme.dymo_label("MATCH MVP", 17, UiTheme.RED)
+		tag.position = Vector2(6, 6)
+		photo.add_child(tag)
 	var mname := Label.new()
 	mname.text = str(mvp.get("name", "-"))
-	mname.label_settings = UiTheme.marker_settings(40, UiTheme.INK)
+	mname.label_settings = UiTheme.marker_settings(38, UiTheme.INK)
 	mname.clip_text = true
 	mname.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mcol.add_child(mname)
-	mcol.add_child(UiTheme.scribble(200, UiTheme.RED))
 	var pts := Label.new()
 	pts.text = "%d points" % int(mvp.get("score", 0))
-	pts.label_settings = UiTheme.marker_settings(30, UiTheme.RED)
+	pts.label_settings = UiTheme.marker_settings(28, UiTheme.RED)
 	pts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mcol.add_child(pts)
 	var surv := int(float(mvp.get("survived", 0.0)))
-	for line in ["%d find%s" % [int(mvp.get("finds", 0)), "" if int(mvp.get("finds", 0)) == 1 else "s"],
-			"%d taunt%s" % [int(mvp.get("taunts", 0)), "" if int(mvp.get("taunts", 0)) == 1 else "s"],
-			"%d:%02d hidden" % [surv / 60, surv % 60]]:
-		mcol.add_child(_plain_label(line, 19, UiTheme.INK_SOFT))
+	var facts := "%s  ·  %s  ·  %d:%02d hidden" % [PH.plural(int(mvp.get("finds", 0)), "find"),
+		PH.plural(int(mvp.get("taunts", 0)), "taunt"), surv / 60, surv % 60]
+	if int(mvp.get("form", -1)) >= 0:
+		facts += "\nbest disguise: %s" % PropLibrary.prop_name(int(mvp["form"]))
+	mcol.add_child(_plain_label(facts, 18, UiTheme.INK_SOFT))
 	_results_mvp = mcard
 
 	# Best-of rows: ruled paper strips.
@@ -811,8 +735,7 @@ func _strip_style(first := false, mine := false) -> StyleBoxFlat:
 func show_loading(map_id: int, night: bool) -> void:
 	if _loading_tween:
 		_loading_tween.kill()
-	_loading_name.text = (MapBuilder.map_name(map_id) + ("  -  night" if night else "")).to_upper()
-	_loading_desc.text = MapBuilder.desc(map_id)
+	_loading.show_map(map_id, night)
 	_loading.modulate.a = 1.0
 	_loading.visible = true
 	_loading_shown_ms = Time.get_ticks_msec()
@@ -898,20 +821,6 @@ func _ink_label(font_size: int, align: HorizontalAlignment, color := UiTheme.INK
 	l.label_settings.font_color = color
 	l.label_settings.outline_size = 0
 	return l
-
-
-## Anchor a self-sizing control at the screen centre, growing sideways and downwards from `top`.
-func _center_below(c: Control, top: float) -> void:
-	c.anchor_left = 0.5
-	c.anchor_right = 0.5
-	c.anchor_top = 0.5
-	c.anchor_bottom = 0.5
-	c.offset_left = 0
-	c.offset_right = 0
-	c.offset_top = top
-	c.offset_bottom = top
-	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	c.grow_vertical = Control.GROW_DIRECTION_END
 
 
 ## A plain (non-outlined-to-death) label for the scoreboard and award cards.
@@ -1282,11 +1191,9 @@ func flash(kind: String) -> void:
 			elif me and me.team == PH.Team.HUNTER:
 				sub = "The last prop has a sniper - careful!"
 			print("[PH] %s: LAST STAND banner (%s)" % [Net.local_name, sub])
-			_intro.text = "LAST STAND\n" + sub
-			_intro.label_settings.font_color = Color(1.0, 0.78, 0.2)
-			_intro_left = 3.2
-			_intro_phase = -1
-			_last_stand_flare()
+			_intro_left = 0.0
+			_intro.visible = false
+			_cards.last_stand(sub)
 		"hurt":
 			_pulse_damage(1.0, 0.45)
 		_ when kind.begins_with("penalty:"):
@@ -1302,28 +1209,6 @@ func flash(kind: String) -> void:
 
 
 var _damage_tween: Tween
-var _flare: ColorRect
-
-
-## Last Stand: a gold edge flare that beats three times (same edge shader as the hurt pulse).
-func _last_stand_flare() -> void:
-	if _flare == null:
-		_flare = ColorRect.new()
-		var fm := ShaderMaterial.new()
-		var fsh := Shader.new()
-		fsh.code = LOW_HP_SHADER.replace("vec4(0.7, 0.0, 0.02,", "vec4(1.0, 0.72, 0.1,")
-		fm.shader = fsh
-		fm.set_shader_parameter("strength", 0.0)
-		_flare.material = fm
-		_flare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_flare)
-		move_child(_flare, 0)
-		_flare.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var m := _flare.material as ShaderMaterial
-	var tw := create_tween()
-	for i in 3:
-		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 0.0, 1.1, 0.12)
-		tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 1.1, 0.0, 0.5)
 
 
 ## Red edge pulse: `strength` 1 for a real hit, less for a self-inflicted fake-prop penalty.
@@ -1496,6 +1381,7 @@ func _process(_delta: float) -> void:
 		_cross.visible = false
 		_scope.visible = false
 		_blind.visible = false
+		_cards.visible = false
 		_sniper_marker.visible = false
 		_vote.visible = false
 		_board_root.visible = false
@@ -1558,6 +1444,8 @@ func _process(_delta: float) -> void:
 				print("[PH] %s: HUD props left: %d" % [Net.local_name, left])
 		_roster.text = ""
 
+	var moments: RoundMoments = game.moments
+	var result := ""
 	_recap.text = ""
 	var show_board := (Input.is_action_pressed("scoreboard") or Net.args.has("hold-scoreboard")) and not chat_open
 	var board_was_visible := _board_root.visible
@@ -1569,17 +1457,12 @@ func _process(_delta: float) -> void:
 		_center.text = ""
 	elif phase == PH.Phase.ROUND_OVER:
 		var parts: PackedStringArray = str(game.status_text).split("\n", true, 1)
-		_center.text = parts[0]
-		_recap.text = parts[1] if parts.size() > 1 else ""
-		var low := parts[0].to_lower()
-		var win_color := UiTheme.PAPER
-		if low.contains("hunters win"):
-			win_color = Color(1.0, 0.45, 0.32)
-		elif low.contains("props win") or low.contains("props survived"):
-			win_color = Color(0.5, 0.92, 0.5)
-		_center.label_settings.font_color = win_color
+		result = parts[0] # the headline card says it
+		_center.text = ""
+		_recap.text = parts[1] if parts.size() > 1 and moments.show_awards() else ""
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
+		result = str(_results.get("result", str(game.status_text).get_slice("\n", 0)))
 		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
 	elif phase == PH.Phase.LOBBY:
 		_center.label_settings.font_color = UiTheme.PAPER
@@ -1625,7 +1508,7 @@ func _process(_delta: float) -> void:
 		if _intro_left <= 0.0:
 			_intro.visible = false
 	_vote.visible = phase == PH.Phase.ROUND_OVER and MapBuilder.count() > 1 \
-		and not show_board and not me.kill_cam_active()
+		and not show_board and moments.show_vote()
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press %s to vote" % _vote_keys()])
 		for i in mini(6, MapBuilder.count()):
@@ -1635,14 +1518,15 @@ func _process(_delta: float) -> void:
 				line += "  <- your vote"
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
-		_vote_text.text = _vote_bbcode(me)
+		_vote_board.update(game.vote_counts, me.my_vote)
 	_vote_panel.visible = _vote.visible
 	if phase == PH.Phase.LOBBY and not _results.is_empty() and not Net.args.has("hold-results"):
 		set_match_results({})
-	_results_root.visible = (phase == PH.Phase.MATCH_OVER or Net.args.has("hold-results")) \
+	_results_root.visible = ((phase == PH.Phase.MATCH_OVER and moments.show_awards()) or Net.args.has("hold-results")) \
 		and not _results.is_empty() and not show_board
 	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
-	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board
+	_awards_root.visible = phase == PH.Phase.ROUND_OVER and not _awards.is_empty() and not show_board \
+		and moments.show_awards()
 	if phase == PH.Phase.LOBBY and not _awards.is_empty():
 		_awards.clear()
 		for c in _awards_cards.get_children():
@@ -1689,26 +1573,37 @@ func _process(_delta: float) -> void:
 	_update_sniper_marker(me)
 	_update_watched(me, phase)
 	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
-	_death_label.visible = dying or Net.args.has("hold-death")
-	_death_band.visible = _death_label.visible
+	if Net.args.has("hold-death"): # screenshot hook
+		dying = true
+		_cards.set_found("Hunter", "AK-47")
+	elif dying:
+		_cards.set_found(me.kill_cam_killer_name(), me.kill_cam_weapon())
 	if dying:
-		_death_label.text = "FOUND BY %s\nwith the %s" % [me.kill_cam_killer_name(), me.kill_cam_weapon()]
 		_center.text = ""
 		_recap.text = ""
-	elif Net.args.has("hold-death"): # screenshot hook
-		_death_label.text = "FOUND BY Hunter\nwith the AK-47"
-		_center.text = ""
 		_new_hint.visible = false
-	else:
-		_death_label.text = ""
+	_cards.visible = true
+	var staged := _cards.update(_delta, dying, show_board, result)
+	if staged: # the moment has the screen to itself: the everyday panels wait
+		_intro_left = 0.0
+		_intro.visible = false
+		_notice.visible = false
+		_status_panel.visible = false
+		_cross.visible = false
+		_spread_view.visible = false
+		_scope.visible = false
+		_battery_box.visible = false
+		_battery_label.visible = false
+		_top_panel.visible = not dying and moments.show_vote()
+	_feed.visible = not (moments.running() or _cards.stand_up())
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
-		_blind_label.text = "HUNTERS - GET READY"
-		_blind_count.text = "%d" % t
-		var frac := clampf(game.time_left / maxf(float(game.hide_time), 1.0), 0.0, 1.0)
-		_blind_bar.offset_right = _blind_bar.offset_left + 380.0 * frac
-		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 4.0), BLIND_TIPS.size())
-		_blind_tip.text = BLIND_TIPS[tip_i]
+		var left := 0
+		for p in game.all_players():
+			if p.alive and p.team == PH.Team.PROP:
+				left += 1
+		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 5.0), BLIND_TIPS.size())
+		_blind_board.update(game.map_id, maxf(game.time_left, 0.0), float(game.hide_time), left, BLIND_TIPS[tip_i])
 	_slap_edges()
 
 
@@ -1886,20 +1781,6 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		_ammo_name.text = "AK-47  ·  %s TO RELOAD" % _k("lock_rotation")
 	else:
 		_ammo_name.text = "AK-47"
-
-
-## The map vote as a small table: number, name, votes, your pick.
-func _vote_bbcode(me: Node) -> String:
-	var n_maps := mini(6, MapBuilder.count())
-	var lines := PackedStringArray(["[color=#c4241a][b]NEXT MAP[/b][/color]  [color=#211c1aa8]press %s[/color]" % _vote_keys()])
-	for i in n_maps:
-		var votes := int(game.vote_counts.get(i, 0))
-		var mine: bool = me.my_vote == i
-		var name_color := "#c4241a" if mine else "#211c1a"
-		lines.append("[color=#c4241a][b]%s[/b][/color]  [color=%s][b]%s[/b][/color]  [color=#1c7533]%s[/color]%s" % [
-			_k("weapon_%d" % (i + 1)), name_color, MapBuilder.map_name(i),
-			("● ".repeat(votes)).strip_edges() if votes > 0 else "", "  [color=#c4241a]< you[/color]" if mine else ""])
-	return "\n".join(lines)
 
 
 ## The vote keys for help lines: "1-6" on default keys, else each key listed.

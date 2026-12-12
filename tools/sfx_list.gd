@@ -76,6 +76,9 @@ func _check_catalog() -> void:
 				elif kind == "impact_": # GunFx: "impact_" + surface group
 					for g in GunFx.IMPACTS:
 						used["impact_" + g] = true
+				elif kind == "break_": # game._death_fx: "break_" + what the prop is made of
+					for mat in PropFeel.MATERIALS.keys() + ["metal"]: # metal = in no list
+						used["break_" + str(mat)] = true
 				elif kind == "_distant": # game._gun_sound: kind + "_distant"
 					for g in ["ak", "shotgun", "sniper"]:
 						used[g + "_distant"] = true

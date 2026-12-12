@@ -2,23 +2,21 @@ class_name GunFx
 ## Client-side gun effects (quality pass 6): bullet impacts per surface with fading holes,
 ## muzzle smoke and ejected casings. Shared meshes and materials are built once.
 
-# group -> [particle colour, particle count, speed, hole?, sparks?]
+# group -> [bit colour, bit style, amount, speed, dust colour (alpha = how much), sparks, hole texture, hole size]
 const IMPACTS := {
-	"concrete": [Color(0.72, 0.7, 0.66), 10, 2.2, true, false],
-	"tile": [Color(0.92, 0.92, 0.9), 9, 2.6, true, false],
-	"wood": [Color(0.55, 0.38, 0.2), 9, 2.8, true, false],
-	"metal": [Color(1.0, 0.72, 0.3), 12, 5.0, true, true],
-	"grass": [Color(0.38, 0.3, 0.18), 10, 2.0, false, false],
-	"carpet": [Color(0.55, 0.52, 0.5), 6, 1.2, false, false],
-	"glass": [Color(0.8, 0.9, 1.0), 10, 3.0, true, false],
-	"prop": [Color(0.85, 0.82, 0.75), 8, 2.0, false, false],
+	"concrete": [Color(0.62, 0.6, 0.56), "chip", 9, 2.6, Color(0.75, 0.73, 0.69, 0.55), 0, "hole", 0.13],
+	"tile": [Color(0.92, 0.92, 0.9), "shard", 8, 2.8, Color(0.9, 0.9, 0.88, 0.4), 0, "hole", 0.13],
+	"wood": [Color(0.62, 0.43, 0.24), "splinter", 10, 2.9, Color(0.66, 0.52, 0.36, 0.3), 0, "hole_wood", 0.13],
+	"metal": [Color(0.6, 0.62, 0.66), "chip", 2, 3.0, Color(0.7, 0.7, 0.7, 0.15), 12, "hole_metal", 0.1],
+	"grass": [Color(0.34, 0.27, 0.16), "chip", 12, 2.4, Color(0.42, 0.34, 0.22, 0.45), 0, "", 0.0],
+	"carpet": [Color(0.6, 0.57, 0.54), "fluff", 7, 1.4, Color(0.62, 0.6, 0.57, 0.3), 0, "", 0.0],
+	"glass": [Color(0.82, 0.92, 1.0), "shard", 12, 3.0, Color(0.9, 0.95, 1.0, 0.1), 0, "web", 0.34],
+	"water": [Color(0.75, 0.88, 0.95), "drop", 16, 3.4, Color(0.85, 0.92, 0.96, 0.35), 0, "", 0.0],
+	"prop": [Color(0.85, 0.82, 0.75), "chip", 8, 2.0, Color(0.8, 0.78, 0.74, 0.3), 0, "", 0.0],
 }
 
 static var _holes: Array[Node] = []
-static var _hole_tex: Texture2D = null
-static var _bit_mesh: Mesh = null
-static var _spark_mesh: Mesh = null
-static var _smoke_mesh: Mesh = null
+static var _hole_tex := {}
 static var _casing_mesh: Mesh = null
 
 
@@ -26,54 +24,51 @@ static func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
 
-## Debris (or sparks), a bullet hole that fades after a while, and the impact sound.
+## Bits of the surface, dust, sparks on metal, a mark that fades after a while, and the impact sound.
+## `group` is a surface group, or "prop:<id>" for a fake prop (bits of what that prop is made of).
 static func impact(parent: Node, pos: Vector3, normal: Vector3, group: String, sound := true) -> void:
+	var prop := -1
+	if group.begins_with("prop:"):
+		prop = int(group.substr(5))
+		group = "prop"
 	if sound:
 		Sfx.play_at(parent, "impact_" + group, pos, -7.0, 5.0)
 	if _headless():
 		return
+	var at := pos + normal * 0.03
+	if prop >= 0 and prop < PropLibrary.count():
+		Fx.prop_bits(parent, at, -normal, prop, 8)
+		return
 	var spec: Array = IMPACTS.get(group, IMPACTS["concrete"])
-	var sparks: bool = spec[4]
-	var parts := CPUParticles3D.new()
-	parts.one_shot = true
-	parts.amount = int(spec[1])
-	parts.lifetime = 0.28 if sparks else 0.55
-	parts.explosiveness = 1.0
-	parts.local_coords = false
-	parts.direction = normal
-	parts.spread = 38.0 if sparks else 55.0
-	parts.initial_velocity_min = float(spec[2]) * 0.5
-	parts.initial_velocity_max = float(spec[2])
-	parts.gravity = Vector3(0, -9.0 if sparks else -5.0, 0)
-	parts.scale_amount_min = 0.5
-	parts.scale_amount_max = 1.3
-	parts.mesh = _spark() if sparks else _bit()
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var col: Color = spec[0]
-	var ramp := Gradient.new()
-	ramp.set_color(0, col)
-	ramp.set_color(1, Color(col.r, col.g, col.b, 0.0))
-	parts.color_ramp = ramp
-	if sparks:
-		parts.particle_flag_align_y = true
-	parent.add_child(parts)
-	parts.global_position = pos + normal * 0.03
-	parts.emitting = true
-	parts.finished.connect(parts.queue_free)
-	if group != "grass" and group != "carpet" and group != "prop": # a little dust cloud too
-		smoke(parent, pos + normal * 0.06, 2, Color(col.r, col.g, col.b, 0.35))
-	if bool(spec[3]):
-		_hole(parent, pos, normal, group)
+	var soft := group == "carpet"
+	Fx.emit(parent, at, Fx.bit_mesh(spec[1]), {"amount": spec[2], "life": 0.6, "dir": (normal + Vector3.UP * 0.25).normalized(),
+		"spread": 42.0 if group == "water" else 55.0, "vel": Vector2(float(spec[3]) * 0.4, float(spec[3])),
+		"grav": Vector3(0, -2.0 if soft else -9.0, 0), "damp": 2.0 if soft else 0.0, "spin": 500.0,
+		"scale": Vector2(0.35, 0.85), "align": group == "water", "ramp": [col, col * 0.92, col * 0.85]})
+	var dust: Color = spec[4]
+	Fx.emit(parent, at, Fx.quad("smoke"), {"amount": 4, "life": 0.7, "dir": normal, "spread": 30.0, "vel": Vector2(0.3, 1.3),
+		"damp": 2.5, "grav": Vector3(0, 0.15, 0), "scale": Vector2(0.12, 0.28), "grow": Vector2(0.5, 1.8),
+		"ramp": [Color(dust, dust.a), Color(dust, dust.a * 0.5), Color(dust, 0.0)]})
+	if int(spec[5]) > 0:
+		Fx.emit(parent, at, Fx.bit_mesh("spark"), {"amount": spec[5], "life": 0.32, "dir": normal, "spread": 48.0,
+			"vel": Vector2(2.5, 7.0), "grav": Vector3(0, -9, 0), "align": true,
+			"ramp": [Color(1.0, 0.95, 0.75), Color(1.0, 0.65, 0.2), Color(1.0, 0.35, 0.05, 0.0)]})
+	if group == "water":
+		Fx.ring(parent, pos + Vector3.UP * 0.02, Color(0.8, 0.92, 1.0, 0.5), 0.5, 0.7, 0.16)
+	if spec[6] != "":
+		_hole(parent, pos, normal, group, str(spec[6]), float(spec[7]))
 
 
-static func _hole(parent: Node, pos: Vector3, normal: Vector3, group: String) -> void:
+static func _hole(parent: Node, pos: Vector3, normal: Vector3, group: String, which: String, size: float) -> void:
 	var d := Decal.new()
-	d.texture_albedo = _hole_texture()
-	d.size = Vector3(0.13, 0.08, 0.13) if group != "glass" else Vector3(0.18, 0.08, 0.18)
-	d.modulate = Color(0.85, 0.9, 1.0) if group == "glass" else (Color(0.75, 0.72, 0.7) if group == "metal" else Color.WHITE)
+	d.texture_albedo = Fx.tex("web") if which == "web" else _hole_texture(which)
+	d.size = Vector3(size, 0.08, size) * randf_range(0.85, 1.2)
+	if group == "metal":
+		d.modulate = Color(0.9, 0.9, 0.95)
 	d.upper_fade = 0.2
 	d.lower_fade = 0.2
-	d.cull_mask = 1
+	d.cull_mask = MapLight.DECALS_ON
 	var y := normal.normalized()
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
 	var basis := Basis(x, y, x.cross(y)).rotated(y, randf() * TAU)
@@ -92,128 +87,38 @@ static func _hole(parent: Node, pos: Vector3, normal: Vector3, group: String) ->
 		d.queue_free())
 
 
-## A few soft grey puffs rising from the muzzle (or impact dust when given a colour).
-static func smoke(parent: Node, at: Vector3, puffs: int, color := Color(0.78, 0.78, 0.76, 0.18)) -> void:
+## Soft grey puffs rising from the muzzle.
+static func smoke(parent: Node, at: Vector3, puffs: int, color := Color(0.78, 0.78, 0.76, 0.2)) -> void:
+	Fx.smoke(parent, at, puffs, 0.17, color, 0.9, 0.45, 0.5)
+
+
+## One spent case (or shotgun shell): flies out sideways, bounces on the floor and lies there a while.
+static func casing(parent: Node, at: Vector3, vel: Vector3, color: Color, shell := false) -> void:
 	if _headless():
 		return
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = puffs
-	p.lifetime = 1.0
-	p.explosiveness = 0.85
-	p.local_coords = false
-	p.direction = Vector3.UP
-	p.spread = 30.0
-	p.initial_velocity_min = 0.15
-	p.initial_velocity_max = 0.45
-	p.gravity = Vector3(0, 0.25, 0)
-	p.damping_min = 0.4
-	p.damping_max = 0.8
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.2
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.4))
-	grow.add_point(Vector2(1, 1.6))
-	p.scale_amount_curve = grow
-	p.mesh = _smoke()
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ramp := Gradient.new()
-	ramp.set_color(0, color)
-	ramp.set_color(1, Color(color.r, color.g, color.b, 0.0))
-	p.color_ramp = ramp
-	parent.add_child(p)
-	p.global_position = at
-	p.emitting = true
-	p.finished.connect(p.queue_free)
-
-
-## One spent case flying out sideways and dropping.
-static func casing(parent: Node, at: Vector3, vel: Vector3, color: Color) -> void:
-	if _headless():
-		return
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = 1
-	p.lifetime = 0.7
-	p.explosiveness = 1.0
-	p.local_coords = false
-	p.direction = vel.normalized()
-	p.spread = 12.0
-	p.initial_velocity_min = vel.length() * 1.6
-	p.initial_velocity_max = vel.length() * 2.2
-	p.gravity = Vector3(0, -9.8, 0)
-	p.angular_velocity_min = 400.0
-	p.angular_velocity_max = 900.0
-	p.particle_flag_align_y = true
-	p.mesh = _casing()
-	p.color = color
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(p)
-	p.global_position = at
-	p.emitting = true
-	p.finished.connect(p.queue_free)
-
-
-static func _vertex_mat(unshaded: bool, metallic := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = metallic
-	m.roughness = 0.4 if metallic > 0.0 else 0.9
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
-
-
-static func _bit() -> Mesh:
-	if _bit_mesh == null:
-		var b := BoxMesh.new()
-		b.size = Vector3(0.025, 0.025, 0.025)
-		b.material = _vertex_mat(false)
-		_bit_mesh = b
-	return _bit_mesh
-
-
-static func _spark() -> Mesh:
-	if _spark_mesh == null:
-		var b := BoxMesh.new()
-		b.size = Vector3(0.008, 0.07, 0.008)
-		b.material = _vertex_mat(true)
-		_spark_mesh = b
-	return _spark_mesh
-
-
-static func _smoke() -> Mesh:
-	if _smoke_mesh == null:
-		var s := SphereMesh.new()
-		s.radius = 0.06
-		s.height = 0.12
-		s.radial_segments = 8
-		s.rings = 4
-		var m := _vertex_mat(false)
-		m.disable_receive_shadows = true
-		s.material = m
-		_smoke_mesh = s
-	return _smoke_mesh
-
-
-static func _casing() -> Mesh:
 	if _casing_mesh == null:
 		var c := CylinderMesh.new()
 		c.top_radius = 0.0055
 		c.bottom_radius = 0.0065
-		c.height = 0.038
-		c.radial_segments = 6
+		c.height = 0.04
+		c.radial_segments = 8
 		c.rings = 1
-		c.material = _vertex_mat(false, 0.8)
 		_casing_mesh = c
-	return _casing_mesh
+	var mi := MeshInstance3D.new()
+	mi.mesh = _casing_mesh
+	mi.material_override = PropLibrary.color_material(color, false, "painted" if shell else "metal")
+	mi.scale = Vector3.ONE * (1.7 if shell else 1.25)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var basis := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, randf() * TAU)
+	var v := vel * randf_range(1.6, 2.2) + Vector3(randf_range(-0.3, 0.3), randf_range(0, 0.4), randf_range(-0.3, 0.3))
+	FxBits.of(parent).add(mi, Transform3D(basis, at), v, randf_range(3.5, 4.5), 0.01, 0.42, 22.0)
 
 
-## A dark bullet hole with a lighter chipped rim, generated once.
-static func _hole_texture() -> Texture2D:
-	if _hole_tex != null:
-		return _hole_tex
+## Bullet marks, generated once: "hole" (plaster crater with a light chipped rim), "hole_wood" (a split
+## along the grain), "hole_metal" (a dent with a bright edge).
+static func _hole_texture(which := "hole") -> Texture2D:
+	if _hole_tex.has(which):
+		return _hole_tex[which]
 	var n := 64
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var noise := FastNoiseLite.new()
@@ -222,17 +127,25 @@ static func _hole_texture() -> Texture2D:
 	for y in n:
 		for x in n:
 			var v := Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5) / (n * 0.5)
-			var r := v.length() + noise.get_noise_2d(x, y) * 0.12
+			var k := noise.get_noise_2d(x, y)
+			if which == "hole_wood":
+				v.x *= 1.9
+				k *= 1.6
+			var r := v.length() + k * 0.14
 			var c := Color(0, 0, 0, 0)
-			if r < 0.28:
+			if r < 0.26:
 				c = Color(0.04, 0.035, 0.03, 1.0)
-			elif r < 0.5:
-				var t := (r - 0.28) / 0.22
-				c = Color(0.18, 0.16, 0.14, (1.0 - t) * 0.85)
-			elif r < 0.75:
-				var t2 := (r - 0.5) / 0.25
-				c = Color(0.3, 0.28, 0.26, (1.0 - t2) * 0.25)
+			elif which == "hole_metal":
+				if r < 0.42:
+					c = Color(0.85, 0.86, 0.9, 0.95)
+				elif r < 0.7:
+					c = Color(0.15, 0.15, 0.17, (0.7 - r) / 0.28 * 0.6)
+			elif r < 0.52:
+				var rim := Color(0.78, 0.62, 0.42) if which == "hole_wood" else Color(0.86, 0.84, 0.8)
+				c = Color(rim * (0.75 + k * 0.5), clampf((0.52 - r) / 0.1, 0.0, 1.0) * 0.95)
+			elif r < 0.85:
+				c = Color(0.2, 0.18, 0.16, (0.85 - r) / 0.33 * 0.3)
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
-	_hole_tex = ImageTexture.create_from_image(img)
-	return _hole_tex
+	_hole_tex[which] = ImageTexture.create_from_image(img)
+	return _hole_tex[which]

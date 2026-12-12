@@ -1,0 +1,28 @@
+"""Import options for assets/surfaces, assets/art and assets/maps: GPU compression, mipmaps, normal maps marked as such.
+Run after Godot has created the .import files (godot --headless --path . --import), then import again."""
+import glob
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for p in glob.glob(os.path.join(ROOT, "assets", "surfaces", "*.import")) + glob.glob(os.path.join(ROOT, "assets", "art", "*.import")):
+    out = []
+    for line in open(p, encoding="utf8").read().split("\n"):
+        for key, val in {"compress/mode": "2", "compress/high_quality": "true", "mipmaps/generate": "true",
+                         "compress/normal_map": "1" if "_n.png" in p else "2", "detect_3d/compress_to": "0"}.items():
+            if line.startswith(key + "="):
+                line = "%s=%s" % (key, val)
+        out.append(line)
+    open(p, "w", encoding="utf8", newline="\n").write("\n".join(out))
+    print(os.path.basename(p))
+
+# Map photos are shown in the menus and cards only: small files, smooth when shrunk.
+for p in glob.glob(os.path.join(ROOT, "assets", "maps", "*.import")):
+    out = []
+    for line in open(p, encoding="utf8").read().split("\n"):
+        for key, val in {"compress/mode": "1", "compress/lossy_quality": "0.85", "mipmaps/generate": "true",
+                         "detect_3d/compress_to": "0"}.items():
+            if line.startswith(key + "="):
+                line = "%s=%s" % (key, val)
+        out.append(line)
+    open(p, "w", encoding="utf8", newline="\n").write("\n".join(out))
+    print(os.path.basename(p))

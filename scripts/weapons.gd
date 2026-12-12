@@ -194,10 +194,98 @@ const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.76)
 static var _materials := {}
 
 
-## A loose AK magazine (the primitive mag parts) for the first-person reload animation.
+## Moving parts (1.22.0). The shotgun's wooden fore-end is cut out of the model once (the triangles inside
+## this box) so it can slide; the rifle model has no bolt handle, so a small one is added.
+const PUMP_TRAVEL := 0.075
+const PUMP_BOX := AABB(Vector3(-0.2, -0.04, -0.46), Vector3(0.4, 0.085, 0.272))
+const BOLT_TRAVEL := 0.075
+static var _split := {} # model path -> [rest of the gun, moving part]
+
+
+## Slide the pump or the bolt: `k` 0 = closed, 1 = all the way back.
+static func work(gun: Node3D, k: float) -> void:
+	var pump := gun.get_node_or_null("Pump") as Node3D
+	if pump:
+		pump.position.z = PUMP_TRAVEL * k
+	var bolt := gun.get_node_or_null("Bolt") as Node3D
+	if bolt: # turns up first, then comes back
+		bolt.rotation.z = minf(k * 4.0, 1.0) * 1.0
+		bolt.position = BOLT_POS + Vector3(0, 0, BOLT_TRAVEL * clampf((k - 0.2) / 0.8, 0.0, 1.0))
+
+
+const BOLT_POS := Vector3(0.012, 0.035, 0.05)
+
+
+static func _add_bolt(root: Node3D, world: bool) -> void:
+	var bolt := Node3D.new()
+	bolt.name = "Bolt"
+	bolt.position = BOLT_POS
+	for p: Array in [["cyl", Vector3(0.022, 0.09, 0.022), Vector3(0, 0, 0), Vector3(90, 0, 0)],
+			["cyl", Vector3(0.011, 0.055, 0.011), Vector3(0.033, -0.012, 0.03), Vector3(0, 0, 68)],
+			["sphere", Vector3(0.026, 0.026, 0.026), Vector3(0.062, -0.024, 0.03), Vector3.ZERO]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary.part_mesh(p[0], p[1])
+		mi.material_override = material("steel")
+		mi.position = p[2]
+		mi.rotation_degrees = p[3]
+		if not world:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bolt.add_child(mi)
+	root.add_child(bolt)
+
+
+static func _cut_pump(root: Node3D, path: String, world: bool) -> void:
+	var body := root.get_node_or_null("Body") as MeshInstance3D
+	if body == null or body.transform != Transform3D.IDENTITY:
+		return
+	if not _split.has(path):
+		var arr := body.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var rest := PackedInt32Array()
+		var cut := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var c := (verts[idx[t]] + verts[idx[t + 1]] + verts[idx[t + 2]]) / 3.0
+			if PUMP_BOX.has_point(c):
+				cut.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			else:
+				rest.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		var out := []
+		for l: PackedInt32Array in [rest, cut]:
+			var am := ArrayMesh.new()
+			arr[Mesh.ARRAY_INDEX] = l
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(0, body.mesh.surface_get_material(0))
+			out.append(am)
+		_split[path] = out
+	body.mesh = _split[path][0]
+	var pump := MeshInstance3D.new()
+	pump.name = "Pump"
+	pump.mesh = _split[path][1]
+	pump.cast_shadow = body.cast_shadow
+	root.add_child(pump)
+	var tube := MeshInstance3D.new() # what the fore-end slides on
+	tube.name = "Tube"
+	tube.mesh = PropLibrary.part_mesh("cyl", Vector3(0.036, 0.28, 0.036))
+	tube.material_override = material("blued")
+	tube.position = Vector3(0, 0.008, -0.32)
+	tube.rotation_degrees.x = 90
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(tube)
+
+
+## A loose AK magazine for the first-person reload animation: the gun model's own one when there is one.
 static func make_ak_mag() -> Node3D:
 	var root := Node3D.new()
 	root.name = "ReloadMag"
+	var gun := make_ak47(false)
+	var real := gun.get_node_or_null("Mag")
+	if real is MeshInstance3D:
+		gun.remove_child(real)
+		root.add_child(real)
+		gun.free()
+		return root
+	gun.free()
 	for p: Array in AK47:
 		if p[4] != "mag":
 			continue
@@ -244,6 +332,11 @@ static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool)
 				if mi is MeshInstance3D and not world:
 					(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		scene.free()
+		if DisplayServer.get_name() != "headless":
+			if gun_name == "Shotgun":
+				_cut_pump(root, path, world)
+			elif gun_name == "Sniper":
+				_add_bolt(root, world)
 		var mk := Marker3D.new()
 		mk.name = "Muzzle"
 		mk.position = muzzle

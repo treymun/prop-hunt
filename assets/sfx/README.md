@@ -42,6 +42,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
+| `break_cloth` | Prop breaking: cloth (rip, soft thump) | 0.40 s | no |
+| `break_glass` | Prop breaking: glass (shatter, tinkle) | 0.80 s | no |
+| `break_metal` | Prop breaking: metal (clang, loose parts) | 0.70 s | no |
+| `break_paper` | Prop breaking: cardboard or paper (crunch, rip) | 0.45 s | no |
+| `break_plant` | Prop breaking: plant or fruit (wet crunch) | 0.55 s | no |
+| `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
+| `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
@@ -64,6 +72,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_metal` | Bullet hitting metal (ping, ricochet) | 0.35 s | no |
 | `impact_prop` | Bullet hitting a plastic or cardboard object | 0.22 s | no |
 | `impact_tile` | Bullet hitting ceramic tile | 0.25 s | no |
+| `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |

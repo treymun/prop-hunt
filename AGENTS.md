@@ -214,7 +214,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 |---|---|
 | `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + announcer voice + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`), LAN discovery (host beacon every 1 s on UDP `PH.DISCOVERY_PORT` + menu listener `Net.lan_games`) |
-| `main.gd` | Main menu (big title over a slowly orbiting real map - the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `main.gd` | Main menu (a card on the left, a little scene with a hunter and a sneaking prop on the right - `menu_scene.gd` on the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it, bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar (the blindfold is on its own CanvasLayer under the HUD, so F1 never lifts it), "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
@@ -230,6 +230,12 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
+| `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
+| `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
+| `hunter_body.gd` (`HunterBody`), `view_arms.gd` (`ViewArms`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall; the local player's own arms on the first-person gun |
+| `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
+| `wall_looks.gd` (`WallLooks`), `map_art.gd` (`MapArt`) | One shared wall material that shows each room its own covering; pictures and posters from `assets/art` |
+| `round_moments.gd` (`RoundMoments`), `moment_cards.gd` (`MomentCards`), `map_photos.gd` (`MapPhotos`), `menu_scene.gd` (`MenuScene`) | Round-end camera tour, kill camera spot, Last Stand pause; their cards plus the waiting board, vote board, loading card and winner photo; three photos per map (`assets/maps`); the menu's scene |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Networking rules (breaking these causes desyncs - be careful)
@@ -497,6 +503,35 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   "z-fighting guard: N boxes, R relaxed, U unresolved"; check new geometry with
   `tools/zfight_check.gd` (`-- MAP`, `props` for the prop models). So: no need to hand-offset trims by
   a millimetre; just build boxes where they belong.
+- **Looks (1.22.0) - fair play first.** A prop that stands still or is frozen is drawn exactly like a fake
+  one: every movement in `PropAnim.step` scales with speed and ends on a snap to the resting pose. Anything
+  that does move a still object (a blast rocking it, a duck on the pond, snow, wet ground) goes by place and
+  treats fakes and players alike. The disguise puff is no louder or longer than its sound; cracks on a hurt
+  prop fade after `PH.CRACK_TIME` so it can hide again. Brightness (ambient, lamps, exposure), snow and wet
+  ground are the same on Low, Medium and High: quality may add detail, never sight.
+- **Effects:** start every burst with `Fx.emit()` (a CPUParticles3D is already emitting when `add_child`
+  runs, so a node placed afterwards bursts at the parent's origin). Loose pieces go in `FxBits`: no
+  collision bodies, capped per quality, gone within seconds. Make shared textures, meshes and materials
+  once (`Fx.warm`) - never a new material per shot. Nothing visual runs on headless peers (`Fx.off()`) or
+  practice-bot processes (`MapLife.quiet()`).
+- **People:** `assets/hunters/*.glb` are one skinned mesh with 16 bones, written by
+  `tools/blender/rig_hunters.py` from the 1.21.0 models (the look is unchanged). Hunters and guns are on
+  visual layer 2 as well (`MapWeather.dry`), so snow and puddle decals skip them. The hitbox never follows
+  the pose.
+- **Walls, pictures, light:** a room's wall covering is a row in `WallLooks` by room name; its lighting is
+  the map's row in `MapLight.look`. New `panels` kinds `clock` and `washing`; new map keys `films` (a screen
+  that plays) and `arts` (pictures at fixed places). Textures are our own: `tools/bake_surfaces.py`,
+  `tools/bake_art.py`, then `--import`, `python tools/fix_texture_imports.py`, `--import` again.
+- **Lamp shadows (High only):** at most `MapLight.SHADOW_MAX` lamps per map, all in shadow places of one size
+  (`MapLight._shadow_places`). With Godot's mixed sizes the lamps kept taking each other's place and every shadow
+  was redrawn on every frame (House on High: 150 -> 70 fps). Anything that sways all the time and casts a shadow
+  goes on visual layer `MapLight.SWAYING`, which lamp shadows skip, and every ground/wall decal uses
+  `MapLight.DECALS_ON`. Check: the draw count must be the same with lamp shadows on and off once the view is still.
+- **Round moments** are looks only and run on each screen by themselves: the server's clock, votes and
+  scores carry on underneath. They fit inside `ROUND_OVER_TIME` and `MATCH_SUMMARY_TIME` (smoke A and M time
+  their runs around those). "Best hiding place" (`RoundMoments.worth`: survived first, then time hidden and
+  seconds a hunter stood within 3 m) gives no points. HUD parts that must wait ask `moments.show_*()`.
+- **Map photos:** after a big change to a map, take its three photos again (how: top of `map_photos.gd`).
 - **Map checker (1.21.0):** `tools/map_check.gd` builds each map as the game does and fails on: `door` (a
   hunter cannot walk through an opening, or straight in from either side), `blocked` (anything standing or
   hanging in an opening), `reach` (floor in a named room no walk reaches), `hidden` (a spot a small prop
@@ -631,6 +666,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   silent. `sfx.gd` must not name the `Settings` autoload directly (tools/sfx_list.gd runs without
   autoloads), so `play_voice` looks it up by path. The generator/processing scripts and raw takes live
   outside the repo in `C:\PropHuntBoss\elevenlabs` (never put the API key in the repo).
+- **Break sounds (1.22.0):** `break_<material>` (wood, cloth, paper, glass, ceramic, plant, plastic, metal;
+  the names come from `PropFeel.MATERIALS`) plays with `die` when a disguised prop goes down
+  (`game._death_fx`), and `impact_water` when a shot hits the pond. Three takes each, made with the
+  ElevenLabs MCP plugin (`sfx` nodes on a canvas, model `eleven_text_to_sound_v3`; a run spends the owner's credits,
+  so never repeat one to retry). The owner wants MCP used for this, not a key file. The files are capped at
+  -24 dB RMS so `die` (-20) stays the louder one, and each is cut so its hit lands in the first few hundredths
+  of a second. Raw takes and `process_breaks.py` are in `C:\PropHuntBoss\elevenlabs`.
 - New synced property? Add it to the right SceneReplicationConfig and give it a setter that
   updates visuals, like `team`/`prop_id` do.
 
@@ -680,6 +722,10 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   2 m+ off spawn points, door lanes cleared, the House car made solid scenery (not a disguise),
   Classroom B re-laid in groups. Decoys: Warehouse 775, Office 824, House 841, Supermarket 587,
   Playground 476, School 1031. Per-map `hunt_time` values unchanged.
+- [x] 1.22.0: looks pass in twelve areas (owner: "Send all 12"): props and hunters that really move, explosions,
+  prop break-ups and tracers, guns and arms, hit feedback, light, sky, moving scenery, walls and pictures, weather
+  and night, round-end / found / Last Stand moments, menu, loading, vote and results. Models, guns, map layouts
+  and the cardboard style stayed. Rules: "Looks (1.22.0)".
 - [x] 1.21.0: map mistakes fixed on all six maps (303 found by the new checker, plus an outside picture
   review), and the checker itself in the smoke suite (MC), `tools/build.ps1` and `server/deploy.sh`. Decoys:
   Warehouse 787, Office 837, House 866, Supermarket 586, Playground 496, School 1078.
@@ -787,7 +833,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   up to six); most votes wins (ties random), host can still force with `/map`. Server `_vote_request` (one
   vote per player) publishes synced `vote_counts`; `_return_to_lobby` applies the winner unless a host
   `_pending_map` is set. HUD shows counts and your vote; smoke A votes both bots to Office and checks the switch.
-- [x] Kill cam: for 2.5 s after a prop dies, its camera looks from the killer's eyes at where it was hiding.
+- [x] Kill cam (camera changed in 1.22.0): for 2.5 s after a prop dies its camera films it breaking apart from
+  close by, then turns to whoever found it.
   `PH.KILL_CAM_TIME`; server `_send_kill_cam` on AK/shotgun/grenade kills sends `_kill_cam` to the victim
   only. The victim's camera duplicates the killer's eye and aims at the death spot; the killer's model is
   hidden locally so the view isn't inside it. HUD notice/help. Smoke C checks the server + client logs.
@@ -1133,7 +1180,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   (works for remote players too, smoothed). Screenshot from a fixed camera at the Warehouse hunter spawn
   showed the idle pose, the gun and mid-stride legs.
 - [x] Prop movement wobble: every moving prop tilts (roll 4.5°, tiny pitch rock) and squashes up to
-  3.5% at walking speed, settling back when it stops (`PH.PROP_WOBBLE_*`, `player._animate_prop_wobble`
+  3.5% at walking speed, settling back when it stops (replaced by `PropAnim` in 1.22.0; was `PH.PROP_WOBBLE_*`, `player._animate_prop_wobble`
   driven by measured horizontal speed, remote players included). Screenshots of a moving barrel showed
   the tilted bands clearly.
 - [x] Better sounds in `sfx.gd`: layered gunshot, distinct sniper crack, landing thud, UI clicks,

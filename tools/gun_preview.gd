@@ -50,7 +50,7 @@ func _initialize() -> void:
 		for i in n:
 			var hm: Node3D
 			if i < n - 1:
-				hm = PropLibrary.make_human_visual(Color(0.85, 0.25, 0.2), true, i)
+				hm = PropLibrary.make_hunter_visual(i)
 			else:
 				hm = PropLibrary.make_laststand_visual()
 			hm.position.x = (i - (n - 1) * 0.5) * 1.3
@@ -62,7 +62,7 @@ func _initialize() -> void:
 		fcam.make_current()
 		return
 	if view == "hunter": # third-person hunter holding the AK, seen from the front-left
-		var h := PropLibrary.make_human_visual(Color(0.85, 0.25, 0.2), true)
+		var h := PropLibrary.make_hunter_visual(0)
 		root.add_child(h)
 		var hcam := Camera3D.new()
 		root.add_child(hcam)
