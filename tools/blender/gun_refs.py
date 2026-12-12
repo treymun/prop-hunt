@@ -1,0 +1,756 @@
+# Draws the three guns from four sides, as the pictures Tripo builds the real models from (1.23.0).
+#   blender -b --python tools/blender/gun_refs.py -- OUTDIR [ak47|shotgun|sniper ...] [size=2048] [samples=96] [quick]
+# Writes OUTDIR/<gun>_{front,back,left,right}.png ("front" = the gun's right side, muzzle to the right;
+# "left" = looking at the muzzle, "right" = looking at the butt, the way Tripo names the sides of a thing that
+# faces you) and OUTDIR/<gun>.blend with every part by name: fit_tripo_gun.py lines the Tripo model up with
+# it and uses the part names to cut the magazine, the pump and the bolt loose.
+#
+# Everything is written in real millimetres: y = towards the muzzle, z = up, both from the bore line and the
+# trigger; x = the shooter's right. GUNS gives each gun's scale into the game and the height of its bore there.
+import bpy, sys, math, os
+import numpy as np
+from mathutils import Vector
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = args[0].rstrip("/\\") + "/" if args else "./"
+OPT = dict(a.split("=") for a in args[1:] if "=" in a)
+QUICK = "quick" in args
+GUNS = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045)} # scale, bore height in the game
+WANT = [a for a in args[1:] if a in GUNS] or list(GUNS)
+K = 0.001
+MATS = {}
+
+
+# ------------------------------------------------------------------ materials
+
+def mat(key):
+	if key in MATS:
+		return MATS[key]
+	m = bpy.data.materials.new(key)
+	m.use_nodes = True
+	nt = m.node_tree
+	N, L = nt.nodes, nt.links
+	b = next(n for n in N if n.type == "BSDF_PRINCIPLED")
+
+	def node(t, **kw):
+		n = N.new("ShaderNode" + t)
+		for k, v in kw.items():
+			if k in n.inputs:
+				n.inputs[k].default_value = v
+			else:
+				setattr(n, k, v)
+		return n
+
+	def noise(scale, stretch=(1, 1, 1), detail=6.0, rough=0.55):
+		tc = node("TexCoord")
+		mp = node("Mapping")
+		mp.inputs["Scale"].default_value = stretch
+		L.new(tc.outputs["Object"], mp.inputs["Vector"])
+		n = node("TexNoise", Scale=scale, Detail=detail, Roughness=rough)
+		L.new(mp.outputs["Vector"], n.inputs["Vector"])
+		return n
+
+	def ramp(src, stops):
+		r = node("ValToRGB")
+		e = r.color_ramp.elements
+		while len(e) < len(stops):
+			e.new(0.5)
+		for i, (p, c) in enumerate(stops):
+			e[i].position = p
+			e[i].color = (*c, 1) if len(c) == 3 else c
+		L.new(src, r.inputs[0])
+		return r
+
+	def mix(f, a, c, kind="MIX"):
+		x = node("MixRGB", blend_type=kind)
+		for s, v in (("Fac", f), ("Color1", a), ("Color2", c)):
+			if isinstance(v, (int, float)):
+				x.inputs[s].default_value = v
+			elif isinstance(v, tuple):
+				x.inputs[s].default_value = (*v, 1)
+			else:
+				L.new(v, x.inputs[s])
+		return x.outputs[0]
+
+	def edges(radius, lo=0.02, hi=0.20):
+		"""1 on worn edges, 0 on flat faces."""
+		bv = node("Bevel", samples=8)
+		bv.inputs["Radius"].default_value = radius * K
+		g = node("NewGeometry")
+		d = node("VectorMath", operation="DOT_PRODUCT")
+		L.new(bv.outputs[0], d.inputs[0])
+		L.new(g.outputs["Normal"], d.inputs[1])
+		i = node("Math", operation="SUBTRACT")
+		i.inputs[0].default_value = 1.0
+		L.new(d.outputs["Value"], i.inputs[1])
+		return ramp(i.outputs[0], [(lo, (0, 0, 0)), (hi, (1, 1, 1))]).outputs[0]
+
+	def bump(src, strength, dist=0.4):
+		u = node("Bump")
+		u.inputs["Strength"].default_value = strength
+		u.inputs["Distance"].default_value = dist * K
+		L.new(src, u.inputs["Height"])
+		L.new(u.outputs[0], b.inputs["Normal"])
+
+	def paint(col, dirt=0.65, dist=7.0):
+		"""Base colour, darker down in the creases."""
+		ao = node("AmbientOcclusion", samples=8)
+		ao.inputs["Distance"].default_value = dist * K
+		k = ramp(ao.outputs["AO"], [(0.25, (1 - dirt,) * 3), (0.85, (1, 1, 1))]).outputs[0]
+		L.new(mix(1.0, col, k, "MULTIPLY"), b.inputs["Base Color"])
+
+	def steel(dark, worn, metallic, rough, wear=0.55):
+		big = noise(26, (1, 0.6, 1))
+		fine = noise(420, (1, 0.12, 1), 3)
+		col = mix(ramp(big.outputs[0], [(0.35, (0, 0, 0)), (0.7, (1, 1, 1))]).outputs[0], dark, tuple(min(1, c * 1.5) for c in dark))
+		e = mix(0.45, edges(1.6), noise(60).outputs[0], "MULTIPLY")
+		e = mix(wear, (0, 0, 0), e)
+		paint(mix(e, col, worn))
+		b.inputs["Metallic"].default_value = metallic
+		r = ramp(fine.outputs[0], [(0.3, (rough - 0.07,) * 3), (0.7, (rough + 0.07,) * 3)])
+		L.new(r.outputs[0], b.inputs["Roughness"])
+
+	def wood(dark, mid, light, gloss, check=None):
+		grain = noise(34, (2.6, 0.16, 2.6), 9, 0.62)
+		band = noise(9, (3.2, 0.22, 3.2), 3)
+		pores = noise(520, (1.6, 0.035, 1.6), 2)
+		c = ramp(grain.outputs[0], [(0.30, dark), (0.50, mid), (0.72, light)]).outputs[0]
+		c = mix(0.35, c, ramp(band.outputs[0], [(0.35, tuple(v * 0.55 for v in mid)), (0.65, (1, 1, 1))]).outputs[0], "MULTIPLY")
+		c = mix(0.30, c, ramp(pores.outputs[0], [(0.40, (0.25, 0.2, 0.18)), (0.52, (1, 1, 1))]).outputs[0], "MULTIPLY")
+		b.inputs["Roughness"].default_value = gloss
+		if not check:
+			paint(c)
+			bump(pores.outputs[0], 0.10)
+			return
+		# cut checkering where the hand goes: (y, z, half length, half height, tilt in degrees)
+		tc = node("TexCoord")
+		sep = node("SeparateXYZ")
+		L.new(tc.outputs["Object"], sep.inputs[0])
+
+		def math2(op, p, q=0.0, w=0.0):
+			n = node("Math", operation=op)
+			for i, v in enumerate((p, q, w)):
+				if isinstance(v, (int, float)):
+					n.inputs[i].default_value = v
+				else:
+					L.new(v, n.inputs[i])
+			return n.outputs[0]
+		y0, z0, hl, hh, tilt = check
+		ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+		dy, dz = math2("SUBTRACT", sep.outputs["Y"], y0 * K), math2("SUBTRACT", sep.outputs["Z"], z0 * K)
+		u = math2("ADD", math2("MULTIPLY", dy, ca), math2("MULTIPLY", dz, sa))
+		v = math2("SUBTRACT", math2("MULTIPLY", dz, ca), math2("MULTIPLY", dy, sa))
+		# a pointed panel: |u|/hl + a little of |v| stays under 1
+		au, av = math2("DIVIDE", math2("ABSOLUTE", u), hl * K), math2("DIVIDE", math2("ABSOLUTE", v), hh * K)
+		far = math2("MAXIMUM", av, math2("ADD", math2("MULTIPLY", av, 0.35), au))
+		inside = math2("LESS_THAN", far, 1.0)
+		rim = math2("MULTIPLY", inside, math2("GREATER_THAN", far, 0.93))
+
+		def wave(sign):
+			t = math2("ADD", math2("MULTIPLY", v, sign * 1.8), u)
+			return math2("ABSOLUTE", math2("COSINE", math2("MULTIPLY", t, math.pi / (3.6 * K))))
+		diamonds = math2("MINIMUM", wave(1), wave(-1))
+		groove = ramp(diamonds, [(0.0, (0.30, 0.27, 0.25)), (0.45, (0.95, 0.95, 0.95))]).outputs[0]
+		c = mix(inside, c, mix(1.0, c, groove, "MULTIPLY"))
+		c = mix(rim, c, tuple(v * 0.35 for v in dark))
+		paint(c)
+		h = math2("ADD", math2("MULTIPLY", inside, math2("SUBTRACT", math2("MINIMUM", diamonds, 0.7), 0.7)), math2("MULTIPLY", rim, -0.5))
+		bump(h, 0.7, 0.9)
+
+	if key == "blued": # dark gun-blued steel
+		steel((0.088, 0.092, 0.102), (0.46, 0.47, 0.49), 0.85, 0.36, 0.75)
+	elif key == "black": # black-finished small parts
+		steel((0.050, 0.051, 0.055), (0.30, 0.30, 0.31), 0.6, 0.44, 0.6)
+	elif key == "magsteel":
+		steel((0.100, 0.101, 0.106), (0.46, 0.46, 0.47), 0.8, 0.40, 0.75)
+	elif key == "steel": # bare bright steel
+		steel((0.34, 0.35, 0.37), (0.62, 0.63, 0.65), 1.0, 0.28, 0.5)
+	elif key == "wood": # oiled reddish-brown gun wood
+		wood((0.085, 0.024, 0.008), (0.235, 0.078, 0.022), (0.40, 0.155, 0.045), 0.36)
+	elif key == "walnut":
+		wood((0.060, 0.026, 0.012), (0.170, 0.078, 0.032), (0.30, 0.150, 0.065), 0.38)
+	elif key == "grip": # the AK's grip, checkered
+		wood((0.085, 0.024, 0.008), (0.235, 0.078, 0.022), (0.40, 0.155, 0.045), 0.40, (-60.5, -93, 34, 12.5, 71))
+	elif key == "stock": # the shotgun's, checkered at the wrist
+		wood((0.060, 0.026, 0.012), (0.170, 0.078, 0.032), (0.30, 0.150, 0.065), 0.38, (-99, -58, 27, 13, 47))
+	elif key in ("olive", "olive_dark"): # moulded stock, very finely textured
+		c0 = (0.072, 0.086, 0.036) if key == "olive" else (0.040, 0.048, 0.022)
+		big = noise(16)
+		c = mix(ramp(big.outputs[0], [(0.35, (0, 0, 0)), (0.7, (1, 1, 1))]).outputs[0], c0, tuple(v * 1.22 for v in c0))
+		c = mix(mix(0.35, (0, 0, 0), edges(1.8)), c, tuple(v * 2.1 for v in c0))
+		paint(c, 0.5)
+		b.inputs["Roughness"].default_value = 0.62
+		bump(noise(900, detail=2).outputs[0], 0.18, 0.25)
+	elif key == "rubber":
+		b.inputs["Base Color"].default_value = (0.024, 0.024, 0.026, 1)
+		b.inputs["Roughness"].default_value = 0.78
+		bump(noise(700, detail=2).outputs[0], 0.15, 0.3)
+	elif key == "scope": # matt black anodised
+		c = mix(mix(0.4, (0, 0, 0), edges(1.2)), (0.028, 0.028, 0.031), (0.20, 0.20, 0.21))
+		paint(c)
+		b.inputs["Metallic"].default_value = 0.4
+		b.inputs["Roughness"].default_value = 0.46
+	elif key == "lens":
+		b.inputs["Base Color"].default_value = (0.02, 0.07, 0.11, 1)
+		b.inputs["Metallic"].default_value = 0.6
+		b.inputs["Roughness"].default_value = 0.08
+	elif key == "brass":
+		b.inputs["Base Color"].default_value = (0.62, 0.40, 0.12, 1)
+		b.inputs["Metallic"].default_value = 1.0
+		b.inputs["Roughness"].default_value = 0.28
+	elif key == "dark": # holes
+		b.inputs["Base Color"].default_value = (0.004, 0.004, 0.004, 1)
+		b.inputs["Roughness"].default_value = 0.9
+	elif key == "white":
+		b.inputs["Base Color"].default_value = (0.75, 0.75, 0.72, 1)
+	elif key == "red":
+		b.inputs["Base Color"].default_value = (0.5, 0.02, 0.015, 1)
+	MATS[key] = m
+	return m
+
+
+# ------------------------------------------------------------------ shapes (millimetres)
+
+def obj(name, V, F, m, bevel=0.0, seg=3, angle=32):
+	me = bpy.data.meshes.new(name)
+	me.from_pydata([tuple(c * K for c in v) for v in V], [], F)
+	me.validate()
+	ob = bpy.data.objects.new(name, me)
+	bpy.context.scene.collection.objects.link(ob)
+	import bmesh
+	bm = bmesh.new()
+	bm.from_mesh(me)
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	bm.to_mesh(me)
+	bm.free()
+	if m:
+		me.materials.append(mat(m))
+	if bevel:
+		md = ob.modifiers.new("bevel", "BEVEL")
+		md.width = bevel * K
+		md.segments = seg
+		md.limit_method = "ANGLE"
+		md.angle_limit = math.radians(28)
+		md.harden_normals = False
+	me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+	es = ob.modifiers.new("edges", "EDGE_SPLIT")
+	es.split_angle = math.radians(angle)
+	es.use_edge_sharp = False
+	return ob
+
+
+def rounded(pts, n=7):
+	"""(y, z[, radius]) corners -> a polygon with those corners rounded."""
+	out = []
+	P = [np.array(p[:2], float) for p in pts]
+	for i, p in enumerate(pts):
+		r = p[2] if len(p) > 2 else 0
+		a, c, d = P[i - 1], P[i], P[(i + 1) % len(P)]
+		if not r:
+			out.append(tuple(c))
+			continue
+		u, v = (a - c) / np.linalg.norm(a - c), (d - c) / np.linalg.norm(d - c)
+		ang = math.acos(max(-1, min(1, float(u @ v))))
+		if ang > 3.10:
+			out.append(tuple(c))
+			continue
+		t = min(r / math.tan(ang / 2), 0.49 * np.linalg.norm(a - c), 0.49 * np.linalg.norm(d - c))
+		rr = t * math.tan(ang / 2)
+		m = (u + v) / np.linalg.norm(u + v)
+		o = c + m * rr / math.sin(ang / 2)
+		s, e = c + u * t - o, c + v * t - o
+		a0, a1 = math.atan2(s[1], s[0]), math.atan2(e[1], e[0])
+		da = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+		out += [tuple(o + rr * np.array((math.cos(a0 + da * k / n), math.sin(a0 + da * k / n)))) for k in range(n + 1)]
+	return out
+
+
+def plate(name, pts, w, m, bevel=0.8, x=0.0, seg=3):
+	"""A side view (y, z[, corner radius]) cut out of a plate `w` thick, its middle at `x`."""
+	p = rounded(pts)
+	n = len(p)
+	V = [(x - w / 2, *q) for q in p] + [(x + w / 2, *q) for q in p]
+	F = [list(range(n)), list(range(2 * n - 1, n - 1, -1))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+	return obj(name, V, F, m, bevel, seg)
+
+
+def box(name, y0, y1, z0, z1, w, m, bevel=0.8, x=0.0):
+	return plate(name, [(y0, z0), (y1, z0), (y1, z1), (y0, z1)], w, m, bevel, x)
+
+
+def lathe(name, prof, m, z=0.0, x=0.0, n=64, axis="y", at=(0, 0, 0), angle=28):
+	"""Turned part: [(along, radius), ...] round a line along y (or x / z through `at`)."""
+	V, F = [], []
+	for t, r in prof:
+		for k in range(n):
+			a = 2 * math.pi * k / n
+			c, s = r * math.cos(a), r * math.sin(a)
+			V.append((x + c, t, z + s) if axis == "y" else ((at[0] + t, at[1] + c, at[2] + s) if axis == "x" else (at[0] + c, at[1] + s, at[2] + t)))
+	for i in range(len(prof) - 1):
+		F += [[i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k] for k in range(n)]
+	F += [list(range(n)), list(range(len(V) - n, len(V)))]
+	return obj(name, V, F, m, 0, angle=angle)
+
+
+def rod(name, a, b, r, m, n=32, r2=None):
+	"""A round bar between two points."""
+	a, b = Vector(a), Vector(b)
+	d = (b - a).normalized()
+	u = d.orthogonal().normalized()
+	v = d.cross(u)
+	V = []
+	for c, rr in ((a, r), (b, r2 or r)):
+		V += [tuple(c + (u * math.cos(2 * math.pi * k / n) + v * math.sin(2 * math.pi * k / n)) * rr) for k in range(n)]
+	F = [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)] + [list(range(n)), list(range(n, 2 * n))]
+	return obj(name, V, F, m, min(0.6, r * 0.25), 2)
+
+
+def smooth(S, steps):
+	"""Rows of numbers, given at a few places, run through smoothly (monotone cubic, so nothing overshoots)."""
+	S = np.array(S, float)
+	d = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(S[:, :2], axis=0), axis=1), 1e-6))]
+	t = np.linspace(0, d[-1], steps)
+	out = np.zeros((steps, S.shape[1]))
+	h = np.diff(d)
+	for c in range(S.shape[1]):
+		y = S[:, c]
+		dl = np.diff(y) / h
+		m = np.zeros(len(y))
+		m[0], m[-1] = dl[0], dl[-1]
+		for i in range(1, len(y) - 1):
+			if dl[i - 1] * dl[i] > 0:
+				w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+				m[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i])
+		i = np.clip(np.searchsorted(d, t, "right") - 1, 0, len(h) - 1)
+		u = (t - d[i]) / h[i]
+		out[:, c] = (1 + 2 * u) * (1 - u) ** 2 * y[i] + u * (1 - u) ** 2 * h[i] * m[i] + u * u * (3 - 2 * u) * y[i + 1] + u * u * (u - 1) * h[i] * m[i + 1]
+	return out
+
+
+def loft(name, secs, m, steps=90, n=72, upright=False, round_end=0.0, warp=None):
+	"""A shaped part along a path: rows of (y, z, half width, half depth, squareness 2..10)."""
+	R = smooth(secs, steps)
+	T = np.gradient(R[:, :2], axis=0)
+	T /= np.linalg.norm(T, axis=1)[:, None]
+	V, F = [], []
+	for i, (y, z, hw, hd, e) in enumerate(R):
+		if round_end:
+			s = min(i, steps - 1 - i) / (steps - 1) * np.linalg.norm(R[-1, :2] - R[0, :2])
+			if s < round_end:
+				g = math.sqrt(max(0.0, 1 - (1 - s / round_end) ** 2))
+				hw, hd = hw - round_end * (1 - g), hd - round_end * (1 - g)
+		nx = (0.0, 1.0) if upright else (-T[i, 1], T[i, 0]) # in the (y, z) plane, square to the path
+		if not upright and nx[1] < 0 and abs(nx[1]) > 0.5:
+			nx = (-nx[0], -nx[1])
+		for k in range(n):
+			a = 2 * math.pi * k / n
+			c, s = math.cos(a), math.sin(a)
+			px = hw * math.copysign(abs(c) ** (2 / e), c)
+			pd = hd * math.copysign(abs(s) ** (2 / e), s)
+			if warp:
+				px, pd = warp(i / (steps - 1), px, pd, hw, hd)
+			V.append((px, y + nx[0] * pd, z + nx[1] * pd))
+	for i in range(steps - 1):
+		F += [[i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k] for k in range(n)]
+	F += [list(range(n)), list(range(len(V) - n, len(V)))]
+	return obj(name, V, F, m, 0.0, angle=40)
+
+
+def cut(ob, *tools):
+	"""Take shapes away from a part (before its bevel, so the new edges are rounded too)."""
+	for t in tools:
+		t.hide_render = True
+		t.display_type = "WIRE"
+		t.name = "_cut_" + t.name
+		for md in list(t.modifiers):
+			t.modifiers.remove(md)
+		b = ob.modifiers.new("cut", "BOOLEAN")
+		b.object = t
+		b.solver = "EXACT"
+		ob.modifiers.move(len(ob.modifiers) - 1, 0)
+	return ob
+
+
+def dome(name, at, r, m, side=1, flat=0.45):
+	"""A rivet or pin head on a side of the gun."""
+	p = [(0, r), (r * flat * 0.55, r * 0.92), (r * flat * 0.9, r * 0.6), (r * flat, r * 0.02)]
+	return lathe(name, [(side * t, q) for t, q in p], m, axis="x", at=at, n=28)
+
+
+def screw(name, at, r, m, side=1):
+	h = lathe(name, [(0, r), (side * 0.9, r), (side * 1.3, r - 0.4)], m, axis="x", at=at, n=32)
+	box(name + "_slot", at[1] - r * 0.8, at[1] + r * 0.8, at[2] - 0.5, at[2] + 0.5, 0.5, "dark", 0, at[0] + side * 1.25)
+	return h
+
+
+# ------------------------------------------------------------------ the AK-47 (AKM pattern)
+
+def ak47():
+	# receiver: pressed steel box with the magazine well, ejection port and rounded dust cover
+	rec = plate("Receiver", [(-88, -44, 3), (112, -44, 2), (160, -40, 3), (160, 6), (112, 8), (-88, 8, 2)], 33, "blued", 1.2)
+	cut(rec, box("well", 27, 94, -60, -30, 24, None, 0), box("port", 22, 96, -8, 12, 14, None, 0, 14))
+	box("Receiver_rail_r", -84, 108, 3.5, 8.5, 35.5, "blued", 0.8)
+	cover = loft("Receiver_cover", [(-84, 9, 15.5, 20, 3.0), (-70, 9, 16.2, 23.5, 2.7), (60, 9, 16.2, 24, 2.7), (106, 9, 16.0, 24, 2.7)], "blued", 60, upright=True)
+	cut(cover, box("below", -200, 200, -60, 7, 80, None, 0), box("port2", 24, 98, 4, 23, 16, None, 0, 15))
+	for y in (-52, -30, -8, 14): # pressed ribs across the cover
+		loft("Receiver_rib%d" % y, [(y - 2.4, 9, 15.6, 23.2, 2.7), (y - 0.8, 9, 17.0, 24.9, 2.7), (y + 0.8, 9, 17.0, 24.9, 2.7), (y + 2.4, 9, 15.6, 23.2, 2.7)], "blued", 8, upright=True)
+	box("Receiver_coverknob", -92, -84, 14, 23, 11, "blued", 1.5)
+	box("Receiver_dimple_r", 48, 74, -32, -14, 1.6, "blued", 0.7, 16.9) # over the magazine well
+	box("Receiver_dimple_l", 48, 74, -32, -14, 1.6, "blued", 0.7, -16.9)
+	for s in (1, -1):
+		for i, (y, z) in enumerate([(124, -32), (146, -32), (124, -10), (146, -14), (-74, -32), (-62, -14), (-76, -8), (22, -36)]):
+			dome("Receiver_rivet%d_%d" % (i, s), (s * 16.4, y, z), 3.3, "blued", s)
+		for i, (y, z) in enumerate([(0, -24), (-30, -24), (14, -14)]):
+			dome("Receiver_pin%d_%d" % (i, s), (s * 16.4, y, z), 2.5, "steel", s, 0.3)
+	# bolt carrier in the port, charging handle
+	box("Receiver_carrier", 22, 97, -2, 20, 22, "steel", 1.4, 3)
+	box("Receiver_boltgap", 26, 60, 2, 12, 1, "dark", 0, 14.2)
+	loft("Receiver_handle", [(88, 8, 4.2, 5.4, 3), (88.01, 8, 4.2, 5.4, 3)], "steel", 2)
+	rod("Receiver_handle1", (12, 86, 9), (36, 89, 9), 4.4, "steel")
+	lathe("Receiver_handle2", [(0, 2), (1.2, 4.6), (5, 5.4), (11, 5.2), (13, 3.4), (13.6, 1)], "steel", axis="x", at=(31, 89, 9))
+	# fire selector: the long pressed lever on the right
+	plate("Receiver_selector", [(-44, -16, 6), (-30, -22, 4), (20, -17, 3), (62, -6, 3), (66, 2, 3), (58, 3, 2), (18, -5, 4), (-30, -6, 6)], 2.4, "blued", 0.7, 18.2)
+	lathe("Receiver_selector_pivot", [(0, 7.2), (2.6, 7.2), (3.4, 6.2)], "blued", axis="x", at=(17, -36, -14))
+	box("Receiver_selector_tab", 48, 60, -3, 1, 7, "blued", 0.9, 22)
+	# rear sight block with its ladder
+	plate("Receiver_sightblock", [(106, 0), (172, 0), (172, 26, 3), (160, 36, 4), (126, 36, 3), (112, 33, 3), (106, 28)], 27, "blued", 1.6)
+	plate("Receiver_leaf", [(112, 36), (170, 36, 2), (170, 41, 2), (124, 46, 3), (108, 49, 1), (108, 42)], 12, "blued", 0.8)
+	notch = box("Receiver_notch", 106, 112, 40, 52, 17, "blued", 0.7)
+	cut(notch, box("v", 100, 120, 48.4, 60, 2.6, None, 0))
+	box("Receiver_slider", 138, 147, 37, 46.5, 20, "blued", 1.2)
+	rod("Receiver_gaslever", (12, 167, 14), (20, 167, 14), 5, "blued")
+	plate("Receiver_gaslever2", [(162, 9, 3), (182, 10, 2.5), (182, 16, 2.5), (162, 19, 3)], 2.6, "blued", 0.7, 16)
+	# barrel, gas tube, handguards
+	lathe("Barrel", [(150, 9.6), (205, 9.2), (330, 7.8), (497, 7.4), (508, 7.4)], "blued")
+	rod("Barrel_rod", (0, 296, -14), (0, 500, -14), 2.6, "steel")
+	lathe("Barrel_rodtip", [(498, 2.6), (499, 3.8), (507, 3.8), (508.5, 2.4)], "steel", z=-14)
+	lathe("Barrel_gastube", [(168, 11), (180, 11.5), (300, 11.5), (302, 10.4), (334, 10.4)], "blued", z=24)
+
+	def swell(t, px, pd, hw, hd):
+		return px, pd
+	low = loft("Wood_lower", [(171, -19, 18.5, 19, 3.6), (176, -19, 21.5, 20.5, 3.2), (200, -19.5, 25.0, 21.5, 2.7), (226, -19.5, 25.4, 21.5, 2.6), (262, -18, 22.5, 19.5, 2.8), (292, -17, 20.0, 18, 3.2), (297, -17, 19.2, 17, 3.4)], "wood", 110, upright=True)
+	cut(low, box("top", 160, 310, 3.5, 40, 60, None, 0))
+	for s in (1, -1): # finger grooves along the sides
+		g = loft("groove%d" % s, [(188, -9, 2.6, 3.0, 2), (200, -8, 3.4, 4.0, 2), (262, -7, 3.2, 3.8, 2), (284, -7.5, 2.0, 2.4, 2)], None, 50, upright=True)
+		for v in g.data.vertices:
+			v.co.x += s * 24.2 * K
+		cut(low, g)
+	up = loft("Wood_upper", [(177, 24, 16.2, 15.5, 2.6), (181, 24, 17.8, 17.0, 2.5), (230, 24, 18.2, 17.6, 2.4), (288, 24, 17.2, 16.4, 2.5), (292, 24, 16.0, 15.0, 2.6)], "wood", 80, upright=True)
+	cut(up, box("under", 160, 310, -20, 8.0, 60, None, 0))
+	box("Barrel_shade", 172, 296, 2, 10, 21, "black", 0)
+	for i, y in enumerate((206, 228, 250, 272)): # vents
+		for s in (1, -1):
+			v = loft("vent%d_%d" % (i, s), [(y - 7, 27, 3, 2.2, 2), (y - 4, 27, 3, 3.0, 2), (y + 4, 27, 3, 3.0, 2), (y + 7, 27, 3, 2.2, 2)], None, 16, upright=True)
+			for q in v.data.vertices:
+				q.co.x += s * 18 * K
+			cut(up, v)
+	plate("Barrel_retainer", [(296, -35, 6), (306, -33, 5), (306, 6, 3), (296, 7, 3)], 38, "blued", 1.6)
+	plate("Barrel_gasring", [(290, 9, 3), (299, 9, 3), (299, 42, 5), (290, 42, 5)], 35, "blued", 1.6)
+	# gas block
+	plate("Barrel_gasblock", [(326, -10, 3), (352, -10, 3), (356, 8, 4), (374, 14, 4), (374, 22, 3), (352, 37, 5), (326, 37, 4)], 20, "blued", 2.2)
+	lathe("Barrel_gasblock_r", [(324, 10.5), (326, 11.4), (358, 11.4), (360, 10.6)], "blued")
+	rod("Barrel_sling", (-10, 338, -15), (-13, 338, -15), 6.5, "blued")
+	# front sight: base, two ears round a post
+	lathe("Barrel_frontring", [(446, 10), (447, 11.2), (490, 11.2), (491, 10)], "blued")
+	tower = plate("Barrel_fronttower", [(450, 4), (488, 4), (484, 22, 5), (480, 34, 3), (456, 34, 3), (452, 18, 6)], 14, "blued", 1.6)
+	cut(tower, lathe("th", [(-20, 5.2), (20, 5.2)], None, axis="x", at=(0, 468, 17)))
+	ears = plate("Barrel_ears", [(457, 30), (479, 30), (478, 52, 5), (473, 60, 4), (463, 60, 4), (458, 52, 5)], 23, "blued", 1.4)
+	cut(ears, box("gap", 440, 500, 36.5, 80, 13.5, None, 0))
+	rod("Barrel_post", (0, 468, 32), (0, 468, 51), 1.5, "blued")
+	lathe("Barrel_postbase", [(0, 4), (4, 4), (5, 3)], "blued", axis="z", at=(0, 468, 33))
+	# slanted muzzle nut
+	nut = lathe("Barrel_nut", [(503, 9.4), (504, 10.6), (532, 10.6), (533, 9.8)], "blued")
+	cut(nut, plate("slant", [(512, 20), (540, 20), (540, -20), (527, -12)], 40, None, 0), lathe("bore", [(506, 4.6), (560, 4.6)], None))
+	lathe("Barrel_bore", [(505, 4.4), (508, 4.4)], "dark")
+	# trigger group
+	guard = plate("Trigger_guard", [(-44, -43), (-42, -47, 2), (-30, -71, 9), (14, -74, 9), (26, -56, 4), (34, -44), (34, -41), (-44, -41)], 11, "blued", 0.9)
+	cut(guard, plate("gh", [(-36, -46.2, 2), (-27, -68, 7), (12, -71, 7), (22, -55, 4), (27, -46.2, 2)], 30, None, 0))
+	plate("Trigger_blade", [(-6, -40), (5, -40), (4, -48, 8), (7, -58, 6), (12, -65, 2), (9, -67, 1.5), (1, -59, 8), (-3, -49, 8)], 6.5, "steel", 1.2)
+	plate("Receiver_magcatch", [(20, -44), (27, -44), (27, -60, 3), (23, -70, 2), (18, -70, 2), (20, -56, 3)], 11, "blued", 1.2)
+	# curved steel magazine with its pressed ribs
+	path = [(60, -30), (61, -58), (65.5, -94), (74.5, -130), (88, -165), (106, -198), (112, -207.5)]
+	mag = [(y, z, 12.6, 31.5, 9) for y, z in path]
+	loft("Mag_body", mag, "magsteel", 90, 96)
+	R = smooth([(y, z, 1) for y, z in path], 60)
+	T = np.gradient(R[:, :2], axis=0)
+	T /= np.linalg.norm(T, axis=1)[:, None]
+	for s in (1, -1):
+		for i, o in enumerate((-22, -11, 0, 11, 22)):
+			rows = [(R[k, 0] + T[k, 1] * o, R[k, 1] - T[k, 0] * o, 1.9, 2.5, 2.4) for k in range(10 if abs(o) < 20 else 12, 57, 3)]
+			r = loft("Mag_rib%d_%d" % (i, s), rows, "magsteel", 60, 20, round_end=1.8)
+			for v in r.data.vertices:
+				v.co.x += s * 12.4 * K
+	for k in (14, 57):
+		y, z, t = R[k, 0], R[k, 1], T[k]
+		loft("Mag_band%d" % k, [(y - t[0] * 3, z - t[1] * 3, 13.6, 32.4, 9), (y + t[0] * 3, z + t[1] * 3, 13.6, 32.4, 9)], "magsteel", 4, 96)
+	y, z, t = R[-1, 0], R[-1, 1], T[-1]
+	loft("Mag_floor", [(y, z, 14.2, 34, 8), (y + t[0] * 5, z + t[1] * 5, 14.2, 34, 8)], "magsteel", 4, 96)
+	box("Mag_lug", 88, 94, -50, -40, 12, "magsteel", 1)
+	# wooden pistol grip and stock
+	loft("Grip", [(-39, -34, 12.4, 25, 4.0), (-43, -44, 12.6, 23.5, 3.4), (-48.5, -57, 12.9, 20, 2.8), (-58, -84, 13.6, 19, 2.6), (-69, -116, 14.4, 20, 2.6), (-76, -137, 14.8, 21.4, 2.8), (-78, -142, 14.0, 20.5, 3.0)], "grip", 110, round_end=2.5)
+	loft("Stock", [(-84, -18, 14.5, 20.5, 4.4), (-96, -19, 15.2, 20.5, 3.8), (-126, -23, 16.2, 21.0, 2.9), (-165, -30, 17.2, 25.5, 2.6), (-230, -44, 18.6, 38, 2.6), (-300, -60, 19.8, 51.5, 2.7), (-348, -71, 20.2, 60.5, 2.8)], "wood", 130, upright=True)
+	loft("Stock_plate", [(-346, -70.6, 20.8, 61.2, 2.9), (-351, -71.6, 20.8, 61.6, 2.9), (-353.5, -72, 19.0, 59.6, 2.9)], "blued", 14, upright=True)
+	plate("Receiver_tang", [(-120, -6, 2), (-86, -2), (-86, 3.6), (-120, -0.6, 2)], 12, "blued", 0.8)
+	rod("Stock_swivel", (-19, -292, -104), (-23, -292, -104), 5, "blued")
+
+
+# ------------------------------------------------------------------ the pump shotgun
+
+def shotgun():
+	rec = plate("Receiver", [(-52, -36, 8), (-30, -43, 5), (150, -43, 3), (166, -40, 3), (166, 17, 4), (6, 18, 22), (-40, 6, 16), (-56, -10, 6)], 35, "blued", 5.0, seg=5)
+	cut(rec, box("port", 62, 138, -9, 11.5, 20, None, 0, 16), box("load", 40, 128, -60, -30, 23, None, 0))
+	box("Receiver_bolt", 60, 140, -11, 12.5, 25, "steel", 2, 0.5)
+	box("Receiver_bolt_line", 98, 100, -9, 11, 1, "dark", 0, 13.2)
+	plate("Receiver_extractor", [(112, 3, 1), (137, 3, 1), (137, 7, 1), (112, 8, 1)], 1.4, "blued", 0.4, 13.4)
+	box("Receiver_lifter", 44, 124, -41, -38, 20, "steel", 1)
+	for s in (1, -1):
+		for i, (y, z) in enumerate([(-12, -31), (40, -31)]):
+			dome("Receiver_pin%d_%d" % (i, s), (s * 17.4, y, z), 3.6, "steel", s, 0.22)
+		lathe("Receiver_screw%d" % s, [(0, 4.2), (s * 0.7, 4.2), (s * 1.1, 3.6)], "blued", axis="x", at=(s * 17.4, 148, -28), n=32)
+	lathe("Receiver_safety", [(-20.5, 3.6), (-20, 4.2), (20, 4.2), (20.5, 3.6)], "steel", axis="x", at=(0, -28, -38))
+	for i in range(9): # matted top
+		box("Receiver_mat%d" % i, 12, 160, 17.3, 18.4, 0.9, "blued", 0.2, (i - 4) * 1.9)
+	# barrel with a raised rib and a brass bead
+	lathe("Barrel", [(150, 14.5), (186, 14.5), (196, 12.8), (330, 11.4), (596, 11.0), (600, 10.6)], "blued")
+	lathe("Barrel_bore", [(599, 9.0), (600.4, 9.0)], "dark")
+	box("Barrel_rib", 168, 594, 14.6, 17.6, 8.6, "blued", 0.6)
+	for i in range(13):
+		box("Barrel_ribpost%d" % i, 172 + i * 34.4, 181 + i * 34.4, 9, 15.5, 5, "blued", 0.5)
+	for i in range(5):
+		box("Barrel_ribline%d" % i, 170, 592, 17.4, 18.0, 0.6, "blued", 0.15, (i - 2) * 1.6)
+	lathe("Barrel_bead", [(0, 1.6), (1.5, 1.6), (2.2, 2.6), (4.0, 2.9), (5.6, 2.2), (6.2, 0.6)], "brass", axis="z", at=(0, 586, 17.4), n=28)
+	# magazine tube under it, cap, the clamp that holds both
+	lathe("Tube", [(150, 12.6), (560, 12.6)], "blued", z=-27)
+	lathe("Tube_cap", [(548, 13.4), (549, 14.6), (580, 14.6), (584, 13.2), (586, 9), (587, 4)], "blued", z=-27, angle=24)
+	for k in range(20): # knurled
+		a = 2 * math.pi * k / 20
+		rod("Tube_knurl%d" % k, (14.2 * math.cos(a), 552, -27 + 14.2 * math.sin(a)), (14.2 * math.cos(a), 576, -27 + 14.2 * math.sin(a)), 1.1, "blued", 10)
+	plate("Barrel_clamp", [(520, -42, 8), (538, -42, 8), (538, 13, 8), (520, 13, 8)], 33, "blued", 5, seg=5)
+	rod("Barrel_clampscrew", (14, 529, -13), (19, 529, -13), 4, "steel")
+	rod("Tube_swivel", (0, 560, -42), (0, 560, -47), 3, "blued")
+	# wooden pump fore-end with finger rings, its steel ends and action bars
+	def rings(t, px, pd, hw, hd):
+		y = 228 + t * 162
+		g = 0.0
+		if 244 < y < 374:
+			g = 1.5 * max(0.0, math.cos(2 * math.pi * (y - 244) / 13)) ** 3
+		k = 1 - g / 26.0
+		return px * k, pd * k
+	loft("Pump", [(228, -25, 20.5, 20.0, 2.8), (234, -25, 23.5, 22.0, 2.7), (262, -25.5, 25.2, 23.4, 2.6), (310, -26, 25.8, 24.2, 2.5), (356, -25.5, 25.2, 23.4, 2.6), (384, -25, 23.2, 21.8, 2.7), (390, -25, 20.5, 20.0, 2.8)], "walnut", 240, 80, upright=True, warp=rings)
+	lathe("Pump_front", [(388, 14), (389, 18.6), (395, 18.6), (397, 16)], "blued", z=-26)
+	lathe("Pump_back", [(221, 16), (223, 18.6), (229, 18.6), (230, 14)], "blued", z=-26)
+	for s in (1, -1):
+		box("Pump_bar%d" % s, 120, 230, -32, -21, 3, "steel", 0.8, s * 15.2)
+	# trigger guard and trigger
+	guard = plate("Trigger_guard", [(-60, -40), (-52, -47, 6), (-38, -72, 14), (14, -75, 14), (30, -58, 7), (48, -44, 4), (48, -40)], 13, "blued", 1.6)
+	cut(guard, plate("gh", [(-40, -47, 4), (-30, -67, 10), (10, -70, 10), (23, -56, 6), (28, -47, 3)], 30, None, 0))
+	plate("Trigger_blade", [(-6, -42), (6, -42), (5, -50, 8), (8, -59, 6), (12, -66, 2), (9, -68, 1.5), (1, -60, 8), (-3, -50, 8)], 7, "steel", 1.4)
+	# walnut stock: slim wrist, half pistol grip, recoil pad
+	top = [(-46, 3.5), (-62, 0), (-84, -9), (-110, -19), (-134, -24.5), (-170, -27.5), (-230, -31), (-300, -34.5), (-372, -37)]
+	low = [(-46, -39.5), (-62, -43.5), (-76, -52), (-88, -69), (-99, -86), (-112, -95), (-126, -97), (-142, -94), (-165, -92.5), (-205, -100), (-290, -126), (-372, -153)]
+	wide = [(-46, 15.6), (-62, 16.2), (-84, 16.0), (-110, 16.6), (-140, 17.8), (-180, 19.4), (-230, 21.0), (-300, 22.6), (-372, 23.2)]
+	ys = np.linspace(-46, -372, 90)
+
+	def curve(c):
+		q = smooth(c, 400)
+		return np.interp(ys, q[::-1, 0], q[::-1, 1])
+	t, l, w = curve(top), curve(low), curve(wide)
+	loft("Stock", [(y, (a + b) / 2, h, (a - b) / 2, 2.35) for y, a, b, h in zip(ys, t, l, w)], "stock", 240, 96, upright=True)
+	loft("Stock_spacer", [(-371, -95, 23.4, 58.8, 2.6), (-374, -95.5, 23.4, 59.0, 2.6)], "dark", 4, upright=True)
+	loft("Stock_pad", [(-374, -95.5, 23.4, 59.0, 2.6), (-394, -99, 23.6, 60.0, 2.6), (-400, -100, 21.0, 57.0, 2.6)], "rubber", 30, upright=True)
+	for i in range(3):
+		loft("Stock_padline%d" % i, [(-380 - i * 5, -97, 23.9, 46, 3), (-382 - i * 5, -97, 23.9, 46, 3)], "dark", 3, upright=True)
+	rod("Stock_swivel", (0, -318, -134), (0, -318, -141), 3.4, "blued")
+
+
+# ------------------------------------------------------------------ the sniper rifle
+
+def sniper():
+	# one-piece olive stock
+	loft("Stock_fore", [(566 - 190, -20, 17, 14, 3.4), (366, -20.5, 20, 17, 3.2), (330, -22, 22.0, 19.5, 3.2), (220, -23.5, 23.0, 21.5, 3.2), (120, -24.5, 23.6, 23.5, 3.2), (40, -25, 23.6, 24.0, 3.2), (-40, -25, 22.4, 24.0, 3.0), (-82, -27, 19.6, 22.5, 2.8)], "olive", 140, upright=True, round_end=3)
+	for s in (1, -1): # long flutes down the fore-end
+		g = loft("flute%d" % s, [(196, -17, 2.0, 3.0, 2), (210, -17, 4.0, 4.6, 2), (330, -16, 4.0, 4.4, 2), (346, -16, 2.0, 2.6, 2)], None, 40, upright=True)
+		for v in g.data.vertices:
+			v.co.x += s * 25.2 * K
+		cut(bpy.data.objects["Stock_fore"], g)
+	loft("Grip", [(-58, -22, 17.5, 33, 2.8), (-63, -34, 17.0, 30, 2.7), (-71, -52, 16.4, 24.5, 2.5), (-82, -78, 16.4, 22, 2.5), (-92, -106, 17.0, 22.5, 2.5), (-99, -126, 17.2, 24, 2.7), (-101, -132, 16.2, 23, 2.8)], "olive", 90, round_end=3)
+	loft("Grip_tex", [(-76, -62, 16.7, 15, 3.6), (-84, -84, 17.2, 15.5, 3.4), (-92, -107, 17.8, 16.5, 3.4), (-95, -115, 17.9, 16.5, 3.6)], "olive_dark", 50, round_end=1.2)
+	loft("Stock_wrist", [(-66, -25, 19.5, 22.5, 2.8), (-96, -29, 18.2, 19.5, 2.6), (-134, -35, 18.4, 19.5, 2.6), (-168, -40, 19.6, 22.5, 2.7), (-186, -43, 20.0, 27, 3.0), (-206, -46, 20.4, 29, 3.4)], "olive", 70, upright=True)
+	butt = plate("Stock_butt", [(-172, -24, 14), (-196, -8, 12), (-398, -8, 4), (-398, -134, 6), (-330, -134, 14), (-262, -100, 22), (-210, -76, 26), (-172, -57, 14)], 42, "olive", 7, seg=6)
+	cut(butt, plate("slot", [(-352, -58, 9), (-268, -58, 9), (-256, -72, 8), (-352, -88, 9)], 80, None, 0))
+	plate("Stock_cheek", [(-208, -9, 3), (-212, 11, 8), (-354, 11, 8), (-358, -9, 3)], 37, "olive_dark", 5, seg=6)
+	for s in (1, -1):
+		lathe("Stock_knob%d" % s, [(s * 20, 7.5), (s * 24, 7.5), (s * 25.4, 6.4)], "black", axis="x", at=(0, -232, -28), n=40)
+		lathe("Stock_knobb%d" % s, [(s * 20, 7.5), (s * 24, 7.5), (s * 25.4, 6.4)], "black", axis="x", at=(0, -330, -28), n=40)
+		lathe("Stock_cup%d" % s, [(s * 22.8, 6), (s * 23.8, 6), (s * 24.2, 5.2)], "black", axis="x", at=(0, 24, -30), n=40)
+		lathe("Stock_cup2%d" % s, [(s * 22.6, 6), (s * 23.6, 6), (s * 24.0, 5.2)], "black", axis="x", at=(0, 150, -30), n=40)
+	plate("Stock_spacer", [(-397, -8, 4), (-403, -8, 4), (-403, -135, 6), (-397, -135, 6)], 41, "black", 5, seg=5)
+	plate("Stock_pad", [(-402, -5, 6), (-417, -5, 8), (-419, -70, 60), (-415, -139, 8), (-402, -139, 6)], 43, "rubber", 6, seg=6)
+	# round steel action, ejection port, recoil lug, rail
+	act = lathe("Receiver", [(-84, 12), (-82, 15.5), (-60, 17.2), (132, 17.2), (134, 16.4)], "blued", z=0)
+	cut(act, box("port", 22, 96, -7, 12.5, 24, None, 0, 14))
+	box("Receiver_lug", 128, 134, -18, 18.5, 33, "blued", 1.6)
+	lathe("Receiver_boltbody", [(-60, 10.2), (120, 10.2)], "steel")
+	plate("Receiver_shroud", [(-112, -8, 5), (-78, -14, 4), (-78, 14, 4), (-106, 11, 7)], 24, "black", 6, seg=5)
+	rail = box("Receiver_rail", -62, 130, 16, 27, 21, "black", 1.2)
+	cut(rail, *[box("rs%d" % i, -56 + i * 13.4, -50 + i * 13.4, 22.6, 40, 60, None, 0) for i in range(14)])
+	# bolt handle, swept back, round knob
+	rod("Bolt_root", (13, -18, 0), (21, -20, -3), 6.2, "steel")
+	rod("Bolt_arm", (18, -19, -2), (46, -32, -20), 4.2, "steel", r2=3.8)
+	lathe("Bolt_collar", [(0, 4.6), (2.5, 4.6)], "steel", axis="x", at=(45, -32.5, -20.5))
+	o = lathe("Bolt_knob", [(10.2 * math.cos(math.pi * (1 - i / 22)), max(0.2, 10.2 * math.sin(math.pi * i / 22))) for i in range(23)], "black", axis="x", at=(52, -36, -25), angle=60)
+	# heavy barrel with flutes, muzzle brake
+	brl = lathe("Barrel", [(130, 15.6), (170, 15.2), (230, 12.6), (600, 11.2), (606, 11.2)], "blued")
+	for k in range(6):
+		a = math.pi / 6 + k * math.pi / 3
+		cut(brl, rod("fl%d" % k, (13.2 * math.cos(a), 285, 13.2 * math.sin(a)), (12.6 * math.cos(a), 560, 12.6 * math.sin(a)), 2.9, None, 16))
+	brake = lathe("Barrel_brake", [(602, 12.2), (604, 14.2), (612, 15.6), (668, 15.6), (672, 14.4), (673, 12)], "black")
+	cut(brake, *[plate("bp%d" % i, [(620 + i * 16, -7, 2.5), (628 + i * 16, -7, 2.5), (630 + i * 16, 7, 2.5), (622 + i * 16, 7, 2.5)], 60, None, 0) for i in range(3)], lathe("bb", [(606, 6), (700, 6)], None))
+	lathe("Barrel_bore", [(606, 5.9), (607, 5.9)], "dark")
+	# trigger, guard, magazine
+	guard = plate("Trigger_guard", [(-52, -44), (-46, -50, 3), (-34, -74, 12), (14, -77, 12), (26, -60, 5), (32, -50, 3), (36, -44)], 13, "black", 1.4)
+	cut(guard, plate("gh", [(-40, -50, 2), (-30, -70, 9), (11, -73, 9), (21, -59, 5), (24, -50, 2)], 30, None, 0))
+	plate("Trigger_blade", [(-5, -44), (5, -44), (4, -51, 8), (7, -60, 6), (11, -67, 2), (8, -69, 1.5), (0, -61, 8), (-3, -51, 8)], 7, "steel", 1.4)
+	plate("Clip", [(38, -44), (112, -44), (112, -84, 4), (40, -90, 4)], 27, "black", 2.2)
+	for s in (1, -1):
+		for i in range(3):
+			plate("Clip_rib%d_%d" % (i, s), [(50 + i * 20, -52, 2), (56 + i * 20, -52, 2), (56 + i * 20, -82, 2), (50 + i * 20, -82, 2)], 1.6, "black", 0.5, s * 13.8)
+	plate("Clip_floor", [(36, -83.5, 2), (115, -78, 2), (115, -86, 3), (37, -93, 3)], 30, "black", 1.6)
+	# the scope on two rings
+	Z = 62
+	lathe("Scope", [(-168, 17.5), (-166, 21), (-150, 21.6), (-128, 21.6), (-120, 19.8), (-112, 15.4), (-100, 15.2), (112, 15.2), (124, 17.6), (162, 27.0), (170, 28.2), (232, 28.2), (235, 27.2), (236, 25.6)], "scope", z=Z, angle=20)
+	for i in range(26): # zoom ring
+		a = 2 * math.pi * i / 26
+		rod("Scope_zoom%d" % i, (21.4 * math.cos(a), -147, Z + 21.4 * math.sin(a)), (21.4 * math.cos(a), -131, Z + 21.4 * math.sin(a)), 1.2, "scope", 10)
+	lathe("Scope_eye", [(-172, 16), (-171, 21.5), (-160, 22.4), (-156, 22.0), (-154, 20)], "rubber", z=Z)
+	lathe("Scope_glass0", [(-172.4, 15.6), (-171.6, 15.6)], "lens", z=Z)
+	lathe("Scope_glass1", [(235.2, 25), (236.4, 25)], "lens", z=Z)
+	lathe("Scope_saddle", [(-20, 15.4), (-16, 18.6), (28, 18.6), (32, 15.4)], "scope", z=Z)
+
+	def turret(nm, axis, at):
+		lathe("Scope_%s" % nm, [(15, 11.5), (19, 11.5), (20, 13.4), (33, 13.4), (34.4, 12.4), (35, 9)], "scope", axis=axis, at=at)
+		for i in range(22):
+			a = 2 * math.pi * i / 22
+			c, s = 13.2 * math.cos(a), 13.2 * math.sin(a)
+			p = (lambda t: (at[0] + t, at[1] + c, at[2] + s)) if axis == "x" else (lambda t: (at[0] + c, at[1] + s, at[2] + t))
+			rod("Scope_%s_k%d" % (nm, i), p(24), p(32.5), 0.9, "scope", 8)
+	turret("top", "z", (0, 6, Z))
+	turret("side", "x", (0, 6, Z))
+	for i, y in enumerate((-70, 76)):
+		lathe("Scope_ring%d" % i, [(y - 11, 17.6), (y - 10, 18.8), (y + 10, 18.8), (y + 11, 17.6)], "black", z=Z)
+		box("Scope_base%d" % i, y - 11, y + 11, 22, 52, 24, "black", 1.8)
+		box("Scope_clamp%d" % i, y - 9, y + 9, 17, 30, 31, "black", 1.8)
+		for s in (1, -1):
+			box("Scope_ear%d_%d" % (i, s), y - 10.5, y + 10.5, Z - 5, Z + 5, 7, "black", 1.2, s * 19.6)
+			for j in (-5.5, 5.5):
+				lathe("Scope_bolt%d_%d_%d" % (i, s, j), [(0, 2.4), (2.2, 2.4), (2.6, 1.8)], "steel", axis="z", at=(s * 19.8, y + j, Z + 4.6), n=20)
+		lathe("Scope_nut%d" % i, [(15, 5), (20, 5), (20.8, 4.2)], "steel", axis="x", at=(0, y, 23.5), n=6, angle=20)
+
+
+# ------------------------------------------------------------------ pictures
+
+def studio(size, samples):
+	sc = bpy.context.scene
+	sc.render.engine = "CYCLES"
+	sc.cycles.samples = samples
+	sc.cycles.use_denoising = True
+	pr = bpy.context.preferences.addons["cycles"].preferences
+	for t in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+		try:
+			pr.compute_device_type = t
+			pr.get_devices()
+			if any(d.type == t for d in pr.devices):
+				for d in pr.devices:
+					d.use = True
+				sc.cycles.device = "GPU"
+				break
+		except TypeError:
+			pass
+	sc.render.resolution_x = sc.render.resolution_y = size
+	sc.render.film_transparent = False
+	sc.view_settings.view_transform = "Standard"
+	w = bpy.data.worlds.new("w")
+	sc.world = w
+	w.use_nodes = True
+	nt = w.node_tree
+	nt.nodes.clear()
+	o = nt.nodes.new("ShaderNodeOutputWorld")
+	lp = nt.nodes.new("ShaderNodeLightPath")
+	mx = nt.nodes.new("ShaderNodeMixShader")
+	# the gun is lit by a soft bright room with a gradient; the camera sees plain white
+	tc = nt.nodes.new("ShaderNodeTexCoord")
+	sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+	rp = nt.nodes.new("ShaderNodeValToRGB")
+	e = rp.color_ramp.elements
+	e[0].position, e[0].color = 0.15, (0.20, 0.20, 0.21, 1)
+	e[1].position, e[1].color = 0.85, (1.25, 1.25, 1.28, 1)
+	mr = nt.nodes.new("ShaderNodeMapRange")
+	mr.inputs["From Min"].default_value = -1
+	a, b = nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeBackground")
+	b.inputs[0].default_value = (1, 1, 1, 1)
+	b.inputs[1].default_value = 1.0
+	nt.links.new(tc.outputs["Generated"], sp.inputs[0])
+	nt.links.new(sp.outputs["Z"], mr.inputs["Value"])
+	nt.links.new(mr.outputs[0], rp.inputs[0])
+	nt.links.new(rp.outputs[0], a.inputs[0])
+	a.inputs[1].default_value = float(OPT.get("sky", 0.95))
+	nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+	nt.links.new(a.outputs[0], mx.inputs[1])
+	nt.links.new(b.outputs[0], mx.inputs[2])
+	nt.links.new(mx.outputs[0], o.inputs[0])
+
+
+def light(d, at, size, power):
+	l = bpy.data.lights.new("l", "AREA")
+	l.shape = "RECTANGLE"
+	l.size, l.size_y, l.energy = size[0], size[1], power
+	ob = bpy.data.objects.new("l", l)
+	bpy.context.scene.collection.objects.link(ob)
+	ob.location = at
+	ob.rotation_euler = Vector(d).to_track_quat("-Z", "Y").to_euler()
+
+
+def shoot(name, size, samples):
+	sc = bpy.context.scene
+	dg = bpy.context.evaluated_depsgraph_get()
+	lo, hi = Vector((9, 9, 9)), Vector((-9, -9, -9))
+	for ob in sc.objects:
+		if ob.type != "MESH" or ob.hide_render:
+			continue
+		me = ob.evaluated_get(dg).to_mesh()
+		for v in me.vertices:
+			for i in range(3):
+				lo[i], hi[i] = min(lo[i], v.co[i]), max(hi[i], v.co[i])
+	c = (lo + hi) / 2
+	print(name, "mm from", [round(v / K) for v in lo], "to", [round(v / K) for v in hi])
+	cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+	sc.collection.objects.link(cam)
+	sc.camera = cam
+	cam.data.type = "ORTHO"
+	cam.data.ortho_scale = (hi.y - lo.y) * 1.06
+	cam.data.clip_start = 0.01
+	views = {"front": (1, 0, 0), "back": (-1, 0, 0), "left": (0, 1, 0), "right": (0, -1, 0)}
+	if QUICK:
+		views = {"front": (1, 0, 0), "back": (-1, 0, 0), "three": (1, 0.75, 0.45), "top": (0.75, -0.9, 0.9)}
+	for v, d in views.items():
+		d = Vector(d).normalized()
+		cam.location = c + d * 2.5
+		cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+		for ob in [o for o in sc.objects if o.type == "LIGHT"]:
+			bpy.data.objects.remove(ob)
+		side = Vector((0, 0, 1)).cross(d).normalized()
+		light(-(d + Vector((0, 0, 1.6)) - side * 0.5), c + (d + Vector((0, 0, 1.6)) - side * 0.5) * 0.9, (1.6, 0.35), 13)
+		light(-(d * 1.4 + side), c + (d * 1.4 + side) * 0.9, (0.4, 1.2), 5)
+		if v in ("front", "back"):
+			sc.render.resolution_y = size
+		sc.render.filepath = OUT + "%s_%s.png" % (name, v)
+		bpy.ops.render.render(write_still=True)
+
+
+for g in WANT:
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	MATS.clear()
+	{"ak47": ak47, "shotgun": shotgun, "sniper": sniper}[g]()
+	studio(int(OPT.get("size", 1100 if QUICK else 2048)), int(OPT.get("samples", 24 if QUICK else 128)))
+	shoot(g, int(OPT.get("size", 1100 if QUICK else 2048)), 0)
+	bpy.ops.wm.save_as_mainfile(filepath=OUT + g + ".blend")

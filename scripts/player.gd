@@ -147,10 +147,10 @@ var flashlight: SpotLight3D # hunters carry one at night
 var flashlight_on := true # owner: toggle with L; synced so the beam hides for everyone
 var flashlight_depleted := false # owner: the battery ran out, waiting to recharge enough to come back
 var battery := 1.0 # owner: flashlight charge, local HUD only
-const AK_VIEW_POS := Vector3(0.21, -0.2, -0.52) # first-person gun placement (camera space)
-const SHOTGUN_VIEW_POS := Vector3(0.2, -0.21, -0.55)
-const SNIPER_VIEW_POS := Vector3(0.19, -0.215, -0.64)
-const AK_ADS_POS := Vector3(0.0, -0.118, -0.4) # AK raised to the sights (camera space)
+const AK_VIEW_POS := Vector3(0.19, -0.185, -0.43) # first-person gun placement (camera space)
+const SHOTGUN_VIEW_POS := Vector3(0.185, -0.19, -0.45)
+const SNIPER_VIEW_POS := Vector3(0.185, -0.225, -0.5)
+const AK_ADS_POS := Vector3(0.0, -0.0885, -0.36) # the eye looks through the rear notch at the front post
 const VIEW_GUN_YAW := 4.0 # degrees: muzzle angled slightly in towards the crosshair
 var zoomed := false # owner: looking through the sniper scope
 var _bob_t := 0.0 # view model walk bob phase
@@ -1529,11 +1529,10 @@ func _update_arms(_delta: float, gun: Node3D) -> void:
 		return
 	var kind := 2 if gun == sniper_view else (1 if gun == shotgun_view else 0)
 	var w := _work_amount()
-	if kind > 0:
-		Weapons.work(gun, w)
 	var s := -1.0
 	if kind == 0 and _reload_tween and _reload_tween.is_valid() and _reload_tween.is_running():
 		s = _reload_tween.get_total_elapsed_time()
+	Weapons.work(gun, w if kind > 0 else HunterBody.ak_slide(s, _since_shot))
 	_arms.hold(gun, kind, s, _reload_mag, w, _work_t, _throw_t, 1.0 - smoothstep(0.05, 0.16, _since_shot))
 
 

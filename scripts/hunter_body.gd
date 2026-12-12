@@ -27,8 +27,6 @@ const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05
 const THROW_TIME := 0.62
 const THROW_RELEASE := 0.36 # of THROW_TIME: the grenade leaves the hand (GrenadeLook shows it from here on)
-const AK_HANDLE := Vector3(0.052, -0.03, -0.185) # the AK's charging handle, and how far the hand pulls it
-const AK_RACK := 0.065
 
 const TINT_SHADER := "shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -437,7 +435,7 @@ func _gun_arms(breathe: float) -> void:
 	var rb := Basis.from_euler(rot)
 	var g := Transform3D(rb, at + rb * off) * Transform3D(Basis.IDENTITY, -_sh)
 	mount.transform = g * _mount_rest
-	Weapons.work(gun, pm)
+	Weapons.work(gun, pm if gun_kind > 0 else ak_slide(_reload * PH.AK_RELOAD_TIME if _reload >= 0.0 else -1.0, _since_fire))
 	# Hands: each in its own grip on the gun, unless it is busy.
 	var at_gun := mount.transform * gun.transform
 	if _reload >= 0.0:
@@ -548,13 +546,23 @@ func _reload_hands(g: Transform3D, s: float) -> void:
 	_carry_mag(has_mag, _hand_l * grip.affine_inverse())
 
 
+## How far back the AK's charging handle is pulled, `s` seconds into the reload.
+static func rack(s: float) -> float:
+	return smoothstep(1.44, 1.51, s) * (1.0 - smoothstep(1.52, 1.59, s))
+
+
+## The AK's charging handle, 0..1: pulled in a reload (`s` seconds in, -1 = none), and thrown back by every shot.
+static func ak_slide(s: float, since_shot: float) -> float:
+	return maxf(rack(s), sin(clampf(since_shot / 0.08, 0.0, 1.0) * PI))
+
+
 ## Shared with the first-person arms: `t` = the left hand while it has the magazine. The right hand racks it.
 func reload_hands(g: Transform3D, s: float, t: Transform3D) -> void:
 	gun_hands(g, 0, 0.0, -1.0, 0.0)
 	_to_hand(0, t, fingers("mag_left"), smoothstep(0.0, 0.17, s) * (1.0 - smoothstep(1.16, 1.4, s)))
-	var pull := smoothstep(1.44, 1.51, s) * (1.0 - smoothstep(1.52, 1.59, s))
+	var pull := rack(s)
 	var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
-	var rack := g * Transform3D(Basis.IDENTITY, AK_HANDLE - k0 + Vector3(0, 0, AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
+	var rack := g * Transform3D(Basis.IDENTITY, Weapons.AK_HANDLE - k0 + Vector3(0, 0, Weapons.AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
 	_to_hand(1, rack, fingers("bolt_right"), smoothstep(1.16, 1.4, s) * (1.0 - smoothstep(1.6, 1.78, s)))
 
 
