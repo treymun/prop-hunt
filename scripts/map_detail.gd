@@ -235,7 +235,7 @@ static func dress(map: Node3D, d: Dictionary, map_id: int) -> void:
 		rng.seed = int(d["seed"]) * 31 + 7
 		var blockers := _wall_blockers(map, d)
 		n_decor = _wall_decor(decor, rng, d, map_id, boxes, blockers)
-		n_switch = _switches(decor, d, boxes)
+		n_switch = _switches(decor, d, boxes, map_id)
 	if map_id == 2:
 		_curtains(decor, d)
 	decor.commit(map, "WallDetail", false)
@@ -258,6 +258,8 @@ static func _floor_levels(d: Dictionary) -> Array:
 static func _furniture(b: Batch, d: Dictionary, boxes: Array) -> int:
 	var items: Array = [] # [center, size, color, kind, has_top]
 	for blk: Dictionary in d["blocks"]:
+		if bool(blk.get("plain", false)):
+			continue # pallet loads, conveyors: boxes that must not grow drawers
 		var r: Vector4 = blk["r"]
 		var h := float(blk["h"])
 		items.append([Vector3(r.x, h * 0.5, r.y), Vector3(r.z, h, r.w), blk.get("color", Color(0.4, 0.32, 0.25)),
@@ -423,7 +425,7 @@ static func _wall_blockers(map: Node3D, d: Dictionary) -> Array:
 		var yaw := int(round(float(w[2]))) % 180
 		var size := Vector3(s.x + 0.6, s.y + 0.6, 0.8) if yaw == 0 else Vector3(0.8, s.y + 0.6, s.x + 0.6)
 		out.append(AABB(c - size * 0.5, size))
-	for dw in d.get("doorways", []):
+	for dw in d.get("doorways", []) + d.get("gaps", []):
 		var p: Vector2 = dw[0]
 		var wd := float(dw[1]) + 1.2
 		var size := Vector3(wd, wall_h * 2.0, 1.2) if str(dw[2]) == "x" else Vector3(1.2, wall_h * 2.0, wd)
@@ -687,10 +689,12 @@ static func _flat(b: Batch, c: Vector3, nrm: Vector3, axis: String, w: float, h:
 
 
 ## Light switch plates beside every interior doorway, on each side that is indoors.
-static func _switches(b: Batch, d: Dictionary, boxes: Array) -> int:
+static func _switches(b: Batch, d: Dictionary, boxes: Array, map_id: int) -> int:
 	var n := 0
 	var levels := _floor_levels(d)
 	for dw in d.get("doorways", []):
+		if dw.size() > 4 and float(dw[4]) > 1.0 and levels.size() == 1:
+			continue # a door upstairs only: no switch beside the solid wall under it
 		var p: Vector2 = dw[0]
 		var wd := float(dw[1])
 		var axis := str(dw[2])
@@ -712,6 +716,8 @@ static func _switches(b: Batch, d: Dictionary, boxes: Array) -> int:
 				if not MapBuilder._blocked(boxes, d, spot + nrm * s * (face - 0.04), lv + 1.0, lv + 1.4):
 					continue
 				var c := spot + nrm * s * face
+				if not _indoor(d, map_id, Vector3(c.x + nrm.x * s, lv + 1.2, c.y + nrm.y * s)):
+					continue
 				var n3 := Vector3(nrm.x * s, 0, nrm.y * s)
 				var ax := "x" if axis == "x" else "z"
 				_flat(b, Vector3(c.x, lv + 1.2, c.y), n3, ax, 0.085, 0.12, 0.012, Color(0.93, 0.92, 0.88), "painted")

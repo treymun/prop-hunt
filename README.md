@@ -133,6 +133,7 @@ Open the project in Godot and use Project > Export > "Windows Desktop", or:
 ```
 godot --headless --path . --export-release "Windows Desktop" builds/PropHunt.exe
 ```
+On the owner's PC, `tools/build.ps1` does this too, after checking every map for mistakes.
 Everyone must run the same version.
 
 ## For developers / AI agents

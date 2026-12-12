@@ -56,7 +56,10 @@ extends RefCounted
 ##   beams: [[Vector3 center, Vector3 size, Color]]  non-colliding roof trusses
 ##   hang_lights: [[Vector3 pos, Color, range, energy]] hanging lamps with chains
 ##   signs: [[Vector3 pos, yaw, String text, width, Color]] wall signs
-##   doorways: [[Vector2 centre, width, "x"|"z"]]    door frames with infill above
+##   doorways: [[Vector2 centre, width, "x"|"z", frame?, floor y?, head height?]]    door frames with infill
+##             above; head height > 0 = the map builds the wall over the opening itself
+##   gaps: [[Vector2 centre, width, "x"|"z", name, floor y?]]    openings in fences and hedges: no frame, but
+##             props keep clear of them and tools/map_check.gd tests them like doors
 ##   railings: [[Vector3 a, Vector3 b, Color]]        solid waist-high balustrade between floor points
 ##   bushes: [[Vector3 base, radius]]                 leafy shrubs, round crowns (visual only)
 ##   scatter_blockers: [[Vector2 centre, radius, floor_y?]] invisible spots decoys must not spawn on (tree
@@ -250,13 +253,14 @@ static func _def_warehouse() -> Dictionary:
 	marks.append([Rect2(25.7, -14.3, 2.6, 3.4), Color(0.2, 0.45, 0.25)])
 
 	# --- accent walls, pegboard and the roller door on the loading bay
-	panels = [
+	# (append, never `panels =`: until 1.21.0 that threw away the skylight glass, bars and roof seams)
+	panels.append_array([
 		[Vector3(-25.15, 1.2, 29.70), Vector3(9.0, 2.0, 0.02), Color(0.34, 0.17, 0.18), "fabric"], # rec accent wall
 		[Vector3(20.0, 1.1, -29.70), Vector3(16.0, 1.7, 0.02), Color(0.22, 0.25, 0.28), "painted_metal"], # staging wall
 		[Vector3(-29.70, 1.25, -20.0), Vector3(0.02, 0.35, 18.0), Color(0.95, 0.75, 0.2), "painted"], # storage stripe
 		[Vector3(-26.5, 1.9, -10.26), Vector3(6.4, 1.0, 0.02), Color(0.52, 0.42, 0.3), "wood"], # pegboard
 		[Vector3(29.745, 1.6, 0.0), Vector3(0.008, 3.1, 8.0), Color(0.52, 0.54, 0.55), "metal"], # roller door
-	]
+	])
 	for sy: float in [0.55, 0.95, 1.35, 1.75, 2.15, 2.55]:
 		panels.append([Vector3(29.735, sy, 0.0), Vector3(0.008, 0.06, 8.0), Color(0.4, 0.42, 0.44), "metal"])
 	panels.append([Vector3(29.70, 3.22, 0.0), Vector3(0.02, 0.28, 8.4), hud_yellow, "painted"])
@@ -278,9 +282,9 @@ static func _def_warehouse() -> Dictionary:
 	panels.append([Vector3(26.5, 1.9, 29.69), Vector3(2.7, 1.2, 0.02), Color(0.3, 0.32, 0.34), "metal"])
 	panels.append([Vector3(29.66, 1.6, 16.6), Vector3(0.04, 1.0, 2.4), Color(0.92, 0.92, 0.9), "painted"])
 	# First aid box and green cross; security office monitor wall; tool crib pegboard.
-	panels.append([Vector3(21.32, 1.7, 11.4), Vector3(0.06, 0.6, 0.5), Color(0.92, 0.92, 0.9), "painted"])
-	panels.append([Vector3(21.28, 1.7, 11.4), Vector3(0.02, 0.3, 0.1), Color(0.2, 0.55, 0.3), "painted"])
-	panels.append([Vector3(21.28, 1.7, 11.4), Vector3(0.02, 0.1, 0.3), Color(0.2, 0.55, 0.3), "painted"])
+	panels.append([Vector3(21.32, 1.7, 10.95), Vector3(0.06, 0.6, 0.5), Color(0.92, 0.92, 0.9), "painted"])
+	panels.append([Vector3(21.28, 1.7, 10.95), Vector3(0.02, 0.3, 0.1), Color(0.2, 0.55, 0.3), "painted"])
+	panels.append([Vector3(21.28, 1.7, 10.95), Vector3(0.02, 0.1, 0.3), Color(0.2, 0.55, 0.3), "painted"])
 	for mx: float in [-19.2, -17.8, -16.4]:
 		panels.append([Vector3(mx, 2.05, 29.66), Vector3(1.2, 0.7, 0.05), Color(0.1, 0.11, 0.13), "painted_metal"])
 		panels.append([Vector3(mx, 2.05, 29.63), Vector3(1.05, 0.58, 0.01), Color(0.2, 0.32, 0.36), "painted"])
@@ -460,13 +464,13 @@ static func _def_warehouse() -> Dictionary:
 	for duct_z: float in [-20.0, -8.0, 4.0, 16.0]:
 		panels.append([Vector3(6.9, 3.84, duct_z), Vector3(1.1, 0.12, 1.4), Color(0.5, 0.52, 0.54), "metal"])
 	hang = [
-		[Vector3(0, 2.9, -20), warm, 11.0, 3.6],
-		[Vector3(0, 2.9, 20), warm, 11.0, 3.6],
+		[Vector3(2.5, 2.9, -20), warm, 11.0, 3.6, 4.0], # from a skylight bar, over the aisle
+		[Vector3(2.5, 2.9, 20), warm, 11.0, 3.6, 4.0],
 		[Vector3(-20, 2.9, -12), cool, 10.0, 3.6],
 		[Vector3(-20, 2.9, -26), cool, 10.0, 3.4],
 		[Vector3(-26, 2.7, -10.7), amber, 6.0, 3.2],
-		[Vector3(20, 2.9, 3), cool, 11.0, 3.8],
-		[Vector3(-20, 2.9, 0), warm, 11.0, 3.8],
+		[Vector3(20, 2.9, 3), cool, 11.0, 3.8, 3.9],
+		[Vector3(-20, 2.9, 0), warm, 11.0, 3.8, 3.9],
 		[Vector3(20, 2.9, -26), warm, 12.0, 4.0],
 		[Vector3(27.5, 2.8, -26), amber, 8.0, 3.4],
 		[Vector3(-25.2, 2.9, 25.6), purple, 6.0, 3.0],
@@ -476,16 +480,16 @@ static func _def_warehouse() -> Dictionary:
 
 	# --- room signs mounted above the door frames and on the long walls
 	signs = [
-		[Vector3(20.0, 2.62, 10.3), 180.0, "STAFF AREA", 2.2, Color(0.1, 0.3, 0.28)],
-		[Vector3(10.3, 2.62, 20.0), 270.0, "STAFF AREA", 2.2, Color(0.1, 0.3, 0.28)],
-		[Vector3(-20.0, 2.62, 10.3), 180.0, "WORKSHOP & REC", 2.6, Color(0.36, 0.12, 0.14)],
-		[Vector3(-10.3, 2.62, 20.0), 90.0, "WORKSHOP & REC", 2.6, Color(0.36, 0.12, 0.14)],
+		[Vector3(20.0, 2.62, 10.3), 180.0, "STAFF AREA", 2.0, Color(0.1, 0.3, 0.28)],
+		[Vector3(10.3, 2.62, 20.0), 270.0, "STAFF AREA", 2.0, Color(0.1, 0.3, 0.28)],
+		[Vector3(-20.0, 2.62, 10.3), 180.0, "WORKSHOP", 2.0, Color(0.36, 0.12, 0.14)],
+		[Vector3(-10.3, 2.62, 20.0), 90.0, "WORKSHOP", 2.0, Color(0.36, 0.12, 0.14)],
 		[Vector3(-20.0, 2.62, -10.3), 0.0, "STORAGE", 2.0, Color(0.2, 0.22, 0.2)],
 		[Vector3(-10.3, 2.62, -20.0), 90.0, "STORAGE", 2.0, Color(0.2, 0.22, 0.2)],
 		[Vector3(27.8, 2.62, 9.88), 180.0, "DRIVERS", 1.3, Color(0.2, 0.24, 0.24)],
-		[Vector3(13.75, 2.62, 21.32), 0.0, "BREAK ROOM", 1.6, Color(0.1, 0.3, 0.28)],
+		[Vector3(13.75, 2.62, 21.32), 0.0, "BREAK ROOM", 1.5, Color(0.1, 0.3, 0.28)],
 		[Vector3(20.25, 2.62, 21.32), 0.0, "KITCHEN", 1.3, Color(0.1, 0.3, 0.28)],
-		[Vector3(26.5, 2.62, 21.32), 0.0, "SHIFT OFFICE", 1.7, Color(0.16, 0.22, 0.34)],
+		[Vector3(26.5, 2.62, 21.32), 0.0, "SHIFT OFFICE", 1.5, Color(0.16, 0.22, 0.34)],
 		[Vector3(12.5, 2.62, 18.68), 180.0, "LOCKERS", 1.3, Color(0.2, 0.24, 0.24)],
 		[Vector3(18.68, 2.62, 12.2), 270.0, "MEN", 0.9, Color(0.16, 0.28, 0.42)],
 		[Vector3(18.68, 2.62, 16.6), 270.0, "WOMEN", 1.0, Color(0.42, 0.18, 0.3)],
@@ -498,16 +502,16 @@ static func _def_warehouse() -> Dictionary:
 		[Vector3(-25.6, 2.62, 18.68), 180.0, "TOOL CRIB", 1.3, Color(0.36, 0.26, 0.12)],
 		[Vector3(-18.68, 2.62, 12.2), 90.0, "CLEANER", 1.2, Color(0.2, 0.24, 0.24)],
 		[Vector3(-14.4, 2.62, 18.68), 180.0, "PPE", 0.8, Color(0.52, 0.4, 0.1)],
-		[Vector3(29.70, 2.5, -9.0), 270.0, "LOADING BAY 1", 3.0, Color(0.42, 0.25, 0.08)],
-		[Vector3(20, 3.7, -29.70), 0.0, "HUNTER STAGING", 3.2, Color(0.3, 0.1, 0.1)],
+		[Vector3(29.70, 2.95, -7.0), 270.0, "LOADING BAY 1", 3.0, Color(0.42, 0.25, 0.08)],
+		[Vector3(28.1, 2.75, -29.70), 0.0, "HUNTER STAGING", 2.6, Color(0.3, 0.1, 0.1)],
 		[Vector3(-29.70, 2.5, 8.5), 90.0, "DISPATCH", 2.4, Color(0.1, 0.16, 0.3)],
 		[Vector3(-29.70, 2.75, -4.8), 90.0, "PARCELS OUT", 2.0, Color(0.2, 0.3, 0.22)],
 		[Vector3(-29.70, 3.35, -11.5), 90.0, "FIRE HOSE", 1.6, Color(0.5, 0.12, 0.1)],
 		[Vector3(12.4, 2.65, -29.63), 0.0, "EQUIPMENT", 1.6, Color(0.25, 0.3, 0.36)],
 		[Vector3(29.62, 2.98, -28.0), 270.0, "BRIEFING", 1.5, Color(0.32, 0.18, 0.16)],
-		[Vector3(29.70, 2.2, -6.2), 270.0, "DOCK LEVELER", 1.8, Color(0.36, 0.28, 0.12)],
+		[Vector3(29.70, 2.2, -5.5), 270.0, "DOCK LEVELER", 1.6, Color(0.36, 0.28, 0.12)],
 		[Vector3(29.70, 2.45, 6.5), 270.0, "FORKLIFT ZONE", 2.2, Color(0.52, 0.4, 0.1)],
-		[Vector3(29.70, 3.6, -12.0), 270.0, "NO SMOKING", 1.5, Color(0.55, 0.14, 0.12)],
+		[Vector3(29.70, 2.1, -12.7), 270.0, "NO SMOKING", 1.5, Color(0.55, 0.14, 0.12)],
 		[Vector3(29.70, 2.6, -12.7), 270.0, "CHARGING", 1.4, Color(0.2, 0.42, 0.24)],
 		[Vector3(-14.45, 2.75, -14.6), 90.0, "RACK A", 1.2, Color(0.22, 0.24, 0.24)],
 		[Vector3(-14.45, 2.75, -19.4), 90.0, "RACK B", 1.2, Color(0.22, 0.24, 0.24)],
@@ -1315,7 +1319,7 @@ static func _def_warehouse() -> Dictionary:
 		[102, 29.29, 0.0, 5.4, 271.4], [102, 29.28, 0.0, 6.2, 272.6], [102, 29.28, 0.0, 7.0, 272.3], [125, 26.9, 0.0, 4.7, 1.5],
 		[125, 25.4, 0.0, 4.7, -0.3], [125, 26.9, 0.0, -4.7, -1.5], [3, 27.9, 0.0, -6.4, 17.3], [3, 27.9, 0.0, 6.0, -1.8],
 		[3, 24.4, 0.0, -4.7, 10.1], [18, 13.2, 0.95, 8.2, 180.0], [binders, 14.1, 0.95, 8.2, 8.0], [binders, 14.4, 0.95, 8.25, 5.1],
-		[mug, 14.75, 0.95, 7.9, 11.7], [14, 13.6, 0.0, 7.0, 182.6], [8, 10.6, 0.0, 8.9, 0.0], [54, 29.4, 0.0, -8.6, 270.0]
+		[mug, 14.75, 0.95, 7.9, 11.7], [14, 13.6, 0.0, 7.0, 182.6], [8, 11.6, 0.0, 9.52, 0.0], [54, 29.4, 0.0, -8.6, 270.0]
 	])
 	# Packing bay: three packing tables with stock, parcel shelves on the wall, outgoing pallets, dispatch desk
 	_put(fixed, [
@@ -1367,7 +1371,7 @@ static func _def_warehouse() -> Dictionary:
 		[14, 27.8, 0.0, 27.15, 181.6], [binders, 27.15, 0.75, 28.3, 6.2], [pencil_cup, 25.3, 0.75, 28.35, 0.0], [desk_fan, 28.3, 0.75, 28.3, 200.0],
 		[17, 29.37, 0.0, 22.0, 270.0], [17, 29.37, 0.0, 22.55, 270.0], [17, 29.37, 0.0, 23.1, 270.0], [17, 29.37, 0.0, 23.65, 270.0],
 		[archive, 29.4, 0.0, 24.5, 95.4], [archive, 29.4, 0.38, 24.5, 91.5], [archive, 29.4, 0.0, 25.05, 88.4], [7, 23.38, 0.0, 25.2, 90.0],
-		[16, 23.4, 0.9, 25.2, 90.0], [binders, 23.45, 0.9, 24.6, 90.0], [14, 25.9, 0.0, 24.2, 73.2], [6, 28.0, 0.0, 21.8, -8.2],
+		[16, 23.4, 0.9, 25.2, 90.0], [binders, 23.45, 0.9, 24.76, 90.0], [14, 25.9, 0.0, 24.2, 73.2], [6, 28.0, 0.0, 21.8, -8.2],
 		[15, 29.2, 0.0, 29.2, 0.0]
 	])
 	# Locker room: two locker runs, a bench down the middle with kit, coat rack
@@ -1383,7 +1387,7 @@ static func _def_warehouse() -> Dictionary:
 	# Men's toilets: two stalls, basins on the corridor wall, paper stock and a bin
 	_put(fixed, [
 		[25, 15.48, 0.0, 10.82, 90.0], [loo_roll, 15.35, 0.0, 10.4, 3.2], [25, 15.48, 0.0, 12.27, 90.0], [loo_roll, 15.35, 0.0, 11.85, -2.3],
-		[26, 18.42, 0.0, 13.7, 270.0], [6, 18.4, 0.0, 10.45, -0.4], [loo_roll, 17.85, 0.0, 10.4, -14.0], [loo_roll, 17.85, 0.45, 10.4, -20.0]
+		[26, 18.42, 0.0, 13.7, 270.0], [6, 18.38, 0.0, 10.55, -0.4], [loo_roll, 17.85, 0.0, 10.4, -14.0], [loo_roll, 17.85, 0.45, 10.4, -20.0]
 	])
 	# Women's toilets: two stalls, basins on the corridor wall, paper stock and a bin
 	_put(fixed, [
@@ -1392,15 +1396,15 @@ static func _def_warehouse() -> Dictionary:
 	])
 	# First aid room: treatment couch, cabinet with towels, basin, chair and water
 	_put(fixed, [
-		[cushion, 21.75, 0.62, 10.6, 9.0], [towels, 22.9, 0.62, 10.6, 2.8], [7, 24.6, 0.0, 14.1, 180.0], [towels, 24.25, 0.9, 14.1, -5.6],
-		[towels, 24.85, 0.9, 14.1, -0.9], [26, 25.22, 0.0, 11.4, 270.0], [14, 23.4, 0.0, 12.5, 201.9], [54, 21.45, 0.0, 13.95, 90.0],
-		[6, 25.0, 0.0, 10.45, 0.9]
+		[cushion, 21.75, 0.62, 10.6, 9.0], [towels, 22.9, 0.62, 10.6, 2.8], [7, 24.6, 0.0, 14.03, 180.0], [towels, 24.25, 0.9, 14.03, -5.6],
+		[towels, 24.85, 0.9, 14.03, -0.9], [26, 25.22, 0.0, 11.4, 270.0], [14, 23.4, 0.0, 12.5, 201.9], [54, 21.45, 0.0, 13.95, 90.0],
+		[6, 25.0, 0.0, 10.55, 0.9]
 	])
 	# Drivers' room: drinks machine, coffee counter, a table for four, coats
 	_put(fixed, [
 		[55, 27.0, 0.0, 13.85, 180.0], [53, 26.05, 0.92, 13.85, 90.0], [mug, 26.0, 0.92, 13.3, -70.6], [mug, 26.1, 0.92, 13.05, 27.9],
 		[mug, 26.0, 0.92, 12.75, -50.9], [52, 29.1, 0.0, 11.32, 10.8], [52, 29.1, 0.0, 13.47, 199.2], [52, 28.09, 0.0, 12.38, 91.0],
-		[coat_rack, 29.2, 0.0, 10.6, 270.0]
+		[coat_rack, 26.0, 0.0, 11.2, 90.0]
 	])
 	# Meeting room: table for six, a flipchart, water and a plant
 	_put(fixed, [
@@ -1445,7 +1449,7 @@ static func _def_warehouse() -> Dictionary:
 		[50, -24.3, 0.9, 10.5, 87.0], [50, -23.75, 0.9, 10.5, 91.9], [tool_cart, -24.0, 0.0, 12.2, 0.4], [tool_cart, -22.5, 0.0, 13.0, 263.1],
 		[gas, -29.52, 0.0, 15.6, 90.0], [gas, -29.52, 0.0, 16.0, 90.0], [gas, -29.52, 0.0, 16.4, 90.0], [135, -29.41, 0.0, 13.2, 90.0],
 		[135, -29.41, 0.0, 12.0, 90.0], [49, -29.2, 0.0, 18.2, 1.7], [49, -28.3, 0.0, 18.2, -0.6], [ladder, -22.2, 0.0, 17.6, 270.0],
-		[102, -24.5, 0.0, 18.35, 3.3], [54, -21.55, 0.0, 10.45, 270.0]
+		[102, -24.4, 0.0, 18.28, 3.3], [54, -21.55, 0.0, 10.45, 270.0]
 	])
 	# Cleaner's store: mop buckets and signs, a chemical shelf, paper stock and bins
 	_put(fixed, [
@@ -1494,10 +1498,10 @@ static func _def_warehouse() -> Dictionary:
 		[48, -3.63, 0.0, -6.0, -0.9], [48, -2.37, 0.0, -6.0, 2.9], [47, -3.63, 0.45, -6.0, 2.9], [47, -3.63, 1.05, -6.0, -8.0],
 		[49, -2.37, 0.45, -6.0, 1.0], [48, 2.37, 0.0, 6.0, 1.0], [48, 3.63, 0.0, 6.0, 2.0], [49, 2.37, 0.45, 6.0, 3.4],
 		[sacks, 3.63, 0.45, 5.8, 5.4], [sacks, 3.63, 0.45, 6.28, -2.0], [102, -4.75, 0.0, 5.0, 20.0], [107, -3.2, 0.0, 5.4, 80.0],
-		[47, -4.0, 0.0, 6.35, 12.0], [47, -3.25, 0.0, 6.42, -20.0], [47, -3.62, 0.6, 6.38, 31.0], [47, -2.1, 0.0, 6.0, -25.0],
+		[47, -4.05, 0.0, 6.35, 6.0], [47, -3.2, 0.0, 6.42, -5.0], [47, -4.02, 0.6, 6.36, 24.0], [47, -2.1, 0.0, 6.0, -25.0],
 		# Hunter staging: a returns cage, a tyre and barrier store, a second bench row (the pad stays clear)
 		[49, 12.5, 0.0, -14.2, 2.0], [49, 13.35, 0.0, -14.25, -5.0], [49, 12.55, 0.8, -14.2, 8.0], [47, 14.3, 0.0, -14.3, 14.0],
-		[47, 12.6, 0.0, -15.2, -9.0], [47, 13.4, 0.0, -15.25, 21.0], [47, 14.25, 0.0, -15.2, -4.0], [1, 13.4, 0.6, -15.25, 33.0],
+		[47, 12.6, 0.0, -15.2, -9.0], [47, 13.45, 0.0, -15.25, 5.0], [47, 14.3, 0.0, -15.2, -4.0], [1, 13.45, 0.6, -15.25, 33.0],
 		[1, 14.3, 0.6, -14.3, -17.0], [102, 15.3, 0.0, -15.0, 250.0],
 		[9, 12.2, 0.0, -25.6, 10.0], [9, 12.2, 0.3, -25.6, -15.0], [9, 12.2, 0.6, -25.6, 30.0], [9, 13.1, 0.0, -25.7, 5.0],
 		[125, 14.6, 0.0, -24.4, 88.0], [125, 14.6, 0.0, -26.0, 92.0], [3, 15.55, 0.0, -23.6, 12.0], [3, 15.4, 0.0, -26.9, -20.0],
@@ -1507,8 +1511,8 @@ static func _def_warehouse() -> Dictionary:
 		# Loading dock: a third staging row at z 1.5 and a parcel group at (22, 2)
 		[48, 13.4, 0.0, 1.5, 0.5], [47, 13.15, 0.45, 1.5, -7.1], [48, 14.6, 0.0, 1.5, -0.6], [sacks, 14.6, 0.45, 1.3, 3.4],
 		[sacks, 14.6, 0.45, 1.78, 4.1], [48, 17.0, 0.0, 1.5, 0.5], [48, 18.2, 0.0, 1.5, 0.8], [water_pack, 17.8, 0.45, 1.3, -4.1],
-		[water_pack, 18.2, 0.45, 1.3, -3.2], [47, 21.6, 0.0, 1.6, 12.0], [47, 22.35, 0.0, 1.65, -8.0], [47, 21.95, 0.6, 1.62, 20.0],
-		[47, 22.4, 0.0, 2.45, 30.0], [1, 21.5, 0.0, 2.5, -14.0], [102, 23.2, 0.0, 2.0, 95.0],
+		[water_pack, 18.2, 0.45, 1.3, -3.2], [47, 21.55, 0.0, 1.6, 6.0], [47, 22.4, 0.0, 1.62, -5.0], [47, 21.57, 0.6, 1.61, 22.0],
+		[47, 22.45, 0.0, 2.5, 12.0], [1, 21.5, 0.0, 2.5, -14.0], [102, 23.2, 0.0, 2.0, 95.0],
 		# Packing bay: a second outgoing-pallet lane (3 m clear of pair 3's prop point) and a parcel trolley
 		[48, -13.6, 0.0, 2.2, 91.0], [47, -13.6, 0.45, 2.1, -10.0], [48, -13.6, 0.0, 3.6, 89.5], [47, -13.6, 0.45, 3.5, 8.0],
 		[48, -13.6, 0.0, 5.0, 90.4], [102, -17.2, 0.0, 4.6, 200.0], [47, -18.05, 0.0, 3.9, 15.0], [47, -17.2, 0.0, 3.75, -12.0],
@@ -1518,7 +1522,7 @@ static func _def_warehouse() -> Dictionary:
 		[6, 14.3, 0.0, 19.22, 4.0], [recycle, 15.0, 0.0, 19.23, -3.0], [47, 25.6, 0.0, 19.29, 6.0], [47, 26.35, 0.0, 19.29, -9.0],
 		# Rec corridor
 		[water_pack, -28.4, 0.0, 20.86, -4.0], [water_pack, -28.0, 0.0, 20.86, 7.0], [6, -22.7, 0.0, 20.78, -5.0], [recycle, -22.0, 0.0, 20.77, 3.0],
-		[94, -17.7, 0.0, 19.16, -8.0], [mop, -17.05, 0.0, 19.16, 10.0], [47, -12.6, 0.0, 19.29, -4.0], [47, -11.85, 0.0, 19.29, 11.0],
+		[94, -17.7, 0.0, 19.16, -8.0], [mop, -17.05, 0.0, 19.16, 10.0], [47, -13.15, 0.0, 19.29, -4.0], [47, -12.38, 0.0, 19.29, 5.0],
 		# Copies for lone disguises (the twin pass put the ladder's and plant's copies in walls)
 		[desk_fan, 24.15, 0.75, 27.97, 160.0], [cushion, 22.3, 0.62, 10.6, -12.0], [11, -22.1, 0.0, 26.5, 0.0],
 		[guitar, -22.35, 0.0, 29.39, 175.0], [ladder, -27.3, 0.0, 18.25, 0.0], [15, 23.0, 0.0, 14.95, 0.0]
@@ -1528,6 +1532,40 @@ static func _def_warehouse() -> Dictionary:
 		[133, Vector3(18.6, 0.45, 1.3), -2.5], [133, Vector3(18.2, 0.45, 1.72), -3.3], [47, Vector3(-13.6, 1.05, 3.6), -6.0],
 		[1, Vector3(-13.55, 0.45, 5.0), 12.0]
 	])
+	# --- 1.21.0: the open floors get real obstacles. Strapped pallet loads and the packing line are
+	# structure (solid, not fake props), so they cost none of the map's fake-prop limit.
+	for pl: Array in [
+			[Vector2(-6.45, -2.9), 1.25, 0], [Vector2(-5.1, -2.9), 0.95, 1], # hall, west of the middle
+			[Vector2(6.45, 2.9), 1.25, 2], [Vector2(5.1, 2.9), 0.95, 0],
+			[Vector2(-0.65, -9.3), 0.95, 1], [Vector2(0.7, -9.3), 1.25, 2],
+			[Vector2(-0.65, 9.3), 1.25, 0], [Vector2(0.7, 9.3), 0.95, 1],
+			[Vector2(22.7, -8.9), 1.25, 2], [Vector2(24.05, -8.9), 1.25, 0], [Vector2(22.7, -7.6), 0.95, 1], # dock
+			[Vector2(16.4, 5.3), 1.25, 1], [Vector2(17.75, 5.3), 0.95, 2],
+			[Vector2(13.6, -18.4), 1.25, 0], [Vector2(14.95, -18.4), 0.95, 2], # staging
+			[Vector2(26.6, -26.2), 1.25, 1], [Vector2(26.6, -24.9), 0.95, 0],
+			[Vector2(-25.9, -8.0), 0.95, 2], [Vector2(-17.0, 8.6), 1.25, 1]]: # packing bay
+		_pallet_load(blocks, panels, pl[0], float(pl[1]), int(pl[2]))
+	# Packing line: a roller conveyor between the packing tables and the outgoing pallets.
+	blocks.append({"r": Vector4(-17.8, -3.2, 0.7, 7.6), "h": 0.62, "color": Color(0.24, 0.27, 0.3), "mat": "painted_metal", "plain": true})
+	for ry in 37:
+		panels.append([Vector3(-17.8, 0.635, -6.9 + 0.2056 * ry), Vector3(0.58, 0.03, 0.09), Color(0.62, 0.65, 0.68), "metal"])
+	for rs: float in [-0.33, 0.33]:
+		panels.append([Vector3(-17.8 + rs, 0.65, -3.2), Vector3(0.05, 0.08, 7.64), Color(0.85, 0.62, 0.12), "painted_metal"])
+	_put(fixed, [
+		[47, -17.8, 0.66, -6.3, 4.0], [1, -17.8, 0.66, -4.3, -7.0], [47, -17.8, 0.66, -1.4, 3.0], [archive, -17.8, 0.66, 0.1, 85.0],
+		[1, -5.1, 1.1, -2.9, 14.0], [1, 5.1, 1.1, 2.9, -11.0], [50, -0.65, 1.1, -9.3, 20.0], [1, 0.7, 1.1, 9.3, 8.0],
+		[1, 22.7, 1.1, -7.6, -16.0], [1, 17.75, 1.1, 5.3, 12.0], [1, 14.95, 1.1, -18.4, 9.0], [50, 26.6, 1.1, -24.9, 35.0],
+		# Tool crib: a layout table in the middle of the floor, with a stool and the job on it
+		[50, -26.2, 0.82, 15.5, 8.0], [13, -24.9, 0.82, 15.6, 0.0], [20, -25.5, 0.0, 16.55, 10.0], [135, -27.9, 0.0, 14.4, 20.0],
+		# Security office: a small table for the shift log
+		[14, -17.9, 0.0, 26.2, 10.0], [binders, -18.1, 0.75, 25.2, 80.0], [mug, -17.5, 0.75, 25.1, 30.0]
+	])
+	dressing.append_array([
+		[1, Vector3(-17.8, 0.66, -5.3), 6.0], [47, Vector3(-17.8, 0.66, -2.5), -5.0], [1, Vector3(-17.8, 0.66, -0.5), 11.0]
+	])
+	blocks.append({"r": Vector4(-25.5, 15.5, 1.9, 0.9), "h": 0.82, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(-17.9, 25.2, 1.3, 0.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	dressing = _vary_racks(dressing)
 	# Staff corridor W: extinguisher and bin
 	_put(fixed, [
 		[54, -29.4, 0.0, 20.0, 90.0]
@@ -1641,7 +1679,7 @@ static func _def_warehouse() -> Dictionary:
 			[Vector3(26.5, 3.98, 25.6), warm, 8.0, 2.8], # Shift office
 			[Vector3(12.5, 3.98, 14.4), warm, 8.0, 2.8], # Locker room
 			[Vector3(16.9, 3.98, 12.2), cool, 5.0, 2.4], # Men's toilets
-			[Vector3(16.9, 3.98, 16.6), cool, 5.0, 2.4], # Women's toilets
+			[Vector3(16.9, 3.98, 15.4), cool, 5.0, 2.4], # Women's toilets
 			[Vector3(23.4, 3.98, 12.2), cool, 5.0, 2.4], # First aid room
 			[Vector3(27.8, 3.98, 12.2), warm, 5.0, 2.4], # Drivers' room
 			[Vector3(25.6, 3.98, 16.6), warm, 8.0, 2.4], # Meeting room
@@ -1660,8 +1698,8 @@ static func _def_warehouse() -> Dictionary:
 			[Vector3(14.0, 3.98, 0.0), cool, 12.0, 3.0],
 			[Vector3(-14.0, 3.98, 0.0), warm, 12.0, 3.0],
 			[Vector3(0.0, 3.98, 0.0), warm, 14.0, 3.2],
-			[Vector3(0.0, 3.98, 15.0), warm, 10.0, 3.0],
-			[Vector3(0.0, 3.98, -15.0), warm, 10.0, 3.0],
+			[Vector3(0.0, 3.98, 12.9), warm, 10.0, 3.0],
+			[Vector3(0.0, 3.98, -12.9), warm, 10.0, 3.0],
 		],
 	}
 
@@ -1688,6 +1726,7 @@ static func _def_office() -> Dictionary:
 	var fixed: Array = []
 	var platforms: Array = []
 	var panels: Array = []
+	var set_dress: Array = []
 	var bench := PropLibrary.id_of("Bench")
 	var arcade := PropLibrary.id_of("Arcade Cabinet")
 	var coffee_table := PropLibrary.id_of("Coffee Table")
@@ -1761,6 +1800,9 @@ static func _def_office() -> Dictionary:
 	_wall_openings(walls, solids, "z", -6.0, 17.0, 24.0, 0.2, 0.0, 4.0, [], wall, "plaster") # N5
 	_wall_openings(walls, solids, "z", 2.0, 17.0, 24.0, 0.2, 0.0, 4.0, [], wall, "plaster") # N6
 	_wall_openings(walls, solids, "z", 8.0, 17.0, 24.0, 0.2, 0.0, 4.0, [], wall, "plaster") # N7
+	for sz: Array in [[-14.6, -12.7], [-11.3, -9.4]]: # the walls under the meeting room's inner windows
+		for side: float in [-1.0, 1.0]:
+			_wall_sill_trim(panels, "z", 14.0, sz[0], sz[1], 2.65, 0.2, side, Color(0.55, 0.6, 0.64), Color(0.17, 0.19, 0.2))
 	for dt: Array in [
 			["x", -16.0, -9.0, 0.0], ["x", -16.0, 9.0, 0.0], ["x", -16.0, 16.5, 0.0], ["x", -18.0, -21.0, 0.0],
 			["x", -18.0, -15.0, 0.0], ["x", -18.0, -9.0, 0.0], ["x", -18.0, 9.0, 0.0], ["x", -18.0, 15.0, 0.0],
@@ -1784,8 +1826,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(-6.8, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, -12.225, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, -12.225, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-10.77, -11.81, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-10.77, -10.99, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-8.37, -11.81, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1805,8 +1845,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(9.2, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, -12.225, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, -12.225, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, -10.575, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(2.83, -11.81, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(2.83, -10.99, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(5.23, -11.81, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1824,8 +1862,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(-6.8, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, -5.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, -5.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-10.77, -5.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-10.77, -4.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-8.37, -5.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1845,8 +1881,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(9.2, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, -5.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, -5.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, -3.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(2.83, -5.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(2.83, -4.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(5.23, -5.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1864,8 +1898,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(-6.8, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, 0.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-4.4, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, 0.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(-11.6, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(-10.77, 1.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-10.77, 2.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-8.37, 1.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1885,8 +1917,6 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(9.2, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, 0.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(11.6, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, 0.975, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
-	blocks.append({"r": Vector4(11.6, 2.625, 0.1, 1.55), "h": 1.4, "color": partition_a, "mat": "fabric"})
 	blocks.append({"r": Vector4(2.83, 1.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(2.83, 2.21, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(5.23, 1.39, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
@@ -1898,25 +1928,18 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(4.65, -20.6, 0.7, 3.2), "h": 1.05, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-4.4, -20.0, 0.7, 1.2), "h": 0.45, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(-21.5, -22.0, 2.2, 0.8), "h": 0.75, "color": desk, "mat": "wood"})
-	blocks.append({"r": Vector4(-15.0, -21.0, 2.0, 1.2), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(-15.0, -21.3, 2.0, 1.2), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(-10.2, -23.4, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-7.8, -23.4, 1.5, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(8.8, -21.85, 2.4, 0.9), "h": 0.75, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(14.7, -22.0, 2.2, 0.8), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(21.025, -23.4, 5.45, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
-	blocks.append({"r": Vector4(-16.5, -15.625, 4.8, 0.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-18.625, -14.575, 0.55, 1.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-18.625, -11.15, 0.55, 2.1), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-21.425, -15.625, 4.65, 0.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-21.8, -13.025, 2.4, 0.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
 	blocks.append({"r": Vector4(-15.65, -4.925, 1.5, 1.55), "h": 0.9, "color": wood, "mat": "wood", "table": true})
-	blocks.append({"r": Vector4(-21.425, -9.625, 4.65, 0.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-23.475, -6.725, 0.55, 5.25), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(-21.0, -1.0, 0.7, 4.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
-	blocks.append({"r": Vector4(-19.0, -1.0, 0.7, 4.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
-	blocks.append({"r": Vector4(-17.0, -1.0, 0.7, 4.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(-21.4, -1.75, 0.7, 3.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(-19.0, -1.75, 0.7, 3.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(-16.7, -1.75, 0.7, 3.8), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(-17.15, 7.6, 3.5, 0.6), "h": 0.9, "color": desk, "mat": "wood"})
-	blocks.append({"r": Vector4(-21.875, 7.625, 3.75, 0.55), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
+	blocks.append({"r": Vector4(-16.6, 5.95, 1.4, 0.8), "h": 0.9, "color": wood, "mat": "wood", "table": true}) # mail room sorting table
 	blocks.append({"r": Vector4(-23.45, 11.15, 0.6, 6.1), "h": 0.92, "color": cream, "mat": "wood"})
 	blocks.append({"r": Vector4(-20.0, 10.6, 1.2, 0.9), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(-17.2, 13.6, 1.2, 0.9), "h": 0.75, "color": wood, "mat": "wood", "table": true})
@@ -1928,15 +1951,29 @@ static func _def_office() -> Dictionary:
 	blocks.append({"r": Vector4(-19.5, 23.0, 0.06, 1.5), "h": 1.9, "color": Color(0.55, 0.68, 0.72), "mat": "painted"})
 	blocks.append({"r": Vector4(19.1, -12.0, 5.0, 1.4), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(19.5, -5.0, 3.0, 1.2), "h": 0.75, "color": wood, "mat": "wood", "table": true})
-	blocks.append({"r": Vector4(23.475, 3.0, 0.55, 9.8), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
-	blocks.append({"r": Vector4(21.175, 3.0, 0.55, 7.0), "h": 1.8, "color": METAL_SHELF, "mat": "metal"})
 	blocks.append({"r": Vector4(17.125, 3.37, 0.55, 0.5), "h": 0.55, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(17.125, 5.87, 0.55, 0.5), "h": 0.55, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(20.075, 8.45, 7.35, 0.7), "h": 0.75, "color": desk, "mat": "wood"})
 	blocks.append({"r": Vector4(-10.6, 13.6, 0.6, 1.1), "h": 0.45, "color": wood, "mat": "wood"})
-	blocks.append({"r": Vector4(-5.4, 13.6, 0.6, 1.1), "h": 0.45, "color": wood, "mat": "wood"})
+	blocks.append({"r": Vector4(-6.0, 13.6, 0.6, 1.1), "h": 0.45, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(4.0, 10.35, 2.0, 0.5), "h": 0.5, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(8.425, 19.7, 0.75, 2.0), "h": 0.62, "color": wood, "mat": "wood", "table": true})
+
+	# Open shelving in the stores (1.21.0: these were solid blocks). Things stand on the boards with
+	# gaps between them; about half are real decoys, the rest look-alikes.
+	var water_jug := PropLibrary.id_of("Paint Bucket")
+	for su: Array in [
+			[Vector4(-16.5, -15.625, 4.8, 0.55), 2, [archive, archive, water_pack, -1, archive, loo_roll, archive, -1]], # storage
+			[Vector4(-18.625, -14.575, 0.55, 1.55), 2, [archive, -1, loo_roll, archive, archive]],
+			[Vector4(-18.625, -11.15, 0.55, 2.1), 3, [archive, water_pack, -1, archive, archive, water_pack, loo_roll]],
+			[Vector4(-21.425, -15.625, 4.65, 0.55), 2, [archive, archive, binders, archive, -1, archive, archive]], # archive
+			[Vector4(-21.8, -13.025, 2.4, 0.55), 2, [archive, -1, archive, binders, archive]],
+			[Vector4(-21.425, -9.625, 4.65, 0.55), 3, [binders, book_pile, archive, pencil_cup, -1, binders, towels, book_pile]], # stationery
+			[Vector4(-23.475, -6.725, 0.55, 5.25), 2, [loo_roll, water_pack, archive, -1, binders, loo_roll, water_jug]],
+			[Vector4(-21.875, 7.625, 3.75, 0.55), 2, [detergent, loo_roll, -1, towels, detergent, water_jug, loo_roll]], # cleaner
+			[Vector4(23.475, 3.0, 0.55, 9.8), 2, [archive, archive, binders, archive, -1, archive, book_pile]], # records
+			[Vector4(21.175, 3.0, 0.55, 7.0), 2, [archive, -1, archive, archive, binders, -1, archive]]]:
+		_stock_shelf(fixed, set_dress, su[0], _shelf_unit(solids, su[0], 1.8, 4, METAL_SHELF, "metal"), su[1], su[2])
 
 	# --- hand-placed rooms: anchors against the walls, companions beside them, clutter on every
 	# desk and shelf; door lanes kept 1.3 m clear, 1.2 m+ lanes everywhere.
@@ -1944,75 +1981,86 @@ static func _def_office() -> Dictionary:
 	_put(fixed, [
 		[14, -10.7, 0.0, -12.67, -10.4], [18, -10.8, 0.75, -11.68, 183.8], [binders, -11.35, 0.75, -11.75, 35.0], [flower_pot, -9.63, 0.0, -11.82, 5.4],
 		[14, -10.72, 0.0, -10.03, 203.7], [18, -10.8, 0.75, -11.12, -0.1], [desk_fan, -11.35, 0.75, -11.05, 27.2], [archive, -9.63, 0.0, -10.98, 4.8],
-		[14, -8.37, 0.0, -12.75, -28.9], [18, -8.4, 0.75, -11.68, 182.2], [pencil_cup, -8.95, 0.75, -11.75, -28.0], [book_bag, -7.23, 0.0, -11.82, -5.2],
+		[14, -8.37, 0.0, -12.75, -28.9], [18, -8.4, 0.75, -11.68, 182.2], [160, -8.95, 0.75, -11.75, -28.0], [book_bag, -7.23, 0.0, -11.82, -5.2],
 		[14, -8.27, 0.0, -10.02, 200.7], [18, -8.4, 0.75, -11.12, -4.3], [pencil_cup, -8.95, 0.75, -11.05, -23.1], [mug, -7.85, 0.75, -11.0, 24.3],
 		[6, -7.23, 0.0, -10.98, 3.6], [14, -6.03, 0.0, -12.79, -24.7], [18, -6.0, 0.75, -11.68, 181.4], [book_pile, -6.55, 0.75, -11.75, 5.9],
 		[mug, -5.45, 0.75, -11.8, -1.6], [14, -5.95, 0.0, -9.99, 170.0], [18, -6.0, 0.75, -11.12, -1.1], [desk_fan, -6.55, 0.75, -11.05, -30.5],
-		[17, -4.83, 0.0, -10.98, 0.0], [14, -3.68, 0.0, -12.85, 19.0], [18, -3.6, 0.75, -11.68, 179.4], [desk_fan, -4.15, 0.75, -11.75, 30.1],
+		[17, -4.83, 0.0, -10.98, 0.0], [14, -3.68, 0.0, -12.85, 19.0], [18, -3.6, 0.75, -11.68, 179.4], [53, -4.15, 0.75, -11.75, 30.1],
 		[mug, -3.05, 0.75, -11.8, -11.0], [6, -2.43, 0.0, -11.82, -1.6], [14, -3.59, 0.0, -9.98, 196.3], [18, -3.6, 0.75, -11.12, 0.0],
 		[desk_fan, -4.15, 0.75, -11.05, 20.4], [flower_pot, -2.43, 0.0, -10.98, -3.8], [14, 2.97, 0.0, -12.71, -9.2], [18, 2.8, 0.75, -11.68, 177.4],
-		[pencil_cup, 2.25, 0.75, -11.75, 26.9], [desk_fan, 3.35, 0.75, -11.8, 11.8], [archive, 3.97, 0.0, -11.82, -3.0], [archive, 3.97, 0.38, -11.82, -12.2],
-		[14, 2.85, 0.0, -10.03, 197.6], [18, 2.8, 0.75, -11.12, 5.9], [mug, 2.25, 0.75, -11.05, -39.3], [desk_fan, 3.35, 0.75, -11.0, -12.2],
+		[pencil_cup, 2.25, 0.75, -11.75, 26.9], [145, 3.35, 0.75, -11.8, 11.8], [archive, 3.97, 0.0, -11.82, -3.0],
+		[14, 2.85, 0.0, -10.03, 197.6], [18, 2.8, 0.75, -11.12, 5.9], [mug, 2.25, 0.75, -11.05, -39.3], [145, 3.35, 0.75, -11.0, -12.2],
 		[47, 5.3, 0.0, -12.65, -5.2], [47, 5.3, 0.6, -12.65, 16.8], [47, 6.2, 0.0, -12.7, -3.6], [archive, 5.0, 0.75, -11.8, 167.2],
 		[14, 5.27, 0.0, -10.0, 171.9], [18, 5.2, 0.75, -11.12, 1.9], [mug, 4.65, 0.75, -11.05, 1.8], [pencil_cup, 5.75, 0.75, -11.0, 35.3],
 		[archive, 6.37, 0.0, -10.98, -7.2], [14, 7.72, 0.0, -12.75, -25.0], [18, 7.6, 0.75, -11.68, 180.6], [mug, 7.05, 0.75, -11.75, -25.7],
 		[pencil_cup, 8.15, 0.75, -11.8, -27.3], [17, 8.77, 0.0, -11.82, 180.0], [14, 7.72, 0.0, -9.93, 200.4], [18, 7.6, 0.75, -11.12, 2.8],
 		[pencil_cup, 7.05, 0.75, -11.05, -32.5], [binders, 8.15, 0.75, -11.0, -25.5], [6, 8.77, 0.0, -10.98, -4.8], [14, 10.02, 0.0, -12.88, 18.8],
-		[18, 10.0, 0.75, -11.68, 184.2], [binders, 9.45, 0.75, -11.75, 36.1], [14, 9.93, 0.0, -10.07, 201.2], [18, 10.0, 0.75, -11.12, -4.1],
-		[desk_fan, 9.45, 0.75, -11.05, -27.3], [pencil_cup, 10.55, 0.75, -11.0, 36.6], [archive, 11.17, 0.0, -10.98, -0.3], [14, -10.72, 0.0, -6.16, 4.3],
+		[18, 10.0, 0.75, -11.68, 184.2], [160, 9.45, 0.75, -11.75, 36.1], [14, 9.93, 0.0, -10.07, 201.2], [18, 10.0, 0.75, -11.12, -4.1],
+		[74, 9.45, 0.75, -11.05, -27.3], [pencil_cup, 10.55, 0.75, -11.0, 36.6], [archive, 11.17, 0.0, -10.98, -0.3], [14, -10.72, 0.0, -6.16, 4.3],
 		[18, -10.8, 0.75, -5.08, 174.6], [desk_fan, -11.35, 0.75, -5.15, 17.5], [binders, -10.25, 0.75, -5.2, -11.2], [book_bag, -9.63, 0.0, -5.22, -5.2],
 		[14, -10.74, 0.0, -3.44, 183.3], [18, -10.8, 0.75, -4.52, 1.8], [pencil_cup, -11.35, 0.75, -4.45, 13.1], [6, -9.63, 0.0, -4.38, 1.6],
 		[14, -8.39, 0.0, -6.17, 4.8], [18, -8.4, 0.75, -5.08, 185.6], [book_pile, -8.95, 0.75, -5.15, 16.1], [archive, -7.23, 0.0, -5.22, -1.3],
-		[archive, -7.23, 0.38, -5.22, 7.3], [14, -7.8, 0.0, -2.25, 320.0], [18, -8.4, 0.75, -4.52, -2.4], [pencil_cup, -8.95, 0.75, -4.45, 30.9],
+		[14, -7.8, 0.0, -2.25, 320.0], [18, -8.4, 0.75, -4.52, -2.4], [pencil_cup, -8.95, 0.75, -4.45, 30.9],
 		[binders, -7.85, 0.75, -4.4, -2.8], [14, -5.9, 0.0, -6.24, 10.7], [18, -6.0, 0.75, -5.08, 179.9], [binders, -6.55, 0.75, -5.15, -38.4],
 		[book_pile, -5.45, 0.75, -5.2, 37.2], [6, -4.83, 0.0, -5.22, 2.5], [14, -5.92, 0.0, -3.52, 163.8], [18, -6.0, 0.75, -4.52, -4.2],
-		[binders, -6.55, 0.75, -4.45, 39.4], [desk_fan, -5.45, 0.75, -4.4, -38.7], [flower_pot, -4.83, 0.0, -4.38, -0.8], [14, -3.57, 0.0, -6.27, -4.6],
-		[18, -3.6, 0.75, -5.08, 175.8], [pencil_cup, -4.15, 0.75, -5.15, -21.7], [archive, -2.43, 0.0, -5.22, 0.7], [archive, -2.43, 0.38, -5.22, -4.3],
+		[binders, -6.55, 0.75, -4.45, 39.4], [160, -5.45, 0.75, -4.4, -38.7], [flower_pot, -4.83, 0.0, -4.38, -0.8], [14, -3.57, 0.0, -6.27, -4.6],
+		[18, -3.6, 0.75, -5.08, 175.8], [29, -4.15, 0.75, -5.15, -21.7], [archive, -2.43, 0.0, -5.22, 0.7],
 		[14, -3.49, 0.0, -3.41, 158.9], [18, -3.6, 0.75, -4.52, -5.7], [desk_fan, -4.15, 0.75, -4.45, -18.5], [book_bag, -2.43, 0.0, -4.38, -3.4],
 		[14, 2.86, 0.0, -6.25, 0.7], [18, 2.8, 0.75, -5.08, 184.0], [pencil_cup, 2.25, 0.75, -5.15, 28.8], [binders, 3.35, 0.75, -5.2, 24.5],
-		[14, 2.94, 0.0, -3.39, 175.8], [18, 2.8, 0.75, -4.52, 4.4], [desk_fan, 2.25, 0.75, -4.45, 29.7], [binders, 3.35, 0.75, -4.4, -24.7],
+		[14, 2.94, 0.0, -3.39, 175.8], [18, 2.8, 0.75, -4.52, 4.4], [160, 2.25, 0.75, -4.45, 29.7], [binders, 3.35, 0.75, -4.4, -24.7],
 		[archive, 3.97, 0.0, -4.38, 3.9], [14, 5.35, 0.0, -6.21, 9.8], [18, 5.2, 0.75, -5.08, 184.3], [book_pile, 4.65, 0.75, -5.15, -20.1],
 		[binders, 5.75, 0.75, -5.2, 19.1], [17, 6.37, 0.0, -5.22, 180.0], [14, 5.2, 0.0, -3.51, 200.9], [18, 5.2, 0.75, -4.52, -5.4],
-		[desk_fan, 4.65, 0.75, -4.45, 0.4], [6, 6.37, 0.0, -4.38, -6.3], [14, 7.57, 0.0, -6.06, 6.2], [18, 7.6, 0.75, -5.08, 182.2],
-		[pencil_cup, 7.05, 0.75, -5.15, -4.5], [desk_fan, 8.15, 0.75, -5.2, -0.4], [flower_pot, 8.77, 0.0, -5.22, 7.1], [14, 7.54, 0.0, -3.42, 210.0],
+		[desk_fan, 4.65, 0.75, -4.45, 0.4], [6, 6.37, 0.0, -4.38, -6.3], [14, 7.57, 0.0, -6.06, 6.2], [18, 7.28, 0.75, -5.08, 174.0],
+		[pencil_cup, 7.62, 0.75, -5.4, -4.5], [18, 7.95, 0.75, -5.08, 188.0], [flower_pot, 8.77, 0.0, -5.22, 7.1], [14, 7.54, 0.0, -3.42, 210.0],
 		[18, 7.6, 0.75, -4.52, 2.7], [desk_fan, 7.05, 0.75, -4.45, 32.2], [14, 10.12, 0.0, -6.25, 11.1], [18, 10.0, 0.75, -5.08, 184.2],
 		[book_pile, 9.45, 0.75, -5.15, -2.6], [book_bag, 11.17, 0.0, -5.22, -4.7], [14, 10.01, 0.0, -3.44, 205.8], [18, 10.0, 0.75, -4.52, -3.3],
 		[mug, 9.45, 0.75, -4.45, -19.6], [6, 11.17, 0.0, -4.38, -0.8], [14, -10.88, 0.0, 0.33, 3.9], [18, -10.8, 0.75, 1.52, 174.1],
-		[binders, -11.35, 0.75, 1.45, -29.7], [desk_fan, -10.25, 0.75, 1.4, 21.1], [archive, -9.63, 0.0, 1.38, -0.1], [archive, -9.63, 0.38, 1.38, 2.5],
+		[binders, -11.35, 0.75, 1.45, -29.7], [146, -10.25, 0.75, 1.4, 21.1], [archive, -9.63, 0.0, 1.38, -0.1],
 		[14, -10.83, 0.0, 3.23, 199.9], [18, -10.8, 0.75, 2.08, -4.5], [book_pile, -11.35, 0.75, 2.15, -17.5], [17, -9.63, 0.0, 2.22, 0.0],
 		[14, -8.4, 0.0, 0.39, 0.5], [18, -8.4, 0.75, 1.52, 182.9], [mug, -8.95, 0.75, 1.45, -25.7], [desk_fan, -7.85, 0.75, 1.4, 15.5],
 		[14, -8.44, 0.0, 3.17, 165.5], [18, -8.4, 0.75, 2.08, 0.2], [mug, -8.95, 0.75, 2.15, -16.5], [pencil_cup, -7.85, 0.75, 2.2, -22.0],
 		[flower_pot, -7.23, 0.0, 2.22, 0.0], [14, -5.96, 0.0, 0.37, 4.9], [18, -6.0, 0.75, 1.52, 184.3], [book_pile, -6.55, 0.75, 1.45, -35.1],
-		[pencil_cup, -5.45, 0.75, 1.4, 6.5], [archive, -4.83, 0.0, 1.38, 6.6], [archive, -4.83, 0.38, 1.38, 14.9], [14, -5.97, 0.0, 3.25, 175.1],
-		[18, -6.0, 0.75, 2.08, 3.9], [book_pile, -6.55, 0.75, 2.15, -1.7], [desk_fan, -5.45, 0.75, 2.2, -19.4], [book_bag, -4.83, 0.0, 2.22, 0.5],
+		[pencil_cup, -5.45, 0.75, 1.4, 6.5], [archive, -4.83, 0.0, 1.38, 6.6], [14, -5.97, 0.0, 3.25, 175.1],
+		[18, -6.0, 0.75, 2.08, 3.9], [book_pile, -6.55, 0.75, 2.15, -1.7], [bottle, -5.45, 0.75, 2.2, -19.4], [book_bag, -4.83, 0.0, 2.22, 0.5],
 		[14, -3.43, 0.0, 0.45, -27.5], [18, -3.6, 0.75, 1.52, 178.8], [binders, -4.15, 0.75, 1.45, 20.0], [6, -2.43, 0.0, 1.38, 3.7],
-		[14, -3.66, 0.0, 3.11, 207.6], [18, -3.6, 0.75, 2.08, -1.4], [book_pile, -4.15, 0.75, 2.15, -6.4], [mug, -3.05, 0.75, 2.2, -22.2],
+		[14, -3.66, 0.0, 3.11, 207.6], [18, -3.6, 0.75, 2.08, -1.4], [book_pile, -4.15, 0.75, 2.15, -6.4], [145, -3.05, 0.75, 2.2, -22.2],
 		[14, 2.9, 0.0, 0.43, -16.6], [18, 2.8, 0.75, 1.52, 178.8], [mug, 2.25, 0.75, 1.45, -21.6], [binders, 3.35, 0.75, 1.4, 1.3],
-		[17, 3.97, 0.0, 1.38, 180.0], [14, 2.91, 0.0, 3.11, 208.0], [18, 2.8, 0.75, 2.08, -1.0], [binders, 2.25, 0.75, 2.15, -0.6],
-		[pencil_cup, 3.35, 0.75, 2.2, -7.6], [6, 3.97, 0.0, 2.22, -7.7], [14, 5.17, 0.0, 0.48, 6.6], [18, 5.2, 0.75, 1.52, 183.4],
-		[desk_fan, 4.65, 0.75, 1.45, -18.7], [book_pile, 5.75, 0.75, 1.4, -22.4], [flower_pot, 6.37, 0.0, 1.38, -2.1], [14, 5.36, 0.0, 3.27, 184.5],
+		[17, 3.97, 0.0, 1.38, 180.0], [14, 2.8, 0.0, 2.85, 180.0],
+		[6, 3.97, 0.0, 2.22, -7.7], [14, 5.17, 0.0, 0.48, 6.6], [18, 5.2, 0.75, 1.52, 183.4],
+		[145, 4.65, 0.75, 1.45, -18.7], [book_pile, 5.75, 0.75, 1.4, -22.4], [flower_pot, 6.37, 0.0, 1.38, -2.1], [14, 5.36, 0.0, 3.27, 184.5],
 		[18, 5.2, 0.75, 2.08, -2.8], [binders, 4.65, 0.75, 2.15, 26.6], [mug, 5.75, 0.75, 2.2, -25.6], [archive, 6.37, 0.0, 2.22, 4.4],
-		[14, 7.53, 0.0, 0.53, 0.2], [18, 7.6, 0.75, 1.52, 185.9], [pencil_cup, 7.05, 0.75, 1.45, 19.3], [book_pile, 8.15, 0.75, 1.4, -38.5],
+		[14, 7.53, 0.0, 0.53, 0.2], [18, 7.6, 0.75, 1.52, 185.9], [bottle, 7.05, 0.75, 1.45, 19.3], [book_pile, 8.15, 0.75, 1.4, -38.5],
 		[14, 7.73, 0.0, 3.28, 160.9], [18, 7.6, 0.75, 2.08, -0.4], [binders, 7.05, 0.75, 2.15, 12.1], [mug, 8.15, 0.75, 2.2, 20.4],
 		[6, 8.77, 0.0, 2.22, 6.0], [14, 9.91, 0.0, 0.31, -27.7], [18, 10.0, 0.75, 1.52, 177.8], [desk_fan, 9.45, 0.75, 1.45, 23.2],
-		[pencil_cup, 10.55, 0.75, 1.4, -14.0], [archive, 11.17, 0.0, 1.38, 3.0], [archive, 11.17, 0.38, 1.38, 7.3], [14, 10.18, 0.0, 3.13, 155.0],
+		[146, 10.55, 0.75, 1.4, -14.0], [archive, 11.17, 0.0, 1.38, 3.0], [14, 10.18, 0.0, 3.13, 155.0],
 		[18, 10.0, 0.75, 2.08, 3.4], [book_pile, 9.45, 0.75, 2.15, 37.1], [mug, 10.55, 0.75, 2.2, 2.9], [17, 11.17, 0.0, 2.22, 0.0],
 		[7, -1.73, 0.0, -11.4, 90.0], [16, -1.73, 0.9, -11.15, 90.0], [archive, -1.73, 0.9, -11.72, 89.2], [recycle, 1.65, 0.0, -11.73, -4.7],
 		[recycle, 1.65, 0.0, -11.07, -0.1], [15, -11.92, 0.0, -11.4, 0.0], [15, 11.92, 0.0, -11.4, 0.0], [8, -1.75, 0.0, -5.1, 0.0],
 		[15, -1.68, 0.0, -4.4, 0.0], [7, 1.73, 0.0, -4.8, 270.0], [16, 1.73, 0.9, -5.05, 270.0], [binders, 1.73, 0.9, -4.45, 270.0],
 		[15, -11.92, 0.0, -4.8, 0.0], [15, 11.92, 0.0, -4.8, 0.0], [recycle, -1.65, 0.0, 1.47, -7.1], [recycle, -1.65, 0.0, 2.13, -9.5],
 		[8, 1.75, 0.0, 1.5, 0.0], [15, 1.68, 0.0, 2.2, 0.0], [15, -11.92, 0.0, 1.8, 0.0], [15, 11.92, 0.0, 1.8, 0.0],
-		[bench, -8.0, 0.0, 9.57, 180.0], [6, -9.25, 0.0, 9.56, -1.9], [15, -6.7, 0.0, 9.57, 180.0], [bench, 6.0, 0.0, 9.57, 180.0],
-		[6, 4.75, 0.0, 9.54, -7.1], [15, 7.3, 0.0, 9.57, 180.0]
+		[10, -8.0, 0.0, 9.42, 180.0], [6, -9.4, 0.0, 9.56, -1.9], [15, -6.7, 0.0, 9.57, 180.0], [10, 6.0, 0.0, 9.42, 180.0],
+		[6, 4.6, 0.0, 9.54, -7.1], [15, 7.3, 0.0, 9.57, 180.0]
+	])
+	# South strip of the farm (1.21.0): a print island, a project table and planting
+	blocks.append({"r": Vector4(-7.0, 6.3, 2.6, 0.7), "h": 0.9, "color": desk, "mat": "wood"})
+	blocks.append({"r": Vector4(7.0, 6.3, 2.6, 1.1), "h": 0.75, "color": desk, "mat": "wood", "table": true})
+	_put(fixed, [
+		[16, -7.85, 0.9, 6.3, 180.0], [16, -6.15, 0.9, 6.3, 180.0], [binders, -7.1, 0.9, 6.25, 10.0], [binders, -6.85, 0.9, 6.3, -6.0],
+		[57, -9.0, 0.0, 6.3, 270.0], [recycle, -5.3, 0.0, 6.3, 4.0], [archive, -4.75, 0.0, 6.4, 92.0],
+		[14, 6.4, 0.0, 5.3, 8.0], [14, 7.7, 0.0, 5.25, -14.0], [14, 6.3, 0.0, 7.3, 172.0], [14, 7.6, 0.0, 7.35, 190.0],
+		[book_pile, 6.4, 0.75, 6.4, 20.0], [binders, 7.3, 0.75, 6.2, 60.0], [mug, 7.75, 0.75, 6.45, 10.0], [mug, 6.0, 0.75, 6.1, 70.0],
+		[58, 9.3, 0.0, 6.3, 270.0],
+		[62, -12.6, 0.0, 7.6, 90.0], [15, -12.6, 0.0, 6.5, 0.0], [62, 12.6, 0.0, 8.2, 90.0], [15, 12.6, 0.0, 9.35, 0.0]
 	])
 	# Reception: reception desk on the east side, waiting group opposite, coats by the windows
 	_put(fixed, [
 		[18, 4.65, 1.05, -20.9, 90.0], [18, 4.65, 1.05, -19.7, 90.0], [pencil_cup, 4.65, 1.05, -21.9, 0.0], [binders, 4.7, 1.05, -19.35, 90.0],
 		[mug, 4.75, 1.05, -20.3, 120.0], [mug, 4.6, 1.05, -21.55, 40.0], [mug, 4.8, 1.05, -20.0, 200.0], [14, 5.5, 0.0, -20.6, 287.3],
-		[17, 5.57, 0.0, -23.2, 270.0], [17, 5.57, 0.0, -22.6, 270.0], [recycle, 5.55, 0.0, -16.55, 1.9], [10, -5.42, 0.0, -20.0, 90.0],
-		[book_pile, -4.4, 0.45, -20.35, 20.0], [book_pile, -4.4, 0.45, -19.7, 70.0], [book_pile, -4.4, 0.67, -19.7, 40.0], [armchair, -4.4, 0.0, -22.65, 22.9],
-		[armchair, -4.4, 0.0, -17.35, 170.6], [11, -5.65, 0.0, -22.6, 0.0], [15, -5.55, 0.0, -23.4, 0.0], [coat_rack, -2.2, 0.0, -23.47, 0.0],
-		[umbrella, -1.2, 0.0, -23.48, 0.0], [15, 2.0, 0.0, -23.42, 0.0], [15, -5.5, 0.0, -16.6, 0.0]
+		[17, 5.57, 0.0, -23.2, 270.0], [17, 5.57, 0.0, -22.6, 270.0], [recycle, 3.6, 0.0, -16.5, 1.9], [10, -5.42, 0.0, -20.0, 90.0],
+		[book_pile, -4.4, 0.45, -20.35, 20.0], [book_pile, -4.4, 0.45, -19.7, 70.0], [book_pile, -4.4, 0.67, -19.7, 40.0], [armchair, -4.4, 0.0, -21.6, 22.9],
+		[armchair, -4.4, 0.0, -18.45, 170.6], [11, -5.65, 0.0, -22.6, 0.0], [15, -5.55, 0.0, -23.4, 0.0], [coat_rack, -3.2, 0.0, -23.47, 0.0],
+		[umbrella, -2.4, 0.0, -23.48, 0.0], [15, 1.45, 0.0, -23.42, 0.0], [10, 0.0, 0.0, -23.2, 0.0], [8, 2.6, 0.0, -23.48, 0.0], [archive, 3.5, 0.0, -23.5, 4.0], [archive, 3.5, 0.38, -23.5, -7.0], [15, -2.75, 0.0, -16.5, 0.0], [15, 2.75, 0.0, -16.5, 0.0]
 	])
 	# HR office: desk facing the door, filing run, archive stack
 	_put(fixed, [
@@ -2024,8 +2072,8 @@ static func _def_office() -> Dictionary:
 	])
 	# Interview room: small table with four chairs, water and a flipchart
 	_put(fixed, [
-		[14, -15.5, 0.0, -22.1, -14.1], [14, -14.5, 0.0, -22.1, -11.9], [14, -15.5, 0.0, -19.9, 186.2], [14, -14.5, 0.0, -19.85, 173.1],
-		[bottle, -15.4, 0.75, -21.1, 0.0], [bottle, -14.6, 0.75, -20.9, 0.0], [bottle, -15.0, 0.75, -20.75, 0.0], [binders, -14.4, 0.75, -21.25, 80.0],
+		[14, -15.5, 0.0, -22.45, -14.1], [14, -14.5, 0.0, -22.45, -11.9], [14, -15.5, 0.0, -20.25, 186.2], [14, -14.5, 0.0, -20.20, 173.1],
+		[bottle, -15.4, 0.75, -21.45, 0.0], [bottle, -14.6, 0.75, -21.25, 0.0], [bottle, -15.0, 0.75, -21.10, 0.0], [binders, -14.4, 0.75, -21.60, 80.0],
 		[58, -13.0, 0.0, -23.37, 0.0], [8, -17.67, 0.0, -23.3, 90.0], [15, -12.6, 0.0, -18.6, 0.0], [15, -17.5, 0.0, -18.6, 0.0],
 		[6, -12.45, 0.0, -21.6, 7.7]
 	])
@@ -2042,12 +2090,12 @@ static func _def_office() -> Dictionary:
 		[14, 8.8, 0.0, -22.85, 9.3], [18, 9.2, 0.75, -21.95, 0.0], [29, 7.85, 0.75, -21.85, 0.0], [book_pile, 9.75, 0.75, -21.7, 20.0],
 		[14, 8.3, 0.0, -20.55, 172.1], [14, 9.4, 0.0, -20.5, 160.0], [28, 6.7, 0.0, -23.54, 0.0], [28, 10.95, 0.0, -23.54, 0.0],
 		[armchair, 6.65, 0.0, -19.4, 95.2], [44, 11.5, 0.0, -19.0, 0.0], [15, 11.45, 0.0, -21.0, 0.0], [15, 6.55, 0.0, -18.55, 0.0],
-		[book_pile, 6.55, 0.0, -21.2, 30.0], [book_pile, 6.55, 0.22, -21.2, 60.0]
+		[book_pile, 6.55, 0.0, -21.2, 30.0]
 	])
 	# Manager's office: desk, two visitor chairs, filing and a coat rack
 	_put(fixed, [
 		[14, 14.7, 0.0, -22.95, 10.8], [18, 15.0, 0.75, -22.15, 0.0], [desk_fan, 13.85, 0.75, -21.9, 20.0], [mug, 15.55, 0.75, -21.8, 0.0],
-		[mug, 15.3, 0.75, -21.75, 60.0], [mug, 14.3, 0.75, -21.8, 150.0], [14, 14.2, 0.0, -20.55, 179.6], [14, 15.3, 0.0, -20.5, 185.1],
+		[14, 14.2, 0.0, -20.55, 179.6], [14, 15.3, 0.0, -20.5, 185.1],
 		[17, 17.57, 0.0, -23.2, 270.0], [17, 17.57, 0.0, -22.6, 270.0], [28, 12.3, 0.0, -21.0, 90.0], [coat_rack, 17.4, 0.0, -18.65, 0.0],
 		[15, 12.55, 0.0, -18.55, 0.0], [archive, 17.4, 0.0, -19.6, -11.9]
 	])
@@ -2060,54 +2108,55 @@ static func _def_office() -> Dictionary:
 	])
 	# Storage room: shelving on two walls, box stacks in front, hand truck and ladder
 	_put(fixed, [
-		[47, -18.0, 0.0, -14.8, -0.4], [archive, -18.0, 0.6, -14.9, -11.2], [archive, -17.2, 0.0, -14.9, 5.9], [archive, -17.2, 0.38, -14.9, 5.3],
+		[47, -18.0, 0.0, -14.8, -0.4], [archive, -18.0, 0.6, -14.9, -11.2],
 		[47, -16.4, 0.0, -14.8, -6.9], [archive, -16.4, 0.6, -14.9, -9.5], [47, -16.8, 0.0, -10.6, -8.0], [47, -16.8, 0.6, -10.6, 3.1],
-		[47, -16.0, 0.0, -10.6, 0.7], [archive, -17.85, 0.0, -11.95, 3.4], [archive, -17.85, 0.38, -11.95, 5.6], [archive, -17.85, 0.76, -11.95, 23.2],
-		[water_pack, -17.9, 0.0, -11.2, 14.8], [water_pack, -17.9, 0.37, -11.2, 14.5], [water_pack, -17.9, 0.74, -11.2, -8.1], [102, -14.55, 0.0, -11.0, 270.0],
+		[47, -16.0, 0.0, -10.6, 0.7],
+		[102, -14.55, 0.0, -11.0, 270.0],
 		[ladder, -15.0, 0.0, -14.3, 0.0], [1, -18.6, 1.8, -11.2, 90.0], [1, -18.6, 1.8, -10.5, 90.0], [1, -18.6, 1.8, -14.6, 90.0],
 		[archive, -16.0, 1.8, -15.62, 0.0], [archive, -17.4, 1.8, -15.62, 0.0]
 	])
 	# Archive room: two shelf rows with archive boxes, a ladder
 	_put(fixed, [
-		[archive, -23.3, 0.0, -14.95, -9.0], [archive, -23.3, 0.38, -14.95, 15.4], [archive, -22.7, 0.0, -14.95, -3.1], [archive, -22.1, 0.0, -14.95, 10.8],
-		[archive, -22.1, 0.38, -14.95, 9.9], [archive, -21.5, 0.0, -14.95, -8.6], [archive, -22.6, 0.0, -12.35, -0.2], [archive, -21.9, 0.0, -12.35, -0.5],
-		[archive, -21.2, 0.0, -12.35, -8.5], [archive, -22.6, 0.38, -12.35, -3.9], [ladder, -19.65, 0.0, -11.0, 90.0], [archive, -23.2, 0.0, -10.45, -10.3],
+		[archive, -22.6, 0.38, -10.45, 6.0], [archive, -19.4, 0.0, -14.9, 4.0], [archive, -19.4, 0.38, -14.9, -9.0],
+		
+		
+		[ladder, -19.65, 0.0, -11.0, 90.0], [archive, -23.5, 0.0, -10.45, -10.3],
 		[archive, -22.6, 0.0, -10.45, -12.6], [archive, -22.0, 0.0, -10.5, 8.4], [archive, -22.5, 1.8, -13.03, 0.0], [archive, -21.5, 1.8, -13.03, 0.0]
 	])
 	# Copy room: two copiers, shredder and recycling, paper stock on a cabinet
 	_put(fixed, [
 		[57, -17.6, 0.0, -9.51, 0.0], [57, -16.2, 0.0, -9.51, 0.0], [7, -17.0, 0.0, -4.38, 180.0], [archive, -17.4, 0.9, -4.45, 9.0],
 		[binders, -16.6, 0.9, -4.5, 8.7], [shredder, -14.38, 0.0, -8.9, 270.0], [recycle, -14.46, 0.0, -8.25, 274.3], [recycle, -14.45, 0.0, -4.55, 271.5],
-		[archive, -18.55, 0.0, -5.45, -9.1], [archive, -18.55, 0.38, -5.45, 18.1], [archive, -18.55, 0.0, -4.93, -5.6], [6, -14.6, 0.0, -9.4, 1.6],
+		[archive, -18.55, 0.0, -5.45, -9.1], [archive, -18.55, 0.38, -5.45, 18.1], [archive, -18.55, 0.0, -4.93, -5.6], [6, -14.55, 0.0, -9.53, 1.6],
 		[47, -18.45, 0.0, -8.95, 3.5], [47, -18.45, 0.0, -8.25, 2.3], [47, -18.45, 0.6, -8.95, -0.2], [binders, -16.0, 0.9, -5.3, 7.5],
 		[binders, -15.25, 0.9, -4.6, 19.1], [1, -16.0, 0.9, -4.6, 7.7]
 	])
 	# Stationery store: shelves of supplies, boxes and water stock
 	_put(fixed, [
-		[1, -22.0, 0.0, -8.95, -5.8], [archive, -21.2, 0.0, -8.95, 0.4], [1, -20.4, 0.0, -8.95, -6.5], [47, -19.65, 0.0, -8.95, 6.5],
-		[1, -22.0, 0.45, -8.95, -3.9], [water_pack, -22.85, 0.0, -8.5, -5.2], [loo_roll, -22.85, 0.0, -7.6, -0.8], [water_pack, -22.85, 0.0, -6.7, -13.7],
-		[loo_roll, -22.85, 0.0, -5.8, 12.3], [1, -22.85, 0.0, -4.95, 2.3], [water_pack, -22.85, 0.37, -8.5, 17.8], [loo_roll, -22.85, 0.45, -7.6, 0.4],
+		[1, -20.4, 0.0, -8.95, -6.5], [47, -19.65, 0.0, -8.95, 6.5],
+		
+		
 		[47, -19.65, 0.0, -4.6, -17.0], [47, -19.65, 0.6, -4.6, 7.1], [102, -20.4, 0.0, -4.55, 180.0], [1, -23.47, 1.8, -8.2, 90.0]
 	])
 	# Training room: three table columns facing the screen on the west wall
 	_put(fixed, [
-		[52, -20.31, 0.0, -2.96, 253.8], [52, -20.27, 0.0, -1.7, 273.3], [52, -20.29, 0.0, -0.52, 264.5], [52, -20.26, 0.0, 0.76, 264.0],
-		[binders, -21.0, 0.75, -2.3, 79.4], [bottle, -21.1, 0.75, 0.2, 0.0], [pencil_cup, -20.95, 0.75, -1.1, 0.0], [52, -18.26, 0.0, -2.89, 271.8],
-		[52, -18.2, 0.0, -1.66, 279.6], [52, -18.31, 0.0, -0.53, 282.0], [52, -18.26, 0.0, 0.71, 251.1], [binders, -19.0, 0.75, -1.7, 91.0],
-		[bottle, -19.1, 0.75, -0.3, 0.0], [pencil_cup, -18.95, 0.75, -0.7, 0.0], [52, -16.23, 0.0, -2.91, 257.9], [52, -16.27, 0.0, -1.64, 286.4],
-		[52, -16.32, 0.0, -0.57, 246.5], [binders, -17.0, 0.75, -1.1, 71.0], [bottle, -17.1, 0.75, -0.8, 0.0], [pencil_cup, -16.95, 0.75, -0.3, 0.0],
-		[58, -23.2, 0.0, -3.3, 60.0], [124, -22.6, 0.0, 1.45, 0.0], [15, -15.4, 0.0, 1.55, 0.0], [6, -15.4, 0.0, -3.62, 6.0]
+		[52, -20.71, 0.0, -3.10, 253.8], [52, -20.67, 0.0, -2.20, 273.3], [52, -20.69, 0.0, -1.30, 264.5], [52, -20.66, 0.0, -0.35, 264.0],
+		[binders, -21.40, 0.75, -2.75, 79.4], [bottle, -21.50, 0.75, -0.25, 0.0], [pencil_cup, -21.35, 0.75, -1.55, 0.0], [52, -18.26, 0.0, -3.05, 271.8],
+		[52, -18.20, 0.0, -2.20, 279.6], [52, -18.31, 0.0, -1.25, 282.0], [52, -18.26, 0.0, -0.35, 251.1], [binders, -19.00, 0.75, -2.15, 91.0],
+		[bottle, -19.10, 0.75, -0.75, 0.0], [pencil_cup, -18.95, 0.75, -1.15, 0.0], [52, -15.93, 0.0, -3.00, 257.9], [52, -15.97, 0.0, -1.75, 286.4],
+		[52, -16.02, 0.0, -0.60, 246.5], [binders, -16.70, 0.75, -1.55, 71.0], [bottle, -16.80, 0.75, -1.25, 0.0], [pencil_cup, -16.65, 0.75, -0.75, 0.0],
+		[58, -23.2, 0.0, -3.3, 60.0], [124, -23.2, 0.0, 1.35, 0.0], [15, -14.6, 0.0, 1.55, 0.0], [7, -19.0, 0.0, 1.63, 180.0], [53, -19.3, 0.9, 1.63, 180.0], [mug, -18.9, 0.9, 1.6, 20.0], [mug, -18.65, 0.9, 1.65, 80.0], [6, -14.55, 0.0, -3.5, 6.0]
 	])
 	# Mail room: sorting bench, parcels on the floor, mail trolley
 	_put(fixed, [
-		[1, -18.4, 0.9, 7.6, -12.6], [1, -17.6, 0.9, 7.6, -9.6], [binders, -16.0, 0.9, 7.6, 9.6], [47, -18.45, 0.0, 2.5, -8.2],
+		[1, -18.4, 0.9, 7.57, 0.0], [1, -17.6, 0.9, 7.57, 3.0], [binders, -16.0, 0.9, 7.6, 9.6], [47, -18.45, 0.0, 2.5, -8.2],
 		[47, -18.45, 0.6, 2.5, 13.5], [47, -17.6, 0.0, 2.55, -12.0], [1, -16.8, 0.0, 2.45, -6.0], [102, -16.0, 0.0, 2.55, 0.0],
-		[archive, -18.55, 0.0, 3.45, -8.8], [shredder, -18.6, 0.0, 6.3, 90.0], [recycle, -14.6, 0.0, 7.5, 6.8]
+		[archive, -18.55, 0.0, 3.45, -8.8], [archive, -17.0, 0.9, 5.95, 5.0], [archive, -16.4, 0.9, 6.0, -8.0], [1, -15.0, 0.0, 2.5, 4.0], [1, -15.0, 0.45, 2.5, -10.0], [shredder, -18.6, 0.0, 6.3, 90.0], [recycle, -14.6, 0.0, 7.5, 6.8]
 	])
 	# Cleaner's store: mops, buckets, wet floor signs and stock
 	_put(fixed, [
-		[detergent, -23.3, 0.0, 7.2, -14.3], [loo_roll, -22.6, 0.0, 7.1, 12.6], [detergent, -21.9, 0.0, 7.2, 2.6], [loo_roll, -21.2, 0.0, 7.1, -10.4],
-		[detergent, -20.5, 0.0, 7.2, 5.1], [mop, -23.3, 0.0, 2.55, 14.5], [mop, -22.6, 0.0, 2.55, 6.0], [94, -23.45, 0.0, 3.6, 86.2],
+		
+		[mop, -23.3, 0.0, 2.55, 14.5], [mop, -22.6, 0.0, 2.55, 6.0], [94, -23.45, 0.0, 3.6, 86.2],
 		[94, -23.45, 0.0, 4.15, 80.7], [94, -23.45, 0.0, 4.7, 94.0], [vacuum, -19.55, 0.0, 2.45, 0.0], [6, -21.8, 0.0, 3.0, 3.7],
 		[loo_roll, -23.0, 1.8, 7.62, 0.0], [loo_roll, -21.6, 1.8, 7.62, 0.0]
 	])
@@ -2119,19 +2168,19 @@ static func _def_office() -> Dictionary:
 		[water_pack, -20.3, 0.37, 8.35, -17.2], [96, -19.75, 0.0, 8.35, -10.8], [19, -19.93, 0.0, 9.79, -5.1], [19, -19.94, 0.0, 11.39, 204.0],
 		[19, -20.9, 0.0, 10.58, 104.4], [19, -19.12, 0.0, 10.54, 277.1], [mug, -20.25, 0.75, 10.7, 18.5], [fruit_bowl, -19.8, 0.75, 10.5, 19.5],
 		[19, -17.23, 0.0, 12.75, -8.1], [19, -17.16, 0.0, 14.37, 181.4], [19, -18.1, 0.0, 13.55, 88.1], [mug, -17.45, 0.75, 13.7, 40.2],
-		[fruit_bowl, -17.0, 0.75, 13.5, -2.9], [55, -21.9, 0.0, 8.55, 0.0], [8, -20.95, 0.0, 8.33, 0.0], [6, -16.2, 0.0, 15.56, 2.4],
+		[fruit_bowl, -17.0, 0.75, 13.4, -2.9], [55, -21.9, 0.0, 8.55, 0.0], [8, -20.95, 0.0, 8.33, 0.0], [6, -16.2, 0.0, 15.56, 2.4],
 		[recycle, -15.55, 0.0, 15.54, -3.6], [recycle, -14.9, 0.0, 15.55, 1.4], [15, -14.55, 0.0, 8.55, 0.0]
 	])
 	# Men's toilets: three stalls on the far wall, two basins by the door
 	_put(fixed, [
 		[25, -23.0, 0.0, 19.52, 180.0], [loo_roll, -22.55, 0.0, 19.65, 2.6], [25, -21.6, 0.0, 19.52, 180.0], [loo_roll, -21.15, 0.0, 19.65, 1.8],
-		[25, -20.2, 0.0, 19.52, 180.0], [loo_roll, -19.75, 0.0, 19.65, 0.4], [26, -16.6, 0.0, 16.38, 0.0], [26, -15.7, 0.0, 16.38, 0.0],
+		[25, -20.2, 0.0, 19.52, 180.0], [loo_roll, -19.75, 0.0, 19.65, 0.4], [26, -16.6, 0.0, 16.38, 0.0], [26, -15.7, 0.0, 16.38, 0.0], [26, -14.8, 0.0, 16.38, 0.0], [loo_roll, -18.2, 0.0, 16.4, 5.0], [loo_roll, -18.2, 0.45, 16.4, -8.0],
 		[6, -17.6, 0.0, 16.45, -8.9], [94, -18.4, 0.0, 18.0, -2.8], [mop, -19.35, 0.0, 16.4, -2.1]
 	])
 	# Women's toilets: three stalls on the far wall, two basins by the door
 	_put(fixed, [
 		[25, -23.0, 0.0, 23.37, 180.0], [loo_roll, -22.55, 0.0, 23.5, 3.7], [25, -21.6, 0.0, 23.37, 180.0], [loo_roll, -21.15, 0.0, 23.5, 6.9],
-		[25, -20.2, 0.0, 23.37, 180.0], [loo_roll, -19.75, 0.0, 23.5, -2.8], [26, -16.6, 0.0, 20.38, 0.0], [26, -15.7, 0.0, 20.38, 0.0],
+		[25, -20.2, 0.0, 23.37, 180.0], [loo_roll, -19.75, 0.0, 23.5, -2.8], [26, -16.6, 0.0, 20.38, 0.0], [26, -15.7, 0.0, 20.38, 0.0], [26, -14.8, 0.0, 20.38, 0.0], [loo_roll, -18.2, 0.0, 20.4, 5.0], [loo_roll, -18.2, 0.45, 20.4, -8.0],
 		[6, -17.6, 0.0, 20.45, 8.0], [94, -18.4, 0.0, 22.0, 7.6], [mop, -19.35, 0.0, 20.4, 12.0]
 	])
 	# Meeting room: long table, ten chairs, TV on the end wall, coffee cabinet
@@ -2148,33 +2197,34 @@ static func _def_office() -> Dictionary:
 		[14, 18.86, 0.0, -6.01, -24.7], [14, 20.24, 0.0, -6.02, -10.8], [14, 18.81, 0.0, -3.85, 180.0], [14, 20.18, 0.0, -3.87, 202.0],
 		[14, 17.41, 0.0, -5.01, 89.2], [14, 21.47, 0.0, -5.06, 276.9], [bottle, 18.5, 0.75, -5.1, 0.0], [bottle, 19.5, 0.75, -4.85, 0.0],
 		[bottle, 20.5, 0.75, -5.1, 0.0], [7, 23.47, 0.0, -5.0, 270.0], [27, 23.45, 0.9, -5.0, 270.0], [15, 23.4, 0.0, -2.55, 0.0],
-		[15, 14.6, 0.0, -7.45, 0.0], [124, 15.0, 0.0, -2.65, 90.0]
+		[15, 14.6, 0.0, -7.45, 0.0], [8, 16.4, 0.0, -7.65, 0.0], [7, 18.6, 0.0, -2.38, 180.0], [53, 18.3, 0.9, -2.38, 180.0], [mug, 18.7, 0.9, -2.35, 30.0], [mug, 18.95, 0.9, -2.4, 120.0], [binders, 19.2, 0.75, -5.2, 12.0], [124, 15.0, 0.0, -2.65, 90.0]
 	])
 	# Print room: copier, two printers on cabinets, paper and recycling
 	_put(fixed, [
-		[57, 16.2, 0.0, -1.51, 0.0], [7, 17.3, 0.0, 2.62, 180.0], [16, 17.0, 0.9, 2.55, 180.0], [archive, 17.7, 0.9, 2.6, -2.9],
+		[57, 16.2, 0.0, -1.51, 0.0], [57, 14.95, 0.0, -1.51, 0.0], [archive, 17.15, 0.0, -1.6, 3.0], [archive, 17.15, 0.38, -1.6, -8.0], [7, 17.3, 0.0, 2.62, 180.0], [16, 17.0, 0.9, 2.55, 180.0], [archive, 17.7, 0.9, 2.6, -2.9],
 		[recycle, 18.45, 0.0, -1.45, 4.7], [recycle, 18.45, 0.0, -0.72, 4.5], [shredder, 14.6, 0.0, 2.5, 90.0], [archive, 15.3, 0.0, 2.55, 1.5],
 		[archive, 15.3, 0.38, 2.55, 13.0]
 	])
-	# Records room: two shelf rows of files, boxes stacked in front
+	# Records room: two open shelf rows of files, a few boxes being sorted
 	_put(fixed, [
-		[archive, 22.8, 0.0, -1.2, 90.9], [archive, 22.8, 0.0, -0.4, 98.3], [archive, 22.8, 0.38, -0.4, 82.5], [archive, 22.8, 0.0, 0.4, 98.0],
-		[archive, 22.8, 0.0, 1.2, 98.8], [archive, 22.8, 0.0, 2.0, 88.1], [archive, 22.8, 0.38, 2.0, 92.2], [archive, 22.8, 0.0, 2.8, 83.9],
-		[archive, 22.8, 0.0, 4.4, 96.8], [archive, 22.8, 0.0, 5.2, 95.6], [archive, 22.8, 0.38, 5.2, 73.4], [archive, 22.8, 0.0, 6.0, 90.8],
-		[archive, 22.8, 0.0, 7.0, 97.9], [archive, 20.6, 0.0, 0.2, 84.9], [archive, 20.6, 0.0, 1.0, 94.4], [archive, 20.6, 0.0, 1.8, 84.1],
-		[archive, 20.6, 0.0, 3.6, 90.0], [archive, 20.6, 0.0, 4.4, 91.3], [archive, 20.6, 0.38, 1.0, 84.8], [ladder, 21.9, 0.0, 7.55, 90.0],
+		[archive, 20.6, 0.0, -1.62, 0.9], [archive, 20.6, 0.38, -1.62, 8.0], [archive, 21.2, 0.0, -1.62, -4.0], [archive, 19.45, 0.0, 5.4, 92.0], [archive, 19.45, 0.38, 5.4, 84.0],
+		
+		
+		
+		
+		[ladder, 19.45, 0.0, 4.2, 0.0],
 		[102, 19.6, 0.0, 7.4, 180.0], [archive, 23.47, 1.8, 0.5, 90.0], [archive, 23.47, 1.8, 3.0, 90.0], [archive, 23.47, 1.8, 5.5, 90.0],
 		[47, 19.6, 0.0, -1.45, -8.1]
 	])
 	# Phone booth A: armchair, side table and a lamp
 	_put(fixed, [
-		[armchair, 17.9, 0.0, 4.25, 275.6], [11, 18.65, 0.0, 3.35, 0.0], [flower_pot, 18.55, 0.0, 5.1, 0.0], [bottle, 16.6, 0.0, 5.15, 0.0],
-		[book_pile, 17.12, 0.55, 3.37, -25.7], [book_pile, 17.12, 0.77, 3.37, -11.4], [book_pile, 16.55, 0.0, 3.45, -27.8]
+		[armchair, 18.38, 0.0, 4.25, 270.0], [11, 18.65, 0.0, 3.4, 0.0], [flower_pot, 18.6, 0.0, 5.1, 0.0], [bottle, 16.6, 0.0, 5.15, 0.0],
+		[book_pile, 17.12, 0.55, 3.37, -25.7], [book_pile, 17.12, 0.77, 3.37, -11.4]
 	])
 	# Phone booth B: armchair, side table and a lamp
 	_put(fixed, [
-		[armchair, 17.9, 0.0, 6.75, 276.5], [11, 18.65, 0.0, 5.85, 0.0], [flower_pot, 18.55, 0.0, 7.6, 0.0], [bottle, 16.6, 0.0, 7.65, 0.0],
-		[book_pile, 17.12, 0.55, 5.87, 5.6], [book_pile, 17.12, 0.77, 5.87, -18.1], [book_pile, 16.55, 0.0, 5.95, 30.2]
+		[armchair, 18.38, 0.0, 6.75, 270.0], [11, 18.65, 0.0, 5.85, 0.0], [flower_pot, 18.55, 0.0, 7.6, 0.0], [bottle, 16.6, 0.0, 7.65, 0.0],
+		[book_pile, 17.12, 0.55, 5.87, 5.6], [book_pile, 17.12, 0.77, 5.87, -18.1]
 	])
 	# IT office: three desks with screens, spare kit and a cable drum
 	_put(fixed, [
@@ -2187,24 +2237,24 @@ static func _def_office() -> Dictionary:
 	# Server room: two rows of racks either side of a 1.2 m cold aisle
 	_put(fixed, [
 		[22, 18.2, 0.0, 16.4, 90.0], [22, 18.2, 0.0, 17.2, 90.0], [22, 18.2, 0.0, 18.0, 90.0], [22, 18.2, 0.0, 18.8, 90.0],
-		[22, 18.2, 0.0, 19.6, 90.0], [22, 21.4, 0.0, 16.4, 270.0], [22, 21.4, 0.0, 17.2, 270.0], [22, 21.4, 0.0, 18.0, 270.0],
-		[22, 21.4, 0.0, 18.8, 270.0], [22, 21.4, 0.0, 19.6, 270.0], [tool_cart, 15.0, 0.0, 22.8, 90.0], [135, 22.9, 0.0, 23.2, 0.0],
-		[135, 21.7, 0.0, 23.25, 0.0], [47, 15.0, 0.0, 14.55, 13.9], [47, 15.0, 0.6, 14.55, -24.3], [47, 15.8, 0.0, 14.6, 2.4],
+		[22, 18.2, 0.0, 19.6, 90.0], [22, 18.2, 0.0, 20.4, 90.0], [22, 21.4, 0.0, 16.4, 270.0], [22, 21.4, 0.0, 17.2, 270.0], [22, 21.4, 0.0, 18.0, 270.0],
+		[22, 21.4, 0.0, 18.8, 270.0], [22, 21.4, 0.0, 19.6, 270.0], [22, 21.4, 0.0, 20.4, 270.0], [tool_cart, 15.0, 0.0, 22.8, 90.0], [135, 22.9, 0.0, 23.46, 0.0],
+		[135, 21.7, 0.0, 23.46, 0.0], [47, 15.0, 0.0, 14.55, 13.9], [47, 15.0, 0.6, 14.55, -24.3], [47, 15.8, 0.0, 14.6, 2.4],
 		[ladder, 23.2, 0.0, 15.2, 270.0], [54, 14.45, 0.0, 18.6, 0.0]
 	])
 	# Lounge: two seating groups on rugs, bookshelf, plants and lamps
 	_put(fixed, [
 		[10, -12.05, 0.0, 13.6, 90.0], [book_pile, -10.6, 0.45, 13.4, 39.0], [mug, -10.55, 0.45, 13.95, 11.5],
 		[mug, -10.7, 0.45, 13.7, -10.0], [armchair, -9.35, 0.0, 12.6, 264.9], [armchair, -9.35, 0.0, 14.65, 264.4],
-		[10, -3.95, 0.0, 13.6, 270.0], [book_pile, -5.4, 0.45, 13.4, 22.7], [mug, -5.35, 0.45, 13.95, 79.8], [armchair, -6.65, 0.0, 12.6, 77.2],
-		[armchair, -6.65, 0.0, 14.65, 84.8], [28, -8.0, 0.0, 16.69, 180.0], [11, -13.6, 0.0, 16.55, 0.0], [11, -2.4, 0.0, 10.5, 0.0],
-		[15, -13.55, 0.0, 10.45, 0.0], [15, -2.45, 0.0, 16.5, 0.0], [book_pile, -9.0, 0.0, 16.5, 30.0], [book_pile, -9.0, 0.22, 16.5, 70.0]
+		[10, -4.55, 0.0, 13.6, 270.0], [book_pile, -6.00, 0.45, 13.4, 22.7], [mug, -5.95, 0.45, 13.95, 79.8], [armchair, -7.25, 0.0, 12.6, 77.2],
+		[armchair, -7.25, 0.0, 14.65, 84.8], [28, -8.0, 0.0, 16.69, 180.0], [11, -13.6, 0.0, 16.55, 0.0], [11, -2.4, 0.0, 10.5, 0.0],
+		[15, -13.55, 0.0, 10.45, 0.0], [15, -2.45, 0.0, 16.5, 0.0], [book_pile, -9.0, 0.0, 16.5, 30.0]
 	])
 	# Games room: arcade row, bean bags facing a TV, a ball basket
 	_put(fixed, [
 		[arcade, -0.05, 0.0, 16.47, 180.0], [arcade, 0.9, 0.0, 16.47, 180.0], [arcade, 1.85, 0.0, 16.47, 180.0], [27, 4.0, 0.5, 10.35, 0.0],
-		[bean_bag, 2.4, 0.0, 12.4, -2.1], [bean_bag, 3.45, 0.0, 12.8, -5.0], [bean_bag, 4.45, 0.0, 12.25, 5.5], [45, 5.55, 0.0, 11.15, 0.0],
-		[45, 5.5, 0.0, 11.7, 0.0], [45, 5.55, 0.0, 12.25, 0.0], [15, -1.5, 0.0, 10.5, 0.0], [20, -1.5, 0.0, 14.8, -29.5]
+		[bean_bag, 2.4, 0.0, 12.4, -2.1], [bean_bag, 3.45, 0.0, 12.8, -5.0], [bean_bag, 4.45, 0.0, 12.25, 5.5], [126, 5.45, 0.0, 11.35, 90.0],
+		[136, 5.6, 0.0, 10.45, 270.0], [15, -1.5, 0.0, 10.5, 0.0], [20, -1.5, 0.0, 14.8, -29.5]
 	])
 	# Library: shelf wall, reading chairs, a globe
 	_put(fixed, [
@@ -2218,7 +2268,7 @@ static func _def_office() -> Dictionary:
 		[42, -6.38, 0.0, 17.45, 270.0], [42, -6.38, 0.0, 17.97, 270.0], [42, -6.38, 0.0, 18.49, 270.0], [42, -6.38, 0.0, 19.01, 270.0],
 		[42, -6.38, 0.0, 19.53, 270.0], [42, -6.38, 0.0, 20.05, 270.0], [42, -6.38, 0.0, 20.57, 270.0], [42, -6.38, 0.0, 21.09, 270.0],
 		[42, -6.38, 0.0, 21.61, 270.0], [42, -6.38, 0.0, 22.13, 270.0], [42, -6.38, 0.0, 22.65, 270.0], [42, -6.38, 0.0, 23.17, 270.0],
-		[bench, -10.0, 0.0, 23.42, 180.0], [sports_bag, -11.6, 0.0, 23.4, -19.9], [sports_bag, -8.4, 0.0, 23.35, 0.7], [sports_bag, -7.3, 0.0, 17.5, 78.1],
+		[bench, -10.0, 0.0, 23.42, 180.0], [bench, -9.0, 0.0, 21.9, 0.0], [sports_bag, -11.6, 0.0, 23.4, -19.9], [sports_bag, -8.4, 0.0, 23.35, 0.7], [sports_bag, -7.3, 0.0, 17.5, 78.1],
 		[coat_rack, -13.3, 0.0, 23.35, 0.0], [umbrella, -12.4, 0.0, 23.45, 0.0], [shoes, -12.3, 0.0, 17.31, -7.4], [shoes, -11.85, 0.0, 17.31, -6.7],
 		[shoes, -11.4, 0.0, 17.34, -21.2], [6, -13.5, 0.0, 19.9, -0.2]
 	])
@@ -2240,14 +2290,14 @@ static func _def_office() -> Dictionary:
 	])
 	# First aid room: cot, cabinet, basin and a chair
 	_put(fixed, [
-		[bench, 11.0, 0.0, 23.42, 180.0], [7, 9.0, 0.0, 23.47, 180.0], [54, 8.4, 0.0, 22.9, 0.0], [26, 13.62, 0.0, 19.8, 270.0],
+		[10, 11.0, 0.0, 23.27, 180.0], [7, 9.0, 0.0, 23.47, 180.0], [54, 8.4, 0.0, 22.9, 0.0], [26, 13.62, 0.0, 19.8, 270.0],
 		[14, 10.6, 0.0, 20.2, 200.0], [6, 13.4, 0.0, 17.55, 4.1], [towels, 8.65, 0.9, 23.42, 1.4], [towels, 9.25, 0.9, 23.42, 10.0],
 		[towels, 9.25, 1.2, 23.42, 0.0], [cushion, 8.42, 0.62, 20.3, 97.2], [towels, 8.42, 0.62, 19.2, 3.5], [52, 13.45, 0.0, 21.6, 265.8],
 		[52, 13.45, 0.0, 22.3, 278.9], [15, 13.4, 0.0, 23.35, 0.0]
 	])
 	# Corridor: plants at the ends, a water cooler and recycling between the doors
 	_put(fixed, [
-		[15, -23.4, 0.0, -17.0, 0.0], [15, 23.4, 0.0, -17.0, 0.0], [15, -6.45, 0.0, -16.45, 0.0], [8, -12.0, 0.0, -16.33, 180.0],
+		[15, -23.4, 0.0, -17.0, 0.0], [15, 23.4, 0.0, -17.0, 0.0], [15, -7.6, 0.0, -16.45, 0.0], [8, -12.0, 0.0, -16.33, 180.0],
 		[recycle, -18.0, 0.0, -16.46, 184.6], [recycle, 12.2, 0.0, -16.48, 187.7], [recycle, 19.0, 0.0, -16.46, 183.9], [6, 12.95, 0.0, -16.46, 186.5]
 	])
 
@@ -2263,6 +2313,10 @@ static func _def_office() -> Dictionary:
 	# Toilets: tiled dado on the stall wall.
 	for tz: float in [19.88, 23.73]:
 		panels.append([Vector3(-21.6, 0.95, tz), Vector3(4.2, 1.9, 0.02), Color(0.78, 0.86, 0.88), "tile"])
+	for mz: float in [16.14, 20.14]: # mirrors over the basins
+		for mx: float in [-16.6, -15.7, -14.8]:
+			panels.append([Vector3(mx, 1.6, mz), Vector3(0.6, 0.8, 0.02), charcoal, "painted_metal"])
+			panels.append([Vector3(mx, 1.6, mz + 0.012), Vector3(0.54, 0.74, 0.02), Color(0.7, 0.78, 0.82), "glass"])
 	# Meeting rooms: whiteboards on the north walls.
 	for wb: Array in [[Vector3(19.4, 1.65, -15.88), 3.0], [Vector3(19.5, 1.65, -7.88), 2.4]]:
 		panels.append([wb[0], Vector3(float(wb[1]) + 0.08, 1.18, 0.03), Color(0.62, 0.64, 0.66), "metal"])
@@ -2273,7 +2327,6 @@ static func _def_office() -> Dictionary:
 	panels.append([Vector3(-23.7, 1.9, -1.0), Vector3(0.02, 1.55, 2.85), Color(0.95, 0.95, 0.93), "painted"])
 	# Server room: dark acoustic panels and a yellow hazard band at the door.
 	panels.append([Vector3(23.73, 1.8, 19.0), Vector3(0.02, 2.6, 9.6), charcoal, "painted_metal"])
-	panels.append([Vector3(17.0, 2.6, 14.12), Vector3(1.6, 0.12, 0.02), Color(0.92, 0.72, 0.2), "painted"])
 	# Director's office: timber panelling; lounge green and games-room violet feature walls.
 	panels.append([Vector3(8.9, 1.45, -23.73), Vector3(5.6, 2.1, 0.02), Color(0.42, 0.3, 0.2), "wood"])
 	# (split around the 1.4 m doors at x -10, -4 and 5, trims included)
@@ -2316,7 +2369,6 @@ static func _def_office() -> Dictionary:
 	]
 	# --- outside the building: pavement, road, parked cars, trees and a distant skyline
 	var lit: Array = []
-	var set_dress: Array = []
 	var trees: Array = []
 	# ground aprons (visual only; the play area ends at the shell)
 	panels.append([Vector3(0, -0.12, -48), Vector3(150, 0.2, 48), Color(0.34, 0.46, 0.3), "grass"])
@@ -2411,26 +2463,25 @@ static func _def_office() -> Dictionary:
 	# carpet runner down the spine between the cubicle rows, lobby and corridor mats
 	marks.append([Rect2(-1.0, -15.9, 2.0, 25.8), Color(0.28, 0.34, 0.44)])
 	marks.append([Rect2(-1.8, -17.2, 3.6, 0.9), Color(0.45, 0.2, 0.2), 0.03, "fabric"])
-	marks.append([Rect2(-1.2, -23.6, 2.4, 0.8), Color(0.3, 0.3, 0.32), 0.03, "fabric"])
+	marks.append([Rect2(-1.4, -22.9, 2.8, 1.2), Color(0.3, 0.3, 0.32), 0.03, "fabric"])
 	# rugs under the meeting table, the director's sitting corner and the wellness mats
 	marks.append([Rect2(15.9, -13.5, 6.4, 3.0), Color(0.16, 0.26, 0.3), 0.03, "fabric"])
 	marks.append([Rect2(6.4, -20.6, 2.4, 2.4), Color(0.45, 0.32, 0.22), 0.03, "fabric"])
 	marks.append([Rect2(3.0, 20.4, 3.2, 3.2), Color(0.4, 0.5, 0.42), 0.03, "fabric"])
 	# yellow safety lines in the stores and the server-room cold aisle
 	marks.append([Rect2(-18.9, -14.9, 0.1, 4.7), Color(0.92, 0.72, 0.2)])
-	marks.append([Rect2(18.65, 15.6, 0.08, 4.6), Color(0.35, 0.6, 0.85)])
-	marks.append([Rect2(20.95, 15.6, 0.08, 4.6), Color(0.35, 0.6, 0.85)])
+	marks.append([Rect2(16.3, 14.2, 1.4, 0.14), Color(0.92, 0.72, 0.2)]) # hazard band inside the server room door
+	marks.append([Rect2(18.65, 15.6, 0.08, 5.4), Color(0.35, 0.6, 0.85)])
+	marks.append([Rect2(20.95, 15.6, 0.08, 5.4), Color(0.35, 0.6, 0.85)])
 	# --- lived-in dressing (visual only: no collision, no decoy count)
-	set_dress.append([74, Vector3(-4.35, 0.45, -19.95), 20.0]) # magazines on the lobby table
-	set_dress.append([75, Vector3(-4.45, 0.45, -20.0), 0.0])
 	set_dress.append([75, Vector3(19.0, 0.75, -11.75), 0.0])
-	set_dress.append([74, Vector3(-17.0, 0.75, 13.35), 15.0])
+	set_dress.append([74, Vector3(-16.95, 0.75, 13.85), 5.0])
 	var hang: Array = [
 		[Vector3(-20.0, 3.05, 10.6), Color(1.0, 0.9, 0.72), 5.0, 1.0], # break tables
 		[Vector3(-17.2, 3.05, 13.6), Color(1.0, 0.9, 0.72), 5.0, 1.0],
 		[Vector3(19.1, 3.05, -12.0), Color(1.0, 0.92, 0.78), 6.0, 1.1], # meeting table
 		[Vector3(-10.6, 3.05, 13.6), Color(1.0, 0.88, 0.7), 5.0, 0.95], # lounge groups
-		[Vector3(-5.4, 3.05, 13.6), Color(1.0, 0.88, 0.7), 5.0, 0.95],
+		[Vector3(-6.0, 3.05, 13.6), Color(1.0, 0.88, 0.7), 5.0, 0.95],
 		[Vector3(8.8, 3.05, -21.6), Color(1.0, 0.88, 0.7), 4.5, 0.9], # director
 		[Vector3(-4.4, 3.05, -20.0), Color(1.0, 0.9, 0.74), 5.0, 0.95], # lobby seating
 	]
@@ -2465,7 +2516,7 @@ static func _def_office() -> Dictionary:
 		[Vector3(11.0, 2.72, 16.88), 180.0, "FIRST AID", 1.5, Color(0.16, 0.2, 0.26)],
 		[Vector3(17.0, 2.72, 13.88), 180.0, "SERVER ROOM", 1.8, Color(0.16, 0.2, 0.26)],
 		[Vector3(-19.0, 2.75, 15.88), 180.0, "PLEASE RECYCLE", 1.8, Color(0.2, 0.32, 0.22)],
-		[Vector3(23.72, 2.9, 19.0), 270.0, "AUTHORISED STAFF ONLY", 2.4, Color(0.75, 0.2, 0.15)],
+		[Vector3(23.64, 2.9, 19.0), 270.0, "AUTHORISED STAFF ONLY", 2.4, Color(0.75, 0.2, 0.15)],
 	]
 	var doorways: Array = [
 		[Vector2(-9.0, -16.0), 1.4, "x", false],
@@ -2595,14 +2646,14 @@ static func _def_office() -> Dictionary:
 	# --- map pass (1.19.0): small clutter in the lounge, games room, library and server room,
 	# reception companions, a second projector cart (see WORKLOG)
 	set_dress.append([30, Vector3(-10.6, 0.0, 13.6), 90.0]) # lounge rugs: floor dressing now
-	set_dress.append([30, Vector3(-5.4, 0.0, 13.6), 90.0])
+	set_dress.append([30, Vector3(-6.0, 0.0, 13.6), 90.0])
 	var toolbox := PropLibrary.id_of("Toolbox")
 	_put(fixed, [
 		# Lounge: cushions, mugs on the coffee tables, books by the armchairs
-		[cushion, -13.4, 0.0, 15.05, 15.0], [cushion, -13.4, 0.0, 15.6, -20.0], [cushion, -7.0, 0.0, 16.4, 30.0], [cushion, -6.45, 0.0, 16.45, -10.0],
-		[mug, -5.5, 0.45, 13.7, 40.0], [mug, -10.45, 0.45, 13.1, 160.0], [book_pile, -9.3, 0.0, 11.6, 25.0], [book_pile, -6.6, 0.0, 15.5, -15.0],
+		[cushion, -13.4, 0.0, 15.05, 15.0], [cushion, -13.35, 0.0, 15.8, -20.0], [cushion, -7.0, 0.0, 16.4, 30.0], [cushion, -6.45, 0.0, 16.45, -10.0],
+		[mug, -6.10, 0.45, 13.7, 40.0], [mug, -10.45, 0.45, 13.1, 160.0], [book_pile, -9.3, 0.0, 11.6, 25.0], [book_pile, -7.2, 0.0, 15.5, -15.0],
 		# Games room: two more bean bags, water and kit bags
-		[bean_bag, 2.9, 0.0, 13.9, 8.0], [bean_bag, 4.0, 0.0, 14.1, -6.0], [bottle, 5.2, 0.0, 13.0, 0.0], [bottle, 1.6, 0.0, 13.4, 0.0],
+		[bean_bag, 2.9, 0.0, 13.9, 8.0], [bean_bag, 4.0, 0.0, 14.1, -6.0], [bottle, 3.2, 0.5, 10.35, 0.0], [bottle, 1.6, 0.0, 13.4, 0.0],
 		[bottle, 5.1, 0.0, 14.6, 0.0], [sports_bag, -1.45, 0.0, 12.4, 80.0], [sports_bag, 2.9, 0.0, 15.6, -10.0],
 		# Library: books by the shelf wall, mugs on the coffee table, floor cushions
 		[book_pile, 13.25, 0.0, 12.0, 20.0], [book_pile, 13.25, 0.0, 14.0, -30.0], [book_pile, 10.1, 0.0, 12.2, 45.0],
@@ -2611,9 +2662,9 @@ static func _def_office() -> Dictionary:
 		[47, 15.0, 0.0, 15.35, 6.0], [47, 15.0, 0.6, 15.35, -8.0], [47, 15.8, 0.0, 15.4, 3.0], [47, 15.8, 0.6, 15.4, -5.0],
 		[47, 19.6, 0.6, -1.45, 7.0], # records room: a stacked box, so its automatic twin no longer lands in the wall
 		[archive, 14.5, 0.0, 20.0, 90.0], [archive, 14.5, 0.0, 20.5, 92.0], [archive, 14.5, 0.38, 20.0, 88.0],
-		[toolbox, 16.0, 0.0, 23.3, 4.0], [toolbox, 16.7, 0.0, 23.3, -6.0], [135, 20.4, 0.0, 23.25, 0.0],
+		[toolbox, 16.0, 0.0, 23.3, 4.0], [toolbox, 16.7, 0.0, 23.3, -6.0], [135, 20.4, 0.0, 23.46, 0.0],
 		# Reception: a second umbrella stand and floor lamp, a third armchair facing the couch
-		[umbrella, -0.6, 0.0, -23.48, 0.0], [11, -5.65, 0.0, -17.4, 0.0], [armchair, -3.2, 0.0, -20.0, 270.0],
+		[umbrella, -1.9, 0.0, -23.48, 0.0], [11, -5.65, 0.0, -18.5, 0.0], [armchair, -3.2, 0.0, -20.0, 270.0],
 		# Small meeting room: the projector cart's companion (its automatic twin clipped the wall)
 		[124, 16.1, 0.0, -2.65, 90.0]
 	])
@@ -2834,9 +2885,10 @@ static func _def_house() -> Dictionary:
 	var fruit_bowl := PropLibrary.id_of("Fruit Bowl")
 	var vase := PropLibrary.id_of("Vase")
 	var walls: Array = [
-		# Central hall walls: 2 m doors at z -4..-2 and z 6..8 (used on both floors).
+		# Central hall walls: 2 m doors at z -4..-2, and on the east side at z 6..8 (both floors). The
+		# west side had that second door too, into the side of the stairs: walled up in 1.21.0.
 		Vector4(2, -7, 0.4, 6), Vector4(2, 2, 0.4, 8), Vector4(2, 9, 0.4, 2),
-		Vector4(-2, -7, 0.4, 6), Vector4(-2, 2, 0.4, 8), Vector4(-2, 9, 0.4, 2),
+		Vector4(-2, -7, 0.4, 6), Vector4(-2, 4, 0.4, 12),
 	]
 	var blocks: Array = []
 	var platforms: Array = []
@@ -2878,7 +2930,7 @@ static func _def_house() -> Dictionary:
 	var west_door_win: Array = [[-1.0, 2.0, 4.2, 5.6]]
 	var west_door_holes: Array = west_door_win + [[0.0, 2.0, 0.0, 2.3]]
 	_wall_with_openings(walls, solids, panels, "z", -12.0, -2.0, 2.0, 0.4, 0.0, 6.6, west_door_holes,
-		wall, "plaster", 1.0, wain, trim, false)
+		wall, "plaster", 1.0, wain, trim, true)
 	_window_row(windows, "z", -12.0, west_door_win)
 	var south_w_holes: Array = [[-9.7, 1.4, 1.9, 2.9], [-9.25, 1.6, 4.2, 5.6], [-4.75, 1.6, 4.2, 5.6]]
 	_wall_with_openings(walls, solids, panels, "x", 10.0, -12.0, -2.0, 0.4, 0.0, 6.6, south_w_holes,
@@ -2919,20 +2971,16 @@ static func _def_house() -> Dictionary:
 	blocks.append({"r": Vector4(-19.0, -5.2, 3.0, 1.4), "h": 0.3, "color": Color(0.33, 0.24, 0.16)})
 	blocks.append({"r": Vector4(-19.0, -2.6, 3.0, 1.4), "h": 0.3, "color": Color(0.33, 0.24, 0.16)})
 	blocks.append({"r": Vector4(-16.9, 11.35, 7.6, 0.8), "h": 0.35, "color": stone})
-	# Two climbing trees hide the boundary wall and give the garden some height.
-	for tree: Vector2 in [Vector2(-19.8, 3.0), Vector2(-16.3, 9.9)]:
-		blocks.append({"r": Vector4(tree.x, tree.y, 0.55, 0.55), "h": 5.0, "color": Color(0.42, 0.28, 0.16)})
-		platforms.append({"r": Vector4(tree.x, tree.y, 5.0, 5.0), "y": 4.9, "t": 0.8, "color": Color(0.22, 0.48, 0.2)})
-		platforms.append({"r": Vector4(tree.x, tree.y, 3.4, 3.4), "y": 5.7, "t": 0.8, "color": Color(0.26, 0.54, 0.24)})
-		platforms.append({"r": Vector4(tree.x, tree.y, 2.2, 2.2), "y": 6.5, "t": 0.8, "color": Color(0.3, 0.58, 0.26)})
+	# Two trees hide the boundary wall and give the garden some height (real trees since 1.21.0).
+	trees.append([Vector3(-19.8, 0, 3.0), 6.5])
+	trees.append([Vector3(-16.3, 0, 9.9), 6.0])
 
 	var garage_side: Array = [[13.5, 2.0, 1.0, 1.8]]
 	var garage_wall := Color(0.74, 0.72, 0.68)
-	_wall_with_openings(walls, solids, panels, "z", -8.0, 10.0, 17.0, 0.3, 0.0, 3.3, garage_side,
+	_wall_with_openings(walls, solids, panels, "z", -8.0, 10.0, 17.0, 0.3, 0.0, 3.3, [],
 		garage_wall, "concrete", 1.0, wain, trim, false)
 	_wall_with_openings(walls, solids, panels, "z", 8.0, 10.0, 17.0, 0.3, 0.0, 3.3, garage_side,
 		garage_wall, "concrete", -1.0, wain, trim, false)
-	_window_row(windows, "z", -8.0, garage_side)
 	_window_row(windows, "z", 8.0, garage_side)
 	blocks.append({"r": Vector4(-5.5, 17, 5.0, 0.3), "h": 3.3, "color": wall})
 	blocks.append({"r": Vector4(5.5, 17, 5.0, 0.3), "h": 3.3, "color": wall})
@@ -2946,7 +2994,7 @@ static func _def_house() -> Dictionary:
 	platforms.append({"r": Vector4(0.8, 5.0, 2.0, 8.0), "y": 3.25, "t": 0.3, "color": wood_floor})
 	platforms.append({"r": Vector4(0, 9.5, 3.6, 1.0), "y": 3.25, "t": 0.3, "color": wood_floor})
 	platforms.append({"r": Vector4(0, 0, 25.2, 21.2), "y": 6.73, "t": 0.28, "color": roof_col})
-	platforms.append({"r": Vector4(0, 13.5, 16.6, 7.6), "y": 3.40, "t": 0.26, "color": Color(0.4, 0.4, 0.42)})
+	platforms.append({"r": Vector4(0, 13.76, 16.6, 7.08), "y": 3.40, "t": 0.26, "color": Color(0.4, 0.4, 0.42)})
 	platforms.append({"r": Vector4(-18.3, -9.75, 4.8, 3.6), "y": 2.48, "t": 0.18, "color": Color(0.32, 0.26, 0.22)})
 
 	# --- shallow pitched roof over the flat slab (slopes, ridge and stepped gable ends)
@@ -3004,6 +3052,9 @@ static func _def_house() -> Dictionary:
 	_wall_openings(walls, solids, "x", 5.5, 2.0, 7.0, 0.2, 0.0, 6.6, [[4.5, 1.4, 0.0, 2.3], [4.5, 1.4, 3.4, 5.7]], wall, "plaster") # E6
 	_wall_openings(walls, solids, "x", 7.0, 7.1, 12.0, 0.2, 0.0, 6.6, [[8.3, 2.4, 0.0, 3.4]], wall, "plaster") # E7
 	_wall_openings(walls, solids, "z", 9.5, 7.0, 10.0, 0.2, 0.0, 6.6, [[8.4, 1.4, 0.0, 2.3], [8.4, 1.4, 3.4, 5.7]], wall, "plaster") # E8
+	# Upstairs there is a door at x 8; the wall under it is solid, so it carries the panels through.
+	_wall_sill_trim(panels, "x", 2.0, 7.3, 8.7, 3.4, 0.2, 1.0, wain, trim)
+	_wall_sill_trim(panels, "x", 2.0, 7.3, 8.7, 3.4, 0.2, -1.0, wain, trim)
 	for dt: Array in [
 			["x", -4.5, -9.75, 0.0], ["x", -4.5, -3.25, 0.0], ["x", -4.5, -9.75, 3.4], ["x", -4.5, -3.25, 3.4],
 			["z", -6.5, -7.25, 0.0], ["z", -6.5, -7.25, 3.4], ["z", -4.5, -3.0, 0.0], ["z", -4.5, 0.25, 0.0],
@@ -3029,7 +3080,12 @@ static func _def_house() -> Dictionary:
 	blocks.append({"r": Vector4(-4.7, 6.35, 1.4, 0.5), "h": 0.5, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(8.5, -9.575, 2.2, 0.45), "h": 0.55, "color": wood, "mat": "wood"})
 	blocks.append({"r": Vector4(6.2, 1.65, 3.0, 0.5), "h": 1.05, "color": Color(0.62, 0.38, 0.3), "mat": "painted"})
-	blocks.append({"r": Vector4(6.625, 3.75, 0.55, 3.2), "h": 1.6, "color": METAL_SHELF, "mat": "metal"})
+	for sy: float in _shelf_unit(solids, Vector4(6.625, 3.75, 0.55, 3.2), 1.6, 4, METAL_SHELF, "metal"):
+		if sy > 1.5:
+			continue
+		for k in 4: # look-alike boxes on the boards, a gap left on each
+			if (k + int(sy * 10.0)) % 4 != 0:
+				dressing.append([archive if k % 2 == 0 else 13, Vector3(6.62, sy, 2.55 + float(k) * 0.8), 88.0])
 	blocks.append({"r": Vector4(18.5, -3.0, 0.9, 0.9), "h": 0.3, "color": stone, "mat": "concrete"})
 	blocks.append({"r": Vector4(14.85, 15.05, 3.9, 0.2), "h": 1.3, "color": fence, "mat": "wood"})
 	blocks.append({"r": Vector4(16.6, -10.5, 6.0, 0.8), "h": 1.8, "color": Color(0.18, 0.34, 0.17), "mat": "grass"})
@@ -3056,7 +3112,7 @@ static func _def_house() -> Dictionary:
 	_put(fixed, [
 		[dining, -4.1, 0.0, -8.25, 0.0], [19, -4.6, 0.0, -9.1, 17.0], [19, -3.6, 0.0, -9.1, 7.1], [19, -4.6, 0.0, -7.4, 192.0],
 		[19, -3.6, 0.0, -7.35, 167.5], [19, -5.45, 0.0, -8.25, 83.3], [19, -2.75, 0.0, -8.25, 271.2], [vase, -4.1, 0.8, -8.25, 0.0],
-		[fruit_bowl, -3.6, 0.8, -8.4, 0.0], [mug, -4.75, 0.8, -8.0, -84.0], [mug, -3.35, 0.8, -8.05, 42.8], [book_pile, -4.65, 0.8, -8.5, 26.5],
+		[fruit_bowl, -3.6, 0.8, -8.4, 0.0], [mug, -4.75, 0.8, -8.0, -84.0], [mug, -3.35, 0.8, -8.05, 42.8], [vase, -4.65, 0.8, -8.5, 26.5],
 		[7, -6.12, 0.0, -5.4, 90.0], [book_pile, -6.12, 0.9, -5.75, 90.0], [mug, -6.1, 0.9, -5.38, 108.1], [mug, -6.17, 0.9, -5.18, 112.1],
 		[vase, -6.12, 0.9, -4.95, 0.0], [15, -2.55, 0.0, -9.47, 0.0], [11, -6.15, 0.0, -9.55, 0.0]
 	])
@@ -3087,9 +3143,9 @@ static func _def_house() -> Dictionary:
 	])
 	# Bathroom: bath under the window wall, toilet and basin, laundry basket
 	_put(fixed, [
-		[24, -10.92, 0.0, 5.47, 0.0], [25, -11.42, 0.0, 3.2, 90.0], [26, -11.52, 0.0, 4.25, 90.0], [loo_roll, -11.6, 0.0, 2.4, 3.0],
-		[loo_roll, -11.6, 0.45, 2.4, 0.8], [loo_roll, -11.25, 0.0, 2.36, 8.3], [basket, -8.95, 0.0, 5.55, 13.0], [towels, -10.32, 0.6, 5.47, -0.8],
-		[towels, -8.95, 0.48, 5.55, 102.5], [6, -9.0, 0.0, 4.3, -0.2], [detergent, -11.47, 1.0, 4.25, 90.0], [towels, -8.95, 0.78, 5.55, 100.0]
+		[24, -10.92, 0.0, 5.47, 0.0], [25, -11.42, 0.0, 3.2, 90.0], [26, -8.88, 0.0, 4.92, 270.0], [loo_roll, -11.6, 0.0, 2.4, 3.0],
+		[loo_roll, -11.6, 0.45, 2.4, 0.8], [loo_roll, -11.25, 0.0, 2.36, 8.3], [basket, -8.95, 0.0, 5.55, 13.0], [20, -11.5, 0.0, 4.15, 8.0], [towels, -11.5, PropLibrary.size(20).y, 4.15, 12.0],
+		[towels, -8.95, 0.48, 5.55, 102.5], [6, -9.0, 0.0, 4.3, -0.2], [detergent, -8.95, 1.0, 4.92, 270.0], [towels, -8.95, 0.78, 5.55, 100.0]
 	])
 	# Playroom: toy chests, rug with toys, bean bags and a low bookshelf
 	_put(fixed, [
@@ -3101,10 +3157,10 @@ static func _def_house() -> Dictionary:
 	# Kids' bedroom: bed by the window wall, desk under the playroom wall, wardrobe
 	_put(fixed, [
 		[23, -10.97, 0.0, 7.15, 90.0], [nightstand, -11.53, 0.0, 8.62, 90.0], [29, -11.53, 0.62, 8.62, 0.0], [wardrobe, -7.65, 0.0, 9.45, 180.0],
-		[43, -8.7, 0.0, 6.43, 0.0], [73, -8.73, 0.0, 7.1, 163.1], [book_pile, -8.4, 0.75, 6.43, 17.8], [pencil_cup, -8.8, 0.75, 6.48, 0.0],
+		[43, -8.7, 0.0, 6.43, 0.0], [73, -8.73, 0.0, 7.1, 163.1], [pencil_cup, -8.4, 0.75, 6.43, 17.8], [pencil_cup, -8.8, 0.75, 6.48, 0.0],
 		[29, -9.1, 0.75, 6.43, 0.0], [teddy, -11.2, 0.75, 6.7, 75.9], [30, -9.15, 0.0, 8.3, 0.0], [teddy, -9.4, 0.06, 8.6, 203.2],
 		[book_bag, -9.6, 0.0, 9.55, 163.5], [basket, -11.45, 0.0, 9.45, -15.0], [shoes, -10.4, 0.0, 9.55, 181.6], [teddy, -10.6, 0.75, 7.6, 60.0],
-		[book_pile, -9.6, 0.0, 6.35, 20.0], [book_pile, -9.6, 0.22, 6.35, 35.0], [shoes, -10.75, 0.0, 8.55, 100.0], [shoes, -10.85, 0.0, 9.55, 170.0]
+		[book_pile, -9.6, 0.0, 6.35, 20.0], [mug, -9.6, 0.22, 6.35, 35.0], [shoes, -10.75, 0.0, 8.55, 100.0], [shoes, -10.85, 0.0, 9.55, 170.0]
 	])
 	# Snug: couch facing the TV stand, armchair, dog bed
 	_put(fixed, [
@@ -3131,11 +3187,11 @@ static func _def_house() -> Dictionary:
 	# Living room: couch facing the fireplace, armchairs either side, TV on the mantel
 	_put(fixed, [
 		[27, 6.2, 1.05, 1.6, 180.0], [vase, 5.05, 1.05, 1.6, 0.0], [vase, 7.35, 1.05, 1.6, 0.0], [10, 6.2, 0.0, -1.6, 0.0],
-		[30, 6.2, 0.0, -0.4, 0.0], [coffee_table, 6.2, 0.06, -0.45, 0.0], [book_pile, 5.95, 0.56, -0.5, -5.2], [mug, 6.45, 0.56, -0.35, -129.1],
+		[30, 6.2, 0.0, -0.4, 0.0], [coffee_table, 6.2, 0.06, -0.45, 0.0], [bottle, 5.95, 0.56, -0.5, -5.2], [mug, 6.45, 0.56, -0.35, -129.1],
 		[mug, 6.53, 0.56, -0.63, -95.0], [armchair, 4.4, 0.0, 0.55, 87.8], [armchair, 8.0, 0.0, 0.55, 275.8], [11, 3.95, 0.0, 1.6, 0.0],
-		[28, 2.45, 0.0, -3.0, 90.0], [28, 8.7, 0.0, -3.4, 270.0], [7, 2.48, 0.0, -0.9, 90.0], [book_pile, 2.48, 0.9, -1.2, 5.7],
+		[28, 2.45, 0.0, 0.42, 90.0], [28, 8.7, 0.0, -3.4, 270.0], [7, 2.48, 0.0, -0.9, 90.0], [book_pile, 2.48, 0.9, -1.2, 5.7],
 		[flower_pot, 2.48, 0.9, -0.6, 0.0], [7, 6.0, 0.0, -4.12, 0.0], [vase, 5.7, 0.9, -4.12, 0.0], [fruit_bowl, 6.25, 0.9, -4.12, 0.0],
-		[15, 7.65, 0.0, -2.3, 0.0], [cushion, 4.85, 0.0, -1.6, -15.3], [cushion, 4.85, 0.16, -1.6, -6.2], [book_pile, 2.48, 1.12, -1.2, 115.0],
+		[15, 7.65, 0.0, -2.3, 0.0], [cushion, 4.85, 0.0, -1.6, -15.3], [cushion, 4.85, 0.16, -1.6, -6.2], [mug, 2.48, 1.12, -1.2, 115.0],
 		[mug, 6.52, 0.9, -4.12, 200.0], [cushion, 4.85, 0.32, -1.6, 35.0]
 	])
 	# Music room: upright piano, guitar stands, music stands and snare drums
@@ -3163,7 +3219,7 @@ static func _def_house() -> Dictionary:
 		[dresser, 11.47, 0.0, 4.8, 270.0], [book_pile, 11.47, 0.92, 4.5, -7.1], [vase, 11.47, 0.92, 5.1, 0.0], [mirror, 11.59, 0.0, 6.15, 270.0],
 		[armchair, 9.8, 0.0, 6.2, 200.0], [basket, 11.45, 0.0, 3.3, -17.3], [sports_bag, 9.1, 0.0, 3.97, -0.5], [sports_bag, 9.85, 0.0, 3.97, 5.6],
 		[30, 9.5, 0.0, 4.85, 0.0], [15, 7.45, 0.0, 9.45, 0.0], [cushion, 9.5, 0.75, 3.25, 20.0], [sports_bag, 10.6, 0.0, 3.97, 8.0],
-		[book_pile, 11.47, 1.14, 4.5, 80.0], [book_pile, 11.47, 1.36, 4.5, 100.0]
+		[book_pile, 11.47, 1.14, 4.5, 80.0], [mug, 11.47, 1.36, 4.5, 100.0]
 	])
 	# Guest en-suite
 	_put(fixed, [
@@ -3172,7 +3228,7 @@ static func _def_house() -> Dictionary:
 	])
 	# Hallway: back door at the north end, console, coat rack and shoes by the mudroom door
 	_put(fixed, [
-		[7, -1.52, 0.0, -7.2, 90.0], [vase, -1.52, 0.9, -7.55, 0.0], [book_pile, -1.52, 0.9, -6.9, 9.1], [15, -1.4, 0.0, -8.9, 0.0],
+		[7, -1.52, 0.0, -7.2, 90.0], [vase, -1.52, 0.9, -7.55, 0.0], [mug, -1.52, 0.9, -6.9, 9.1], [15, -1.4, 0.0, -8.9, 0.0],
 		[15, 1.45, 0.0, -1.4, 0.0], [coat_rack, 1.52, 0.0, 4.6, 270.0], [shoes, 1.55, 0.0, 5.3, 257.0], [shoes, 1.5, 0.0, 5.78, 294.1],
 		[shoes, 1.55, 0.0, 3.85, 263.4], [bench, 1.45, 0.0, 2.5, 270.0], [umbrella, 1.55, 0.0, 1.3, 270.0], [15, 1.4, 0.0, -9.35, 0.0]
 	])
@@ -3180,18 +3236,18 @@ static func _def_house() -> Dictionary:
 	_put(fixed, [
 		[50, -7.2, 0.95, 11.6, 88.9], [13, -7.3, 0.95, 12.5, 0.0], [13, -7.3, 0.95, 12.95, 0.0],
 		[13, -6.95, 0.95, 12.75, 0.0], [50, -7.2, 0.95, 15.4, 91.2], [2, -5.5, 0.0, 10.63, 0.0], [2, -4.62, 0.0, 10.63, 0.0],
-		[gas, -3.95, 0.0, 10.38, 0.0], [ladder, -3.3, 0.0, 10.7, 0.0], [tool_cart, -6.45, 0.0, 10.6, 0.0], [54, -2.7, 0.0, 10.7, 0.0],
+		[gas, -3.95, 0.0, 10.38, 0.0], [ladder, -3.3, 0.0, 10.7, 0.0], [tool_cart, -6.45, 0.0, 10.6, 0.0], [54, -2.85, 0.0, 10.75, 0.0],
 		[47, -7.4, 0.0, 16.47, -4.6], [47, -7.4, 0.6, 16.45, 6.0], [47, -6.65, 0.0, 16.47, -2.4], [47, -6.62, 0.6, 16.45, -6.0],
 		[wheelbarrow, -5.5, 0.0, 16.5, 0.0], [9, -4.35, 0.0, 16.4, 2.0], [9, -4.35, 0.3, 16.4, -5.6], [9, -4.35, 0.6, 16.4, 0.8],
 		[9, -3.5, 0.0, 16.4, 0.0], [cooler, 6.6, 0.0, 16.56, -3.3], [47, 7.45, 0.0, 16.45, -1.8], [6, 4.6, 0.0, 16.5, 7.3],
-		[recycle, 5.3, 0.0, 16.5, 2.9], [bicycle, 5.8, 0.0, 12.3, 93.9], [bicycle, 6.75, 0.0, 12.3, 87.4], [13, 7.4, 1.1, 13.5, 0.0],
+		[recycle, 5.3, 0.0, 16.5, 2.9], [bicycle, 6.72, 0.0, 12.1, 92.0], [bicycle, 7.4, 0.0, 12.1, 88.0], [13, 7.4, 1.1, 13.5, 0.0],
 		[13, 7.4, 1.1, 13.9, 0.0], [50, 7.4, 1.1, 14.6, 90.0], [1, 7.4, 1.1, 15.5, 4.8]
 	])
 	# Library: bookshelf wall, reading pair under the window, globe
 	_put(fixed, [
 		[28, -2.41, 3.4, -9.29, 270.0], [28, -2.41, 3.4, -8.28, 270.0], [28, -2.41, 3.4, -7.27, 270.0], [28, -2.41, 3.4, -6.32, 270.0],
 		[armchair, -5.55, 3.4, -9.2, 15.0], [armchair, -4.0, 3.4, -9.2, -15.0], [11, -4.78, 3.4, -9.55, 0.0], [coffee_table, -4.6, 3.4, -8.2, 0.0],
-		[book_pile, -4.85, 3.9, -8.2, 2.8], [book_pile, -4.3, 3.9, -8.15, 22.4], [mug, -4.55, 3.9, -8.05, 129.1], [44, -6.05, 3.4, -5.1, 0.0],
+		[book_pile, -4.85, 3.9, -8.2, 2.8], [vase, -4.3, 3.9, -8.15, 22.4], [mug, -4.55, 3.9, -8.05, 129.1], [44, -6.05, 3.4, -5.1, 0.0],
 		[book_pile, -2.95, 3.4, -9.5, -28.8], [bean_bag, -5.2, 3.4, -5.25, -9.8]
 	])
 	# Study: two desks under the window, filing run, printer cabinet
@@ -3210,7 +3266,7 @@ static func _def_house() -> Dictionary:
 		[wardrobe, -11.45, 3.4, 1.1, 90.0], [bean_bag, -11.3, 3.4, -1.0, 7.7], [guitar, -8.0, 3.4, 0.45, 185.0], [basket, -7.95, 3.4, 1.5, 1.5],
 		[sports_bag, -8.9, 3.4, 1.55, -7.0], [shoes, -11.0, 3.4, 0.15, 26.5], [shoes, -10.55, 3.4, 0.1, -39.2], [45, -11.45, 3.4, -2.0, 0.0],
 		[cushion, -8.4, 4.15, -1.0, 4.7], [book_bag, -11.45, 3.4, -2.7, 78.9], [cushion, -8.4, 4.15, -1.9, 40.0], [cushion, -11.3, 3.9, -1.0, 15.0],
-		[shoes, -10.1, 3.4, 0.15, 200.0], [book_pile, -11.5, 4.37, -3.18, 110.0], [book_pile, -9.5, 3.4, -0.3, 30.0]
+		[shoes, -10.1, 3.4, 0.15, 200.0], [book_pile, -9.5, 3.4, -0.3, 30.0]
 	])
 	# Linen cupboard: slatted shelves of towels and toilet rolls
 	_put(fixed, [
@@ -3251,14 +3307,14 @@ static func _def_house() -> Dictionary:
 		[dresser, -8.0, 3.4, 6.43, 0.0], [towels, -8.3, 4.32, 6.43, -4.1], [book_pile, -7.7, 4.32, 6.43, -3.2], [armchair, -11.12, 3.4, 9.12, 30.0],
 		[stroller, -7.2, 3.4, 9.3, 0.0], [toy_chest, -9.3, 3.4, 9.43, 180.0], [teddy, -9.3, 4.02, 9.43, 161.5], [teddy, -8.4, 3.4, 9.4, 160.0],
 		[30, -9.2, 3.4, 7.9, 0.0], [duck, -9.6, 3.46, 8.0, 30.0], [cushion, -8.7, 3.46, 7.65, 27.6], [cushion, -8.65, 3.46, 8.3, -6.3],
-		[basket, -11.45, 3.4, 7.6, 19.1], [teddy, -10.35, 3.9, 6.45, 170.0], [cushion, -9.75, 3.46, 8.75, 50.0], [book_pile, -7.7, 4.54, 6.43, 40.0],
+		[basket, -11.45, 3.4, 7.6, 19.1], [teddy, -10.35, 3.9, 6.45, 170.0], [cushion, -9.75, 3.46, 8.75, 50.0], [mug, -7.7, 4.54, 6.43, 40.0],
 		[book_pile, -10.25, 3.4, 9.55, 15.0]
 	])
 	# Craft room: big work table, easels by the window, supply shelves
 	_put(fixed, [
 		[dining, 4.3, 3.4, -7.9, 0.0], [19, 3.8, 3.4, -8.75, 15.9], [19, 4.8, 3.4, -8.75, 1.5], [19, 4.3, 3.4, -7.05, 165.2],
 		[19, 2.75, 3.4, -7.9, 108.6], [pencil_cup, 3.6, 4.2, -7.75, 0.0], [pencil_cup, 4.9, 4.2, -8.1, 0.0], [pencil_cup, 4.2, 4.2, -8.15, 0.0],
-		[book_pile, 3.9, 4.2, -8.0, -5.4], [mug, 5.0, 4.2, -7.65, 49.7], [easel, 5.85, 3.4, -9.35, 200.0], [easel, 5.85, 3.4, -6.3, 160.0],
+		[pencil_cup, 3.9, 4.2, -8.0, -5.4], [mug, 5.0, 4.2, -7.65, 49.7], [easel, 5.85, 3.4, -9.35, 200.0], [easel, 5.85, 3.4, -6.3, 160.0],
 		[28, 2.4, 3.4, -9.0, 90.0], [28, 2.4, 3.4, -6.0, 90.0], [47, 2.65, 3.4, -5.0, -3.0], [47, 2.65, 4.0, -5.0, 2.2],
 		[13, 2.78, 3.4, -9.6, 0.0], [13, 3.17, 3.4, -9.6, 0.0], [13, 2.97, 3.8, -9.6, 0.0]
 	])
@@ -3273,9 +3329,9 @@ static func _def_house() -> Dictionary:
 	# Family room: couch facing the TV, bean bags, games on the coffee table
 	_put(fixed, [
 		[27, 5.5, 3.9, 1.62, 180.0], [10, 5.5, 3.4, -1.3, 0.0], [30, 5.5, 3.4, 0.15, 90.0], [coffee_table, 5.5, 3.46, -0.15, 0.0],
-		[book_pile, 5.2, 3.96, -0.15, 8.9], [book_pile, 5.6, 3.96, -0.1, 4.0], [mug, 5.9, 3.96, 0.0, 44.5], [mug, 5.92, 3.96, -0.3, 154.6],
-		[bean_bag, 4.2, 3.4, 0.8, -8.1], [bean_bag, 6.85, 3.4, 0.8, -5.3], [cushion, 4.2, 3.9, 0.8, -20.5], [cushion, 6.85, 3.9, 0.8, 26.5],
-		[armchair, 3.9, 3.4, -1.0, 85.5], [11, 3.2, 3.4, 0.0, 0.0], [28, 8.7, 3.4, -3.4, 270.0], [mug, 5.2, 4.18, -0.15, 140.0],
+		[book_pile, 5.2, 3.96, -0.15, 8.9], [bottle, 5.6, 3.96, -0.1, 4.0], [mug, 5.9, 3.96, 0.0, 44.5], [mug, 5.92, 3.96, -0.3, 154.6],
+		[bean_bag, 4.2, 3.4, 0.8, -8.1], [bean_bag, 7.25, 3.4, -0.4, -5.3], [cushion, 4.2, 3.9, 0.8, -20.5], [cushion, 7.25, 3.9, -0.4, 26.5],
+		[armchair, 3.9, 3.4, -1.0, 85.5], [11, 2.5, 3.4, -1.4, 0.0], [28, 8.7, 3.4, -3.4, 270.0], [mug, 5.2, 4.18, -0.15, 140.0],
 		[cushion, 5.0, 3.46, 0.95, 30.0], [book_pile, 3.9, 3.4, -2.2, 20.0]
 	])
 	# Games room: two arcade cabinets, a games table with stools, ball corner
@@ -3311,13 +3367,13 @@ static func _def_house() -> Dictionary:
 	])
 	# Walk-in wardrobe
 	_put(fixed, [
-		[wardrobe, 7.8, 3.4, 9.45, 180.0], [shoes, 7.95, 3.4, 7.3, 11.0], [shoes, 8.3, 3.4, 7.3, 11.8], [shoes, 8.65, 3.4, 7.3, -12.5],
-		[shoes, 9.0, 3.4, 7.3, -4.1], [basket, 9.05, 3.4, 9.5, 0.1]
+		[wardrobe, 7.8, 3.4, 9.45, 180.0], [shoes, 7.85, 3.4, 7.3, 11.0], [shoes, 8.3, 3.4, 7.3, 11.8], [shoes, 8.75, 3.4, 7.3, -12.5],
+		[shoes, 9.2, 3.4, 7.3, -4.1], [basket, 9.05, 3.4, 9.5, 0.1]
 	])
 	# En-suite
 	_put(fixed, [
-		[24, 11.37, 3.4, 7.97, 270.0], [25, 11.42, 3.4, 9.45, 270.0], [26, 10.2, 3.4, 9.52, 180.0], [loo_roll, 10.3, 3.4, 7.35, -8.7],
-		[loo_roll, 10.3, 3.85, 7.35, -20.7], [loo_roll, 10.7, 3.4, 7.35, -6.0], [towels, 11.37, 4.0, 8.42, 89.4], [towels, 11.37, 4.0, 7.77, 88.5]
+		[24, 11.42, 3.4, 7.97, 270.0], [25, 11.42, 3.4, 9.45, 270.0], [26, 10.2, 3.4, 9.52, 180.0], [loo_roll, 10.3, 3.4, 7.35, -8.7],
+		[loo_roll, 10.3, 3.85, 7.35, -20.7], [loo_roll, 10.7, 3.4, 7.35, -6.0], [towels, 9.88, 3.4, 7.32, 4.0], [towels, 9.88, 3.7, 7.32, -5.0]
 	])
 	# Upstairs landing: console, bench, bookshelf and runners
 	_put(fixed, [
@@ -3451,12 +3507,12 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(-8.65, 5.6, 5.5), Vector3(0.06, 0.06, 0.4), METAL_SHELF, "metal"])
 	panels.append([Vector3(-8.75, 5.5, 5.5), Vector3(0.22, 0.04, 0.22), METAL_SHELF, "metal"])
 	# Bathroom mirrors over the basins.
-	for mr: Array in [[Vector3(-11.78, 1.75, 4.25), true], [Vector3(-11.78, 5.15, 2.6), true],
+	for mr: Array in [[Vector3(-8.62, 1.75, 4.92), true], [Vector3(-11.78, 5.15, 2.6), true],
 			[Vector3(-6.3, 1.75, -1.38), false], [Vector3(-6.3, 5.15, -1.38), false]]:
 		var mp: Vector3 = mr[0]
 		var msz := Vector3(0.03, 0.8, 0.6) if bool(mr[1]) else Vector3(0.6, 0.8, 0.03)
 		panels.append([mp, msz + Vector3(0.0, 0.1, 0.0) + (Vector3(0, 0, 0.1) if bool(mr[1]) else Vector3(0.1, 0, 0)), trim, "metal"])
-		panels.append([mp + (Vector3(0.012, 0, 0) if bool(mr[1]) else Vector3(0, 0, 0.012)), msz, Color(0.72, 0.86, 0.92), "glass"])
+		panels.append([mp + (Vector3(0.012 if mp.x < -10.0 else -0.012, 0, 0) if bool(mr[1]) else Vector3(0, 0, 0.012)), msz, Color(0.72, 0.86, 0.92), "glass"])
 	# Washing line between two posts behind the house, a few things pegged out.
 	for wp: float in [-3.0, 3.0]:
 		panels.append([Vector3(wp, 1.1, -14.5), Vector3(0.08, 2.2, 0.08), Color(0.6, 0.6, 0.62), "metal"])
@@ -3490,7 +3546,7 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(-11.325, 4.0, 2.118), Vector3(0.95, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-8.875, 4.0, 2.118), Vector3(0.55, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-10.2, 4.0, 5.882), Vector3(3.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(-11.782, 4.0, 4.0), Vector3(0.03, 1.2, 3.8), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(-11.782, 3.77, 4.0), Vector3(0.03, 0.74, 3.8), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-8.618, 4.0, 4.0), Vector3(0.03, 1.2, 3.8), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-6.0, 4.0, -1.382), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-6.0, 4.0, 1.882), Vector3(2.8, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
@@ -3498,7 +3554,7 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(-4.618, 4.0, -1.0), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(-4.618, 4.0, 1.5), Vector3(0.03, 1.2, 0.8), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(10.7, 4.0, 7.118), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
-	panels.append([Vector3(10.7, 4.0, 9.782), Vector3(2.2, 1.2, 0.03), Color(0.8, 0.87, 0.87), "tile"])
+	panels.append([Vector3(10.7, 3.77, 9.782), Vector3(2.2, 0.74, 0.03), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(9.618, 4.0, 7.325), Vector3(0.03, 1.2, 0.45), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(9.618, 4.0, 9.525), Vector3(0.03, 1.2, 0.55), Color(0.8, 0.87, 0.87), "tile"])
 	panels.append([Vector3(11.782, 4.0, 8.45), Vector3(0.03, 1.2, 2.7), Color(0.8, 0.87, 0.87), "tile"])
@@ -3533,7 +3589,7 @@ static func _def_house() -> Dictionary:
 	marks.append([Rect2(3.0, 10.9, 0.12, 5.6), Color(0.9, 0.75, 0.25), 0.034, "painted_metal"])
 	marks.append([Rect2(6.0, 10.9, 0.12, 5.6), Color(0.9, 0.75, 0.25), 0.034, "painted_metal"])
 	marks.append([Rect2(3.35, 11.3, 2.3, 4.8), Color(0.24, 0.24, 0.23), 0.034, "asphalt"]) # oil stain
-	marks.append([Rect2(-19.7, -11.4, 4.4, 3.3), Color(0.4, 0.4, 0.42), 0.036, "wood"]) # shed floor
+	marks.append([Rect2(-20.42, -11.32, 4.24, 3.14), Color(0.4, 0.4, 0.42), 0.036, "wood"]) # shed floor
 
 	# --- wall panels: hall art and coat hooks, garage pegboard and door, shed shelf, porch light
 	panels.append([Vector3(1.78, 1.9, -7.0), Vector3(0.04, 0.8, 1.1), trim])
@@ -3547,14 +3603,14 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(1.7, 1.35, 8.95), Vector3(0.16, 0.85, 0.35), Color(0.6, 0.45, 0.28)])
 	panels.append([Vector3(1.78, 4.9, -5.0), Vector3(0.04, 0.9, 1.2), trim])
 	panels.append([Vector3(1.76, 4.9, -5.0), Vector3(0.02, 0.7, 0.95), Color(0.72, 0.86, 0.92)])
-	panels.append([Vector3(-7.82, 1.7, 13.5), Vector3(0.03, 1.2, 4.6), Color(0.55, 0.45, 0.3)])
 	panels.append([Vector3(-7.2, 0.93, 10.99), Vector3(1.2, 0.08, 0.04), wood_dark])
 	panels.append([Vector3(7.4, 1.08, 13.1), Vector3(0.6, 0.08, 0.04), wood_dark])
 	panels.append([Vector3(0, 2.9, 16.9), Vector3(6.0, 0.55, 0.04), Color(0.5, 0.52, 0.54)])
 	for sy: float in [2.68, 2.82, 2.96, 3.1]:
 		panels.append([Vector3(0, sy, 16.87), Vector3(6.0, 0.05, 0.03), Color(0.38, 0.4, 0.42)])
-	panels.append([Vector3(-20.42, 1.4, -9.75), Vector3(0.03, 0.8, 2.2), wood_dark])
-	panels.append([Vector3(0, 2.7, 9.3), Vector3(0.36, 0.1, 0.36), Color(0.95, 0.85, 0.6)])
+	panels.append([Vector3(-20.4, 1.6, -9.75), Vector3(0.03, 0.8, 2.2), wood_dark])
+	panels.append([Vector3(-20.23, 1.43, -9.75), Vector3(0.36, 0.04, 2.2), wood_dark, "wood"])
+	panels.append([Vector3(0.7, 3.02, 9.3), Vector3(0.36, 0.1, 0.36), Color(0.95, 0.85, 0.6)])
 
 	# Roof fascia, chimney and garage/shed trim.
 	panels.append([Vector3(0, 6.78, -10.6), Vector3(25.4, 0.24, 0.14), trim])
@@ -3565,31 +3621,28 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(9.8, 8.4, -7.0), Vector3(1.4, 0.12, 1.4), trim])
 	for rz: float in [-8.0, -4.0, 0.0, 4.0, 8.0]:
 		panels.append([Vector3(0, 6.88, rz), Vector3(25.0, 0.04, 0.12), Color(0.48, 0.46, 0.43)])
-	panels.append([Vector3(0, 3.55, -10.9), Vector3(16.7, 0.18, 0.12), trim])
 	panels.append([Vector3(0, 3.55, 17.3), Vector3(16.7, 0.18, 0.12), trim])
-	panels.append([Vector3(-8.3, 3.55, 13.5), Vector3(0.12, 0.18, 7.6), trim])
-	panels.append([Vector3(8.3, 3.55, 13.5), Vector3(0.12, 0.18, 7.6), trim])
+	panels.append([Vector3(-8.3, 3.55, 13.78), Vector3(0.12, 0.18, 7.04), trim])
+	panels.append([Vector3(8.3, 3.55, 13.78), Vector3(0.12, 0.18, 7.04), trim])
 	panels.append([Vector3(-18.3, 2.62, -11.55), Vector3(4.9, 0.14, 0.1), trim])
 	panels.append([Vector3(-18.3, 2.62, -7.95), Vector3(4.9, 0.14, 0.1), trim])
 	panels.append([Vector3(-20.7, 2.62, -9.75), Vector3(0.1, 0.14, 3.7), trim])
 	panels.append([Vector3(-15.9, 2.62, -9.75), Vector3(0.1, 0.14, 3.7), trim])
 
-	# Open door leaves (visual only): hall double doors, bedroom garage door and garden doors.
-	panels.append([Vector3(1.89, 1.15, 9.35), Vector3(0.06, 2.3, 0.85), wood])
-	panels.append([Vector3(-1.89, 1.15, 9.35), Vector3(0.06, 2.3, 0.85), wood])
-	panels.append([Vector3(6.85, 1.12, 10.42), Vector3(0.06, 2.25, 0.8), wood])
+	# Open door leaves (visual only): back door and garden doors.
+	for ls: float in [-1.0, 1.0]: # back door: two glazed leaves folded into the hall
+		panels.append([Vector3(ls * 0.9, 1.12, -9.33), Vector3(0.05, 2.2, 0.76), Color(0.2, 0.34, 0.3), "wood"])
+		panels.append([Vector3(ls * 0.9, 1.6, -9.33), Vector3(0.07, 0.85, 0.5), Color(0.74, 0.83, 0.84), "glass"])
+		panels.append([Vector3(ls * 0.86, 1.05, -9.03), Vector3(0.05, 0.04, 0.12), METAL_SHELF, "metal"])
 	panels.append([Vector3(-11.32, 1.13, 0.96), Vector3(0.95, 2.25, 0.06), wood])
 	panels.append([Vector3(-11.32, 1.13, -0.96), Vector3(0.95, 2.25, 0.06), wood])
+	var bushes: Array = []
 	# Garden-door lantern and a climbing plant on the long west wall.
 	panels.append([Vector3(-12.26, 2.55, 2.65), Vector3(0.2, 0.42, 0.26), Color(0.12, 0.12, 0.13)])
 	panels.append([Vector3(-12.36, 2.55, 2.65), Vector3(0.08, 0.28, 0.16), Color(1.0, 0.85, 0.55)])
-	panels.append([Vector3(-12.24, 2.15, 3.35), Vector3(0.03, 0.5, 0.45), Color(0.22, 0.44, 0.22)])
-	panels.append([Vector3(-12.23, 2.55, 3.55), Vector3(0.03, 0.45, 0.4), Color(0.3, 0.52, 0.26)])
-	panels.append([Vector3(-12.22, 2.85, 3.25), Vector3(0.02, 0.35, 0.35), Color(0.36, 0.58, 0.28)])
-	panels.append([Vector3(-12.21, 2.35, 3.8), Vector3(0.02, 0.4, 0.3), Color(0.26, 0.48, 0.24)])
-	panels.append([Vector3(-12.2, 2.05, 3.7), Vector3(0.02, 0.25, 0.3), Color(0.2, 0.4, 0.2)])
-	panels.append([Vector3(-12.22, 2.6, 3.45), Vector3(0.02, 0.12, 0.12), Color(0.8, 0.35, 0.4)])
-	panels.append([Vector3(-12.215, 2.3, 3.55), Vector3(0.02, 0.1, 0.1), Color(0.9, 0.88, 0.7)])
+	# (leafy clumps since 1.21.0: the old green squares also hung over the bathroom window)
+	for iv: Array in [[0.72, 3.25, 0.26], [0.72, 3.65, 0.24], [1.05, 2.95, 0.24], [1.4, 2.8, 0.22], [1.75, 2.95, 0.22], [2.75, 2.95, 0.22], [3.0, 2.6, 0.24]]:
+		bushes.append([Vector3(-12.25, float(iv[0]), float(iv[1])), float(iv[2])])
 	panels.append([Vector3(-12.24, 0.55, 3.45), Vector3(0.3, 0.4, 0.8), wood_dark])
 
 	# Window curtains (ground and upper). East-wall panels are thin in X, the rest in Z.
@@ -3609,6 +3662,8 @@ static func _def_house() -> Dictionary:
 	# Interior door trim: jamb posts, heads, the floor band and the upper infill.
 	for zc: float in [-3.0, 7.0]:
 		for xw: float in [-2.0, 2.0]:
+			if xw < 0.0 and zc > 0.0:
+				continue # solid wall beside the stairs
 			for s: float in [-1.0, 1.0]:
 				panels.append([Vector3(xw, 1.45, zc + s * 1.1), Vector3(0.46, 2.9, 0.16), trim, "wood"])
 				panels.append([Vector3(xw, 4.5, zc + s * 1.1), Vector3(0.46, 2.2, 0.16), trim, "wood"])
@@ -3631,7 +3686,6 @@ static func _def_house() -> Dictionary:
 	var railings := [
 		[Vector3(-0.2, 3.4, 1.0), Vector3(-0.2, 3.4, 9.0), wood],
 		[Vector3(-1.8, 3.4, 9.0), Vector3(-0.3, 3.4, 9.0), wood],
-		[Vector3(-2.0, 3.4, 6.0), Vector3(-2.0, 3.4, 8.0), wood], # box room side of the stairwell
 	]
 
 	# Fence posts and rails, gate posts, and the shed door frame.
@@ -3640,8 +3694,6 @@ static func _def_house() -> Dictionary:
 	for fx: float in [-20.4, -18.3, -16.2, -14.1, -12.0, -13.4, -15.5, -17.6, -19.7]:
 		panels.append([Vector3(fx, 0.7, -12), Vector3(0.18, 1.45, 0.34), Color(0.36, 0.25, 0.15), "wood"])
 		panels.append([Vector3(fx, 0.7, 12), Vector3(0.18, 1.45, 0.34), Color(0.36, 0.25, 0.15), "wood"])
-	panels.append([Vector3(-21, 1.38, 0), Vector3(0.06, 0.1, 2.9), wood])
-	panels.append([Vector3(-21, 0.75, 0), Vector3(0.05, 0.08, 2.9), wood])
 	panels.append([Vector3(-21, 1.38, -11.9), Vector3(0.06, 0.1, 0.2), wood])
 	panels.append([Vector3(-21, 1.38, 11.9), Vector3(0.06, 0.1, 0.2), wood])
 
@@ -3744,9 +3796,9 @@ static func _def_house() -> Dictionary:
 		panels.append([Vector3(float(i) * 3.0, 0.035, 31.3), Vector3(1.6, 0.02, 0.12),
 			Color(0.86, 0.78, 0.34), "painted_metal"])
 	# Boundary hedges hide the tall map wall and frame the property.
-	for hb: Vector4 in [Vector4(-23.3, 0, 1.0, 46.0), Vector4(23.3, 0, 1.0, 46.0),
-			Vector4(0, -23.3, 46.0, 1.0), Vector4(-14.1, 23.3, 18.2, 1.0),
-			Vector4(14.1, 23.3, 18.2, 1.0)]:
+	for hb: Vector4 in [Vector4(-23.28, 0, 0.96, 47.5), Vector4(23.28, 0, 0.96, 47.5),
+			Vector4(0, -23.28, 46.0, 0.96), Vector4(-14.1, 23.28, 18.2, 0.96),
+			Vector4(14.1, 23.28, 18.2, 0.96)]:
 		blocks.append({"r": hb, "h": 1.3, "color": Color(0.18, 0.34, 0.17), "mat": "grass"})
 	# Front picket fence (two rails) with a driveway gate gap.
 	for seg: Array in [[-23.2, -5.2], [5.2, 23.2]]:
@@ -3848,17 +3900,17 @@ static func _def_house() -> Dictionary:
 	panels.append([Vector3(10.0, 5.2, 29.3), Vector3(0.5, 0.24, 0.5), Color(0.2, 0.21, 0.22), "metal"])
 	# Potted plants on the patio and by the front door.
 	dressing.append([90, Vector3(-13.3, 0.03, 9.0), 0])
-	dressing.append([90, Vector3(-2.5, 0, 10.4), 0])
+	dressing.append([90, Vector3(-2.25, 0, 10.45), 0])
 	dressing.append([90, Vector3(6.8, 0, 17.7), 0])
-	dressing.append([90, Vector3(-6.8, 0, 17.7), 0])
 	# Continuous plinth around the outside (the split wall slices each carry baseboard,
 	# which would otherwise show as patchy beige blocks on the render).
 	var plinth := Color(0.72, 0.67, 0.57)
 	for pb: Array in [
-			[Vector3(0, 0.5, -10.24), Vector3(24.4, 1.0, 0.06)],
+			[Vector3(-6.6, 0.5, -10.24), Vector3(11.2, 1.0, 0.06)], # open at the back door
+			[Vector3(6.6, 0.5, -10.24), Vector3(11.2, 1.0, 0.06)],
 			[Vector3(12.24, 0.5, 0), Vector3(0.06, 1.0, 20.4)],
-			[Vector3(-12.24, 0.5, -6.1), Vector3(0.06, 1.0, 8.2)],
-			[Vector3(-12.24, 0.5, 6.1), Vector3(0.06, 1.0, 8.2)],
+			[Vector3(-12.24, 0.5, -5.7), Vector3(0.06, 1.0, 9.0)],
+			[Vector3(-12.24, 0.5, 5.7), Vector3(0.06, 1.0, 9.0)],
 			[Vector3(-10.0, 0.5, 10.24), Vector3(4.4, 1.0, 0.06)],
 			[Vector3(10.0, 0.5, 10.24), Vector3(4.4, 1.0, 0.06)],
 			[Vector3(-8.24, 0.5, 13.5), Vector3(0.06, 1.0, 6.9)],
@@ -3886,10 +3938,14 @@ static func _def_house() -> Dictionary:
 		var wsize: Vector3 = wb[1]
 		panels.append([wpos, wsize, Color(0.34, 0.26, 0.17), "wood"])
 		for fi in range(3):
-			var fx := (float(fi) - 1.0) * wsize.x * 0.28
-			var fz := (float(fi) - 1.0) * wsize.z * 0.28
+			var fx := (float(fi) - 1.0) * wsize.x * 0.3
+			var fz := (float(fi) - 1.0) * wsize.z * 0.3
+			bushes.append([wpos + Vector3(fx, 0.02, fz), 0.2])
+		for fi in range(7): # small flower heads among the leaves
+			var along := (float(fi) / 6.0 - 0.5) * 0.86
 			var fc: Color = [Color(0.85, 0.3, 0.35), Color(0.95, 0.8, 0.3), Color(0.9, 0.85, 0.8)][fi % 3]
-			panels.append([wpos + Vector3(fx, 0.2, fz), Vector3(0.18, 0.2, 0.18), fc, "fabric"])
+			panels.append([wpos + Vector3(wsize.x * along if wsize.x > 1.0 else 0.06 * float(fi % 3 - 1), 0.3 + 0.03 * float(fi % 2),
+				wsize.z * along if wsize.z > 1.0 else 0.06 * float(fi % 3 - 1)), Vector3(0.07, 0.06, 0.07), fc, "fabric"])
 
 	# --- window shutters on the outside faces (flanking every pane)
 	for win: Array in windows:
@@ -3898,11 +3954,14 @@ static func _def_house() -> Dictionary:
 		var wy := float(win[2])
 		var z_wall := absf(wy) < 0.5 or absf(wy - 180.0) < 0.5
 		var out_sign := signf(wc.z) if z_wall else signf(wc.x)
+		if absf(wc.x + 16.1) < 0.1:
+			out_sign = 1.0 # the shed's window looks east, into the garden
 		var outv := Vector3(0, 0, out_sign) if z_wall else Vector3(out_sign, 0, 0)
 		for s: float in [-1.0, 1.0]:
 			var off := Vector3(ws.x * 0.5 + 0.26, 0, 0) if z_wall else Vector3(0, 0, ws.x * 0.5 + 0.26)
 			var sh_size := Vector3(0.32, ws.y + 0.12, 0.06) if z_wall else Vector3(0.06, ws.y + 0.12, 0.32)
-			panels.append([wc + off * s + outv * 0.23, sh_size, Color(0.34, 0.38, 0.3), "wood"])
+			var reach := 0.11 if absf(wc.x + 16.1) < 0.1 else 0.23 # the shed wall is only 16 cm thick
+			panels.append([wc + off * s + outv * reach, sh_size, Color(0.34, 0.38, 0.3), "wood"])
 
 	# --- gallery walls and lived-in detail (all non-colliding dressing)
 	for art: Array in [
@@ -3955,7 +4014,7 @@ static func _def_house() -> Dictionary:
 		panels.append([ac2 + in2, as2 - Vector3(absf(in2.x) * 1.2, 0.14, absf(in2.z) * 1.2), col2, "painted"])
 	# Hall stair gallery frames are on the wall side; add curtain rods and bedroom mirror.
 	for rod: Array in [[Vector3(11.62, 2.88, -6.4), 2.9], [Vector3(11.62, 2.88, -1.4), 2.3],
-			[Vector3(11.62, 2.88, 4.8), 2.1], [Vector3(11.62, 5.85, -7.0), 2.5],
+			[Vector3(11.62, 5.85, -7.0), 2.5],
 			[Vector3(11.62, 5.85, -2.0), 2.5], [Vector3(11.62, 5.85, 5.0), 2.5]]:
 		panels.append([rod[0], Vector3(0.06, 0.06, float(rod[1])), Color(0.24, 0.2, 0.16), "metal"])
 	# Garage pegboard, workbench shelf, wall cabinet and hose reel.
@@ -3965,7 +4024,7 @@ static func _def_house() -> Dictionary:
 			[15.2, Color(0.35, 0.55, 0.35), 0.3], [16.0, Color(0.6, 0.6, 0.62), 0.45]]:
 		panels.append([Vector3(-7.78, 2.25, float(tool[0])), Vector3(0.05, float(tool[2]), 0.1), tool[1], "metal"])
 	panels.append([Vector3(-7.55, 2.58, 14.5), Vector3(0.55, 0.07, 4.4), wood, "wood"])
-	panels.append([Vector3(-7.5, 2.25, 11.2), Vector3(0.55, 0.95, 1.3), Color(0.4, 0.32, 0.22), "wood"])
+	panels.append([Vector3(-7.57, 2.25, 11.2), Vector3(0.55, 0.95, 1.3), Color(0.4, 0.32, 0.22), "wood"])
 	panels.append([Vector3(7.84, 1.75, 12.0), Vector3(0.08, 0.55, 0.55), Color(0.18, 0.18, 0.2), "metal"])
 	panels.append([Vector3(7.8, 1.75, 12.0), Vector3(0.05, 0.38, 0.38), Color(0.2, 0.45, 0.35), "painted_metal"])
 	panels.append([Vector3(0, 3.2, 10.2), Vector3(3.0, 0.5, 0.08), Color(0.45, 0.47, 0.5), "painted_metal"]) # garage door head
@@ -3991,16 +4050,16 @@ static func _def_house() -> Dictionary:
 			# garage wall shelf
 			[1, Vector3(-7.5, 2.62, 13.4), 0], [13, Vector3(-7.5, 2.62, 14.6), 0],
 			# shed shelf
-			[13, Vector3(-20.3, 1.45, -9.4), 0]]:
+			[13, Vector3(-20.22, 1.45, -9.4), 0], [13, Vector3(-20.22, 1.45, -10.2), 0]]:
 		dressing.append([int(d[0]), d[1], float(d[2])])
 
 	# The window planes were generated together with the wall openings above, so the
 	# glass, frame and hole can never drift apart.
 	doorways = [
-		[Vector2(0, 10), 4.0, "x"],
-		[Vector2(5.5, 10), 3.0, "x"],
-		[Vector2(-12, 0), 2.0, "z"],
-		[Vector2(0, -10), 1.6, "x"], # back door from the hall to the back lawn
+		[Vector2(0, 10), 4.0, "x", true, 0.0, 2.9],
+		[Vector2(5.5, 10), 3.0, "x", true, 0.0, 2.9],
+		[Vector2(-12, 0), 2.0, "z", true, 0.0, 2.3],
+		[Vector2(0, -10), 1.6, "x", true, 0.0, 2.3], # back door from the hall to the back lawn
 		[Vector2(-9.75, -4.5), 1.4, "x", false],
 		[Vector2(-3.25, -4.5), 1.4, "x", false],
 		[Vector2(-6.5, -7.25), 1.4, "z", false],
@@ -4017,7 +4076,7 @@ static func _def_house() -> Dictionary:
 		[Vector2(6.5, -7.25), 1.4, "z", false],
 		[Vector2(9.0, -1.25), 1.4, "z", false],
 		[Vector2(3.0, 2.0), 1.4, "x", false],
-		[Vector2(8.0, 2.0), 1.4, "x", false],
+		[Vector2(8.0, 2.0), 1.4, "x", false, 3.4], # upstairs only: family room to kids' bedroom 2
 		[Vector2(7.0, 8.25), 1.4, "z", false],
 		[Vector2(4.5, 5.5), 1.4, "x", false],
 		[Vector2(9.5, 8.4), 1.4, "z", false],
@@ -4026,7 +4085,7 @@ static func _def_house() -> Dictionary:
 	lights = [
 		[Vector3(6.2, 0.8, 1.2), Color(1.0, 0.52, 0.22), 4.5, 0.55], # fireplace
 		[Vector3(-9.6, 1.6, -9.3), Color(1.0, 0.82, 0.55), 3.5, 0.6], # under-cabinet
-		[Vector3(-11.3, 1.9, 4.25), Color(0.72, 0.88, 1.0), 3.0, 0.5], # bathroom mirror light
+		[Vector3(-9.1, 1.9, 4.92), Color(0.72, 0.88, 1.0), 3.0, 0.5], # bathroom mirror light
 		[Vector3(8.5, 1.3, -9.3), Color(0.45, 0.7, 1.0), 3.5, 0.55], # den TV glow
 		[Vector3(8.18, 1.0, 2.4), Color(1.0, 0.72, 0.4), 2.6, 0.45], # guest bedside
 		[Vector3(-10.4, 4.35, -9.0), Color(1.0, 0.82, 0.5), 3.0, 0.5], # study desks
@@ -4119,8 +4178,17 @@ static func _def_house() -> Dictionary:
 		[13, -3.8, 0.0, 13.6, 0.0], [sacks, -5.0, 0.0, 14.0, 90.0],
 		# Kitchen: a second juice and fruit bowl
 		[juice, -11.5, 0.92, -8.07, 90.0], [fruit_bowl, -9.78, 0.92, -6.6, 0.0],
-		# Upstairs landing: coat rack and shoes at the south end
-		[coat_rack, 1.52, 3.4, 7.6, 270.0], [shoes, 1.55, 3.4, 8.3, 257.0], [shoes, 1.5, 3.4, 6.9, 290.0], [umbrella, 1.55, 3.4, 6.3, 270.0]
+		# 1.21.0: bare middles filled. Utility: an ironing corner; laundry: baskets to sort; study: a
+		# reading corner; shed: bags and tins; gardens: groups out on the grass, not along the hedges
+		[ironing, -9.75, 0.0, -2.0, 0.0], [basket, -9.0, 0.0, -1.35, 12.0], [basket, 5.15, 3.4, 3.55, 8.0], [basket, 5.15, 3.4, 2.95, -14.0],
+		[armchair, -8.35, 3.4, -5.95, 180.0], [coffee_table, -8.45, 3.4, -7.1, 0.0], [book_pile, -8.7, 3.9, -7.1, 20.0], [mug, -8.15, 3.9, -7.0, 60.0],
+		[11, -7.6, 3.4, -5.75, 0.0], [sacks, -16.75, 0.0, -10.6, 90.0], [sacks, -16.75, 0.0, -9.9, 84.0], [13, -17.6, 0.0, -11.0, 0.0], [13, -18.0, 0.0, -11.05, 0.0],
+		[mop, -18.7, 0.0, -11.0, 10.0],
+		[folding, 5.2, 0.0, -16.6, 30.0], [folding, 6.5, 0.0, -16.4, -25.0], [cooler, 5.9, 0.0, -17.6, 8.0], [picnic_basket, 5.1, 0.0, -17.7, -20.0],
+		[4, 7.0, 0.0, -17.6, 0.0], [tricycle, -11.6, 0.0, 19.0, 40.0], [4, -13.2, 0.0, 18.8, 0.0], [bench, -18.4, 0.0, 19.6, 200.0],
+		[pot_plant, -19.6, 0.0, 19.3, 8.0], [pot_plant, -17.2, 0.0, 20.1, -12.0], [gnome, -17.5, 0.0, 18.2, 30.0],
+		# Upstairs landing: coat rack and shoes on the wall between the family room and main bedroom doors
+		[coat_rack, 1.52, 3.4, 3.4, 270.0], [shoes, 1.55, 3.4, 4.0, 257.0], [shoes, 1.5, 3.4, 4.45, 290.0], [umbrella, 1.55, 3.4, 2.75, 270.0]
 	])
 	_off_seats(fixed)
 
@@ -4161,7 +4229,9 @@ static func _def_house() -> Dictionary:
 			[Rect2(2, -4.5, 10, 6.5), Color(0.82, 0.58, 0.36), 0.011, 0.02, "wood_floor"], # living + music
 			[Rect2(2, 2, 5, 3.5), Color(0.6, 0.58, 0.54), 0.011, 0.02, "concrete"], # storage
 			[Rect2(2, 5.5, 5, 4.5), Color(0.62, 0.48, 0.4), 0.011, 0.02, "tile"], # mudroom
-			[Rect2(7, 2, 5, 8), Color(0.64, 0.56, 0.46), 0.011, 0.02, "carpet"], # guest bedroom
+			[Rect2(7, 2, 5, 5), Color(0.64, 0.56, 0.46), 0.011, 0.02, "carpet"], # guest bedroom
+			[Rect2(7, 7, 2.5, 3), Color(0.64, 0.56, 0.46), 0.011, 0.02, "carpet"],
+			[Rect2(9.5, 7, 2.5, 3), Color(0.8, 0.84, 0.84), 0.011, 0.02, "tile"], # guest en-suite
 			[Rect2(-2, -10, 4, 20), Color(0.78, 0.56, 0.36), 0.011, 0.02, "wood_floor"], # hall
 			[Rect2(-8, 10, 16, 7), Color(0.6, 0.57, 0.5), 0.011, 0.02, "concrete"], # garage
 			[Rect2(-21, -12, 9, 24), Color(0.3, 0.46, 0.26), 0.011, 0.02, "grass"], # garden
@@ -4213,12 +4283,15 @@ static func _def_house() -> Dictionary:
 		"fixed_decoys": fixed,
 		"solids": solids,
 		"trees": trees,
+		"bushes": bushes,
 		"signs": signs,
 		"shelf_dressing": dressing,
 		"floor_marks": marks,
 		"wall_panels": panels,
 		"windows": windows,
 		"doorways": doorways,
+		"gaps": [[Vector2(-21.0, 0.0), 2.9, "z", "garden gate"], [Vector2(8.3, 7.0), 2.4, "x", "guest alcove"],
+			[Vector2(-18.5, -8.1), 1.2, "x", "shed door"]],
 		"railings": railings,
 		"room_names": [
 			[Rect2(-11.9, -9.9, 5.4, 5.4), "Kitchen", -1.0, 3.2],
@@ -4269,8 +4342,8 @@ static func _def_house() -> Dictionary:
 		],
 		"ceiling_lights": ceiling,
 		"lights": lights,
-		"hang_lights": [[Vector3(-9.2, 2.55, -6.8), Color(1.0, 0.9, 0.7), 4.5, 1.0],
-			[Vector3(-4.1, 2.55, -8.25), Color(1.0, 0.88, 0.66), 4.0, 0.9]],
+		"hang_lights": [[Vector3(-9.2, 2.3, -6.8), Color(1.0, 0.9, 0.7), 4.5, 1.0, 3.08],
+			[Vector3(-4.1, 2.3, -8.25), Color(1.0, 0.88, 0.66), 4.0, 0.9, 3.08]],
 		"lit_panels": [[Vector3(-8.35, 5.0, 4.0), Vector3(0.02, 1.7, 3.0), Color(0.55, 0.7, 1.0), 0.8],
 			[Vector3(9.75, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(0.6, 0.4, 1.0), 1.0],
 			[Vector3(10.85, 4.75, 1.26), Vector3(0.6, 0.45, 0.02), Color(1.0, 0.45, 0.6), 1.0]],
@@ -4402,8 +4475,8 @@ static func _def_supermarket() -> Dictionary:
 	_glass_row(windows, "z", -22.0, west_holes)
 	var back_holes: Array = [
 		[-17.0, 4.4, 2.3, 3.4],
-		[-6.5, 4.4, 2.9, 3.9],
-		[6.5, 4.4, 2.9, 3.9],
+		[-6.5, 4.4, 2.6, 3.5], # under the ceiling bulkhead (it cut off the top 40%)
+		[5.1, 4.4, 2.6, 3.5],
 		[14.6, 3.6, 2.3, 3.4],
 	]
 	_wall_openings(walls, solids, "x", -18.0, -22.0, 22.0, 0.4, 0.0, 4.8, back_holes, cream, "plaster")
@@ -4468,7 +4541,7 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(float(cam[0]), 3.98, float(cam[1])), Vector3(0.05, 0.12, 0.05), steel])
 
 	doorways = [
-		[Vector2(0, 18), 6.0, "x"], # entrance
+		[Vector2(0, 18), 2.2, "x", false], # entrance, between the sliding panels
 		[Vector2(-17, -9), 2.0, "x"], # storage room
 		[Vector2(-12, -15.5), 2.0, "z"], # goods door to the freezer aisle
 		[Vector2(14.5, -12.0), 1.4, "x", false],
@@ -4495,7 +4568,7 @@ static func _def_supermarket() -> Dictionary:
 	marks.append([Rect2(-2.6, 24.71, 5.2, 0.09), Color(0.5, 0.68, 0.5)])
 	marks.append([Rect2(-2.6, 20.0, 0.09, 4.8), Color(0.5, 0.68, 0.5)])
 	marks.append([Rect2(2.51, 20.0, 0.09, 4.8), Color(0.5, 0.68, 0.5)])
-	signs.append([Vector3(-6.8, 3.3, 18.38), 0.0, "PICK UP / DROP OFF", 2.6, Color(0.14, 0.3, 0.26)])
+	signs.append([Vector3(-6.0, 3.45, 18.28), 0.0, "PICK UP / DROP OFF", 2.6, Color(0.14, 0.3, 0.26)])
 	panels.append([Vector3(0, 0.07, 19.7), Vector3(52.0, 0.14, 0.18), Color(0.64, 0.64, 0.6), "concrete"])
 	for px: float in [-20.0, -16.0, -12.0, -8.0, 8.0, 12.0, 16.0, 20.0]:
 		panels.append([Vector3(px, 0.45, 19.45), Vector3(0.14, 0.9, 0.14), dark, "metal"])
@@ -4543,8 +4616,8 @@ static func _def_supermarket() -> Dictionary:
 
 	# ---- facade: stone plinth, fascia, parapet, downpipes, sconces, vents and service doors
 	for sx: float in [-22.27, 22.27]:
-		panels.append([Vector3(sx, 0.3, 0.0), Vector3(0.08, 0.6, 35.8), Color(0.42, 0.42, 0.4), "concrete"])
-	panels.append([Vector3(0, 0.3, -18.27), Vector3(44.0, 0.6, 0.08), Color(0.42, 0.42, 0.4), "concrete"])
+		panels.append([Vector3(sx, 0.49, 0.0), Vector3(0.08, 0.98, 36.6), Color(0.42, 0.42, 0.4), "concrete"])
+	panels.append([Vector3(0, 0.49, -18.27), Vector3(44.6, 0.98, 0.08), Color(0.42, 0.42, 0.4), "concrete"])
 	panels.append([Vector3(0, 4.42, 18.31), Vector3(44.0, 0.34, 0.12), teal, "painted_metal"])
 	panels.append([Vector3(0, 4.42, -18.31), Vector3(44.0, 0.34, 0.12), teal, "painted_metal"])
 	panels.append([Vector3(-22.31, 4.42, 0), Vector3(0.12, 0.34, 36.0), teal, "painted_metal"])
@@ -4595,14 +4668,14 @@ static func _def_supermarket() -> Dictionary:
 	signs.append([Vector3(11.75, 2.2, -18.4), 180.0, "STAFF PARKING", 2.2, Color(0.18, 0.34, 0.2)])
 	panels.append([Vector3(-11.75, 2.0, -18.36), Vector3(1.8, 0.8, 0.05), Color(0.54, 0.5, 0.4), "painted_metal"])
 	signs.append([Vector3(-11.75, 2.0, -18.41), 180.0, "RECEIVING", 1.6, Color(0.4, 0.28, 0.12)])
-	panels.append([Vector3(3.0, 2.55, -18.36), Vector3(0.7, 0.45, 0.12), Color(0.32, 0.34, 0.35), "metal"])
+	panels.append([Vector3(3.6, 1.9, -18.26), Vector3(0.7, 0.45, 0.12), Color(0.32, 0.34, 0.35), "metal"])
 	panels.append([Vector3(-3.0, 1.45, -18.36), Vector3(0.45, 0.9, 0.14), Color(0.5, 0.22, 0.14), "painted_metal"])
 	lights.append([Vector3(0.0, 3.1, -18.7), warm, 8.0, 0.8])
 	# Staff doors on the back and side elevations (visual service doors).
 	panels.append([Vector3(8.0, 1.1, -18.31), Vector3(1.25, 2.2, 0.1), Color(0.3, 0.34, 0.35), "painted_metal"])
 	panels.append([Vector3(8.0, 2.24, -18.33), Vector3(1.45, 0.12, 0.16), dark, "metal"])
 	panels.append([Vector3(8.0, 1.1, -18.37), Vector3(0.06, 0.36, 0.06), steel, "metal"])
-	panels.append([Vector3(8.0, 2.65, -18.34), Vector3(2.0, 0.55, 0.2), Color(0.36, 0.12, 0.12), "painted"])
+	panels.append([Vector3(8.25, 2.65, -18.34), Vector3(1.8, 0.5, 0.2), Color(0.36, 0.12, 0.12), "painted"])
 	panels.append([Vector3(22.31, 1.1, -11.7), Vector3(0.1, 2.2, 1.2), Color(0.3, 0.34, 0.35), "painted_metal"])
 	panels.append([Vector3(22.33, 2.24, -11.7), Vector3(0.16, 0.12, 1.4), dark, "metal"])
 	panels.append([Vector3(22.37, 1.1, -11.7), Vector3(0.06, 0.36, 0.06), steel, "metal"])
@@ -4620,10 +4693,10 @@ static func _def_supermarket() -> Dictionary:
 		signs.append([Vector3(dz, 1.05, -23.62), 0.0, "WASTE ONLY", 1.5, Color(0.18, 0.3, 0.2)])
 	for pz: float in [-19.1, -20.1]:
 		dressing.append([pallet, Vector3(-14.5, 0, pz), 90.0])
-		dressing.append([cardboard, Vector3(-14.5, 0.5, pz), 20.0])
+		dressing.append([cardboard, Vector3(-14.5, 0.45, pz), 20.0])
 	dressing.append([metal_crate, Vector3(14.2, 0, -19.0), 0.0])
 	dressing.append([metal_crate, Vector3(14.2, 0.8, -19.0), 15.0])
-	dressing.append([pallet, Vector3(14.2, 1.6, -19.0), 0.0])
+	dressing.append([pallet, Vector3(15.6, 0, -19.0), 0.0])
 	# Wall-mounted condensers and pipework on the east alley.
 	for az: float in [-2.5, 5.5]:
 		panels.append([Vector3(22.42, 3.3, az), Vector3(0.32, 0.9, 1.3), Color(0.6, 0.62, 0.63), "metal"])
@@ -4633,24 +4706,24 @@ static func _def_supermarket() -> Dictionary:
 	panels.append([Vector3(22.38, 1.9, -8.8), Vector3(0.1, 3.2, 0.1), Color(0.36, 0.37, 0.36), "metal"])
 	panels.append([Vector3(22.38, 1.9, -3.0), Vector3(0.1, 3.2, 0.1), Color(0.36, 0.37, 0.36), "metal"])
 	panels.append([Vector3(22.38, 0.9, 8.8), Vector3(0.35, 1.8, 0.5), Color(0.34, 0.36, 0.36), "metal"])
-	signs.append([Vector3(22.41, 2.4, 9.6), 90.0, "DELIVERIES", 2.2, Color(0.22, 0.24, 0.26)])
+	signs.append([Vector3(22.27, 2.6, 15.7), 90.0, "DELIVERIES", 2.2, Color(0.22, 0.24, 0.26)])
 	panels.append([Vector3(22.36, 2.2, 6.4), Vector3(0.06, 1.0, 2.2), Color(0.56, 0.4, 0.24), "painted_metal"])
 	signs.append([Vector3(22.41, 2.2, 6.4), 90.0, "FRESHLY BAKED", 2.0, Color(0.42, 0.26, 0.1)])
-	panels.append([Vector3(22.38, 2.85, 11.8), Vector3(0.22, 0.5, 0.22), dark, "metal"])
-	lights.append([Vector3(22.56, 2.75, 11.8), cool, 6.0, 0.7])
-	panels.append([Vector3(-22.38, 2.85, 5.0), Vector3(0.22, 0.5, 0.22), dark, "metal"])
+	panels.append([Vector3(22.31, 2.85, 14.3), Vector3(0.22, 0.5, 0.22), dark, "metal"])
+	lights.append([Vector3(22.56, 2.75, 14.3), cool, 6.0, 0.7])
+	panels.append([Vector3(-22.31, 2.85, 5.0), Vector3(0.22, 0.5, 0.22), dark, "metal"])
 	lights.append([Vector3(-22.56, 2.75, 5.0), cool, 6.0, 0.7])
 	panels.append([Vector3(25.65, 2.85, 8.0), Vector3(0.22, 0.5, 0.22), dark, "metal"])
 	panels.append([Vector3(25.7, 1.85, 8.0), Vector3(0.08, 1.5, 0.08), dark, "metal"]) # lamp pole on the low wall
 	lights.append([Vector3(25.47, 2.75, 8.0), cool, 6.0, 0.7])
 	dressing.append([6, Vector3(24.7, 0, -9.0), 0.0])
-	dressing.append([48, Vector3(24.7, 0, 1.8), 90.0])
-	dressing.append([cardboard, Vector3(24.7, 0.46, 1.8), 20.0])
+	dressing.append([48, Vector3(24.7, 0, 1.1), 90.0])
+	dressing.append([cardboard, Vector3(24.7, 0.45, 1.1), 20.0])
 	dressing.append([metal_crate, Vector3(24.9, 0, -2.2), 90.0])
 	panels.append([Vector3(25.7, 0.03, 0.0), Vector3(0.3, 0.05, 5.0), Color(0.16, 0.17, 0.18), "metal"])
 	panels.append([Vector3(25.72, 0.62, 6.0), Vector3(0.04, 0.75, 1.05), Color(0.56, 0.48, 0.3), "painted_metal"])
 	signs.append([Vector3(25.66, 0.62, 6.0), 270.0, "NO PARKING", 0.95, Color(0.44, 0.14, 0.1)])
-	signs.append([Vector3(8.0, 3.12, -18.38), 180.0, "STAFF ENTRANCE", 2.6, Color(0.3, 0.12, 0.12)])
+	signs.append([Vector3(8.25, 2.65, -18.46), 180.0, "STAFF ENTRANCE", 1.8, Color(0.3, 0.12, 0.12)])
 	signs.append([Vector3(22.36, 3.12, -11.7), 90.0, "STAFF ONLY", 1.8, Color(0.3, 0.12, 0.12)])
 	# A couple of hedge planter runs soften the long service walls.
 	for hz: float in [-21.5, -16.0, -10.5, 4.0, 10.0, 15.5]:
@@ -4677,9 +4750,9 @@ static func _def_supermarket() -> Dictionary:
 			var bh := 0.8 + 0.2 * float((bi + absi(int(hx))) % 2)
 			panels.append([Vector3(bx, 0.4 + bh * 0.5, 25.05), Vector3(0.95, bh, 0.7), hedge, "grass"])
 	# Wall-mounted alley lights.
-	for al: Array in [[-6.0, -18.45, 0.0], [22.45, -5.0, 90.0]]:
+	for al: Array in [[-9.4, -18.31, 0.0], [22.31, -5.1, 90.0]]:
 		panels.append([Vector3(float(al[0]), 3.15, float(al[1])), Vector3(0.22, 0.3, 0.22), dark, "metal"])
-	lights.append([Vector3(-6.0, 3.0, -18.66), cool, 7.0, 0.8])
+	lights.append([Vector3(-9.4, 3.0, -18.66), cool, 7.0, 0.8])
 	lights.append([Vector3(22.66, 3.0, -5.0), cool, 7.0, 0.8])
 
 	# ---- across the boundary: road, markings, tall lamps, parked cars, trees and a skyline
@@ -4761,7 +4834,7 @@ static func _def_supermarket() -> Dictionary:
 	hang.append([Vector3(14.6, 3.2, -15.0), warm, 6.0, 1.0]) # staff room
 	hang.append([Vector3(19.6, 3.2, -15.0), warm, 6.0, 1.0]) # manager's office
 	hang.append([Vector3(-17.0, 3.2, -11.0), warm, 9.0, 1.1])
-	hang.append([Vector3(-17.0, 3.2, -17.0), Color(0.8, 0.87, 0.93), 9.0, 1.1])
+	hang.append([Vector3(-17.0, 3.2, -16.3), Color(0.8, 0.87, 0.93), 9.0, 1.1])
 	hang.append([Vector3(16.0, 3.2, -11.0), Color(0.8, 0.87, 0.93), 9.0, 1.1])
 	hang.append([Vector3(0.0, 3.15, 11.0), warm, 12.0, 1.5])
 	hang.append([Vector3(0.0, 3.15, 16.0), warm, 11.0, 1.4])
@@ -4910,7 +4983,7 @@ static func _def_supermarket() -> Dictionary:
 		panels.append([Vector3(-17.9 + float(strip) * 0.36, 1.65, -9.0), Vector3(0.3, 2.1, 0.03),
 			Color(0.62, 0.76, 0.8, 0.16), "glass"])
 	panels.append([Vector3(-17.0, 2.8, -9.0), Vector3(2.0, 0.1, 0.12), steel, "metal"])
-	signs.append([Vector3(-17.0, 3.0, -9.22), 180.0, "STOCK ROOM", 2.0, Color(0.2, 0.24, 0.24)])
+	signs.append([Vector3(-17.0, 3.42, -9.23), 180.0, "STOCK ROOM", 2.0, Color(0.2, 0.24, 0.24)])
 	panels.append([Vector3(-21.4, 1.9, -9.25), Vector3(0.9, 0.55, 0.04), Color(0.9, 0.78, 0.2), "painted"])
 	panels.append([Vector3(-21.4, 1.9, -9.22), Vector3(0.72, 0.12, 0.02), dark, "painted"])
 
@@ -4921,20 +4994,30 @@ static func _def_supermarket() -> Dictionary:
 		platforms.append({"r": Vector4(-21.4, -1.0, 1.2, 14.0), "y": level_y, "t": 0.08, "color": steel})
 		panels.append([Vector3(-20.79, level_y + 0.02, -1.0), Vector3(0.012, 0.05, 14.0), Color(0.92, 0.86, 0.62)])
 	var dairy_slots: Array[float] = [-5.6, -1.6, 2.4]
-	var dairy_ids := [32, 33, 1, 33, 34, 32]
+	# Milk, juice and chilled packs (it held soup, cereal and watermelon). The middle shelf carries
+	# cartons, yoghurt and cheese built from small boxes: the prop list has no dairy of its own.
+	var dairy_ids := [juice, water, cooler, water, juice, soda_crate, juice, water, juice]
 	var dairy_avoid: Array = [[], [], []]
 	var di := 0
 	for slot: float in dairy_slots:
 		for li in 3:
 			var id: int = int(dairy_ids[di % dairy_ids.size()])
 			fixed.append([id, Vector3(-21.05, goods_levels[li], slot), 90.0])
-			var rows: Array = dairy_avoid[li]
-			rows.append([slot, PropLibrary.size(id).x * 0.5])
-			dairy_avoid[li] = rows
+			(dairy_avoid[li] as Array).append([slot, PropLibrary.size(id).x * 0.5])
 			di += 1
-	for li in 3:
-		var avoid: Array = dairy_avoid[li]
-		_shelf_row(dressing, [32, 33], -21.05, goods_levels[li], 90.0, -7.3, 5.3, avoid)
+	_shelf_row(dressing, [water, juice], -21.05, goods_levels[0], 90.0, -7.3, 5.3, dairy_avoid[0])
+	_shelf_row(dressing, [juice, juice, water], -21.05, goods_levels[2], 90.0, -7.3, 5.3, dairy_avoid[2])
+	var pack_n := 0
+	var pack_z := -7.2
+	while pack_z < 5.1:
+		var clear := true
+		for av: Array in dairy_avoid[1]:
+			if absf(pack_z - float(av[0])) < 0.24 + float(av[1]):
+				clear = false
+		if clear:
+			_dairy_pack(panels, Vector3(-21.0, goods_levels[1], pack_z), (pack_n / 4) % 3)
+		pack_n += 1
+		pack_z += 0.43
 	# Framed glass doors on the dairy chiller, with handles and a proper header.
 	for dz: float in [-6.0, -3.8, -1.6, 0.6, 2.8, 5.0]:
 		panels.append([Vector3(-20.71, 1.5, dz), Vector3(0.03, 1.85, 2.06), Color(0.58, 0.76, 0.84, 0.35), "glass"])
@@ -4956,7 +5039,7 @@ static func _def_supermarket() -> Dictionary:
 	# (map pass 1.19.0: the break bench and vending machine moved to Customer service; a restock
 	# group stands where they were)
 	fixed.append([6, Vector3(-12.7, 0, 7.4), 0.0]) # bin
-	fixed.append([54, Vector3(-21.7, 0, -8.6), 90.0]) # extinguisher
+	fixed.append([54, Vector3(-21.58, 0, -8.6), 90.0]) # extinguisher
 
 	# ---- produce corner: display tables, a low bin, a scale and a spill
 	blocks.append({"r": Vector4(-17.6, 9.5, 5.6, 1.4), "h": 0.85, "color": counter})
@@ -4972,9 +5055,9 @@ static func _def_supermarket() -> Dictionary:
 	fixed.append([produce_crate, Vector3(-12.25, 0.55, 16.5), 0.0])
 	fixed.append([wet_sign, Vector3(-15.2, 0, 12.0), 20.0])
 	panels.append([Vector3(-17.6, 0.42, 10.21), Vector3(5.4, 0.7, 0.02), Color(0.42, 0.58, 0.36)])
-	panels.append([Vector3(-17.6, 0.86, 9.5), Vector3(5.7, 0.02, 1.5), Color(0.36, 0.5, 0.3)])
+	panels.append([Vector3(-17.6, 0.84, 9.5), Vector3(5.7, 0.02, 1.5), Color(0.36, 0.5, 0.3)])
 	panels.append([Vector3(-20.29, 0.42, 14.2), Vector3(0.02, 0.7, 5.4), Color(0.42, 0.58, 0.36)])
-	panels.append([Vector3(-21.0, 0.86, 14.2), Vector3(1.5, 0.02, 5.7), Color(0.36, 0.5, 0.3)])
+	panels.append([Vector3(-21.0, 0.84, 14.2), Vector3(1.5, 0.02, 5.7), Color(0.36, 0.5, 0.3)])
 	panels.append([Vector3(-12.9, 0.28, 17.21), Vector3(2.3, 0.4, 0.02), Color(0.45, 0.32, 0.18)])
 	marks.append([Rect2(-21.7, 7.9, 9.5, 0.12), Color(0.85, 0.9, 0.75)])
 	# Table joinery: stone tops, slatted skirts, corner posts and price cards.
@@ -4984,22 +5067,20 @@ static func _def_supermarket() -> Dictionary:
 				Vector3(5.5, 0.1, 0.04), Color(0.32, 0.44, 0.25), "painted_metal"])
 			panels.append([Vector3(-21.0 + side * 0.705, 0.28 + float(slat) * 0.18, 14.2),
 				Vector3(0.04, 0.1, 5.5), Color(0.32, 0.44, 0.25), "painted_metal"])
-	panels.append([Vector3(-17.6, 0.9, 9.5), Vector3(5.8, 0.06, 1.55), Color(0.82, 0.8, 0.72), "painted_metal"])
-	panels.append([Vector3(-21.0, 0.9, 14.2), Vector3(1.55, 0.06, 5.8), Color(0.82, 0.8, 0.72), "painted_metal"])
+	panels.append([Vector3(-17.6, 0.825, 9.5), Vector3(5.8, 0.06, 1.55), Color(0.82, 0.8, 0.72), "painted_metal"])
+	panels.append([Vector3(-21.0, 0.825, 14.2), Vector3(1.55, 0.06, 5.8), Color(0.82, 0.8, 0.72), "painted_metal"])
 	for post: Array in [[-20.3, 8.8], [-20.3, 10.2], [-14.9, 8.8], [-14.9, 10.2], [-20.3, 11.5], [-20.3, 16.9]]:
 		panels.append([Vector3(float(post[0]), 0.45, float(post[1])), Vector3(0.08, 0.9, 0.08), wood, "wood"])
 	signs.append([Vector3(-17.6, 1.18, 10.24), 0.0, "PICK OF THE DAY", 2.2, Color(0.18, 0.4, 0.2)])
 	signs.append([Vector3(-20.32, 1.18, 14.2), 90.0, "LOCAL GREENS", 2.0, Color(0.18, 0.4, 0.2)])
-	panels.append([Vector3(-17.6, 0.94, 9.5), Vector3(1.0, 0.04, 0.7), Color(0.24, 0.24, 0.22), "painted_metal"])
+	panels.append([Vector3(-17.6, 0.86, 9.5), Vector3(1.0, 0.02, 0.7), Color(0.24, 0.24, 0.22), "painted_metal"])
 	# Fine misting line over the produce tables.
 	panels.append([Vector3(-17.6, 2.5, 8.75), Vector3(5.8, 0.06, 0.06), Color(0.82, 0.84, 0.85), "metal"])
 	for mz: float in [-19.9, -18.1, -16.3, -14.5]:
 		panels.append([Vector3(mz, 2.42, 8.75), Vector3(0.05, 0.18, 0.05), Color(0.82, 0.84, 0.85), "metal"])
 		panels.append([Vector3(mz, 2.33, 8.75), Vector3(0.14, 0.05, 0.14), cold, "glass"])
-	for extra: Array in [[-20.1, 0.93, 9.5, 0.0], [-15.3, 0.93, 9.5, 20.0], [-21.0, 0.93, 15.2, 0.0], [-21.0, 0.93, 16.4, 90.0]]:
+	for extra: Array in [[-20.1, 0.855, 9.5, 0.0], [-21.0, 0.855, 15.2, 0.0], [-21.0, 0.855, 16.4, 90.0]]:
 		dressing.append([produce_crate, Vector3(float(extra[0]), float(extra[1]), float(extra[2])), float(extra[3])])
-	dressing.append([flower, Vector3(-12.5, 0, 17.0), 0.0])
-	dressing.append([flower, Vector3(-20.9, 0, 17.0), 0.0])
 
 	# ---- bakery and deli: service counter, bread island, racks and stools
 	blocks.append({"r": Vector4(21.3, 3.0, 1.8, 8.0), "h": 1.05, "color": counter})
@@ -5008,29 +5089,35 @@ static func _def_supermarket() -> Dictionary:
 	for gz: float in [-0.2, 1.4, 3.0, 4.6, 6.0]:
 		panels.append([Vector3(20.38, 1.55, gz), Vector3(0.03, 0.75, 0.05), Color(0.2, 0.24, 0.26)])
 	panels.append([Vector3(20.38, 1.95, 3.0), Vector3(0.04, 0.06, 8.0), Color(0.2, 0.24, 0.26)])
-	panels.append([Vector3(21.78, 2.7, 3.0), Vector3(0.02, 0.8, 6.8), Color(0.18, 0.2, 0.2)])
+	panels.append([Vector3(21.78, 2.7, 5.15), Vector3(0.02, 0.8, 2.2), Color(0.18, 0.2, 0.2)])
+	for k in 4: # price lines on the menu board behind the counter
+		panels.append([Vector3(21.76, 2.95 - 0.17 * float(k), 4.75), Vector3(0.012, 0.04, 0.9 - 0.12 * float(k % 2)), cream, "painted"])
+		panels.append([Vector3(21.76, 2.95 - 0.17 * float(k), 5.85), Vector3(0.012, 0.04, 0.3), Color(0.95, 0.78, 0.4), "painted"])
 	fixed.append([loaf, Vector3(21.2, 1.05, 0.0), 90.0])
 	fixed.append([loaf, Vector3(21.2, 1.05, 0.9), 90.0])
 	fixed.append([loaf, Vector3(21.2, 1.05, 1.8), 90.0])
 	fixed.append([loaf, Vector3(21.2, 1.05, 3.2), 90.0])
-	fixed.append([32, Vector3(21.2, 1.05, 4.4), 90.0])
-	fixed.append([33, Vector3(21.2, 1.05, 5.6), 90.0])
+	fixed.append([loaf, Vector3(21.2, 1.05, 4.4), 90.0])
+	fixed.append([loaf, Vector3(21.2, 1.05, 5.6), 90.0])
 	fixed.append([loaf, Vector3(16.0, 0.9, -2.8), 10.0])
 	fixed.append([loaf, Vector3(16.7, 0.9, -3.0), 190.0])
 	fixed.append([bakery_rack, Vector3(21.0, 0, -4.6), 270.0])
 	fixed.append([bakery_rack, Vector3(21.0, 0, -7.2), 270.0])
 	fixed.append([20, Vector3(19.9, 0, 1.4), 0.0])
-	fixed.append([54, Vector3(21.7, 0, -9.4), 270.0])
+	fixed.append([54, Vector3(21.58, 0, -9.4), 270.0])
 	panels.append([Vector3(14.99, 0.45, -2.8), Vector3(0.02, 0.8, 1.4), Color(0.45, 0.32, 0.18)])
 	panels.append([Vector3(16.6, 0.91, -2.8), Vector3(3.3, 0.02, 1.5), Color(0.62, 0.46, 0.28)])
 	# Case joinery, display tiers and deli kit.
-	panels.append([Vector3(21.3, 1.07, 3.0), Vector3(1.9, 0.05, 8.1), Color(0.86, 0.85, 0.79), "painted_metal"])
+	panels.append([Vector3(21.3, 1.03, 3.0), Vector3(1.9, 0.05, 8.1), Color(0.86, 0.85, 0.79), "painted_metal"])
 	panels.append([Vector3(20.48, 0.45, 3.0), Vector3(0.05, 0.9, 7.8), Color(0.44, 0.34, 0.22), "wood"])
 	panels.append([Vector3(20.48, 0.08, 3.0), Vector3(0.05, 0.16, 7.8), dark, "metal"])
-	for shelf_y: float in [1.32, 1.62]:
-		panels.append([Vector3(21.3, shelf_y, 3.0), Vector3(1.7, 0.03, 7.6), Color(0.6, 0.8, 0.86, 0.4), "glass"])
-		for zb: float in [-0.6, 1.0, 2.6, 4.2, 5.8]:
-			dressing.append([loaf, Vector3(21.2, shelf_y + 0.03, zb), 90.0])
+	# Two glass shelves with steel edges and a wooden tray each: the loaves seemed to float (1.21.0)
+	for shelf_y: float in [1.33, 1.64]:
+		panels.append([Vector3(21.12, shelf_y, 3.0), Vector3(1.32, 0.02, 7.6), Color(0.6, 0.8, 0.86, 0.4), "glass"])
+		panels.append([Vector3(20.46, shelf_y, 3.0), Vector3(0.03, 0.05, 7.6), steel, "metal"])
+		panels.append([Vector3(21.2, shelf_y + 0.02, 3.0), Vector3(0.46, 0.02, 7.4), Color(0.5, 0.34, 0.2), "wood"])
+		for zi in 9:
+			dressing.append([loaf, Vector3(21.2, shelf_y + 0.03, -0.35 + float(zi) * 0.84 + (0.1 if shelf_y > 1.5 else 0.0)), 90.0])
 	for gz: float in [-0.2, 1.4, 3.0, 4.6, 6.0]:
 		panels.append([Vector3(20.42, 1.55, gz), Vector3(0.03, 0.8, 0.05), dark, "metal"])
 	# Bread island: top cap, legs, lower shelf and a talking sign.
@@ -5055,6 +5142,9 @@ static func _def_supermarket() -> Dictionary:
 	panels.append([Vector3(13.75, 1.25, -17.79), Vector3(3.3, 0.55, 0.02), Color(0.55, 0.7, 0.67), "tile"]) # splashback
 	panels.append([Vector3(19.6, 1.9, -17.79), Vector3(1.3, 0.9, 0.03), Color(0.24, 0.3, 0.4), "painted"]) # office: sales chart
 	panels.append([Vector3(19.6, 1.9, -17.77), Vector3(1.1, 0.7, 0.01), Color(0.9, 0.9, 0.86), "painted"])
+	for k in 5:
+		panels.append([Vector3(19.2 + 0.2 * float(k), 1.63 + 0.5 * [0.2, 0.3, 0.26, 0.4, 0.5][k], -17.76),
+			Vector3(0.13, [0.2, 0.3, 0.26, 0.4, 0.5][k], 0.012), Color(0.2, 0.46, 0.62), "painted"])
 	signs.append([Vector3(14.5, 2.65, -11.88), 0.0, "STAFF ONLY", 1.5, Color(0.2, 0.24, 0.24)])
 	signs.append([Vector3(19.6, 2.65, -11.88), 0.0, "MANAGER", 1.3, Color(0.2, 0.24, 0.24)])
 
@@ -5080,8 +5170,8 @@ static func _def_supermarket() -> Dictionary:
 	fixed.append([37, Vector3(16.2, 0, 16.7), 180.0])
 	fixed.append([15, Vector3(12.7, 0, 17.0), 0.0])
 	blocks.append({"r": Vector4(16.4, 13.6, 2.4, 1.2), "h": 0.95, "color": wood})
-	fixed.append([15, Vector3(15.9, 0.95, 13.6), 0.0])
-	fixed.append([15, Vector3(16.9, 0.95, 13.6), 0.0])
+	fixed.append([15, Vector3(15.55, 0.95, 13.4), 0.0])
+	fixed.append([15, Vector3(17.25, 0.95, 13.4), 0.0])
 	fixed.append([55, Vector3(21.3, 0, 16.6), 270.0])
 	# Customer service desk joinery, counter cards, clock and a parcel shelf.
 	panels.append([Vector3(19.57, 0.52, 11.4), Vector3(0.05, 0.9, 4.1), Color(0.46, 0.35, 0.22), "wood"])
@@ -5090,58 +5180,64 @@ static func _def_supermarket() -> Dictionary:
 	panels.append([Vector3(20.8, 0.97, 9.27), Vector3(2.4, 0.05, 0.08), dark, "metal"])
 	panels.append([Vector3(20.8, 0.97, 13.53), Vector3(2.4, 0.05, 0.08), dark, "metal"])
 	signs.append([Vector3(19.54, 0.68, 11.4), 270.0, "RETURNS & PARCELS", 2.6, Color(0.14, 0.24, 0.36)])
-	signs.append([Vector3(21.68, 3.72, 15.4), 270.0, "10:24", 0.9, Color(0.16, 0.18, 0.2)])
-	for py: float in [1.35, 1.75]:
-		panels.append([Vector3(21.65, py, 9.1), Vector3(0.04, 0.08, 1.9), steel, "metal"])
-	panels.append([Vector3(21.65, 1.1, 9.1), Vector3(0.04, 1.3, 0.04), steel, "metal"])
-	signs.append([Vector3(21.6, 2.15, 9.1), 270.0, "COLLECT", 1.2, Color(0.18, 0.34, 0.28)])
-	dressing.append([cardboard, Vector3(21.5, 1.4, 9.3), 90.0])
-	dressing.append([cardboard, Vector3(21.5, 1.8, 9.6), 90.0])
-	dressing.append([metal_crate, Vector3(21.4, 1.8, 8.6), 0.0])
+	signs.append([Vector3(21.7, 3.1, 15.4), 270.0, "10:24", 0.9, Color(0.16, 0.18, 0.2)])
+	for py: float in [0.95, 1.5]: # parcel shelves with real depth (the boxes hung in the air)
+		panels.append([Vector3(21.55, py, 8.45), Vector3(0.46, 0.05, 1.3), steel, "metal"])
+		for bz: float in [7.9, 9.0]:
+			panels.append([Vector3(21.62, py - 0.12, bz), Vector3(0.3, 0.2, 0.04), steel, "metal"])
+	signs.append([Vector3(21.72, 2.3, 8.45), 270.0, "COLLECT", 1.2, Color(0.18, 0.34, 0.28)])
+	for pc: Array in [[archive, 0.975, 8.1, 88.0], [archive, 0.975, 8.75, 94.0], [archive, 1.525, 8.2, 91.0], [water, 1.525, 8.8, 90.0]]:
+		dressing.append([int(pc[0]), Vector3(21.55, float(pc[1]), float(pc[2])), float(pc[3])])
 	# Noticeboard, posters and a plant by the entrance.
 	panels.append([Vector3(11.85, 2.35, 17.76), Vector3(1.9, 1.05, 0.05), Color(0.42, 0.3, 0.2), "wood"])
 	for note: Array in [[11.35, 2.6, 0.32], [11.8, 2.55, 0.28], [12.25, 2.62, 0.3], [11.65, 2.2, 0.26], [12.1, 2.18, 0.3]]:
 		panels.append([Vector3(float(note[0]), float(note[1]), 17.72), Vector3(float(note[2]), 0.24, 0.02), cream, "painted"])
 	signs.append([Vector3(11.85, 3.02, 17.74), 180.0, "COMMUNITY NOTICEBOARD", 2.4, Color(0.24, 0.3, 0.32)])
-	dressing.append([plant, Vector3(-9.0, 0, 16.9), 0.0])
-	dressing.append([plant, Vector3(9.0, 0, 16.9), 0.0])
-	dressing.append([basket, Vector3(5.5, 0.36, 16.9), 0.0])
-	dressing.append([basket, Vector3(5.5, 0.72, 16.9), 0.0])
+	dressing.append([basket, Vector3(5.4, 0, 16.6), 0.0])
+	dressing.append([basket, Vector3(5.4, 0.3, 16.6), 0.0])
 	# Entrance mats and a sanitising stand.
 	marks.append([Rect2(-2.4, 18.85, 4.8, 0.85), Color(0.18, 0.2, 0.21)])
 	panels.append([Vector3(-4.4, 0.55, 16.85), Vector3(0.12, 1.1, 0.12), dark, "metal"])
 	panels.append([Vector3(-4.4, 1.15, 16.85), Vector3(0.28, 0.2, 0.22), cream, "painted_metal"])
 	panels.append([Vector3(-4.4, 1.28, 16.85), Vector3(0.2, 0.06, 0.12), cold, "glass"])
 	# Flower display table: stone top, slatted skirt and a price card.
-	panels.append([Vector3(16.4, 0.98, 13.6), Vector3(2.5, 0.05, 1.3), Color(0.8, 0.77, 0.69), "painted"])
+	panels.append([Vector3(16.4, 0.93, 13.6), Vector3(2.5, 0.05, 1.3), Color(0.8, 0.77, 0.69), "painted"])
 	for sy: float in [0.25, 0.5, 0.75]:
 		panels.append([Vector3(15.18, sy, 13.6), Vector3(0.04, 0.16, 1.15), Color(0.42, 0.3, 0.2), "wood"])
 		panels.append([Vector3(16.4, sy, 14.22), Vector3(2.3, 0.16, 0.04), Color(0.42, 0.3, 0.2), "wood"])
 	signs.append([Vector3(16.4, 1.16, 14.22), 0.0, "FLOWERS", 0.8, Color(0.32, 0.2, 0.34)])
-	for fp: Array in [[15.5, 1.01, 14.05, 0.0], [17.3, 1.01, 14.05, 20.0], [16.4, 1.01, 13.0, 90.0]]:
+	for fp: Array in [[16.1, 0.955, 13.93, 0.0], [16.7, 0.955, 13.93, 20.0], [16.4, 0.955, 13.3, 90.0]]:
 		dressing.append([flower, Vector3(float(fp[0]), float(fp[1]), float(fp[2])), float(fp[3])])
 	for leg: Array in [[15.25, 13.0], [17.55, 13.0], [15.25, 14.2], [17.55, 14.2]]:
 		panels.append([Vector3(float(leg[0]), 0.45, float(leg[1])), Vector3(0.1, 0.9, 0.1), Color(0.32, 0.22, 0.14), "wood"])
 
 	# ---- freezer row along the back wall plus a central chest freezer
 	for fx: float in [-10.4, -6.8, -3.2, 3.2, 6.8, 10.4]:
-		fixed.append([35, Vector3(fx, 0, -17.45), 0.0])
+		fixed.append([35, Vector3(fx, 0, -17.36), 0.0])
 	blocks.append({"r": Vector4(0, -15.0, 2.4, 1.2), "h": 1.0, "color": Color(0.9, 0.9, 0.88)})
 	panels.append([Vector3(0, 1.02, -14.45), Vector3(2.0, 0.04, 0.05), Color(0.4, 0.6, 0.7)])
 	panels.append([Vector3(0, 0.7, -14.39), Vector3(2.1, 0.36, 0.02), Color(0.55, 0.76, 0.86, 0.35), "glass"])
 	panels.append([Vector3(0, 0.5, -14.39), Vector3(2.2, 0.04, 0.03), Color(0.3, 0.32, 0.34)])
 	panels.append([Vector3(0, 0.94, -14.39), Vector3(2.2, 0.05, 0.03), Color(0.3, 0.32, 0.34)])
 	panels.append([Vector3(0, 0.14, -14.38), Vector3(2.3, 0.26, 0.03), Color(0.72, 0.72, 0.7)])
-	fixed.append([1, Vector3(-0.6, 1.0, -15.0), 20.0])
+	fixed.append([1, Vector3(-0.8, 1.0, -15.0), 4.0])
 	marks.append([Rect2(-11.8, -12.1, 23.6, 0.12), Color(0.65, 0.82, 0.9)])
 	# Frosty floor aprons, an ICE stand and extra stock in the chest freezer.
 	panels.append([Vector3(-7.6, 0.035, -16.0), Vector3(4.0, 0.02, 1.0), Color(0.82, 0.9, 0.94), "painted"])
 	panels.append([Vector3(7.6, 0.035, -16.0), Vector3(4.0, 0.02, 1.0), Color(0.82, 0.9, 0.94), "painted"])
-	panels.append([Vector3(-11.7, 1.35, -15.1), Vector3(1.0, 0.7, 0.08), Color(0.64, 0.8, 0.9), "painted_metal"])
-	signs.append([Vector3(-11.7, 1.35, -15.05), 180.0, "ICE", 0.8, Color(0.12, 0.34, 0.48)])
-	dressing.append([soda_crate, Vector3(-0.9, 1.02, -15.0), 0.0])
-	dressing.append([cooler, Vector3(0.9, 1.02, -15.0), 0.0])
-	dressing.append([cardboard, Vector3(0.4, 1.02, -15.6), 20.0])
+	panels.append([Vector3(-11.77, 1.9, -13.3), Vector3(0.06, 0.8, 1.3), Color(0.64, 0.8, 0.9), "painted_metal"])
+	signs.append([Vector3(-11.7, 1.9, -13.3), 90.0, "ICE", 1.0, Color(0.12, 0.34, 0.48)])
+	dressing.append([soda_crate, Vector3(-0.12, 1.0, -15.0), 0.0])
+	dressing.append([cooler, Vector3(0.7, 1.0, -15.0), 0.0])
+	# two more chest freezers, so the aisle is not one bare floor
+	for cf: Array in [[-4.3, 0], [3.8, 1]]:
+		var fx2: float = float(cf[0])
+		blocks.append({"r": Vector4(fx2, -14.7, 2.2, 1.0), "h": 0.92, "color": Color(0.9, 0.9, 0.88), "plain": true})
+		for gz: float in [-14.185, -15.215]:
+			panels.append([Vector3(fx2, 0.66, gz), Vector3(2.0, 0.32, 0.02), Color(0.5, 0.72, 0.84), "painted_metal"])
+			panels.append([Vector3(fx2, 0.12, gz), Vector3(2.18, 0.24, 0.02), Color(0.34, 0.36, 0.38), "painted_metal"])
+		for k in 4:
+			dressing.append([chips if (k + int(cf[1])) % 2 == 0 else cooler, Vector3(fx2 - 0.78 + float(k) * 0.52, 0.92, -14.7), 90.0])
 	signs.append([Vector3(0.0, 3.16, -12.7), 0.0, "FROZEN GOODS  ·  ICE CREAM", 3.6, Color(0.12, 0.3, 0.42)])
 	for rod: float in [-1.45, 1.45]:
 		panels.append([Vector3(rod, 3.75, -12.7), Vector3(0.04, 0.72, 0.04), dark, "metal"])
@@ -5152,17 +5248,17 @@ static func _def_supermarket() -> Dictionary:
 	signs.append([Vector3(0.0, 3.95, 18.22), 0.0, "SUPERMARKET", 4.6, Color(0.12, 0.22, 0.34)])
 	panels.append([Vector3(0.0, 3.02, 18.55), Vector3(8.0, 0.14, 1.0), Color(0.55, 0.12, 0.1)])
 	panels.append([Vector3(0.0, 2.9, 19.05), Vector3(8.0, 0.3, 0.05), Color(0.45, 0.1, 0.09)])
-	signs.append([Vector3(-9.0, 0.55, 9.41), 0.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
-	signs.append([Vector3(9.0, 0.55, 9.41), 0.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
-	signs.append([Vector3(-9.0, 0.55, -13.41), 180.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
-	signs.append([Vector3(9.0, 0.55, -13.41), 180.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
+	signs.append([Vector3(-8.4, 0.48, 6.64), 0.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
+	signs.append([Vector3(8.4, 0.48, 6.64), 0.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
+	signs.append([Vector3(-8.4, 0.48, -12.14), 180.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
+	signs.append([Vector3(8.4, 0.48, -12.14), 180.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
 	signs.append([Vector3(-8.0, 3.26, 17.72), 180.0, "TROLLEYS", 2.2, Color(0.2, 0.24, 0.28)])
 	signs.append([Vector3(-17.0, 3.26, 17.72), 180.0, "FRESH PRODUCE", 3.4, Color(0.16, 0.34, 0.16)])
 	signs.append([Vector3(20.3, 2.82, 3.0), 270.0, "BAKERY & DELI", 3.4, Color(0.42, 0.26, 0.1)])
 	signs.append([Vector3(20.32, 2.16, 3.0), 270.0, "BREAD CAKES COFFEE", 4.2, Color(0.1, 0.12, 0.12)])
 	signs.append([Vector3(20.32, 2.5, 11.4), 270.0, "CUSTOMER SERVICE", 3.2, Color(0.14, 0.24, 0.36)])
 	signs.append([Vector3(0.0, 3.2, -17.72), 0.0, "FROZEN", 2.4, Color(0.12, 0.3, 0.42)])
-	signs.append([Vector3(-17.0, 3.2, -8.78), 0.0, "STAFF ONLY", 1.8, Color(0.36, 0.12, 0.12)])
+	signs.append([Vector3(-17.0, 3.42, -8.77), 0.0, "STAFF ONLY", 1.8, Color(0.36, 0.12, 0.12)])
 	signs.append([Vector3(16.8, 3.2, 17.72), 180.0, "OPEN 8AM - 10PM", 3.0, Color(0.24, 0.3, 0.32)])
 	var aisle_names := ["AISLE 1  SNACKS", "AISLE 2  DRINKS", "AISLE 3  HOUSEHOLD"]
 	var aisle_centers: Array[float] = [-6.0, 0.0, 6.0]
@@ -5177,7 +5273,6 @@ static func _def_supermarket() -> Dictionary:
 		[21.78, 15.8, 2.1, 2.5, 270.0, Color(0.3, 0.42, 0.5), "WE'RE HIRING", Color(0.14, 0.24, 0.36)],
 		[-21.78, -7.65, 2.2, 3.0, 90.0, Color(0.28, 0.44, 0.24), "ORGANIC & LOCAL", Color(0.16, 0.34, 0.18)],
 		[-21.78, 3.75, 2.1, 2.0, 90.0, Color(0.3, 0.42, 0.5), "CHILLED", Color(0.14, 0.24, 0.36)],
-		[20.6, -17.74, 2.2, 2.4, 0.0, Color(0.46, 0.32, 0.2), "THANK YOU", Color(0.36, 0.22, 0.12)],
 	]:
 		var px: float = float(poster[0])
 		var pz: float = float(poster[1])
@@ -5217,31 +5312,31 @@ static func _def_supermarket() -> Dictionary:
 	# Department bands on the solid parts of the walls.
 	panels.append([Vector3(-12.35, 1.25, 17.79), Vector3(3.1, 0.5, 0.03), Color(0.42, 0.58, 0.38), "painted_metal"])
 	panels.append([Vector3(21.79, 1.08, -1.75), Vector3(0.04, 0.16, 18.2), Color(0.52, 0.38, 0.22), "wood"])
-	panels.append([Vector3(0.0, 2.45, -17.79), Vector3(22.0, 0.5, 0.03), Color(0.28, 0.45, 0.55), "painted_metal"])
+	panels.append([Vector3(0.0, 2.2, -17.79), Vector3(22.0, 0.5, 0.03), Color(0.28, 0.45, 0.55), "painted_metal"])
 	# Small fire points and speakers finish the walls without adding objects.
-	for fp: Array in [[-21.75, 1.3, -9.2, 90.0], [21.75, 1.3, 8.4, 270.0], [-12.25, 1.3, -17.6, 0.0]]:
+	for fp: Array in [[-21.75, 1.3, -9.2, 90.0], [21.75, 1.3, 7.5, 270.0], [-12.25, 1.3, -17.6, 0.0]]:
 		panels.append([Vector3(float(fp[0]), float(fp[1]), float(fp[2])), Vector3(0.08, 0.42, 0.28), Color(0.72, 0.1, 0.1), "painted_metal"])
-	for sp: Array in [[-21.7, 3.55, 6.0], [21.7, 3.55, -6.0], [0.0, 3.55, -17.7]]:
+	for sp: Array in [[-21.7, 3.55, 6.0], [21.7, 3.55, -6.0], [2.2, 3.4, -17.7]]:
 		panels.append([Vector3(float(sp[0]), float(sp[1]), float(sp[2])), Vector3(0.26, 0.34, 0.16), cream, "painted_metal"])
 
 	# --- hand-placed clusters (map prop rework): end-cap promotions, aisle carts and restocks, the stock
 	# room, staff room and office, produce bins, checkout extras, car park and service alley.
 	blocks.append({"r": Vector4(13.75, -17.5, 3.3, 0.6), "h": 0.92, "color": counter, "mat": "wood"})
-	blocks.append({"r": Vector4(14.5, -15.05, 1.6, 0.9), "h": 0.75, "color": wood, "mat": "wood", "table": true})
+	blocks.append({"r": Vector4(14.5, -14.7, 1.6, 0.9), "h": 0.75, "color": wood, "mat": "wood", "table": true})
 	blocks.append({"r": Vector4(19.6, -16.05, 2.0, 0.7), "h": 0.75, "color": desk_col, "mat": "wood"})
 	# Aisles: abandoned carts, dropped baskets, two restocking groups, a spill
 	_put(fixed, [
-		[33, -8.7, 0.9, -11.8, 5.8], [33, -8.1, 0.9, -11.8, -6.4], [96, -8.7, 0.9, -4.2, 5.5], [water_pack, -8.1, 0.9, -4.2, -1.8],
-		[water_pack, -8.7, 0.9, -1.3, 1.3], [water_pack, -8.1, 0.9, -1.3, -4.7], [water_pack, -8.7, 1.27, -1.3, 9.7], [33, -8.7, 0.9, 6.3, 3.0],
-		[96, -8.1, 0.9, 6.3, 7.0], [96, -4.5, 0.9, -11.8, 2.4], [96, -3.9, 0.9, -11.8, -7.7], [33, -4.5, 0.9, -4.2, 4.1],
-		[33, -3.9, 0.9, -4.2, -2.7], [96, -4.5, 0.9, -1.3, -2.2], [water_pack, -3.9, 0.9, -1.3, 2.6], [water_pack, -4.5, 0.9, 6.3, -4.9],
-		[water_pack, -3.9, 0.9, 6.3, 5.7], [water_pack, -4.5, 1.27, 6.3, -8.7], [33, -0.3, 0.9, -11.8, -3.7], [96, 0.3, 0.9, -11.8, 6.7],
-		[96, -0.3, 0.9, -4.2, 6.3], [96, 0.3, 0.9, -4.2, 6.8], [33, -0.3, 0.9, -1.3, -5.2], [33, 0.3, 0.9, -1.3, 4.1],
+		[pasta, -8.65, 0.9, -11.8, 5.8], [pasta, -8.1, 0.9, -11.8, -6.4], [96, -8.7, 0.9, -4.2, 5.5], [water_pack, -8.1, 0.9, -4.2, -1.8],
+		[water_pack, -8.7, 0.9, -1.3, 1.3], [water_pack, -8.1, 0.9, -1.3, -4.7], [water_pack, -8.7, 1.27, -1.3, 9.7], [32, -8.7, 0.9, 6.3, 3.0],
+		[96, -8.1, 0.9, 6.3, 7.0], [96, -4.5, 0.9, -11.8, 2.4], [96, -3.9, 0.9, -11.8, -7.7], [chips, -4.55, 0.9, -4.2, 4.1],
+		[chips, -3.88, 0.9, -4.2, -2.7], [96, -4.5, 0.9, -1.3, -2.2], [water_pack, -3.9, 0.9, -1.3, 2.6], [water_pack, -4.5, 0.9, 6.3, -4.9],
+		[water_pack, -3.9, 0.9, 6.3, 5.7], [water_pack, -4.5, 1.27, 6.3, -8.7], [juice, -0.3, 0.9, -11.8, -3.7], [96, 0.3, 0.9, -11.8, 6.7],
+		[96, -0.3, 0.9, -4.2, 6.3], [96, 0.3, 0.9, -4.2, 6.8], [juice, -0.3, 0.9, -1.3, -5.2], [juice, 0.3, 0.9, -1.3, 4.1],
 		[96, -0.3, 0.9, 6.3, 6.9], [water_pack, 0.3, 0.9, 6.3, -1.0], [96, -0.3, 1.3, 6.3, 8.4], [water_pack, 3.9, 0.9, -11.8, -3.1],
-		[water_pack, 4.5, 0.9, -11.8, -1.4], [water_pack, 3.9, 1.27, -11.8, -7.2], [33, 3.9, 0.9, -4.2, 7.6], [96, 4.5, 0.9, -4.2, 7.5],
-		[96, 3.9, 0.9, -1.3, 5.9], [96, 4.5, 0.9, -1.3, -5.7], [96, 3.9, 1.3, -1.3, -4.6], [33, 3.9, 0.9, 6.3, -1.3],
-		[33, 4.5, 0.9, 6.3, 1.3], [96, 8.1, 0.9, -11.8, -6.5], [water_pack, 8.7, 0.9, -11.8, -4.2], [water_pack, 8.1, 0.9, -4.2, -0.5],
-		[water_pack, 8.7, 0.9, -4.2, 4.1], [water_pack, 8.1, 1.27, -4.2, -8.3], [33, 8.1, 0.9, -1.3, -4.7], [96, 8.7, 0.9, -1.3, 6.7],
+		[water_pack, 4.5, 0.9, -11.8, -1.4], [water_pack, 3.9, 1.27, -11.8, -7.2], [loo_roll, 3.9, 0.9, -4.2, 7.6], [96, 4.5, 0.9, -4.2, 7.5],
+		[96, 3.9, 0.9, -1.3, 5.9], [96, 4.5, 0.9, -1.3, -5.7], [96, 3.9, 1.3, -1.3, -4.6], [loo_roll, 3.9, 0.9, 6.3, -1.3],
+		[loo_roll, 4.5, 0.9, 6.3, 1.3], [96, 8.1, 0.9, -11.8, -6.5], [water_pack, 8.7, 0.9, -11.8, -4.2], [water_pack, 8.1, 0.9, -4.2, -0.5],
+		[water_pack, 8.7, 0.9, -4.2, 4.1], [water_pack, 8.1, 1.27, -4.2, -8.3], [detergent, 8.1, 0.9, -1.3, -4.7], [96, 8.7, 0.9, -1.3, 6.7],
 		[96, 8.1, 0.9, 6.3, -3.5], [96, 8.7, 0.9, 6.3, 5.9], [31, -6.15, 0.0, -8.6, 13.8], [31, 2.25, 0.0, 3.4, 163.7],
 		[31, -10.6, 0.0, 1.2, 102.6], [97, -2.2, 0.0, 4.4, 19.6], [97, 6.45, 0.0, -6.2, 35.9], [97, -6.0, 0.0, 0.4, -21.7],
 		[97, 10.4, 0.0, -9.6, -39.5], [47, -3.22, 0.0, -10.2, 1.3], [47, -3.22, 0.0, -9.45, -1.0], [47, -3.22, 0.0, -8.7, -1.3],
@@ -5282,9 +5377,9 @@ static func _def_supermarket() -> Dictionary:
 	# Staff room: kitchenette counter, table for four, fridge, lockers, coats
 	_put(fixed, [
 		[12, 12.55, 0.92, -17.5, 0.0], [53, 13.3, 0.92, -17.55, 0.0], [mug, 13.8, 0.92, -17.4, 85.5], [mug, 14.05, 0.92, -17.4, 35.4],
-		[mug, 14.3, 0.92, -17.4, -74.3], [5, 15.95, 0.0, -17.35, 0.0], [19, 14.15, 0.0, -15.9, 4.6], [19, 14.94, 0.0, -15.94, -5.6],
-		[19, 14.04, 0.0, -14.12, 180.5], [19, 14.84, 0.0, -14.13, 193.9], [mug, 14.2, 0.75, -15.05, 72.1], [mug, 14.8, 0.75, -14.9, 5.8],
-		[mug, 14.5, 0.75, -14.75, -12.2], [42, 16.8, 0.0, -16.9, 270.0], [42, 16.8, 0.0, -16.35, 270.0], [42, 16.8, 0.0, -15.8, 270.0],
+		[mug, 14.3, 0.92, -17.4, -74.3], [5, 15.95, 0.0, -17.35, 0.0], [19, 14.15, 0.0, -15.45, 4.6], [19, 14.94, 0.0, -15.48, -5.6],
+		[19, 14.04, 0.0, -13.85, 180.5], [19, 14.84, 0.0, -13.86, 193.9], [mug, 14.2, 0.75, -14.7, 72.1], [mug, 14.8, 0.75, -14.55, 5.8],
+		[mug, 14.5, 0.75, -14.4, -12.2], [42, 16.8, 0.0, -16.9, 270.0], [42, 16.8, 0.0, -16.35, 270.0], [42, 16.8, 0.0, -15.8, 270.0],
 		[42, 16.8, 0.0, -15.25, 270.0], [coat_rack, 16.65, 0.0, -12.75, 0.0], [6, 12.45, 0.0, -12.6, -4.5], [recycle, 12.45, 0.0, -13.3, 6.1],
 		[sports_bag, 15.9, 0.0, -12.65, -6.1]
 	])
@@ -5332,7 +5427,8 @@ static func _def_supermarket() -> Dictionary:
 	])
 	# Car park: stray carts, a coned-off bay, bins by the doors, plants
 	_put(fixed, [
-		[31, -6.0, 0.0, 23.3, 70.8], [31, 6.8, 0.0, 21.2, 199.4], [31, 12.6, 0.0, 21.4, 125.8], [3, -20.0, 0.0, 20.6, -2.2],
+		[31, -4.4, 0.0, 24.2, 70.8], [31, 5.0, 0.0, 21.0, 199.4],
+		[car, -6.8, 0.0, 22.35, 0.0], [car, 6.95, 0.0, 22.35, 180.0], [31, 12.6, 0.0, 21.4, 125.8], [3, -20.0, 0.0, 20.6, -2.2],
 		[3, -19.2, 0.0, 20.7, -13.6], [3, -18.4, 0.0, 20.6, 15.9], [3, -21.0, 0.0, 21.4, 0.2], [125, -19.0, 0.0, 21.8, 3.0],
 		[125, -20.5, 0.0, 23.6, 90.6], [6, -4.0, 0.0, 18.55, 6.0], [recycle, -3.3, 0.0, 18.55, 5.8], [recycle, 3.3, 0.0, 18.55, -1.0],
 		[6, 4.0, 0.0, 18.55, 6.7], [15, -14.5, 0.0, 18.6, 0.0], [15, 14.5, 0.0, 18.6, 0.0], [15, -5.0, 0.0, 18.6, 0.0]
@@ -5370,12 +5466,12 @@ static func _def_supermarket() -> Dictionary:
 		[102, -18.6, 0.0, 6.8, 0.0], [47, -17.7, 0.0, 6.8, 3.0], [47, -17.7, 0.6, 6.8, -5.0], [47, -16.95, 0.0, 6.8, -2.0],
 		[47, -16.2, 0.0, 6.8, 6.0], [122, -15.3, 0.0, 6.8, 2.0], [122, -15.3, 0.0, 6.25, -3.0],
 		# Customer service: the moved bench (waiting, facing the desk) and a returns pile
-		[37, 12.8, 0.0, 10.6, 90.0], [55, 12.6, 0.0, -14.6, 90.0], # vending machine in the Staff room
+		[37, 12.8, 0.0, 10.6, 90.0], [55, 12.6, 0.0, -14.9, 90.0], # vending machine in the Staff room
 		[47, 17.7, 0.0, 9.0, 4.0], [47, 17.7, 0.6, 9.0, -6.0], [47, 16.9, 0.0, 9.0, 8.0], [47, 17.7, 0.0, 9.8, -3.0],
 		[1, 16.9, 0.6, 9.0, 15.0], [1, 16.15, 0.0, 9.0, -10.0], [1, 16.9, 0.0, 9.75, 22.0], [97, 15.4, 0.0, 9.1, -5.0],
 		[97, 15.4, 0.35, 9.1, 8.0],
 		# Freezer aisle: a cart and baskets, a water and milk restock
-		[31, 6.2, 0.0, -15.0, 75.0], [97, 7.4, 0.0, -16.6, 10.0], [97, -8.0, 0.0, -15.2, -20.0], [water_pack, -8.5, 0.0, -16.7, 3.0],
+		[31, 7.2, 0.0, -15.0, 75.0], [97, 7.4, 0.0, -16.6, 10.0], [97, -8.0, 0.0, -15.2, -20.0], [water_pack, -8.5, 0.0, -16.7, 3.0],
 		[water_pack, -8.1, 0.0, -16.7, -4.0], [water_pack, -8.3, 0.37, -16.7, 6.0], [122, -7.5, 0.0, -16.7, 2.0], [122, -6.95, 0.0, -16.7, -3.0],
 		# Car park: two cart bays (8 m+ off pair 0's prop point), bin pairs at the far corners
 		[31, -15.55, 0.0, 21.9, 0.0], [31, -14.6, 0.0, 21.9, 1.0], [31, -13.65, 0.0, 21.9, -1.0],
@@ -5387,6 +5483,37 @@ static func _def_supermarket() -> Dictionary:
 		[48, 17.0, 0.0, -22.2, 88.0], [47, 17.0, 0.45, -22.2, -4.0], [48, 18.3, 0.0, -22.2, 91.0], [sacks, 18.3, 0.45, -22.2, 90.0],
 		[122, 19.4, 0.0, -22.4, 15.0], [122, 19.95, 0.0, -22.4, 0.0], [48, -24.0, 0.0, 9.3, 88.0]
 	])
+
+	# --- 1.21.0: structure for the bare floors. Solid stands and strapped pallet loads cost no fake props.
+	for pl: Array in [[-18.9, -12.4, 1.05, 0], [-18.9, -11.1, 0.7, 1], # storage: a middle row
+			[-23.0, -10.0, 1.1, 0], [-23.0, 2.2, 0.75, 2], [23.0, -16.6, 1.1, 1], [23.0, 4.6, 0.8, 0], # side alleys
+			[-8.3, -19.2, 0.9, 2], [11.6, -19.3, 1.1, 0], [12.9, -19.3, 0.6, 1]]: # behind the store
+		_pallet_load(blocks, panels, Vector2(float(pl[0]), float(pl[1])), float(pl[2]), int(pl[3]))
+	# promotion bins: checkout front, bakery and dairy, each with its own goods heaped on top
+	for pb: Array in [[0.0, 10.3, 1.3, 0.8, chips, Color(0.62, 0.16, 0.12)], [-7.6, 10.4, 1.3, 0.8, pasta, Color(0.16, 0.36, 0.5)],
+			[7.6, 10.4, 1.3, 0.8, juice, Color(0.2, 0.42, 0.24)], [14.9, 5.5, 2.0, 0.9, loaf, Color(0.5, 0.34, 0.2)],
+			[17.6, -8.2, 1.8, 0.9, loaf, Color(0.5, 0.34, 0.2)], [-16.6, -0.9, 2.0, 0.9, juice, Color(0.86, 0.88, 0.88)]]:
+		var bw: float = float(pb[2])
+		var bd: float = float(pb[3])
+		blocks.append({"r": Vector4(float(pb[0]), float(pb[1]), bw, bd), "h": 0.78, "color": pb[5], "plain": true})
+		panels.append([Vector3(float(pb[0]), 0.765, float(pb[1])), Vector3(bw + 0.06, 0.05, bd + 0.06), steel, "metal"])
+		panels.append([Vector3(float(pb[0]), 0.06, float(pb[1])), Vector3(bw + 0.02, 0.12, bd + 0.02), dark, "metal"])
+		var gw := PropLibrary.size(int(pb[4])).x + 0.07
+		var gn := int((bw - 0.06) / gw)
+		for k in gn * 2:
+			dressing.append([int(pb[4]), Vector3(float(pb[0]) + (float(k % gn) - float(gn - 1) * 0.5) * gw, 0.79,
+				float(pb[1]) + (0.2 if k >= gn else -0.2)), 5.0 * float((k * 7) % 5 - 2)])
+	# till-queue stands between the lanes
+	for qx: float in [-4.5, 4.5]:
+		blocks.append({"r": Vector4(qx, 12.9, 0.5, 1.5), "h": 1.25, "color": shelf, "plain": true})
+		panels.append([Vector3(qx, 1.27, 12.9), Vector3(0.56, 0.05, 1.56), teal, "painted_metal"])
+		for k in 2:
+			dressing.append([chips, Vector3(qx, 1.295, 12.55 + float(k) * 0.7), 88.0 + 5.0 * float(k)])
+		for k in 3:
+			for side: float in [-1.0, 1.0]:
+				for hy: float in [0.4, 0.75, 1.08]:
+					panels.append([Vector3(qx + side * 0.265, hy, 12.42 + float(k) * 0.48), Vector3(0.03, 0.2, 0.36),
+						[Color(0.78, 0.24, 0.2), Color(0.9, 0.72, 0.26), Color(0.26, 0.48, 0.7)][(k + int(hy * 10.0)) % 3], "painted"])
 
 	return {
 		"name": "Supermarket",
@@ -5409,7 +5536,7 @@ static func _def_supermarket() -> Dictionary:
 			[Vector3(0, 1, 21.8), Vector3(-17, 1, -14)],
 			[Vector3(-5.5, 1, 6.5), Vector3(20.5, 1, -19.5)],
 			[Vector3(18.5, 1, 4.5), Vector3(-15.5, 1, 16.5)],
-			[Vector3(-15.5, 1, -11.5), Vector3(14.5, 1, 14.5)],
+			[Vector3(-15.5, 1, -13.5), Vector3(14.5, 1, 14.5)],
 		],
 		"tints": [
 			[Rect2(-22, -18, 44, 36), Color(0.58, 0.59, 0.57), 0.006, 0.012, "concrete"], # sales floor
@@ -5482,6 +5609,24 @@ static func _def_supermarket() -> Dictionary:
 	}
 
 
+## One facing of chilled goods, 0.4 m wide: milk cartons, yoghurt pots or cheese (1.21.0).
+static func _dairy_pack(panels: Array, at: Vector3, look: int) -> void:
+	for k in 4:
+		var z := at.z - 0.15 + float(k) * 0.1
+		if look == 0:
+			panels.append([Vector3(at.x, at.y + 0.12, z), Vector3(0.3, 0.24, 0.085), Color(0.95, 0.96, 0.97), "painted"])
+			panels.append([Vector3(at.x, at.y + 0.1, z), Vector3(0.305, 0.07, 0.09), Color(0.2, 0.42, 0.72) if k % 2 == 0 else Color(0.25, 0.58, 0.35), "painted"])
+			panels.append([Vector3(at.x + 0.1, at.y + 0.255, z), Vector3(0.04, 0.03, 0.04), Color(0.2, 0.42, 0.72), "painted"])
+		elif look == 1:
+			for lv in 2:
+				panels.append([Vector3(at.x, at.y + 0.05 + float(lv) * 0.105, z), Vector3(0.3, 0.095, 0.085),
+					[Color(0.96, 0.94, 0.9), Color(0.92, 0.62, 0.68), Color(0.95, 0.85, 0.55), Color(0.7, 0.62, 0.84)][(k + lv) % 4], "painted"])
+		elif k % 2 == 0:
+			panels.append([Vector3(at.x, at.y + 0.07, z + 0.05), Vector3(0.28, 0.14, 0.18), Color(0.95, 0.76, 0.3), "painted"])
+			panels.append([Vector3(at.x, at.y + 0.07, z + 0.05), Vector3(0.285, 0.14, 0.05), Color(0.74, 0.2, 0.16), "painted"])
+			panels.append([Vector3(at.x, at.y + 0.18, z + 0.05), Vector3(0.22, 0.08, 0.16), Color(0.97, 0.88, 0.62), "painted"])
+
+
 # ---------------------------------------------------------------- map 4: Playground park
 
 static func _def_playground() -> Dictionary:
@@ -5517,8 +5662,15 @@ static func _def_playground() -> Dictionary:
 		{"r": Vector4(22, -19, 0.4, 6), "h": 2.6, "color": restroom},
 		{"r": Vector4(18, -22, 8.4, 0.4), "h": 2.6, "color": restroom},
 		# two stall partitions in the back of the toilet block
-		{"r": Vector4(16.9, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
-		{"r": Vector4(19.1, -21.0, 0.14, 2.0), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(16.9, -20.8, 0.14, 2.4), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(19.1, -20.8, 0.14, 2.4), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		# stall fronts with a 1.1 m opening each, so all three read as stalls (1.21.0)
+		{"r": Vector4(14.6, -19.65, 0.8, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(16.535, -19.65, 0.87, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(17.21, -19.65, 0.48, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(18.79, -19.65, 0.48, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(19.535, -19.65, 0.73, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
+		{"r": Vector4(21.4, -19.65, 0.8, 0.1), "h": 2.05, "color": Color(0.62, 0.66, 0.66)},
 		# sandbox border: a gap on the east side lets players walk in
 		{"r": Vector4(5, 3.8, 4.2, 0.2), "h": 0.3, "color": wood},
 		{"r": Vector4(5, 7.8, 4.2, 0.2), "h": 0.3, "color": wood},
@@ -5550,14 +5702,14 @@ static func _def_playground() -> Dictionary:
 		{"r": Vector4(-22.7, -14.3, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
 		{"r": Vector4(-17.3, -14.3, 0.24, 0.24), "h": 2.8, "color": Color(0.42, 0.3, 0.18)},
 		# maintenance yard hedge with a 2 m gate on the park side
-		{"r": Vector4(26, -28.5, 6.8, 0.35), "h": 1.2, "color": hedge},
-		{"r": Vector4(29.4, -21.55, 0.35, 13.9), "h": 1.2, "color": hedge},
+		{"r": Vector4(26.2, -29.1, 7.2, 1.55), "h": 1.2, "color": hedge},
+		{"r": Vector4(29.56, -21.35, 0.67, 13.85), "h": 1.2, "color": hedge},
 		{"r": Vector4(22.6, -26.1, 0.35, 7.8), "h": 3.0, "color": hedge}, # backs onto the closed meadow
 		{"r": Vector4(22.6, -15.3, 0.35, 1.4), "h": 1.2, "color": hedge},
 		{"r": Vector4(23.3, -14.6, 1.4, 0.35), "h": 1.2, "color": hedge},
 		{"r": Vector4(27.7, -14.6, 3.4, 0.35), "h": 1.2, "color": hedge},
-		{"r": Vector4(24.0, -14.6, 0.18, 0.3), "h": 1.4, "color": Color(0.36, 0.26, 0.16)},
-		{"r": Vector4(26.0, -14.6, 0.18, 0.3), "h": 1.4, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(24.0, -14.6, 0.18, 0.3), "h": 2.8, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(26.0, -14.6, 0.18, 0.3), "h": 2.8, "color": Color(0.36, 0.26, 0.16)},
 		# tool shed in the yard (open south front)
 		{"r": Vector4(27.7, -28.1, 2.6, 0.25), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
 		{"r": Vector4(26.4, -26.25, 0.25, 3.7), "h": 2.2, "color": Color(0.5, 0.38, 0.24)},
@@ -5596,8 +5748,8 @@ static func _def_playground() -> Dictionary:
 		{"r": Vector4(-17.7, 7.55, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
 		{"r": Vector4(16.9, 2.35, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
 		{"r": Vector4(18.7, 2.35, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
-		{"r": Vector4(14.1, 21.9, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
-		{"r": Vector4(15.7, 21.9, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(14.99, 21.0, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
+		{"r": Vector4(14.99, 22.8, 0.12, 0.12), "h": 2.2, "color": Color(0.36, 0.26, 0.16)},
 
 		# basketball hoop post
 		{"r": Vector4(24.2, 18.9, 0.18, 0.18), "h": 3.4, "color": Color(0.28, 0.3, 0.32)},
@@ -5657,15 +5809,13 @@ static func _def_playground() -> Dictionary:
 		[37, Vector3(19.2, 0, 6), 90], [37, Vector3(19.2, 0, 10.5), 90], [37, Vector3(19.2, 0, 14), 90],
 		[37, Vector3(-19.0, 0, -7.7), 180], [37, Vector3(27.6, 0, 25.0), 270],
 		[37, Vector3(-17, 0, 19), 270],
-		[37, Vector3(-5.2, 0, 28.2), 180], [37, Vector3(5.2, 0, 28.2), 180],
-		# swing seats hanging from the frame
-		[37, Vector3(5.8, 0.7, 12), 0], [37, Vector3(8.2, 0.7, 12), 0],
+		[37, Vector3(-5.9, 0, 29.2), 180], [37, Vector3(5.9, 0, 29.2), 180],
 		# --- tree stumps
 		[38, Vector3(-21, 0, -9), 0], [38, Vector3(-14, 0, 7.75), 0], [38, Vector3(20, 0, -3), 0],
-		[38, Vector3(1, 0, -13), 0], [38, Vector3(12, 0, 18.5), 0], [38, Vector3(-26.5, 0, -4.5), 0],
+		[38, Vector3(-5.2, 0, -9.4), 0], [38, Vector3(12, 0, 18.5), 0], [38, Vector3(-26.5, 0, -4.5), 0],
 		[38, Vector3(10, 0, 19.5), 0], [38, Vector3(-26.5, 0, 9.5), 0],
 		# --- picnic tables (gazebo and pond included)
-		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -7), 90],
+		[39, Vector3(-18, 0, -12), 0], [39, Vector3(-12, 0, -9.4), 90],
 		[39, Vector3(-21.5, 0, -7.5), 0], [39, Vector3(-13, 0, -15.5), 90],
 		[39, Vector3(-10.5, 0, -18.5), 0], [39, Vector3(-20, 0.28, -17), 0],
 		[39, Vector3(12, 0, 27.8), 0],
@@ -5677,29 +5827,29 @@ static func _def_playground() -> Dictionary:
 		# --- bins (toilet, kiosk, court, pond, garden, entrance)
 		[6, Vector3(-6.5, 0, -4.6), 0], [6, Vector3(8.5, 0, -9.5), 0], [6, Vector3(-11, 0, 5.5), 0],
 		[6, Vector3(21.2, 0, -16.8), 0], [6, Vector3(-5.0, 0, -19.6), 0], [6, Vector3(29.2, 0, 2.9), 0],
-		[6, Vector3(15.2, 0, 21.6), 0], [6, Vector3(-17.0, 0, 9.0), 0],
+		[6, Vector3(15.3, 0, 21.9), 0], [6, Vector3(-17.0, 0, 9.0), 0],
 		[6, Vector3(28.7, 0, -15.4), 0], [6, Vector3(7.6, 0, 24.2), 0], [6, Vector3(13.0, 0, -17.0), 0],
 		[6, Vector3(2.9, 0, 13.8), 0], [6, Vector3(5.0, 0, 25.8), 0],
 		# --- toilet block interior
 		[25, Vector3(15.55, 0, -21.35), 0], [25, Vector3(18, 0, -21.35), 0], [25, Vector3(20.45, 0, -21.35), 0],
-		[26, Vector3(14.5, 0, -18.3), 90], [26, Vector3(14.5, 0, -19.5), 90],
-		[13, Vector3(21.1, 0, -21.0), 0], [3, Vector3(16.5, 0, -17.0), 0],
+		[26, Vector3(14.5, 0, -17.5), 90], [26, Vector3(14.5, 0, -18.7), 90],
+		[13, Vector3(21.1, 0, -21.0), 0], [3, Vector3(20.8, 0, -17.6), 0],
 		# --- sandbox toys
 		[4, Vector3(4.8, 0, 5.8), 0], [4, Vector3(6.0, 0, 6.9), 0],
 		[pail, Vector3(4.0, 0, 4.8), 20], [pail, Vector3(5.5, 0, 6.5), 0], [pail, Vector3(6.2, 0, 4.4), 40],
 		# --- playground play equipment and clutter
 		[spring, Vector3(8.3, 0, 4.2), 90], [spring, Vector3(8.3, 0, 5.7), 90], [spring, Vector3(8.3, 0, 7.2), 90],
 		[parklamp, Vector3(17.0, 0, 15.0), 0], [parklamp, Vector3(3.2, 0, 15.2), 0],
-		[basket, Vector3(5.1, 0.49, 14.5), 0], [cooler, Vector3(3.3, 0, 14.6), 0],
+		[basket, Vector3(5.1, 0.49, 14.5), 0], [cooler, Vector3(3.12, 0, 14.5), 0],
 		[basket, Vector3(7.8, 0, 9.5), 0],
 		# --- picnic lawn: grills, coolers and baskets on the tables
 		[grill, Vector3(-9.5, 0, -11.3), 90], [grill, Vector3(-22.3, 0, -13.5), 0],
-		[cooler, Vector3(-17.0, 0, -13.2), 90], [cooler, Vector3(-22.8, 0, -7.2), 0],
+		[cooler, Vector3(-17.0, 0, -13.6), 90], [cooler, Vector3(-23.1, 0, -7.2), 0],
 		[basket, Vector3(-18.0, 0.79, -12.0), 0], [basket, Vector3(-21.5, 0.79, -7.5), 0],
 		[basket, Vector3(-13.0, 0.79, -15.5), 0],
 		# four folding chairs around the gazebo table
-		[52, Vector3(-20, 0.28, -15.4), 180], [52, Vector3(-20, 0.28, -18.6), 0],
-		[52, Vector3(-21.6, 0.28, -17), 90], [52, Vector3(-18.4, 0.28, -17), 270],
+		[52, Vector3(-20, 0.28, -15.83), 180], [52, Vector3(-20, 0.28, -18.17), 0],
+		[52, Vector3(-21.27, 0.28, -17), 90], [52, Vector3(-18.73, 0.28, -17), 270],
 		# kiosk counter snacks
 		[53, Vector3(-5.9, 1.05, -18.4), 90], [32, Vector3(-5.9, 1.05, -17.4), 90],
 		[33, Vector3(-5.9, 1.05, -16.4), 90], [pk_lunchbox_early, Vector3(-5.9, 1.05, -15.6), 90],
@@ -5723,7 +5873,7 @@ static func _def_playground() -> Dictionary:
 		[49, Vector3(23.4, 0, -20.2), 0],
 		[2, Vector3(23.4, 0, -21.4), 0], [2, Vector3(24.5, 0, -21.8), 0],
 		[50, Vector3(27.0, 0.95, -27.57), 0], [50, Vector3(28.2, 0.95, -27.57), 0],
-		[13, Vector3(26.8, 0, -25.0), 0], [wheelbarrow, Vector3(27.8, 0, -20.5), 90],
+		[13, Vector3(26.8, 0, -25.0), 0], [wheelbarrow, Vector3(27.5, 0, -20.6), 90],
 		[47, Vector3(28.6, 0, -17.0), 0], [48, Vector3(28.5, 0, -22.8), 0],
 		# --- sports court
 		[45, Vector3(21.5, 0, 6.0), 0], [45, Vector3(26.5, 0, 9.0), 0],
@@ -5797,7 +5947,7 @@ static func _def_playground() -> Dictionary:
 		[Vector3(18, 1.0, -21.79), Vector3(7.4, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
 		[Vector3(15.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
 		[Vector3(20.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
-		[Vector3(14.21, 1.5, -18.9), Vector3(0.02, 0.9, 2.2), Color(0.55, 0.7, 0.8)],
+		[Vector3(14.21, 1.65, -18.1), Vector3(0.02, 0.8, 2.2), Color(0.55, 0.7, 0.8)],
 		[Vector3(16.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
 		[Vector3(20.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
 		[Vector3(16.4, 2.85, -19.2), Vector3(1.1, 0.2, 0.7), Color(0.42, 0.44, 0.46)],
@@ -5806,10 +5956,11 @@ static func _def_playground() -> Dictionary:
 		[Vector3(-5.3, 1.95, -17), Vector3(0.08, 0.35, 4.2), Color(0.8, 0.35, 0.28)],
 		[Vector3(-5.29, 1.95, -18.5), Vector3(0.09, 0.35, 0.5), Color(0.92, 0.88, 0.75)],
 		[Vector3(-5.29, 1.95, -16.5), Vector3(0.09, 0.35, 0.5), Color(0.92, 0.88, 0.75)],
-		[Vector3(-5.24, 1.55, -18.3), Vector3(0.03, 0.55, 0.9), Color(0.18, 0.2, 0.22)],
-		[Vector3(-5.23, 1.55, -16.2), Vector3(0.03, 0.55, 1.0), Color(0.18, 0.2, 0.22)],
-		[Vector3(-5.19, 1.58, -18.3), Vector3(0.01, 0.4, 0.7), Color(0.92, 0.88, 0.7)],
-		[Vector3(-5.19, 1.58, -16.2), Vector3(0.01, 0.4, 0.8), Color(0.9, 0.85, 0.65)],
+		# menu boards hang flat on the counter front (they floated in the serving window)
+		[Vector3(-5.595, 0.62, -18.2), Vector3(0.03, 0.6, 0.9), Color(0.18, 0.2, 0.22)],
+		[Vector3(-5.595, 0.62, -15.9), Vector3(0.03, 0.6, 0.9), Color(0.18, 0.2, 0.22)],
+		[Vector3(-5.575, 0.64, -18.2), Vector3(0.02, 0.42, 0.7), Color(0.92, 0.88, 0.7)],
+		[Vector3(-5.575, 0.64, -15.9), Vector3(0.02, 0.42, 0.7), Color(0.9, 0.85, 0.65)],
 		[Vector3(-6.95, 2.3, -19.28), Vector3(3.5, 0.12, 0.08), Color(0.42, 0.24, 0.2)],
 		[Vector3(-6.95, 2.3, -14.72), Vector3(3.5, 0.12, 0.08), Color(0.42, 0.24, 0.2)],
 		[Vector3(-5.22, 2.3, -17), Vector3(0.08, 0.12, 4.5), Color(0.42, 0.24, 0.2)],
@@ -5826,10 +5977,8 @@ static func _def_playground() -> Dictionary:
 		# shed door frame, shelves and roof fascia
 		[Vector3(26.55, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
 		[Vector3(28.85, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
-		[Vector3(27.7, 2.0, -24.35), Vector3(2.6, 0.2, 0.4), Color(0.36, 0.26, 0.16)],
+		[Vector3(27.7, 2.21, -24.35), Vector3(2.6, 0.1, 0.4), Color(0.36, 0.26, 0.16)],
 		[Vector3(28.85, 1.45, -26.5), Vector3(0.05, 1.0, 2.0), Color(0.55, 0.42, 0.28)],
-		[Vector3(28.84, 1.1, -26.5), Vector3(0.12, 0.05, 2.2), Color(0.4, 0.3, 0.18)],
-		[Vector3(28.84, 1.6, -26.5), Vector3(0.12, 0.05, 2.2), Color(0.4, 0.3, 0.18)],
 		[Vector3(27.7, 2.18, -24.32), Vector3(3.2, 0.1, 0.1), Color(0.3, 0.3, 0.28)],
 		# slide tower planks and a little lookout opening
 		[Vector3(12, 0.5, 7.11), Vector3(2.2, 0.10, 0.04), Color(0.48, 0.25, 0.15)],
@@ -5840,18 +5989,13 @@ static func _def_playground() -> Dictionary:
 		[Vector3(10.86, 1.55, 6.0), Vector3(0.08, 0.6, 0.8), Color(0.22, 0.16, 0.12)],
 		[Vector3(10.84, 1.85, 6.0), Vector3(0.06, 0.06, 1.0), Color(0.7, 0.55, 0.35)],
 		[Vector3(10.84, 1.25, 6.0), Vector3(0.06, 0.06, 1.0), Color(0.7, 0.55, 0.35)],
-		# swing chains
-		[Vector3(5.1, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
-		[Vector3(6.5, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
-		[Vector3(7.5, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
-		[Vector3(8.9, 1.85, 12), Vector3(0.04, 2.3, 0.04), Color(0.3, 0.31, 0.33)],
 		# climbing frame bars
 		[Vector3(15.5, 2.15, 6.5), Vector3(2.15, 0.08, 0.08), Color(0.32, 0.46, 0.56)],
 		[Vector3(15.5, 2.15, 8.5), Vector3(2.15, 0.08, 0.08), Color(0.32, 0.46, 0.56)],
 		[Vector3(14.5, 2.15, 7.5), Vector3(0.08, 0.08, 2.15), Color(0.32, 0.46, 0.56)],
 		[Vector3(16.5, 2.15, 7.5), Vector3(0.08, 0.08, 2.15), Color(0.32, 0.46, 0.56)],
-		[Vector3(15.5, 2.0, 7.1), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
-		[Vector3(15.5, 2.0, 7.9), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
+		[Vector3(15.5, 2.15, 7.17), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
+		[Vector3(15.5, 2.15, 7.83), Vector3(2.0, 0.06, 0.06), Color(0.8, 0.45, 0.25)],
 		# seesaw handles
 		[Vector3(14.15, 1.25, 13.2), Vector3(0.05, 0.35, 0.05), Color(0.85, 0.3, 0.2)],
 		[Vector3(16.25, 1.25, 13.2), Vector3(0.05, 0.35, 0.05), Color(0.85, 0.3, 0.2)],
@@ -5860,16 +6004,10 @@ static func _def_playground() -> Dictionary:
 		[Vector3(3.2, 2.86, 27.5), Vector3(0.95, 0.12, 0.95), Color(0.62, 0.45, 0.32)],
 		[Vector3(0, 3.12, 27.5), Vector3(7.4, 0.34, 0.34), Color(0.38, 0.27, 0.16)],
 		[Vector3(5.2, 1.7, 22.2), Vector3(0.1, 1.2, 2.2), Color(0.46, 0.32, 0.2)],
-		[Vector3(5.14, 1.8, 21.6), Vector3(0.02, 0.55, 0.3), Color(0.92, 0.9, 0.8)],
-		[Vector3(5.14, 1.8, 22.2), Vector3(0.02, 0.55, 0.3), Color(0.85, 0.8, 0.65)],
-		[Vector3(5.14, 1.8, 22.8), Vector3(0.02, 0.55, 0.3), Color(0.92, 0.9, 0.8)],
 		[Vector3(5.2, 0.55, 21.65), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16)],
 		[Vector3(5.2, 0.55, 22.75), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16)],
-		# garden arch top and vines
+		# garden arch top (the climbing leaves are bushes, below)
 		[Vector3(-22, 2.3, 7.8), Vector3(2.4, 0.18, 0.26), Color(0.38, 0.27, 0.16)],
-		[Vector3(-23.0, 1.8, 7.8), Vector3(0.26, 1.4, 0.26), Color(0.24, 0.48, 0.22)],
-		[Vector3(-21.0, 1.8, 7.8), Vector3(0.26, 1.4, 0.26), Color(0.24, 0.48, 0.22)],
-		[Vector3(-21.75, 2.22, 7.8), Vector3(0.8, 0.5, 0.2), Color(0.26, 0.5, 0.24)],
 		# garden hedge caps
 		[Vector3(-25.5, 1.02, 7.8), Vector3(5.0, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
 		[Vector3(-18.5, 1.02, 7.8), Vector3(5.0, 0.06, 0.4), Color(0.27, 0.52, 0.25)],
@@ -5921,14 +6059,14 @@ static func _def_playground() -> Dictionary:
 		[Vector3(29.14, 1.6, -26.2), Vector3(1.1, 0.5, 0.06), 90.0],
 	]
 	var signs := [
-		[Vector3(18, 2.42, -15.72), 0.0, "TOILETS", 2.4, Color(0.1, 0.3, 0.3)],
+		[Vector3(18, 2.52, -15.66), 0.0, "TOILETS", 2.4, Color(0.1, 0.3, 0.3)],
 		[Vector3(13.72, 1.75, -17.05), 270.0, "TOILETS", 1.5, Color(0.1, 0.3, 0.3)],
 		[Vector3(7.5, 2.35, 2.42), 180.0, "PLAYGROUND", 3.0, Color(0.3, 0.18, 0.1)],
 		[Vector3(-8, 2.35, -6.85), 0.0, "PICNIC AREA", 2.8, Color(0.27, 0.18, 0.1)],
 		[Vector3(-18.5, 2.35, 7.55), 180.0, "GARDEN", 2.2, Color(0.16, 0.3, 0.16)],
 		[Vector3(17.8, 2.35, 2.35), 180.0, "SPORTS COURT", 2.8, Color(0.15, 0.2, 0.3)],
 		[Vector3(14.9, 2.35, 21.9), 270.0, "DUCK POND", 2.4, Color(0.12, 0.24, 0.3)],
-		[Vector3(25.0, 1.48, -14.40), 0.0, "MAINTENANCE", 2.3, Color(0.3, 0.22, 0.1)],
+		[Vector3(25.0, 2.52, -14.41), 0.0, "MAINTENANCE", 2.2, Color(0.3, 0.22, 0.1)],
 		[Vector3(0, 3.48, 27.45), 180.0, "WELCOME TO THE PARK", 3.8, Color(0.22, 0.3, 0.16)],
 		[Vector3(5.12, 2.0, 22.2), 270.0, "PARK MAP", 1.6, Color(0.12, 0.2, 0.12)],
 		[Vector3(-5.18, 2.2, -17), 90.0, "SNACKS", 1.8, Color(0.42, 0.2, 0.12)],
@@ -6016,7 +6154,8 @@ static func _def_playground() -> Dictionary:
 	dress.append([Vector3(18, 2.34, -16.05), Vector3(2.1, 0.2, 0.5), Color(0.24, 0.36, 0.4), "painted_metal"])
 	dress.append([Vector3(18, 0.035, -15.95), Vector3(2.0, 0.07, 0.35), Color(0.36, 0.36, 0.34), "concrete"])
 	for sy: float in [1.16]:
-		dress.append([Vector3(18, sy, -16.21), Vector3(7.2, 0.06, 0.06), Color(0.34, 0.46, 0.5), "tile"])
+		for wx3: float in [15.55, 20.45]: # either side of the door (the rail ran across it at waist height)
+			dress.append([Vector3(wx3, sy, -16.21), Vector3(2.5, 0.06, 0.06), Color(0.34, 0.46, 0.5), "tile"])
 		dress.append([Vector3(18, sy, -21.79), Vector3(7.2, 0.06, 0.06), Color(0.34, 0.46, 0.5), "tile"])
 		dress.append([Vector3(14.21, sy, -19), Vector3(0.06, 0.06, 5.4), Color(0.34, 0.46, 0.5), "tile"])
 		dress.append([Vector3(21.79, sy, -19), Vector3(0.06, 0.06, 5.4), Color(0.34, 0.46, 0.5), "tile"])
@@ -6025,7 +6164,7 @@ static func _def_playground() -> Dictionary:
 		dress.append([Vector3(sx, 0.74, -21.88), Vector3(0.16, 0.3, 0.1), Color(0.9, 0.9, 0.86), "painted_metal"])
 	dress.append([Vector3(20.9, 1.45, -21.8), Vector3(0.6, 0.4, 0.2), Color(0.88, 0.88, 0.84), "painted_metal"])
 	dress.append([Vector3(17.2, 1.35, -21.78), Vector3(0.5, 0.6, 0.05), Color(0.72, 0.82, 0.86), "glass"])
-	dress.append([Vector3(18.0, 0.03, -20.6), Vector3(0.55, 0.03, 0.55), Color(0.32, 0.34, 0.34), "metal"])
+	dress.append([Vector3(18.0, 0.02, -18.6), Vector3(0.2, 0.02, 0.2), Color(0.32, 0.34, 0.34), "metal"])
 	dress.append([Vector3(22.06, 1.45, -16.25), Vector3(0.14, 2.5, 0.14), Color(0.32, 0.34, 0.34), "metal"])
 	dress.append([Vector3(13.94, 1.45, -16.25), Vector3(0.14, 2.5, 0.14), Color(0.32, 0.34, 0.34), "metal"])
 	# Rebuild the toilet front wall with real window openings: the glass now shows the park
@@ -6042,32 +6181,32 @@ static func _def_playground() -> Dictionary:
 	# Crown moulding and a skirting board inside the toilet block.
 	for ty: float in [0.1, 2.44]:
 		var tw := 0.04 if ty < 1.0 else 0.06
-		dress.append([Vector3(18, ty, -16.22), Vector3(7.4, 0.2 if ty < 1.0 else 0.08, tw), Color(0.34, 0.46, 0.5), "painted_metal"])
+		for wx3: float in [15.5, 20.5]:
+			dress.append([Vector3(wx3, ty, -16.22), Vector3(2.6, 0.2 if ty < 1.0 else 0.08, tw), Color(0.34, 0.46, 0.5), "painted_metal"])
 		dress.append([Vector3(18, ty, -21.78), Vector3(7.4, 0.2 if ty < 1.0 else 0.08, tw), Color(0.34, 0.46, 0.5), "painted_metal"])
 		dress.append([Vector3(14.22, ty, -19), Vector3(tw, 0.2 if ty < 1.0 else 0.08, 5.4), Color(0.34, 0.46, 0.5), "painted_metal"])
 		dress.append([Vector3(21.78, ty, -19), Vector3(tw, 0.2 if ty < 1.0 else 0.08, 5.4), Color(0.34, 0.46, 0.5), "painted_metal"])
 
 	# --- Snack kiosk: ceiling, counter joinery, shelves and a glazed display
-	platforms.append({"r": Vector4(-7.1, -15, 1.2, 0.3), "y": 2.2, "t": 0.4, "color": Color(0.56, 0.42, 0.28), "mat": "wood"}) # door head
+	platforms.append({"r": Vector4(-7.1, -15, 1.2, 0.3), "y": 2.28, "t": 0.22, "color": Color(0.56, 0.42, 0.28), "mat": "wood"}) # door head
 	blockers.append([Vector2(-7.1, -15.9), 0.9]) # keep the staff door clear inside
 	dress.append([Vector3(-6.82, 2.30, -17), Vector3(2.4, 0.06, 3.7), Color(0.93, 0.9, 0.8), "plaster"])
 	dress.append([Vector3(-5.62, 1.09, -17), Vector3(0.55, 0.08, 4.2), Color(0.63, 0.47, 0.3), "wood"])
 	dress.append([Vector3(-5.64, 0.56, -17), Vector3(0.06, 1.02, 3.9), Color(0.5, 0.36, 0.23), "wood"])
-	for sy: float in [1.05, 1.5]:
-		dress.append([Vector3(-7.94, sy, -17), Vector3(0.3, 0.06, 3.2), Color(0.4, 0.28, 0.16), "wood"])
-	dress.append([Vector3(-7.96, 1.2, -18.7), Vector3(0.05, 0.8, 0.05), Color(0.4, 0.28, 0.16), "wood"])
-	dress.append([Vector3(-7.96, 1.2, -15.3), Vector3(0.05, 0.8, 0.05), Color(0.4, 0.28, 0.16), "wood"])
+	# wall shelves deep enough for the stock, with headroom for a can stack (1.21.0)
+	for sy: float in [0.95, 1.62]:
+		dress.append([Vector3(-7.8, sy, -17.2), Vector3(0.5, 0.06, 2.8), Color(0.4, 0.28, 0.16), "wood"])
+	for uz: float in [-18.57, -15.83]:
+		dress.append([Vector3(-7.6, 0.825, uz), Vector3(0.06, 1.65, 0.06), Color(0.4, 0.28, 0.16), "wood"])
 	dress.append([Vector3(-5.58, 1.44, -16.4), Vector3(0.42, 0.05, 1.1), Color(0.78, 0.84, 0.86), "glass"])
 	dress.append([Vector3(-5.58, 1.2, -16.4), Vector3(0.42, 0.45, 0.05), Color(0.78, 0.84, 0.86), "glass"])
 	dress.append([Vector3(-5.38, 1.17, -18.8), Vector3(0.1, 2.3, 0.1), Color(0.38, 0.28, 0.18), "wood"])
 	dress.append([Vector3(-5.38, 1.17, -15.2), Vector3(0.1, 2.3, 0.1), Color(0.38, 0.28, 0.18), "wood"])
 	dress.append([Vector3(-5.38, 2.3, -17), Vector3(0.1, 0.1, 3.7), Color(0.38, 0.28, 0.18), "wood"])
-	for i in 8:
-		var s_id: int = 32 if i % 3 != 0 else 33
-		var s_y: float = 1.09 if i < 4 else 1.53
-		shelf.append([s_id, Vector3(-7.9, s_y, -18.35 + float(i % 4) * 0.8), 90])
+	for i in 7:
+		shelf.append([32 if i % 3 != 0 else 33, Vector3(-7.78, 0.98 if i < 4 else 1.65, -18.22 + float(i % 4) * 0.7), 90])
 	ceiling.append([Vector3(-6.82, 2.28, -17), warm, 4.2, 0.85])
-	shelf.append([53, Vector3(-7.88, 1.54, -15.55), 90])
+	shelf.append([53, Vector3(-7.78, 1.65, -16.12), 90])
 
 	# --- Gazebo: raised timber deck, railings, ceiling planks and flower boxes
 	platforms.append({"r": Vector4(-20, -17, 5.4, 5.4), "y": 0.14, "t": 0.28,
@@ -6091,18 +6230,19 @@ static func _def_playground() -> Dictionary:
 	bush_defs.append([Vector3(-22.45, 1.48, -16.2), 0.24])
 
 	# --- Tool shed: lined ceiling, timber cladding, workbench and tool wall
-	dress.append([Vector3(27.7, 2.14, -26.2), Vector3(2.4, 0.06, 3.6), Color(0.8, 0.75, 0.64), "plaster"])
+	dress.append([Vector3(27.7, 2.16, -26.35), Vector3(2.4, 0.02, 3.2), Color(0.8, 0.75, 0.64), "plaster"])
 	dress.append([Vector3(27.7, 2.33, -26.2), Vector3(3.1, 0.08, 4.0), Color(0.36, 0.36, 0.34), "metal"])
 	dress.append([Vector3(28.88, 1.05, -26.2), Vector3(0.06, 2.0, 3.6), Color(0.52, 0.4, 0.25), "wood"])
 	dress.append([Vector3(26.52, 1.05, -26.2), Vector3(0.06, 2.0, 3.6), Color(0.52, 0.4, 0.25), "wood"])
 	dress.append([Vector3(27.7, 1.05, -28.0), Vector3(2.3, 2.0, 0.06), Color(0.47, 0.35, 0.22), "wood"])
-	dress.append([Vector3(28.82, 1.55, -26.6), Vector3(0.18, 0.06, 2.3), Color(0.4, 0.28, 0.16), "wood"])
-	shelf.append([50, Vector3(28.72, 1.58, -27.2), 90])
-	shelf.append([49, Vector3(28.72, 1.58, -25.9), 90])
-	dress.append([Vector3(26.6, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.62, 0.24, 0.18), "metal"])
-	dress.append([Vector3(27.0, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.3, 0.45, 0.6), "metal"])
-	dress.append([Vector3(27.4, 1.4, -28.01), Vector3(0.22, 0.18, 0.06), Color(0.75, 0.6, 0.2), "metal"])
-	ceiling.append([Vector3(27.7, 2.12, -26.2), amber, 3.6, 0.7])
+	dress.append([Vector3(28.64, 1.55, -26.1), Vector3(0.44, 0.06, 2.0), Color(0.4, 0.28, 0.16), "wood"])
+	shelf.append([50, Vector3(28.64, 1.58, -26.7), 90])
+	shelf.append([13, Vector3(28.64, 1.58, -26.1), 20])
+	shelf.append([59, Vector3(28.64, 1.58, -25.55), 90])
+	dress.append([Vector3(26.95, 1.4, -27.95), Vector3(0.22, 0.18, 0.06), Color(0.62, 0.24, 0.18), "metal"])
+	dress.append([Vector3(27.35, 1.4, -27.95), Vector3(0.22, 0.18, 0.06), Color(0.3, 0.45, 0.6), "metal"])
+	dress.append([Vector3(27.75, 1.4, -27.95), Vector3(0.22, 0.18, 0.06), Color(0.75, 0.6, 0.2), "metal"])
+	ceiling.append([Vector3(27.7, 2.14, -26.2), amber, 3.6, 0.7])
 	# --- Playground equipment: slide tower deck/roof, ladder, rails and murals
 	platforms.append({"r": Vector4(12, 6, 2.5, 2.5), "y": 2.27, "t": 0.14,
 		"color": Color(0.74, 0.56, 0.32), "mat": "wood_floor"})
@@ -6123,6 +6263,11 @@ static func _def_playground() -> Dictionary:
 	dress.append([Vector3(10.88, 1.25, 6), Vector3(0.04, 0.9, 1.4), Color(0.95, 0.76, 0.3), "painted"])
 	dress.append([Vector3(13.12, 1.8, 6), Vector3(0.04, 0.12, 1.6), Color(0.96, 0.9, 0.72), "painted"])
 	dress.append([Vector3(10.88, 1.8, 6), Vector3(0.04, 0.12, 1.6), Color(0.96, 0.9, 0.72), "painted"])
+	# three swings: a flat 0.5 m seat on two chains each (were two park benches in the air)
+	for sx: float in [5.7, 7.0, 8.3]:
+		dress.append([Vector3(sx, 0.56, 12), Vector3(0.5, 0.05, 0.24), Color(0.16, 0.17, 0.2), "painted"])
+		for side: float in [-0.23, 0.23]:
+			dress.append([Vector3(sx + side, 1.79, 12), Vector3(0.03, 2.44, 0.03), Color(0.5, 0.52, 0.54), "metal"])
 	# swing A-frame legs and the seesaw base plate
 	ramps.append({"pos": Vector3(4.8, 1.45, 11.6), "size": Vector3(0.1, 3.0, 0.1),
 		"rot": Vector3(15, 0, 0), "color": metal, "mat": "metal"})
@@ -6171,6 +6316,8 @@ static func _def_playground() -> Dictionary:
 		dress.append([Vector3(bx, 0.82, 19.38), Vector3(1.8, 0.45, 0.08), Color(0.5, 0.36, 0.22), "wood"])
 		dress.append([Vector3(bx - 0.7, 0.22, 19.2), Vector3(0.08, 0.45, 0.36), Color(0.3, 0.3, 0.3), "metal"])
 		dress.append([Vector3(bx + 0.7, 0.22, 19.2), Vector3(0.08, 0.45, 0.36), Color(0.3, 0.3, 0.3), "metal"])
+		for side: float in [-0.7, 0.7]:
+			dress.append([Vector3(bx + side, 0.5, 19.44), Vector3(0.06, 1.0, 0.05), Color(0.3, 0.3, 0.3), "metal"])
 
 	# --- Duck pond: stone rim, inner water, lily pads, reeds and a timber jetty
 	dress.append([Vector3(21, 0.075, 21.9), Vector3(10.8, 0.15, 0.45), Color(0.47, 0.48, 0.44), "concrete"])
@@ -6186,13 +6333,32 @@ static func _def_playground() -> Dictionary:
 	for reed: Vector3 in [Vector3(16.3, 0.6, 22.4), Vector3(16.5, 0.5, 27.6), Vector3(25.7, 0.55, 22.4),
 			Vector3(25.6, 0.65, 27.5), Vector3(22.5, 0.5, 22.3), Vector3(19.0, 0.45, 27.7),
 			Vector3(18.0, 0.6, 22.4), Vector3(24.2, 0.5, 27.6)]:
-		dress.append([reed, Vector3(0.05, 1.1, 0.05), Color(0.28, 0.5, 0.24), "grass"])
+		# a clump of five stems, two with brown heads (was one green stick)
+		for k in 5:
+			var off := Vector3([0.0, 0.13, -0.11, 0.06, -0.15][k], 0, [0.0, 0.08, 0.1, -0.12, -0.07][k])
+			var rh: float = reed.y * 2.0 * [1.0, 0.82, 0.9, 0.7, 0.75][k]
+			dress.append([Vector3(reed.x, rh * 0.5, reed.z) + off, Vector3(0.025, rh, 0.025), Color(0.28, 0.5, 0.24).lightened(0.04 * float(k)), "grass"])
+			if k < 2:
+				dress.append([Vector3(reed.x, rh - 0.1, reed.z) + off, Vector3(0.05, 0.2, 0.05), Color(0.36, 0.22, 0.12), "wood"])
+	# life ring on a post at the east bank, facing the water
+	solid_extra.append([Vector3(27.3, 0.8, 22.4), Vector3(0.1, 1.6, 0.1), Color(0.4, 0.28, 0.16), "wood"])
+	dress.append([Vector3(27.23, 1.25, 22.4), Vector3(0.04, 0.84, 0.84), Color(0.93, 0.92, 0.88), "painted"])
+	for k in 8:
+		var ang := TAU * float(k) / 8.0
+		dress.append([Vector3(27.18, 1.25 + sin(ang) * 0.27, 22.4 + cos(ang) * 0.27), Vector3(0.09, 0.2, 0.2),
+			Color(0.9, 0.36, 0.14) if k % 2 == 0 else Color(0.96, 0.95, 0.92), "painted"])
 	solid_extra.append([Vector3(21.4, 0.16, 23.0), Vector3(1.4, 0.16, 2.4), Color(0.48, 0.34, 0.2), "wood_floor"])
 	for px: float in [20.75, 22.05]:
 		for pz: float in [21.9, 24.1]:
 			dress.append([Vector3(px, 0.18, pz), Vector3(0.12, 0.45, 0.12), Color(0.4, 0.28, 0.16), "wood"])
 	blockers.append([Vector2(21.4, 23.0), 1.5])
 
+	# Climbers on the garden arch: small leaf clumps up both posts and along the beam
+	for k in 4:
+		bush_defs.append([Vector3(-23.0 - 0.05 * float(k % 2), 0.9 + float(k) * 0.4, 7.8), 0.15])
+		bush_defs.append([Vector3(-21.0 + 0.05 * float(k % 2), 0.75 + float(k) * 0.42, 7.8), 0.15])
+	for k in 6:
+		bush_defs.append([Vector3(-23.05 + float(k) * 0.42, 2.3, 7.8 + (0.04 if k % 2 == 0 else -0.04)), 0.17])
 	# --- Garden: timber bed rims, soil tops, crop rows, trellis, water butt and compost
 	for bx: float in [-25.5, -21.0]:
 		for bz: float in [11.0, 14.0, 17.0]:
@@ -6212,8 +6378,8 @@ static func _def_playground() -> Dictionary:
 		dress.append([Vector3(-27.25, 0.9, tz), Vector3(0.06, 1.8, 0.06), Color(0.36, 0.26, 0.15), "wood"])
 		dress.append([Vector3(-27.25, 1.3, tz - 0.55), Vector3(0.05, 0.05, 1.1), Color(0.36, 0.26, 0.15), "wood"])
 		dress.append([Vector3(-27.25, 0.95, tz - 0.55), Vector3(0.05, 0.05, 1.1), Color(0.36, 0.26, 0.15), "wood"])
-	dress.append([Vector3(-27.4, 0.55, 8.8), Vector3(0.6, 1.1, 0.6), Color(0.28, 0.34, 0.3), "painted_metal"])
-	dress.append([Vector3(-27.1, 1.16, 8.8), Vector3(0.2, 0.06, 0.2), Color(0.38, 0.4, 0.38), "metal"])
+	solid_extra.append([Vector3(-27.4, 0.55, 8.32), Vector3(0.6, 1.1, 0.6), Color(0.28, 0.34, 0.3), "painted_metal"])
+	dress.append([Vector3(-27.4, 1.13, 8.32), Vector3(0.2, 0.06, 0.2), Color(0.38, 0.4, 0.38), "metal"])
 	for i in 4:
 		dress.append([Vector3(-27.4, 0.12 + float(i) * 0.24, 24.0), Vector3(0.85, 0.06, 0.06), Color(0.4, 0.28, 0.16), "wood"])
 		dress.append([Vector3(-27.4, 0.12 + float(i) * 0.24, 24.5), Vector3(0.85, 0.06, 0.06), Color(0.4, 0.28, 0.16), "wood"])
@@ -6230,24 +6396,20 @@ static func _def_playground() -> Dictionary:
 	dress.append([Vector3(-6.2, 2.72, -7.1), Vector3(5.6, 0.035, 0.035), Color(0.2, 0.2, 0.2), "metal"])
 	for i in 7:
 		dress.append([Vector3(-8.7 + float(i) * 0.82, 2.6, -7.1), Vector3(0.09, 0.12, 0.09), Color(1.0, 0.9, 0.6), "painted"])
-	dress.append([Vector3(-12.6, 0.5, -14.8), Vector3(2.2, 0.1, 0.8), Color(0.5, 0.36, 0.22), "wood"])
-	dress.append([Vector3(-13.5, 0.24, -14.8), Vector3(0.1, 0.48, 0.7), Color(0.32, 0.3, 0.28), "metal"])
-	dress.append([Vector3(-11.7, 0.24, -14.8), Vector3(0.1, 0.48, 0.7), Color(0.32, 0.3, 0.28), "metal"])
-	dress.append([Vector3(-12.6, 0.78, -14.8), Vector3(2.3, 0.04, 0.5), Color(0.42, 0.3, 0.18), "wood"])
-	shelf.append([30, Vector3(-9.6, 0.025, -11.0), 15])   # picnic blanket
-	shelf.append([30, Vector3(-15.0, 0.025, -4.2), -20])  # picnic blanket
-	dress.append([Vector3(-9.6, 0.06, -11.2), Vector3(0.35, 0.05, 0.35), Color(0.9, 0.9, 0.85), "painted_metal"])
-	dress.append([Vector3(-9.2, 0.06, -10.8), Vector3(0.22, 0.05, 0.22), Color(0.34, 0.5, 0.7), "painted_metal"])
+	solid_extra.append([Vector3(-12.6, 0.72, -13.8), Vector3(2.2, 0.08, 0.8), Color(0.5, 0.36, 0.22), "wood"])
+	dress.append([Vector3(-13.5, 0.34, -13.8), Vector3(0.1, 0.68, 0.7), Color(0.32, 0.3, 0.28), "metal"])
+	dress.append([Vector3(-11.7, 0.34, -13.8), Vector3(0.1, 0.68, 0.7), Color(0.32, 0.3, 0.28), "metal"])
+	marks.append([Rect2(-16.0, -4.9, 2.0, 1.4), Color(0.24, 0.36, 0.56)]) # blanket with a light border
+	for e: Rect2 in [Rect2(-15.92, -4.82, 1.84, 0.08), Rect2(-15.92, -3.66, 1.84, 0.08)]:
+		marks.append([e, Color(0.9, 0.88, 0.8)])
 	dress.append([Vector3(-14.8, 0.06, -4.4), Vector3(0.3, 0.06, 0.3), Color(0.85, 0.8, 0.6), "painted"])
 	dress.append([Vector3(-15.2, 0.06, -4.0), Vector3(0.28, 0.08, 0.28), Color(0.32, 0.45, 0.6), "painted"])
 
 	# --- Maintenance yard: workbench, pegboard tools, open gate leaves and security lamp
-	dress.append([Vector3(26.6, 0.94, -27.1), Vector3(2.4, 0.08, 0.9), Color(0.53, 0.4, 0.25), "wood"])
-	dress.append([Vector3(25.6, 0.45, -27.1), Vector3(0.1, 0.9, 0.8), Color(0.34, 0.34, 0.32), "metal"])
-	dress.append([Vector3(27.6, 0.45, -27.1), Vector3(0.1, 0.9, 0.8), Color(0.34, 0.34, 0.32), "metal"])
-	dress.append([Vector3(26.6, 1.75, -28.02), Vector3(2.2, 1.2, 0.06), Color(0.48, 0.35, 0.22), "wood"])
+	# the pegboard hangs inside, over the bench (it and a second bench ran out through the shed wall)
+	dress.append([Vector3(27.7, 1.6, -27.955), Vector3(2.2, 0.9, 0.03), Color(0.48, 0.35, 0.22), "wood"])
 	for i in 5:
-		dress.append([Vector3(25.7 + float(i) * 0.42, 1.8, -27.97), Vector3(0.16, 0.3, 0.05),
+		dress.append([Vector3(26.86 + float(i) * 0.42, 1.8, -27.93), Vector3(0.16, 0.3, 0.05),
 			[Color(0.7, 0.25, 0.2), Color(0.3, 0.45, 0.6), Color(0.82, 0.68, 0.2), Color(0.4, 0.4, 0.38), Color(0.55, 0.3, 0.5)][i], "metal"])
 	dress.append([Vector3(23.93, 0.65, -14.15), Vector3(0.07, 1.3, 1.8), Color(0.32, 0.4, 0.36), "painted_metal"])
 	dress.append([Vector3(26.07, 0.65, -14.15), Vector3(0.07, 1.3, 1.8), Color(0.32, 0.4, 0.36), "painted_metal"])
@@ -6258,18 +6420,26 @@ static func _def_playground() -> Dictionary:
 	# --- Park entrance: gate finials and leaves, low walls, bike racks and notice frames
 	for sx: float in [-3.2, 3.2]:
 		dress.append([Vector3(sx, 3.02, 27.5), Vector3(0.25, 0.35, 0.25), Color(0.55, 0.38, 0.24), "wood"])
-		dress.append([Vector3(sx, 2.55, 26.4), Vector3(0.24, 0.3, 0.24), Color(1.0, 0.88, 0.6), "painted"])
-	dress.append([Vector3(-3.1, 0.72, 25.9), Vector3(0.08, 1.45, 2.9), Color(0.28, 0.34, 0.3), "metal"])
-	dress.append([Vector3(3.1, 0.72, 25.9), Vector3(0.08, 1.45, 2.9), Color(0.28, 0.34, 0.3), "metal"])
-	for i in 5:
-		dress.append([Vector3(-3.1, 0.35 + float(i) * 0.3, 24.7 + float(i) * 0.5), Vector3(0.1, 0.06, 2.3), Color(0.38, 0.44, 0.4), "metal"])
-	for z: float in [24.65, 27.15]:
-		dress.append([Vector3(-6.2, 0.35, z), Vector3(5.8, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"])
-		dress.append([Vector3(6.2, 0.35, z), Vector3(5.8, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"])
+		dress.append([Vector3(sx, 2.3, 27.0), Vector3(0.24, 0.3, 0.24), Color(1.0, 0.88, 0.6), "painted"])
+	# open gate leaves and the low walls either side: solid now (you could walk through them)
+	for sx: float in [-3.1, 3.1]:
+		solid_extra.append([Vector3(sx, 0.75, 25.7), Vector3(0.06, 1.4, 2.8), Color(0.28, 0.34, 0.3), "metal"])
+		for i in 4:
+			dress.append([Vector3(sx, 0.2 + float(i) * 0.36, 25.7), Vector3(0.12, 0.06, 2.84), Color(0.38, 0.44, 0.4), "metal"])
+	for sx: float in [-6.4, 6.4]:
+		solid_extra.append([Vector3(sx, 0.35, 24.85), Vector3(5.2, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"])
+		solid_extra.append([Vector3(sx * 0.852, 0.35, 27.15), Vector3(3.3, 0.7, 0.35), Color(0.55, 0.53, 0.47), "concrete"]) # ends before the bikes
 	for hx: float in [7.4, 8.4]:
 		dress.append([Vector3(hx, 0.45, 23.4), Vector3(0.06, 0.9, 0.06), Color(0.54, 0.56, 0.58), "metal"])
 		dress.append([Vector3(hx, 0.9, 23.4), Vector3(0.06, 0.06, 0.7), Color(0.54, 0.56, 0.58), "metal"])
 	dress.append([Vector3(5.14, 1.15, 22.2), Vector3(0.04, 1.4, 2.6), Color(0.33, 0.23, 0.14), "wood"])
+	# the map itself (the board was blank): lawn, paths, pond, court, playground and garden
+	for mp: Array in [[0.0, 0.0, 1.9, 0.96, Color(0.45, 0.64, 0.38)], [0.0, 0.0, 0.16, 0.96, Color(0.86, 0.84, 0.76)],
+			[0.0, 0.0, 1.9, 0.14, Color(0.86, 0.84, 0.76)], [0.62, -0.3, 0.42, 0.2, Color(0.3, 0.55, 0.78)],
+			[0.66, 0.28, 0.4, 0.26, Color(0.32, 0.34, 0.36)], [0.27, -0.27, 0.26, 0.28, Color(0.85, 0.62, 0.3)],
+			[-0.62, -0.28, 0.44, 0.26, Color(0.5, 0.36, 0.22)], [-0.55, 0.28, 0.5, 0.28, Color(0.36, 0.52, 0.3)]]:
+		var mh: float = 0.02 if float(mp[2]) > 1.8 and float(mp[3]) > 0.5 else 0.03
+		dress.append([Vector3(5.115 - mh * 0.5, 1.12 + float(mp[1]), 22.2 - float(mp[0])), Vector3(mh, float(mp[3]), float(mp[2])), mp[4], "painted"])
 	dress.append([Vector3(5.08, 0.55, 21.2), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16), "wood"])
 	dress.append([Vector3(5.08, 0.55, 23.2), Vector3(0.12, 1.1, 0.12), Color(0.38, 0.27, 0.16), "wood"])
 	for fx: float in [-6.5, -5.8, -5.1, 5.1, 5.8, 6.5]:
@@ -6283,12 +6453,9 @@ static func _def_playground() -> Dictionary:
 	for gz: float in [-1.9, 2.2]:
 		dress.append([Vector3(0.0, 0.034, gz), Vector3(1.1, 0.02, 0.45), Color(0.28, 0.3, 0.3), "metal"])
 	for bpos: Vector2 in [Vector2(-2.9, 4.0), Vector2(2.9, 4.0), Vector2(-2.9, -4.0), Vector2(2.9, -4.0)]:
-		dress.append([Vector3(bpos.x, 0.45, bpos.y), Vector3(0.16, 0.9, 0.16), Color(0.34, 0.36, 0.36), "painted_metal"])
+		solid_extra.append([Vector3(bpos.x, 0.45, bpos.y), Vector3(0.16, 0.9, 0.16), Color(0.34, 0.36, 0.36), "painted_metal"])
 		dress.append([Vector3(bpos.x, 0.93, bpos.y), Vector3(0.24, 0.08, 0.24), Color(0.95, 0.78, 0.32), "painted_metal"])
-	dress.append([Vector3(10.6, 1.2, 2.15), Vector3(0.12, 2.4, 0.12), Color(0.36, 0.26, 0.16), "wood"])
-	dress.append([Vector3(10.6, 2.1, 2.15), Vector3(0.5, 0.18, 0.06), Color(0.32, 0.22, 0.14), "wood"])
-	dress.append([Vector3(10.6, 1.8, 2.15), Vector3(0.5, 0.18, 0.06), Color(0.32, 0.22, 0.14), "wood"])
-	dress.append([Vector3(10.6, 2.4, 2.15), Vector3(0.36, 0.4, 0.05), Color(0.12, 0.18, 0.14), "painted"])
+	solid_extra.append([Vector3(10.6, 1.36, 2.15), Vector3(0.12, 2.72, 0.12), Color(0.36, 0.26, 0.16), "wood"])
 
 	# --- Painted detail: stepping stones, court circle, oil stains and playground threshold
 	for sz: float in [8.6, 9.8, 11.0, 12.2, 13.4, 14.6, 15.8, 17.0, 18.2, 19.4, 20.6]:
@@ -6299,9 +6466,9 @@ static func _def_playground() -> Dictionary:
 	marks.append([Rect2(25.78, 9.85, 0.12, 0.7), Color(0.9, 0.88, 0.8)])
 	for cpos: Vector2 in [Vector2(22.9, 8.65), Vector2(25.05, 8.65), Vector2(22.9, 10.9), Vector2(25.05, 10.9)]:
 		marks.append([Rect2(cpos.x, cpos.y, 0.5, 0.5), Color(0.9, 0.88, 0.8)])
-	marks.append([Rect2(23.4, -27.5, 1.2, 0.8), Color(0.24, 0.23, 0.21)])
-	marks.append([Rect2(26.0, -19.5, 1.5, 1.0), Color(0.24, 0.23, 0.21)])
-	marks.append([Rect2(24.5, -16.8, 0.9, 0.6), Color(0.24, 0.23, 0.21)])
+	marks.append([Rect2(24.95, -25.6, 0.5, 0.4), Color(0.5, 0.5, 0.47)]) # faint drips, not black squares
+	marks.append([Rect2(26.0, -19.5, 0.6, 0.45), Color(0.5, 0.5, 0.47)])
+	marks.append([Rect2(26.5, -19.2, 0.35, 0.3), Color(0.52, 0.52, 0.49)])
 	marks.append([Rect2(8.6, 2.1, 2.0, 0.35), Color(0.58, 0.56, 0.5)])
 	# mown stripes across the north meadow
 	for i in 6:
@@ -6360,7 +6527,7 @@ static func _def_playground() -> Dictionary:
 	blocks.append({"r": Vector4(14.4, -5.075, 4.4, 0.35), "h": 1.0, "color": hedge, "mat": "grass"})
 	blocks.append({"r": Vector4(5.775, -11.175, 0.35, 2.75), "h": 1.0, "color": hedge, "mat": "grass"})
 	blocks.append({"r": Vector4(16.425, -8.9, 0.35, 7.3), "h": 1.0, "color": hedge, "mat": "grass"})
-	signs.append([Vector3(0, 1.6, -20.8), 0.0, "MEADOW CLOSED", 1.1, Color(0.3, 0.22, 0.12)])
+	signs.append([Vector3(0, 1.6, -20.8), 0.0, "MEADOW CLOSED", 2.4, Color(0.3, 0.22, 0.12)])
 	# gate detail on the park face: board seams, top and bottom rails, posts with caps
 	for gx in 9:
 		panels.append([Vector3(-2.0 + float(gx) * 0.5, 1.5, -20.83), Vector3(0.04, 2.95, 0.03), Color(0.3, 0.21, 0.12), "wood"])
@@ -6431,8 +6598,8 @@ static func _def_playground() -> Dictionary:
 	])
 	# Maintenance yard: sack piles, a barrel group, the tool cart and a ladder by the shed
 	_put(fixed, [
-		[pk_sack_pile, 25.2, 0.0, -15.4, 5.9], [pk_sack_pile, 25.9, 0.0, -15.4, 7.5], [pk_sack_pile, 25.55, 0.8, -15.4, 2.1], [2, 24.9, 0.0, -22.9, 16.8],
-		[pk_tool_cart, 26.0, 0.0, -22.4, 82.9], [13, 25.5, 0.0, -24.0, -28.6], [13, 25.0, 0.0, -24.2, 20.6]
+		[pk_sack_pile, 27.7, 0.0, -15.2, 5.9], [pk_sack_pile, 27.75, 0.0, -15.8, 7.5], [pk_sack_pile, 27.72, 0.8, -15.5, 2.1], [2, 24.9, 0.0, -22.9, 16.8],
+		[pk_tool_cart, 25.8, 0.0, -26.6, 88.0], [13, 23.9, 0.0, -22.75, -28.6], [13, 23.35, 0.0, -22.6, 20.6]
 	])
 	# Park lawn: bench and bin groups along the cross paths, alternating sides
 	_put(fixed, [
@@ -6454,14 +6621,14 @@ static func _def_playground() -> Dictionary:
 	])
 	# Picnic lawn: drinks and lunchboxes on every table, coolers, a blanket group, bins by the kiosk
 	_put(fixed, [
-		[pk_juice_bottles, -18.5, 0.79, -12.2, -26.6], [pk_lunchbox, -17.4, 0.79, -11.8, -23.5], [pk_juice_bottles, -12.2, 0.79, -7.3, -19.4], [pk_picnic_basket, -11.8, 0.79, -6.8, -6.1],
-		[pk_lunchbox, -13.2, 0.79, -15.0, 1.1], [pk_bread_loaf, -10.6, 0.79, -18.8, 4.0], [pk_juice_bottles, -10.2, 0.79, -18.3, -17.0], [pk_cooler, -14.4, 0.0, -7.4, -2.9],
+		[pk_juice_bottles, -18.5, 0.79, -12.2, -26.6], [pk_lunchbox, -17.4, 0.79, -11.8, -23.5], [pk_juice_bottles, -12.2, 0.79, -9.7, -19.4], [pk_picnic_basket, -11.8, 0.79, -9.2, -6.1],
+		[pk_lunchbox, -13.2, 0.79, -15.0, 1.1], [pk_bread_loaf, -10.6, 0.79, -18.8, 4.0], [pk_juice_bottles, -10.2, 0.79, -18.3, -17.0], [pk_cooler, -13.6, 0.0, -9.7, -2.9],
 		[pk_cooler, -11.3, 0.0, -20.2, -3.3], [pk_cushion, -17.1, 0.0, -8.8, -1.5], [pk_cushion, -16.2, 0.0, -8.4, 21.6], [pk_book_pile, -16.6, 0.0, -8.9, -7.2],
 		[pk_sports_bag, -15.3, 0.0, -8.6, -15.9], [pk_recycle_bin, -4.4, 0.0, -19.6, 0.6], [6, -15.0, 0.0, -19.6, 0.9]
 	])
 	# Toilet block: loo rolls by the stalls, a mop and sign at the door
 	_put(fixed, [
-		[pk_toilet_paper, 16.6, 0.0, -21.5, -16.9], [pk_toilet_paper, 19.65, 0.0, -21.5, -12.7], [pk_toilet_paper, 21.5, 0.0, -20.2, 12.8], [pk_mop_bucket, 21.35, 0.0, -18.6, -8.2],
+		[pk_toilet_paper, 16.6, 0.0, -21.5, -16.9], [pk_toilet_paper, 19.65, 0.0, -21.5, -12.7], [pk_toilet_paper, 21.5, 0.0, -20.6, 12.8], [pk_mop_bucket, 21.35, 0.0, -18.6, -8.2],
 		[pk_wet_floor_sign, 20.45, 0.0, -16.85, 4.3]
 	])
 	# South lawn: towels and cushions laid out, umbrellas, a cooler, balls and drinks
@@ -6517,8 +6684,8 @@ static func _def_playground() -> Dictionary:
 	# Polish pass 1.15.0: the entrance held 4 props (0.3 per 10 m2): bins at the gate, planters and
 	# pots against the low walls on both sides of the path, another kit bag.
 	_put(fixed, [
-		[pk_recycle_bin, -3.9, 0.0, 24.5, 4.0], [pk_flower_pot, -3.2, 0.0, 26.6, 18.0], [pk_planter_box, -3.7, 0.0, 28.8, 90.0], [6, 3.9, 0.0, 24.6, -6.0],
-		[pk_flower_pot, 3.1, 0.0, 26.6, -11.0], [pk_planter_box, 3.7, 0.0, 28.8, 90.0], [pk_sports_bag, 3.8, 0.0, 26.6, -30.0]
+		[pk_recycle_bin, -3.46, 0.0, 24.5, 4.0], [pk_flower_pot, -3.6, 0.0, 26.4, 18.0], [pk_planter_box, -4.05, 0.0, 29.25, 0.0], [6, 3.45, 0.0, 24.5, -6.0],
+		[pk_flower_pot, 3.55, 0.0, 25.4, -11.0], [pk_planter_box, 4.05, 0.0, 29.25, 0.0], [pk_sports_bag, 3.8, 0.0, 26.6, -30.0]
 	])
 	# Family picnic: a third group on a blanket in the far corner (cushions, basket, drinks, a ball).
 	_put(fixed, [
@@ -6530,8 +6697,8 @@ static func _def_playground() -> Dictionary:
 	signs.append([Vector3(19.65, 2.5, 9.0), 90.0, "0 - 0", 1.0, Color(0.12, 0.2, 0.3)])
 	signs.append([Vector3(19.65, 1.4, 6.0), 90.0, "COURT RULES", 1.3, Color(0.13, 0.2, 0.3)])
 	signs.append([Vector3(26.4, 1.5, 27.65), 270.0, "NO DIVING", 1.2, Color(0.12, 0.24, 0.3)])
-	signs.append([Vector3(10.6, 2.4, 2.14), 0.0, "PLAYGROUND >", 1.7, Color(0.28, 0.2, 0.1)])
-	signs.append([Vector3(10.6, 2.05, 2.14), 180.0, "< POND", 1.2, Color(0.16, 0.26, 0.16)])
+	signs.append([Vector3(10.6, 2.46, 2.05), 180.0, "PICNIC LAWN >", 1.9, Color(0.28, 0.2, 0.1)])
+	signs.append([Vector3(10.6, 1.8, 2.05), 180.0, "< DUCK POND", 1.9, Color(0.16, 0.26, 0.16)])
 	ceiling.append([Vector3(16.2, 2.48, -19), white_light, 4.5, 0.9])
 	ceiling.append([Vector3(19.8, 2.48, -19), white_light, 4.5, 0.9])
 	lights.append([Vector3(-22.7, 2.32, -19.7), warm, 4.0])
@@ -6556,37 +6723,33 @@ static func _def_playground() -> Dictionary:
 	for lp: Array in [[-18.8, 14.0, 2.6], [21.0, 21.2, 2.85], [13.0, 7.0, 2.9],
 			[-3.2, 8.0, 2.9], [-3.2, -3.4, 2.9], [-3.2, 18.0, 2.9]]:
 		var lh := float(lp[2])
-		dress.append([Vector3(float(lp[0]), (lh - 0.15) * 0.5, float(lp[1])),
+		solid_extra.append([Vector3(float(lp[0]), (lh - 0.15) * 0.5, float(lp[1])),
 			Vector3(0.1, lh - 0.15, 0.1), Color(0.22, 0.28, 0.24), "metal"])
 		dress.append([Vector3(float(lp[0]), lh - 0.1, float(lp[1])),
 			Vector3(0.34, 0.16, 0.34), Color(0.92, 0.85, 0.62), "painted_metal"])
 		blockers.append([Vector2(float(lp[0]), float(lp[1])), 0.35])
 
 	# --- Maintenance yard service clutter (visual only)
-	for bx: float in [24.9, 25.75]:
-		dress.append([Vector3(bx, 0.5, -15.9), Vector3(0.7, 0.9, 0.6), Color(0.24, 0.34, 0.26), "painted_metal"])
-		dress.append([Vector3(bx, 0.98, -15.9), Vector3(0.74, 0.08, 0.64), Color(0.18, 0.26, 0.2), "painted_metal"])
-		dress.append([Vector3(bx, 0.1, -15.6), Vector3(0.2, 0.2, 0.2), Color(0.16, 0.16, 0.16), "metal"])
+	# two wheelie bins beside the gate (they stood in it, and were only painted air)
+	for bz: float in [-15.35, -16.2]:
+		solid_extra.append([Vector3(23.2, 0.53, bz), Vector3(0.6, 0.86, 0.7), Color(0.24, 0.34, 0.26), "painted_metal"])
+		solid_extra.append([Vector3(23.2, 1.0, bz), Vector3(0.64, 0.08, 0.74), Color(0.18, 0.26, 0.2), "painted_metal"])
+		dress.append([Vector3(23.42, 0.09, bz), Vector3(0.18, 0.18, 0.5), Color(0.16, 0.16, 0.16), "metal"])
 	dress.append([Vector3(22.23, 1.35, -18.0), Vector3(0.06, 1.2, 1.1), Color(0.4, 0.44, 0.46), "metal"])
 	dress.append([Vector3(22.23, 2.55, -18.0), Vector3(0.12, 0.25, 0.25), Color(0.5, 0.52, 0.52), "metal"])
 	dress.append([Vector3(22.23, 1.25, -20.4), Vector3(0.16, 0.6, 0.6), Color(0.56, 0.2, 0.18), "painted_metal"])
 	dress.append([Vector3(22.2, 2.9, -21.0), Vector3(0.3, 0.6, 0.3), Color(0.4, 0.42, 0.42), "metal"])
 	for i in 3:
-		dress.append([Vector3(28.7, 0.12 + float(i) * 0.26, -23.8), Vector3(1.0, 0.1, 0.8), Color(0.46, 0.32, 0.2), "wood"])
-		dress.append([Vector3(28.4, 0.06 + float(i) * 0.26, -23.8), Vector3(0.12, 0.2, 0.7), Color(0.32, 0.24, 0.16), "wood"])
-	for i in 3:
-		dress.append([Vector3(28.7, 0.16 + float(i) * 0.28, -21.4), Vector3(0.8, 0.28, 0.8), Color(0.16, 0.17, 0.18), "painted_metal"])
+		solid_extra.append([Vector3(28.7, 0.12 + float(i) * 0.26, -19.2), Vector3(1.0, 0.1, 0.8), Color(0.46, 0.32, 0.2), "wood"])
+		dress.append([Vector3(28.4, 0.06 + float(i) * 0.26, -19.2), Vector3(0.12, 0.2, 0.7), Color(0.32, 0.24, 0.16), "wood"])
+	for i in 3: # old tyres (was one black box)
+		shelf.append([9, Vector3(28.7, 0.3 * float(i), -21.6), 25 * i])
 	dress.append([Vector3(25.4, 1.05, -19.2), Vector3(0.08, 2.1, 0.08), Color(0.35, 0.37, 0.38), "metal"])
-	dress.append([Vector3(24.9, 0.08, -19.2), Vector3(0.7, 0.08, 0.7), Color(0.3, 0.32, 0.32), "metal"])
+	dress.append([Vector3(25.4, 0.06, -19.2), Vector3(0.36, 0.1, 0.36), Color(0.3, 0.32, 0.32), "metal"])
 	dress.append([Vector3(25.4, 2.1, -19.2), Vector3(0.45, 0.3, 0.35), Color(0.9, 0.86, 0.64), "painted_metal"])
 	dress.append([Vector3(26.55, 1.2, -24.28), Vector3(0.55, 0.55, 0.12), Color(0.62, 0.3, 0.18), "painted_metal"])
 	dress.append([Vector3(26.55, 1.2, -24.22), Vector3(0.35, 0.35, 0.04), Color(0.24, 0.24, 0.22), "painted_metal"])
 	dress.append([Vector3(22.07, 1.25, -20.4), Vector3(0.16, 0.6, 0.6), Color(0.56, 0.2, 0.18), "painted_metal"])
-	# Freestanding park signs get timber posts so they do not look like floating banners.
-	for sp: Array in [[6.1, 2.42, 8.9], [-9.3, -6.85, -6.7], [16.5, 2.35, 19.1], [13.75, 21.9, 16.05], [-19.6, 7.55, -17.4]]:
-		dress.append([Vector3(float(sp[0]), 1.18, float(sp[1])), Vector3(0.1, 2.35, 0.1), Color(0.36, 0.26, 0.16), "wood"])
-		dress.append([Vector3(float(sp[2]), 1.18, float(sp[1])), Vector3(0.1, 2.35, 0.1), Color(0.36, 0.26, 0.16), "wood"])
-
 	# ================= outside the hedge: horizon and backdrop =================
 	# All visual only: the playable map ends at the 2.6 m boundary hedge.
 	var out_grass := Color(0.3, 0.5, 0.27)
@@ -6710,9 +6873,27 @@ static func _def_playground() -> Dictionary:
 		# Park entrance: a second scooter and skateboard (their twins had landed on the main path)
 		[pk_scooter, -3.3, 0.0, 22.6, 40.0], [pk_skateboard, 3.3, 0.0, 22.5, -25.0],
 		# Traffic signs in pairs at their junctions (each was alone)
-		[40, 4.1, 0.0, 22.0, 0.0], [40, 18.0, 0.0, -2.6, 270.0], [40, -20.0, 0.0, 2.35, 90.0], [40, 23.0, 0.0, -11.9, 0.0],
+		[40, 3.4, 0.0, 18.7, 0.0], [40, 18.0, 0.0, -2.6, 270.0], [40, -20.0, 0.0, 2.35, 90.0], [40, 23.0, 0.0, -11.9, 0.0],
 		# Sports court: a second ball cart, water by the west benches
 		[pk_ball_cart, 25.0, 0.0, 17.2, 180.0], [pk_water_bottle, 18.7, 0.0, 7.4, 0.0], [pk_water_bottle, 18.65, 0.0, 11.8, 0.0]
+	])
+	# 1.21.0: groups for the open lawns, the court's edges and the toilet path
+	_put(fixed, [
+		# Court edge, north side: a team's bags and water; south side: spare hurdles
+		[pk_sports_bag, 22.4, 0.0, 2.75, 12.0], [pk_sports_bag, 23.2, 0.0, 2.8, -24.0], [pk_water_pack, 23.9, 0.0, 2.75, 8.0],
+		[pk_towel_stack, 24.4, 0.0, 2.8, -15.0], [pk_hurdle, 21.9, 0.0, 17.2, 4.0], [pk_hurdle, 22.95, 0.0, 17.2, -5.0],
+		[pk_towel_stack, 23.8, 0.0, 17.25, 20.0],
+		# Toilet path: a pushchair, a scooter and a ball left against the rose garden hedge
+		[pk_stroller, 7.3, 0.0, -13.6, 95.0], [pk_scooter, 8.3, 0.0, -13.45, 12.0], [pk_sports_bag, 9.1, 0.0, -13.4, -18.0],
+		[4, 9.9, 0.0, -13.5, 0.0], [6, 10.8, 0.0, -13.4, 4.0],
+		# Story circle on the west lawn: stumps round a pile of books
+		[38, -27.6, 0.0, -11.2, 10.0], [38, -26.0, 0.0, -12.5, -20.0], [38, -27.9, 0.0, -13.3, 35.0], [38, -25.9, 0.0, -10.2, 0.0],
+		[pk_book_pile, -26.8, 0.0, -11.8, 25.0], [pk_teddy_bear, -27.2, 0.0, -12.3, 130.0], [pk_cushion, -26.5, 0.0, -11.1, -12.0],
+		# East cross path: a bench with its bin, a pushchair and a bag
+		[37, 10.0, 0.0, -3.3, 0.0], [6, 11.4, 0.0, -3.35, 3.0], [pk_stroller, 8.5, 0.0, -3.4, 80.0], [pk_sports_bag, 10.4, 0.49, -3.3, -10.0],
+		[pk_skateboard, 12.2, 0.0, -2.8, 40.0],
+		# Park entrance: a second bench by the west low wall
+		[37, -8.1, 0.0, 29.2, 180.0]
 	])
 	marks.append([Rect2(2.9, -20.7, 2.4, 1.7), Color(0.78, 0.25, 0.22)]) # the north lawn blanket
 	_off_seats(fixed)
@@ -6742,6 +6923,12 @@ static func _def_playground() -> Dictionary:
 		"checker": checker,
 		"floor_marks": marks,
 		"walls": [],
+		"gaps": [[Vector2(-7.1, -15.0), 1.2, "x", "kiosk staff door"], [Vector2(18.0, -16.0), 1.6, "x", "toilet block door"],
+			[Vector2(15.55, -19.65), 1.1, "x", "left stall"], [Vector2(18.0, -19.65), 1.1, "x", "middle stall"],
+			[Vector2(20.45, -19.65), 1.1, "x", "right stall"], [Vector2(25.0, -14.6), 1.8, "x", "yard gate"],
+			[Vector2(27.7, -24.4), 2.0, "x", "tool shed"], [Vector2(-22.0, 7.8), 1.8, "x", "garden arch"],
+			[Vector2(-16.2, 16.0), 4.0, "z", "garden beds, east side"], [Vector2(-13.0, -6.2), 4.0, "x", "picnic lawn, south side"],
+			[Vector2(0.0, 25.7), 5.0, "x", "park gate"]],
 		"blocks": blocks,
 		"platforms": platforms,
 		"ramps": ramps,
@@ -6789,7 +6976,8 @@ static func _def_playground() -> Dictionary:
 			[Vector3(-30.0, 7.0, 0), Vector3(0.5, 8.8, 60.0)],
 			[Vector3(30.0, 7.0, 0), Vector3(0.5, 8.8, 60.0)],
 			# and over the yard hedge by the shed, where a prop could balance out of sight
-			[Vector3(29.4, 3.1, -21.55), Vector3(0.35, 3.8, 13.9)],
+			[Vector3(29.56, 3.1, -22.1), Vector3(0.67, 3.8, 15.4)],
+			[Vector3(26.2, 3.1, -29.1), Vector3(7.2, 3.8, 1.55)],
 		],
 		"ceiling_lights": ceiling,
 		"shelf_dressing": shelf,
@@ -6855,6 +7043,7 @@ static func _def_school() -> Dictionary:
 	var marks: Array = []
 	var hang: Array = []
 	var signs: Array = []
+	var bushes: Array = []
 	var trees: Array = []
 	var hoops: Array = []
 	var beams: Array = []
@@ -6879,7 +7068,7 @@ static func _def_school() -> Dictionary:
 	_holed_wall(walls, solids, panels, "x", -20.0, -24.0, 24.0,
 		[[-23.4, -20.6], [-17.2, -14.8], [-10.8, -8.2], [-7.7, -5.3], [-1.2, 1.2], [4.8, 7.2], [10.0, 13.0], [19.6, 22.8]],
 		wall, "plaster", wain, trim, 1.0)
-	_holed_wall(walls, solids, panels, "x", 20.0, -24.0, -14.0, [[-19.7, -16.3]],
+	_holed_wall(walls, solids, panels, "x", 20.0, -24.0, -14.0, [[-22.2, -19.6], [-17.4, -14.8]], # one each: a single window straddled the pantry wall
 		wall, "plaster", wain, trim, -1.0)
 	_holed_wall(walls, solids, panels, "x", 20.0, -12.0, 24.0,
 		[[-7.7, -4.3], [3.5, 6.5], [13.5, 16.5]],
@@ -6893,7 +7082,7 @@ static func _def_school() -> Dictionary:
 		wall, "plaster", wain, trim, -1.0)
 
 	# --- ceilings: a real roof liner over every room, on the same 4.03 m plane so the
-	# wall tops meet it. The gym keeps three glazed skylights between steel bands.
+	# wall tops meet it. The gym keeps two glazed skylights between steel bands.
 	platforms.append({"r": Vector4(-16.1, -12.0, 16.2, 16.0), "y": 4.03, "t": 0.14,
 		"color": ceil_tile, "mat": "painted"})
 	platforms.append({"r": Vector4(0.0, -12.0, 16.0, 16.0), "y": 4.03, "t": 0.14,
@@ -6904,15 +7093,15 @@ static func _def_school() -> Dictionary:
 		"color": ceil_tile, "mat": "painted"})
 	platforms.append({"r": Vector4(-12.6, 12.0, 23.2, 16.0), "y": 4.03, "t": 0.14,
 		"color": ceil_warm, "mat": "painted"})
-	# Gym roof bands + three 3x3 clear skylights (x 2.5-5.5, 10.5-13.5, 18.5-21.5).
+	# Gym roof bands + two 3x3 clear skylights (x 2.5-5.5, 10.5-13.5).
 	platforms.append({"r": Vector4(11.6, 7.0, 25.2, 6.0), "y": 4.03, "t": 0.14,
 		"color": ceil_gym, "mat": "painted_metal"})
 	platforms.append({"r": Vector4(11.6, 16.6, 25.2, 7.2), "y": 4.03, "t": 0.14,
 		"color": ceil_gym, "mat": "painted_metal"})
-	for band: Array in [[0.75, 3.5], [8.0, 5.0], [16.0, 5.0], [22.85, 2.7]]:
+	for band: Array in [[0.75, 3.5], [8.0, 5.0], [18.85, 10.7]]:
 		platforms.append({"r": Vector4(float(band[0]), 11.5, float(band[1]), 3.0), "y": 4.03, "t": 0.14,
 			"color": ceil_gym, "mat": "painted_metal"})
-	for sx: float in [4.0, 12.0, 20.0]:
+	for sx: float in [4.0, 12.0]: # (a third straddled the PE store wall and let in slivers of sun)
 		panels.append([Vector3(sx, 4.005, 11.5), Vector3(3.0, 0.03, 3.0),
 			Color(0.6, 0.78, 0.94, 0.6), "glass"])
 		panels.append([Vector3(sx, 3.975, 9.95), Vector3(3.26, 0.1, 0.18), Color(0.24, 0.27, 0.3), "metal"])
@@ -6998,7 +7187,7 @@ static func _def_school() -> Dictionary:
 			_mx(fixed, m, 6, Vector3(-2.6, 0, -11.62), rj.randf_range(-15.0, 15.0))
 			_mx(fixed, m, 6, Vector3(3.35, 0, -19.38), rj.randf_range(-15.0, 15.0))
 			# 12 two-pupil desks, 3 columns x 4 rows facing west, 1.2 m aisles and 1.3 m outer lanes.
-			var cols_b: Array[float] = [-18.25, -15.65, -13.05]
+			var cols_b: Array[float] = [-18.5, -16.1, -13.65] # 1.8 m clear inside the corridor door
 			var rows_b: Array[float] = [-4.8, -2.9, -1.0, 0.9]
 			var empty_seats := {"1:1": true, "8:0": true} # two missing chairs (vacancies)
 			for ri in rows_b.size():
@@ -7093,7 +7282,7 @@ static func _def_school() -> Dictionary:
 			lunchbox, lunchbox, lunchbox]
 		for k in (desk_items.size() if m < 0.0 else desk_items.size() - 2): # B: 18 over 20 seats
 			_mx(fixed, m, desk_items[k], seat_spots[k], rj.randf_range(0.0, 360.0))
-		_mx(fixed, m, lunchbox, Vector3(-2.1, 0, -14.2), rj.randf_range(0.0, 360.0)) # dropped by a bag (out of B's centre aisle)
+		_mx(fixed, m, lunchbox, Vector3(-2.1, 0, -14.2 if m > 0.0 else -14.75), rj.randf_range(0.0, 360.0)) # dropped by a bag (out of B's centre aisle)
 		# Back wall: two bookshelves, a cabinet with binders, the cubby with bags.
 		_mx(fixed, m, 28, Vector3(3.62, 0, -16.65), 270)
 		_mx(fixed, m, 28, Vector3(3.62, 0, -15.62), 270)
@@ -7309,16 +7498,16 @@ static func _def_school() -> Dictionary:
 	for ae: Vector3 in [Vector3(4.75, -19.35, 4), Vector3(5.6, -19.3, -4), Vector3(6.45, -19.38, 2)]:
 		fixed.append([easel, Vector3(ae.x, 0, ae.y), ae.z + rj.randf_range(-2.0, 2.0)])
 	for pb: Vector3 in [Vector3(7.45, 0.9, -17.9), Vector3(7.5, 0.9, -17.2), Vector3(7.4, 0.9, -16.55),
-			Vector3(6.0, 0.9, -16.05), Vector3(6.75, 0, -16.6)]:
+			Vector3(5.97, 0.9, -16.05), Vector3(6.75, 0, -16.6)]:
 		fixed.append([13, pb, rj.randf_range(0.0, 360.0)])
-	for pcup: Vector3 in [Vector3(7.6, 0.9, -18.4), Vector3(7.35, 0.9, -16.2), Vector3(6.6, 0.9, -15.98)]:
+	for pcup: Vector3 in [Vector3(7.6, 0.9, -18.4), Vector3(7.35, 0.9, -16.2), Vector3(6.82, 0.9, -15.98)]:
 		fixed.append([pencil_cup, pcup, rj.randf_range(0.0, 360.0)])
 	fixed.append([47, Vector3(6.6, 0, -17.3), 8.0 + rj.randf_range(-3.0, 3.0)])
 	fixed.append([47, Vector3(6.6, 0.6, -17.3), 37.0 + rj.randf_range(-4.0, 4.0)])
 	fixed.append([47, Vector3(5.75, 0, -17.4), -12.0 + rj.randf_range(-3.0, 3.0)])
 	fixed.append([59, Vector3(5.95, 0, -16.55), rj.randf_range(-20.0, 20.0)])
 	fixed.append([59, Vector3(5.95, 0.38, -16.55), rj.randf_range(-35.0, 35.0)])
-	fixed.append([59, Vector3(6.6, 0.9, -16.4), 180.0 + rj.randf_range(-10.0, 10.0)])
+	fixed.append([59, Vector3(6.42, 0.9, -16.07), 180.0 + rj.randf_range(-10.0, 10.0)])
 
 	rj.seed = 51217
 	# Science prep: bench on the east wall (microscopes come from MapDressing), stools,
@@ -7368,7 +7557,7 @@ static func _def_school() -> Dictionary:
 	blocks.append({"r": Vector4(15.9, -19.15, 4.6, 0.9), "h": 0.95, "color": cream, "mat": "painted", "top": [53, 12, 46, lunchbox], "n": 4})
 	blocks.append({"r": Vector4(11.3, -19.2, 2.4, 0.8), "h": 1.8, "color": Color(0.78, 0.76, 0.7), "mat": "painted", "top": [32, 33], "n": 2})
 	blocks.append({"r": Vector4(12.8, -14.6, 2.8, 1.4), "h": 0.75, "color": wood, "mat": "wood", "table": true})
-	fixed.append([5, Vector3(9.0, 0, -19.05), 0]) # fridge
+	fixed.append([5, Vector3(9.0, 0, -19.38), 0]) # fridge
 	fixed.append([26, Vector3(13.0, 0, -19.25), 0]) # sink
 	for sci in 6:
 		var side_n := sci < 3
@@ -7667,7 +7856,7 @@ static func _def_school() -> Dictionary:
 	fixed.append([stove, Vector3(-21.75, 0, 4.56), 0])
 	fixed.append([stove, Vector3(-20.9, 0, 4.56), 0])
 	fixed.append([6, Vector3(-23.4, 0, 12.4), rj.randf_range(-10.0, 10.0)])
-	fixed.append([5, Vector3(-23.35, 0, 13.25), 90]) # fridge
+	fixed.append([5, Vector3(-23.35, 0, 13.93), 90]) # fridge
 	fixed.append([35, Vector3(-22.15, 0, 13.95), 180]) # freezer
 	var milk := PropLibrary.id_of("Milk Crates")
 	for mkx: float in [-18.6, -19.2, -19.8]:
@@ -7835,7 +8024,7 @@ static func _def_school() -> Dictionary:
 	fixed.append([PropLibrary.id_of("Flower Pot"), Vector3(25.4, 0, -4.8), 0])
 	fixed.append([PropLibrary.id_of("Flower Pot"), Vector3(25.4, 0, 4.8), 0])
 	fixed.append([6, Vector3(26.4, 0, -11.0), 0])
-	fixed.append([bike_rack, Vector3(26.3, 0, 11.5), 90])
+	fixed.append([bike_rack, Vector3(26.3, 0, 9.4), 90])
 	# Yard activity zones (map prop rework, reference 3.6): each is a cluster round its own
 	# anchor, with bench + bin groups along the strips between them. Replaces the random scatter.
 	rj.seed = 51236
@@ -7845,13 +8034,13 @@ static func _def_school() -> Dictionary:
 	var y_bike := PropLibrary.id_of("Bicycle")
 	var y_sports := PropLibrary.id_of("Sports Bag")
 	# North-west picnic spot: two tables, cooler, bin pair.
-	for ypt: Vector2 in [Vector2(-24.6, -26.9), Vector2(-24.6, -21.0)]: # apart: pair 0's hunter point was between
+	for ypt: Vector2 in [Vector2(-24.9, -26.5), Vector2(-25.3, -21.3)]: # apart: pair 0's hunter point was between
 		fixed.append([39, Vector3(ypt.x, 0, ypt.y), 0])
 		fixed.append([46, Vector3(ypt.x - 0.4, 0.79, ypt.y + rj.randf_range(-0.2, 0.2)), rj.randf_range(-20.0, 20.0)])
 		fixed.append([bottle, Vector3(ypt.x + 0.35, 0.79, ypt.y + 0.15), 0])
 		fixed.append([lunchbox, Vector3(ypt.x + 0.1, 0.79, ypt.y - 0.25), rj.randf_range(-30.0, 30.0)])
 	fixed.append([PropLibrary.id_of("Cooler"), Vector3(-26.85, 0, -27.2), 90.0 + rj.randf_range(-10.0, 10.0)])
-	fixed.append([6, Vector3(-26.95, 0, -20.95), 0])
+	fixed.append([6, Vector3(-26.95, 0, -20.75), 0])
 	fixed.append([111, Vector3(-26.95, 0, -21.6), 0])
 	fixed.append([111, Vector3(-26.95, 0, -20.3), 0]) # its own pair, so no automatic twin lands on pair 0's point
 	# North strip: bench + bin groups alternating sides, bike parking in the middle.
@@ -7877,7 +8066,7 @@ static func _def_school() -> Dictionary:
 	fixed.append([6, Vector3(21.8, 0, -27.0), rj.randf_range(-8.0, 8.0)])
 	fixed.append([47, Vector3(22.55, 0, -25.6), 12.0])
 	fixed.append([47, Vector3(23.35, 0, -25.65), -9.0])
-	fixed.append([47, Vector3(22.95, 0.6, -25.62), 31.0])
+	fixed.append([47, Vector3(22.57, 0.6, -25.6), 27.0])
 	# West strip: the kitchen's bins and empty milk crates by its wall.
 	fixed.append([PropLibrary.id_of("Dumpster"), Vector3(-26.75, 0, 4.9), 90])
 	fixed.append([111, Vector3(-26.95, 0, 6.55), rj.randf_range(-6.0, 6.0)])
@@ -7894,7 +8083,7 @@ static func _def_school() -> Dictionary:
 	# South-west school garden round the bed: planters, pots, wheelbarrow and sacks.
 	fixed.append([y_planter, Vector3(-23.3, 0, 20.72), 0])
 	fixed.append([y_planter, Vector3(-21.7, 0, 20.72), 0])
-	for ypp: Vector2 in [Vector2(-23.0, 24.2), Vector2(-22.45, 24.75), Vector2(-22.95, 26.15), Vector2(-22.4, 26.45), Vector2(-26.9, 23.3)]:
+	for ypp: Vector2 in [Vector2(-23.0, 24.2), Vector2(-22.45, 24.75), Vector2(-22.05, 25.35), Vector2(-21.9, 27.1), Vector2(-26.9, 23.3)]:
 		fixed.append([y_pot, Vector3(ypp.x, 0, ypp.y), 0])
 	fixed.append([PropLibrary.id_of("Wheelbarrow"), Vector3(-21.0, 0, 25.4), 30.0 + rj.randf_range(-8.0, 8.0)])
 	var y_sack := PropLibrary.id_of("Sack Pile")
@@ -8050,7 +8239,7 @@ static func _def_school() -> Dictionary:
 	panels.append([Vector3(-0.78, 0.75, 10.0), Vector3(0.02, 1.3, 12.0), Color(0.62, 0.3, 0.28)])
 	panels.append([Vector3(18.78, 2.9, 10.0), Vector3(0.02, 0.28, 11.0), Color(0.92, 0.83, 0.55)])
 	panels.append([Vector3(-0.78, 2.9, 10.0), Vector3(0.02, 0.28, 15.0), Color(0.92, 0.83, 0.55)])
-	for banner: Array in [[2.0, Color(0.8, 0.3, 0.25)], [16.0, Color(0.25, 0.45, 0.7)]]:
+	for banner: Array in [[0.35, Color(0.8, 0.3, 0.25)], [16.0, Color(0.25, 0.45, 0.7)]]:
 		panels.append([Vector3(float(banner[0]), 3.55, 4.24), Vector3(2.2, 0.7, 0.04), banner[1]])
 	panels.append([Vector3(9.0, 3.15, 4.22), Vector3(5.0, 1.2, 0.02), Color(0.12, 0.14, 0.16)])
 	# Yard: a blue entrance canopy band and school sign backing on the east wall.
@@ -8058,17 +8247,8 @@ static func _def_school() -> Dictionary:
 	panels.append([Vector3(24.21, 2.95, 0.0), Vector3(0.01, 1.3, 4.6), Color(0.12, 0.18, 0.26)])
 	panels.append([Vector3(24.21, 2.95, 0.0), Vector3(0.012, 1.1, 4.2), Color(0.2, 0.34, 0.56)])
 	# --- Furniture fronts so big solid blocks read as real desks, counters and shelves ---
-	# Classroom A built-in bookcase (west face of the solid shelf block).
-	for sy: float in [0.22, 0.62, 1.02, 1.42, 1.82]:
-		panels.append([Vector3(-9.22, sy, -16.8), Vector3(0.03, 0.035, 3.3), Color(0.44, 0.3, 0.18)])
-	for sz2: float in [-18.35, -16.8, -15.25]:
-		panels.append([Vector3(-9.22, 0.95, sz2), Vector3(0.03, 1.86, 0.045), Color(0.44, 0.3, 0.18)])
 	var book_cols: Array[Color] = [Color(0.7, 0.25, 0.22), Color(0.22, 0.42, 0.68), Color(0.86, 0.7, 0.24),
 		Color(0.24, 0.56, 0.3), Color(0.55, 0.3, 0.62), Color(0.85, 0.55, 0.25)]
-	for shelf_i in 4:
-		for book_i in 4:
-			panels.append([Vector3(-9.25, 0.24 + shelf_i * 0.4 + 0.11, -18.1 + book_i * 0.78 + shelf_i * 0.1),
-				Vector3(0.03, 0.2, 0.14), book_cols[(book_i + shelf_i) % book_cols.size()]])
 	# Classrooms B and A (mirrored): cubby front on the back wall, teacher desk front.
 	for m: float in [1.0, -1.0]:
 		panels.append([_mxv(m, Vector3(3.39, 0.5, -12.0)), Vector3(0.02, 0.98, 1.5), Color(0.34, 0.23, 0.14)])
@@ -8176,8 +8356,8 @@ static func _def_school() -> Dictionary:
 			[Color(0.6, 0.72, 0.82), Color(0.8, 0.7, 0.55), Color(0.55, 0.7, 0.6), Color(0.75, 0.6, 0.65)][pic_i]])
 	panels.append([Vector3(0.35, 2.45, 0.64), Vector3(0.35, 0.35, 0.08), Color(0.8, 0.2, 0.15), "painted"])
 	panels.append([Vector3(0.35, 2.45, 0.68), Vector3(0.16, 0.16, 0.02), Color(0.95, 0.9, 0.85), "painted"])
-	panels.append([Vector3(12.6, 1.25, 0.66), Vector3(0.55, 0.95, 0.12), Color(0.72, 0.2, 0.16), "painted_metal"])
-	panels.append([Vector3(12.6, 1.25, 0.73), Vector3(0.35, 0.6, 0.03), Color(0.82, 0.86, 0.88, 0.5), "glass"])
+	panels.append([Vector3(11.4, 1.25, 0.66), Vector3(0.55, 0.95, 0.12), Color(0.72, 0.2, 0.16), "painted_metal"])
+	panels.append([Vector3(11.4, 1.25, 0.73), Vector3(0.35, 0.6, 0.03), Color(0.82, 0.86, 0.88, 0.5), "glass"])
 	for vent_x: float in [-17.0, 0.0, 17.0]:
 		panels.append([Vector3(vent_x, 3.94, 2.2), Vector3(0.85, 0.04, 0.45), Color(0.35, 0.37, 0.38), "metal"])
 	# Cafeteria: sneeze guard over the serving line, condiments station and north-wall posters.
@@ -8241,16 +8421,10 @@ static func _def_school() -> Dictionary:
 	for banner4: float in [1.0, 10.0, 21.0]:
 		panels.append([Vector3(banner4, 3.55, 19.78), Vector3(2.32, 0.8, 0.04), Color(0.62, 0.52, 0.3), "metal"])
 	# Hanging plants soften the classroom/staff ceiling corners.
-	for hanging: Array in [[-23.1, 3.5, -18.9, Color(0.3, 0.55, 0.28)],
-			[7.1, 3.5, -18.9, Color(0.35, 0.6, 0.3)],
-			[23.1, 3.5, -18.9, Color(0.28, 0.5, 0.26)],
-			[-5.9, 3.5, -18.9, Color(0.3, 0.58, 0.32)]]:
-		panels.append([Vector3(float(hanging[0]), 3.94, float(hanging[1])), Vector3(0.06, 0.1, 0.06),
-			Color(0.32, 0.3, 0.27), "metal"])
-		panels.append([Vector3(float(hanging[0]), 3.82, float(hanging[1])), Vector3(0.34, 0.22, 0.34),
-			hanging[3], "grass"])
-		panels.append([Vector3(float(hanging[0]) + 0.1, 3.67, float(hanging[1]) + 0.06), Vector3(0.2, 0.26, 0.22),
-			Color(hanging[3]).lightened(0.12), "grass"])
+	for hp: Vector2 in [Vector2(-23.1, -18.9), Vector2(7.1, -18.9), Vector2(23.1, -18.9), Vector2(-5.9, -18.9)]:
+		panels.append([Vector3(hp.x, 3.7, hp.y), Vector3(0.025, 0.52, 0.025), Color(0.32, 0.3, 0.27), "metal"])
+		panels.append([Vector3(hp.x, 3.34, hp.y), Vector3(0.28, 0.22, 0.28), Color(0.6, 0.34, 0.24), "painted"])
+		bushes.append([Vector3(hp.x, 3.4, hp.y), 0.24])
 	# South school facade: a big painted sign wall and flagpole facing the yard.
 	panels.append([Vector3(0.0, 2.1, 20.23), Vector3(4.6, 1.55, 0.04), Color(0.16, 0.34, 0.24), "painted"])
 	panels.append([Vector3(0.0, 2.48, 20.28), Vector3(0.7, 0.7, 0.03), Color(0.95, 0.78, 0.22), "painted"])
@@ -8275,7 +8449,7 @@ static func _def_school() -> Dictionary:
 
 	# More hallway/student-life detail on the long blank wall stretches.
 	for art_h: Array in [[-6.3, 2.1, Color(0.45, 0.6, 0.75)], [-4.1, 2.35, Color(0.75, 0.55, 0.35)],
-			[-12.0, 2.2, Color(0.55, 0.72, 0.5)], [12.6, 2.4, Color(0.8, 0.45, 0.4)]]:
+			[-12.0, 2.2, Color(0.55, 0.72, 0.5)]]:
 		panels.append([Vector3(float(art_h[0]), float(art_h[1]), -3.76), Vector3(1.2, 0.85, 0.04), frame, "wood"])
 		panels.append([Vector3(float(art_h[0]), float(art_h[1]), -3.73), Vector3(1.0, 0.65, 0.02), art_h[2]])
 	# Toilet mirrors over the sinks, and the nurse's eye chart.
@@ -8328,7 +8502,8 @@ static func _def_school() -> Dictionary:
 		[Vector3(21.2, 3.25, -19.7), Vector3(3.2, 0.9, 0.06), 0.0, true],
 		[Vector3(23.7, 3.25, -12.0), Vector3(3.2, 0.9, 0.06), 270.0, true],
 		[Vector3(-23.7, 3.25, 17.0), Vector3(3.2, 0.9, 0.06), 90.0, true],
-		[Vector3(-18.0, 3.25, 19.7), Vector3(3.4, 0.9, 0.06), 180.0, true],
+		[Vector3(-20.9, 3.25, 19.7), Vector3(2.6, 0.9, 0.06), 180.0, true],
+		[Vector3(-16.1, 3.25, 19.7), Vector3(2.6, 0.9, 0.06), 180.0, true],
 		[Vector3(-6.0, 3.25, 19.7), Vector3(3.4, 0.9, 0.06), 180.0, true],
 		[Vector3(5.0, 3.25, 19.7), Vector3(3.0, 0.9, 0.06), 180.0, true],
 		[Vector3(15.0, 3.25, 19.7), Vector3(3.0, 0.9, 0.06), 180.0, true],
@@ -8342,10 +8517,10 @@ static func _def_school() -> Dictionary:
 	# --- Floor paint: hallway guide line and thresholds, cafeteria queue line and
 	# crosswalk, gym court lines and free-throw lanes.
 	marks.append([Rect2(-23.6, 2.14, 47.2, 0.12), Color(0.24, 0.42, 0.68)])
-	marks.append([Rect2(-15.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
-	marks.append([Rect2(-1.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
-	marks.append([Rect2(12.8, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
-	marks.append([Rect2(-13.2, 3.88, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-16.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-2.2, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(11.8, -4.12, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
+	marks.append([Rect2(-14.2, 3.88, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
 	marks.append([Rect2(1.8, 3.88, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
 	marks.append([Rect2(23.88, -2.0, 0.24, 4.0), Color(0.86, 0.76, 0.3)])
 	marks.append([Rect2(-14.2, 20.3, 2.4, 0.24), Color(0.86, 0.76, 0.3)])
@@ -8442,7 +8617,7 @@ static func _def_school() -> Dictionary:
 		[Vector3(-13.0, 3.3, 3.72), 180.0, "CAFETERIA", 2.6, Color(0.32, 0.24, 0.16)],
 		[Vector3(3.0, 3.3, 3.72), 180.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
 		[Vector3(-13.0, 3.3, 20.24), 0.0, "CAFETERIA", 2.6, Color(0.32, 0.24, 0.16)],
-		[Vector3(10.0, 3.3, 20.24), 0.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
+		[Vector3(7.9, 3.3, 20.24), 0.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
 		[Vector3(-13.0, 3.3, 19.72), 180.0, "TO YARD", 2.0, Color(0.24, 0.32, 0.2)],
 		[Vector3(23.72, 3.25, 0.0), 270.0, "MAIN ENTRANCE", 2.8, Color(0.18, 0.26, 0.4)],
 		[Vector3(26.0, 3.18, 2.26), 0.0, "PROP HUNT HIGH", 3.6, Color(0.14, 0.22, 0.34)],
@@ -8452,7 +8627,6 @@ static func _def_school() -> Dictionary:
 		[Vector3(-17.78, 3.45, 9.0), 90.0, "LUNCH", 2.2, Color(0.35, 0.24, 0.16)],
 		[Vector3(-17.78, 3.3, 13.0), 90.0, "KITCHEN", 1.6, Color(0.3, 0.3, 0.32)],
 		[Vector3(-17.78, 3.3, 17.5), 90.0, "PANTRY", 1.6, Color(0.3, 0.3, 0.32)],
-		[Vector3(-13.0, 3.15, 19.66), 180.0, "EXIT", 1.1, Color(0.12, 0.35, 0.18)],
 		[Vector3(22.95, 3.3, -3.72), 0.0, "TROPHIES", 1.8, Color(0.3, 0.24, 0.15)],
 		[Vector3(0.0, 3.3, 20.24), 0.0, "PROP HUNT HIGH", 4.6, Color(0.14, 0.22, 0.34)],
 		[Vector3(0.0, 1.78, 20.3), 0.0, "HOME OF THE HORNETS", 3.2, Color(0.12, 0.3, 0.2)],
@@ -8521,7 +8695,7 @@ static func _def_school() -> Dictionary:
 	for hedge_z: float in [-19.0, -6.0, 7.0, 19.0]:
 		panels.append([Vector3(29.0, 0.37, hedge_z), Vector3(0.7, 0.9, 5.4), Color(0.28, 0.48, 0.27), "grass"])
 	# Porch lights over the yard doors (fixtures sit outside the walls).
-	for porch: Array in [[-13.0, 20.35], [10.0, 20.35]]:
+	for porch: Array in [[-13.0, 20.27], [10.0, 20.27]]:
 		panels.append([Vector3(float(porch[0]), 2.95, float(porch[1])), Vector3(0.2, 0.3, 0.14),
 			Color(0.2, 0.22, 0.24), "painted_metal"])
 
@@ -8583,9 +8757,39 @@ static func _def_school() -> Dictionary:
 		[g_water, 10.8, 0.0, 16.5, 5.0], [g_water, 11.25, 0.0, 16.5, -8.0],
 		[gym_mat, 16.9, 0.0, 16.6, 0.0], [gym_mat, 16.9, 0.55, 16.6, 3.0], [ball_cart, 14.0, 0.0, 16.55, 4.0],
 		# Entrance lobby: a second umbrella stand and book bag (2.5 m+ off pair 0's prop point)
-		[PropLibrary.id_of("Umbrella Stand"), 23.55, 0.0, -1.95, 90.0], [book_bag, 21.7, 0.0, -2.9, 160.0],
+		[PropLibrary.id_of("Umbrella Stand"), 23.58, 0.0, -3.04, 90.0], [book_bag, 21.7, 0.0, -2.9, 160.0],
 		# Yard: a couple of lunches on the ground by the south tables
 		[lunchbox, -5.9, 0.0, 25.6, 30.0], [bottle, 6.4, 0.0, 24.1, 0.0]
+	])
+	# --- 1.21.0: the bare corners of the yard, the gym floor, the dining hall and the staff corridor
+	blocks.append({"r": Vector4(-5.6, -24.3, 3.6, 1.2), "h": 0.4, "color": Color(0.5, 0.36, 0.23), "mat": "wood", "plain": true})
+	panels.append([Vector3(-5.6, 0.41, -24.3), Vector3(3.4, 0.04, 1.0), Color(0.27, 0.2, 0.14), "dirt"])
+	for bx: float in [-6.9, -6.05, -5.2, -4.35]:
+		bushes.append([Vector3(bx, 0.55, -24.3), 0.36])
+	blocks.append({"r": Vector4(-11.4, 18.3, 2.0, 0.7), "h": 0.9, "color": Color(0.62, 0.65, 0.66), "mat": "metal"}) # tray return
+	for pl: Array in [[Vector2(16.2, -22.4), 0.95, 0], [Vector2(26.6, -24.5), 1.25, 1]]: # a delivery by the bin store
+		_pallet_load(blocks, panels, pl[0], float(pl[1]), int(pl[2]))
+	_put(fixed, [
+		# North lawn: the raised bed's pots, a PE warm-up lane
+		[y_pot, -7.95, 0.0, -24.5, 0.0], [y_pot, -8.0, 0.0, -23.9, 20.0], [PropLibrary.id_of("Wheelbarrow"), -3.0, 0.0, -24.0, 60.0],
+		[y_sack, -7.2, 0.0, -23.2, 12.0],
+		[hurdle, 10.0, 0.0, -23.6, 90.0], [hurdle, 11.4, 0.0, -23.6, 88.0], [hurdle, 12.8, 0.0, -23.6, 93.0],
+		[3, 9.0, 0.0, -22.6, 0.0], [3, 9.0, 0.0, -24.6, 0.0], [3, 13.9, 0.0, -22.6, 0.0], [3, 13.9, 0.0, -24.6, 0.0],
+		[45, 14.7, 0.0, -23.9, 0.0], [y_sports, 8.1, 0.0, -23.3, 25.0],
+		# West strip: a bench between the trees
+		[y_bench, -26.95, 0.0, -12.6, 90.0], [6, -26.95, 0.0, -11.2, 5.0], [book_bag, -26.2, 0.0, -13.2, 30.0], [45, -25.5, 0.0, -12.0, 0.0],
+		[y_bench, -26.95, 0.0, 9.3, 90.0], [book_bag, -26.3, 0.0, 10.1, -20.0],
+		# South-east lawn: a picnic table with lunch, bags and a scooter
+		[39, 22.4, 0.0, 23.5, 8.0], [46, 22.05, 0.79, 23.35, 12.0], [lunchbox, 22.8, 0.79, 23.7, 30.0], [bottle, 22.7, 0.79, 23.2, 0.0],
+		[PropLibrary.id_of("Cooler"), 24.1, 0.0, 23.1, 80.0], [book_bag, 21.0, 0.0, 24.6, 15.0], [PropLibrary.id_of("Scooter"), 20.6, 0.0, 22.4, 40.0],
+		# Gym: a dribbling slalom in the west half and two low hurdles in the east half
+		[3, 3.0, 0.0, 13.6, 0.0], [3, 4.5, 0.0, 13.6, 0.0], [3, 6.0, 0.0, 13.6, 0.0], [3, 7.5, 0.0, 13.6, 0.0], [45, 2.1, 0.0, 13.3, 0.0],
+		[hurdle, 12.4, 0.0, 8.0, 90.0], [hurdle, 14.2, 0.0, 8.0, 88.0], [gym_mat, 10.6, 0.0, 8.0, 90.0],
+		# Dining hall: the tray return by the south wall
+		[46, -12.0, 0.9, 18.3, 4.0], [46, -11.35, 0.9, 18.3, -6.0], [46, -10.8, 0.9, 18.32, 3.0], [46, -11.34, 1.1, 18.3, 9.0],
+		[111, -9.95, 0.0, 18.5, 3.0], [milk, -12.85, 0.0, 18.5, 5.0],
+		# Staff corridor: two waiting chairs and a paper delivery, 1.2 m clear
+		[52, 12.12, 0.0, -2.5, 90.0], [52, 12.12, 0.0, -1.7, 90.0], [59, 13.93, 0.0, -3.05, 90.0], [59, 13.93, 0.38, -3.05, 80.0], [59, 13.93, 0.0, -0.5, 94.0]
 	])
 	_off_seats(fixed)
 
@@ -8650,8 +8854,8 @@ static func _def_school() -> Dictionary:
 			[Rect2(1.0, -10.65, 3.8, 2.3), Color(0.3, 0.36, 0.5), 0.026, 0.02, "fabric"], # library table rug
 			[Rect2(9.0, -13.4, 1.6, 2.0), Color(0.5, 0.38, 0.3), 0.026, 0.02, "fabric"], # staff rug
 			[Rect2(20.4, -1.3, 3.0, 2.2), Color(0.28, 0.38, 0.52), 0.026, 0.02, "fabric"], # entrance mat
-			[Rect2(2, 6, 8, 5), Color(0.3, 0.45, 0.7), 0.03, 0.012, "fabric"], # blue mat
-			[Rect2(12, 12, 8, 5), Color(0.7, 0.3, 0.28), 0.03, 0.012, "fabric"], # red mat
+			[Rect2(-0.7, 6.6, 1.1, 4.4), Color(0.3, 0.45, 0.7), 0.03, 0.012, "fabric"], # blue mat, under the west hoop
+			[Rect2(17.55, 8.0, 1.1, 4.2), Color(0.7, 0.3, 0.28), 0.03, 0.012, "fabric"], # red mat, under the east hoop
 			[Rect2(24.2, -3.5, 3.6, 7.0), Color(0.62, 0.63, 0.6), 0.012, 0.018, "concrete"], # entrance path
 			[Rect2(-14, 20.2, 28, 3.6), Color(0.62, 0.63, 0.6), 0.012, 0.018, "concrete"], # south apron
 			[Rect2(24.8, 3.6, 2.6, 16.4), Color(0.6, 0.61, 0.58), 0.014, 0.018, "concrete"], # east path
@@ -8670,6 +8874,7 @@ static func _def_school() -> Dictionary:
 		"wall_panels": panels,
 		"windows": windows,
 		"hoops": hoops,
+		"bushes": bushes,
 		"trees": trees,
 		"beams": beams,
 		"hang_lights": hang,
@@ -8815,7 +9020,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for dw in d.get("doorways", []):
 		if dw.size() > 3 and not bool(dw[3]):
 			continue # the map draws its own trim (House interior doors stacked on two floors)
-		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d)
+		_door_frame(map, dw[0], float(dw[1]), str(dw[2]), d, float(dw[5]) if dw.size() > 5 else 0.0)
 	for rl in d.get("railings", []):
 		_railing(map, rl[0], rl[1], rl[2])
 	for bm in d.get("beams", []):
@@ -8834,7 +9039,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for cl in d.get("ceiling_lights", []):
 		_ceiling_lamp(map, cl[0], cl[1], float(cl[2]), float(cl[3]) if cl.size() > 3 else 1.25, night)
 	for hl in d.get("hang_lights", []):
-		_hang_lamp(map, hl[0], hl[1], float(hl[2]), float(hl[3]), night)
+		_hang_lamp(map, hl[0], hl[1], float(hl[2]), float(hl[3]), night, float(hl[4]) if hl.size() > 4 else 4.1)
 	if night:
 		_night_lamps(map, d)
 
@@ -8933,7 +9138,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			anchor_boxes, d, n)
 	n += _twin_pass(map, rng, d, occupied, upper_occupied, anchor_boxes, n)
 	for sg in d.get("signs", []):
-		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4])
+		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4], _sign_stands_free(d, anchor_boxes, sg[0], float(sg[1])))
 	_lap("scatter + signs")
 	_zguard_pass(map)
 	MapDetail.dress(map, d, map_id)
@@ -9022,7 +9227,10 @@ static func _twin_pass(map: Node3D, rng: RandomNumberGenerator, d: Dictionary, o
 			if not by_type.has(id):
 				by_type[id] = []
 			(by_type[id] as Array).append(p)
-	var doors: Array = d.get("doorways", [])
+	for nm: String in ["Fire Extinguisher", "Hydrant"]: # dotted about on purpose: a pair looked wrong
+		if (by_type.get(PropLibrary.id_of(nm), []) as Array).size() >= 4:
+			skip[PropLibrary.id_of(nm)] = true
+	var doors: Array = d.get("doorways", []) + d.get("gaps", [])
 	var placed := 0
 	for e: Array in all:
 		var id: int = e[0]
@@ -9151,7 +9359,7 @@ const ANCHOR_REACH := 1.6
 static func _room_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, y: float, want: int,
 		ids: Array, occupied: Array, boxes: Array, d: Dictionary, first_index: int) -> int:
 	var placed := 0
-	var doors: Array = d.get("doorways", [])
+	var doors: Array = d.get("doorways", []) + d.get("gaps", [])
 	var dirs: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 	# Indoors a prop belongs against a wall or furniture; only open parks (no walls) may
 	# group props around each other (picnic gear by the tables, toys by the play kit).
@@ -9298,7 +9506,7 @@ static func _wall_scatter(map: Node3D, rng: RandomNumberGenerator, rect: Rect2, 
 	var side_wall := 0.25 if relax else 1.0
 	var front_clear := 1.0 if relax else 1.3
 	var door_clear := 0.6 if relax else 0.9
-	var doors: Array = d.get("doorways", [])
+	var doors: Array = d.get("doorways", []) + d.get("gaps", [])
 	while placed < want and tries < want * 80:
 		tries += 1
 		var id: int = ids[rng.randi() % ids.size()]
@@ -10137,13 +10345,33 @@ static func _wall_trim(map: Node3D, d: Dictionary) -> void:
 	for w: Vector4 in d["walls"]:
 		var sx := w.z
 		var sz := w.w
-		if sx >= sz:
+		if _runs_x(w, d):
 			_wall_band(map, "x", w.x, sx, w.y + sz * 0.5, 1.0, wh, wain, trim)
 			_wall_band(map, "x", w.x, sx, w.y - sz * 0.5, -1.0, wh, wain, trim)
 		else:
 			_wall_band(map, "z", w.y, sz, w.x + sx * 0.5, 1.0, wh, wain, trim)
 			_wall_band(map, "z", w.y, sz, w.x - sx * 0.5, -1.0, wh, wain, trim)
 		_visual_box(map, Vector3(w.x, wall_h + 0.03, w.y), Vector3(sx + 0.04, 0.06, sz + 0.04), trim, "metal")
+
+
+## A wall piece shorter than it is thick (a sliver beside a window or door): which way does its wall
+## run? It continues the neighbour that touches it. Without this its panels went on the end faces and
+## stuck out into the doorway (1.21.0).
+static func _runs_x(w: Vector4, d: Dictionary) -> bool:
+	if maxf(w.z, w.w) > 0.65:
+		return w.z >= w.w
+	var boxes: Array = []
+	for o: Vector4 in d["walls"]:
+		if o != w:
+			boxes.append(o)
+	for s: Array in d.get("solids", []):
+		boxes.append(Vector4((s[0] as Vector3).x, (s[0] as Vector3).z, (s[1] as Vector3).x, (s[1] as Vector3).z))
+	for o: Vector4 in boxes:
+		if absf(o.y - w.y) < 0.1 and absf(o.w - w.w) < 0.05 and absf(absf(o.x - w.x) - (o.z + w.z) * 0.5) < 0.05:
+			return true
+		if absf(o.x - w.x) < 0.1 and absf(o.z - w.z) < 0.05 and absf(absf(o.y - w.y) - (o.w + w.w) * 0.5) < 0.05:
+			return false
+	return w.z >= w.w
 
 
 ## One wall face: wainscot panel and a protruding baseboard. `inward` points into the room.
@@ -10255,8 +10483,20 @@ static func _wall_with_openings(walls: Array, solids: Array, panels: Array, axis
 	if to_walls and base <= 0.001:
 		for h: Array in holes:
 			if float(h[2]) > 0.02:
-				_wall_sill_trim(panels, axis, fixed, float(h[0]) - float(h[1]) * 0.5,
-					float(h[0]) + float(h[1]) * 0.5, float(h[2]), thick, inward, wain, trim)
+				var runs: Array = [[float(h[0]) - float(h[1]) * 0.5, float(h[0]) + float(h[1]) * 0.5]]
+				for door: Array in holes: # a window over a door: no panels across the doorway
+					if float(door[2]) > 0.02:
+						continue
+					var d0 := float(door[0]) - float(door[1]) * 0.5
+					var d1 := float(door[0]) + float(door[1]) * 0.5
+					var left: Array = []
+					for rn: Array in runs:
+						left.append([rn[0], minf(rn[1], d0)])
+						left.append([maxf(rn[0], d1), rn[1]])
+					runs = left
+				for rn: Array in runs:
+					if float(rn[1]) - float(rn[0]) > 0.02:
+						_wall_sill_trim(panels, axis, fixed, rn[0], rn[1], float(h[2]), thick, inward, wain, trim)
 
 
 ## Window planes for a wall run built with `_wall_with_openings`, centred in the wall.
@@ -10274,28 +10514,32 @@ static func _window_row(windows: Array, axis: String, fixed: float, holes: Array
 
 ## A steel door frame with a wall infill above the opening (visual only; the wall gap
 ## already has collision-free air, the frame just makes the opening read as a doorway).
-static func _door_frame(map: Node3D, center: Vector2, width: float, axis: String, d: Dictionary) -> void:
+## `head` > 0: the map builds the wall above the opening itself (windows over a door, House), so the
+## frame stops at that height and adds no infill.
+static func _door_frame(map: Node3D, center: Vector2, width: float, axis: String, d: Dictionary, head := 0.0) -> void:
 	var wall_h: float = d["wall_h"]
 	var wall_color: Color = d["wall_color"]
 	var wall_kind := str(d.get("wall_mat", "plaster"))
 	var trim: Color = d.get("trim_color", Color(0.17, 0.19, 0.2))
-	var h := minf(2.9, wall_h - 0.8)
-	var post := 0.2
-	var depth := 0.54
+	var h := head if head > 0.0 else minf(2.9, wall_h - 0.8)
+	var post := 0.2 if width > 1.7 else 0.12 # slim on narrow doors: the wide one touched side walls
+	var depth := 0.54 if width > 1.7 else 0.48
 	if axis == "x":
 		for s: float in [-1.0, 1.0]:
 			_visual_box(map, Vector3(center.x + s * (width * 0.5 + post * 0.5), h * 0.5, center.y),
 				Vector3(post, h, depth), trim, "metal")
 		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(width + post * 2.0, 0.14, depth), trim, "metal")
-		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
-			Vector3(width + post * 2.0, wall_h - (h + 0.14), 0.4), wall_color, wall_kind)
+		if head <= 0.0:
+			_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
+				Vector3(width + post * 2.0, wall_h - (h + 0.14), 0.4), wall_color, wall_kind)
 	else:
 		for s: float in [-1.0, 1.0]:
 			_visual_box(map, Vector3(center.x, h * 0.5, center.y + s * (width * 0.5 + post * 0.5)),
 				Vector3(depth, h, post), trim, "metal")
 		_visual_box(map, Vector3(center.x, h + 0.07, center.y), Vector3(depth, 0.14, width + post * 2.0), trim, "metal")
-		_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
-			Vector3(0.4, wall_h - (h + 0.14), width + post * 2.0), wall_color, wall_kind)
+		if head <= 0.0:
+			_visual_box(map, Vector3(center.x, (h + 0.14 + wall_h) * 0.5, center.y),
+				Vector3(0.4, wall_h - (h + 0.14), width + post * 2.0), wall_color, wall_kind)
 
 
 ## A solid waist-high balustrade between two floor points, with a protruding top rail.
@@ -10396,6 +10640,113 @@ static func _off_seats(fixed: Array) -> void:
 static func _put(list: Array, rows: Array) -> void:
 	for r: Array in rows:
 		list.append([int(r[0]), Vector3(float(r[1]), float(r[2]), float(r[3])), float(r[4])])
+
+
+## A strapped pallet load: a wooden pallet with one solid block of cartons on it. Structure, not a
+## fake prop: cover for open floors that costs none of a map's fake-prop limit. `h` is the load's height;
+## its top (0.15 + h) is flat, so a prop can sit on it. `look` 0-2 picks carton, white wrap or blue crate.
+static func _pallet_load(blocks: Array, panels: Array, at: Vector2, h: float, look: int) -> void:
+	var body: Color = [Color(0.66, 0.5, 0.33), Color(0.78, 0.79, 0.78), Color(0.25, 0.38, 0.5)][look]
+	var line := body.darkened(0.3)
+	blocks.append({"r": Vector4(at.x, at.y, 1.2, 1.1), "h": 0.15, "color": Color(0.55, 0.42, 0.27), "mat": "wood"})
+	blocks.append({"r": Vector4(at.x, at.y, 1.1, 1.0), "h": 0.15 + h, "color": body, "mat": "painted", "plain": true})
+	for fz: float in [-1.0, 1.0]: # carton joints on the four sides, then two straps over the lot
+		for r in 2:
+			panels.append([Vector3(at.x, 0.15 + h * (r + 1) / 3.0, at.y + fz * 0.502), Vector3(1.1, 0.02, 0.012), line, "painted"])
+			panels.append([Vector3(at.x + fz * 0.552, 0.15 + h * (r + 1) / 3.0, at.y), Vector3(0.012, 0.02, 1.0), line, "painted"])
+		panels.append([Vector3(at.x, 0.15 + h * 0.5, at.y + fz * 0.503), Vector3(0.02, h, 0.01), line, "painted"])
+		panels.append([Vector3(at.x + fz * 0.553, 0.15 + h * 0.5, at.y), Vector3(0.01, h, 0.02), line, "painted"])
+		for sx: float in [-0.3, 0.3]:
+			panels.append([Vector3(at.x + sx, 0.15 + h * 0.5, at.y + fz * 0.508), Vector3(0.035, h, 0.01), Color(0.12, 0.13, 0.14), "painted"])
+
+
+## Warehouse rack stock (1.21.0). Every rack carried the same goods, and the top boxes of each back to
+## back pair were pushed into each other. Top shelves now hold one big item, two slim sacks or nothing;
+## a few bays carry one kind of goods, and two are half unpacked. Only look-alikes change, not fake props.
+static func _vary_racks(stock: Array) -> Array:
+	var out: Array = []
+	var taken := {} # top-shelf spots already decided
+	for e: Array in stock:
+		var p: Vector3 = e[1]
+		var hall := absf(p.z) > 11.9 and absf(p.x) < 5.7
+		var store := p.x < -14.0 and p.z < -14.0 and p.z > -25.0
+		if not (hall or store):
+			out.append(e)
+			continue
+		var along := p.z if hall else p.x
+		var lane := roundf(p.x / 5.0) * 5.0 if hall else -14.6 - 4.8 * roundf((-14.6 - p.z) / 4.8)
+		var off := p.x - lane if hall else p.z - lane # which side of the rack
+		var bay := absi(hash(Vector2i(roundi(lane * 10.0), floori((along - 14.8) / 2.6 if along > 0.0 else (along + 14.8) / 2.6))))
+		if p.y > 2.2:
+			var key := Vector2i(roundi(lane * 10.0), roundi(along * 10.0))
+			if not taken.has(key):
+				taken[key] = taken.size()
+			var pick: int = int(taken[key]) % 5
+			if PropLibrary.size(int(e[0])).x < 0.59:
+				out.append(e) # slim goods fit side by side as they are
+			elif pick == 2:
+				continue
+			elif pick == 1 or pick == 4:
+				out.append([106, p, (90.0 if hall else 0.0) + 3.0 * signf(off)])
+			elif off > 0.0:
+				out.append([e[0], Vector3(lane, p.y, p.z) if hall else Vector3(p.x, p.y, lane), e[2]])
+			continue
+		match bay % 9:
+			2: # all paint
+				for s: float in [-0.21, 0.21]:
+					out.append([13, p + (Vector3(0, 0, s) if hall else Vector3(s, 0, 0)), float(e[2])])
+			5: # all paper goods and bottled water
+				for s: float in [-0.21, 0.21]:
+					out.append([132 if p.y > 0.5 else 133, p + (Vector3(0, 0, s) if hall else Vector3(s, 0, 0)), float(e[2])])
+			7: # half unpacked
+				if p.y < 0.5 or off > 0.0:
+					out.append(e)
+			_:
+				out.append(e)
+	return out
+
+
+## An open shelf unit: end panels, posts and boards with gaps a small prop fits in (1.21.0: several
+## rooms had one solid block instead). `r` is centre x, centre z, size x, size z; the top board ends
+## at `h`, so things that stood on the old block still do. Returns the board heights.
+static func _shelf_unit(solids: Array, r: Vector4, h: float, boards: int, col: Color, kind := "wood") -> Array:
+	var along_x := r.z >= r.w
+	var length := r.z if along_x else r.w
+	var depth := r.w if along_x else r.z
+	var bays := maxi(1, roundi(length / 1.5))
+	for i in bays + 1:
+		var off := clampf(-length * 0.5 + length * float(i) / bays, -length * 0.5 + 0.02, length * 0.5 - 0.02)
+		var c := Vector3(r.x + off, h * 0.5 - 0.02, r.y) if along_x else Vector3(r.x, h * 0.5 - 0.02, r.y + off)
+		solids.append([c, Vector3(0.04, h - 0.04, depth) if along_x else Vector3(depth, h - 0.04, 0.04), col.darkened(0.12), kind])
+	var ys: Array = []
+	for i in boards:
+		var y := 0.12 + (h - 0.12) * float(i) / float(boards - 1)
+		ys.append(y)
+		solids.append([Vector3(r.x, y - 0.02, r.y), Vector3(r.z, 0.04, r.w), col, kind])
+	return ys
+
+
+## Stands things on the boards of a `_shelf_unit` (its return value is `ys`): `per` places in each
+## 1.5 m bay, filled in turn from `pattern` (a prop id, or -1 for a gap a small prop can stand in).
+## Every fifth thing is a real decoy, the rest look-alikes. The top board is left to the caller.
+static func _stock_shelf(fixed: Array, dressing: Array, r: Vector4, ys: Array, per: int, pattern: Array) -> void:
+	var along_x := r.z >= r.w
+	var length := r.z if along_x else r.w
+	var places := maxi(1, roundi(length / 1.5)) * per
+	var n := 0
+	for b in ys.size() - 1:
+		for i in places:
+			var id := int(pattern[(n + b) % pattern.size()])
+			n += 1
+			if id < 0:
+				continue
+			var off := length * ((float(i) + 0.5) / places - 0.5)
+			var at := Vector3(r.x + off, float(ys[b]), r.y) if along_x else Vector3(r.x, float(ys[b]), r.y + off)
+			var row := [id, at, (0.0 if along_x else 90.0) + [2.0, -2.5, 0.5, 3.0, -1.5][n % 5]]
+			if n % 5 == 0:
+				fixed.append(row)
+			else:
+				dressing.append(row)
 
 
 ## Jambs and head round a 1.4 m x 2.3 m interior door hole in a 0.2 m House partition.
@@ -10707,12 +11058,13 @@ static func _tree(map: Node3D, base: Vector3, height: float, foliage: Foliage.Bu
 	foliage.tree(base, height)
 
 
-## A hanging warehouse lamp: chain, shade, glowing bulb and an omni light.
-static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energy: float, night: bool) -> void:
+## A hanging warehouse lamp: chain up to `ceiling`, shade, glowing bulb and an omni light.
+static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energy: float, night: bool,
+		ceiling := 4.1) -> void:
 	var lamp := Node3D.new()
 	lamp.position = pos
 	map.add_child(lamp)
-	var chain_h := maxf(4.1 - (pos.y + 0.38), 0.2)
+	var chain_h := maxf(ceiling - (pos.y + 0.38), 0.05)
 	var chain := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.011
@@ -10755,8 +11107,22 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	map.add_child(light)
 
 
-## A wall sign: dark backing board with a white label facing into the room.
-static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width: float, bg: Color) -> void:
+## True when a sign hangs or stands clear of any wall, so its back can be read too (1.21.0: they
+## were blank black slabs from behind).
+static func _sign_stands_free(d: Dictionary, boxes: Array, pos: Vector3, yaw_deg: float) -> bool:
+	var back := -Basis(Vector3.UP, deg_to_rad(yaw_deg)).z
+	var lim := float(d["half"]) - 0.6
+	for r: float in [0.1, 0.2, 0.32]:
+		var p := pos + back * r
+		if absf(p.x) > lim or absf(p.z) > lim or _blocked(boxes, d, Vector2(p.x, p.z), pos.y - 0.2, pos.y + 0.2):
+			return false
+	return true
+
+
+## A wall sign: dark backing board with a white label facing into the room (and one on the back
+## when `two_sided`). Long text is drawn smaller so it never runs past the board (1.21.0).
+static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width: float, bg: Color,
+		two_sided := false) -> void:
 	var g := Node3D.new()
 	g.position = pos
 	g.rotation_degrees.y = yaw_deg
@@ -10774,17 +11140,32 @@ static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width
 	back.mesh = rm
 	back.material_override = PropLibrary.color_material(bg)
 	g.add_child(back)
-	var label := Label3D.new()
-	label.text = text
-	label.font_size = 48
-	label.pixel_size = 0.0055
-	label.modulate = Color(0.98, 0.96, 0.9)
-	label.outline_size = 8
-	label.outline_modulate = Color(0.06, 0.06, 0.06)
-	label.position = Vector3(0, 0, 0.04)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	g.add_child(label)
+	var text_w := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
+	var px := minf(0.0055, (width - 0.14) / maxf(text_w, 1.0))
+	for side: float in ([1.0, -1.0] if two_sided else [1.0]):
+		var label := Label3D.new()
+		label.text = text if side > 0.0 else _turn_arrow(text)
+		label.font_size = 48
+		label.pixel_size = px
+		label.modulate = Color(0.98, 0.96, 0.9)
+		label.outline_size = 8
+		label.outline_modulate = Color(0.06, 0.06, 0.06)
+		# clear of the board even after the z-fighting guard has grown it by up to 2.4 cm
+		label.position = Vector3(0, 0, 0.062 if side > 0.0 else -0.072)
+		label.rotation.y = 0.0 if side > 0.0 else PI
+		label.double_sided = false
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		g.add_child(label)
+
+
+## Direction arrows point the other way on the back of a sign.
+static func _turn_arrow(text: String) -> String:
+	if text.ends_with(" >"):
+		return "< " + text.trim_suffix(" >")
+	if text.begins_with("< "):
+		return text.trim_prefix("< ") + " >"
+	return text
 
 
 ## A world prop that prop players can copy (and hunters get punished for shooting).

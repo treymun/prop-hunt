@@ -44,8 +44,10 @@
 #   Scenario Y: a late joiner gets the decoy copies dropped before it joined; a frozen prop is still auto-taunted.
 #   Scenario O: every map's room names - a name shared by rects that do not touch fails (tools/room_names.gd);
 #               and every map keeps 85%+ of its props within 8 m of a look-alike (tools/lookalike_audit.gd).
+#   Scenario MC: the map checker (tools/map_check.gd, 1.21.0) - no blocked doorway, prop in a wall or in the air,
+#               unreachable floor, covered window or sign on any map; its self-test still catches all 11 kinds.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -897,6 +899,22 @@ if ($Only -eq "" -or $Only -eq "O") {
     Check ($wt -match "bind: shoot -> Mouse 4" -and $wt -match "bind: weapon_3 -> Wheel up") "O: mouse buttons could not be bound"
     if ($m.Success) { Check ([double]$m.Groups[1].Value -ge 3.0) "O: the hunter snagged on the shoe pair (stopped at x $($m.Groups[1].Value), want 3.0+)" }
     Check ($wt -notmatch "SCRIPT ERROR") "O: walk test had script errors"
+}
+
+# ---------------- Scenario MC: map mistakes (1.21.0), and the checker's own self-test
+if ($Only -eq "" -or $Only -eq "MC") {
+    foreach ($run in @(@("MC_selftest", "--self-test", "map check self-test: OK \(11 kinds"), @("MC_maps", "--maps=0,1,2,3,4,5", "map check: OK \(6 maps"))) {
+        $log = Join-Path $logs "$($run[0]).log"
+        $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/map_check.gd", "--", $run[1]) `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+        $p.WaitForExit(600000) | Out-Null
+        if (-not $p.HasExited) { $p.Kill() }
+        $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
+        $er = Get-Content "$log.err" -Raw -ErrorAction SilentlyContinue
+        $said = ($st -split "`n" | Select-String 'FAIL') -join '; '
+        Check ($st -match $run[2]) "MC: $($run[0]) failed (see $($run[0]).log): $said"
+        Check ("$st$er" -notmatch "SCRIPT ERROR") "MC: $($run[0]) had script errors"
+    }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

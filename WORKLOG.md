@@ -1751,3 +1751,24 @@ with the Last Stand on: the sniper mostly wins (hunters 2 of 18). The old brain 
 (1 vs 3, Last Stand on): it found 0-2 props and won none, too few runs for a firm before/after.
 Needs a human look on screen: how hunters move (look-arounds, glances while walking, test shots) and
 whether it reads as human; props' lined-up spots; the sniper ducking back; practice difficulty feel.
+
+## 2026-12-11 - 1.21.0 map mistakes fixed + map checker (Claude)
+Owner: "List and map checker" - fix the picture review's list and add a checker so mistakes are caught on every
+build. New `tools/map_check.gd` (rules in AGENTS.md "Map checker (1.21.0)"); it found 303 mistakes on the 1.20.0
+maps and 0 now, with one listed exception (the Playground's closed meadow, scenery). `--self-test` breaks the
+Office 11 ways and all 11 are caught.
+Shared: sign text shrinks to its board and no longer sinks into it; door frames slimmer on narrow doors; trim no
+longer crosses doorways; light switches only on indoor walls; hanging lamps reach the ceiling; no paired hydrants.
+Office: ten solid "shelves" are open shelving with stock; training room re-spaced so hunters can walk between the
+rows; corridor ends at reception cleared; wall panels beside the meeting room door; server cabinets have vented
+sides; park benches replaced by sofas (the locker room keeps plain ones); print island, project table and planting
+in the bare south strip; cubicles vary, one is empty.
+Supermarket: dairy chiller holds dairy; bakery shelves; entrance 2.2 m; freezers, windows, signs and stock
+untangled; parked cars. Pair 3's prop spawn moved to (-15.5, 1, -13.5) for room.
+Playground: 11 gate/hedge gaps listed and cleared; toilet stalls have fronts; swings; signs; solid low walls.
+House, Warehouse, School: overlaps, blocked doors, unreachable corners, signs and windows (see git diff).
+Checked and left alone: the "sun leaks" on three Office walls are real sunlight through the high windows (traced
+the ray: it enters through the glass at y 2.8). hunt_audit's few "pockets" are its coarse 0.5 m grid.
+Smoke suite: everything passed except C (random, see above); C on its own then passed 5 of 6. Open ground is still
+below the density target (Supermarket car park 1.2 and alley 0.9, Playground lawn 1.4, House gardens about 2,
+Warehouse hall 2.3 per 10 m2 in hunt_audit, which does not count solids and look-alikes): the fake-prop limits stay.

@@ -149,6 +149,15 @@ static func _server(x: Dictionary, c: Vector2, facing: Vector3, salt := 0) -> vo
 	var size := Vector3(1.0, 2.1, 0.62) if thin_x else Vector3(0.62, 2.1, 1.0)
 	_push(x, "blocks", {"r": Vector4(c.x, c.y, size.x, size.z), "h": 2.1, "color": Color(0.08, 0.085, 0.1), "mat": "painted_metal"})
 	var front := Vector3(c.x, 0, c.y) + facing * ((size.x if thin_x else size.z) / 2.0 + 0.012)
+	# sides: a door line and two banks of vent slots, so the cabinet is not a plain slab (1.21.0)
+	for s: float in [-1.0, 1.0]:
+		for k in 11:
+			var vy := (0.35 if k < 5 else 0.85) + float(k) * 0.07
+			var vs := Vector3(0.6, 0.022, 0.01) if thin_x else Vector3(0.01, 0.022, 0.6)
+			var side := Vector3(0, vy, s * (size.z * 0.5 + 0.004)) if thin_x else Vector3(s * (size.x * 0.5 + 0.004), vy, 0)
+			_push(x, "wall_panels", [Vector3(c.x, 0, c.y) + side, vs, Color(0.24, 0.25, 0.28), "metal"])
+		var edge := facing * 0.36 + (Vector3(0, 1.05, s * (size.z * 0.5 + 0.004)) if thin_x else Vector3(s * (size.x * 0.5 + 0.004), 1.05, 0))
+		_push(x, "wall_panels", [Vector3(c.x, 0, c.y) + edge, Vector3(0.02, 2.0, 0.01) if thin_x else Vector3(0.01, 2.0, 0.02), Color(0.3, 0.31, 0.34), "metal"])
 	var leds := [Color(0.2, 1.0, 0.4), Color(0.3, 0.7, 1.0), Color(1.0, 0.75, 0.2)]
 	for row in 9:
 		var y := 0.35 + float(row) * 0.19
@@ -194,7 +203,6 @@ static func _house(x: Dictionary) -> void:
 	_frame(x, Vector3(2.2, up + 1.6, -0.6), Vector3.RIGHT, 0.9, 0.7, Color(0.55, 0.45, 0.7)) # family room
 	_frame(x, Vector3(-7.0, up + 1.5, 2.1), Vector3.BACK, 1.4, 0.9, Color(0.3, 0.45, 0.65)) # home cinema
 	_clock(x, Vector3(-2.2, 2.2, 0.0), Vector3.LEFT)
-	_frame(x, Vector3(1.8, 1.7, -0.5), Vector3.LEFT, 0.8, 0.6, Color(0.6, 0.35, 0.3))
 	_frame(x, Vector3(1.8, 1.7, 4.5), Vector3.LEFT, 0.8, 0.6, Color(0.3, 0.52, 0.5))
 	_frame(x, Vector3(-1.8, 1.7, 4.5), Vector3.RIGHT, 0.8, 0.6, Color(0.7, 0.62, 0.35))
 
@@ -207,9 +215,9 @@ static func _supermarket(x: Dictionary) -> void:
 	_decoy(x, "Toilet Paper", Vector3(8.0, 0, 17.4), 0.0)
 	_decoy(x, "Umbrella Stand", Vector3(-3.6, 0, 17.4), 0.0)
 	_decoy(x, "Stroller", Vector3(14.6, 0, 16.9), 300.0)
-	_decoy(x, "Bicycle", Vector3(-8.0, 0, 21.6), 0.0)
-	_decoy(x, "Bicycle", Vector3(-6.0, 0, 21.6), 0.0)
-	_clock(x, Vector3(0.0, 3.2, -17.75), Vector3.BACK)
+	_decoy(x, "Bicycle", Vector3(13.2, 0, 19.0), 0.0)
+	_decoy(x, "Bicycle", Vector3(11.2, 0, 19.0), 0.0)
+	_clock(x, Vector3(-2.7, 3.05, -17.75), Vector3.BACK)
 
 
 static func _playground(x: Dictionary) -> void:

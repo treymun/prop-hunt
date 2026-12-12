@@ -191,16 +191,20 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
-   `-Only X` / `-Only P` / `-Only RL` while iterating. Add checks for new features.
+   `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
    sound played in `scripts/` is missing from `Sfx.CATALOG` (the ElevenLabs slot list).
    Note: if several bots quit in the same instant, ENet can log "Unable to send packet" - end
    scenarios with the server quitting first (like C) instead of hiding the error.
-   Scenario C depends on the hunter bot finding a prop within 35 s, which is random (3 of 6 runs in 1.20.0, 1 of 6 in 1.19.1).
+   Scenario C depends on the hunter bot finding a prop within 35 s, which is random (passed 5 of 6 runs in 1.21.0, 3 of 6 in 1.20.0, 1 of 6 in 1.19.1).
    If C fails only with "never got the sniper", run that scenario again before assuming a bug. L's hunter
    uses `--bot-seek` (1.20.0), so an L "never found a prop" is worth a look.
+   Scenario MC (1.21.0) runs the map checker `tools/map_check.gd` on all six maps, plus its `--self-test`.
+   **After any change to a map run it yourself** (`godot --headless --path . -s tools/map_check.gd -- --maps=N`,
+   about 12 s a map), then `tools/spawn_check.gd`. Make builds with `tools/build.ps1` (checks the maps,
+   exports, updates the Desktop copy); `server/deploy.sh` runs the same check before its export.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -493,6 +497,23 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   "z-fighting guard: N boxes, R relaxed, U unresolved"; check new geometry with
   `tools/zfight_check.gd` (`-- MAP`, `props` for the prop models). So: no need to hand-offset trims by
   a millimetre; just build boxes where they belong.
+- **Map checker (1.21.0):** `tools/map_check.gd` builds each map as the game does and fails on: `door` (a
+  hunter cannot walk through an opening, or straight in from either side), `blocked` (anything standing or
+  hanging in an opening), `reach` (floor in a named room no walk reaches), `hidden` (a spot a small prop
+  fits where no hunter can see it or get near), `wall` / `overlap` / `float` (props in walls, in each other,
+  in the air or over an edge), `window` / `sign` (covered, crossed, or text wider than its board), `through` /
+  `loose` (decoration running out of a wall, or touching nothing). Openings are found from the gaps between
+  walls plus the map's `doorways` and `gaps`: an opening in a hedge, fence or stall front needs a `gaps` row
+  (`[Vector2 centre, width, "x"|"z", name, floor y?]`) or it is not checked. `--list` prints them and the
+  fake-prop count. Fix the map, not the checker; a deliberate exception goes in its `ALLOW` list with a reason
+  (one so far: the Playground's closed meadow). It cannot judge taste: wrong prop for the room, repeated
+  layouts, bare areas, ugly colours, text that says the wrong thing. Look at pictures for those.
+- **Map building helpers (1.21.0):** `_shelf_unit` (open shelves instead of a solid block; returns the board
+  heights) + `_stock_shelf` (fills the boards: every fifth thing a real decoy), `_pallet_load`, `_vary_racks`,
+  `_dairy_pack`, `_wall_sill_trim` (panel and skirting under a window in a `_wall_openings` wall). Block key
+  `"plain": true` = no automatic drawer fronts. `bushes` and `wall_panels` have no collision: anything a player
+  would expect to bump into belongs in `solids` or `blocks`. Fake-prop limits stay: Warehouse 800, Office 850,
+  House 880, Supermarket 600, Playground 500, School 1100.
 - **Practice bots (1.20.0):** `BotBrain` may only act on what a player could see or hear. The client
   knows every position, so each new use of one needs a sight or hearing test first (props: `_note_hunters`
   -> `_known_hunters`; team mates are the one exception), and decoys, clones and real props must get the
@@ -659,6 +680,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   2 m+ off spawn points, door lanes cleared, the House car made solid scenery (not a disguise),
   Classroom B re-laid in groups. Decoys: Warehouse 775, Office 824, House 841, Supermarket 587,
   Playground 476, School 1031. Per-map `hunt_time` values unchanged.
+- [x] 1.21.0: map mistakes fixed on all six maps (303 found by the new checker, plus an outside picture
+  review), and the checker itself in the smoke suite (MC), `tools/build.ps1` and `server/deploy.sh`. Decoys:
+  Warehouse 787, Office 837, House 866, Supermarket 586, Playground 496, School 1078.
 - [x] 1.20.0: practice bots rewritten (see "Practice bots (1.20.0)"): room search, odd-one-out and memory
   suspicion, hearing, test shots, flick aim with relative lead, weapon choice, Last Stand tactics on both
   sides, props that line up with matching decoys and flee to searched rooms; many bot bugs fixed (see

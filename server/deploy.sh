@@ -12,6 +12,13 @@ key=${KEY:-$HOME/.ssh/clmr_oracle}
 secrets=${SECRETS:-$HOME/PropHuntServer}
 bin="$here/../builds/linux-server/prophunt_server.x86_64"
 if [ "${2:-}" != "--no-build" ]; then
+	# Map mistakes (blocked doorways, floating props, unreachable rooms) stop the deploy (1.21.0).
+	checked=$("$godot" --headless --path "$here/.." -s tools/map_check.gd 2>&1) || true
+	if ! grep -q "map check: OK (6 maps" <<<"$checked" || grep -q "SCRIPT ERROR" <<<"$checked"; then
+		grep -E "map check:|SCRIPT ERROR" <<<"$checked" || true
+		echo "DEPLOY STOPPED: the map checker did not pass." >&2
+		exit 1
+	fi
 	mkdir -p "$(dirname "$bin")"
 	"$godot" --headless --path "$here/.." --export-release "Linux Server" "$bin" >/dev/null
 fi
