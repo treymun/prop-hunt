@@ -1,0 +1,354 @@
+# Step 2 of the hands (1.23.0): closes the fingers of the hand from hand_shape.py round the three guns, the
+# magazine, the bolt, the charging handle and a grenade until they touch, and writes the result as code.
+#   blender -b --python tools/blender/fit_grips.py -- WORKDIR [only,these] [preview]
+# Reads assets/guns/*.glb and WORKDIR/hand.npz. Writes WORKDIR/grips.json (add_hands.py and
+# tools/blender/write_poses.py read it) and, with "preview", pictures of every grip.
+#
+# Everything here is in gun space with Blender's axes: muzzle = +Y, up = +Z, the shooter's right = +X.
+# A left hand is solved as a right hand on the mirrored gun.
+import bpy, sys, os, json, math, random
+import numpy as np
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import hand_shape as H
+
+args = sys.argv[sys.argv.index("--") + 1:]
+OUT = args[0].rstrip("/") + "/"
+ONLY = [a for a in args[1:] if a != "preview"]
+SCALE = 1.14 # the guns are drawn a good third over real size; the hands follow them part of the way
+ROOT = os.path.dirname(os.path.dirname(HERE))
+
+
+def R(yaw, pitch, roll):
+	"""Hand turned from "fingers forward, back of the hand up": yaw left, pitch up, roll (right side down)."""
+	return H.rot((0, 0, 1), yaw) @ H.rot((1, 0, 0), pitch) @ H.rot((0, 1, 0), roll)
+
+
+def load(path, want=None):
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	bpy.ops.import_scene.gltf(filepath=path)
+	V, T = [], []
+	for o in bpy.data.objects:
+		if o.type != "MESH" or (want and o.name != want):
+			continue
+		b = len(V)
+		V += [tuple(o.matrix_world @ v.co) for v in o.data.vertices]
+		o.data.calc_loop_triangles()
+		T += [tuple(b + i for i in t.vertices) for t in o.data.loop_triangles]
+	return np.array(V), T
+
+
+def ball(r, c=(0, 0, 0), n=20):
+	V, T = [], []
+	for i in range(n + 1):
+		for j in range(2 * n):
+			a, b = math.pi * i / n, math.pi * j / n
+			V.append((c[0] + r * math.sin(a) * math.cos(b), c[1] + r * math.sin(a) * math.sin(b), c[2] + r * math.cos(a)))
+	for i in range(n):
+		for j in range(2 * n):
+			a, b = i * 2 * n + j, i * 2 * n + (j + 1) % (2 * n)
+			T += [(a, b, a + 2 * n), (b, b + 2 * n, a + 2 * n)]
+	return np.array(V), T
+
+
+THINGS = {
+	"ak": lambda: load(ROOT + "/assets/guns/ak47.glb"),
+	"mag": lambda: load(ROOT + "/assets/guns/ak47.glb", "Mag"),
+	"shotgun": lambda: load(ROOT + "/assets/guns/shotgun.glb"),
+	"sniper": lambda: load(ROOT + "/assets/guns/sniper.glb"),
+	"knob": lambda: ball(0.0135, (0.074, -0.08, 0.011)), # the bolt handle weapons.gd adds
+	"ball": lambda: ball(0.040),
+}
+
+
+class Solid:
+	def __init__(self, V, T, mirror):
+		self.V = V * np.array((-1, 1, 1)) if mirror else V
+		self.T = T
+		self.tree = BVHTree.FromPolygons([tuple(v) for v in self.V], T)
+
+	def dist(self, p):
+		hit = self.tree.find_nearest(Vector(p))
+		return hit[3] if hit[0] is not None else 9.0
+
+
+class Hand:
+	"""A right hand at (origin p, axes Q) with a pose: finger -> [spread, roll, b0, b1, b2]."""
+
+	def __init__(self, p, Q):
+		self.p, self.Q = np.array(p, float), np.array(Q, float)
+		self.pose = {f: [0.0, 0.0, 0.0, 0.0, 0.0] for f in H.NAMES}
+
+	def out(self, q):
+		return self.p + self.Q @ (np.asarray(q) * SCALE)
+
+	def joints(self, f):
+		s, r, *b = self.pose[f]
+		pts, fr = H.chain(f, b, s, r)
+		return [self.out(q) for q in pts], fr
+
+	def samples(self, f, first=0):
+		"""Points down the middle of the bones, with the skin's radius there."""
+		pts, _ = self.joints(f)
+		rad = H.radii(f)
+		o = []
+		for k in range(first, 3):
+			for t in ((0.35, 0.7, 1.0) if k < 2 else (0.3, 0.6, 0.85)):
+				o.append((pts[k] + (pts[k + 1] - pts[k]) * t, (rad[k] + (rad[k + 1] - rad[k]) * t) * SCALE, k))
+		return o
+
+
+PALM = [((x, y, -0.0135 + 0.0030 * math.exp(-((x - 0.003) / 0.016) ** 2 - ((y - 0.05) / 0.024) ** 2)), 0.0)
+	for x in (-0.024, -0.008, 0.008, 0.024, 0.034) for y in (0.028, 0.048, 0.066, 0.082)]
+
+
+def seat(h, solid, direction, press=0.002):
+	"""Move the hand along `direction` until the palm rests on the thing."""
+	d = H.unit(direction)
+	h.p = h.p - d * 0.10
+	for _ in range(400):
+		if min(solid.dist(h.out(q)) for q, _ in PALM) <= 0.0015:
+			break
+		h.p = h.p + d * 0.0005
+	h.p = h.p + d * press
+
+
+def wrap(h, solid, f, spread=0.0, start=(-14, 0, 0), limit=(88, 105, 75), squash=0.90, gain=(1.0, 1.15, 0.8)):
+	"""Close one finger until each bone touches."""
+	h.pose[f] = [spread, 0.0, *start]
+	free = [True] * 3
+	for _ in range(90):
+		for k in range(3):
+			if not free[k]:
+				continue
+			old = h.pose[f][2 + k]
+			h.pose[f][2 + k] = min(old + gain[k] * 1.5, limit[k])
+			if old >= limit[k]:
+				free[k] = False
+			elif any(solid.dist(p) < r * squash for p, r, _ in h.samples(f, k)):
+				h.pose[f][2 + k] = old
+				touching = [b for p, r, b in h.samples(f, k) if solid.dist(p) < r * (squash + 0.16)]
+				for j in range(k, (max(touching) if touching else k) + 1):
+					free[j] = False
+		if not any(free):
+			break
+
+
+def reach(h, solid, f, target, lo, hi, start, pad=None, squash=0.92, hug=0.15, tries=2600, seed=1):
+	"""Put a fingertip on `target` (optionally with the pad facing along `pad`) without going through the thing."""
+	rnd = random.Random(seed)
+	target = np.array(target, float)
+
+	def cost(x):
+		h.pose[f] = list(x)
+		pts, fr = h.joints(f)
+		r = H.radii(f)[3] * SCALE
+		tip = pts[3] - (h.Q @ fr[2][:, 1]) * r * 0.9
+		c = (np.linalg.norm(tip - target) / 0.004) ** 2
+		if pad is not None:
+			c += 6.0 * (1.0 + float((h.Q @ fr[2][:, 2]) @ H.unit(pad))) ** 2
+		for p, rr, k in h.samples(f):
+			d = solid.dist(p)
+			if d < rr * squash:
+				c += ((rr * squash - d) / 0.0010) ** 2 * 2.0
+			elif hug:
+				c += hug * min((d - rr) / 0.006, 3.0) ** 2
+		c += 0.0012 * sum((a - s) ** 2 for a, s in zip(x, start)) * 0.25
+		return c
+	best = list(start)
+	bc = cost(best)
+	step = [(b - a) * 0.35 for a, b in zip(lo, hi)]
+	for i in range(tries):
+		k = (1.0 - i / tries) ** 1.5 + 0.02
+		x = [min(max(v + rnd.gauss(0, s * k), a), b) if rnd.random() < 0.7 else v for v, s, a, b in zip(best, step, lo, hi)]
+		c = cost(x)
+		if c < bc:
+			best, bc = x, c
+	h.pose[f] = best
+	return bc
+
+
+TH_LO, TH_HI = (-30, -25, -22, -5, -12), (45, 70, 45, 50, 45)
+IN_LO, IN_HI = (-21, -8, -20, 0, 0), (14, 6, 80, 95, 60)
+FOUR = ("Index", "Middle", "Ring", "Little")
+GRIPS = {}
+
+
+def grip(name, thing, left=False):
+	def deco(fn):
+		GRIPS[name] = (thing, left, fn)
+		return fn
+	return deco
+
+
+# ------------------------------------------------------------------ the grips (positions in gun space)
+
+@grip("ak_right", "ak")
+def ak_right(g):
+	h = Hand((0.085, -0.232, -0.236), R(12, 3, 91))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.010, -0.066, -0.157), IN_LO, IN_HI, (0, 0, 18, 45, 25), None)
+	reach(h, g, "Thumb", (-0.040, -0.120, -0.172), TH_LO, TH_HI, (10, 20, 0, 15, 15), (1, 0, 0))
+	return h
+
+
+@grip("ak_left", "ak", True)
+def ak_left(g):
+	h = Hand((0.088, 0.232, -0.140), R(48, 6, 148))
+	seat(h, g, (-0.45, 0, 0.9), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.054, 0.352, -0.050), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
+@grip("mag_left", "mag", True)
+def mag_left(g):
+	h = Hand((0.070, 0.160, -0.292), R(112, -4, 96))
+	seat(h, g, (-0.6, -0.75, 0.0), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.040, 0.030, -0.235), TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0))
+	return h
+
+
+@grip("shotgun_right", "shotgun")
+def shotgun_right(g):
+	h = Hand((0.095, -0.187, -0.013), R(17, -35, 93))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -2), ("Ring", 0), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.008, -0.012, -0.022), IN_LO, IN_HI, (0, 0, 18, 40, 25), None)
+	reach(h, g, "Thumb", (-0.012, -0.100, 0.034), TH_LO, TH_HI, (10, 20, 0, 15, 15), (0.5, 0, -1))
+	return h
+
+
+@grip("shotgun_left", "shotgun", True)
+def shotgun_left(g):
+	h = Hand((0.088, 0.232, -0.080), R(48, 4, 148))
+	seat(h, g, (-0.45, 0, 0.9), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.058, 0.350, 0.012), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
+@grip("sniper_right", "sniper")
+def sniper_right(g):
+	h = Hand((0.095, -0.246, -0.130), R(12, -8, 91))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.008, -0.060, -0.066), IN_LO, IN_HI, (0, 0, 18, 45, 25), None)
+	reach(h, g, "Thumb", (0.040, -0.125, -0.045), TH_LO, TH_HI, (10, 20, 0, 15, 15), (-1, 0, 0))
+	return h
+
+
+@grip("sniper_left", "sniper", True)
+def sniper_left(g):
+	h = Hand((0.094, 0.190, -0.100), R(48, 4, 148))
+	seat(h, g, (-0.45, 0, 0.9), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.070, 0.300, -0.002), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
+@grip("bolt_right", "knob")
+def bolt_right(g):
+	k = np.array((0.074, -0.08, 0.011))
+	Q = R(34, -14, 48)
+	h = Hand(k - Q @ (np.array((-0.034, 0.102, -0.040)) * SCALE), Q) # the knob between thumb and first finger
+	reach(h, g, "Index", k + (0.006, 0.017, 0.002), IN_LO, IN_HI, (0, 0, 35, 45, 25), None, hug=0)
+	reach(h, g, "Thumb", k + (-0.002, -0.017, 0.000), TH_LO, TH_HI, (0, 10, 0, 15, 15), None, hug=0)
+	for f, b in (("Middle", (48, 62, 34)), ("Ring", (56, 70, 38)), ("Little", (60, 72, 40))):
+		h.pose[f] = [0, 0, *b]
+	return h
+
+
+@grip("ball_left", "ball", True)
+def ball_left(g):
+	h = Hand((0.0, -0.075, 0.050), R(0, -8, 0))
+	seat(h, g, (0, 0.25, -1), 0.001)
+	for f, s in (("Index", -4), ("Middle", -1), ("Ring", 2), ("Little", 6)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (-0.041, 0.006, -0.016), TH_LO, TH_HI, (0, 20, 10, 15, 15), (1, 0, 0.3))
+	return h
+
+
+# ------------------------------------------------------------------ pictures
+
+def skin(h, data):
+	"""The hand mesh in this pose, in gun space."""
+	V, W, names = data["V"], data["W"], list(data["names"])
+	out = np.zeros_like(V)
+	for i, n in enumerate(names):
+		w = W[:, i:i + 1]
+		if n in ("Arm", "Hand"):
+			out += w * V
+			continue
+		f, k = n[:-1], int(n[-1]) - 1
+		p0, f0 = H.chain(f)
+		s, r, *b = h.pose[f]
+		p1, f1 = H.chain(f, b, s, r)
+		M = f1[k] @ f0[k].T
+		out += w * ((V - p0[k]) @ M.T + p1[k])
+	return np.array([h.out(q) for q in out])
+
+
+def picture(name, h, solid, data):
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	sc = bpy.context.scene
+
+	def add(nm, V, T, col):
+		me = bpy.data.meshes.new(nm)
+		me.from_pydata([tuple(v) for v in V], [], [tuple(int(i) for i in t) for t in T])
+		me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+		ob = bpy.data.objects.new(nm, me)
+		sc.collection.objects.link(ob)
+		ob.color = col
+		return ob
+	V = skin(h, data)
+	add("gun", solid.V, solid.T, (0.22, 0.24, 0.28, 1))
+	add("hand", V, data["T"], (0.95, 0.66, 0.52, 1))
+	sc.render.engine = "BLENDER_WORKBENCH"
+	sc.display.shading.light = "STUDIO"
+	sc.display.shading.color_type = "OBJECT"
+	sc.display.shading.show_cavity = True
+	sc.display.shading.show_shadows = True
+	sc.render.resolution_x = sc.render.resolution_y = 560
+	cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+	sc.collection.objects.link(cam)
+	sc.camera = cam
+	cam.data.clip_start = 0.01
+	cam.data.lens = 70
+	c = Vector(V[V[:, 1] > -9].mean(0))
+	for i, d in enumerate(((1, 0.15, 0.1), (-1, 0.15, 0.1), (0.1, 1, 0.1), (-0.35, -1, 0.75))):
+		dv = Vector(d).normalized()
+		cam.location = c + dv * 0.75
+		cam.rotation_euler = dv.to_track_quat("Z", "Y").to_euler()
+		sc.render.filepath = OUT + "grip_%s_%d.png" % (name, i)
+		bpy.ops.render.render(write_still=True)
+
+
+path = OUT + "grips.json"
+res = json.load(open(path)) if os.path.exists(path) else {}
+res["scale"] = SCALE
+todo = [n for n in GRIPS if not ONLY or n in ONLY]
+raw = {t: THINGS[t]() for t in {GRIPS[n][0] for n in todo}}
+for n in todo:
+	thing, left, fn = GRIPS[n]
+	solid = Solid(*raw[thing], left)
+	h = fn(solid)
+	deep = {f: round(min((solid.dist(p) - r) * 1000 for p, r, _ in h.samples(f)), 1) for f in H.NAMES}
+	print(n, "mm between skin and gun:", deep)
+	for f in H.NAMES:
+		print("   ", f, [round(x) for x in h.pose[f]])
+	res[n] = {"left": left, "at": h.p.tolist(), "axes": h.Q.tolist(), "pose": h.pose}
+	if "preview" in args:
+		picture(n, h, solid, np.load(OUT + "hand.npz"))
+json.dump(res, open(path, "w"), indent=1)

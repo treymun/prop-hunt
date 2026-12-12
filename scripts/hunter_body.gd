@@ -4,24 +4,31 @@ extends Node3D
 ## The models (assets/hunters, made by tools/blender/rig_hunters.py) are one skinned mesh in an aiming
 ## pose; there are no animation clips. Every pose is worked out here, so the feet always match the speed,
 ## the chest and head follow the real aim (player.sync_look) and both hands stay on whatever gun is held.
+## Hands (1.23.0): five-fingered, made by tools/blender/build_hand.py and add_hands.py. HandPoses says where each
+## one sits on each gun and how far its fingers close; the forearm's twist bones follow the wrist.
 ## Looks only: the collision capsule (1.8 m, 1.1 m crouched) belongs to player.gd and never changes with
 ## the pose. The dedicated server and headless test peers never call step().
 ##
 ## How a pose is built: every bone has a "delta" - how its piece of the body moved from the rest pose, in
 ## model space (right = +X, up = +Y, forward = -Z). Bone pose = delta * rest pose.
 
-enum B { HIPS, SPINE, CHEST, NECK, HEAD, UAL, LAL, HAL, ULL, LLL, FL, UAR, LAR, HAR, ULR, LLR, FR }
+enum B { HIPS, SPINE, CHEST, NECK, HEAD, UAL, LAL, HAL, ULL, LLL, FL, UAR, LAR, HAR, ULR, LLR, FR, TAL, TBL, TAR, TBR }
 const NAMES := ["Hips", "Spine", "Chest", "Neck", "Head", "UpperArmL", "LowerArmL", "HandL", "UpperLegL",
-	"LowerLegL", "FootL", "UpperArmR", "LowerArmR", "HandR", "UpperLegR", "LowerLegR", "FootR"]
-const PARENTS := [-1, 0, 1, 2, 3, 2, 5, 6, 0, 8, 9, 2, 11, 12, 0, 14, 15]
-const COUNT := 17
+	"LowerLegL", "FootL", "UpperArmR", "LowerArmR", "HandR", "UpperLegR", "LowerLegR", "FootR",
+	"TwistAL", "TwistBL", "TwistAR", "TwistBR"]
+const PARENTS := [-1, 0, 1, 2, 3, 2, 5, 6, 0, 8, 9, 2, 11, 12, 0, 14, 15, 6, 6, 12, 12]
+const COUNT := 21
+const FINGER_NAMES := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const CROUCH_DROP := 0.5
-## The hands were made for the AK; the other guns sit this much differently in them.
+## Where each gun hangs on the GunMount (which was made for the AK).
 const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0)]
 const RAISE_TIME := 0.3 # a new gun comes up from the hip
 const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05
-const THROW_TIME := 0.5
+const THROW_TIME := 0.62
+const THROW_RELEASE := 0.36 # of THROW_TIME: the grenade leaves the hand (GrenadeLook shows it from here on)
+const AK_HANDLE := Vector3(0.052, -0.03, -0.185) # the AK's charging handle, and how far the hand pulls it
+const AK_RACK := 0.065
 
 const TINT_SHADER := "shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -39,6 +46,7 @@ void fragment() {
 }"
 
 static var _mats := {} # texture -> plain material (the vertex colour is only a shirt mask)
+static var _poses := {} # HandPoses.FINGERS, packed
 
 var sk: Skeleton3D
 var mesh: MeshInstance3D
@@ -51,6 +59,12 @@ var _j: PackedVector3Array = [] # rest joint positions
 var _d: Array[Transform3D] = [] # this frame's deltas
 var _mount_rest := Transform3D.IDENTITY
 var _sh := Vector3.ZERO # between the shoulders, at rest
+var _f_bone := [PackedInt32Array(), PackedInt32Array()] # finger bones, left and right hand
+var _f_base := [[], []] # each finger's first joint when straight, in the hand
+var _f_now := [PackedFloat32Array(), PackedFloat32Array()] # the angles the fingers have now
+var _f_set := [PackedFloat32Array(), PackedFloat32Array()] # and the ones the skeleton last got
+var ball: Node3D # the grenade in the throwing hand
+var _loose_mag: Node3D # the AK magazine in the hand during a reload
 
 var _phase := 0.0
 var _move := Vector3.ZERO # smoothed velocity in model axes
@@ -114,10 +128,44 @@ func _bind(m: Node) -> void:
 		_rest.append(r)
 		_j.append(r.origin)
 		_d.append(Transform3D.IDENTITY)
+	for s in 2:
+		for f in 5:
+			for k in 3:
+				_f_bone[s].append(sk.find_bone(FINGER_NAMES[f] + str(k + 1) + ("L" if s == 0 else "R")))
+			var r0 := sk.get_bone_rest(_f_bone[s][f * 3]).basis.get_rotation_quaternion()
+			_f_base[s].append(r0 * Quaternion(Vector3.RIGHT, deg_to_rad(HandPoses.REST[f * 3])))
+		_f_now[s] = fingers("relax")
 	_sh = (_j[B.UAL] + _j[B.UAR]) * 0.5
 	mesh.extra_cull_margin = 0.6
 	MapWeather.dry(mesh)
-	mesh.material_override = plain_material(mesh)
+	_dress(plain_material(mesh))
+
+
+## Surface 0 is the person, surface 1 the hands (their own skin texture and the shared bump map).
+func _dress(m: Material) -> void:
+	mesh.set_surface_override_material(0, m)
+	if mesh.mesh.get_surface_count() > 1:
+		mesh.set_surface_override_material(1, hand_material(mesh))
+
+
+static func hand_material(mi: MeshInstance3D) -> Material:
+	var src := mi.mesh.surface_get_material(1)
+	if not _mats.has(src):
+		var m: BaseMaterial3D = src.duplicate()
+		m.vertex_color_use_as_albedo = false
+		m.roughness = 0.62
+		m.metallic_specular = 0.4
+		m.normal_enabled = true
+		m.normal_texture = load("res://assets/hunters/hands_normal.png")
+		_mats[src] = m
+	return _mats[src]
+
+
+## One of the finger poses of HandPoses.
+static func fingers(pose: String) -> PackedFloat32Array:
+	if not _poses.has(pose):
+		_poses[pose] = PackedFloat32Array(HandPoses.FINGERS[pose])
+	return _poses[pose]
 
 
 ## The model's texture without its vertex colour (that one marks the shirt, it is not a tint).
@@ -132,7 +180,7 @@ static func plain_material(mi: MeshInstance3D) -> Material:
 
 ## Lobby: dye the shirt.
 func tint(c: Color) -> void:
-	mesh.material_override = dyed_material(mesh, c)
+	_dress(dyed_material(mesh, c))
 
 
 static func dyed_material(mi: MeshInstance3D, c: Color) -> Material:
@@ -165,6 +213,7 @@ func set_gun(kind: int) -> void:
 	_raise = 0.0
 	_pump = -1.0
 	_reload = -1.0
+	_carry_mag(false)
 
 
 func muzzle() -> Vector3:
@@ -187,6 +236,7 @@ func reload() -> void:
 
 func stop_reload() -> void:
 	_reload = -1.0
+	_carry_mag(false)
 
 
 func throw() -> void:
@@ -245,6 +295,11 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 		_idle_look(delta, speed)
 	_pose(delta, dirv, speed, yaw)
 	_apply()
+
+
+## How far back the pump or the bolt is, 0..1, at `t` = 0..1 through the move.
+static func work_curve(t: float) -> float:
+	return sin(clampf((t - 0.2) / 0.62, 0.0, 1.0) * PI) if t >= 0.0 else 0.0
 
 
 func _advance(t: float, by: float) -> float:
@@ -374,7 +429,7 @@ func _gun_arms(breathe: float) -> void:
 	var low := maxf(_low, raise)
 	var rl := smoothstep(0.0, 0.12, _reload) * (1.0 - smoothstep(0.86, 1.0, _reload)) if _reload >= 0.0 else 0.0
 	var th := smoothstep(0.0, 0.2, _throw) * (1.0 - smoothstep(0.75, 1.0, _throw)) if _throw >= 0.0 else 0.0
-	var pm := sin(clampf((_pump - 0.2) / 0.8, 0, 1) * PI) if _pump >= 0.0 else 0.0
+	var pm := work_curve(_pump)
 	var run := sin(_phase * TAU) * _walk
 	var rot := Vector3(_pitch * (1.0 - low * 0.6) + _kick * 0.9 - low * 0.5 - th * 0.35 - rl * 0.12 + breathe * 0.006,
 		low * 0.65 + rl * 0.3 + th * 0.4 + run * 0.03, rl * 0.45 + low * 0.2 + pm * (0.12 if gun_kind == 2 else 0.05))
@@ -383,44 +438,129 @@ func _gun_arms(breathe: float) -> void:
 	var g := Transform3D(rb, at + rb * off) * Transform3D(Basis.IDENTITY, -_sh)
 	mount.transform = g * _mount_rest
 	Weapons.work(gun, pm)
-	# Hands: rigid with the gun, unless they are busy.
-	var right := g
-	var left := g
-	if _pump >= 0.0:
-		if gun_kind == 2: # the bolt: up, back, forward, down
-			var k := sin(clampf((_pump - 0.2) / 0.7, 0, 1) * PI)
-			right = g * Transform3D(Basis.IDENTITY, Vector3(0.05, 0.075, 0.07) * k)
-		else:
-			left = g * Transform3D(Basis.IDENTITY, Vector3(0, 0, Weapons.PUMP_TRAVEL) * pm)
-	if rl > 0.0:
-		left = _reload_hand(g)
-	if th > 0.0: # left hand throws: back past the ear, then forward
-		var t := _throw
-		var from := _j[B.HAL]
-		var wind := Vector3(-0.34, 1.62, 0.16)
-		var out := Vector3(-0.16, 1.55, -0.55)
-		var p := wind.lerp(out, smoothstep(0.35, 0.6, t))
-		var h := _d[B.CHEST] * Transform3D(Basis.from_euler(Vector3(0.9 - smoothstep(0.35, 0.6, t) * 1.4, 0, 0.3)), p) * Transform3D(Basis.IDENTITY, -from)
-		left = left.interpolate_with(h, th)
-	_arm(B.UAR, right)
-	_arm(B.UAL, left)
+	# Hands: each in its own grip on the gun, unless it is busy.
+	var at_gun := mount.transform * gun.transform
+	if _reload >= 0.0:
+		_reload_hands(at_gun, _reload * PH.AK_RELOAD_TIME)
+	else:
+		gun_hands(at_gun, gun_kind, pm, _pump, 1.0 - smoothstep(0.05, 0.16, _since_fire))
+	if _throw >= 0.0: # the left hand throws: back past the ear, then forward
+		var go := smoothstep(0.2, THROW_RELEASE + 0.08, _throw)
+		var p := Vector3(-0.36, 1.66, 0.14).lerp(Vector3(-0.14, 1.6, -0.56), go)
+		var away := hand_basis(Vector3(0, 0.8, 0.35).lerp(Vector3(0.1, 0.1, -1.0), go), Vector3(-0.2, -0.3, 1.0).lerp(Vector3(0, 1.0, 0.1), go))
+		_throw_hand(_d[B.CHEST] * Transform3D(away, p), _throw)
+	_hold_ball(_throw >= 0.0 and _throw < THROW_RELEASE)
+	_arm(B.UAR, _hand_r)
+	_arm(B.UAL, _hand_l)
 
 
-## Left hand during the AK reload, timed like the first-person one: magazine out 0.22 s, in 1.10 s, bolt 1.55 s.
-func _reload_hand(g: Transform3D) -> Transform3D:
-	var s := _reload * PH.AK_RELOAD_TIME
-	var mag := g * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.09, 0.14))
-	var belt := _d[B.HIPS] * Transform3D(Basis.from_euler(Vector3(-1.1, 0, 0.2)), Vector3(-0.23, 0.98, -0.12)) * Transform3D(Basis.IDENTITY, -_j[B.HAL])
-	var bolt := g * Transform3D(Basis.IDENTITY, Vector3(0.04, 0.04, 0.2 + 0.07 * sin(clampf((s - 1.45) / 0.2, 0, 1) * PI)))
-	var x := g.interpolate_with(mag, smoothstep(0.02, 0.2, s))
-	x = x.interpolate_with(belt, smoothstep(0.26, 0.55, s))
-	x = x.interpolate_with(mag, smoothstep(0.7, 1.08, s))
-	x = x.interpolate_with(bolt, smoothstep(1.18, 1.42, s))
-	return x.interpolate_with(g, smoothstep(1.62, 1.8, s))
+var _hand_l := Transform3D.IDENTITY # where the hands go this frame (the hand bones, in model space)
+var _hand_r := Transform3D.IDENTITY
+
+
+## Both hands on gun `kind` at `g`. `work` = how far back the pump or bolt is, `p` = 0..1 through that move
+## (-1 = not moving), `pull` = 0..1 the trigger finger's squeeze.
+func gun_hands(g: Transform3D, kind: int, work: float, p: float, pull: float) -> void:
+	var n: String = ["ak", "shotgun", "sniper"][kind]
+	_hand_l = g * HandPoses.GRIP[n + "_left"]
+	_hand_r = g * HandPoses.GRIP[n + "_right"]
+	_f_now[0] = fingers(n + "_left").duplicate()
+	_f_now[1] = fingers(n + "_right").duplicate()
+	_f_now[1][8] += 11.0 * pull
+	_f_now[1][9] += 7.0 * pull
+	if kind == 1:
+		_hand_l = g * Transform3D(Basis.IDENTITY, Vector3(0, 0, Weapons.PUMP_TRAVEL * work)) * HandPoses.GRIP[n + "_left"]
+	elif kind == 2 and p >= 0.0: # the bolt: to the knob, up, back, forward, down, back to the grip
+		var on := smoothstep(0.02, 0.17, p) * (1.0 - smoothstep(0.84, 0.99, p))
+		var bolt := Weapons.bolt_at(work)
+		var knob := bolt * Weapons.BOLT_KNOB - Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+		var h := Transform3D(Basis(Vector3.BACK, bolt.basis.get_euler().z * 0.45), Vector3.ZERO)
+		var grip: Transform3D = HandPoses.GRIP["bolt_right"]
+		var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+		_to_hand(1, g * Transform3D(Basis.IDENTITY, k0 + knob) * h * Transform3D(Basis.IDENTITY, -k0) * grip, fingers("bolt_right"), on)
+
+
+## Blend one hand (0 left, 1 right) from where it is now towards `t` with its fingers in `pose`.
+func _to_hand(side: int, t: Transform3D, pose: PackedFloat32Array, by: float) -> void:
+	if by <= 0.0:
+		return
+	if side == 0:
+		_hand_l = _hand_l.interpolate_with(t, by)
+	else:
+		_hand_r = _hand_r.interpolate_with(t, by)
+	for i in 25:
+		_f_now[side][i] = lerpf(_f_now[side][i], pose[i], by)
+
+
+## A hand pointing along `y` with its back towards `z`.
+static func hand_basis(y: Vector3, z: Vector3) -> Basis:
+	y = y.normalized()
+	z = (z - y * z.dot(y)).normalized()
+	return Basis(y.cross(z), y, z)
+
+
+## The throwing hand: off the gun with the grenade, then (after the release) open and back to the gun.
+func _throw_hand(h: Transform3D, t: float) -> void:
+	_to_hand(0, h, fingers("ball_left"), smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.6, 0.98, t)))
+	var open := smoothstep(THROW_RELEASE - 0.04, THROW_RELEASE + 0.06, t) * (1.0 - smoothstep(0.62, 0.8, t))
+	for i in 25:
+		_f_now[0][i] = lerpf(_f_now[0][i], fingers("open")[i], open)
+
+
+func _hold_ball(on: bool) -> void:
+	if on and ball == null:
+		ball = GrenadeLook.make_model()
+		add_child(ball)
+		MapWeather.dry(ball)
+		ball.name = "HeldGrenade"
+	if ball:
+		ball.visible = on
+		if on:
+			ball.transform = _hand_l * (HandPoses.GRIP["ball_left"] as Transform3D).affine_inverse()
+
+
+## Third person: the magazine in the left hand instead of in the gun.
+func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
+	var own := gun.get_node_or_null("Mag") as Node3D if gun else null
+	if own:
+		own.visible = not on
+	if on and _loose_mag == null:
+		_loose_mag = Weapons.make_ak_mag()
+		add_child(_loose_mag)
+		MapWeather.dry(_loose_mag)
+	if _loose_mag:
+		_loose_mag.visible = on
+		_loose_mag.transform = at
+
+
+## The AK reload, timed like the first-person one: magazine out 0.22 s, in 1.10 s, charging handle 1.55 s.
+func _reload_hands(g: Transform3D, s: float) -> void:
+	var grip: Transform3D = HandPoses.GRIP["mag_left"]
+	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
+	var down := g * Transform3D(Basis.from_euler(Vector3(0.35, 0, 0)), Vector3(-0.02, -0.22, 0.06)) * grip
+	var t := g * grip
+	t = t.interpolate_with(down, smoothstep(0.24, 0.42, s))
+	t = t.interpolate_with(belt, smoothstep(0.38, 0.6, s))
+	t = t.interpolate_with(down, smoothstep(0.64, 0.92, s))
+	t = t.interpolate_with(g * grip, smoothstep(0.9, 1.1, s))
+	reload_hands(g, s, t)
+	var has_mag := s > 0.22 and s < 1.1 and not (s > 0.55 and s < 0.66)
+	_carry_mag(has_mag, _hand_l * grip.affine_inverse())
+
+
+## Shared with the first-person arms: `t` = the left hand while it has the magazine. The right hand racks it.
+func reload_hands(g: Transform3D, s: float, t: Transform3D) -> void:
+	gun_hands(g, 0, 0.0, -1.0, 0.0)
+	_to_hand(0, t, fingers("mag_left"), smoothstep(0.0, 0.17, s) * (1.0 - smoothstep(1.16, 1.4, s)))
+	var pull := smoothstep(1.44, 1.51, s) * (1.0 - smoothstep(1.52, 1.59, s))
+	var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+	var rack := g * Transform3D(Basis.IDENTITY, AK_HANDLE - k0 + Vector3(0, 0, AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
+	_to_hand(1, rack, fingers("bolt_right"), smoothstep(1.16, 1.4, s) * (1.0 - smoothstep(1.6, 1.78, s)))
 
 
 ## Empty hands (the lobby): arms hang and swing; now and then one waves or rests on the hip.
 func _free_arms(breathe: float) -> void:
+	_hold_ball(false)
 	var sw := sin(_phase * TAU) * _walk * lerpf(0.2, 0.34, _run)
 	var bent := _run * _walk
 	for i in 2:
@@ -430,32 +570,60 @@ func _free_arms(breathe: float) -> void:
 		# the hand, relative to the chest at rest
 		var hand := Vector3(_j[ua].x + sgn * (0.12 + breathe * 0.004), _j[ua].y - 0.49 + bent * 0.22, _j[ua].z * 0.35 - 0.05 - fwd - bent * 0.16)
 		var pole := Vector3(sgn * 0.45, 0, 1.0)
-		var roll := Basis.from_euler(Vector3(0, 0, 0))
 		var rest := 1.0 - _walk
+		var f := _mixed(fingers("relax"), fingers("fist"), bent * 0.75)
+		# which way the hand points and which way its back faces; `bend` = how much it has its own mind
+		# about that instead of carrying on along the forearm
+		var point := Vector3(0, -1, -0.25)
+		var back := Vector3(sgn, 0.1, -0.35)
+		var bend := 0.25
 		if idle_style == 1 and i == 0: # hand on the hip
-			hand = hand.lerp(Vector3(-0.25, 1.03, 0.0), rest)
+			hand = hand.lerp(Vector3(-0.275, 1.05, 0.02), rest)
 			pole = pole.lerp(Vector3(-1.0, 0, 0.5), rest)
-		elif idle_style == 2: # arms folded low in front
-			hand = hand.lerp(Vector3(-sgn * 0.02, 1.13 + sgn * 0.03, -0.2 - sgn * 0.03), rest)
+			point = point.lerp(Vector3(0.3, -0.5, -0.85), rest)
+			back = back.lerp(Vector3(-1.0, 0.1, -0.35), rest)
+			bend = lerpf(bend, 0.9, rest)
+			f = _mixed(f, fingers("hip"), rest)
+		elif idle_style == 2: # hands together in front
+			hand = hand.lerp(Vector3(sgn * 0.075, 1.075 + sgn * 0.012, -0.215 - sgn * 0.022), rest)
 			pole = pole.lerp(Vector3(sgn, -0.5, 0.2), rest)
+			point = point.lerp(Vector3(-sgn * 0.9, -0.55, -0.15), rest)
+			back = back.lerp(Vector3(0, 0.35, -1.0), rest)
+			bend = lerpf(bend, 0.7, rest)
 		if _cheer > 0.0:
 			var up := smoothstep(0.0, 1.0, _cheer)
 			var pump := sin(_t * 9.0 + i * 0.9)
 			hand = hand.lerp(Vector3(sgn * (0.33 + pump * 0.03), 1.86 + pump * 0.07, -0.06), up)
 			pole = pole.lerp(Vector3(sgn, -0.5, 0.35), up)
+			point = point.lerp(Vector3(-sgn * 0.1, 1, -0.1), up)
+			back = back.lerp(Vector3(sgn * 0.6, 0, 1), up)
+			f = _mixed(f, fingers("fist"), up)
 		if i == 1 and _wave >= 0.0:
 			var w := smoothstep(0.0, 0.16, _wave) * (1.0 - smoothstep(0.82, 1.0, _wave))
 			var wag := sin(_wave * TAU * 3.5)
-			hand = hand.lerp(Vector3(0.36 + wag * 0.09, 1.72, -0.12), w)
+			hand = hand.lerp(Vector3(0.36 + wag * 0.07, 1.68, -0.14), w)
 			pole = pole.lerp(Vector3(1.0, -0.7, 0.1), w)
-			roll = Basis.from_euler(Vector3(0, 0, -wag * 0.25 * w))
-		_limb(ua, _d[B.CHEST] * hand, _elbow_rest(ua), _d[B.CHEST].basis * pole)
+			point = point.lerp(Vector3(wag * 0.4, 1, -0.12), w)
+			back = back.lerp(Vector3(0.12, 0.1, 1.0), w)
+			bend = lerpf(bend, 0.75, w)
+			f = _mixed(f, fingers("open"), w)
+		_f_now[i] = f
+		var chest := _d[B.CHEST]
+		_limb(ua, chest * hand, _elbow_rest(ua), chest.basis * pole)
+		var elbow := _d[ua + 1] * _j[ua + 1]
 		var end := _d[ua + 1] * _j[ua + 2]
-		# the wrist straightens from its grip: the hand carries on along the forearm
-		var fore_rest := (_j[ua + 2] - _j[ua + 1]).normalized()
-		var hand_rest := (sk.get_bone_global_rest(_bone[ua + 2]).basis.y).normalized()
-		var straight := Basis(Quaternion(hand_rest, hand_rest.slerp(fore_rest, 0.6).normalized()))
-		_d[ua + 2] = Transform3D(_d[ua + 1].basis * roll * straight, end) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
+		var fore := (end - elbow).normalized()
+		var along := fore.slerp((chest.basis * point).normalized(), bend) if fore.dot((chest.basis * point).normalized()) > -0.9 else fore
+		_set_hand(ua, Transform3D(hand_basis(along, chest.basis * back), end))
+
+
+func _mixed(a: PackedFloat32Array, b: PackedFloat32Array, t: float) -> PackedFloat32Array:
+	if t <= 0.001:
+		return a
+	var o := a.duplicate()
+	for i in 25:
+		o[i] = lerpf(a[i], b[i], t)
+	return o
 
 
 func _elbow_rest(ua: int) -> Vector3:
@@ -464,12 +632,43 @@ func _elbow_rest(ua: int) -> Vector3:
 	return (e - ax * e.dot(ax)).normalized()
 
 
-## Put the hand of arm `ua` where `h` (a delta for the hand) says and bend the elbow to suit.
+## Put the hand bone of arm `ua` at `h` and bend the elbow to suit.
 func _arm(ua: int, h: Transform3D) -> void:
 	var pole := _elbow_rest(ua)
-	_limb(ua, h * _j[ua + 2], pole, _d[B.CHEST].basis * pole)
-	var end := _d[ua + 1] * _j[ua + 2]
-	_d[ua + 2] = Transform3D(h.basis, end) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
+	_limb(ua, h.origin, pole, _d[B.CHEST].basis * pole)
+	_set_hand(ua, Transform3D(h.basis, _d[ua + 1] * _j[ua + 2]))
+
+
+func _set_hand(ua: int, h: Transform3D) -> void:
+	_d[ua + 2] = h * _rest[ua + 2].affine_inverse()
+
+
+## The forearm turns with the wrist: half of the turn from the elbow on, all of it near the hand.
+func _twist() -> void:
+	for i in 2:
+		var la := B.LAL if i == 0 else B.LAR
+		var ax := (_j[la + 1] - _j[la]).normalized()
+		var q := (_d[la].basis.transposed() * _d[la + 1].basis).get_rotation_quaternion()
+		var turn := wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(ax), q.w), -PI, PI)
+		for k in 2:
+			_d[(B.TAL if i == 0 else B.TAR) + k] = _d[la] * Transform3D(Basis(ax, turn * (0.5 if k == 0 else 1.0)), _j[la]) \
+				* Transform3D(Basis.IDENTITY, -_j[la])
+
+
+func _bend_fingers() -> void:
+	for s in 2:
+		if _f_set[s] == _f_now[s]:
+			continue
+		_f_set[s] = _f_now[s].duplicate()
+		var a: PackedFloat32Array = _f_now[s]
+		var m := 1.0 if s == 1 else -1.0 # spread and roll are mirrored on the left hand
+		for f in 5:
+			var o := f * 5
+			var first: Quaternion = _f_base[s][f] * Quaternion(Vector3.BACK, deg_to_rad(-a[o] * m)) \
+				* Quaternion(Vector3.UP, deg_to_rad(a[o + 1] * m)) * Quaternion(Vector3.RIGHT, deg_to_rad(-a[o + 2]))
+			sk.set_bone_pose_rotation(_f_bone[s][f * 3], first)
+			for k in 2:
+				sk.set_bone_pose_rotation(_f_bone[s][f * 3 + 1 + k], Quaternion(Vector3.RIGHT, deg_to_rad(-a[o + 3 + k])))
 
 
 ## Two-bone reach: bones `b` and `b`+1 so that joint `b`+2 lands on `target`, bending towards `pole`.
@@ -515,6 +714,8 @@ static func _frame(along: Vector3, normal: Vector3) -> Basis:
 
 
 func _apply() -> void:
+	_twist()
+	_bend_fingers()
 	apply_deltas(sk, _bone, _rest, _d)
 
 
@@ -533,10 +734,11 @@ static func apply_deltas(s: Skeleton3D, bones: PackedInt32Array, rest: Array[Tra
 func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6) -> void:
 	var b := HunterBody.make(load(get_child(0).scene_file_path), -1)
 	b.name = "Fallen"
-	b.mesh.material_override = mesh.material_override
+	b.mesh.set_surface_override_material(0, mesh.get_surface_override_material(0))
 	game.add_child(b)
 	b.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
 	b._d = _d.duplicate()
+	b._f_now = [_f_now[0].duplicate(), _f_now[1].duplicate()]
 	b._dead_bones = _d.duplicate()
 	var l := b.global_basis.inverse() * Vector3(dir.x, 0, dir.z)
 	b._dead_dir = l.normalized() if l.length() > 0.05 else Vector3.BACK
@@ -595,4 +797,5 @@ func _fall_pose() -> void:
 		flung.y = maxf(flung.y, 0.07)
 		_limb(ua, hand0.lerp(flung, smoothstep(0.05, 0.8, t)), _elbow_rest(ua), _d[B.CHEST].basis * Vector3(sgn, -0.4, 0.5))
 		_d[ua + 2] = Transform3D(_d[ua + 1].basis, _d[ua + 1] * _j[ua + 2]) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
+		_f_now[i] = _mixed(_f_now[i], fingers("relax"), 0.12) # the grip lets go
 	_apply()

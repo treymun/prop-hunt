@@ -1508,7 +1508,7 @@ func _view_feel(delta: float, speed: float, loose: float) -> void:
 
 ## Owner: 0..1, how far back the pump or the bolt is.
 func _work_amount() -> float:
-	return sin(clampf((_work_t - 0.22) / 0.68, 0.0, 1.0) * PI) if _work_t >= 0.0 else 0.0
+	return HunterBody.work_curve(_work_t)
 
 
 func _update_arms(_delta: float, gun: Node3D) -> void:
@@ -1534,7 +1534,19 @@ func _update_arms(_delta: float, gun: Node3D) -> void:
 	var s := -1.0
 	if kind == 0 and _reload_tween and _reload_tween.is_valid() and _reload_tween.is_running():
 		s = _reload_tween.get_total_elapsed_time()
-	_arms.hold(gun, kind, s, _reload_mag, w, _throw_t)
+	_arms.hold(gun, kind, s, _reload_mag, w, _work_t, _throw_t, 1.0 - smoothstep(0.05, 0.16, _since_shot))
+
+
+## The grenade still in this player's hand on this screen (null once it has left it): GrenadeLook asks.
+func held_grenade() -> Node3D:
+	var who: HunterBody = _arms if _arms and _arms.visible else (body if model.visible else null)
+	return who.ball if who and who.ball and who.ball.visible else null
+
+
+## Where that hand was when it let go (a guess when nobody is drawn).
+func throwing_hand() -> Vector3:
+	var who: HunterBody = _arms if _arms and _arms.visible else (body if model.visible else null)
+	return who.ball.global_position if who and who.ball else camera.global_position
 
 
 ## Owner: the scoped view drifts slowly. Holding Shift steadies it for a few seconds.

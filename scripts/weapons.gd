@@ -209,11 +209,15 @@ static func work(gun: Node3D, k: float) -> void:
 		pump.position.z = PUMP_TRAVEL * k
 	var bolt := gun.get_node_or_null("Bolt") as Node3D
 	if bolt: # turns up first, then comes back
-		bolt.rotation.z = minf(k * 4.0, 1.0) * 1.0
-		bolt.position = BOLT_POS + Vector3(0, 0, BOLT_TRAVEL * clampf((k - 0.2) / 0.8, 0.0, 1.0))
+		bolt.transform = bolt_at(k)
 
 
 const BOLT_POS := Vector3(0.012, 0.035, 0.05)
+const BOLT_KNOB := Vector3(0.062, -0.024, 0.03) # on the bolt: where the hand takes it
+
+
+static func bolt_at(k: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.BACK, minf(k * 4.0, 1.0)), BOLT_POS + Vector3(0, 0, BOLT_TRAVEL * clampf((k - 0.2) / 0.8, 0.0, 1.0)))
 
 
 static func _add_bolt(root: Node3D, world: bool) -> void:
@@ -222,7 +226,7 @@ static func _add_bolt(root: Node3D, world: bool) -> void:
 	bolt.position = BOLT_POS
 	for p: Array in [["cyl", Vector3(0.022, 0.09, 0.022), Vector3(0, 0, 0), Vector3(90, 0, 0)],
 			["cyl", Vector3(0.011, 0.055, 0.011), Vector3(0.033, -0.012, 0.03), Vector3(0, 0, 68)],
-			["sphere", Vector3(0.026, 0.026, 0.026), Vector3(0.062, -0.024, 0.03), Vector3.ZERO]]:
+			["sphere", Vector3(0.026, 0.026, 0.026), BOLT_KNOB, Vector3.ZERO]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = PropLibrary.part_mesh(p[0], p[1])
 		mi.material_override = material("steel")

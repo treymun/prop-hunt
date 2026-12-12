@@ -681,19 +681,12 @@ func _spawn_grenade(data: Variant) -> Node:
 	shape.radius = 0.17
 	col.shape = shape
 	g.add_child(col)
-	var shell := MeshInstance3D.new()
-	shell.mesh = PropLibrary.part_mesh("sphere", Vector3(0.3, 0.3, 0.3))
-	shell.material_override = PropLibrary.color_material(Color(0.16, 0.3, 0.16))
-	g.add_child(shell)
-	var cap := MeshInstance3D.new()
-	cap.mesh = PropLibrary.part_mesh("cyl", Vector3(0.18, 0.08, 0.18))
-	cap.position = Vector3(0, 0.17, 0)
-	cap.material_override = PropLibrary.color_material(Color(0.5, 0.5, 0.48))
-	g.add_child(cap)
 	g.position = data["pos"]
 	var thrower := get_player(int(data["by"]))
 	if thrower and thrower.body:
 		thrower.body.throw()
+	if DisplayServer.get_name() != "headless":
+		g.add_child(GrenadeLook.make(thrower, shape.radius))
 	if multiplayer.is_server():
 		g.linear_velocity = data["vel"]
 	else:
