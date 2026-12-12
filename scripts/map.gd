@@ -279,20 +279,20 @@ static func _def_warehouse() -> Dictionary:
 	for seam_x: float in [18.6, 19.6, 20.6]:
 		panels.append([Vector3(seam_x, 2.1, 29.31), Vector3(0.02, 0.66, 0.02), Color(0.55, 0.53, 0.47), "painted"])
 	# Break room: noticeboard and clock; shift office: rota board; meeting room: whiteboard.
-	panels.append([Vector3(13.75, 2.0, 29.66), Vector3(2.2, 0.95, 0.04), Color(0.66, 0.52, 0.3), "wood"])
+	panels.append([Vector3(13.75, 1.68, 29.66), Vector3(2.2, 0.95, 0.04), Color(0.66, 0.52, 0.3), "wood"])
 	for note_x: float in [13.1, 13.5, 14.1, 14.45]:
-		panels.append([Vector3(note_x, 2.07, 29.63), Vector3(0.24, 0.3, 0.015), Color(0.92, 0.9, 0.82), "painted"])
+		panels.append([Vector3(note_x, 1.75, 29.63), Vector3(0.24, 0.3, 0.015), Color(0.92, 0.9, 0.82), "painted"])
 	panels.append([Vector3(10.24, 2.4, 25.8), Vector3(0.04, 0.54, 0.54), Color(0.94, 0.93, 0.88), "painted"])
-	panels.append([Vector3(26.5, 1.9, 29.66), Vector3(2.6, 1.1, 0.04), Color(0.9, 0.9, 0.86), "painted"])
-	panels.append([Vector3(26.5, 1.9, 29.69), Vector3(2.7, 1.2, 0.02), Color(0.3, 0.32, 0.34), "metal"])
+	panels.append([Vector3(26.5, 1.58, 29.66), Vector3(2.6, 1.1, 0.04), Color(0.9, 0.9, 0.86), "painted"])
+	panels.append([Vector3(26.5, 1.58, 29.69), Vector3(2.7, 1.2, 0.02), Color(0.3, 0.32, 0.34), "metal"])
 	panels.append([Vector3(29.66, 1.6, 16.6), Vector3(0.04, 1.0, 2.4), Color(0.92, 0.92, 0.9), "painted"])
 	# First aid box and green cross; security office monitor wall; tool crib pegboard.
 	panels.append([Vector3(21.32, 1.7, 10.95), Vector3(0.06, 0.6, 0.5), Color(0.92, 0.92, 0.9), "painted"])
 	panels.append([Vector3(21.28, 1.7, 10.95), Vector3(0.02, 0.3, 0.1), Color(0.2, 0.55, 0.3), "painted"])
 	panels.append([Vector3(21.28, 1.7, 10.95), Vector3(0.02, 0.1, 0.3), Color(0.2, 0.55, 0.3), "painted"])
 	for mx: float in [-19.2, -17.8, -16.4]:
-		panels.append([Vector3(mx, 2.05, 29.66), Vector3(1.2, 0.7, 0.05), Color(0.1, 0.11, 0.13), "painted_metal"])
-		panels.append([Vector3(mx, 2.05, 29.63), Vector3(1.05, 0.58, 0.01), Color(0.2, 0.32, 0.36), "painted"])
+		panels.append([Vector3(mx, 1.8, 29.66), Vector3(1.2, 0.7, 0.05), Color(0.1, 0.11, 0.13), "painted_metal"])
+		panels.append([Vector3(mx, 1.8, 29.63), Vector3(1.05, 0.58, 0.01), Color(0.2, 0.32, 0.36), "painted"])
 	panels.append([Vector3(-27.6, 1.9, 10.24), Vector3(3.4, 1.1, 0.03), Color(0.52, 0.42, 0.3), "wood"])
 	# Toilets: tiled dado on the stall walls.
 	panels.append([Vector3(15.12, 0.7, 14.4), Vector3(0.02, 1.4, 8.6), Color(0.78, 0.84, 0.86), "tile"])
@@ -310,7 +310,7 @@ static func _def_warehouse() -> Dictionary:
 	panels.append([Vector3(-11.0, 2.2, -29.68), Vector3(1.8, 1.0, 0.04), Color(0.78, 0.44, 0.18), "painted"])
 	panels.append([Vector3(-11.0, 2.2, -29.65), Vector3(0.5, 0.5, 0.02), Color(0.92, 0.88, 0.75), "painted"])
 	# Staging: briefing board on the east wall, equipment shelf and a weapons rack.
-	panels.append([Vector3(29.65, 2.2, -28.0), Vector3(0.05, 1.15, 2.8), Color(0.62, 0.48, 0.28), "wood"])
+	panels.append([Vector3(29.65, 2.1, -28.22), Vector3(0.05, 1.15, 2.5), Color(0.62, 0.48, 0.28), "wood"])
 	for bz4: float in [-29.0, -28.5, -27.9, -27.3]:
 		panels.append([Vector3(29.62, 2.3, bz4), Vector3(0.015, 0.5, 0.4), Color(0.92, 0.9, 0.82), "painted"])
 	panels.append([Vector3(12.4, 1.6, -29.6), Vector3(1.8, 0.06, 0.48), Color(0.5, 0.4, 0.28), "wood"])
@@ -2740,7 +2740,6 @@ static func _def_office() -> Dictionary:
 		"fixed_decoys": fixed,
 		"floor_marks": marks,
 		"wall_panels": panels,
-		"films": [[Vector3(-23.69, 1.9, -1.0), Vector2(2.85, 1.55), Vector3.RIGHT]], # training room projector
 		"lit_panels": lit,
 		"set_dressing": set_dress,
 		"windows": windows,
@@ -3651,20 +3650,7 @@ static func _def_house() -> Dictionary:
 		bushes.append([Vector3(-12.25, float(iv[0]), float(iv[1])), float(iv[2])])
 	panels.append([Vector3(-12.24, 0.55, 3.45), Vector3(0.3, 0.4, 0.8), wood_dark])
 
-	# Window curtains (ground and upper). East-wall panels are thin in X, the rest in Z.
-	for cur: Array in [
-			[Vector3(11.72, 1.95, -7.9), 2.0], [Vector3(11.72, 1.95, -4.9), 2.0],
-			[Vector3(11.72, 1.95, -2.7), 1.9], [Vector3(11.72, 1.95, -0.3), 1.9],
-			[Vector3(9.78, 1.95, 9.72), 1.8], [Vector3(11.05, 1.95, 9.72), 1.8],
-			[Vector3(9.6, 1.95, -9.72), 1.9], [Vector3(11.4, 1.95, -9.72), 1.9],
-			[Vector3(7.55, 4.95, 9.7), 1.7], [Vector3(9.2, 4.95, 9.7), 1.7],
-			[Vector3(11.72, 4.95, -8.0), 2.0], [Vector3(11.72, 4.95, -6.0), 2.0],
-			[Vector3(11.72, 4.95, -3.0), 2.0], [Vector3(11.72, 4.95, -1.0), 2.0],
-			[Vector3(11.72, 4.95, 3.9), 2.0], [Vector3(11.72, 4.95, 6.1), 2.0]]:
-		var cp: Vector3 = cur[0]
-		var cs := Vector3(0.08, float(cur[1]), 0.35) if absf(cp.x - 11.72) < 0.01 else Vector3(0.35, float(cur[1]), 0.08)
-		panels.append([cp, cs, Color(0.85, 0.78, 0.62), "fabric"])
-
+	# (The windows' curtains are cloth on rails now: MapDetail._curtains.)
 	# Interior door trim: jamb posts, heads, the floor band and the upper infill.
 	for zc: float in [-3.0, 7.0]:
 		for xw: float in [-2.0, 2.0]:
@@ -4018,11 +4004,6 @@ static func _def_house() -> Dictionary:
 		panels.append([ac2, as2, trim, "wood"])
 		var in2 := Vector3(0, 0, -0.035) if ac2.z > 0 else (Vector3(0.035, 0, 0) if ac2.x < 0 else Vector3(-0.035, 0, 0))
 		panels.append([ac2 + in2, as2 - Vector3(absf(in2.x) * 1.2, 0.14, absf(in2.z) * 1.2), col2, "painted"])
-	# Hall stair gallery frames are on the wall side; add curtain rods and bedroom mirror.
-	for rod: Array in [[Vector3(11.62, 2.88, -6.4), 2.9], [Vector3(11.62, 2.88, -1.4), 2.3],
-			[Vector3(11.62, 5.85, -7.0), 2.5],
-			[Vector3(11.62, 5.85, -2.0), 2.5], [Vector3(11.62, 5.85, 5.0), 2.5]]:
-		panels.append([rod[0], Vector3(0.06, 0.06, float(rod[1])), Color(0.24, 0.2, 0.16), "metal"])
 	# Garage pegboard, workbench shelf, wall cabinet and hose reel.
 	panels.append([Vector3(-7.83, 2.05, 14.5), Vector3(0.05, 1.15, 4.4), Color(0.58, 0.46, 0.3), "wood"])
 	for tool: Array in [[12.6, Color(0.55, 0.55, 0.58), 0.5], [13.2, Color(0.75, 0.15, 0.12), 0.35],
@@ -4424,6 +4405,7 @@ static func _def_supermarket() -> Dictionary:
 	var trees: Array = []
 	var hang: Array = []
 	var signs: Array = []
+	var lit: Array = []
 	var lights: Array = []
 	var trim := Color(0.36, 0.3, 0.24)
 	var desk_col := Color(0.76, 0.69, 0.56)
@@ -5196,9 +5178,7 @@ static func _def_supermarket() -> Dictionary:
 	for pc: Array in [[archive, 0.975, 8.1, 88.0], [archive, 0.975, 8.75, 94.0], [archive, 1.525, 8.2, 91.0], [water, 1.525, 8.8, 90.0]]:
 		dressing.append([int(pc[0]), Vector3(21.55, float(pc[1]), float(pc[2])), float(pc[3])])
 	# Noticeboard, posters and a plant by the entrance.
-	panels.append([Vector3(11.85, 2.35, 17.76), Vector3(1.9, 1.05, 0.05), Color(0.42, 0.3, 0.2), "wood"])
-	for note: Array in [[11.35, 2.6, 0.32], [11.8, 2.55, 0.28], [12.25, 2.62, 0.3], [11.65, 2.2, 0.26], [12.1, 2.18, 0.3]]:
-		panels.append([Vector3(float(note[0]), float(note[1]), 17.72), Vector3(float(note[2]), 0.24, 0.02), cream, "painted"])
+	panels.append([Vector3(11.85, 2.14, 17.76), Vector3(1.9, 1.05, 0.05), Color(0.42, 0.3, 0.2), "wood"])
 	signs.append([Vector3(11.85, 3.02, 17.74), 180.0, "COMMUNITY NOTICEBOARD", 2.4, Color(0.24, 0.3, 0.32)])
 	dressing.append([basket, Vector3(5.4, 0, 16.6), 0.0])
 	dressing.append([basket, Vector3(5.4, 0.3, 16.6), 0.0])
@@ -5242,6 +5222,7 @@ static func _def_supermarket() -> Dictionary:
 		blocks.append({"r": Vector4(fx2, -14.7, 2.2, 1.0), "h": 0.92, "color": Color(0.9, 0.9, 0.88), "plain": true})
 		for gz: float in [-14.185, -15.215]:
 			panels.append([Vector3(fx2, 0.66, gz), Vector3(2.0, 0.32, 0.02), Color(0.5, 0.72, 0.84), "painted_metal"])
+			lit.append([Vector3(fx2, 0.85, gz + signf(gz + 14.7) * 0.008), Vector3(2.04, 0.035, 0.02), Color(0.66, 0.9, 1.0), 1.5]) # cold light round the rim
 			panels.append([Vector3(fx2, 0.12, gz), Vector3(2.18, 0.24, 0.02), Color(0.34, 0.36, 0.38), "painted_metal"])
 		for k in 4:
 			dressing.append([chips if (k + int(cf[1])) % 2 == 0 else cooler, Vector3(fx2 - 0.78 + float(k) * 0.52, 0.92, -14.7), 90.0])
@@ -5604,6 +5585,7 @@ static func _def_supermarket() -> Dictionary:
 		"hang_lights": hang,
 		"night_lamps": [],
 		"signs": signs,
+		"lit_panels": lit,
 		"doorways": doorways,
 		"lights": lights + [
 			[Vector3(-17.5, 2.2, 12.0), Color(0.62, 1.0, 0.55), 5.0],
@@ -5985,7 +5967,7 @@ static func _def_playground() -> Dictionary:
 		[Vector3(26.55, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
 		[Vector3(28.85, 1.0, -24.35), Vector3(0.3, 2.0, 0.4), Color(0.36, 0.26, 0.16)],
 		[Vector3(27.7, 2.21, -24.35), Vector3(2.6, 0.1, 0.4), Color(0.36, 0.26, 0.16)],
-		[Vector3(28.85, 1.45, -26.5), Vector3(0.05, 1.0, 2.0), Color(0.55, 0.42, 0.28)],
+		[Vector3(28.84, 1.05, -26.2), Vector3(0.05, 0.85, 2.0), Color(0.55, 0.42, 0.28)],
 		[Vector3(27.7, 2.18, -24.32), Vector3(3.2, 0.1, 0.1), Color(0.3, 0.3, 0.28)],
 		# slide tower planks and a little lookout opening
 		[Vector3(12, 0.5, 7.11), Vector3(2.2, 0.10, 0.04), Color(0.48, 0.25, 0.15)],
@@ -8994,7 +8976,12 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	if d.has("wainscot_color"):
 		_wall_trim(map, d)
 	var life := MapLife.of(map)
+	var covered := MapBoards.covered(d, map_id)
+	var panel_no := -1
 	for p in d.get("wall_panels", []):
+		panel_no += 1
+		if covered.has(panel_no): # the old bars and blank papers on a board that now has something to read
+			continue
 		var pk := str(p[3]) if p.size() > 3 else ""
 		if pk == "clock": # hands that move (see _wall_clock)
 			if life:
@@ -9003,6 +8990,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			life.cloth(p[0], p[1], p[2])
 		else:
 			_visual_box(map, p[0], p[1], p[2], pk if pk != "washing" else "fabric")
+	MapBoards.fill(map, d, map_id)
 	MapArt.fill_frames(d, map_id)
 	for ar in d.get("arts", []):
 		MapArt.hang(map_id, ar[0], ar[1], ar[2], ar[3])
@@ -9170,7 +9158,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			anchor_boxes, d, n)
 	n += _twin_pass(map, rng, d, occupied, upper_occupied, anchor_boxes, n)
 	for sg in d.get("signs", []):
-		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4], _sign_stands_free(d, anchor_boxes, sg[0], float(sg[1])))
+		_sign(map, sg[0], float(sg[1]), str(sg[2]), float(sg[3]), sg[4], _sign_stands_free(d, anchor_boxes, sg[0], float(sg[1])),
+			_sign_on_rods(d, sg[0], float(sg[1]), float(sg[3])))
 	_lap("scatter + signs")
 	_zguard_pass(map)
 	MapDetail.dress(map, d, map_id)
@@ -9925,6 +9914,7 @@ static func apply_weather(map: Node3D, map_id: int, weather: int, night: bool) -
 	_style_environment(env, env.sky.sky_material as ProceduralSkyMaterial, sun, _def(map_id), night, weather)
 	MapSky.style(map, _def(map_id), night, weather)
 	MapLife.weather(map, weather)
+	MapRooms.weather(map, _def(map_id), weather, night)
 	MapWeather.dress(map, _def(map_id), weather, night)
 
 
@@ -9979,6 +9969,7 @@ static func _ceiling_lamp(map: Node3D, pos: Vector3, color: Color, range_m: floa
 	light.light_energy = energy * (1.35 if night else PH.GRAPHICS_LAMP_DAY_SCALE)
 	light.shadow_enabled = false
 	MapLight.place(light, _build_id, night, pos.y)
+	light.set_meta("bulb", bulb)
 	map.add_child(light)
 
 
@@ -11155,7 +11146,25 @@ static func _hang_lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, 
 	light.light_energy = PH.NIGHT_LIGHT_ENERGY if night else energy * PH.GRAPHICS_LAMP_DAY_SCALE
 	light.shadow_enabled = false
 	MapLight.place(light, _build_id, night, ceiling)
+	light.set_meta("bulb", bulb)
 	map.add_child(light)
+	var rooms := MapRooms.of(map)
+	if rooms:
+		rooms.swing(lamp, 0.38 + chain_h, 1.5)
+
+
+## True when two thin rods hold a sign up from above: it sways a little (MapRooms).
+static func _sign_on_rods(d: Dictionary, pos: Vector3, yaw_deg: float, width: float) -> bool:
+	var along := Basis(Vector3.UP, deg_to_rad(yaw_deg)).x
+	var n := 0
+	for p: Array in d.get("wall_panels", []):
+		var s := (p[1] as Vector3).abs()
+		if s.x > 0.06 or s.z > 0.06 or s.y < 0.3:
+			continue
+		var o: Vector3 = (p[0] as Vector3) - pos
+		if absf(o.y - s.y * 0.5 - 0.3) < 0.1 and absf(o.dot(along)) < width * 0.5 and (o - along * o.dot(along)).slide(Vector3.UP).length() < 0.1:
+			n += 1
+	return n >= 2
 
 
 ## True when a sign hangs or stands clear of any wall, so its back can be read too (1.21.0: they
@@ -11172,8 +11181,11 @@ static func _sign_stands_free(d: Dictionary, boxes: Array, pos: Vector3, yaw_deg
 
 ## A wall sign: dark backing board with a white label facing into the room (and one on the back
 ## when `two_sided`). Long text is drawn smaller so it never runs past the board (1.21.0).
+static var _sign_font: FontFile
+
+
 static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width: float, bg: Color,
-		two_sided := false) -> void:
+		two_sided := false, rods := false) -> void:
 	var g := Node3D.new()
 	g.position = pos
 	g.rotation_degrees.y = yaw_deg
@@ -11191,15 +11203,20 @@ static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width
 	back.mesh = rm
 	back.material_override = PropLibrary.color_material(bg)
 	g.add_child(back)
-	var text_w := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
-	var px := minf(0.0055, (width - 0.14) / maxf(text_w, 1.0))
+	if _sign_font == null: # sharp near by, and smooth instead of broken up from across the map (1.23.0)
+		_sign_font = (load("res://assets/fonts/BarlowCondensed-SemiBold.ttf") as FontFile).duplicate()
+		_sign_font.generate_mipmaps = true
+	var text_w := _sign_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+	var px := minf(0.0036, (width - 0.16) / maxf(text_w, 1.0))
 	for side: float in ([1.0, -1.0] if two_sided else [1.0]):
 		var label := Label3D.new()
 		label.text = text if side > 0.0 else _turn_arrow(text)
-		label.font_size = 48
+		label.font = _sign_font
+		label.font_size = 96
 		label.pixel_size = px
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		label.modulate = Color(0.98, 0.96, 0.9)
-		label.outline_size = 8
+		label.outline_size = 10
 		label.outline_modulate = Color(0.06, 0.06, 0.06)
 		# clear of the board even after the z-fighting guard has grown it by up to 2.4 cm
 		label.position = Vector3(0, 0, 0.062 if side > 0.0 else -0.072)
@@ -11208,6 +11225,11 @@ static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		g.add_child(label)
+	var rooms := MapRooms.of(map)
+	if rods and rooms:
+		border.layers = MapLight.SWAYING
+		back.layers = MapLight.SWAYING
+		rooms.swing(g, 0.31, 1.1, true)
 
 
 ## Direction arrows point the other way on the back of a sign.
@@ -11234,7 +11256,7 @@ static func _decoy(map: Node3D, id: int, pos: Vector3, yaw: float, index: int) -
 	cs.shape = PropLibrary.shape(id)
 	cs.position.y = s.y * 0.5
 	body.add_child(cs)
-	body.add_child(PropLibrary.make_visual(id))
+	body.add_child(PropLibrary.make_visual(id, PropLibrary.label_at(pos)))
 	map.add_child(body)
 
 
@@ -11277,7 +11299,7 @@ static func _add_lookalikes(map: Node3D, entries: Array, root_name: String, grou
 		cs.shape = PropLibrary.shape(id)
 		cs.position.y = PropLibrary.size(id).y * 0.5
 		body.add_child(cs)
-		var v := PropLibrary.make_visual(id)
+		var v := PropLibrary.make_visual(id, PropLibrary.label_at(e[1]))
 		_no_shadow(v)
 		# 1.19.1: stock stands in tight rows and stacks; a 1.2 mm offset pattern keeps two models'
 		# faces out of one plane (they flickered where they overlapped)

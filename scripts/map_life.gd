@@ -221,6 +221,7 @@ static var _pond := Rect2()
 static var _rings := {} # where something bobbed -> when (seconds); one that swims leaves a wake
 var _water_mat: ShaderMaterial
 
+var notes: Array = [] # the papers on the boards (MapBoards): [mesh, middle, out of the wall, half width]
 var _hands: Array = [] # [node, 0 hour / 1 minute / 2 second]
 var _ducks: Array = [] # [visual, body, rest position]
 var _last_second := -1
@@ -263,6 +264,7 @@ static func begin(map: Node3D, map_id: int) -> void:
 	var life := MapLife.new()
 	life.name = "Life"
 	map.add_child(life)
+	MapRooms.begin(life)
 
 
 ## Last step: everything that needs the finished map.
@@ -275,6 +277,7 @@ static func finish(map: Node3D, d: Dictionary, map_id: int) -> void:
 		life._hedges(map)
 	if FANS.has(map_id):
 		life._fans(map, d, FANS[map_id])
+	MapRooms.of(map).finish(map, map_id)
 	if map_id != 4:
 		return
 	life._water()

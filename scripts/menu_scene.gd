@@ -89,7 +89,7 @@ func _become(puff: bool) -> void:
 	if _anim:
 		_anim.vanish()
 	_anim = PropAnim.new()
-	_anim.setup(id, self)
+	_anim.setup(id, self, randi() % PropLibrary.LABELS)
 	_prop.add_child(_anim)
 	_prop.rotation.y = randf_range(-0.6, 0.6)
 	if puff:

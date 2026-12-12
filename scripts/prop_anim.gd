@@ -34,14 +34,18 @@ var _veil: Array[ShaderMaterial] = [] # the owner's own soft outline where somet
 var floats := false # a duck: bobs on the pond exactly like the look-alike ducks do (MapLife.bob)
 
 
-func setup(id: int, game: Node) -> void:
+var label := 0 # which label a tin has
+
+
+func setup(id: int, game: Node, tin := 0) -> void:
+	label = tin
 	host = game
 	name = "Anim"
 	form = id
 	size = PropLibrary.size(id)
 	_style = PropFeel.move_style(id)
 	floats = PropLibrary.prop_name(id) == "Rubber Duck"
-	vis = PropLibrary.make_visual(id)
+	vis = PropLibrary.make_visual(id, label)
 	add_child(vis)
 	Fx.prepare_break(id)
 

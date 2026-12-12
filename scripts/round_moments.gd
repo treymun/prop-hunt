@@ -214,7 +214,7 @@ func _go_to(i: int, seconds: float) -> void:
 	var s: Array = _spots[i]
 	var who := _live(s)
 	if who == null and int(s[4]) >= 0: # found: the disguise it was hiding as, back where it stood
-		_stand_in = PropLibrary.make_visual(int(s[4]))
+		_stand_in = PropLibrary.make_visual(int(s[4]), game.tin_label(int(s[9]), int(s[4])))
 		add_child(_stand_in)
 		_stand_in.global_position = s[0]
 		_stand_in.rotation.y = float(s[5])
@@ -240,11 +240,11 @@ func _go_to(i: int, seconds: float) -> void:
 func _show_winners() -> void:
 	if _cam == null or str(game.status_text).to_lower().contains("void"):
 		return
-	var list: Array = [] # [form (-1 = the Last Stand sniper, -2 = a hunter), name, look, width]
+	var list: Array = [] # [form (-1 = the Last Stand sniper, -2 = a hunter), name, look (a tin: its label), width]
 	for s: Array in _spots:
 		if bool(s[3]):
 			var size := _size(s)
-			list.append([maxi(int(s[4]), -1), str(s[2]), 0, maxf(maxf(size.x, size.z), 0.7)])
+			list.append([maxi(int(s[4]), -1), str(s[2]), game.tin_label(int(s[9]), int(s[4])), maxf(maxf(size.x, size.z), 0.7)])
 	if list.is_empty():
 		var found := _spots.map(func(s: Array) -> int: return int(s[9])) # (a found prop that hunts on did not win)
 		for p: Node in game.all_players():
@@ -274,7 +274,7 @@ func _show_winners() -> void:
 		var who: Node3D
 		var top := 1.85
 		if int(w[0]) >= 0:
-			who = PropLibrary.make_visual(int(w[0]))
+			who = PropLibrary.make_visual(int(w[0]), int(w[2]))
 			top = PropLibrary.size(int(w[0])).y
 		elif int(w[0]) == -1:
 			who = PropLibrary.make_laststand_visual()

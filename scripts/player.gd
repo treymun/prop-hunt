@@ -401,6 +401,12 @@ func _form_height(form: int) -> float:
 	return HUMAN_HEIGHT if form < 0 else PropLibrary.size(form).y
 
 
+## The round number changed: a tin has another label now.
+func new_label() -> void:
+	if PropLibrary.has_label(current_form()):
+		_apply_form()
+
+
 func _apply_form() -> void:
 	if not _built or not is_inside_tree():
 		return
@@ -409,7 +415,8 @@ func _apply_form() -> void:
 		crouching = false
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
-	var key := "%d/%d/%s/%d" % [form, team, armed, look]
+	var label: int = _game().tin_label(peer_id, form) if form >= 0 else 0
+	var key := "%d/%d/%s/%d/%d" % [form, team, armed, look, label]
 	if key != _visual_key:
 		_visual_key = key
 		var morphing := form >= 0 and prop_anim != null and prop_anim.form != form and alive and not Fx.off()
@@ -438,7 +445,7 @@ func _apply_form() -> void:
 			_anim_prev_pos = global_position
 		else:
 			prop_anim = PropAnim.new()
-			prop_anim.setup(form, _game())
+			prop_anim.setup(form, _game(), label)
 			model.add_child(prop_anim)
 			if morphing:
 				prop_anim.pop()
@@ -1048,7 +1055,7 @@ func death_show(pos: Vector3, dir: Vector3) -> void:
 	var game := _game()
 	var yaw := Basis(Vector3.UP, model.rotation.y)
 	if team == PH.Team.PROP and not armed:
-		Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir)
+		Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir, game.tin_label(peer_id, current_form()))
 		# ...and the person who was hiding tumbles out of it.
 		var who := PropLibrary.make_lobby_visual(_lobby_slot())
 		game.add_child(who)
@@ -1357,6 +1364,8 @@ func _footsteps(is_self: bool) -> void:
 	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
 	if crouching:
 		vol -= 5.0
+	if not is_prop: # papers on the walls lift as a hunter runs by (never for a prop)
+		MapRooms.passing(p, heading.length() / get_physics_process_delta_time())
 	var under := _surface_under()
 	if under == AIR:
 		return # jumping or falling: no footstep (the landing thud covers touchdown); the stride carries on

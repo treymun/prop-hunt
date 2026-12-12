@@ -1215,6 +1215,7 @@ static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 ## The finish depends on the graphics quality: work it out again for the next map.
 static func refresh_graphics() -> void:
 	_model_fit.clear()
+	_label_mats.clear()
 
 
 ## material (PropFeel) -> [roughness, metallic, specular, bump texture, bumps per metre, bump strength]
@@ -1243,6 +1244,10 @@ static func _finish_model(id: int, model: Node, per_unit: float) -> void:
 			m.roughness = f[0]
 			m.metallic = f[1]
 			m.metallic_specular = f[2]
+			if m.resource_name == "label": # printed paper round a tin
+				m.roughness = 0.55
+				m.metallic = 0.0
+				continue
 			var bumpy: bool = big and f[3] != "" and Materials.quality() >= Materials.QUALITY_MEDIUM
 			m.detail_enabled = bumpy
 			if bumpy:
@@ -1255,8 +1260,56 @@ static func _finish_model(id: int, model: Node, per_unit: float) -> void:
 				m.uv2_scale = Vector3.ONE * float(f[4]) * per_unit
 
 
+const LABELLED := "Can Stack" # the prop that comes with one of LABELS labels (1.23.0: every tin was the same)
+const LABELS := 6
+static var _label_mats := {}
+
+
+## Which label a fake or look-alike tin standing at `at` has. Mixed up, with no pattern along a shelf: a player
+## disguised as a tin gets one by chance as well (player_label), so a label never tells who is who.
+static func label_at(at: Vector3) -> int:
+	return posmod(hash([roundi(at.x * 20.0), roundi(at.y * 20.0), roundi(at.z * 20.0)]), LABELS)
+
+
+static func has_label(form: int) -> bool:
+	return form >= 0 and str(PROPS[form]["name"]) == LABELLED
+
+
+## The label a player's tin disguise has: another one each round, the same on every screen.
+static func player_label(peer: int, round_no: int, form: int) -> int:
+	if not has_label(form):
+		return 0
+	return posmod(hash([peer, round_no, "label"]), LABELS)
+
+
+## Gives every "label" surface under `n` label number `label` (only tins have one).
+static func set_label(n: Node, label: int) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			if m == null or m.resource_name != "label":
+				continue
+			var key := [m, label]
+			if not _label_mats.has(key):
+				var other := m.duplicate() as StandardMaterial3D
+				other.uv1_offset.y += float(label) / LABELS
+				_label_mats[key] = other
+			mi.set_surface_override_material(i, _label_mats[key])
+	for c in n.get_children():
+		set_label(c, label)
+
+
 ## The prop's look as a Node3D (origin at the floor, centred). Shared meshes/materials.
-static func make_visual(id: int) -> Node3D:
+## `label` = which label a tin has (see label_at and player_label); other props have none.
+static func make_visual(id: int, label := 0) -> Node3D:
+	var vis := _visual(id)
+	if label > 0 and has_label(id):
+		set_label(vis, label)
+	return vis
+
+
+static func _visual(id: int) -> Node3D:
 	if _bare_visuals(): # practice-bot process: nobody sees it, skip loading ~400 MB of models
 		var bare := Node3D.new()
 		bare.name = "Visual"

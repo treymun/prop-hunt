@@ -790,7 +790,7 @@ static func shutdown() -> void:
 
 ## The prop flies apart: chunks of its own model, bits of its material, dust. All of it is gone within
 ## about two seconds, so no piece can be taken for a prop.
-static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3) -> void:
+static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, label := 0) -> void:
 	if off() or id < 0:
 		return
 	var s := PropLibrary.size(id)
@@ -801,6 +801,8 @@ static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3) -> 
 	for row: Array in _ready_chunks(id):
 		var mi := MeshInstance3D.new()
 		mi.mesh = row[0]
+		if label > 0:
+			PropLibrary.set_label(mi, label)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Materials.quality() >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var at: Vector3 = xf * (row[1] as Vector3)
 		var out := (at - c).normalized() if at.distance_to(c) > 0.01 else Vector3.UP

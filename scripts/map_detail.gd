@@ -153,6 +153,7 @@ class ZGuard:
 
 ## Collects boxes per surface kind and builds them as one ArrayMesh each.
 class Batch:
+	var map: Node3D
 	var tools := {} # kind -> SurfaceTool
 	var count := 0
 
@@ -236,6 +237,7 @@ static func dress(map: Node3D, d: Dictionary, map_id: int) -> void:
 	var n_furn := _furniture(furniture, d, boxes)
 	furniture.commit(map, "FurnitureDetail")
 	var decor := Batch.new()
+	decor.map = map
 	var n_decor := 0
 	var n_switch := 0
 	if map_id != 4: # the park has no building walls to decorate
@@ -601,12 +603,9 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 		"whiteboard":
 			var w := minf(maxw, 1.5)
 			_flat(b, base, nrm, axis, w + 0.06, 0.96, 0.025, Color(0.55, 0.57, 0.6), "metal")
-			_flat(b, base, nrm, axis, w, 0.9, 0.032, Color(0.95, 0.96, 0.96), "painted")
+			var g := _flat(b, base, nrm, axis, w, 0.9, 0.032, Color(0.94, 0.95, 0.94), "painted")
 			_flat(b, base + Vector3(0, -0.5, 0), nrm, axis, w * 0.7, 0.04, 0.08, Color(0.55, 0.57, 0.6), "metal")
-			for k in 3:
-				var off := (Vector3((float(k) - 1.0) * w * 0.25, 0.1 - 0.12 * float(k), 0) if axis == "x" else Vector3(0, 0.1 - 0.12 * float(k), (float(k) - 1.0) * w * 0.25))
-				_flat(b, base + off, nrm, axis, w * rng.randf_range(0.18, 0.3), 0.025, 0.036,
-					[Color(0.15, 0.3, 0.7), Color(0.75, 0.15, 0.15), Color(0.12, 0.12, 0.12)][k], "painted")
+			MapBoards.white(b.map, base + nrm * (0.034 + g), nrm, w - 0.02, 0.88)
 		"vent":
 			var vy := minf(top - 0.45, lv + 2.7)
 			var vb := Vector3(base.x, vy, base.z)
@@ -658,13 +657,8 @@ static func _poster(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vecto
 
 static func _notice(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vector3, axis: String, w: float, h: float) -> void:
 	_flat(b, c, nrm, axis, w + 0.05, h + 0.05, 0.025, Color(0.36, 0.25, 0.16), "wood")
-	_flat(b, c, nrm, axis, w, h, 0.03, Color(0.72, 0.56, 0.38), "fabric")
-	var notes := [Color(1.0, 0.92, 0.45), Color(0.6, 0.85, 1.0), Color(1.0, 0.65, 0.7), Color(0.98, 0.98, 0.96), Color(0.7, 0.95, 0.6)]
-	for k in rng.randi_range(4, 7):
-		var nw := rng.randf_range(0.12, 0.24)
-		var nh := rng.randf_range(0.14, 0.28)
-		var off := Vector3(0, rng.randf_range(-0.5, 0.5) * (h - nh - 0.06), 0) + _along(axis, rng.randf_range(-0.5, 0.5) * (w - nw - 0.06))
-		_flat(b, c + off, nrm, axis, nw, nh, 0.034 + 0.001 * float(k), notes[rng.randi() % notes.size()], "painted")
+	var g := _flat(b, c, nrm, axis, w, h, 0.03, Color(0.72, 0.56, 0.38), "fabric")
+	MapBoards.notes(b.map, c + nrm * (0.034 + g), nrm, w, h, MapBuilder._build_id)
 
 
 static func _along(axis: String, v: float) -> Vector3:
@@ -718,6 +712,7 @@ static func _switches(b: Batch, d: Dictionary, boxes: Array, map_id: int) -> int
 
 ## House windows: a curtain rail and two gathered drapes on the room side.
 static func _curtains(b: Batch, d: Dictionary) -> void:
+	var rooms := MapRooms.of(b.map)
 	var palette := [Color(0.62, 0.22, 0.2), Color(0.25, 0.36, 0.55), Color(0.82, 0.76, 0.6), Color(0.35, 0.48, 0.34)]
 	var i := 0
 	for w in d.get("windows", []):
@@ -735,14 +730,10 @@ static func _curtains(b: Batch, d: Dictionary) -> void:
 			var col: Color = palette[int(i / 2.0) % palette.size()]
 			var rail_w := s.x + 0.7
 			var top := c.y + s.y * 0.5 + 0.2
-			_flat(b, Vector3(face.x, top, face.z), nrm, axis, rail_w, 0.035, 0.035, Color(0.2, 0.18, 0.16), "metal")
+			_flat(b, Vector3(face.x, top, face.z) + nrm * 0.055, nrm, axis, rail_w, 0.035, 0.035, Color(0.2, 0.18, 0.16), "metal")
 			var drop := s.y + 0.55
 			for side: float in [-1.0, 1.0]:
 				var off := _along(axis, side * (s.x * 0.5 + 0.12))
-				var dc := Vector3(face.x, top - 0.04 - drop * 0.5, face.z) + off
-				# gathered drape: three folds a little in/out of line
-				for f in 3:
-					var fo := _along(axis, (float(f) - 1.0) * 0.1)
-					var fz := 0.03 + 0.03 * float((f + 1) % 2)
-					_flat(b, dc + fo + nrm * 0.01, nrm, axis, 0.12, drop, fz, col.darkened(0.08 * float(f % 2)), "fabric")
+				if rooms: # cloth that stirs (1.23.0: it was three flat boxes)
+					rooms.drape(Vector3(face.x, top - 0.015, face.z) + off + nrm * 0.055, nrm, 0.36, drop, col)
 			i += 1

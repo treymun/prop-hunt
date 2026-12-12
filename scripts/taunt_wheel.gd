@@ -57,7 +57,7 @@ func _process(_delta: float) -> void:
 		_shown = open
 		visible = open
 		for t: Array in _tags:
-			(t[3] as Clip).show_prop(me.current_form() if open else -1, game)
+			(t[3] as Clip).show_prop(me.current_form() if open else -1, game, game.tin_label(me.peer_id, me.current_form()))
 		if open:
 			print("[PH] %s: taunt wheel open" % Net.local_name)
 	if not open:
@@ -124,17 +124,17 @@ class Clip extends SubViewportContainer:
 		_stage.add_child(_cam)
 
 	## -1 = put it away.
-	func show_prop(form: int, game: Node) -> void:
+	func show_prop(form: int, game: Node, label := 0) -> void:
 		if form < 0 or DisplayServer.get_name() == "headless":
 			_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			return
 		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		if _anim == null or _anim.form != form:
+		if _anim == null or _anim.form != form or _anim.label != label:
 			if _anim != null:
 				_anim.get_parent().queue_free()
 			var turn := Node3D.new() # a little from the side, the way you see things lying about
 			_anim = PropAnim.new()
-			_anim.setup(form, game)
+			_anim.setup(form, game, label)
 			_anim.floats = false
 			turn.rotation.y = 0.5
 			turn.add_child(_anim)

@@ -43,7 +43,11 @@ var _close_t := 0.0
 var _match_best := {} # server: display name -> [form, seconds] of the disguise that hid them longest
 var taunt_log: Array = [] # local: [position, msec] of taunts heard (practice bots listen)
 var scan_log: Array = [] # local: our scanner results, newest last (practice bots read them)
-var round_num := 0
+var round_num := 0:
+	set(v):
+		round_num = v
+		for p in all_players() if players_root else []: # (a new round, another label: it may get here after the disguise did)
+			p.new_label()
 var status_text := "" # round result + recap lines, shown at ROUND_OVER
 var last_stand_id := 0 # peer id of the armed last prop this round (0 = none yet)
 var _round_props_start := 0
@@ -775,6 +779,11 @@ func all_players() -> Array:
 		if not p.is_queued_for_deletion():
 			out.append(p)
 	return out
+
+
+## Which label the tin has that this player is disguised as (0 for every other disguise).
+func tin_label(peer: int, form: int) -> int:
+	return PropLibrary.player_label(peer, round_num, form)
 
 
 func get_player(id: int) -> Node:
@@ -2602,7 +2611,7 @@ func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float, split := fal
 	cs.shape = PropLibrary.shape(form)
 	cs.position.y = s.y * 0.5
 	body.add_child(cs)
-	body.add_child(PropLibrary.make_visual(form))
+	body.add_child(PropLibrary.make_visual(form, tin_label(owner_id, form)))
 	clones_root.add_child(body)
 	var owner_p := get_player(owner_id)
 	if owner_p is PhysicsBody3D: # let the real prop walk out of its own clone
@@ -2675,6 +2684,7 @@ func _scanner_result(ids: Array) -> void:
 func _grenade_fx(pos: Vector3) -> void:
 	Sfx.play_at(self, "grenade", pos, 2.0)
 	Fx.explosion(self, pos)
+	MapRooms.blast(pos)
 	_jolt_decoys(pos, PH.GRENADE_RADIUS * 1.3)
 	var me := local_player()
 	if me and me.alive: # everybody near it feels it, hunter or prop
