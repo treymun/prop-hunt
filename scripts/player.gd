@@ -228,6 +228,7 @@ var _bot_freeze_left := 0.0
 var _bot_freeze_pos := Vector3.ZERO
 var _armed_walk_t := 0.0
 var _armed_walk_from := Vector3.ZERO
+var _armed_walk_dir := Vector3.FORWARD
 var _bot_freecam_state := 0 # --bot-freecam test hook: 0 waiting, 1 flying, 2 done
 var _bot_freecam_left := 0.0
 var _bot_freecam_time := 0.0
@@ -2480,8 +2481,17 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("armed-walk-test") and alive and armed: # test hook (smoke LS): can the new sniper walk away?
 		if _armed_walk_t <= 0.0:
 			_armed_walk_from = global_position
+			var room := -1.0 # the way with the most room: the bot faces the hunter, whatever stands in between
+			for k in 16:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 16.0)
+				var hit := KinematicCollision3D.new()
+				var far := hit.get_travel().length() if test_move(global_transform, way * 4.0, hit) else 4.0
+				if far > room:
+					room = far
+					_armed_walk_dir = way
 		_armed_walk_t += delta
-		_bot_move = Vector2(0, -1)
+		var ahead := Basis(Vector3.UP, -head.rotation.y) * _armed_walk_dir
+		_bot_move = Vector2(ahead.x, ahead.z)
 		if _armed_walk_t > 3.0:
 			Net.args.erase("armed-walk-test")
 			print("[PH] %s: armed walk test: %.1f m in 3 s, freeze %s" % [Net.local_name,

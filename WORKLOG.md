@@ -1813,3 +1813,33 @@ Found while testing: 1.22.0 crashed every time it was closed from the main menu.
 on worker threads and nothing cleaned those up there. Fixed in `menu_scene.gd`; new smoke scenario MN opens the menu in
 a window (all others are headless, which is why nobody saw it) and fails without the fix.
 The version stays 1.22.0: nothing on the network changed, and a new number would lock out the server and older copies.
+
+
+## 2026-12-12 - 1.23.0 hands, guns, flicker, Last Stand, main menu button, second picture review (Claude)
+Owner: better hands and how they hold the guns, fix z-fighting, Last Stand must stop acting like a prop, a way back to
+the main menu from a running game, remake the guns in Tripo ("the originals looked ... super low quality"), and the ten
+ideas of a second picture review. Rules in AGENTS.md "Looks (1.23.0)". No hitbox, speed, damage, timer or score changed.
+- Hands: five fingers with bones on every character; they close round each gun and work the magazine, handle, pump,
+  bolt and grenade. Torn sleeves and shoulders closed, an inside-out patch in the hips mended.
+- Guns: AK, shotgun and sniper made again from our own drawings (Tripo multiview, highest settings, about 210 credits
+  for the three). 42k triangles, 4K colour, normal and shine maps; before 12k and 2K (the older entry below says 4K: wrong).
+- Flicker: pictures hung twice, the old pond water under the new, doubled faces in 28 prop models, white flashes in
+  rain and snow. The checks photograph a view twice from a hair's breadth apart and count pixels that flip.
+- Last Stand: the sniper is never frozen and never taunts by itself. Esc: "Back to main menu" and "Quit to desktop" (a host with players in the game is asked first).
+- Review ideas: (1) grenade throw and pump in first person, (2) round-end, lobby and hunt texts out of the picture,
+  (3) shoulders, running and grip, (4) trees and hedges, (5) rooms that live, (6) the prop player's own view,
+  (7) ceilings and wood, (8) pond and snow, (9) four falls, flat guns, slow last find, (10) boards, signs, six tin labels.
+- Final check on all six maps (photographs, High and Low): trunks got real bark (they wore a stretched plank picture), the
+  black shade under firs and on near trunks is gone, curtain rails got brackets. The first flicker fix had left hairline
+  cracks in 28 prop models: they were parted again from the originals, neighbours moving along (`fix_model_flicker.py`).
+- `tools/map_check.gd` measures sign text with the letters that are on the sign (the signs have their own font now).
+- `_death_fx` carries how hard the shot hit, so 1.23.0 cannot play with 1.22.0.
+- The scanner's glow on the sniper moves with the body and the rifle (it stood still in one pose).
+Checked: every scenario of the smoke test once; LS and RL failed in that run. LS: the test sniper faces the nearest
+hunter and "walked away" straight into a cupboard (always at the Packing bay start). It now walks the way with the most
+room, still at least 2 m, six of six, 8 to 18 m. RL: the gunner found the last prop after 5 s, before its magazine was
+empty; five of five alone, nothing changed. Map checker OK on all six maps, 0.52 m2 of touching faces left in all of them.
+Fps while touring, High: Warehouse 289, Office 281, House 214, Supermarket 159, Playground 405, School 240; Low: 396,
+410, 334, 338, 771, 228.
+Not checked: a round between real people, many characters close together, snow and pond on Low and Medium, the prop view
+with a real mouse.
