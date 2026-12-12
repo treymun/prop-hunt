@@ -20,6 +20,7 @@ const SUITS := {
 static var _tools := {} # sheet name -> SurfaceTool while a map is being built
 static var _count := 0
 static var _hung: Array = [] # [cell, poster?, place]
+static var _spots: Array = [] # [place, facing, width, height] of everything hung so far
 static var held: Array[AABB] = [] # where the art hangs, so the z-fighting guard keeps its boxes behind it
 static var _mats := {}
 
@@ -32,6 +33,7 @@ static func begin() -> void:
 	_tools = {}
 	_count = 0
 	_hung = []
+	_spots = []
 	held = []
 
 
@@ -51,10 +53,23 @@ static func _pick(map_id: int, c: Vector3, poster: bool) -> int:
 	return list[i % list.size()]
 
 
+## Is there a picture here already? A frame can be in a map's own list and be found by fill_frames too.
+static func _taken(c: Vector3, n: Vector3, w: float, h: float) -> bool:
+	for s: Array in _spots:
+		var off: Vector3 = c - (s[0] as Vector3)
+		if (s[1] as Vector3).dot(n) > 0.9 and absf(off.dot(n)) < 0.06 and absf(off.y) < (h + float(s[3])) * 0.5 \
+				and (off - n * off.dot(n)).slide(Vector3.UP).length() < (w + float(s[2])) * 0.5:
+			return true
+	return false
+
+
 ## A picture with its middle at `c`, facing `n`. Tall shapes get a poster, wide ones a picture.
 static func hang(map_id: int, c: Vector3, n: Vector3, w: float, h: float, cell := -1) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if _taken(c, n, w, h): # two pictures in one frame flicker from one to the other
+		return
+	_spots.append([c, n, w, h])
 	var poster := h > w * 1.08
 	if cell < 0:
 		cell = _pick(map_id, c, poster)

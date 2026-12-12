@@ -8970,6 +8970,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	MapArt.begin()
 	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"], floor_kind)
 	for t in d["tints"]:
+		if t.size() > 4 and str(t[4]) == "water" and MapLife.of(map) != null:
+			continue # MapLife draws the real water there: two sheets that close flicker
 		var ty: float = float(t[2]) if t.size() > 2 and not (t[2] is String) else 0.01
 		var tt: float = float(t[3]) if t.size() > 3 else 0.02
 		_floor_tint(map, t[0], t[1], ty, tt, _tint_mat(t))

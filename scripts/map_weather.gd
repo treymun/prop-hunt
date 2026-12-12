@@ -224,8 +224,10 @@ func _decal(at: Vector3, size: Vector3, colour: Texture2D, orm: Texture2D, mix: 
 	d.texture_albedo = colour
 	d.texture_orm = orm
 	d.albedo_mix = mix
-	d.upper_fade = up_fade
-	d.lower_fade = 0.0
+	# never exactly 0: zero to the power zero is a broken pixel on the graphics card, and the glow
+	# smears one broken pixel into a white flash as big as a plate (seen in rain and snow until 1.23.0)
+	d.upper_fade = maxf(up_fade, 0.001)
+	d.lower_fade = 0.001
 	d.normal_fade = 0.72 # only what faces up
 	d.cull_mask = MapLight.DECALS_ON
 	add_child(d)
