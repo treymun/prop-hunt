@@ -81,6 +81,9 @@ var _step_t := [1.0, 1.0] # 0..1 through a turning step
 var _step_from := [0.0, 0.0]
 var _pitch := 0.0
 var _low := 0.0 # gun carried low while sprinting
+var _lag := 0.0 # the chest comes after a turn (radians); the head and an aimed gun do not
+var _yaw_was := 0.0
+var _shrug := [0.0, 0.0] # each shoulder, metres up
 var _since_fire := 10.0
 var _kick := 0.0
 var _kick_v := 0.0
@@ -289,6 +292,11 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
 	var want_low := 1.0 if gun and speed > 7.2 and not air and _since_fire > 0.7 and _reload < 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
+	var rate := angle_difference(_yaw_was, yaw) / maxf(delta, 0.001)
+	_yaw_was = yaw
+	if absf(rate) > 40.0: # put somewhere else, not turning
+		rate = 0.0
+	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
 	if gun == null:
 		_idle_look(delta, speed)
 	_pose(delta, dirv, speed, yaw)
@@ -344,13 +352,21 @@ func _pose(delta: float, dirv: Vector3, speed: float, yaw: float) -> void:
 	# --- trunk: undo the hips' turn, lean, and share out the aim
 	var look := _pitch
 	var chest_look := look * 0.4
-	var twist := sin(_phase * TAU) * _walk * lerpf(0.05, 0.12, _run) * (1.0 if gun == null else 0.35)
-	_turn(B.SPINE, B.HIPS, Vector3(-lean * 0.4 + chest_look * 0.4, -_hip_yaw * 0.5, -side * 0.3 + sway * 0.6))
-	_turn(B.CHEST, B.SPINE, Vector3(-lean * 0.25 + chest_look * 0.6 + breathe * 0.008 + _flinch.z * 0.22,
-		-_hip_yaw * 0.5 + twist, sway * 0.5 - _flinch.x * 0.2))
-	var head_pitch := look - chest_look + lean # level eyes, whatever the body does
-	_turn(B.NECK, B.CHEST, Vector3(head_pitch * 0.4, -twist * 0.5 + _glance * 0.4, 0))
-	_turn(B.HEAD, B.NECK, Vector3(head_pitch * 0.6, -twist * 0.5 + _glance * 0.6, side * 0.4))
+	var twist := sin(_phase * TAU) * _walk * lerpf(0.05, 0.15, _run) * (1.0 if gun == null else lerpf(0.4, 1.0, _low))
+	var beat := cos(_phase * TAU * 2.0 - 0.9) * _walk * (1.0 - _crouch * 0.6) # twice a stride: each foot lands
+	var jolt := beat * lerpf(0.008, 0.045, _run)
+	var tip := sin(_phase * TAU) * _walk * lerpf(0.012, 0.05, _run) * (1.0 if gun == null else lerpf(0.4, 1.0, _low))
+	_turn(B.SPINE, B.HIPS, Vector3(-lean * 0.4 + chest_look * 0.4, -_hip_yaw * 0.5 + _lag * 0.5, -side * 0.3 + sway * 0.6))
+	_turn(B.CHEST, B.SPINE, Vector3(-lean * 0.25 + chest_look * 0.6 + breathe * 0.008 + _flinch.z * 0.22 - jolt,
+		-_hip_yaw * 0.5 + twist + _lag * 0.5, sway * 0.5 - _flinch.x * 0.2 - tip))
+	var head_pitch := look - chest_look + lean + jolt * 0.7 # level eyes, whatever the body does
+	_turn(B.NECK, B.CHEST, Vector3(head_pitch * 0.4, -twist * 0.5 + _glance * 0.4 - _lag * 0.5, tip * 0.5))
+	_turn(B.HEAD, B.NECK, Vector3(head_pitch * 0.6, -twist * 0.5 + _glance * 0.6 - _lag * 0.6, side * 0.4 + tip * 0.4))
+	for i in 2: # shoulders ride up as the weight lands, most on the side that swings forward; breathing lifts both
+		var fore := sin(_phase * TAU) * (1.0 if i == 0 else -1.0)
+		_shrug[i] = (beat * 0.5 + 0.5 + fore * 0.4) * _walk * lerpf(0.004, 0.02, _run) + breathe * 0.0025 + absf(_lag) * 0.02
+	if gun:
+		_shrug[1] += clampf(_kick, 0.0, 0.1) * 0.16 + (1.0 - _low) * 0.008 # into the stock
 	_legs(delta, dirv, half, duty, yaw, stand)
 	if gun:
 		_gun_arms(breathe)
@@ -429,9 +445,15 @@ func _gun_arms(breathe: float) -> void:
 	var th := smoothstep(0.0, 0.2, _throw) * (1.0 - smoothstep(0.75, 1.0, _throw)) if _throw >= 0.0 else 0.0
 	var pm := work_curve(_pump)
 	var run := sin(_phase * TAU) * _walk
-	var rot := Vector3(_pitch * (1.0 - low * 0.6) + _kick * 0.9 - low * 0.5 - th * 0.35 - rl * 0.12 + breathe * 0.006,
-		low * 0.65 + rl * 0.3 + th * 0.4 + run * 0.03, rl * 0.45 + low * 0.2 + pm * (0.12 if gun_kind == 2 else 0.05))
-	var off := Vector3(-low * 0.02, -low * 0.1 - raise * 0.1 - rl * 0.03 + absf(run) * 0.008, _kick * 0.75 + low * 0.03)
+	# Sprinting it hangs across the body and swings with the shoulders. Aimed, it only rolls about its own
+	# barrel when the body turns: the muzzle stays on the spot the hunter looks at.
+	var swing := run * _low * lerpf(0.5, 1.0, _run)
+	var thump := cos(_phase * TAU * 2.0 - 0.5) * _walk * _low * _run
+	var rot := Vector3(_pitch * (1.0 - low * 0.6) + _kick * 0.9 - low * 0.58 - th * 0.35 - rl * 0.12 + breathe * 0.006 + thump * 0.07,
+		low * 0.72 + rl * 0.3 + th * 0.4 + run * 0.03 * (1.0 - _low) + swing * 0.2 + _lag * _low * 0.8,
+		rl * 0.45 + low * 0.24 + pm * (0.12 if gun_kind == 2 else 0.05) + swing * 0.14 + _lag * 0.3)
+	var off := Vector3(-low * 0.02 - _low * 0.03 + swing * 0.05, -low * 0.15 - raise * 0.06 - rl * 0.03 + absf(run) * 0.008 - thump * 0.025,
+		_kick * 0.75 - low * 0.05 - _low * 0.03) # (clear of the upper arm)
 	var rb := Basis.from_euler(rot)
 	var g := Transform3D(rb, at + rb * off) * Transform3D(Basis.IDENTITY, -_sh)
 	mount.transform = g * _mount_rest
@@ -683,6 +705,8 @@ func _bend_fingers() -> void:
 func _limb(b: int, target: Vector3, pole_rest: Vector3, pole: Vector3) -> void:
 	var parent: int = PARENTS[b]
 	var a := _d[parent] * _j[b]
+	if b == B.UAL or b == B.UAR:
+		a.y += _shrug[0 if b == B.UAL else 1]
 	var r := solve(_j[b], _j[b + 1], _j[b + 2], pole_rest, a, target, pole)
 	_d[b] = r[0]
 	_d[b + 1] = r[1]

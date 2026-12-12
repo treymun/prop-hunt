@@ -182,8 +182,20 @@ def under(h, g):
 	wrap(h, g, "Middle", -1)
 	wrap(h, g, "Ring", 1)
 	wrap(h, g, "Little", 4, limit=(52, 62, 40))
+	if h.pose["Index"][3] < 35: # its root touched before it could close: lay it beside the middle finger
+		pts, fr = h.joints("Middle")
+		tip = pts[3] - (h.Q @ fr[2][:, 1]) * H.radii("Middle")[3] * SCALE * 0.9
+		reach(h, g, "Index", tip + np.array((0.0, 0.021, 0.0)), (-12, -8, -20, 10, 8), (6, 6, 70, 95, 65), (-3, 0, 14, 50, 45), None, tries=6000)
 
 
+def across(p, yaw, pitch, roll, more):
+	"""A hand under the gun turned `more` degrees further across it, with its palm in the same place."""
+	a, b = R(yaw, pitch, roll), R(yaw + more, pitch, roll)
+	mid = np.array((0.0, 0.058, 0.0)) * SCALE
+	return Hand(np.array(p) + a @ mid - b @ mid, b)
+
+
+ACROSS = 24 # enough for the first finger to come round the side as well
 GRIPS = {}
 
 
@@ -209,7 +221,7 @@ def ak_right(g):
 
 @grip("ak_left", "ak", True)
 def ak_left(g):
-	h = Hand((0.084, 0.248, -0.095), R(42, 6, 148))
+	h = across((0.084, 0.248, -0.095), 42, 6, 148, ACROSS)
 	seat(h, g, (-0.45, 0, 0.9), 0.002)
 	under(h, g)
 	reach(h, g, "Thumb", (0.044, 0.385, 0.000), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
@@ -239,7 +251,7 @@ def shotgun_right(g):
 
 @grip("shotgun_left", "shotgun", True)
 def shotgun_left(g):
-	h = Hand((0.088, 0.265, -0.080), R(48, 4, 148))
+	h = across((0.088, 0.265, -0.080), 48, 4, 148, ACROSS)
 	seat(h, g, (-0.45, 0, 0.9), 0.002)
 	under(h, g)
 	reach(h, g, "Thumb", (0.044, 0.385, 0.008), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
