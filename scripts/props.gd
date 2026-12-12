@@ -1219,10 +1219,10 @@ static func refresh_graphics() -> void:
 
 ## material (PropFeel) -> [roughness, metallic, specular, bump texture, bumps per metre, bump strength]
 const FINISH := {
-	"wood": [0.62, 0.0, 0.4, "wood", 1.2, 0.55], "cloth": [0.95, 0.0, 0.2, "fabric", 3.0, 0.6],
-	"paper": [0.85, 0.0, 0.25, "plaster", 1.5, 0.45], "glass": [0.3, 0.05, 0.55, "", 0.0, 0.0],
+	"wood": [0.66, 0.0, 0.3, "wood", 1.2, 0.3], "cloth": [0.95, 0.0, 0.2, "fabric", 3.0, 0.6],
+	"paper": [0.88, 0.0, 0.2, "plaster", 1.5, 0.2], "glass": [0.3, 0.05, 0.55, "", 0.0, 0.0],
 	"ceramic": [0.22, 0.0, 0.55, "", 0.0, 0.0], "plant": [0.8, 0.0, 0.3, "", 0.0, 0.0],
-	"plastic": [0.42, 0.0, 0.45, "painted_metal", 1.6, 0.4], "metal": [0.4, 0.25, 0.55, "painted_metal", 1.2, 0.45],
+	"plastic": [0.42, 0.0, 0.45, "painted_metal", 1.6, 0.18], "metal": [0.4, 0.25, 0.55, "painted_metal", 1.2, 0.2],
 }
 
 

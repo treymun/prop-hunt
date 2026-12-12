@@ -17,17 +17,21 @@ const QUALITY_HIGH := 2
 # roughness, metallic, triplanar scale (1 / metres), normal strength, specular
 const KINDS := {
 	"concrete": {"rough": 0.93, "metal": 0.0, "scale": 0.32, "bump": 0.8, "spec": 0.25},
-	"plaster": {"rough": 0.9, "metal": 0.0, "scale": 0.4, "bump": 0.7, "spec": 0.4},
+	"plaster": {"rough": 0.9, "metal": 0.0, "scale": 0.4, "bump": 0.45, "spec": 0.25},
+	# a ceiling is matte whatever it is made of; "as" = what it still sounds like, "tex" = whose textures
+	"ceiling": {"rough": 0.97, "metal": 0.0, "scale": 0.5, "bump": 0.3, "spec": 0.08, "as": "painted"},
+	"ceiling_metal": {"rough": 0.97, "metal": 0.0, "scale": 0.5, "bump": 0.3, "spec": 0.08, "as": "painted_metal", "tex": "ceiling"},
 	"wood_floor": {"rough": 0.6, "metal": 0.0, "scale": 0.5, "bump": 1.0, "spec": 0.38},
-	"wood": {"rough": 0.62, "metal": 0.0, "scale": 0.65, "bump": 0.8, "spec": 0.45},
+	"wood": {"rough": 0.62, "metal": 0.0, "scale": 0.65, "bump": 0.35, "spec": 0.3},
+	"wood_up": {"rough": 0.62, "metal": 0.0, "scale": 0.65, "bump": 0.35, "spec": 0.3, "as": "wood"}, # the grain the other way
 	"tile": {"rough": 0.42, "metal": 0.0, "scale": 0.3, "bump": 1.0, "spec": 0.45},
 	"vinyl": {"rough": 0.78, "metal": 0.0, "scale": 0.4, "bump": 0.7, "spec": 0.2},
 	"carpet": {"rough": 1.0, "metal": 0.0, "scale": 1.3, "bump": 0.9, "spec": 0.12},
 	"grass": {"rough": 1.0, "metal": 0.0, "scale": 0.25, "bump": 0.9, "spec": 0.18},
 	"asphalt": {"rough": 0.91, "metal": 0.0, "scale": 0.24, "bump": 1.0, "spec": 0.3},
 	"metal": {"rough": 0.34, "metal": 0.85, "scale": 0.65, "bump": 0.5, "spec": 0.8},
-	"painted_metal": {"rough": 0.48, "metal": 0.22, "scale": 0.8, "bump": 0.5, "spec": 0.55},
-	"painted": {"rough": 0.72, "metal": 0.0, "scale": 0.9, "bump": 0.6, "spec": 0.4},
+	"painted_metal": {"rough": 0.48, "metal": 0.22, "scale": 0.8, "bump": 0.25, "spec": 0.45},
+	"painted": {"rough": 0.72, "metal": 0.0, "scale": 0.9, "bump": 0.3, "spec": 0.3},
 	"glass": {"rough": 0.06, "metal": 0.3, "scale": 1.0, "bump": 0.0, "spec": 0.9, "transparent": true},
 	"fabric": {"rough": 0.96, "metal": 0.0, "scale": 1.1, "bump": 0.8, "spec": 0.2},
 	"brick": {"rough": 0.9, "metal": 0.0, "scale": 0.96, "bump": 1.0, "spec": 0.25},
@@ -67,6 +71,19 @@ static func has_kind(kind: String) -> bool:
 	return KINDS.has(kind)
 
 
+## What a box of this surface needs where it is: a slab overhead is a matte ceiling, and the grain of
+## wood runs along the longest side.
+static func for_box(kind: String, center: Vector3, size: Vector3) -> String:
+	if size.y <= 0.4 and center.y > 2.2 and minf(size.x, size.z) > 1.5:
+		if kind == "painted_metal":
+			return "ceiling_metal"
+		if kind == "painted" or kind == "plaster":
+			return "ceiling"
+	if kind == "wood" and (size.y > maxf(size.x, size.z) or (size.y < 0.15 and size.z > size.x * 1.2)):
+		return "wood_up"
+	return kind
+
+
 ## One shared material for a surface kind and tint. `world` = true uses world-space
 ## triplanar coordinates (maps); false uses object space (props that move around).
 static func surface(kind_name: String, color: Color, world := true, emit_energy := 0.0) -> StandardMaterial3D:
@@ -77,7 +94,7 @@ static func surface(kind_name: String, color: Color, world := true, emit_energy 
 		return _materials[key]
 	var d: Dictionary = KINDS[kind]
 	var m := StandardMaterial3D.new()
-	m.resource_name = "mat_%s" % kind
+	m.resource_name = "mat_%s" % d.get("as", kind) # footsteps and bullet marks ask for it
 	m.albedo_color = color
 	m.roughness = float(d["rough"])
 	m.metallic = float(d["metal"])
@@ -90,12 +107,12 @@ static func surface(kind_name: String, color: Color, world := true, emit_energy 
 	m.uv1_offset = Vector3(0.17, 0.31, 0.07)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if q >= QUALITY_MEDIUM and float(d["bump"]) > 0.0: # (glass has no texture)
-		m.albedo_texture = _surface_texture(kind)
+		m.albedo_texture = _surface_texture(str(d.get("tex", kind)))
 		m.roughness = 1.0 # the texture's alpha holds how rough each spot is
 		m.roughness_texture = m.albedo_texture
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
 		m.normal_enabled = true
-		m.normal_texture = _normal_texture(kind)
+		m.normal_texture = _normal_texture(str(d.get("tex", kind)))
 		m.normal_scale = float(d["bump"]) * (1.0 if q >= QUALITY_HIGH else 0.55)
 	if bool(d.get("transparent", false)):
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -186,7 +203,7 @@ static func warm_step() -> bool:
 		return false
 	var kind := str(keys[_warm_index])
 	_warm_index += 1
-	if float((KINDS[kind] as Dictionary)["bump"]) > 0.0:
+	if float((KINDS[kind] as Dictionary)["bump"]) > 0.0 and not (KINDS[kind] as Dictionary).has("tex"):
 		_surface_texture(kind)
 		_normal_texture(kind)
 	return true

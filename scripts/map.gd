@@ -10110,7 +10110,7 @@ static func _solid(map: Node3D, center: Vector3, size: Vector3, color: Color, ki
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var wall := WallLooks.for_box(color, kind)
-	mi.material_override = wall if wall != null else _surface_material(color, kind)
+	mi.material_override = wall if wall != null else Materials.surface(Materials.for_box(kind if kind != "" else Materials.guess_block(color), center, size), color)
 	body.add_child(mi)
 	map.add_child(body)
 
@@ -10272,7 +10272,7 @@ static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Colo
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var wall := WallLooks.for_panel(color, kind)
-	mi.material_override = wall if wall != null else PropLibrary.color_material(color, false, kind)
+	mi.material_override = wall if wall != null else PropLibrary.color_material(color, false, Materials.for_box(kind if kind != "" else "painted", center, size))
 	mi.position = center
 	if kind == "glass": # skylights must let the sun through, not shade the whole roof
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -158,6 +158,7 @@ class Batch:
 
 	## Returns how far the z-fighting guard made the box stand out on each side.
 	func box(center: Vector3, size: Vector3, color: Color, kind := "painted") -> float:
+		kind = Materials.for_box(kind, center, size)
 		var st: SurfaceTool = tools.get(kind)
 		if st == null:
 			st = SurfaceTool.new()

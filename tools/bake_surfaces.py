@@ -96,6 +96,15 @@ def plaster():
     save("plaster", tone(v), 0.9 + peel * 0.02, peel * 0.7 + trowel * 0.8, 0.75)
 
 
+def ceiling():
+    """Flat and matte, with the pinholes of ceiling board: nothing for a lamp to streak across."""
+    n = 1024
+    holes = step(2.5, 3.1, noise(n, 0.4, 90, 300))
+    fine = noise(n, 1.0, 80, 350)
+    val = 0.95 + noise(n, 2.6, 1, 6) * 0.004 + fine * 0.006 - holes * 0.1
+    save("ceiling", tone(val), np.full((n, n), 0.97), fine * 0.12 - holes * 1.0, 0.6)
+
+
 def planks(name, rows, n, gap, warm, gloss, vertical=False, flat=False):
     u, v = grid(n)
     ry = v * rows
@@ -130,15 +139,18 @@ def planks(name, rows, n, gap, warm, gloss, vertical=False, flat=False):
     save(name, rgb, rough, h, 0.8)
 
 
-def wood():
+def wood(name="wood"):
     n = 1024
     u, v = grid(n)
-    g = noise(n, 1.5, 4, 300, 1.0, 0.06)
-    fine = noise(n, 0.9, 40, 420, 1.0, 0.04)
+    g = noise(n, 1.7, 2, 200, 1.0, 0.025)  # long fibres: short ones read as leather
+    fine = noise(n, 1.0, 12, 300, 1.0, 0.018)
     wave = noise(n, 2.8, 1, 8, 1.0, 0.4)
     rings = np.sin((v * 9 + wave * 1.1) * 6.283)
     val = 0.87 + g * 0.032 + fine * 0.018 + rings * 0.03
-    save("wood", np.dstack([val * 1.01, val, val * (0.985 - rings * 0.01)]), 0.58 - rings * 0.05 + g * 0.03, g * 0.4 + fine * 0.5 + rings * 0.3, 0.8)
+    rgb, rough, h = np.dstack([val * 1.01, val, val * (0.985 - rings * 0.01)]), 0.62 - rings * 0.04 + g * 0.02, g * 0.45 + fine * 0.3 + rings * 0.3
+    if name == "wood_up":  # the same board stood on its end
+        rgb, rough, h = rgb.transpose(1, 0, 2), rough.T, h.T
+    save(name, rgb, rough, h, 0.8)
 
 
 def tile(name, cols, rows, gloss, gap=0.018, tone_var=0.07, n=1024, shift=0.0, grout=0.5, dome=0.0):
@@ -241,8 +253,8 @@ def metal():
 
 def painted_metal():
     n = 512
-    peel = noise(n, 1.2, 30, 100)
-    cl = noise(n, 2.4, 1, 8)
+    peel = noise(n, 1.2, 60, 160)
+    cl = noise(n, 2.4, 1, 8) * 0.4
     scr = step(3.0, 3.5, noise(n, 0.7, 20, 200, 0.12, 1.0))
     save("painted_metal", tone(0.95 + cl * 0.012 - scr * 0.2), 0.42 + cl * 0.05 + scr * 0.25, peel * 0.5 - scr, 0.6)
 
@@ -251,7 +263,7 @@ def painted():
     n = 512
     br = noise(n, 1.4, 10, 160, 0.2, 1.0)
     cl = noise(n, 2.4, 1, 8)
-    save("painted", tone(0.95 + cl * 0.012 + br * 0.008), 0.66 + cl * 0.04 + br * 0.03, br * 0.6, 0.6)
+    save("painted", tone(0.95 + cl * 0.012 + br * 0.008), 0.7 + cl * 0.015 + br * 0.02, br * 0.6, 0.6)
 
 
 def dirt():
@@ -339,6 +351,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     jobs = {"concrete": concrete, "plaster": plaster, "wood_floor": lambda: planks("wood_floor", 14, 1024, 0.05, 0.55, 0.46),
             "boards": lambda: planks("boards", 10, 1024, 0.07, 0.5, 0.55, True, True), "wood": wood,
+            "wood_up": lambda: wood("wood_up"), "ceiling": ceiling,
             "tile": lambda: tile("tile", 8, 8, 0.24, 0.022, 0.07, 1024, 0.0, 0.5, 0.6),
             "metro": lambda: tile("metro", 6, 12, 0.16, 0.035, 0.05, 1024, 0.5, 0.74, 1.4),
             "checker": lambda: tile("checker", 2, 2, 0.24, 0.016, 0.05, 512, 0.0, 0.5, 0.25),
@@ -346,5 +359,5 @@ if __name__ == "__main__":
             "painted_metal": painted_metal, "painted": painted, "dirt": dirt, "brick": brick, "block": block,
             "paper_stripe": paper_stripe, "paper_leaf": paper_leaf, "grime": grime}
     for k in (sys.argv[1:] or list(jobs)):
-        rng = np.random.default_rng(1234 + sum(map(ord, k)))
+        rng = np.random.default_rng(1234 + sum(map(ord, k.removesuffix("_up"))))
         jobs[k]()
