@@ -750,6 +750,16 @@ func _apply() -> void:
 	apply_deltas(sk, _bone, _rest, _d)
 
 
+## Stands exactly like `other` (the scanner's glow over the Last Stand sniper).
+func mirror(other: HunterBody) -> void:
+	for i in sk.get_bone_count():
+		sk.set_bone_pose(i, other.sk.get_bone_pose(i))
+	mount.transform = other.mount.transform
+	if gun and other.gun:
+		gun.transform = other.gun.transform
+	position = other.position
+
+
 static func apply_deltas(s: Skeleton3D, bones: PackedInt32Array, rest: Array[Transform3D], d: Array[Transform3D]) -> void:
 	var g: Array[Transform3D] = []
 	for i in COUNT:

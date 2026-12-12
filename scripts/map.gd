@@ -8255,10 +8255,10 @@ static func _def_school() -> Dictionary:
 	var chart_cols: Array[Color] = [Color(0.85, 0.45, 0.4), Color(0.95, 0.75, 0.35), Color(0.5, 0.75, 0.5), Color(0.45, 0.6, 0.85)]
 	for ci2 in 18:
 		for ri2 in 5:
-			if ri2 > 0 and ci2 > 1 and ci2 < 12 and ri2 < 2:
+			if (ri2 == 0 and ci2 > 0 and ci2 < 17) or (ri2 in [1, 2] and ci2 > 1 and ci2 < 12):
 				continue # the gap in the top rows of a periodic table
-			panels.append([Vector3(4.235, 1.72 + float(ri2) * 0.15, -14.15 + float(ci2) * 0.088), Vector3(0.01, 0.12, 0.075),
-				chart_cols[(ci2 / 5 + ri2) % chart_cols.size()]])
+			panels.append([Vector3(4.232, 2.35 - float(ri2) * 0.15, -12.652 - float(ci2) * 0.088), Vector3(0.026, 0.1, 0.062),
+				chart_cols[0 if ci2 < 2 else (1 if ci2 < 12 else (2 if ci2 < 17 else 3))]])
 	# Library: reading lamp glow strip and a notice board by the corridor door.
 	panels.append([Vector3(0.62, 2.1, -9.4), Vector3(0.02, 0.9, 1.4), Color(0.45, 0.32, 0.2), "wood"])
 	for note: Array in [[-9.75, 2.25, Color(0.95, 0.95, 0.88)], [-9.15, 2.0, Color(0.92, 0.85, 0.55)]]:

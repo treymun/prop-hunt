@@ -3,7 +3,8 @@
 Generated models often hold two sheets in one place: back to back on a double-sided material (the
 glass door of the Mini Fridge, spoke fans on the Bicycle) or a label drawn in the same plane as the
 box under it. The graphics card then picks one or the other per pixel and the surface flickers.
-Every such triangle is moved out along its own normal by under a thousandth of the model's size.
+Every such triangle is moved out along its own normal by under a thousandth of the model's size, and
+its neighbours come along at the corners they share, so no hairline crack opens beside it.
 
     python tools/fix_model_flicker.py [--dry] [name ...]      (names as in assets/props/NAME.glb)
 
@@ -63,7 +64,8 @@ def store(doc, data, i, arr, target):
 
 
 def moves(pos, tri, two_sided):
-    """How far each triangle has to move along its normal (in model sizes)."""
+    """How far each triangle has to move along its normal (in model sizes), and which ones have to stay: what a
+    moved label lies on."""
     size = np.ptp(pos, axis=0).max()
     a = pos[tri] / size
     e1, e2 = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]
@@ -75,6 +77,7 @@ def moves(pos, tri, two_sided):
     den = np.maximum(d11 * d22 - d12 ** 2, 1e-30)
     lo, hi = a.min(1) - NEAR, a.max(1) + NEAR
     out = np.zeros(len(tri))
+    stay = np.zeros(len(tri), bool)
     for k in np.nonzero(live)[0]:
         c = live & (np.abs(n @ n[k]) > 0.995) & (lo <= hi[k]).all(1) & (hi >= lo[k]).all(1)
         c[k] = False
@@ -93,7 +96,58 @@ def moves(pos, tri, two_sided):
                         out[k] = max(out[k], PUSH)
                 elif area[k] < area[q] or (area[k] == area[q] and k > q): # the smaller one is the label
                     out[k] = max(out[k], PUSH * 1.5)
-    return out, size, n, area
+                    stay[q] = True
+    return out, stay & (out == 0), size, n, area
+
+
+def offsets(pos, tri, push, stay, size, n, area):
+    """Where the corners of the moving triangles and of their neighbours go: {triangle: 3 x 3 offsets}.
+    Round each point the triangles that hang together edge by edge move as one; the sheet behind is not one of them."""
+    _, spot = np.unique(np.round(pos / size * 8000).astype(np.int64), axis=0, return_inverse=True)
+    spot = spot.reshape(-1)[tri]
+    use = [k for k in np.nonzero((area > 1e-9) & ~stay)[0] if len(set(spot[k])) == 3]
+    edges = {}
+    for k in use:
+        for c in range(3):
+            edges.setdefault((spot[k, c], spot[k, (c + 1) % 3]), []).append((k, c))
+    root = {}
+
+    def find(x):
+        while root.setdefault(x, x) != x:
+            root[x] = root[root[x]]
+            x = root[x]
+        return x
+
+    for (p, q), there in edges.items():
+        back = edges.get((q, p), [])
+        pairs = sorted(((-(n[k] @ n[j]), k, c, j, d) for k, c in there for j, d in back), key=lambda x: x[0])
+        seen = set()
+        for _, k, c, j, d in pairs: # the two that go on most smoothly into each other belong together
+            if (k, 0) in seen or (j, 1) in seen:
+                continue
+            seen |= {(k, 0), (j, 1)}
+            root[find((k, c))] = find((j, (d + 1) % 3))
+            root[find((k, (c + 1) % 3))] = find((j, d))
+    way, far = {}, {}
+    for k in np.nonzero(push > 0)[0]:
+        for c in range(3):
+            r = find((k, c))
+            way[r] = way.get(r, 0) + n[k] * push[k]
+            far[r] = max(far.get(r, 0), push[k])
+    out = {}
+    total = area.sum()
+    for k in use:
+        move = np.zeros((3, 3))
+        for c in range(3):
+            r = find((k, c))
+            if r in way and np.linalg.norm(way[r]) > 0.5 * far[r]:
+                move[c] = way[r] / np.linalg.norm(way[r]) * far[r] * size
+        moved = (move @ n[k] > 0).sum()
+        if push[k] > 0 and (moved == 0 or (moved == 1 and area[k] > 0.0015 * total)): # a sheet with hardly a point inside
+            move[:] = n[k] * push[k] * size
+        if move.any():
+            out[k] = move
+    return out
 
 
 def fix(path, dry):
@@ -106,22 +160,32 @@ def fix(path, dry):
             pos = fetch(doc, data, prim["attributes"]["POSITION"]).astype(np.float64)
             tri = fetch(doc, data, prim["indices"]).reshape(-1, 3).astype(np.int64)
             mat = doc["materials"][prim["material"]] if "material" in prim else {}
-            push, size, n, area = moves(pos, tri, mat.get("doubleSided", False))
+            push, stay, size, n, area = moves(pos, tri, mat.get("doubleSided", False))
             bad = np.nonzero(push > 0)[0]
             share = area[bad].sum() / area.sum() * 100
             if share < 0.15:
                 continue
             told.append("%d of %d faces, %.1f%% of the surface" % (len(bad), len(tri), share))
-            # these triangles get corners of their own, moved out along the face
-            corners = tri[bad].reshape(-1)
+            # moved corners become points of their own, shared by all that move the same way
+            corners, shift, known = [], [], {}
             base = len(pos)
+            for k, move in offsets(pos, tri, push, stay, size, n, area).items():
+                for c in range(3):
+                    if not move[c].any():
+                        continue
+                    key = (tri[k, c], *np.round(move[c] / size * 1e6).astype(int))
+                    if key not in known:
+                        known[key] = base + len(corners)
+                        corners.append(tri[k, c])
+                        shift.append(move[c])
+                    tri[k, c] = known[key]
+            corners, shift = np.array(corners), np.array(shift)
             for name, acc in list(prim["attributes"].items()):
                 arr = fetch(doc, data, acc)
                 extra = arr[corners].copy()
                 if name == "POSITION":
-                    extra = (pos[corners] + np.repeat(n[bad] * (push[bad] * size)[:, None], 3, 0)).astype(arr.dtype)
+                    extra = (pos[corners] + shift).astype(arr.dtype)
                 prim["attributes"][name] = store(doc, data, acc, np.concatenate([arr, extra]), 34962)
-            tri[bad] = base + np.arange(len(corners)).reshape(-1, 3)
             kind = np.uint32 if base + len(corners) > 65535 else np.uint16
             new = store(doc, data, prim["indices"], tri.reshape(-1, 1).astype(kind), 34963)
             doc["accessors"][new]["componentType"] = 5125 if kind is np.uint32 else 5123

@@ -1015,6 +1015,8 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.6
 	var yaw := model.rotation.y
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
+	if _scan_glow is HunterBody and is_instance_valid(_scan_glow):
+		(_scan_glow as HunterBody).mirror(body)
 
 
 ## Which look and shirt this player wears in the lobby: their place in the player list, the same on every PC.
