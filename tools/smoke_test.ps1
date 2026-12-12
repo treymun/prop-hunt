@@ -9,6 +9,7 @@
 #               The dead bot also flies the spectator free camera (--bot-freecam).
 #   Scenario L: Last Stand disabled with --last-stand=0; the last prop must never get the sniper.
 #   Scenario S: a 1-prop round (2 players); the lone prop is armed when the hunt clock is at 30 s.
+#   Scenario LS: a frozen prop becomes the Last Stand sniper: the freeze lets go, it walks, it never auto-taunts.
 #   Scenario T: a calm 32 s hunt crosses the 30 s mark; the client must beep/log the warning;
 #               the prop bot toggles freeze and must not move while frozen (--bot-freeze-toggle).
 #   Scenario G: a hunter bot switches to the shotgun and fires its pellet rays.
@@ -49,7 +50,7 @@
 #   Scenario MN: the main menu in a small window (1.22.0 crashed each time it was closed from there, and every
 #               other scenario is headless): its music plays, stops for a game, comes back after it, clean exit.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -338,6 +339,31 @@ if ($Only -eq "" -or $Only -eq "S") {
         Check ($st -match "Prop is out of rifle rounds - a prop again as a .+ \(\d+/\d+ hp\)") "S: the empty sniper stayed armed"
     }
     Check (((Read-Log $c1) + (Read-Log $c2)) -notmatch "\[sniper\] \S+ \(the ") "S: the sniper kill feed named its disguise"
+}
+
+# ---------------- Scenario LS: the Last Stand sniper is a person, not a prop (frozen when it is armed, then quiet)
+if ($Only -eq "" -or $Only -eq "LS") {
+    $port = 25500 + (Get-Random -Maximum 90)
+    $s = Start-Godot "LS_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--ratio=2", "--auto-taunt=3",
+        "--hide-time=3", "--hunt-time=40", "--first-hunter=Hunter", "--quit-after=45")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-hold-fire", "--no-taunt", "--quit-on-disconnect", "--quit-after=50")
+    $c1 = Start-Godot "LS_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "LS_prop" (@("--name=Prop", "--bot-freeze", "--armed-walk-test") + $opts)
+    Wait-All @($s, $c1, $c2) 60
+    Show @($s, $c1, $c2)
+    $st = Read-Log $s
+    $pt = Read-Log $c2
+    foreach ($r in @($s, $c1, $c2)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR") "LS: $($r.Name) had script errors" }
+    $at = $st.IndexOf("SOLO LAST STAND: Prop is armed")
+    Check ($at -gt 0) "LS: the lone prop was never armed"
+    if ($at -gt 0) {
+        Check ($st.Substring(0, $at) -match "Prop auto-taunted \(frozen\)") "LS: the frozen prop did not auto-taunt before it was armed"
+        Check ($st.Substring($at) -notmatch "Prop auto-taunted") "LS: the armed sniper still auto-taunted"
+    }
+    Check ($pt -match "Prop: freeze off \(armed\)") "LS: arming a frozen prop did not let go of it"
+    $m = [regex]::Match($pt, "armed walk test: ([\d.]+) m in 3 s, freeze (\w+)")
+    Check ($m.Success -and $m.Groups[2].Value -eq "off" -and [double]$m.Groups[1].Value -ge 2.0) "LS: the new sniper could not walk away ($($m.Value))"
 }
 
 # ---------------- Scenario T: timer warnings (calm hunt, no hunters, crosses 30 s)

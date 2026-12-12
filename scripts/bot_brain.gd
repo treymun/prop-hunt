@@ -309,6 +309,8 @@ func _room_of(pos: Vector3) -> String:
 ## turned off the square, standing in the open, floating, or a kind the room has none of.
 ## The same test for decoys and disguised players: the bot cannot tell them apart by it.
 func _oddness(obj: Node3D, id: int) -> float:
+	if id < 0:
+		return 1.0 # the armed Last Stand sniper: a person, not a prop
 	var iid := obj.get_instance_id()
 	var pos: Vector3 = obj.global_position
 	var yaw: float = obj.model.rotation.y if obj.has_method("current_form") else obj.global_rotation.y

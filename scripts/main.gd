@@ -16,6 +16,12 @@ var _pause_card: PanelContainer # slapped in when the settings open
 var _last_hover_ms := 0
 var _resume_btn: Button # "Resume" in a game, "Back" when the settings were opened from the main menu
 var _leave_btn: Button
+var _quit_btn: Button
+var _pause_title: Control
+var _pause_game_title: Control
+var _leave_ask: PanelContainer # host with other players: leaving ends their game too
+var _leave_quits := false # the question is about quitting to the desktop, not the main menu
+var _leave_ask_text: Label
 var _host_box: VBoxContainer
 var _map_pick: OptionButton
 var _map_desc: Label
@@ -83,7 +89,7 @@ ends with an MVP summary, then scores reset.
 [font_size=22][color=#c4241a]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
 Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
-Y - chat.  Enter - start the round (host).  Esc - menu.  F1 - hide the HUD.  F10 - leave.
+Y - chat.  Enter - start the round (host).  Esc - game menu (settings, back to main menu).  F1 - hide the HUD.  F10 - back to main menu.
 When you are out: click / right click to watch players, V toggles the free camera (Shift: fast).
 Every key and mouse button can be changed in Esc > Controls > Change key bindings."""
 
@@ -214,6 +220,10 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _rebind_action != "": # waiting for a new key in the controls panel (see _input)
+		return
+	if _leave_ask != null and _leave_ask.visible and event.is_action_pressed("ui_cancel"):
+		_leave_ask.hide()
+		get_viewport().set_input_as_handled()
 		return
 	if _controls_panel != null and _controls_panel.visible and event.is_action_pressed("ui_cancel"):
 		_show_controls(false)
@@ -353,6 +363,8 @@ func _back_to_menu(message: String) -> void:
 	if Net.is_online():
 		Net.leave()
 	print("[PH] %s: back to menu (%s)" % [Net.local_name, message])
+	for k in ["host", "join"]: # started straight into a game: from here on this is a normal main menu
+		Net.args.erase(k)
 	_pause.hide()
 	_menu_help.hide()
 	_menu.show()
@@ -391,6 +403,10 @@ func _set_pause(on: bool) -> void:
 		_refresh_host_box()
 	_resume_btn.text = "Resume" if game else "Back"
 	_leave_btn.visible = game != null
+	_quit_btn.visible = game != null
+	_pause_title.visible = game == null
+	_pause_game_title.visible = game != null
+	_leave_ask.hide()
 	if game == null: # opened from the main menu: settings replace the menu card, the scene plays on
 		_menu.visible = not on
 		print("[PH] settings %s from the main menu" % ("opened" if on else "closed"))
@@ -422,7 +438,11 @@ func _build_pause_menu() -> void:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
-	box.add_child(_marker_title("Settings", 44, -2.0))
+	_pause_title = _marker_title("Settings", 44, -2.0)
+	box.add_child(_pause_title)
+	_pause_game_title = _marker_title("Game menu", 44, -2.0)
+	_pause_game_title.hide()
+	box.add_child(_pause_game_title)
 
 	# One tab per topic. To add a setting: a var + load/save line in settings.gd, then one
 	# _slider/_check/_option call in the right tab below (they save automatically).
@@ -648,13 +668,71 @@ func _build_pause_menu() -> void:
 	_click(resume)
 	var leave := Button.new()
 	_leave_btn = leave
-	leave.text = "Leave game"
+	leave.text = "Back to main menu"
+	leave.tooltip_text = "Leave this game (also %s)" % Net.key_text("leave")
 	leave.custom_minimum_size.y = 44
 	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leave.pressed.connect(func() -> void: _back_to_menu("You left the game."))
+	leave.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO))
+	leave.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
+	leave.pressed.connect(_ask_leave.bind(false))
 	row.add_child(leave)
 	_click(leave)
+	_quit_btn = Button.new()
+	_quit_btn.text = "Quit to desktop"
+	_quit_btn.custom_minimum_size.y = 36
+	_quit_btn.pressed.connect(_ask_leave.bind(true))
+	box.add_child(_quit_btn)
+	_click(_quit_btn)
+	_build_leave_ask()
 	_build_controls_panel()
+
+
+## "Leave and end the game for everyone?" - only a host with other players in the game is asked.
+func _build_leave_ask() -> void:
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause.add_child(holder)
+	_leave_ask = _card_overlay(holder, Vector2(560, 0))
+	var col: VBoxContainer = _leave_ask.get_meta("column")
+	col.add_child(_marker_title("End the game?", 40, -2.0))
+	_leave_ask_text = Label.new()
+	_leave_ask_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_leave_ask_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_leave_ask_text)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	for b: Array in [["Keep playing", func() -> void: _leave_ask.hide()], ["End it", func() -> void: _leave_now(_leave_quits)]]:
+		var btn := Button.new()
+		btn.text = b[0]
+		btn.custom_minimum_size.y = 44
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(b[1])
+		row.add_child(btn)
+		_click(btn)
+
+
+## The Esc menu's "Back to main menu" and "Quit to desktop".
+func _ask_leave(quit: bool) -> void:
+	var others := 0
+	if game != null and multiplayer.is_server():
+		others = Net.players.size() - 1 - BotLauncher.count() # the practice bots do not mind
+	if others <= 0:
+		_leave_now(quit)
+		return
+	_leave_quits = quit
+	_leave_ask_text.text = "You are hosting. If you leave, the game ends for %s too." % PH.plural(others, "other player")
+	_leave_ask.show()
+	UiTheme.slap_in(_overlay_card(_leave_ask))
+
+
+func _leave_now(quit: bool) -> void:
+	_leave_ask.hide()
+	if quit:
+		_quit()
+	else:
+		_back_to_menu("You left the game.")
 
 
 ## A labelled on/off setting; saved outside --name test runs.
@@ -869,7 +947,7 @@ func _slider(parent: Control, text: String, lo: float, hi: float, step: float, v
 
 
 func _quit() -> void:
-	print("[PH] %s: quitting (quit-after)" % Net.local_name)
+	print("[PH] %s: quitting%s" % [Net.local_name, " (quit-after)" if Net.args.has("quit-after") else ""])
 	BotLauncher.stop_all() # before leaving, so their disconnects land while we are still online
 	if game:
 		# Offline, Godot reports this peer as its own server: a client's game loop would then run the
@@ -966,6 +1044,15 @@ func _build_menu() -> void:
 	settings_btn.pressed.connect(_set_pause.bind(true))
 	help_row.add_child(settings_btn)
 	_click(settings_btn)
+	var quit_btn := Button.new()
+	quit_btn.text = "Quit"
+	quit_btn.tooltip_text = "Close the game"
+	quit_btn.custom_minimum_size.y = 40
+	quit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quit_btn.size_flags_stretch_ratio = 0.6
+	quit_btn.pressed.connect(_quit)
+	help_row.add_child(quit_btn)
+	_click(quit_btn)
 
 	var lan_gap := Control.new()
 	lan_gap.custom_minimum_size.y = 4

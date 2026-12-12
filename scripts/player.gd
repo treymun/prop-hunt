@@ -68,8 +68,13 @@ var deaths := 0 # times this match the player was killed (server-owned, synced)
 var survived := 0.0 # seconds alive during hunts this match
 var armed := false: # Last Stand: the last prop has a sniper rifle
 	set(v):
+		if v == armed:
+			return
 		armed = v
+		if v:
+			_leave_prop_ways()
 		_apply_form()
+		_settle_in_shape()
 var look := 0: # hunter character model (index into PropLibrary.HUNTER_MODELS), picked by the server each round
 	set(v):
 		look = v
@@ -221,6 +226,8 @@ var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x f
 var _bot_freeze_state := 0 # --bot-freeze-toggle hook: 0 waiting, 1 frozen, 2 done
 var _bot_freeze_left := 0.0
 var _bot_freeze_pos := Vector3.ZERO
+var _armed_walk_t := 0.0
+var _armed_walk_from := Vector3.ZERO
 var _bot_freecam_state := 0 # --bot-freecam test hook: 0 waiting, 1 flying, 2 done
 var _bot_freecam_left := 0.0
 var _bot_freecam_time := 0.0
@@ -374,9 +381,9 @@ func _ready() -> void:
 	_apply_form()
 
 
-## -1 = human (lobby/hunter), otherwise an index into PropLibrary.
+## -1 = human (lobby, hunter, the armed Last Stand sniper), otherwise an index into PropLibrary.
 func current_form() -> int:
-	if team == PH.Team.PROP:
+	if is_prop_now():
 		return clampi(prop_id, 0, PropLibrary.count() - 1)
 	return -1
 
@@ -394,11 +401,9 @@ func _form_height(form: int) -> float:
 func _apply_form() -> void:
 	if not _built or not is_inside_tree():
 		return
-	var form := current_form()
+	var form := current_form() # (Last Stand: -1, the lone prop drops its disguise and becomes the sniper character)
 	if form >= 0 and crouching:
 		crouching = false
-	if armed: # Last Stand: the lone prop drops its disguise and becomes the sniper character
-		form = -1
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
 	var key := "%d/%d/%s/%d" % [form, team, armed, look]
@@ -573,7 +578,7 @@ func _process(_delta: float) -> void:
 	var spectating: bool = me != null and not me.alive
 	var text := display_name
 	if spectating and team == PH.Team.PROP:
-		text = PropLibrary.prop_name(current_form())
+		text = form_name()
 	var ink := UiTheme.INK
 	if spectating: # colour-coded ink, like the scoreboard
 		ink = UiTheme.RED if team == PH.Team.HUNTER else UiTheme.GREEN
@@ -680,7 +685,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("weapon_6"):
 		_vote_map(5)
 	elif event.is_action_pressed("lock_rotation"):
-		if team == PH.Team.PROP:
+		if is_prop_now():
 			rotation_locked = not rotation_locked # props: lock/unlock facing
 		else:
 			_request_reload() # hunters: reload the AK
@@ -729,13 +734,13 @@ func _physics_process(delta: float) -> void:
 		_publish()
 		return
 
-	if team != PH.Team.PROP or (is_bot and Net.args.has("bot-freeze")):
-		freezing = team == PH.Team.PROP
+	if not is_prop_now() or (is_bot and Net.args.has("bot-freeze")):
+		freezing = is_prop_now()
 	elif not Settings.freeze_toggle and not is_bot:
 		freezing = _wants("freeze") # classic hold-to-freeze mode
 	if freezing:
 		_knockback = Vector3.ZERO # a frozen prop does not get shoved around
-	crouching = team == PH.Team.HUNTER and is_on_floor() \
+	crouching = (team == PH.Team.HUNTER or armed) and is_on_floor() \
 		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")))
 	var frozen: bool = game.is_frozen(self)
 	var input := Vector2.ZERO if frozen else _move_input()
@@ -762,9 +767,9 @@ func _physics_process(delta: float) -> void:
 		if stamina > 0.0:
 			_stamina_notified = false
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
-	if team == PH.Team.PROP and _speed_burst_left > 0.0:
+	if is_prop_now() and _speed_burst_left > 0.0:
 		speed *= PH.SPEED_BURST_MULT
-	if team == PH.Team.PROP and sprinting: # heavy disguises sprint slower
+	if is_prop_now() and sprinting: # heavy disguises sprint slower
 		var prop_size := PropLibrary.size(current_form())
 		var bulk := clampf((maxf(prop_size.x, prop_size.z) - 0.6) / 1.4, 0.0, 1.0)
 		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
@@ -785,13 +790,13 @@ func _physics_process(delta: float) -> void:
 	var pre_step := global_position
 	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta # before the slide zeroes it
 	move_and_slide()
-	if team == PH.Team.HUNTER:
+	if team == PH.Team.HUNTER or armed:
 		_step_up(pre_step, step_motion)
 	if was_air and is_on_floor() and fall_speed < -4.0:
-		Sfx.play_at(self, "scrape" if team == PH.Team.PROP else "land", global_position, -3.0)
+		Sfx.play_at(self, "scrape" if is_prop_now() else "land", global_position, -3.0)
 	_animate_walk(delta)
 
-	if team != PH.Team.PROP or not (rotation_locked or freezing): # frozen props keep their facing while you look around
+	if not is_prop_now() or not (rotation_locked or freezing): # frozen props keep their facing while you look around
 		model.rotation.y = yaw
 	collision.rotation.y = model.rotation.y
 	if position.y < -20.0:
@@ -1341,7 +1346,7 @@ func _footsteps(is_self: bool) -> void:
 	if not alive or moved > 1.0 or moved < 0.001:
 		return
 	_step_dist += moved
-	var is_prop := team == PH.Team.PROP
+	var is_prop := is_prop_now()
 	if _step_dist < (PH.PROP_STRIDE if is_prop else PH.HUNTER_STRIDE):
 		return
 	_step_dist = 0.0
@@ -1816,7 +1821,7 @@ func server_heal(amount: int) -> void:
 
 ## Owner: a hit gave us the escape burst (the server rate-limits it).
 func start_speed_burst() -> void:
-	if team != PH.Team.PROP or not alive:
+	if not is_prop_now() or not alive:
 		return
 	_speed_burst_left = PH.SPEED_BURST_TIME
 	print("[PH] %s: speed burst!" % Net.local_name)
@@ -1853,7 +1858,7 @@ func show_scanner_glow(duration: float, delay := 0.0) -> void:
 		return
 	if _scan_glow and is_instance_valid(_scan_glow):
 		_scan_glow.queue_free()
-	var glow := PropLibrary.make_visual(current_form())
+	var glow: Node3D = PropLibrary.make_laststand_visual() if armed else PropLibrary.make_visual(current_form())
 	var mats: Array = Fx.outline_material()
 	_set_glow(glow, mats[0])
 	model.add_child(glow)
@@ -2180,7 +2185,7 @@ func taunt_cooldown_total() -> float:
 
 
 func _try_taunt(tier := 0) -> void:
-	if team != PH.Team.PROP or not alive or _taunt_cd > 0.0:
+	if not is_prop_now() or not alive or _taunt_cd > 0.0:
 		return
 	tier = clampi(tier, 0, PH.TAUNT_TIERS.size() - 1)
 	_taunt_cd = float(PH.TAUNT_TIERS[tier]["cooldown"])
@@ -2203,7 +2208,7 @@ func _request_taunt(tier: int = 0) -> void:
 ## Server: make this prop taunt. `award` = points (player-triggered); false for auto-taunts.
 func server_taunt(award: bool, tier := 0) -> void:
 	var game := _game()
-	if team != PH.Team.PROP or not alive:
+	if not is_prop_now() or not alive:
 		return
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
 		return
@@ -2259,8 +2264,8 @@ func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
 	for i in kinds.size():
 		if i > 0:
 			await get_tree().create_timer(0.62).timeout
-			if not is_instance_valid(self) or not is_inside_tree() or not alive:
-				return
+			if not is_instance_valid(self) or not is_inside_tree() or not alive or armed:
+				return # armed half way through a big taunt: the rest of it is not heard
 		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_KINDS - 1),
 			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5, not is_multiplayer_authority())
 
@@ -2362,9 +2367,44 @@ func _game() -> Node:
 
 # ---------------------------------------------------------------- test bot (--bot)
 
+## Playing as a disguised prop: false for hunters and for the Last Stand sniper, who is a person with a
+## rifle from the moment it is armed (no freeze, locked facing, taunts, scraping or heavy-prop sprint).
+func is_prop_now() -> bool:
+	return team == PH.Team.PROP and not armed
+
+
+## What this player was when found, for the feed and the recap.
+func form_name() -> String:
+	return "Last Stand sniper" if armed else PropLibrary.prop_name(maxi(current_form(), 0))
+
+
+## Owner: becoming a person (or the old disguise again) where there is no room for one - under a table, between two
+## shelves - used to leave the player stuck. Step to the nearest free spot, if there is one in reach.
+func _settle_in_shape() -> void:
+	if not _built or not is_inside_tree() or not is_multiplayer_authority() or not alive or Net.args.has("no-settle"):
+		return
+	var spot: Variant = _find_free_spot(current_form(), model.rotation.y)
+	if spot != null and not position.is_equal_approx(spot as Vector3):
+		print("[PH] %s: no room here for the new shape - moved %.1f m" % [Net.local_name, position.distance_to(spot as Vector3)])
+		position = spot
+		velocity = Vector3.ZERO
+
+
+## The rifle has just been handed over: whatever the prop was doing stops at once. Before 12 Dec 2026 a
+## frozen prop stayed frozen as the sniper, with nothing on the screen to say so.
+func _leave_prop_ways() -> void:
+	if is_inside_tree() and is_multiplayer_authority():
+		if freezing:
+			print("[PH] %s: freeze off (armed)" % Net.local_name)
+		freezing = false
+		rotation_locked = false
+		_speed_burst_left = 0.0
+		_close_taunt_wheel(false)
+
+
 ## Owner, props only: lock in place (no move/jump/turn/knockback) or let go again.
 func _toggle_freeze() -> void:
-	if team != PH.Team.PROP or not alive:
+	if not is_prop_now() or not alive:
 		return
 	freezing = not freezing
 	print("[PH] %s: freeze %s" % [Net.local_name, "on" if freezing else "off"])
@@ -2406,6 +2446,15 @@ func _bot_think(delta: float, game: Node) -> void:
 		var far := _far_form(game)
 		print("[PH] %s: disguise hack -> %s" % [Net.local_name, PropLibrary.prop_name(far)])
 		prop_id = far
+	if Net.args.has("armed-walk-test") and alive and armed: # test hook (smoke LS): can the new sniper walk away?
+		if _armed_walk_t <= 0.0:
+			_armed_walk_from = global_position
+		_armed_walk_t += delta
+		_bot_move = Vector2(0, -1)
+		if _armed_walk_t > 3.0:
+			Net.args.erase("armed-walk-test")
+			print("[PH] %s: armed walk test: %.1f m in 3 s, freeze %s" % [Net.local_name,
+				Vector2(global_position.x - _armed_walk_from.x, global_position.z - _armed_walk_from.z).length(), "on" if freezing else "off"])
 	if Net.args.has("armed-hack") and alive and armed and game.phase == PH.Phase.HUNTING:
 		Net.args.erase("armed-hack") # test hook (smoke S): the armed sniper tries a disguise and a clone
 		print("[PH] %s: armed hack: disguise + clone" % Net.local_name)
@@ -2513,7 +2562,7 @@ func _bot_think(delta: float, game: Node) -> void:
 		_bot_timer = randf_range(0.8, 2.0)
 		_bot_move = Vector2(randf_range(-0.5, 0.5), -1.0).normalized() if randf() < 0.8 else Vector2.ZERO
 		head.rotation.y += randf_range(-1.5, 1.5)
-		if team == PH.Team.PROP and randf() < 0.3 and not Net.args.has("no-taunt"):
+		if is_prop_now() and randf() < 0.3 and not Net.args.has("no-taunt"):
 			_try_taunt()
 		if team == PH.Team.PROP and clones_left > 0 and prop_id >= 0 and randf() < 0.15:
 			_use_clone()

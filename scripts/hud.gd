@@ -1685,13 +1685,14 @@ func _help(me: Node, phase: int) -> String:
 		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
 	if me.team == PH.Team.HUNTER:
-		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s" % [
+		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s  ·  Esc menu" % [
 			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
 			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
-		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim" % [_k("shoot"), _k("spectate_prev"), _k("sprint")]
+		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim  ·  %s crouch  ·  Esc menu" % [
+			_k("shoot"), _k("spectate_prev"), _k("sprint"), _k("crouch")]
 	if me.team == PH.Team.PROP:
-		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s freeze  ·  %s unstuck" % [
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
 			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("freeze"), _k("unstuck")]
 	return ""
 

@@ -715,6 +715,8 @@ func _spawn_grenade(data: Variant) -> Node:
 
 ## Server: make the spawned players match the roster.
 func _sync_players() -> void:
+	if not is_inside_tree(): # leaving for the main menu: the roster empties after the game is gone
+		return
 	var i := 0
 	for id in Net.players:
 		if not players_root.has_node(str(id)):
@@ -1296,12 +1298,12 @@ func _end_round(winner: int, text: String) -> void:
 	for p in all_players():
 		if void_round:
 			if p.team == PH.Team.PROP and p.alive:
-				survivors.append("%s (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
+				survivors.append("%s (%s)" % [p.display_name, p.form_name()])
 		elif winner == PH.Team.HUNTER and p.team == PH.Team.HUNTER and not _converted.has(p.peer_id):
 			p.score += PH.SCORE_HUNTERS_WIN
 		elif p.team == PH.Team.PROP and p.alive:
 			p.score += PH.SCORE_SURVIVE
-			survivors.append("%s (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
+			survivors.append("%s (%s)" % [p.display_name, p.form_name()])
 	# Recap lines under the headline.
 	var lines := PackedStringArray([text])
 	if _round_had_props:
@@ -1737,6 +1739,7 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 	if p == null or not p.alive or not p.armed or p.ammo > 0 or phase != PH.Phase.HUNTING:
 		return
 	p.armed = false
+	p.last_taunt_ms = Time.get_ticks_msec() # hiding again: the quiet clock starts now, not from before the rifle
 	p.server_set_max_health(PH.prop_max_health(p.current_form()))
 	print("[PH] %s is out of rifle rounds - a prop again as a %s (%d/%d hp)" % [p.display_name,
 		PropLibrary.prop_name(p.current_form()), p.health, p.max_health])
@@ -1748,7 +1751,7 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 func _auto_taunt() -> void:
 	var now := Time.get_ticks_msec()
 	for p in all_players():
-		if p.alive and p.team == PH.Team.PROP and now - p.last_taunt_ms > int(_auto_taunt_interval * 1000.0):
+		if p.alive and p.is_prop_now() and now - p.last_taunt_ms > int(_auto_taunt_interval * 1000.0):
 			p.server_taunt(false) # frozen props too: freezing must not let a prop sit silent forever
 
 
@@ -1920,7 +1923,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
 				_death_fx.rpc(c.global_position, c.peer_id, to - origin)
-				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, PropLibrary.prop_name(c.current_form())], "find")
+				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, c.form_name()], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 			else:
 				_maybe_boost(c)
@@ -2016,7 +2019,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_notify.rpc_id(shooter.peer_id, "kill")
 			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin)
 			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
-					PropLibrary.prop_name(p.current_form())], "find")
+					p.form_name()], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
 		else:
 			_maybe_boost(p)
@@ -2231,7 +2234,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				_notify.rpc_id(thrower.peer_id, "kill")
 			_death_fx.rpc(p.global_position, p.peer_id, p.global_position - pos)
 			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
-					PropLibrary.prop_name(p.current_form())], "find")
+					p.form_name()], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
 		else: # not lethal: the thrower gets a hit marker + health tag, nobody gets a feed line naming it
 			print("[PH] grenade hit %s for %d (not lethal)" % [p.display_name, dmg])
