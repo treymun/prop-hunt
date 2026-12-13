@@ -279,6 +279,10 @@ func _ready() -> void:
 	tips.name = "Tips"
 	tips.game = game
 	add_child(tips)
+	var slip := JobCard.new()
+	slip.name = "JobCard"
+	slip.game = game
+	add_child(slip)
 	var wheel := preload("res://scripts/taunt_wheel.gd").new()
 	wheel.name = "TauntWheel"
 	wheel.game = game
@@ -1523,8 +1527,8 @@ func _process(_delta: float) -> void:
 			_known_round = game.round_num
 			if game.infection:
 				_infection_round = game.round_num
-		_top.text = "%sROUND %d  ·  %s  ·  %s" % ["INFECTION " if _infection_round == game.round_num else "",
-			game.round_num, PH.phase_name(phase).to_upper(), clock]
+		_top.text = "%sROUND %d%s  ·  %s  ·  %s" % ["INFECTION " if _infection_round == game.round_num else "",
+			game.round_num, " OF %d" % game.match_len if game.match_len > 0 else "", PH.phase_name(phase).to_upper(), clock]
 		if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
 			var left := 0
 			for p in game.all_players():

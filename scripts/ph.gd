@@ -168,6 +168,11 @@ const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
 const KILL_CAM_TIME := 2.5 # a found prop watches itself break apart, then whoever found it
 const INFECTION_PLAYERS := 8 # infection mode starts with one hunter for every this many players
+# A lone hunter (a round that started with one) comes back once (1.27.0): in three-player games the Last Stand
+# rifle ended the round with its first hit. The rifle still kills with one shot.
+const SECOND_LIFE_DELAY := 4.0 # s out of the round (after the kill cam)
+const SECOND_LIFE_TIME := 40.0 # the hunt clock is topped up to at least this
+const SECOND_LIFE_TIRED := 50 # health after shooting one fake too many; 100 after the rifle
 const FOUND_JOIN_DELAY := 4.0 # s after being found before a prop joins the hunters (host option; after the kill cam)
 # Spectator free camera (V when out): fly speed and the Shift boost.
 const FREE_CAM_SPEED := 12.0
@@ -207,6 +212,27 @@ const SCORE_FIND := 3 # hunter finds a prop
 const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
 const SCORE_SURVIVE := 3 # every prop still alive at the end
 const SCORE_TAUNT := 1 # per small taunt (TAUNT_TIERS has the medium and big scores)
+
+# Points for daring and side jobs (1.27.0, PropJobs). They are paid out when the player is found or the round
+# ends, so the scoreboard never tells a hunter who is near.
+const HIDDEN_EVERY := 60.0 # s alive in the hunt
+const SCORE_HIDDEN := 1
+const CALL_NEAR := 3.0 # m: a hunter this close, in plain view...
+const CALL_TIME := 1.5 # ...for this long in all (s)...
+const CALL_GONE := 6.0 # ...who then goes this far away without having hit you: a close call
+const CALL_COOLDOWN := 12.0
+const CALL_MOST := 4 # a round
+const SCORE_CALL := 1
+const MOVE_FAR := 10.0 # m from the last place you settled in...
+const MOVE_SETTLE := 4.0 # ...and still for this long: a new hiding place
+const MOVE_MOST := 3 # a round
+const SCORE_MOVE := 1
+const JOB_FIRST := 6.0 # s into the hunt
+const JOB_NEXT := 8.0 # s after the last one
+const JOBS_MOST := 3 # a round
+const SCORE_JOB := 2
+const JOB_WATCH_RANGE := 7.0
+const JOB_TAUNT_RANGE := 14.0
 
 # Footsteps: metres walked per step sound
 const HUNTER_STRIDE := 2.0

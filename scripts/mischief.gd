@@ -196,8 +196,8 @@ func _aim(me: Node, reach: float) -> Array:
 	for p in game.all_players():
 		if p.team == PH.Team.HUNTER or p.armed:
 			skip.append(p.get_rid())
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * reach,
-		PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, skip))
+	var hit := HitShape.cast(get_world_3d().direct_space_state, from, from + dir * reach,
+		PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, skip)
 	if hit.is_empty():
 		return []
 	var c: Object = hit["collider"]
@@ -248,6 +248,7 @@ func _throw(at: Vector3, path: String) -> void:
 	p.throws_left -= 1
 	p.last_taunt_ms = Time.get_ticks_msec() # it has made itself heard: no automatic taunt for a while
 	_remember(at, p.peer_id, VOICE)
+	game.jobs.threw(p)
 	print("[PH] %s threw its voice %.1f m away (%d left)" % [p.display_name, at.distance_to(p.global_position), p.throws_left])
 	_thrown.rpc(at, path, Progress.taunt_in(p.wear) if Progress.taunt_in(p.wear) >= 0 else randi() % PH.TAUNT_KINDS)
 

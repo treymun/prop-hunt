@@ -83,6 +83,7 @@ var hunt_auto := true # synced: hunt time follows the map and the number of prop
 var _round_hunt := PH.HUNT_TIME # server: this round's hunting time
 var players_per_hunter := PH.PLAYERS_PER_HUNTER
 var match_rounds := PH.MATCH_ROUNDS # host setting: rounds per match
+var match_len := 0 # synced: how many rounds this match really has, so everyone hunts equally often (0 = not started)
 var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
@@ -90,6 +91,7 @@ var dedicated := false # true when the server has no local player
 var play: PlayOfRound # the film of the best moment
 var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
+var jobs: PropJobs # points for daring, side jobs
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
 	set(v):
@@ -141,6 +143,8 @@ var found_join := false # host option (synced): a found prop comes back as a hun
 var _join_queue := {} # server: peer id -> true once a found prop is due to join the hunters this round
 var _infected_round := false # server: this round was started as an infection round
 var _turning := {} # infection: found props on their way to the hunters (peer id -> true)
+var _lone_hunter := false # server: this round started with one hunter, who may still come back once
+var _second_wind := 0 # server: peer id of a lone hunter on the way back (0 = nobody)
 var _converted := {} # server: peer id -> true for found props now hunting (no hunters-win bonus)
 var _round_start_scores := {} # server: display name -> score when this round started (Round MVP)
 var _round_had_hunters := false
@@ -268,6 +272,10 @@ func _ready() -> void:
 	mischief.name = "Mischief"
 	mischief.game = self
 	add_child(mischief)
+	jobs = PropJobs.new()
+	jobs.name = "PropJobs"
+	jobs.game = self
+	add_child(jobs)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -482,7 +490,7 @@ func _mem_report() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
-			"players_per_hunter", "match_rounds", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
+			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
 			"motd"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
@@ -530,6 +538,7 @@ func _process(delta: float) -> void:
 					_round_survival[p.peer_id] = float(_round_survival.get(p.peer_id, 0.0)) + delta
 					p.survived += delta
 			_note_close_calls(delta)
+			jobs.tick(delta)
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -553,6 +562,7 @@ func _process(delta: float) -> void:
 								if p.team == PH.Team.PROP:
 									note_hide_spot(p, false)
 								p.alive = false
+								jobs.pay(p)
 								p.deaths += 1
 								print("[PH] test hook: killed %s (%s)" % [p.display_name, PH.team_name(p.team)])
 								_check_win()
@@ -717,32 +727,21 @@ func _spawn_player(data: Variant) -> Node:
 	return p
 
 
-## Built on every peer by the grenade spawner; the server simulates the RigidBody3D and the
-## other peers get its transform through the synchronizer (their bodies are frozen).
+## Built on every peer by the grenade spawner; the server moves it (Grenade) and the other peers get
+## its transform through the synchronizer.
 func _spawn_grenade(data: Variant) -> Node:
-	var g := RigidBody3D.new()
+	var g := Grenade.new()
 	g.name = "G%d" % int(data["id"])
-	g.collision_layer = 0
-	g.collision_mask = PH.LAYER_WORLD
-	g.mass = 0.4
-	g.gravity_scale = 0.45 if low_gravity else 1.0
-	g.continuous_cd = true
-	var col := CollisionShape3D.new()
-	var shape := SphereShape3D.new()
-	shape.radius = 0.17
-	col.shape = shape
-	g.add_child(col)
+	g.fall = 9.8 * (0.45 if low_gravity else 1.0)
 	g.position = data["pos"]
 	var thrower := get_player(int(data["by"]))
 	if thrower and thrower.body:
 		thrower.body.throw()
 	if DisplayServer.get_name() != "headless":
-		g.add_child(GrenadeLook.make(thrower, shape.radius))
-	if multiplayer.is_server():
-		g.linear_velocity = data["vel"]
-	else:
-		g.freeze = true
-		g.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		g.add_child(GrenadeLook.make(thrower, Grenade.R))
+	g.vel = data["vel"]
+	if thrower:
+		g.skip = [thrower.get_rid()]
 	var cfg := SceneReplicationConfig.new()
 	for prop in [".:position", ".:rotation"]:
 		var np := NodePath(prop)
@@ -1263,6 +1262,7 @@ func start_round() -> void:
 	_infected_round = infection
 	if _infected_round and hunters > 0: # it starts with one (two in a big game) and spreads
 		hunters = clampi(ceili(n / float(PH.INFECTION_PLAYERS)), 1, n - 1)
+	_settle_match_length(players, hunters)
 	round_num += 1
 	_lobby_timer = 0.0
 	_lobby_counting = false
@@ -1272,6 +1272,8 @@ func start_round() -> void:
 	_join_queue.clear()
 	_turning.clear()
 	_converted.clear()
+	_lone_hunter = hunters == 1 and n > 1 and not _infected_round
+	_second_wind = 0
 	_round_finds.clear()
 	_round_hits.clear()
 	_round_taunts.clear()
@@ -1280,6 +1282,7 @@ func start_round() -> void:
 	_round_close.clear()
 	_round_clone_fooled.clear()
 	mischief.reset()
+	jobs.reset()
 	play.reset()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
@@ -1365,6 +1368,7 @@ func _end_round(winner: int, text: String) -> void:
 		get_tree().create_timer(3.0).timeout.connect(_quit_after_rounds) # a method: dropped if Game is freed
 	var survivors := PackedStringArray()
 	for p in all_players():
+		jobs.pay(p)
 		if p.team == PH.Team.PROP and p.alive:
 			note_hide_spot(p, true)
 	var film := play.choose(time_left) if winner != PH.Team.NONE else 0.0
@@ -1448,7 +1452,7 @@ func _end_round(winner: int, text: String) -> void:
 	# End-of-round award cards (the server decides; the HUD shows them during ROUND_OVER).
 	var awards := _round_award_list()
 	_round_awards.rpc(awards)
-	if round_num >= match_rounds: # final round: show the match summary instead
+	if round_num >= match_len: # final round: show the match summary instead
 		var summary := _match_summary_lines(text)
 		status_text = "\n".join(summary)
 		_match_results.rpc(_match_results_data(text)) # the HUD's results screen (status_text stays for logs/tests)
@@ -1640,6 +1644,7 @@ func _return_to_lobby() -> void:
 		_reset_match_stats()
 		_times_hunter.clear() # a new match starts the hunter rotation afresh
 		round_num = 0
+		match_len = 0
 		_match_done = false
 		print("[PH] match over: scores reset, hunter turns reset")
 	if _pending_map >= 0: # host force beats the vote
@@ -1774,6 +1779,8 @@ func _check_win() -> void:
 	elif _round_had_hunters and hunters_alive == 0 and _infected_round \
 			and _turning.keys().any(func(id: int) -> bool: return get_player(id) != null):
 		print("[PH] infection: no hunter standing, but a found prop is about to turn")
+	elif _round_had_hunters and hunters_alive == 0 and _second_life():
+		pass
 	elif _round_had_hunters and hunters_alive == 0:
 		_end_round(PH.Team.PROP, "The last survivor took them all out - the infection is over!" if _infected_round and last_stand_id != 0
 				else "The sniper took them all out - props win!" if last_stand_id != 0
@@ -1787,6 +1794,73 @@ func _check_win() -> void:
 				_notify.rpc_id(p.peer_id, "found_join")
 				_turning[p.peer_id] = true
 				get_tree().create_timer(PH.FOUND_JOIN_DELAY).timeout.connect(_join_hunters.bind(p.peer_id, round_num))
+
+
+## Server: every hunter is down. In a round that started with one hunter, that hunter comes back once (1.27.0), far
+## from the prop that is left. True = wait, the round goes on.
+func _second_life() -> bool:
+	if phase != PH.Phase.HUNTING:
+		return false
+	if _second_wind != 0: # on the way already
+		return get_player(_second_wind) != null
+	if not _lone_hunter:
+		return false
+	for p in all_players():
+		if p.team == PH.Team.HUNTER and not _converted.has(p.peer_id):
+			_lone_hunter = false
+			_second_wind = p.peer_id
+			time_left = maxf(time_left, PH.SECOND_LIFE_TIME + PH.SECOND_LIFE_DELAY)
+			_notify.rpc_id(p.peer_id, "second_wait")
+			_feed.rpc("%s is down, but a lone hunter comes back once!" % p.display_name)
+			print("[PH] second life: %s is back in %.0f s" % [p.display_name, PH.SECOND_LIFE_DELAY])
+			get_tree().create_timer(PH.SECOND_LIFE_DELAY).timeout.connect(_rise_again.bind(p.peer_id, round_num, last_stand_id != 0))
+			return true
+	return false
+
+
+func _rise_again(peer_id: int, for_round: int, sniped: bool) -> void:
+	if round_num != for_round or phase != PH.Phase.HUNTING or _second_wind != peer_id:
+		return
+	_second_wind = 0
+	var p: Node = get_player(peer_id)
+	if p == null or p.alive or p.team != PH.Team.HUNTER:
+		_check_win()
+		return
+	var foe := Vector3.ZERO
+	for q in all_players():
+		if q.alive and q.team == PH.Team.PROP:
+			foe = q.global_position
+	p.health = p.max_health if sniped else PH.SECOND_LIFE_TIRED
+	p.ak_ammo = PH.AK_MAG
+	p.reloading = false
+	p.alive = true
+	var space := get_world_3d().direct_space_state
+	var at: Vector3 = MapBuilder.spawn_spots(space, RoundRules.far_spawn(MapBuilder.spawn_pairs(map_id), foe), 1, true)[0]
+	p.reset_to.rpc_id(peer_id, at, MapBuilder.open_yaw(space, at))
+	if Net.args.has("kill-twice"): # test hook (smoke RU): and down it goes again
+		_kill_done = false
+		_kill_timer = 4.0
+	print("[PH] second life: %s is back, %d hp, %.0f m from the last prop" % [p.display_name, p.health, at.distance_to(foe)])
+	_notify.rpc_id(peer_id, "second_life")
+	for q in all_players():
+		if q.team == PH.Team.PROP:
+			_notify.rpc_id(q.peer_id, "second_foe")
+
+
+## Server, before a round: how long this match is, so that everyone gets the same number of hunter turns
+## (1.27.0). A number given on the command line (--rounds) is kept as it is.
+func _settle_match_length(players: Array, hunters: int) -> void:
+	var len_now := match_rounds
+	if not Net.args.has("rounds") and not _infected_round:
+		var turns: Array = []
+		for p in players:
+			turns.append(int(_times_hunter.get(p.display_name, 0)))
+		len_now = RoundRules.even_rounds(turns, hunters, round_num, match_rounds)
+	if len_now != match_len:
+		if len_now != match_rounds and (match_len == 0 or round_num > 0):
+			_feed.rpc("This match has %s, so everyone hunts equally often." % PH.plural(len_now, "round"))
+		print("[PH] match length: %s (set to %d, %d players, %d a round)" % [PH.plural(len_now, "round"), match_rounds, players.size(), hunters])
+		match_len = len_now
 
 
 ## Server (found_join): a found prop respawns as a hunter at the hunters' spawn - AK only (no scanner
@@ -1903,7 +1977,7 @@ func _history_at(id: int, t: int) -> Array:
 
 
 ## Server: where every other living player was when the shooter saw them (the shooter's
-## server-measured round trip ago, capped at PH.LAG_COMP_MAX_MS): [[player, shape transform, shape]].
+## server-measured round trip ago, capped at PH.LAG_COMP_MAX_MS): [[player, shape transform, shape, feet]].
 ## Nothing is moved: physics bodies only take a new position at the next physics step, so the shot
 ## is tested against these shapes directly (_cast_shot).
 func _rewind_for(shooter: Node) -> Array:
@@ -1919,8 +1993,8 @@ func _rewind_for(shooter: Node) -> Array:
 		var s := _history_at(p.peer_id, t)
 		if s.is_empty():
 			continue
-		var xf := Transform3D(Basis(Vector3.UP, float(s[2])), s[1] as Vector3) 			* Transform3D(Basis.IDENTITY, p.collision.position)
-		out.append([p, xf, p.collision.shape])
+		var feet := Transform3D(Basis(Vector3.UP, float(s[2])), s[1] as Vector3)
+		out.append([p, feet * Transform3D(Basis.IDENTITY, p.collision.position), p.collision.shape, feet])
 	if not _lag_comp_logged.has(shooter.peer_id) and not out.is_empty():
 		_lag_comp_logged[shooter.peer_id] = true
 		print("[PH] lag comp: %s's shots rewound %d ms (ping %d ms%s)" % [shooter.display_name, ms, rtt,
@@ -1930,20 +2004,27 @@ func _rewind_for(shooter: Node) -> Array:
 
 
 ## Server: one shot ray. With rewound players (_rewind_for) the world is cast without them and each
-## is tested at its rewound place; the nearer of the two wins. Same result shape as intersect_ray.
+## is tested at its rewound place; the nearer of the two wins. Props are what they look like, not their
+## block (HitShape, 1.27.0). Same result shape as intersect_ray.
 func _cast_shot(shooter: Node, origin: Vector3, to: Vector3, rewound: Array) -> Dictionary:
 	var exclude: Array[RID] = [shooter.get_rid()]
 	for r: Array in rewound:
 		exclude.append((r[0] as CollisionObject3D).get_rid())
-	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, exclude)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := HitShape.cast(get_world_3d().direct_space_state, origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, exclude)
 	var best := origin.distance_to(hit["position"]) if not hit.is_empty() else origin.distance_to(to)
 	var dir := (to - origin).normalized()
 	for r: Array in rewound:
 		var d := LagComp.ray_shape(origin, dir, r[1], r[2])
-		if d >= 0.0 and d < best:
-			best = d
-			hit = {"collider": r[0], "position": origin + dir * d, "normal": -dir}
+		if d < 0.0 or d >= best:
+			continue
+		var form := HitShape.form_of(r[0])
+		if form >= 0:
+			var fine := HitShape.ray(form, r[3], origin, dir)
+			if fine.is_empty() or float(fine[0]) >= best:
+				continue
+			d = fine[0]
+		best = d
+		hit = {"collider": r[0], "position": origin + dir * d, "normal": -dir}
 	return hit
 
 
@@ -1993,10 +2074,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		_check_win()
 		return
 	var to := origin + dir * PH.SHOT_RANGE
-	var q := PhysicsRayQueryParameters3D.create(origin, to, PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
 	var moved := _rewind_for(shooter)
-	var hit := _cast_shot(shooter, origin, to, moved) if not moved.is_empty() \
-		else get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := _cast_shot(shooter, origin, to, moved)
 	if Net.args.has("lag-log"): # test hook (smoke Z): what each shot hit
 		var c0: Variant = hit.get("collider")
 		print("[PH] lag shot: %s -> %s (rewound %d ms)" % [shooter.display_name,
@@ -2300,7 +2379,7 @@ func use_clone(p: Node) -> void:
 	print("[PH] %s dropped a decoy clone (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
 
 
-## Server: a hunter throws a grenade. The server owns the RigidBody3D and the fuse.
+## Server: a hunter throws a grenade. The server owns its flight and the fuse.
 func throw_grenade(hunter: Node) -> void:
 	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
 		return
@@ -2333,7 +2412,6 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		return
 	var hit_props := 0
 	var blocked := 0
-	var g_rid: RID = (g as CollisionObject3D).get_rid() if g is CollisionObject3D else RID()
 	for p in all_players():
 		if not p.alive or p.team != PH.Team.PROP:
 			continue
@@ -2341,7 +2419,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		if dist > PH.GRENADE_RADIUS:
 			continue
 		var h := PropLibrary.size(p.current_form()).y if p.current_form() >= 0 else 1.6
-		if not _blast_reaches(pos, [p.global_position + Vector3.UP * h * 0.5, p.global_position + Vector3.UP * h * 0.9], g_rid, null):
+		if not _blast_reaches(pos, [p.global_position + Vector3.UP * h * 0.5, p.global_position + Vector3.UP * h * 0.9], null):
 			blocked += 1
 			continue
 		var dmg := PH.grenade_damage(dist)
@@ -2378,7 +2456,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		var clone_fooled := {} # clone owner id -> true
 		for d in get_tree().get_nodes_in_group("decoy") + get_tree().get_nodes_in_group("lookalike"):
 			if d.global_position.distance_to(pos) <= PH.GRENADE_RADIUS \
-					and _blast_reaches(pos, [d.global_position + Vector3.UP * 0.3], g_rid, d):
+					and _blast_reaches(pos, [d.global_position + Vector3.UP * 0.3], d):
 				decoy_hit = true
 				if d.is_in_group("clone") and d.has_meta("owner_id"):
 					clone_fooled[int(d.get_meta("owner_id"))] = true
@@ -2397,14 +2475,11 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 
 ## Server: does a blast at `pos` reach any of `targets`? World geometry (walls, floors, furniture,
 ## other decoys) blocks it; `target` (a decoy being tested) does not block itself.
-func _blast_reaches(pos: Vector3, targets: Array, g_rid: RID, target: Object) -> bool:
+func _blast_reaches(pos: Vector3, targets: Array, target: Object) -> bool:
 	var space := get_world_3d().direct_space_state
 	var from := pos + Vector3.UP * 0.2 # off the floor the grenade rests on
-	var ex: Array[RID] = []
-	if g_rid.is_valid():
-		ex.append(g_rid)
 	for t: Vector3 in targets:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, t, PH.LAYER_WORLD, ex))
+		var hit := HitShape.cast(space, from, t, PH.LAYER_WORLD) # (a blast goes between chair legs too)
 		if hit.is_empty() or (target != null and hit["collider"] == target):
 			return true
 	return false
@@ -2726,6 +2801,17 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("A hunter fell for it!  +%d" % PH.SCORE_LURE)
 			Sfx.play_ui(self, "lured", -3.0)
+		"second_wait":
+			if hud:
+				hud.notice("You're the only hunter: you get one more life. Back in a moment!")
+		"second_life":
+			print("[PH] %s: second life" % Net.local_name)
+			if hud:
+				hud.notice("Your second and last life. Find that prop!")
+			Sfx.play_ui(self, "boost", -4.0)
+		"second_foe":
+			if hud:
+				hud.notice("The hunter is back for one more try!")
 		"found_join":
 			if hud:
 				hud.notice("You'll be back in a moment - as a hunter!")
@@ -2966,10 +3052,9 @@ func own_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		Fx.smoke(self, muzzle + dir * 0.15, 1, 0.09, Color(0.8, 0.8, 0.78, 0.10), 0.5, 0.5, 0.5)
 	var shown := false
 	if not shotgun:
-		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * PH.SHOT_RANGE,
+		var hit := HitShape.cast(get_world_3d().direct_space_state, origin, origin + dir * PH.SHOT_RANGE,
 			PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		var to: Vector3 = hit.get("position", q.to)
+		var to: Vector3 = hit.get("position", origin + dir * PH.SHOT_RANGE)
 		Fx.tracer(self, muzzle, to, Color(1.0, 0.35, 0.25) if shooter.armed else Color(1.0, 0.8, 0.35),
 			0.02 if shooter.armed else 0.011, 0.5 if shooter.armed else 0.0)
 		if not hit.is_empty() and not (hit["collider"] is PlayerScript):

@@ -1853,6 +1853,7 @@ func server_damage(amount: int) -> bool:
 		if team == PH.Team.PROP:
 			_game().note_hide_spot(self, false) # for the end-of-round reveal
 		alive = false
+		_game().jobs.pay(self)
 		deaths += 1
 		return true
 	return false
@@ -2267,6 +2268,7 @@ func server_taunt(award: bool, tier := 0) -> void:
 		taunts += 1
 		game.note_taunt(display_name)
 		game.note_round_taunt(peer_id)
+		game.jobs.taunted(self)
 	var kinds: Array = []
 	var bag := range(PH.TAUNT_KINDS)
 	bag.shuffle()
@@ -2310,6 +2312,7 @@ func server_voice_taunt() -> void:
 	taunts += 1
 	_game().note_taunt(display_name)
 	_game().note_round_taunt(peer_id)
+	_game().jobs.taunted(self)
 	print("[PH] %s talked near a hunter (+%d)" % [display_name, PH.SCORE_TAUNT])
 	_voice_taunt.rpc()
 

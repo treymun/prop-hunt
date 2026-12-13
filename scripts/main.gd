@@ -630,7 +630,7 @@ func _build_pause_menu() -> void:
 		_host_setting.bind("players_per_hunter"))
 	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
 		Settings.host_match_rounds,
-		_host_setting.bind("match_rounds"))
+		_host_setting.bind("match_rounds"), " (or the nearest number that is fair)")
 	# The host's own machine: computer players that hide and hunt (each is a background copy of the game).
 	_bots_box = VBoxContainer.new()
 	_bots_box.add_theme_constant_override("separation", 8)

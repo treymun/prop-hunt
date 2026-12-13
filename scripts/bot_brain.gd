@@ -1701,7 +1701,7 @@ func _engage(delta: float, game: Node) -> void:
 			_target_confirmed = true
 		_target_hp = float(_target.health)
 	var sniper: bool = is_prop and _target.armed
-	var aim_at := base + Vector3.UP * (1.2 if sniper else clampf(sz.y * 0.5, 0.12, 1.0))
+	var aim_at := base + Vector3.UP * 1.2 if sniper else HitShape.aim_at(_target) # (the middle of a chair is air)
 	var visible := _can_see(aim_at, _target)
 	var dist: float = p.global_position.distance_to(base)
 	if visible:

@@ -1,0 +1,38 @@
+class_name RoundRules
+extends RefCounted
+## Sums behind two rules of 1.27.0, kept apart from the game so tools/rules_check.gd can check them.
+
+const MOST := 20 # rounds in a match
+
+
+## How many rounds this match should have so that everybody hunts equally often: the length nearest to what the
+## host set (`wanted`; the longer one when two are as near) at which all turns come out level. `turns` = hunter
+## turns so far of everyone here, `per_round` = hunters a round, `done` = rounds already played. When it cannot be
+## level without becoming far longer or shorter (13 players, 4 hunters), the host's number stays.
+static func even_rounds(turns: Array, per_round: int, done: int, wanted: int) -> int:
+	var n := turns.size()
+	if n < 2 or per_round <= 0 or per_round >= n:
+		return maxi(wanted, done + 1)
+	var t := turns.duplicate()
+	var best := -1
+	var lo := maxi(done + 1, ceili(wanted * 0.6))
+	var hi := mini(MOST, maxi(floori(wanted * 1.7), done + 1))
+	for r in range(done + 1, hi + 1):
+		t.sort() # whoever hunted least is next, as in start_round
+		for i in per_round:
+			t[i] = int(t[i]) + 1
+		if r < lo or t.min() != t.max():
+			continue
+		if best < 0 or absi(r - wanted) <= absi(best - wanted):
+			best = r
+	return best if best > 0 else maxi(wanted, done + 1)
+
+
+## Where a lone hunter comes back (game._second_life): the spawn centre furthest from the prop that is left.
+static func far_spawn(pairs: Array, from: Vector3) -> Vector3:
+	var best: Vector3 = pairs[0][1]
+	for pair: Array in pairs:
+		for c: Vector3 in pair.slice(0, 2):
+			if c.distance_to(from) > best.distance_to(from):
+				best = c
+	return best

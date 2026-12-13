@@ -83,7 +83,9 @@ func _fill() -> void:
 		_tabs.remove_child(c)
 		c.queue_free()
 	var hide: float = game.hide_time if is_instance_valid(game) else Settings.host_hide_time
-	var rounds: int = game.match_rounds if is_instance_valid(game) else PH.MATCH_ROUNDS
+	var rounds: int = PH.MATCH_ROUNDS
+	if is_instance_valid(game):
+		rounds = game.match_len if game.match_len > 0 else game.match_rounds
 	var tiers: Array = PH.TAUNT_TIERS
 
 	var page := _page("The game")
@@ -91,6 +93,7 @@ func _fill() -> void:
 	_row(page, "Props", "You get %d seconds to become something and find a spot. Still standing when the clock runs out? The props win." % roundi(hide), UiTheme.GREEN)
 	_row(page, "Hunters", "You wait with a box over your head, then go looking. Find every prop before time is up. Careful: shooting real furniture hurts you.", UiTheme.RED)
 	_row(page, "Last Stand", "The last prop left gets a sniper rifle with %d rounds. One hit takes a hunter out, but every shot shows where you are." % PH.SNIPER_AMMO, AMBER)
+	_row(page, "One hunter", "In a small game with a single hunter, that hunter comes back once.", UiTheme.RED)
 	_row(page, "Infection", "A mode the host can pick: whoever is found hunts too. Be the last one standing.", AMBER)
 	_row(page, "Bots", "Nobody to play with? Choose Practice vs bots in the main menu, or add bots under Esc > Match when you host.", UiTheme.BLUE)
 
@@ -122,6 +125,8 @@ func _fill() -> void:
 	_row(page, "+%d" % PH.SCORE_FIND, "Hunter: you found a prop.", UiTheme.RED)
 	_row(page, "+%d" % PH.SCORE_HUNTERS_WIN, "Every hunter, when all props are found.", UiTheme.RED)
 	_row(page, "+%d" % PH.SCORE_SURVIVE, "Prop: still hidden when the clock runs out.", UiTheme.GREEN)
+	_row(page, "+%d" % PH.SCORE_HIDDEN, "Prop, for daring: each minute hidden, a hunter who looks you over and leaves, or a new hiding place at least %d m away." % roundi(PH.MOVE_FAR), UiTheme.GREEN)
+	_row(page, "+%d" % PH.SCORE_JOB, "Prop: a side job, up to %d a round. They're optional. These points and the daring ones show on the scoreboard once you're found or the round is over." % PH.JOBS_MOST, UiTheme.GREEN)
 	_row(page, "+%d to +%d" % [tiers[0].points, tiers[2].points], "Prop: a taunt during the hunt. The braver, the better paid.", UiTheme.GREEN)
 	_row(page, "+%d" % PH.SCORE_SNIPE, "Last Stand: a hunter taken out with the rifle.", AMBER)
 	_row(page, "The match", "%d rounds, then the best player is named and the scores start again. After each round you vote for the next map with %s to %s." % [

@@ -57,13 +57,17 @@
 #               makes lamps flicker and rattles a fake prop, and every player hears it. Opens a small window.
 #   Scenario PK: picking a disguise (1.26.0) - tools/pick_check.gd aims a little off at things on every map; then a
 #               client walks up to nine things, uses the real wheel and key, and must become what was marked.
+#   Scenario HB: bullets against every prop's real shape (tools/hit_shape_check.gd) and the grenade's flight on
+#               every map (tools/grenade_check.gd), 1.27.0.
+#   Scenario RU: the rules of 1.27.0 - a lone hunter who falls comes back once and only once, a side job and a new
+#               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|VO|SK|SF|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1084,6 +1088,53 @@ if ($Only -eq "" -or $Only -eq "PK") {
     Check ($ct -match "wanted .+ \(look-alike\), marked") "PK: no shelf stock was tried"
     Check ($st -notmatch "refused Picker's disguise") "PK: the server refused a disguise that was marked"
     foreach ($r in @($s, $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "PK: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0)
+if ($Only -eq "" -or $Only -eq "HB") {
+    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"))) {
+        $log = Join-Path $logs "HB_$($run[0]).log"
+        $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/$($run[0]).gd") `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+        $p.WaitForExit(300000) | Out-Null
+        if (-not $p.HasExited) { $p.Kill() }
+        $ht = Read-Log @{ Log = $log }
+        Check ($ht -match [regex]::Escape($run[1])) "HB: $($run[0]) failed (see HB_$($run[0]).log)"
+        Check ($ht -notmatch "SCRIPT ERROR") "HB: $($run[0]).gd had script errors"
+    }
+}
+
+# ---------------- Scenario RU: the rules of 1.27.0 - a lone hunter comes back once, side jobs, points in the jar, even turns
+if ($Only -eq "" -or $Only -eq "RU") {
+    $log = Join-Path $logs "RU_sums.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/rules_check.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(60000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    Check ((Read-Log @{ Log = $log }) -match "rules check: OK") "RU: the sums for even hunter turns are wrong (see RU_sums.log)"
+    $port = 31400 + (Get-Random -Maximum 150)
+    $s = Start-Godot "RU_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=4", "--ratio=4",
+        "--hide-time=5", "--hunt-time=90", "--first-hunter=Hunter", "--kill-player=Hunter", "--kill-after=30", "--kill-twice", "--job=tag",
+        "--quit-after-rounds=1", "--quit-after=110")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=106")
+    $h = Start-Godot "RU_hunter" (@("--name=Hunter", "--bot-hold-fire") + $opts)
+    $c1 = Start-Godot "RU_prop" (@("--name=Worker", "--bot-freeze", "--job-test") + $opts)
+    $c2 = Start-Godot "RU_prop2" (@("--name=Idler", "--bot-freeze") + $opts)
+    $c3 = Start-Godot "RU_prop3" (@("--name=Idler2", "--bot-freeze") + $opts)
+    Wait-All @($s, $h, $c1, $c2, $c3) 120
+    Show @($s, $h, $c1, $c2, $c3)
+    $st = Read-Log $s
+    Check ($st -match "match length: 8 rounds \(set to 6, 4 players, 1 a round\)") "RU: four players did not get a match with even hunter turns"
+    Check ($st -match "second life: Hunter is back in") "RU: the lone hunter was not given a second life"
+    Check ($st -match "second life: Hunter is back, \d+ hp") "RU: the lone hunter never came back"
+    Check ($st -match "round 1 over, winner: Prop") "RU: the round did not end when the hunter fell a second time"
+    Check (([regex]::Matches($st, "second life: Hunter is back in")).Count -eq 1) "RU: the hunter got more than one second life"
+    Check ($st -match "daring: Worker \+2 \(Side job\)") "RU: a side job was never done"
+    Check ($st -match "daring: Worker \+1 \(New hiding place\)") "RU: a new hiding place was not worth a point"
+    Check ($st -match "daring: Worker gets its \d+ points") "RU: the jar was not paid out at the end"
+    Check ((Read-Log $c1) -match "Side job  \+2") "RU: the prop was not told about its job"
+    foreach ($r in @($s, $h, $c1, $c2, $c3)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "RU: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario VO: voice chat by distance
