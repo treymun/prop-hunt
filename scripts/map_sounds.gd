@@ -243,6 +243,8 @@ func _update_hums(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	for h: Array in _players:
 		var p: AudioStreamPlayer3D = h[0]
+		if p.stream == null: # the game is closing and has let go of its sounds (Sfx.quit_clean)
+			continue
 		if look:
 			var near := cam != null and cam.global_position.distance_to(p.global_position) < HUM_REACH
 			if near:

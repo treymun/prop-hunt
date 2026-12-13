@@ -58,8 +58,11 @@ func _process(delta: float) -> void:
 		if not me.free_cam:
 			me._toggle_free_cam()
 		for d in _test_spots(me, 0.0, 200.0):
-			if MapRooms.has_lamp(d.global_position):
-				_test_stand(me, d.global_position)
+			if not MapRooms.has_lamp(d.global_position):
+				continue
+			_test_stand(me, d.global_position)
+			var to := _aim(me, PH.HAUNT_RANGE) # (a wall in between may hide both the thing and its lamp)
+			if not to.is_empty() and not to[2] and MapRooms.has_lamp(to[0]):
 				break
 	elif _test_step == 2 and _test_t > 1.0:
 		_test_step = 3

@@ -1874,3 +1874,24 @@ Checked: the full smoke test once. It failed on C and W (luck and timing: the ra
 command) and X (the test expected three prop tips, there are four now), and showed one real bug, a script error when a
 listen host's socket fails. After the fixes X, P, SK x3 and W x3 passed, C three of four.
 Not checked: a real microphone with real people, how loud voices are against the game, the new sounds by ear.
+
+
+## 2026-12-13 - 1.25.0 maps with a character, polish on the whole game (Claude)
+Owner: "a massive pass on giving the maps a lot more flavor and love, then after that do a large polish on the whole game".
+- Maps: each is somebody's place with one running joke; signs, posters, murals, cloth, floor paint, small things on walls, a
+  voice on the loudspeaker (42 lines), hums of single rooms, bells and phones that ring when shot. Rules in AGENTS.md "Map
+  flavor (1.25.0)". Looks and sounds only: decoys, places to stand and sight lines are unchanged.
+- Network: a host game fell back to the menu in 2 of 116 saved logs. Godot's ENet peer closes for good after one failed send.
+  `NetPeer` takes its place and carries on (AGENTS.md "A failed socket"). With a forced failure the old one threw everybody out
+  at once; the new one lost six sends while two players joined and played on. Server load with 12 bots: no clear difference.
+- Screens: How to play is now five pages of key and meaning, with the player's own keys and the real numbers, and opens from
+  the Esc menu too (the lobby hint already sent people there, and it was not there). Joining shows a card with a tip. The
+  reason for being back in the menu has its own card. The key line under the clock folds away after 25 s (setting on the HUD tab).
+  The top bar says INFECTION in such a round. Feed lines no longer lie under the level card.
+- Cameras: nobody starts a round facing a wall; best hiding place, kill cam and play of the round check that the subject can
+  be seen; leaves of a hedge dissolve right at the camera.
+- Photos: five new ones of every map (there were three old ones) on the loading, joining, waiting and voting cards.
+Checked: the full smoke test once. It failed on C (luck: the round was over before the Last Stand; alone it passed twice)
+and MI (the test's ghost looked at a lamp through a wall; the test now picks one it can see). Running MI again and again showed
+a script error in the last moments of quitting (a machine's hum whose sound was already let go): fixed, then four of four.
+Not checked: the hedge leaves up close, the new sounds by ear, a round between real people.
