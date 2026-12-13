@@ -585,7 +585,7 @@ func _check_hidden(stand: Dictionary, seen: Dictionary, n: int, half: float) -> 
 				if space.intersect_shape(q, 1).is_empty():
 					cells[Vector3i(ix, i, iz)] = Vector3(x, y, z)
 				i += 1
-	# the prop's own walk and jump (1.2 m up) from its spawn
+	# the prop's own walk and jump from its spawn
 	var ps: Vector3 = d["prop_spawn"]
 	ps.y = 0.0
 	var by := {}
@@ -610,7 +610,7 @@ func _check_hidden(stand: Dictionary, seen: Dictionary, n: int, half: float) -> 
 				if got.has(nc):
 					continue
 				var t: Vector3 = cells[nc]
-				if t.y > p.y + 1.2:
+				if t.y > p.y + PH.JUMP_HEIGHT:
 					continue
 				var hy := maxf(p.y, t.y) + 0.14
 				if not _los(Vector3(p.x, hy, p.z), Vector3(t.x, hy, t.z)) or not _los(Vector3(p.x, p.y + 0.14, p.z), Vector3(p.x, hy, p.z)) \

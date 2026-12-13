@@ -1860,6 +1860,8 @@ settings", then "also can you add proximity chat so the prop can use that as a t
   server's own settings when all have left.
 - Infection, thrown voices (X, 2 a round), ghosts (G lamps, E rattle), voice chat (hold B), the play of the round
   (eight kinds of moments, slow motion, two cameras), levels (10 hats, 7 gun paints, 4 new taunts).
+- Jump: 1.54 m -> 1.1 m for everybody (measured in the game). The lowest at which a hunter still gets near every object
+  on every map; what is lost is mostly the top of shelves, worst in the Supermarket aisles (500 -> 405 m2 for props).
 - Sounds: twelve new ones from ElevenLabs, 48 takes for under 400 credits. Picked by their loudness curves and
   spectrograms, not by ear: nobody has listened to them yet. Put together from takes: the cuckoo (one call played twice), the
   lure (one pluck, four pitches), the replay (a whoosh plus a hit made here), the lamp (its buzz cut up).

@@ -60,6 +60,10 @@ const AK_BLOOM_MAX := 2.2
 const AK_BLOOM_RECOVER := 6.0 # ...and it closes again at this many degrees per second
 const WATCHED_RANGE := 18.0 # a hunter this close aiming at a prop shows it "EYES ON YOU"
 const WATCHED_HOLD := 0.4 # ...after holding the aim this long (a sweep past does not count)
+## How high a jump lifts the feet, props and hunters alike (1.54 until 1.24.0). Any lower and a hunter no
+## longer gets near some objects in a School classroom (`tools/hunt_audit.gd -- --jump=M`, where M is 0.15 under this).
+## The map tools read this number too.
+const JUMP_HEIGHT := 1.1
 const HUNTER_STEP_HEIGHT := 0.32 # hunters step onto low objects up to this height (no snagging)
 const AK_CROUCH_SPREAD := 0.6 # spread multipliers
 const AK_ADS_SPREAD := 0.4

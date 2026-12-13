@@ -10,7 +10,6 @@ extends CharacterBody3D
 
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 9.5
-const JUMP_VELOCITY := 5.5
 const BASE_MOUSE_SENS := 0.0025
 const HUMAN_HEIGHT := 1.8
 const PROP_CAMERA_DISTANCE := 3.5
@@ -231,6 +230,7 @@ var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
 var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
 var free_cam := false # owner, when out: fly around instead of following someone
 var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x faster
+var _bot_jump := Vector3(0, -1, 0) # --bot-jump hook: height it left the floor at, highest point since (-1 = not yet), 1 = done
 var _bot_freeze_state := 0 # --bot-freeze-toggle hook: 0 waiting, 1 frozen, 2 done
 var _bot_freeze_left := 0.0
 var _bot_freeze_pos := Vector3.ZERO
@@ -827,13 +827,15 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
 	elif _wants("jump") and not frozen and not freezing:
-		velocity.y = JUMP_VELOCITY
+		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT) - _gravity * delta * 0.5 # (the first step has no gravity yet)
 	velocity.x = dir.x * speed + _knockback.x
 	velocity.z = dir.z * speed + _knockback.z
 	_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
 	var pre_step := global_position
 	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta # before the slide zeroes it
 	move_and_slide()
+	if is_bot and Net.args.has("bot-jump") and _bot_jump.z == 0.0:
+		_bot_jump_tick(pre_step.y)
 	if team == PH.Team.HUNTER or armed:
 		_step_up(pre_step, step_motion)
 	if was_air and is_on_floor() and fall_speed < -4.0:
@@ -1188,6 +1190,8 @@ func _wants(action: String) -> bool:
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook);
 			# --bot-seek hunters hold fire until the prop is in clear view.
 			return not Net.args.has("bot-scan-near") and (_seek_sees or not Net.args.has("bot-seek") or team != PH.Team.HUNTER)
+		if action == "jump":
+			return Net.args.has("bot-jump") and _bot_jump.z == 0.0
 		return false
 	if action == "shoot" and Net.args.has("hold-fire"): # test hook: the local hunter sprays
 		return true
@@ -2511,6 +2515,18 @@ func _toggle_freeze() -> void:
 	freezing = not freezing
 	print("[PH] %s: freeze %s" % [Net.local_name, "on" if freezing else "off"])
 	Sfx.play_ui(self, "ui_click", -6.0)
+
+
+## --bot-jump test hook: one jump, and how high it really got.
+func _bot_jump_tick(before: float) -> void:
+	if _bot_jump.y < 0.0:
+		if velocity.y > 1.0: # just left the floor
+			_bot_jump = Vector3(before, position.y, 0)
+	elif not is_on_floor():
+		_bot_jump.y = maxf(_bot_jump.y, position.y)
+	else:
+		_bot_jump.z = 1.0
+		print("[PH] %s: jumped %.2f m high" % [Net.local_name, _bot_jump.y - _bot_jump.x])
 
 
 ## --bot-freeze-toggle test hook: in the hunt a prop bot toggles freeze on, tries to walk and

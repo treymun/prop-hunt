@@ -10,7 +10,7 @@ extends SceneTree
 ##   godot --headless --path . -s tools/spawn_check.gd -- [--find] [--maps=0,1]
 
 const CELL := 0.5
-const JUMP := 1.3
+const JUMP := PH.JUMP_HEIGHT - 0.15
 const HUMAN_R := 0.4
 const HUMAN_H := 1.8
 

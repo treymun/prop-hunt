@@ -104,6 +104,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     picture every 0.45 s of the play of the round), `--xp=N` (start with N experience; also makes a bot or a
     headless client earn it; never saved), `--wear=HAT,PAINT,TAUNT` (numbers from `Progress`),
     `--menu-scroll=PX` (with `--open-menu=N`), `--drop-socket=S` (a server's network socket fails once).
+    `--bot-jump` (the bot jumps once and logs how high it got; smoke T).
     `--open-menu=N` counts Controls 0, Video 1, Audio 2, HUD 3, Locker 4, Match 5 and now works with `--join`.
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
@@ -262,6 +263,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Rules of the 1.24.0 features
+- **Jump:** `PH.JUMP_HEIGHT` (1.1 m, was 1.54; owner: "lower jump height"), props and hunters alike. The map tools read it.
+  After changing it run `map_check`, `spawn_check` and `hunt_audit` (it must list no "out-of-reach decoy").
 - **First player** (dedicated only): `game.lobby_host` is synced. What they change is never written to the server's
   settings and goes back when the last player leaves. Bots, the welcome message and `/login` stay with the admin.
   A setting they may touch must be in `MatchHost.KEYS` (type and range are checked there by the server).

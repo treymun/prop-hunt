@@ -9,7 +9,7 @@ extends SceneTree
 const CELL := 0.5
 const HUNTER_R := 0.4
 const HUNTER_H := 1.1 # crouched: the most generous hunter reach
-const JUMP := 1.3 # 1.54 m apex; keep a margin for clearing a ledge
+var jump := PH.JUMP_HEIGHT - 0.15 # a margin for clearing a ledge (--jump=M tries another one)
 const STEP := 0.35
 const EYE := 1.5
 
@@ -38,6 +38,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if args.has("jump"):
+		jump = float(args["jump"])
 	if args.has("ascii"):
 		var v := str(args["ascii"]).split(",")
 		ascii_rect = Rect2(float(v[0]), float(v[1]), float(v[2]) - float(v[0]), float(v[3]) - float(v[1]))
@@ -93,7 +95,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 
 ## Nodes: key "ix,iz,k" -> Vector3 position on a walkable surface. Edges: 8 neighbours, walk up
-## STEP, jump up JUMP, drop any height; the straight line between must be clear.
+## STEP, jump up `jump`, drop any height; the straight line between must be clear.
 func _graph(d: Dictionary, shape: Shape3D, h: float) -> Dictionary:
 	var half: float = d["half"]
 	var top := float(d["wall_h"]) + 6.0
@@ -154,7 +156,7 @@ func _reach(by_cell: Dictionary, start: Vector3, lift: float) -> Dictionary:
 					continue
 				var q: Vector3 = list[k]
 				var dy := q.y - p.y
-				if dy > JUMP:
+				if dy > jump:
 					continue
 				var hy := maxf(p.y, q.y) + lift
 				if not _clear(Vector3(p.x, hy, p.z), Vector3(q.x, hy, q.z)):
