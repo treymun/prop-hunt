@@ -559,6 +559,8 @@ func _build_pause_menu() -> void:
 		func(on: bool) -> void: Settings.show_fps = on)
 	_option(hud, "Keys under the clock while you play", ["Always", "First %d seconds" % int(PH.KEYS_SHOWN), "Off"], Settings.key_hints,
 		func(i: int) -> void: Settings.key_hints = i)
+	_check(hud, "Dots on the things a prop can turn into", Settings.pick_dots,
+		func(on: bool) -> void: Settings.pick_dots = on)
 	_check(hud, "First-time tips (turn on again to see them again)", Settings.tips_enabled,
 		func(on: bool) -> void:
 			Settings.tips_enabled = on

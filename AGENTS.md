@@ -212,12 +212,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    HUD and the blindfold must stay up. Fails on any engine error.
    Since 1.24.0: V also checks that the first player on a dedicated server runs the match settings and the next one
    takes over; IN infection, the play of the round and experience; MI thrown voices and ghosts (opens a small
-   window, because lamps are not built headless); VO voice chat; SK a server whose socket fails.
+   window, because lamps are not built headless); VO voice chat; SK a server whose socket fails; PK picking a disguise
+   (1.26.0: `tools/pick_check.gd` on every map, then `--pick-test`, a client with the real key and mouse wheel).
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only VO` / `-Only SK` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -259,6 +260,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
+| `prop_pick.gd` (`PropPick`), `pick_rank.gd` (`PickRank`), `pick_marks.gd` (`PickMarks`) | What a prop player can turn into and which one the key takes (1.26.0): the choice and its outline, the sums (also used by the server and `tools/pick_check.gd`), the dots and the tag on the HUD. `pick_test.gd` = `--pick-test[=N]`, `--pick-shots=DIR` |
 | `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
 | `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall |
 | `view_gun.gd` (`ViewGun`), `view_arms.gd` (`ViewArms`), `reticle.gd` (`Reticle`) | Our own hands (1.26.0): the gun in view and how it moves, the arms that hold it, the crosshair and hit marks. See "Our own hands (1.26.0)" |
@@ -369,13 +371,21 @@ Barrel, Cactus). Keep to it when you add something.
   towards them in `_follow_remote()` (smoothing; snaps if > `REMOTE_SNAP_DISTANCE`).
   Don't sync `position` directly. The server moves a player only by calling `reset_to.rpc_id(owner, ...)`.
 - When `prop_id` changes, the server first validates it (`player._server_refuses_form`, 1.14.0): in
-  HIDING/HUNTING a living prop may only take the form of a decoy or clone it can see within
+  HIDING/HUNTING a living prop may only take the form of a decoy, a clone or (1.26.0) stock that looks like one
+  (`PickRank.sources`) it can see within
   `DISGUISE_RANGE` + prop camera distance + `DISGUISE_SERVER_SLACK`, at most once per `DISGUISE_COOLDOWN`
   (0.25 s jitter allowed), never while armed. A refused value is not applied on the server and the owner
   gets `_disguise_refused` (switch back). Changes that keep the form (-1 <-> 0, the spawn crate) and the
   lobby/round-start resets are not checked; `start_round` resets `prop_id` on the server first. Then the
   server rescales the prop's health (`_server_on_form_changed`) with a carried fraction, so switching back
   and forth can never round health up.
+- **Picking a disguise (1.26.0):** until 1.25.0 the key took whatever one thin line through the middle of the screen hit, with
+  nothing on the screen to show it. Now `PropPick` ranks everything round the crosshair (`PickRank.rank`): the nearest wins, small
+  things get a head start of up to `EASE` degrees, the mouse wheel goes through the other kinds, the key takes what is
+  outlined. Stock and dressing count too when their kind has a real fake on that map (cars and park lamps stay scenery).
+  `tools/pick_check.gd` aims 1 degree off at a third of all things: small ones right 89-100 % (before 60-85 %), all of them
+  reachable with the wheel. After changing the numbers run it, and `-Only PK`. One job a frame in `_physics_process`, or shelves
+  full of tins stutter (it was 13 ms in one frame, now 2).
 - The player's `Collision` shape turns with `Model` (yaw), so long props like the couch are hit where they look.
 - Clients *request* actions with RPCs to the server (`_server_shoot`); the server validates and
   applies them. One-off effects go out as `call_local` RPCs (`_feed`, `_shot_fx`, `_taunt`).
@@ -473,7 +483,8 @@ Barrel, Cactus). Keep to it when you add something.
 - **Non-interactive shelf dressing:** a map def can list `shelf_dressing` entries
   `[prop id, Vector3 pos, yaw]`; `MapBuilder.build` adds only `PropLibrary.make_visual` for them (no
   body, no "decoy" group, shadow casting off), so they are look-alike shelf stock that does not change
-  the decoy count, hit checks or disguise lookup. The supermarket uses this for its packed shelves.
+  the decoy count. The supermarket uses this for its packed shelves. (Since then they count as fakes for shots, and
+  since 1.26.0 a prop can copy them too, see "Picking a disguise".)
 - **Round shrubs and decoy blockers:** a map def can list `bushes` entries `[Vector3 base, radius]`
   (three overlapping grass-material spheres, no collision) and `scatter_blockers` entries
   `[Vector2 centre, radius]` (invisible circles the floor scatter must avoid, e.g. tree trunks).
@@ -797,6 +808,8 @@ Barrel, Cactus). Keep to it when you add something.
   ref.blend GUN OUT [mirror=1]` lines it up with the drawing, cuts the moving parts loose and bakes a light copy
   (`mirror=1` when Tripo built it left-handed: look where the port and the bolt are); `--import`,
   `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
+  Last step for a new one (1.26.0): `python tools/blender/gun_steel.py ak47` takes the white blots off the steel and fills the
+  black gaps between the pieces of the texture (they showed as dotted lines along the seams), then `--import`.
   The raw models are in `C:\PropHuntBoss\tripo`. The guns before these had 12k triangles and 2K textures without
   normal maps (older notes say 4K: that was the order, not the result). `fit_gun.py` is kept for reference.
 - The Rug uses `assets/props/rug.glb`, a flat box with a code-drawn texture (C:\PropHuntBoss\rug).

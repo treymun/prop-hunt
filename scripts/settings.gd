@@ -34,6 +34,7 @@ var tips_done: Array = [] # teams whose first-time tips have been shown: "prop",
 var mute_unfocused := false # silence the game while its window is in the background
 var announcer := true # announcer voice lines (hide, hunt, last stand, winner, time left)
 var key_hints := 1 # the keys under the clock while you play: 0 always, 1 the first seconds of each role, 2 off
+var pick_dots := true # props: a dot on everything close by that you can turn into (1.26.0)
 var map_voice := 2 # the voice of each map (MapSounds): 0 off, 1 voice, 2 voice and words on the screen
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
@@ -96,6 +97,7 @@ func _ready() -> void:
 		mute_unfocused = bool(cfg.get_value("audio", "mute_unfocused", mute_unfocused))
 		announcer = bool(cfg.get_value("audio", "announcer", announcer))
 		key_hints = clampi(int(cfg.get_value("hud", "key_hints", key_hints)), 0, 2)
+		pick_dots = bool(cfg.get_value("hud", "pick_dots", pick_dots))
 		map_voice = clampi(int(cfg.get_value("audio", "map_voice", map_voice)), 0, 2)
 		player_name = str(cfg.get_value("player", "name", player_name))
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
@@ -141,6 +143,7 @@ func save() -> void:
 	cfg.set_value("hud", "tips_done", tips_done)
 	cfg.set_value("audio", "announcer", announcer)
 	cfg.set_value("hud", "key_hints", key_hints)
+	cfg.set_value("hud", "pick_dots", pick_dots)
 	cfg.set_value("audio", "map_voice", map_voice)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music_volume", music_volume)

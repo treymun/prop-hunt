@@ -53,7 +53,7 @@ func _tips_for(team: int) -> Array:
 	var k := Net.key_text
 	if team == PH.Team.PROP:
 		return [
-			{"text": "Look at an object and press %s to become it" % k.call("use"),
+			{"text": "Dots mark what you can become. Look at one and press %s - the mouse wheel goes through the others" % k.call("use"),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 9.0, "done": "disguised"},
 			{"text": "%s freezes you in place - hunters look for things that move" % k.call("freeze"),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "froze"},

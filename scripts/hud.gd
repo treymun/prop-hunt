@@ -32,6 +32,7 @@ var _intro_left := 0.0
 var _intro_phase := -1
 var _banner_phase := -1 # HUNTING start banner ("THE HUNT IS ON" / "HUNTERS RELEASED")
 var _cross: Reticle # crosshair and hit marks
+var _picks: PickMarks # what a prop player can turn into
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
 var _fps: Label # optional FPS counter (Settings.show_fps)
@@ -249,6 +250,8 @@ func _ready() -> void:
 	_scope.visible = false
 	add_child(_scope)
 	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picks = PickMarks.new()
+	add_child(_picks)
 	_cross = Reticle.new()
 	add_child(_cross)
 	_dmg_view = Control.new()
@@ -1334,8 +1337,13 @@ func show_sniper_reveal(pos: Vector3) -> void:
 	print("[PH] %s: sniper revealed by the shot" % Net.local_name)
 
 
+## Something big is written across the picture: small labels in the world wait.
+func covered() -> bool:
+	return _cards != null and _cards.stand_up()
+
+
 func _update_sniper_marker(me: Node) -> void:
-	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER:
+	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING:
 		_sniper_marker.visible = false
 		return
 	var vp := get_viewport().get_visible_rect().size
@@ -1346,6 +1354,10 @@ func _update_sniper_marker(me: Node) -> void:
 	p.x = clampf(p.x, 70.0, vp.x - 70.0)
 	p.y = clampf(p.y, 50.0, vp.y - 50.0)
 	_sniper_marker.position = p - Vector2(110, 38)
+	if _cards.stand_up(): # the banner says it too: the place goes below it
+		var strip: Rect2 = _cards.stand_rect()
+		if _sniper_marker.get_rect().intersects(strip):
+			_sniper_marker.position.y = strip.end.y + 4.0
 	_sniper_marker.text = "SNIPER!\n%d m" % roundi(me.global_position.distance_to(_sniper_pos))
 	var left := (_sniper_until_ms - Time.get_ticks_msec()) / 1000.0
 	_sniper_marker.modulate.a = clampf(left / 0.4, 0.0, 1.0)
@@ -1435,6 +1447,7 @@ func _process(_delta: float) -> void:
 		_vote_panel.visible = false
 		_low_hp.visible = false
 		_cross.on = false
+		_picks.on = false
 		_scope.visible = false
 		_blind.visible = false
 		_cards.visible = false
@@ -1565,7 +1578,7 @@ func _process(_delta: float) -> void:
 	if phase == PH.Phase.HIDING and me.team == PH.Team.PROP and _intro_phase != phase:
 		_intro_phase = phase
 		_intro_left = 2.5
-		_intro.text = "YOU ARE A PROP\nPress %s on an object to disguise" % _k("use")
+		_intro.text = "YOU ARE A PROP\nDots mark what you can become - look at one and press %s" % _k("use")
 		_intro.label_settings.font_color = UiTheme.FLUORO
 		print("[PH] %s: intro (prop)" % Net.local_name)
 	elif phase != PH.Phase.HIDING:
@@ -1650,6 +1663,8 @@ func _process(_delta: float) -> void:
 	_cross.player = me
 	_cross.on = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible \
 		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed))
+	_picks.player = me
+	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
 	if _dmg_view.visible:
 		_dmg_view.queue_redraw()
@@ -1675,6 +1690,7 @@ func _process(_delta: float) -> void:
 		_notice.visible = false
 		_status_panel.visible = false
 		_cross.on = false
+		_picks.on = false
 		_scope.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false

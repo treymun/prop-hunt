@@ -131,6 +131,7 @@ var body: HunterBody = null # the person (hunter, Last Stand sniper, lobby), nul
 var _held := -1 # the weapon last put in the body's hands
 var _wave_in := -1.0 # lobby: seconds until this person waves
 var _was_reloading := false
+var pick: PropPick = null # what the disguise key would turn us into (only for the person at this screen)
 var prop_anim: PropAnim = null # a disguised prop's movement, taunt dance and disguise change
 var _anim_prev_pos := Vector3.ZERO
 var _anim_prev_yaw := 0.0
@@ -358,6 +359,11 @@ func _ready() -> void:
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
 		if not is_bot and DisplayServer.get_name() != "headless":
 			add_child(PropView.new())
+		if not is_bot and (DisplayServer.get_name() != "headless" or Net.args.has("pick-test")):
+			pick = PropPick.new()
+			add_child(pick)
+			if Net.args.has("pick-test"):
+				add_child(PickTest.new())
 		_heartbeat = AudioStreamPlayer.new()
 		_heartbeat.stream = Sfx.stream("heartbeat_loop")
 		_heartbeat.volume_db = -30.0
@@ -568,8 +574,8 @@ func _process(_delta: float) -> void:
 		print("[PH] %s: late join - spectating until the next round" % Net.local_name)
 	if _health_tag_left > 0.0:
 		_health_tag_left = maxf(_health_tag_left - _delta, 0.0)
-		if _health_tag_left <= 0.0 and _health_tag:
-			_health_tag.visible = false
+		if _health_tag: # (not through the LAST STAND banner)
+			_health_tag.visible = _health_tag_left > 0.0 and not _game().hud.covered()
 	if Net.args.has("look-yaw") and is_multiplayer_authority() and not _look_hook_done: # screenshot hook
 		_look_hook_done = true
 		head.rotation.y = deg_to_rad(float(Net.args["look-yaw"]))
@@ -713,6 +719,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_taunt_wheel()
 	elif event.is_action_pressed("unstuck"):
 		_try_unstuck()
+	elif pick != null and event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		pick.step(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
 
 func _physics_process(delta: float) -> void:
@@ -1941,17 +1950,15 @@ func _server_grenade() -> void:
 # ---------------------------------------------------------------- disguise / unstuck
 
 func _try_disguise() -> void:
-	if team != PH.Team.PROP or not alive or armed:
+	if team != PH.Team.PROP or not alive or armed or pick == null:
 		return
-	var from := camera.global_position
-	var to := from - camera.global_transform.basis.z * (PH.DISGUISE_RANGE + spring.spring_length)
-	var q := PhysicsRayQueryParameters3D.create(from, to, PH.LAYER_WORLD, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
-		return
-	var c: Object = hit["collider"]
-	if c is Node3D and c.has_meta("prop_id"):
-		become(int(c.get_meta("prop_id")), c.global_rotation.y)
+	pick.refresh()
+	if pick.far:
+		_game().notice("Too far away. Walk closer to become a %s." % PropLibrary.prop_name(pick.target_id))
+	elif pick.target != null:
+		become(pick.target_id, pick.target.global_rotation.y)
+	elif pick.can_pick():
+		_game().notice("Nothing to become there. Look at an object close by.")
 
 
 ## Owner: turn into a prop and copy its facing so we blend in.
@@ -2014,35 +2021,30 @@ func _server_refuses_form(old: int, v: int) -> bool:
 	return true
 
 
-## Server: is there a decoy (or clone) of this form within disguise reach that the prop can see?
+## Server: is there a decoy (or clone, or stock that looks like one: PickRank.sources) of this form within
+## disguise reach that the prop can see?
 ## Generous on purpose (the server's copy trails the owner a little): reach is the owner's ray
 ## length plus PH.DISGUISE_SERVER_SLACK, and any clear line from the body or camera will do.
 func _decoy_in_reach(form: int) -> bool:
 	var reach := PH.DISGUISE_RANGE + PROP_CAMERA_DISTANCE + PH.DISGUISE_SERVER_SLACK
 	var space := get_world_3d().direct_space_state
-	var eyes: Array[Vector3] = [global_position + Vector3.UP * 1.0, camera.global_position,
+	var eyes: Array[Vector3] = [global_position + Vector3.UP * 1.0, head.global_position, camera.global_position,
 		camera.global_position + Vector3.UP * PropView.LIFTS[-1]] # the owner's view may have risen (PropView)
-	var h := PropLibrary.size(form).y
-	for d: Node in get_tree().get_nodes_in_group("decoy"):
+	for d in PickRank.sources(get_tree()):
 		var dn := d as Node3D
-		if dn == null or int(dn.get_meta("prop_id", -1)) != form:
+		if dn == null or PickRank.id_of(dn) != form or dn.global_position.distance_to(global_position) > reach:
 			continue
-		if dn.global_position.distance_to(global_position) > reach:
-			continue
-		for eye in eyes:
-			for aim: Vector3 in [dn.global_position + Vector3.UP * h * 0.5, dn.global_position + Vector3.UP * maxf(h - 0.05, 0.05)]:
-				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, aim, PH.LAYER_WORLD, [get_rid()]))
-				if hit.is_empty() or hit["collider"] == dn:
-					return true
+		if PickRank.seen(space, eyes, dn, PropLibrary.size(form) * 0.5, PH.LAYER_WORLD, [get_rid()]):
+			return true
 	return false
 
 
-## Test hook: a prop form with no decoy of it within 25 m (the last one in the library first).
+## Test hook: a prop form with nothing like it within 25 m (the last one in the library first).
 func _far_form(game: Node) -> int:
 	for id in range(PropLibrary.count() - 1, 0, -1):
 		var near := false
-		for d: Node in game.get_tree().get_nodes_in_group("decoy"):
-			if int(d.get_meta("prop_id", -1)) == id and (d as Node3D).global_position.distance_to(global_position) < 25.0:
+		for d: Node in PickRank.sources(game.get_tree()):
+			if PickRank.id_of(d) == id and (d as Node3D).global_position.distance_to(global_position) < 25.0:
 				near = true
 				break
 		if not near and id != current_form():

@@ -112,7 +112,8 @@ void fragment() {
 	float tail = smoothstep(2.2, 0.0, d) * step(0.0, d);
 	float lines = 0.55 + 0.45 * step(0.5, fract(d * 4.0));
 	ALBEDO = tint.rgb;
-	ALPHA = (edge + tail * 0.3 * lines) * fade;
+	float near = length(v.xyz / v.w); // (not over our own gun and hands)
+	ALPHA = (edge + tail * 0.3 * lines) * fade * smoothstep(0.55, 0.85, near);
 }"
 
 static var _tex := {}

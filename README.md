@@ -59,15 +59,16 @@ the clients go back to the main menu with a "Lost connection" message.
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
 | 1 / 2 | hunter: switch AK-47 / shotgun - round over: vote for the next map |
 | 3-6 | round over: vote for that map (up to six maps) |
-| Right click (hold) | scope in with the sniper rifle (Last Stand) |
+| Right click (hold) | raise the gun and aim - with the sniper rifle: look through the scope |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
 | Ctrl | hunter: crouch - slower, quieter and a smaller target |
 | L | night: toggle the hunter flashlight |
 | Shift (scoped) | steady the scoped aim for up to 3 s |
-| E | become the object you're looking at (props) |
+| E | become the object you're looking at (props) - dots mark what you can become, the outlined one is what you get |
+| Mouse wheel | props: go through the things near the crosshair |
 | F | drop a frozen decoy copy of your disguise (props, once per round) |
-| R | props: lock / unlock rotation - hunters: reload the AK-47 |
+| R | props: lock / unlock rotation - hunters: reload the AK-47 (with a full magazine: have a look at your gun) |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
 | X | props: throw your voice - a small taunt comes from the spot you look at (2 per round) |
 | B (hold) | talk - players near you hear you |
@@ -138,7 +139,7 @@ the clients go back to the main menu with a "Lost connection" message.
   fire. It is deadly up close; the spread makes it weaker at distance (each pellet does its own damage).
 - The AK-47 magazine holds 30 rounds; press R to reload (1.8 s, watch the mag drop and go back in).
 - Props get more health as bigger objects (a paint bucket ~52, a crate 100, a couch ~112).
-  Hunters heal a little on every bullet that hits a real prop, and lose 2 health for every bullet that
+  Hunters heal a little on every bullet that hits a real prop, and lose 3 health for every bullet that
   hits a fake object - so don't just spray everything. Hits on a real prop leave a brief dust puff,
   so hunter teammates can spot the action. A fake prop a hunter shoots gets a cyan X for the hunter team,
   so nobody wastes bullets on it twice.

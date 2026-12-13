@@ -371,6 +371,12 @@ func stand_up() -> bool:
 	return _stand.visible
 
 
+## Where the banner's words are.
+func stand_rect() -> Rect2:
+	var big := _stand_text.get_global_rect().grow_individual(-190, -30, -190, -30) # (its box is wider than the words)
+	return big.merge(_stand_sub.get_global_rect())
+
+
 # ------------------------------------------------------------------ the hunters' waiting board
 
 ## What hunters see with the box over their head: photos of the map, the countdown and tips. Fills

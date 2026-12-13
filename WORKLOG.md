@@ -1915,9 +1915,20 @@ improving them even more".
   has the older version. An old error after a scanner glow was gone (every frame) is fixed. Props no longer start a round with
   a wall filling half their view; the X on a shot fake fits the size of the thing and is sharp from close up; sparks right at the
   eye fade; names no longer lie over each other in the winners' picture; the House gate has proper posts.
-- Frame rate at 1920x1080, vsync off, same spawn rooms (the view differs a little): Supermarket 290 (1.25.0: 312), School 247 (283).
-  The skin's soft light is a pass over the whole picture, so it is off on Low.
+- Frame rate at 1920x1080, vsync off, switched on and off in one round from one fixed view: gun and hands together cost 4 %
+  (Supermarket 339 -> 322, School 226 -> 217, House 239 -> 232). The skin's soft light is about 1 % of that; off on Low anyway.
+  (Two runs of the game never start with the same view, so their frame rates cannot be compared.)
+- Last look through filmed rounds on all six maps: the gun textures lost their white blots and the dotted dark seams
+  (`tools/blender/gun_steel.py`); the scanner's wave no longer paints our own gun yellow; the LAST STAND banner keeps the small
+  labels off it, and the sniper's mark goes below; no sniper's mark in the replay; the winner's name stays clear of the bar at the
+  top, and nobody stands in the background of their own winners' picture.
+- Picking a disguise (owner: "more clear which props you can disguise as, easier to pick which one, hard to do smaller props"):
+  a dot on everything in sight you can become (faint when it is too far), an outline and a tag with name, health and how many
+  more stand around on the one the key takes, help for small things, the mouse wheel for things close together, "walk closer" and
+  "no room for it here" said beforehand. Shelf stock that looks like a prop can be copied too (it could not, and nothing said so).
+  Measured on all maps with a hand that is 1 degree off: small things right 89-100 %, before 60-85 %. AGENTS.md "Picking a disguise".
 Checked: the full smoke test once, all passed but MI (the test's ghost stood where it could not aim at a fake prop; it now tries another
 spot; alone MI passed four of four). After the last edits MN, MI, C and RL again: passed. Every screen photographed at 16:9, the main ones
 at 21:9 and 4:3. Two infection rounds and twelve normal ones between bots: no script errors.
+After the last polish and the new disguise picking: the full smoke test again (with the new scenario PK), everything passed.
 Not checked: the pump and bolt sounds by ear, how the guns feel in a person's hand, bots against real people.

@@ -55,13 +55,15 @@
 #               of the round is filmed and shown, and everybody earns experience (--xp shows the levels).
 #   Scenario MI: mischief (1.24.0) - a prop throws its voice (a second one at once is refused); once found its ghost
 #               makes lamps flicker and rattles a fake prop, and every player hears it. Opens a small window.
+#   Scenario PK: picking a disguise (1.26.0) - tools/pick_check.gd aims a little off at things on every map; then a
+#               client walks up to nine things, uses the real wheel and key, and must become what was marked.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|VO|SK|SF|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1053,6 +1055,35 @@ if ($Only -eq "" -or $Only -eq "MI") {
         Check ($t -match "haunted \(lamp\)" -and $t -match "haunted \(rattle\)") "MI: $($c.Name) never heard the ghost"
     }
     foreach ($r in (@($s) + $cl)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "MI: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario PK: picking a disguise (1.26.0) - the sums on every map, then a person with the real key and wheel
+if ($Only -eq "" -or $Only -eq "PK") {
+    $log = Join-Path $logs "PK_maps.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/pick_check.gd") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(600000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $mt = Read-Log @{ Log = $log }
+    Check ($mt -match "pick check: OK") "PK: a prop player often gets the wrong thing (see PK_maps.log)"
+    Check ($mt -notmatch "SCRIPT ERROR") "PK: pick_check.gd had script errors"
+    $port = 31000 + (Get-Random -Maximum 150)
+    $s = Start-Godot "PK_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=3", "--autostart=1", "--allow-solo",
+        "--hide-time=60", "--hunt-time=20", "--quit-after=75")
+    Start-Sleep -Seconds 2
+    $c = Start-Godot "PK_picker" @("--join=127.0.0.1", "--port=$port", "--name=Picker", "--pick-test=9", "--quit-on-disconnect", "--quit-after=73")
+    Wait-All @($s, $c) 90
+    Show @($s, $c)
+    $st = Read-Log $s
+    $ct = Read-Log $c
+    Check ($ct -match "pick test done: (\d+) of (\d+) became what was marked, wheel (\d+) of (\d+)") "PK: the picking test never finished"
+    if ($Matches -and $Matches.Count -eq 5) {
+        Check ([int]$Matches[2] -ge 5 -and $Matches[1] -eq $Matches[2]) "PK: only $($Matches[1]) of $($Matches[2]) presses gave the thing that was marked"
+        Check ([int]$Matches[4] -ge 1 -and $Matches[3] -eq $Matches[4]) "PK: the mouse wheel worked $($Matches[3]) of $($Matches[4]) times"
+    }
+    Check ($ct -match "wanted .+ \(look-alike\), marked") "PK: no shelf stock was tried"
+    Check ($st -notmatch "refused Picker's disguise") "PK: the server refused a disguise that was marked"
+    foreach ($r in @($s, $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "PK: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario VO: voice chat by distance

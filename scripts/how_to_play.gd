@@ -95,7 +95,8 @@ func _fill() -> void:
 	_row(page, "Bots", "Nobody to play with? Choose Practice vs bots in the main menu, or add bots under Esc > Match when you host.", UiTheme.BLUE)
 
 	page = _page("Props")
-	_row(page, _k("use"), "Become the object you look at, up to %d m away. Pick something that has twins nearby." % roundi(PH.DISGUISE_RANGE))
+	_row(page, _k("use"), "Become the object you look at, up to %d m away. Dots mark what you can become. Pick something that has twins nearby." % roundi(PH.DISGUISE_RANGE))
+	_row(page, "Mouse wheel", "Things close together? Go through them with the wheel.")
 	_row(page, _k("freeze"), "Freeze. Hunters look for things that move.")
 	_row(page, _k("lock_rotation"), "Lock the way you face, so you can look around without turning.")
 	_row(page, _k("clone"), "Leave a copy of yourself as a decoy, %s a round." % _times(PH.CLONE_USES))

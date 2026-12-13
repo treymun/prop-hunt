@@ -35,6 +35,7 @@ var _lamp: OmniLight3D
 var _cut := 0.0 # the quick dip to dark at a cut
 var _crowd: Node3D # the winners' shot
 var _winners: Array = [] # [node, floor height, phase, is it a disguise?]
+var _sent_off: Array[WeakRef] = [] # players not drawn while the winners have their picture taken
 var _winner_names := PackedStringArray()
 var _played := false # this round's play of the round has been shown
 var _tried := false # (no room for that shot: the tour goes on)
@@ -368,11 +369,18 @@ func _show_winners() -> void:
 		_winner_names.append(str(w[1]))
 		x += float(w[3]) * 0.5 + GAP
 	MomentCards.confetti(_crowd, Vector3(0, 3.0, 0.3), Vector3(wide * 0.5 + 0.8, 0.1, 0.8))
+	for p: Node in game.all_players(): # nobody stands behind their own picture
+		if p.visible:
+			p.visible = false
+			_sent_off.append(weakref(p))
 	_drop_stand_in()
 	_cut = 1.0
 	_stop_t = 0.0
-	_look = (place[0] as Vector3) + Vector3.UP * 0.72 # (the name strip covers the bottom of the picture)
-	_dir = Basis(Vector3.UP, place[1]) * Vector3(0, 0.16, 1).normalized()
+	var tall := line.any(func(w: Array) -> bool: return int(w[0]) < 0 or PropLibrary.size(int(w[0])).y > 1.4)
+	_look = (place[0] as Vector3) + Vector3.UP * (0.84 if tall else 0.72) # (the name strip covers the bottom of the picture)
+	if tall: # room for the name between the head and the round's bar at the top
+		_cam.fov = 62.0
+	_dir = Basis(Vector3.UP, place[1]) * Vector3(0, 0.10 if tall else 0.16, 1).normalized()
 	_dist = place[2]
 	_cam.h_offset = _dist * 0.07 # the vote takes more of the right side than the awards of the left
 	for m: Array in _marks:
@@ -396,7 +404,7 @@ static func _row_width(list: Array) -> float:
 func _film_winners(delta: float) -> void:
 	var f := _stop_t / WINNERS_LAST
 	var d := Basis(Vector3.UP, lerpf(0.1, -0.06, f)) * _dir
-	_cam.global_position = _look + d * _dist * lerpf(1.0, 0.9, f)
+	_cam.global_position = _look + d * _dist * lerpf(1.0, 0.95 if _cam.fov > 60.0 else 0.9, f)
 	_cam.look_at(_look, Vector3.UP)
 	for w: Array in _winners:
 		var who: Node3D = w[0]
@@ -411,6 +419,10 @@ func _film_winners(delta: float) -> void:
 
 
 func _drop_crowd() -> void:
+	for r: WeakRef in _sent_off:
+		if r.get_ref() != null:
+			r.get_ref().visible = true
+	_sent_off.clear()
 	if _crowd != null:
 		_crowd.queue_free()
 		_crowd = null
