@@ -74,7 +74,7 @@ const BLIND_TIPS := [
 	"Shooting a fake prop hurts you - look before you fire.",
 	"{scanner} scans for nearby real props, twice per round.",
 	"A moving prop rolls, hops or waddles - catch it on the move.",
-	"{lock_rotation} reloads the AK. {grenade} throws your one grenade.",
+	"{lock_rotation} reloads the AK. {grenade} throws a grenade.",
 	"The last prop gets a sniper rifle - keep your distance.",
 	"Check corners, behind furniture and under desks.",
 ]
@@ -83,6 +83,7 @@ var _blind: ColorRect
 var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must never lift the blindfold
 var _blind_logged_round := -1
 var _blind_board: MomentCards.WaitBoard
+var _kit_board: KitBoard
 var _feed: VBoxContainer
 var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
@@ -166,6 +167,8 @@ func _ready() -> void:
 	box_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_blind_board = MomentCards.WaitBoard.new()
 	_blind.add_child(_blind_board)
+	_kit_board = KitBoard.new()
+	_blind.add_child(_kit_board)
 
 	_cards = MomentCards.new()
 	_cards.game = game
@@ -1709,6 +1712,9 @@ func _process(_delta: float) -> void:
 				left += 1
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 5.0), BLIND_TIPS.size())
 		_blind_board.update(game.map_id, game.round_num, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
+		_kit_board.update(me.kit)
+		_status_panel.visible = false # the tools lie here; nothing to see in them yet
+		_ammo_panel.visible = false
 	_slap_edges()
 
 
@@ -1814,9 +1820,12 @@ func _help(me: Node, phase: int) -> String:
 				target.display_name, PH.team_name(target.team), _k("shoot"), _k("spectate_prev"), Net.key_text("free_cam")]
 		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
+	if me.team == PH.Team.HUNTER and game.phase == PH.Phase.HIDING:
+		return "%s to %s pick your tool  ·  %s talk  ·  Esc menu" % [_k("weapon_1"), _k("weapon_4"), _k("voice")]
 	if me.team == PH.Team.HUNTER:
-		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch  ·  %s talk%s  ·  Esc menu" % [
-			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"), _k("voice"),
+		var tool := "  ·  %s %s" % [_k("clone"), "whistle" if me.kit == HunterKit.WHISTLE else "sensor"] if HunterKit.uses(me.kit) > 0 else ""
+		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade%s  ·  %s crouch  ·  %s talk%s  ·  Esc menu" % [
+			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), tool, _k("crouch"), _k("voice"),
 			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
 		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim  ·  %s crouch  ·  Esc menu" % [
@@ -1906,7 +1915,9 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 	var pips := func(n: int, total: int) -> String:
 		return "●".repeat(maxi(n, 0)) + "○".repeat(maxi(total - n, 0))
 	_ammo_extra.text = "Scanner %s (%s)   Grenade %s (%s)" % [pips.call(me.scanner_uses, PH.SCANNER_USES),
-		_k("scanner"), pips.call(me.grenades_left, 1), _k("grenade")]
+		_k("scanner"), pips.call(me.grenades_left, PH.GRENADE_USES + (1 if me.kit == HunterKit.GRENADE else 0)), _k("grenade")]
+	if HunterKit.uses(me.kit) > 0:
+		_ammo_extra.text += "\n%s %s (%s)" % [HunterKit.NAMES[me.kit], pips.call(me.kit_uses, HunterKit.uses(me.kit)), _k("clone")]
 	if me.weapon == 1:
 		_ammo_big.text = "%d×" % PH.SHOTGUN_PELLETS
 		_ammo_max.text = "pellets"

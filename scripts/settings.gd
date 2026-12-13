@@ -38,6 +38,7 @@ var pick_dots := true # props: a dot on everything close by that you can turn in
 var map_voice := 2 # the voice of each map (MapSounds): 0 off, 1 voice, 2 voice and words on the screen
 var bindings := {} # action -> physical keycode override (see Net.REBIND_ACTIONS)
 var player_name := ""
+var hunter_kit := 0 # the extra tool picked last time (HunterKit)
 var last_ip := "127.0.0.1" # remembered so friends don't retype the host address
 var last_port := PH.DEFAULT_PORT
 # Host's match settings (used when this PC hosts)
@@ -100,6 +101,7 @@ func _ready() -> void:
 		pick_dots = bool(cfg.get_value("hud", "pick_dots", pick_dots))
 		map_voice = clampi(int(cfg.get_value("audio", "map_voice", map_voice)), 0, 2)
 		player_name = str(cfg.get_value("player", "name", player_name))
+		hunter_kit = clampi(int(cfg.get_value("player", "hunter_kit", hunter_kit)), 0, 3)
 		last_ip = str(cfg.get_value("network", "last_ip", last_ip))
 		last_port = int(cfg.get_value("network", "last_port", last_port))
 		host_map = int(cfg.get_value("host", "map", host_map))
@@ -154,6 +156,7 @@ func save() -> void:
 	cfg.set_value("audio", "mic_device", mic_device)
 	cfg.set_value("audio", "mic_boost", mic_boost)
 	cfg.set_value("player", "name", player_name)
+	cfg.set_value("player", "hunter_kit", hunter_kit)
 	cfg.set_value("network", "last_ip", last_ip)
 	cfg.set_value("network", "last_port", last_port)
 	cfg.set_value("host", "map", host_map)

@@ -61,13 +61,15 @@
 #               every map (tools/grenade_check.gd), 1.27.0.
 #   Scenario RU: the rules of 1.27.0 - a lone hunter who falls comes back once and only once, a side job and a new
 #               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
+#   Scenario KT: hunter tools (1.27.0) - hunters get the tool they ask for, the nearest prop answers a whistle, a
+#               motion sensor notices a prop that moves next to it.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|VO|SK|SF|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1135,6 +1137,30 @@ if ($Only -eq "" -or $Only -eq "RU") {
     Check ($st -match "daring: Worker gets its \d+ points") "RU: the jar was not paid out at the end"
     Check ((Read-Log $c1) -match "Side job  \+2") "RU: the prop was not told about its job"
     foreach ($r in @($s, $h, $c1, $c2, $c3)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "RU: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario KT: hunter tools - a whistle is answered, a sensor notices a moving prop, a vest and a grenade count
+if ($Only -eq "" -or $Only -eq "KT") {
+    $port = 31560 + (Get-Random -Maximum 150)
+    $s = Start-Godot "KT_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=3", "--ratio=1",
+        "--hide-time=8", "--hunt-time=40", "--last-stand=0", "--first-hunter=Whistler", "--spawn-pair=0", "--kit-near", "--quit-after-rounds=1", "--quit-after=80")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect", "--quit-after=76")
+    $runs = @($s)
+    $n = 0
+    foreach ($who in @("Whistler", "Sensor1", "Sensor2")) { # (one of the sensor two hides)
+        $runs += Start-Godot "KT_$who" (@("--name=$who", "--kit=$(@(2, 3, 3)[$n])", "--kit-test") + $opts)
+        $n++
+    }
+    Wait-All $runs 90
+    Show $runs
+    $st = Read-Log $s
+    Check ($st -match "Whistler takes along: Whistle" -and $st -match "takes along: Motion sensors") "KT: no hunter got the tool they asked for"
+    Check ($st -match "blows the whistle: \w+ answers from \d+ m") "KT: no prop answered a whistle"
+    Check ($st -match "answered the whistle \(\+0\)") "KT: the prop that had to answer did not taunt"
+    Check ($st -match "sticks a sensor in") "KT: no sensor was placed"
+    Check ($st -match "sensor \d+ in .*: \w+ moved") "KT: a sensor did not notice a prop moving next to it"
+    foreach ($r in $runs) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "KT: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario VO: voice chat by distance

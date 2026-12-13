@@ -117,6 +117,7 @@ func _fill() -> void:
 	_row(page, _k("lock_rotation"), "Reload. With a full magazine: have a look at your gun.")
 	_row(page, _k("scanner"), "Scanner: tells you if a real prop is near, %s a round." % _times(PH.SCANNER_USES))
 	_row(page, _k("grenade"), "Grenade, %s a round. Costs %d health if it only breaks furniture." % [_times(PH.GRENADE_USES), PH.GRENADE_DECOY_PENALTY])
+	_row(page, _k("clone"), "Your extra tool. Pick one with %s to %s while the props hide: a second grenade, a vest (+%d health), a whistle the nearest prop must answer, or two motion sensors." % [_k("weapon_1"), _k("weapon_4"), PH.VEST_HEALTH])
 	_row(page, _k("crouch"), "Crouch: harder to spot over a shelf, and you can look under tables.")
 	_row(page, _k("flashlight"), "Flashlight, when the host picked night.")
 	_row(page, "Listen", "Taunts get louder as you come closer. And watch for the thing that was not there a moment ago.", AMBER)

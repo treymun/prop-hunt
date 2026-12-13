@@ -1349,7 +1349,16 @@ func _loiter(delta: float, game: Node) -> void:
 var _sway_to := 0.0
 
 
+## The extra tool: a whistle when a busy room gave nothing, a sensor left behind on the way out.
+func _use_tool(game: Node) -> void:
+	if p.kit_uses <= 0 or _target != null:
+		return
+	if _rng.randf() < (0.3 if p.kit == HunterKit.WHISTLE else 0.4) + 0.1 * skill:
+		game.kit.use(p)
+
+
 func _finish_room(game: Node) -> void:
+	_use_tool(game)
 	_searched[_room] = Time.get_ticks_msec()
 	_stats["rooms"] += 1
 	# a busy room with nothing found yet: scanner (if spare) before leaving

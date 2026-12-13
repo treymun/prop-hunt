@@ -399,6 +399,7 @@ class WaitBoard extends Control:
 		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(mid)
 		mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		mid.position.y -= 88.0 # room for the tools below (KitBoard)
 		for i in PILE: # a small pile: the one on top is the photo of the moment
 			var p := MapPhotos.snapshot(Vector2(760, 428), [-2.2, 1.4, -0.8, 2.1, -1.5][i], 30)
 			mid.add_child(p)

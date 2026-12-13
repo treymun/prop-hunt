@@ -110,6 +110,8 @@ var reloading := false: # server-owned: AK reload in progress
 					Sfx.play_at(self, str(step[1]), global_position + Vector3.UP * 1.2, float(step[2])))
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
+var kit := -1 # hunter: the extra tool of this round (HunterKit; server-owned, synced)
+var kit_uses := 0 # how often it can still be used (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
 var throws_left := 0 # prop: thrown voices left this round (server-owned, synced)
 var my_vote := -1 # local: map id chosen this ROUND_OVER
@@ -338,7 +340,7 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
-			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left", ".:throws_left",
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:kit", ".:kit_uses", ".:clones_left", ".:throws_left",
 			".:finds", ".:taunts", ".:deaths"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)
@@ -690,23 +692,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_game().mischief.haunt(self, Mischief.LAMP)
 	elif event.is_action_pressed("weapon_1"):
-		if _game().phase == PH.Phase.ROUND_OVER:
-			_vote_map(0)
-		else:
-			_select_weapon(0)
+		_number(0)
 	elif event.is_action_pressed("weapon_2"):
-		if _game().phase == PH.Phase.ROUND_OVER:
-			_vote_map(1)
-		else:
-			_select_weapon(1)
+		_number(1)
 	elif event.is_action_pressed("weapon_3"):
-		_vote_map(2)
+		_number(2)
 	elif event.is_action_pressed("weapon_4"):
-		_vote_map(3)
+		_number(3)
 	elif event.is_action_pressed("weapon_5"):
-		_vote_map(4)
+		_number(4)
 	elif event.is_action_pressed("weapon_6"):
-		_vote_map(5)
+		_number(5)
 	elif event.is_action_pressed("lock_rotation"):
 		if is_prop_now():
 			rotation_locked = not rotation_locked # props: lock/unlock facing
@@ -714,7 +710,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_fiddle()
 			_request_reload() # hunters: reload the AK
 	elif event.is_action_pressed("clone"):
-		_use_clone()
+		if team == PH.Team.HUNTER:
+			_game().kit.use(self)
+		else:
+			_use_clone()
 	elif event.is_action_pressed("taunt") and not event.is_echo():
 		_open_taunt_wheel()
 	elif event.is_action_pressed("unstuck"):
@@ -1706,6 +1705,17 @@ func show_health_tag(hp: int, max_hp: int) -> void:
 
 
 ## ROUND_OVER: vote for the next map (1/2/3). Host /map still forces a map.
+## Number key `i` (from 0): a map vote between rounds, the extra tool while the props hide, a gun in the hunt.
+func _number(i: int) -> void:
+	var game := _game()
+	if game.phase == PH.Phase.ROUND_OVER:
+		_vote_map(i)
+	elif game.phase == PH.Phase.HIDING and team == PH.Team.HUNTER and alive:
+		game.kit.pick(i)
+	elif i < 2:
+		_select_weapon(i)
+
+
 func _vote_map(id: int) -> void:
 	var game := _game()
 	if game.phase != PH.Phase.ROUND_OVER:
@@ -2245,7 +2255,7 @@ func _request_taunt(tier: int = 0) -> void:
 
 
 ## Server: make this prop taunt. `award` = points (player-triggered); false for auto-taunts.
-func server_taunt(award: bool, tier := 0) -> void:
+func server_taunt(award: bool, tier := 0, why := "") -> void:
 	var game := _game()
 	if not is_prop_now() or not alive:
 		return
@@ -2257,7 +2267,7 @@ func server_taunt(award: bool, tier := 0) -> void:
 		tier = 0 # auto-taunts stay small
 	_last_taunt_tier = tier
 	var size := str(PH.TAUNT_TIERS[tier]["name"]).to_lower()
-	var kind := ("taunted %s" % size) if award else ("auto-taunted (frozen)" if freezing else "auto-taunted")
+	var kind := ("taunted %s" % size) if award else ("answered the whistle" if why == "whistle" else ("auto-taunted (frozen)" if freezing else "auto-taunted"))
 	if award and game.phase != PH.Phase.HUNTING:
 		award = false # hunters are blindfolded while props hide: no points for a free taunt
 		kind = "taunted %s while hiding" % size
@@ -2278,11 +2288,11 @@ func server_taunt(award: bool, tier := 0) -> void:
 		bag.push_front(favourite)
 	for i in int(PH.TAUNT_TIERS[tier]["sounds"]):
 		kinds.append(bag[i]) # different sounds back to back
-	_taunt.rpc(kinds, auto, tier)
+	_taunt.rpc(kinds, auto, tier, why)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
+func _taunt(kinds: Array, forced: bool, tier: int = 0, why: String = "") -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
 	var game := _game()
@@ -2301,7 +2311,7 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
 		Mischief.mark(game, global_position + Vector3.UP * (_form_height(current_form()) + 0.6), float(t["marker"]),
 			tier == PH.TAUNT_TIERS.size() - 1)
 	if forced and is_multiplayer_authority():
-		game.notice("You were quiet too long - auto-taunt!")
+		game.notice("A hunter blew a whistle and you had to answer!" if why == "whistle" else "You were quiet too long - auto-taunt!")
 
 
 ## Server: this prop talked where a hunter could hear it (VoiceChat): worth a small taunt.

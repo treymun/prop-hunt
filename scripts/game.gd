@@ -27,6 +27,8 @@ var phase: int = PH.Phase.LOBBY:
 				Sfx.play_voice(self, "vo_hide", 0.3)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
+				if kit != null:
+					kit.clear()
 			if v == PH.Phase.ROUND_OVER:
 				var me := local_player()
 				if me:
@@ -92,6 +94,7 @@ var play: PlayOfRound # the film of the best moment
 var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var jobs: PropJobs # points for daring, side jobs
+var kit: HunterKit # each hunter's extra tool
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
 	set(v):
@@ -276,6 +279,10 @@ func _ready() -> void:
 	jobs.name = "PropJobs"
 	jobs.game = self
 	add_child(jobs)
+	kit = HunterKit.new()
+	kit.name = "HunterKit"
+	kit.game = self
+	add_child(kit)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -539,6 +546,7 @@ func _process(delta: float) -> void:
 					p.survived += delta
 			_note_close_calls(delta)
 			jobs.tick(delta)
+			kit.tick(delta)
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -1327,6 +1335,8 @@ func start_round() -> void:
 		p.reloading = false
 		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
 		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
+		p.kit = HunterKit.NONE # the hunter's own pick comes in while the props hide
+		p.kit_uses = 0
 		p.clones_left = 0 if is_hunter else PH.CLONE_USES
 		p.throws_left = 0 if is_hunter else PH.THROW_USES
 		p.last_taunt_ms = now
@@ -1676,6 +1686,8 @@ func _return_to_lobby() -> void:
 		p.reloading = false
 		p.scanner_uses = 0
 		p.grenades_left = 0
+		p.kit = HunterKit.NONE
+		p.kit_uses = 0
 		p.clones_left = 0
 		p.throws_left = 0
 		p.max_health = PH.PLAYER_HEALTH
@@ -1882,6 +1894,8 @@ func _join_hunters(peer_id: int, for_round: int) -> void:
 	p.reloading = false
 	p.scanner_uses = 0
 	p.grenades_left = 0
+	p.kit = HunterKit.NONE
+	p.kit_uses = 0
 	p.clones_left = 0
 	p.throws_left = 0
 	p.alive = true
@@ -2801,6 +2815,12 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("A hunter fell for it!  +%d" % PH.SCORE_LURE)
 			Sfx.play_ui(self, "lured", -3.0)
+		"no_answer":
+			if hud:
+				hud.notice("No answer: no prop within %d m." % roundi(PH.WHISTLE_RANGE))
+		"no_grip":
+			if hud:
+				hud.notice("The sensor sticks to floors, walls and ceilings, not to things.")
 		"second_wait":
 			if hud:
 				hud.notice("You're the only hunter: you get one more life. Back in a moment!")

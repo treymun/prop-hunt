@@ -213,6 +213,17 @@ const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
 const SCORE_SURVIVE := 3 # every prop still alive at the end
 const SCORE_TAUNT := 1 # per small taunt (TAUNT_TIERS has the medium and big scores)
 
+# One extra tool for each hunter, picked while the props hide (1.27.0, HunterKit).
+const VEST_HEALTH := 40
+const WHISTLE_USES := 2
+const WHISTLE_RANGE := 25.0
+const WHISTLE_COOLDOWN := 15.0
+const SENSOR_USES := 2
+const SENSOR_RANGE := 5.0
+const SENSOR_REACH := 3.5 # m: how far a hunter can stick one
+const SENSOR_SPEED := 0.5 # m/s: slower than this goes unnoticed
+const SENSOR_PAUSE := 2.5 # s between two beeps
+
 # Points for daring and side jobs (1.27.0, PropJobs). They are paid out when the player is found or the round
 # ends, so the scoreboard never tells a hunter who is near.
 const HIDDEN_EVERY := 60.0 # s alive in the hunt
