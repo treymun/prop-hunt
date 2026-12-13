@@ -134,7 +134,7 @@ func _exit_tree() -> void:
 ## A player who looks up means to look up: the tip fades out with it.
 func _tilt_for(lift: float, d: float) -> float:
 	var look: float = _p.head.rotation.x
-	var drop: float = _p.head.position.y + lift - PropLibrary.size(_p.current_form()).y * 0.5
+	var drop: float = _p._head_at.y + lift - PropLibrary.size(_p.current_form()).y * 0.5
 	var below := atan2(drop - d * sin(look), maxf(d * cos(look), 0.05)) + look
 	return clampf(below - LOOK_DOWN, 0.0, TILT_MAX) * clampf(1.0 - look / 0.35, 0.0, 1.0)
 
@@ -150,7 +150,7 @@ func _look() -> void:
 	var marks := [[feet + Vector3.UP * s.y * 0.9, 1.0], [feet + Vector3.UP * s.y * 0.55 + side, 0.7],
 		[feet + Vector3.UP * s.y * 0.55 - side, 0.7], [feet + Vector3.UP * s.y * 0.2, 0.4]]
 	var head: Vector3 = _p.head.global_position
-	var top := maxf(EYE_MAX - _p.head.position.y, 0.0)
+	var top := maxf(EYE_MAX - _p._head_at.y, 0.0)
 	var best := -9.0
 	var want := 0.0
 	var cam := Vector3.ZERO

@@ -104,9 +104,11 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
+| `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
+| `rifle_bolt` | Last Stand rifle: the bolt worked after a shot (up, back, home, down) | 0.95 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |

@@ -43,6 +43,8 @@ var _close_t := 0.0
 var _match_best := {} # server: display name -> [form, seconds] of the disguise that hid them longest
 var taunt_log: Array = [] # local: [position, msec] of taunts heard (practice bots listen)
 var scan_log: Array = [] # local: our scanner results, newest last (practice bots read them)
+var shot_log: Array = [] # practice bots: the last shots heard, [shooter id, from, to, hit a prop]
+var shots_heard := 0 # how many there were in all
 var round_num := 0:
 	set(v):
 		round_num = v
@@ -1328,7 +1330,7 @@ func start_round() -> void:
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
 		var spot: Vector3 = hunter_spots[i] if is_hunter else prop_spots[i - hunters]
-		p.reset_to.rpc_id(p.peer_id, spot, MapBuilder.open_yaw(space, spot))
+		p.reset_to.rpc_id(p.peer_id, spot, MapBuilder.open_yaw(space, spot, 0.0 if is_hunter else p.PROP_CAMERA_DISTANCE))
 	_round_had_hunters = hunters > 0
 	_round_had_props = n - hunters > 0
 	_round_props_start = n - hunters
@@ -2888,9 +2890,17 @@ func _spray_tag(path: String, pos: Vector3, normal: Vector3) -> void:
 	var tag := Label3D.new()
 	tag.name = "SprayTag"
 	tag.text = "X"
-	tag.font_size = 72
-	tag.outline_size = 12
-	tag.pixel_size = 0.005
+	var size := PropLibrary.size(int(decoy.get_meta("prop_id", 0)))
+	var tall := clampf(maxf(size.x, maxf(size.y, size.z)) * 0.45, 0.12, 0.26) # m: a small thing gets a small mark
+	tag.font_size = 180 # (drawn large, shown small: sharp from close up)
+	tag.outline_size = 34
+	tag.pixel_size = tall / 180.0
+	tag.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if DisplayServer.get_name() != "headless":
+		tag.font = UiTheme.marker()
+	tag.visibility_range_begin = 0.35 # right at the eye it would hide the shelf
+	tag.visibility_range_begin_margin = 0.45
+	tag.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	tag.modulate = Color(0.2, 1.0, 1.0)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = false
@@ -2931,19 +2941,78 @@ func _death_fx(pos: Vector3, victim_id := 0, dir := Vector3.ZERO, power := 0.0) 
 
 func _muzzle_flash(shooter: Node, at: Vector3, big: bool) -> void:
 	var dir: Vector3 = -shooter.camera.global_basis.z if shooter.camera else Vector3.FORWARD
-	var size := 0.42 if big else 0.3
-	if shooter.is_multiplayer_authority(): # close to the eye: smaller, and smaller still down the sights
-		size *= lerpf(0.62, 0.3, shooter.ads_amount())
-	Fx.muzzle_flash(self, at, dir, size, big)
+	Fx.muzzle_flash(self, at, dir, 0.42 if big else 0.3, big)
+
+
+var _own_shots: Array = [] # our own shots the server has not reported back yet: [ms, what it hit is already shown]
+
+
+## Our own shot, at once: flash, noise, case, streak and what it does to the map. Who was hit (and where a
+## shotgun's pellets went) only the server knows: that follows with _shot_fx.
+func own_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var shotgun: bool = not shooter.armed and shooter.weapon == 1
+	var muzzle: Vector3 = shooter.muzzle_position()
+	_gun_sound("sniper" if shooter.armed else ("shotgun" if shotgun else "ak"), origin, 0.0 if shooter.armed else (-3.0 if shotgun else -6.0))
+	var aimed: float = shooter.ads_amount()
+	var big: bool = shooter.armed or shotgun
+	Fx.light(self, muzzle, Color(1.0, 0.76, 0.42), (5.0 if big else 2.6) * lerpf(1.0, 0.6, aimed), 7.5 if big else 5.0, 0.06)
+	if big:
+		Fx.emit(self, muzzle, Fx.bit_mesh("spark"), {"amount": 9, "life": 0.16, "dir": dir, "spread": 16.0,
+			"vel": Vector2(6, 15), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
+		Fx.smoke(self, muzzle + dir * 0.25, 5, 0.22, Color(0.8, 0.8, 0.78, 0.16), 1.1, 0.4, 0.7)
+	else:
+		Fx.smoke(self, muzzle + dir * 0.15, 1, 0.09, Color(0.8, 0.8, 0.78, 0.10), 0.5, 0.5, 0.5)
+	var shown := false
+	if not shotgun:
+		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * PH.SHOT_RANGE,
+			PH.LAYER_WORLD | PH.LAYER_PLAYERS | PH.LAYER_SHOTS, [shooter.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var to: Vector3 = hit.get("position", q.to)
+		Fx.tracer(self, muzzle, to, Color(1.0, 0.35, 0.25) if shooter.armed else Color(1.0, 0.8, 0.35),
+			0.02 if shooter.armed else 0.011, 0.5 if shooter.armed else 0.0)
+		if not hit.is_empty() and not (hit["collider"] is PlayerScript):
+			shown = true
+			GunFx.impact(self, to, hit["normal"], _impact_group(hit["collider"], to))
+	_own_shots.append([Time.get_ticks_msec(), shown])
+
+
+## The server reports a shot of ours: null if it was not shown yet, else whether its hit was.
+func _shown_already(shooter: Node) -> Variant:
+	if shooter == null or not shooter.is_multiplayer_authority():
+		return null
+	while not _own_shots.is_empty() and Time.get_ticks_msec() - int(_own_shots[0][0]) > 1500:
+		_own_shots.pop_front() # its report was lost on the way
+	return null if _own_shots.is_empty() else _own_shots.pop_front()[1]
+
+
+## The case leaves our own gun: `at` is where the port is drawn, `big` how much the picture enlarges there.
+func own_casing(shooter: Node, at: Vector3, big: float, shell: bool) -> void:
+	var b: Basis = shooter.camera.global_basis
+	GunFx.casing(self, at, b.x * 1.15 + b.y * 0.75 + b.z * 0.25, Color(0.72, 0.16, 0.12) if shell else Color(0.85, 0.66, 0.3), shell, big * 0.62, shooter.velocity)
+	var floor_at: Vector3 = shooter.global_position + b.x * 0.6
+	var tw := create_tween()
+	tw.tween_interval(0.45)
+	tw.tween_callback(func() -> void: Sfx.play_at(self, "casing", floor_at, -12.0))
 
 
 @rpc("authority", "call_local", "unreliable")
 func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impact := "",
 		normal := Vector3.UP) -> void:
 	var shooter := get_player(shooter_id)
+	_log_shot(shooter_id, from, to, hit_prop)
 	play.saw("shot", [shooter_id, to, []])
 	MapSounds.shot(self, from, to)
 	var sniper: bool = shooter != null and shooter.armed
+	var shown: Variant = _shown_already(shooter)
+	if shown != null: # our own: only what we could not know
+		shooter.gun_fired()
+		if hit_prop:
+			Sfx.play_at(self, "hit", to)
+		if impact != "" and not shown:
+			GunFx.impact(self, to, normal, impact)
+		return
 	_gun_sound("sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", to)
@@ -2951,6 +3020,7 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 		from = shooter.muzzle_position() # draw from the gun, not the eye
 		shooter.gun_fired()
 		_muzzle_flash(shooter, from, sniper)
+		shooter.work_sound()
 		_gun_smoke(from, 6 if sniper else 2)
 		_eject_casing(shooter, Color(0.85, 0.66, 0.3), 0.4)
 	Fx.tracer(self, from, to, Color(1.0, 0.35, 0.25) if sniper else Color(1.0, 0.8, 0.35),
@@ -2959,19 +3029,36 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 		GunFx.impact(self, to, normal, impact)
 
 
+## Practice bots hear shots like everybody else.
+func _log_shot(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool) -> void:
+	if not Net.args.has("practice-bot"):
+		return
+	shots_heard += 1
+	shot_log.append([shooter_id, from, to, hit_prop])
+	if shot_log.size() > 24:
+		shot_log.pop_front()
+
+
 @rpc("authority", "call_local", "unreliable")
 func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, impacts: Array = []) -> void:
 	var shooter := get_player(shooter_id)
 	var eye := from
 	if not ends.is_empty():
+		_log_shot(shooter_id, from, ends[0], hit_prop)
 		play.saw("shot", [shooter_id, ends[0], ends])
-	_gun_sound("shotgun", from, -3.0)
+	var ours: bool = _shown_already(shooter) != null
+	if not ours:
+		_gun_sound("shotgun", from, -3.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", from, -2.0)
-	if shooter:
+	if shooter and ours:
+		from = shooter.muzzle_position()
+		shooter.gun_fired()
+	elif shooter:
 		from = shooter.muzzle_position()
 		shooter.gun_fired()
 		_muzzle_flash(shooter, from, true)
+		shooter.work_sound()
 		_gun_smoke(from, 6)
 		_eject_casing(shooter, Color(0.72, 0.16, 0.12), 0.55, true)
 	for i in impacts.size():

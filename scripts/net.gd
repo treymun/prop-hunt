@@ -490,6 +490,18 @@ func game_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", ""))
 
 
+## Is version `a` ("1.26.0") newer than `b`?
+func newer(a: String, b: String) -> bool:
+	var pa := a.split(".")
+	var pb := b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var x := int(pa[i]) if i < pa.size() else 0
+		var y := int(pb[i]) if i < pb.size() else 0
+		if x != y:
+			return x > y
+	return false
+
+
 func _on_connected() -> void:
 	join_elapsed = -1.0
 	print("[PH] connected, my id is %d" % multiplayer.get_unique_id())
@@ -744,7 +756,8 @@ func _version_mismatch(server_version: String) -> void:
 	if args.has("quit-on-disconnect") or args.has("practice-bot"):
 		Sfx.quit_clean(get_tree())
 		return
-	connection_failed.emit(text)
+	connection_failed.emit(("The host has a newer version (%s, yours is %s). Get the new one to join." if newer(server_version, game_version())
+			else "The host still has version %s, yours is %s. The host needs the new one first.") % [server_version, game_version()])
 
 
 ## Server -> clients: the ping table. Declared after _version_mismatch and named to sort after

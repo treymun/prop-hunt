@@ -315,6 +315,8 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D orm : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform int kind = 1;
+uniform float fov_override = 0.0; // the first-person copy has its own lens (ViewGun)
+uniform float z_clip_scale = 1.0;
 varying vec3 at;
 varying vec3 side;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -328,6 +330,13 @@ float noise(vec3 p) {
 void vertex() {
 	at = VERTEX;
 	side = NORMAL;
+	if (fov_override > 0.0) {
+		float aspect = PROJECTION_MATRIX[1][1] / PROJECTION_MATRIX[0][0];
+		float f = sign(PROJECTION_MATRIX[1][1]) / tan(fov_override * PI / 360.0);
+		PROJECTION_MATRIX[0][0] = f / aspect;
+		PROJECTION_MATRIX[1][1] = f;
+	}
+	Z_CLIP_SCALE = z_clip_scale;
 }
 void fragment() {
 	vec3 own = texture(tex, UV).rgb;

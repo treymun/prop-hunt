@@ -31,7 +31,7 @@ var _intro: Label
 var _intro_left := 0.0
 var _intro_phase := -1
 var _banner_phase := -1 # HUNTING start banner ("THE HUNT IS ON" / "HUNTERS RELEASED")
-var _cross: Label
+var _cross: Reticle # crosshair and hit marks
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
 var _fps: Label # optional FPS counter (Settings.show_fps)
@@ -83,8 +83,6 @@ var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must neve
 var _blind_logged_round := -1
 var _blind_board: MomentCards.WaitBoard
 var _feed: VBoxContainer
-var _hitmarker: Label
-var _spread_view: Control # AK spread ticks around the crosshair
 var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
@@ -214,12 +212,6 @@ func _ready() -> void:
 	_penalty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_penalty.offset_top = 70
 
-	_hitmarker = _label(44, HORIZONTAL_ALIGNMENT_CENTER)
-	_hitmarker.text = "X"
-	_hitmarker.modulate = Color(1, 1, 1, 0)
-	add_child(_hitmarker)
-	_hitmarker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hitmarker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	_notice = _label(24, HORIZONTAL_ALIGNMENT_CENTER)
 	_notice.modulate = Color(1, 0.9, 0.5, 0)
@@ -257,18 +249,12 @@ func _ready() -> void:
 	_scope.visible = false
 	add_child(_scope)
 	_scope.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_cross = _label(PH.CROSSHAIR_BASE_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
-	_cross.text = "+"
+	_cross = Reticle.new()
 	add_child(_cross)
-	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_spread_view = Control.new()
 	_dmg_view = Control.new()
-	for c: Control in [_spread_view, _dmg_view]:
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(c)
-		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_spread_view.draw.connect(_draw_spread)
+	_dmg_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dmg_view)
+	_dmg_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dmg_view.draw.connect(_draw_damage)
 	_apply_crosshair()
 	_fps = _label(16, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1136,23 +1122,6 @@ func _label(font_size: int, align: HorizontalAlignment) -> Label:
 	return l
 
 
-## Four ticks outside the crosshair that open up with the AK's current spread.
-func _draw_spread() -> void:
-	var me: Node = game.local_player()
-	if me == null or me.camera == null:
-		return
-	var h := _spread_view.size.y
-	var px := tan(deg_to_rad(me.spread_deg())) / tan(deg_to_rad(me.camera.fov * 0.5)) * h * 0.5
-	var arm := PH.CROSSHAIR_BASE_SIZE * _cross_size * 0.3
-	var gap := arm + 3.0 + px
-	var center := _spread_view.size * 0.5
-	var col := Settings.crosshair_rgb()
-	var tick := 6.0 * _cross_size
-	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-		_spread_view.draw_line(center + d * gap, center + d * (gap + tick), Color(0, 0, 0, 0.7), 4.0)
-		_spread_view.draw_line(center + d * gap, center + d * (gap + tick), col, 2.0)
-
-
 ## Owner: someone shot us from `dir` (world space, towards the shooter).
 func damage_from(dir: Vector3) -> void:
 	if Vector2(dir.x, dir.z).length() < 0.01:
@@ -1189,9 +1158,8 @@ func _apply_crosshair() -> void:
 		return
 	_cross_color = color_name
 	_cross_size = size
-	_cross.label_settings.font_color = Settings.crosshair_rgb()
-	_cross.label_settings.font_size = maxi(roundi(PH.CROSSHAIR_BASE_SIZE * size), 8)
-	_cross.label_settings.outline_size = maxi(roundi(8.0 * size), 2)
+	_cross.color = Settings.crosshair_rgb()
+	_cross.big = size
 	print("[PH] crosshair: %s %.2fx" % [color_name, size])
 
 
@@ -1255,10 +1223,7 @@ func _feed_tag_color(tag: String) -> Color:
 func flash(kind: String) -> void:
 	match kind:
 		"hitmarker", "kill":
-			_hitmarker.modulate = Color(1, 0.3, 0.3, 1) if kind == "kill" else Color(1, 1, 1, 1)
-			_hitmarker.scale = Vector2.ONE
-			var tw := _hitmarker.create_tween()
-			tw.tween_property(_hitmarker, "modulate:a", 0.0, 0.35 if kind == "hitmarker" else 0.8)
+			_cross.hit("kill" if kind == "kill" else "hit")
 		"laststand", "laststand_you":
 			var me: Node = game.local_player()
 			# The centrepiece gets a centre-screen banner and a gold edge flare for everyone
@@ -1282,9 +1247,7 @@ func flash(kind: String) -> void:
 			var pt := _penalty.create_tween()
 			pt.tween_interval(0.35)
 			pt.tween_property(_penalty, "modulate:a", 0.0, 0.45)
-			_hitmarker.modulate = Color(1.0, 0.55, 0.15, 0.9)
-			var ht := _hitmarker.create_tween()
-			ht.tween_property(_hitmarker, "modulate:a", 0.0, 0.3)
+			_cross.hit("fake")
 
 
 var _damage_tween: Tween
@@ -1471,7 +1434,7 @@ func _process(_delta: float) -> void:
 		_recap_panel.visible = false
 		_vote_panel.visible = false
 		_low_hp.visible = false
-		_cross.visible = false
+		_cross.on = false
 		_scope.visible = false
 		_blind.visible = false
 		_cards.visible = false
@@ -1684,10 +1647,9 @@ func _process(_delta: float) -> void:
 		_blind_logged_round = game.round_num
 		print("[PH] %s: blindfold stays up with the HUD hidden" % Net.local_name)
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
-	_cross.visible = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible 		and not _scope.visible and me.ads_amount() < 0.5
-	_spread_view.visible = _cross.visible and me.spread_deg() > 0.0
-	if _spread_view.visible:
-		_spread_view.queue_redraw()
+	_cross.player = me
+	_cross.on = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible \
+		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed))
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
 	if _dmg_view.visible:
 		_dmg_view.queue_redraw()
@@ -1706,13 +1668,13 @@ func _process(_delta: float) -> void:
 	_cards.visible = true
 	_level_card.update(_delta, game.phase == PH.Phase.LOBBY or (moments.running() and moments.show_vote()) or (game.phase == PH.Phase.MATCH_OVER and _results_root.visible))
 	var staged := _cards.update(_delta, dying, show_board, result)
+	_cross.visible = not staged
 	if staged: # the moment has the screen to itself: the everyday panels wait
 		_intro_left = 0.0
 		_intro.visible = false
 		_notice.visible = false
 		_status_panel.visible = false
-		_cross.visible = false
-		_spread_view.visible = false
+		_cross.on = false
 		_scope.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false
@@ -1915,7 +1877,7 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 	if not _ammo_panel.visible:
 		return
 	if me.armed:
-		_ammo_big.text = str(me.ammo)
+		_ammo_big.text = str(me.rounds_left())
 		_ammo_max.text = "/ %d" % PH.SNIPER_AMMO
 		_ammo_big.label_settings.font_color = UiTheme.RED if me.ammo <= 0 else UiTheme.INK
 		_ammo_name.text = "SNIPER RIFLE" + ("  ·  EMPTY" if me.ammo <= 0 else "")
@@ -1931,9 +1893,10 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		_ammo_big.label_settings.font_color = UiTheme.INK
 		_ammo_name.text = "SHOTGUN"
 		return
-	_ammo_big.text = str(me.ak_ammo)
+	var rounds: int = me.rounds_left()
+	_ammo_big.text = str(rounds)
 	_ammo_max.text = "/ %d" % PH.AK_MAG
-	var low: bool = me.ak_ammo <= PH.AK_MAG / 5
+	var low: bool = rounds <= PH.AK_MAG / 5
 	_ammo_big.label_settings.font_color = UiTheme.RED if low else UiTheme.INK
 	if me.reloading:
 		_ammo_name.text = "AK-47  ·  RELOADING..."

@@ -339,6 +339,10 @@ static func bit_mesh(style: String) -> Mesh:
 			var t := PrismMesh.new()
 			t.size = Vector3(0.035, 0.03, 0.028)
 			out = t
+	# (a spark right at the eye is not a plank)
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA if style == "spark" else BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 0.25
+	m.distance_fade_max_distance = 0.9 if style != "spark" else 1.6
 	out.material = m
 	_mesh["bit_" + style] = out
 	return out

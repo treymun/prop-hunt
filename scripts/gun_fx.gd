@@ -17,7 +17,7 @@ const IMPACTS := {
 
 static var _holes: Array[Node] = []
 static var _hole_tex := {}
-static var _casing_mesh: Mesh = null
+static var _cases := {} # false = cartridge case, true = shotgun shell
 
 
 static func _headless() -> bool:
@@ -93,25 +93,51 @@ static func smoke(parent: Node, at: Vector3, puffs: int, color := Color(0.78, 0.
 
 
 ## One spent case (or shotgun shell): flies out sideways, bounces on the floor and lies there a while.
-static func casing(parent: Node, at: Vector3, vel: Vector3, color: Color, shell := false) -> void:
+static func casing(parent: Node, at: Vector3, vel: Vector3, color: Color, shell := false, big := 1.0, carried := Vector3.ZERO) -> void:
 	if _headless():
 		return
-	if _casing_mesh == null:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.0055
-		c.bottom_radius = 0.0065
-		c.height = 0.04
-		c.radial_segments = 8
-		c.rings = 1
-		_casing_mesh = c
 	var mi := MeshInstance3D.new()
-	mi.mesh = _casing_mesh
-	mi.material_override = PropLibrary.color_material(color, false, "painted" if shell else "metal")
-	mi.scale = Vector3.ONE * (1.7 if shell else 1.25)
+	mi.mesh = _case_mesh(shell, color)
+	mi.scale = Vector3.ONE * 1.25 * big
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var basis := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, randf() * TAU)
-	var v := vel * randf_range(1.6, 2.2) + Vector3(randf_range(-0.3, 0.3), randf_range(0, 0.4), randf_range(-0.3, 0.3))
+	var v := vel * randf_range(1.6, 2.2) + Vector3(randf_range(-0.3, 0.3), randf_range(0, 0.4), randf_range(-0.3, 0.3)) + carried
 	FxBits.of(parent).add(mi, Transform3D(basis, at), v, randf_range(3.5, 4.5), 0.01, 0.42, 22.0)
+
+
+## An empty case, turned on a lathe: rim, groove, body, shoulder and open neck; or a fired shell, red over brass.
+static func _case_mesh(shell: bool, color: Color) -> Mesh:
+	if _cases.has(shell):
+		return _cases[shell]
+	var brass := Color(0.83, 0.62, 0.27)
+	var parts: Array = [] # [colour, finish, points (radius, height) in mm from the base up]
+	if shell:
+		parts = [[brass, "metal", [[0, 0.4], [3.2, 0.4], [3.2, 0], [11.1, 0], [11.1, 1.8], [10.2, 2.2], [10.2, 14], [10.0, 14.4]]],
+			[color, "painted", [[10.05, 14.2], [10.1, 15], [10.1, 56], [9.6, 60], [8.9, 60.5], [8.8, 58], [9.2, 40], [0, 39]]]]
+	else:
+		parts = [[brass, "metal", [[0, 0.3], [2.6, 0.3], [2.6, 0], [5.6, 0], [5.6, 1.4], [4.8, 1.8], [4.8, 2.8], [5.7, 3.8], [5.1, 30], [4.3, 33.5], [4.3, 38.7], [3.9, 38.7], [3.9, 33], [0, 31]]]]
+	var mesh := ArrayMesh.new()
+	for part: Array in parts:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var pts: Array = part[2]
+		var n := 14
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]) * 0.001
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1]) * 0.001
+			var out := Vector2((b - a).y, -(b - a).x).normalized()
+			for j in n:
+				var q: Array = []
+				for c: Array in [[a, j], [b, j], [b, j + 1], [a, j + 1]]:
+					var t := float(c[1]) / n * TAU
+					q.append([Vector3(c[0].x * cos(t), c[0].y - (0.030 if shell else 0.0195), c[0].x * sin(t)), Vector3(out.x * cos(t), out.y, out.x * sin(t))])
+				for k: int in [0, 1, 2, 0, 2, 3]:
+					st.set_normal(q[k][1])
+					st.add_vertex(q[k][0])
+		st.set_material(PropLibrary.color_material(part[0], false, part[1]))
+		st.commit(mesh)
+	_cases[shell] = mesh
+	return mesh
 
 
 ## Bullet marks, generated once: "hole" (plaster crater with a light chipped rim), "hole_wood" (a split

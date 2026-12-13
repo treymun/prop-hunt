@@ -90,6 +90,7 @@ static func count() -> int:
 ## Drop all cached visual materials so the next map build uses the new graphics quality.
 ## Window glass lives in this class rather than Materials, so clear it here too.
 static func refresh_graphics() -> void:
+	ViewArms._looks.clear() # (made again for the next pair of arms)
 	_window_mat = null
 	_window_mat_clear = null
 	Materials.refresh()
@@ -3803,8 +3804,10 @@ static func _def_house() -> Dictionary:
 			panels.append([Vector3(px, 0.55, 22.5), Vector3(0.12, 1.1, 0.12), Color(0.4, 0.3, 0.2), "wood"])
 		panels.append([Vector3((a + b) * 0.5, 0.86, 22.5), Vector3(b - a, 0.08, 0.06), Color(0.46, 0.35, 0.23), "wood"])
 		panels.append([Vector3((a + b) * 0.5, 0.44, 22.5), Vector3(b - a, 0.08, 0.06), Color(0.46, 0.35, 0.23), "wood"])
-	panels.append([Vector3(-4.75, 0.85, 22.5), Vector3(0.24, 1.7, 0.24), Color(0.34, 0.25, 0.17), "wood"])
-	panels.append([Vector3(4.75, 0.85, 22.5), Vector3(0.24, 1.7, 0.24), Color(0.34, 0.25, 0.17), "wood"])
+	panels.append([Vector3(-4.75, 0.66, 22.5), Vector3(0.18, 1.32, 0.18), Color(0.42, 0.32, 0.21), "wood"]) # gate post
+	panels.append([Vector3(-4.75, 1.34, 22.5), Vector3(0.25, 0.05, 0.25), Color(0.36, 0.27, 0.18), "wood"]) # and its cap
+	panels.append([Vector3(4.75, 0.66, 22.5), Vector3(0.18, 1.32, 0.18), Color(0.42, 0.32, 0.21), "wood"]) # gate post
+	panels.append([Vector3(4.75, 1.34, 22.5), Vector3(0.25, 0.05, 0.25), Color(0.36, 0.27, 0.18), "wood"]) # and its cap
 	# Mailbox and two garden lamp posts by the drive.
 	panels.append([Vector3(5.35, 0.6, 22.1), Vector3(0.1, 1.2, 0.1), Color(0.32, 0.24, 0.16), "wood"])
 	panels.append([Vector3(5.35, 1.35, 22.1), Vector3(0.38, 0.32, 0.55), Color(0.32, 0.42, 0.5), "painted_metal"])
@@ -9719,8 +9722,9 @@ static func spawn_spots(space: PhysicsDirectSpaceState3D, center: Vector3, count
 
 
 ## Which way to look from a spawn spot (feet + 1 m): into the room, not at the wall in front of your nose. One of the good
-## directions, not always the same.
-static func open_yaw(space: PhysicsDirectSpaceState3D, spot: Vector3) -> float:
+## directions, not always the same. A prop's camera hangs `behind` metres behind it: that one wants room too, not a wall
+## along its side.
+static func open_yaw(space: PhysicsDirectSpaceState3D, spot: Vector3, behind := 0.0) -> float:
 	var free: Array[float] = []
 	for i in 24:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
@@ -9733,9 +9737,23 @@ static func open_yaw(space: PhysicsDirectSpaceState3D, spot: Vector3) -> float:
 		for k in range(-2, 3):
 			sum += free[posmod(i + k, 24)]
 		scores.append(sum / 5.0 + minf(free[i], minf(free[posmod(i - 1, 24)], free[(i + 1) % 24])))
+		if behind > 0.0:
+			var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
+			var eye := spot + Vector3.UP * 0.4
+			var back := _clear(space, eye, -dir, behind)
+			var cam := eye - dir * maxf(back - 0.25, 0.0)
+			var room := 0.0
+			for a: float in [-52.0, -36.0, -18.0, 18.0, 36.0, 52.0]:
+				room += _clear(space, cam, dir.rotated(Vector3.UP, deg_to_rad(a)), 2.5) / 2.5 / 6.0
+			scores[i] *= pow(room, 1.5) * (0.5 + 0.5 * back / behind)
 	var top: float = scores.max()
 	var good: Array = range(24).filter(func(i: int) -> bool: return scores[i] >= top * 0.85)
 	return TAU * int(good.pick_random()) / 24.0
+
+
+static func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, far: float) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * far, PH.LAYER_WORLD))
+	return far if hit.is_empty() else from.distance_to(hit["position"])
 
 
 ## How many free spots spawn_spots finds without padding (tools/spawn_check.gd).

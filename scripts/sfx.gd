@@ -60,6 +60,8 @@ const CATALOG := {
 	"mag_out": ["AK reload: magazine released and pulled out", 0.35, false],
 	"mag_in": ["AK reload: magazine pushed in and clicking home", 0.3, false],
 	"bolt": ["AK reload: charging handle racked back and released", 0.35, false],
+	"pump": ["Shotgun: the slide racked after a shot (back, home)", 0.42, false],
+	"rifle_bolt": ["Last Stand rifle: the bolt worked after a shot (up, back, home, down)", 0.95, false],
 	"ads": ["Raising a rifle to the shoulder (cloth and gear rustle)", 0.25, false],
 	"casing": ["Spent brass casing bouncing on the floor", 0.35, false],
 	"ak_distant": ["AK-47 shot heard from far away (thin crack and boom)", 0.9, false],
@@ -468,7 +470,7 @@ static func stream(kind: String) -> AudioStream:
 			samples = _mix([_tone(1800.0, 0.02, 0.4, true), _noise(0.12, 0.25)])
 		"mag_in":
 			samples = _mix([_tone(2300.0, 0.025, 0.55, true), _sweep(300.0, 120.0, 0.05, 0.5, "sine", 0.0)])
-		"bolt":
+		"bolt", "pump", "rifle_bolt":
 			samples = _mix([_tone(1500.0, 0.03, 0.5, true), _noise(0.08, 0.3), _tone(2600.0, 0.02, 0.4, true)])
 		"ads":
 			samples = _lowpass(_noise(0.2, 0.25), 10)

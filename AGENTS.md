@@ -260,7 +260,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
 | `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
-| `hunter_body.gd` (`HunterBody`), `view_arms.gd` (`ViewArms`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall; the local player's own arms on the first-person gun |
+| `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall |
+| `view_gun.gd` (`ViewGun`), `view_arms.gd` (`ViewArms`), `reticle.gd` (`Reticle`) | Our own hands (1.26.0): the gun in view and how it moves, the arms that hold it, the crosshair and hit marks. See "Our own hands (1.26.0)" |
 | `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
 | `wall_looks.gd` (`WallLooks`), `map_art.gd` (`MapArt`) | One shared wall material that shows each room its own covering; pictures and posters from `assets/art` |
 | `map_flavor.gd` (`MapFlavor`), `flavor_lists.gd`, `flavor_sheet.gd` (made by a tool), `flavor_things.gd` | Each map's own character (1.25.0): its company or family, running joke, signs, posters, murals, cloth, floor paint, small things on walls. See "Map flavor (1.25.0)" |
@@ -281,10 +282,33 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   becomes "Setting up..." when the map is built.
 - **Keys under the clock** fold away after `PH.KEYS_SHOWN` s in a role (`Settings.key_hints`: 0 always, 1 first
   seconds, 2 off). Texts that name a key use `Net.key_text` (`hud._wait_tip` for the tips).
-- **Nobody starts facing a wall:** `MapBuilder.open_yaw(space, spot)` picks the most open of 24 directions.
+- **Nobody starts facing a wall:** `MapBuilder.open_yaw(space, spot, behind)` picks the most open of 24 directions; for a prop
+  (`behind` = its camera's distance) also one where the camera itself has room (1.26.0).
+- **Names in a staged shot** are put up by the scene itself: players' own tags hide while `RoundMoments.filming()` (1.26.0).
 - **A shot of somebody must show them:** `RoundMoments.clear_view(space, eye, aim, near)` (0 hidden, 1 free) counts in
   `find_eye` (best hiding place, kill cam, play of the round) and picks the shoulder camera in `play_of_round.gd`.
 - Hedge leaves within about a metre of the camera dissolve (`HEDGE` in `map_life.gd`).
+
+### Our own hands (1.26.0)
+- **`ViewGun`** sits under the camera and holds one gun of each kind, the magazine in the hand and the arms. `player._frame_gun`
+  tells it what is going on every frame (speed, aim, crouch, what is held); events are calls: `fired()`, `reload()`, `change()`,
+  `throw()`, `inspect()` (R with a full magazine: look the gun over, or at the watch). It never decides anything about the game.
+  Where a gun sits: `HIP` / `AIM` per kind; what the hands do: the key lists (`PUMP`, `BOLT`, reload) at the top of the file.
+- **Its own lens:** everything under it is drawn with a fixed field of view and squeezed in depth, so FOV 110 does not stretch
+  it and a wall never cuts it. A material shown in the view must go through `ViewGun.lens(m)` (`through_lens(node)` for a tree).
+- **Arms:** `assets/arms/arms.glb` and its skins, made in `tools/blender/` (each file's header has its command): `arm_shape.py`
+  is the form, then `build_arms.py` (mesh, weights, baked detail), `sleeve.py` (the shirt, with the cloth solver), `paint_arms.py`
+  (one skin per look), `fit_arms.py` (both arms on the hunters' own skeleton, sleeves, watch, bracelet -> the GLB). A look is
+  "tee", "tie" or "laststand"; `ViewArms.SICK` on its name = infected (green, like others see). The watch shows the real clock.
+- **What we see at once:** our own shot's flash, kick, case, tracer and hole are drawn when we click (`game.own_shot`), and the
+  server's message for the same shot is skipped (`_shown_already`). Rounds: show `player.rounds_left()` (counts shots the server
+  has not answered yet), never `ak_ammo`. Damage, hits and ammo stay the server's.
+- **`Reticle`** draws the true spread (`player.spread_deg`, pellet cone of the shotgun), the reload ring and the hit marks
+  (`hit("hit" | "kill" | "fake")`). `demo` = the live pictures on the HUD settings tab.
+- **Sounds of the hands** are timed to the keys: `mag_out` / `mag_in` / `bolt` while reloading, `pump` and `rifle_bolt` 0.2 s after
+  a shot (`player.work_sound`, everybody hears it). Move a key and the sound's cut has to move with it. Raw takes:
+  `C:\PropHuntBoss\elevenlabs\guns_1.26`.
+- **Look at it:** `godot --path . -s tools/view_preview.gd -- ...` (its header lists the options) films the view without a game.
 
 ### Map flavor (1.25.0)
 Every map is somebody's place with one running joke: 0 STILLWELL STORAGE & FREIGHT ("It won't move. We promise.", Dave did
@@ -702,6 +726,18 @@ Barrel, Cactus). Keep to it when you add something.
   floor point next to the bot when the closest point is an island. Bot-only tuning lives in
   `bot_brain.gd`; never change game rules (sniper damage, penalties) to balance bots. Measure with
   bots-only rounds (a dedicated server plus N `--practice-bot` clients, `--bot-trace`), not one run.
+- **Practice bots act like people (1.26.0):** the same rules as above, and:
+  - *Character:* `_nerve`, `_chatty`, `_pace`, `_trigger` come from the bot's name, so "Biscuit" is always Biscuit.
+  - *Looking:* the view turns on a spring (`_turn_to`), never snaps. A hunter enters a room, goes to the spot that shows most of
+    it (`_views_of`) and looks from thing to thing (`_next_gaze`); being looked at straight counts more than the corner of the eye.
+    Something odd is walked up to (`_inspect`) before a bullet is spent; what stays odd (`_doubt`) brings it back later.
+  - *Hearing shots:* `game.shot_log` is kept only on practice-bot clients. A mate's shots that hit a prop call the others; a
+    sniper's place is heard with an error.
+  - *Props:* shots near by are noticed, a walking prop stands still when a hunter looks its way, a chased one zigzags and hops, and
+    it hides again if its spot looks odd once it stands there (`_oddness_at`). Big disguises are swapped for a small one to travel.
+  - *Waiting:* in the lobby and after a round they stroll, walk up to people and hop hello (`_loiter`).
+  - *Walking:* `_steer` feels half a metre ahead with the bot's own body. `--bot-trace` prints "bot hops at ..." where one had to
+    jump free: the same place again and again means the map or the navmesh has a snag there.
 - **Seats and tables (1.19.0):** a decoy's collision is its whole box, so a bench (0.9 m) or picnic
   table box swallows anything placed at seat (0.49) or top (0.79) height. `MapBuilder._off_seats(fixed)`
   at the end of a def moves table things up onto the box top and bench things to the ground in front
@@ -875,6 +911,8 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   prop break-ups and tracers, guns and arms, hit feedback, light, sky, moving scenery, walls and pictures, weather
   and night, round-end / found / Last Stand moments, menu, loading, vote and results. Models, guns, map layouts
   and the cardboard style stayed. Rules: "Looks (1.22.0)".
+- [x] 1.26.0: our own arms, hands and gunplay redone ("Our own hands (1.26.0)"), practice bots that look, hear, hide and
+  walk more like people ("Practice bots act like people (1.26.0)"), pump and bolt sounds, live crosshair on the HUD tab.
 - [x] 1.21.0: map mistakes fixed on all six maps (303 found by the new checker, plus an outside picture
   review), and the checker itself in the smoke suite (MC), `tools/build.ps1` and `server/deploy.sh`. Decoys:
   Warehouse 787, Office 837, House 866, Supermarket 586, Playground 496, School 1078.

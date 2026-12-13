@@ -68,6 +68,7 @@ const HUNTER_STEP_HEIGHT := 0.32 # hunters step onto low objects up to this heig
 const AK_CROUCH_SPREAD := 0.6 # spread multipliers
 const AK_ADS_SPREAD := 0.4
 const AK_ADS_FOV := 0.72 # aim down sights: x the player's field of view
+const SHOTGUN_ADS_FOV := 0.84 # the shotgun at the shoulder: a closer look, the same spread
 const AK_ADS_MOVE := 0.6 # move speed while aiming (no sprinting)
 const AK_ADS_TIME := 0.14 # seconds to raise the sights
 const AK_RECOIL_UP := [0.5, 0.55, 0.6, 0.6, 0.55, 0.5, 0.45, 0.4, 0.36, 0.32, 0.3] # degrees per shot

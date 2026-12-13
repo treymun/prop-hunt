@@ -19,6 +19,7 @@ var _haunt_next := {} # owner: kind -> when that is ready again (ms)
 var _server_next := {} # server: "peer/kind" -> earliest time (ms) it accepts the next one
 var _test_t := 0.0 # --mischief-test
 var _test_step := 0
+var _test_tries := 0
 var _lures: Array = [] # server: [spot, peer, time (ms), kind] that a hunter may still fall for
 
 
@@ -69,7 +70,7 @@ func _process(delta: float) -> void:
 		haunt(me, LAMP)
 	elif _test_step == 3 and _test_t > 5.0:
 		_test_step = 4
-		for d in _test_spots(me, 0.0, 200.0):
+		for d in _test_spots(me, 0.0, 200.0).slice(_test_tries * 4):
 			if not _somebody_near(d.global_position):
 				_test_stand(me, d.global_position)
 				var to := _aim(me, PH.HAUNT_RANGE)
@@ -78,6 +79,10 @@ func _process(delta: float) -> void:
 	elif _test_step == 4 and _test_t > 6.0:
 		_test_step = 5
 		haunt(me, RATTLE)
+		if wait_left(RATTLE) <= 0.0 and _test_tries < 3: # nothing there to rattle after all: stand somewhere else
+			_test_tries += 1
+			_test_step = 3
+			_test_t = 5.0
 
 
 func _test_spots(me: Node, from: float, to: float) -> Array:

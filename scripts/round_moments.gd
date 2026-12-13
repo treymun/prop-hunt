@@ -46,6 +46,11 @@ func running() -> bool:
 	return _t >= 0.0
 
 
+## A camera of ours has the screen (the tour, the winners, the play of the round): it puts up its own names.
+func filming() -> bool:
+	return (_cam != null and _cam.current) or playing()
+
+
 func _has_tour() -> bool:
 	return not _spots.is_empty()
 
@@ -224,6 +229,10 @@ func _tour(delta: float) -> void:
 			_go_to((_stop + 1) % _spots.size(), clampf(left / others, STOP_MIN, STOP_MAX))
 	if _cam == null:
 		return
+	for m: Array in _marks: # a survivor may walk on: its ring goes along
+		var alive := _live(m[3])
+		if alive != null:
+			(m[0] as Node3D).global_position = alive.global_position
 	var s: Array = _spots[_stop]
 	var who: Node3D = _live(s)
 	if who != null:

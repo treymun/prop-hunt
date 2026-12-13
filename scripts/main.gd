@@ -553,6 +553,7 @@ func _build_pause_menu() -> void:
 		Settings.crosshair_color = str(cross_names[i]))
 	_slider(hud, "Crosshair size", PH.CROSSHAIR_SIZE_MIN, PH.CROSSHAIR_SIZE_MAX, 0.05, Settings.crosshair_size,
 		func(v: float) -> void: Settings.crosshair_size = v, "x")
+	_crosshair_preview(hud)
 	_header(hud, "Info")
 	_check(hud, "Show FPS counter", Settings.show_fps,
 		func(on: bool) -> void: Settings.show_fps = on)
@@ -853,6 +854,30 @@ func _tab(tab_name: String) -> VBoxContainer:
 	col.add_theme_constant_override("separation", 8)
 	margin.add_child(col)
 	return col
+
+
+## Two small pictures with the crosshairs on them, firing now and then, at the size they have in the game.
+func _crosshair_preview(parent: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	for i in 2:
+		var pic := TextureRect.new()
+		pic.texture = MapPhotos.photo([1, 5][i], [1, 1][i])
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.custom_minimum_size.y = 136
+		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pic.clip_contents = true
+		pic.self_modulate = Color(0.5, 0.52, 0.55) # the crosshair is the subject
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pic)
+		var r := Reticle.new()
+		r.demo = i
+		pic.add_child(r)
+		r.draw.connect(func() -> void: # follows the two settings above
+			r.color = Settings.crosshair_rgb()
+			r.big = Settings.crosshair_size)
 
 
 ## Section heading inside a settings tab: a label-maker strip.
@@ -1475,8 +1500,8 @@ func _refresh_official() -> void:
 	match st:
 		"online":
 			if str(o.get("version", "")) != mine:
-				text = "Online, but it runs v%s and you have v%s - get the matching version to join." % [
-					o.get("version", "?"), mine]
+				text = ("There is a new version: %s (you have %s). Get it to play online." if Net.newer(str(o.get("version", "")), mine)
+						else "Still on version %s, you have %s. Until it is updated: host a game or practice.") % [o.get("version", "?"), mine]
 				color = UiTheme.ORANGE
 			else:
 				var ms := int(o.get("ms", -1))

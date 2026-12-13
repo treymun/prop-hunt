@@ -110,7 +110,7 @@ func _fill() -> void:
 	_row(page, _k("shoot"), "Shoot. A fake costs you %d health a bullet, a real prop gives %d back." % [PH.DECOY_PENALTY, PH.HUNTER_HEAL_ON_HIT])
 	_row(page, _k("spectate_prev"), "Aim down the sights.")
 	_row(page, "%s / %s" % [_k("weapon_1"), _k("weapon_2")], "AK-47 for across the room, shotgun for up close.")
-	_row(page, _k("lock_rotation"), "Reload.")
+	_row(page, _k("lock_rotation"), "Reload. With a full magazine: have a look at your gun.")
 	_row(page, _k("scanner"), "Scanner: tells you if a real prop is near, %s a round." % _times(PH.SCANNER_USES))
 	_row(page, _k("grenade"), "Grenade, %s a round. Costs %d health if it only breaks furniture." % [_times(PH.GRENADE_USES), PH.GRENADE_DECOY_PENALTY])
 	_row(page, _k("crouch"), "Crouch: harder to spot over a shelf, and you can look under tables.")

@@ -1895,3 +1895,29 @@ Checked: the full smoke test once. It failed on C (luck: the round was over befo
 and MI (the test's ghost looked at a lamp through a wall; the test now picks one it can see). Running MI again and again showed
 a script error in the last moments of quitting (a machine's hum whose sound was already let go): fixed, then four of four.
 Not checked: the hedge leaves up close, the new sounds by ear, a round between real people.
+
+
+## 2026-12-13 - 1.26.0 our own hands, gunplay, bots like people, polish (Claude)
+Owner: "heavily improve arms, hands, and gunplay. Then do another polish pass on whole game and also do a pass on bots
+improving them even more".
+- Arms and hands: a model of their own (before, they were cut out of the character others see): modelled forearm and hand,
+  painted skin, a shirt sleeve draped by the cloth solver, a watch that shows the real clock, a cord bracelet for the Last
+  Stand. Infected hunters see green ones. How they are made and used: AGENTS.md "Our own hands (1.26.0)".
+- Gunplay: the gun has its own lens, weight, kick and sway; reload, pump, bolt, draw, throw, inspect (R with a full magazine)
+  are keyed by hand, with both hands on what they work. Our own shot shows at once instead of after the server's answer. The
+  shotgun comes up to the shoulder on right click. The crosshair is drawn and true to the spread. Real cases fly out. The
+  pump and the rifle's bolt can be heard. Damage, rate of fire, spread and ammo are as they were.
+- Bots: character by name, views that turn and look around like a person's, going up to odd things before shooting, hearing
+  shots, helping a mate, zigzags, standing still when looked at, hiding again when a spot turns out odd, life in the lobby. They
+  feel their way round corners (56 jumps against furniture in those six rounds, 73 before). Rounds between bots come out about as before
+  (2 hunters against 6 props for 150 s, Normal: 24 of 36 found on six maps, with the old brain 27 of 36; one round per map).
+- Screens: the HUD tab shows both crosshairs live with the colour and size chosen; the menu and the join message say which side
+  has the older version. An old error after a scanner glow was gone (every frame) is fixed. Props no longer start a round with
+  a wall filling half their view; the X on a shot fake fits the size of the thing and is sharp from close up; sparks right at the
+  eye fade; names no longer lie over each other in the winners' picture; the House gate has proper posts.
+- Frame rate at 1920x1080, vsync off, same spawn rooms (the view differs a little): Supermarket 290 (1.25.0: 312), School 247 (283).
+  The skin's soft light is a pass over the whole picture, so it is off on Low.
+Checked: the full smoke test once, all passed but MI (the test's ghost stood where it could not aim at a fake prop; it now tries another
+spot; alone MI passed four of four). After the last edits MN, MI, C and RL again: passed. Every screen photographed at 16:9, the main ones
+at 21:9 and 4:3. Two infection rounds and twelve normal ones between bots: no script errors.
+Not checked: the pump and bolt sounds by ear, how the guns feel in a person's hand, bots against real people.

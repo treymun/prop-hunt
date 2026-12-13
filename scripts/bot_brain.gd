@@ -7,7 +7,10 @@ extends RefCounted
 ##
 ## Hunters
 ##  - search room by room (MapBuilder rooms, least recently searched first, not the room another
-##    hunter is already in), sweep their view on arrival and scan side to side while walking;
+##    hunter is already in), from the spots that see the most of a room, and look at the things in
+##    it one after the other, the odd ones longer (1.26.0; before that the view just swung about);
+##  - walk up to something strange before they spend a bullet on it, come back to a room they did
+##    not trust, and run to a team mate whose shots hit a prop;
 ##  - judge every object in view, fake or real, with the same "odd one out" cues a person uses:
 ##    no other of its kind nearby, turned off the room's square, standing in the open, floating,
 ##    a kind that does not belong in the room - so they suspect odd decoys too;
@@ -21,13 +24,16 @@ extends RefCounted
 ## Props
 ##  - pick a spot they can reach in time, in a room with others of their kind, away from the
 ##    hunters and the other props, and stand IN LINE with a matching decoy (same facing, a hand's
-##    width beside it, against the wall), then freeze;
-##  - stay still while a hunter walks past (moving gives you away); flee when shot, stared at or
-##    when the hunter starts testing objects right next to them - to a room the hunters already
-##    searched, out of their sight, dropping a clone as they go;
+##    width beside it, against the wall), then freeze; of a few such spots the one that looks least odd;
+##  - stay still while a hunter walks past (moving gives you away), also when one comes in while they
+##    are on their way; flee when shot, stared at or when shots hit things right next to them - to a
+##    room the hunters already searched, zigzagging and hopping while in their sight, leaving a clone
+##    once round the corner;
 ##  - taunt for points when it is safe (the bigger taunt the further the hunters are);
 ##  - in the Last Stand, fight from cover: peek, scope, shoot, duck back.
-## Skill (--bot-skill 0 Easy, 1 Normal, 2 Hard) scales attention, aim and nerve (PH.BOT_*).
+## Everybody between rounds: stroll about the lobby, walk up to people, hop, duck hello (_loiter).
+## Skill (--bot-skill 0 Easy, 1 Normal, 2 Hard) scales attention, aim and nerve (PH.BOT_*). On top of
+## it every bot has its own character (_nerve, _chatty, _pace, _trigger), the same one in every game.
 
 var p: Node # the bot's own player node (authority side)
 var shoot := false
@@ -57,6 +63,20 @@ var _think_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var skill := 1 # 0 Easy, 1 Normal, 2 Hard (--bot-skill)
 
+# character, 0..1 (from the name: Bot Ada is always the same Ada)
+var _nerve := 0.5 # sits still under a hunter's eyes
+var _chatty := 0.5 # taunts
+var _pace := 0.5 # looks around fast
+var _trigger := 0.5 # shoots at doubtful things
+
+var _turn_vel := Vector2.ZERO # how fast the view turns (yaw, pitch; rad/s)
+var _loiter_t := 0.0
+var _loiter_who: Node3D = null
+var _loiter_look := 0.0
+var _hops := 0
+var _hop_t := 0.0
+var _shots_seen := 0 # game.shots_heard so far
+
 # map knowledge (built once per map)
 var _map_for: Node = null
 var _rooms := {} # name -> {"pts": Array[Vector3], "center": Vector3, "decoys": Array, "kinds": {id: true}}
@@ -81,8 +101,13 @@ var _watch_t := 0.0
 var _hunter_rooms := {} # room name -> msec a hunter was last seen in it (props: "searched" rooms)
 var _known_hunters := {} # hunter instance id -> [Vector3 pos, msec]: last seen or heard there
 var _know_t := 0.0
-var _hunter_tests := [] # [pos, msec]: objects near us a hunter seems to be shooting at
-var _hunter_last := {} # hunter instance id -> [Vector3 eye, Vector3 fwd]
+var _hunter_tests := [] # [pos, msec]: where shots hit things near us
+var _statue_t := 0.0 # standing still on the way because a hunter looks this way
+var _jink_t := 0.0
+var _jink := 1.0
+var _clone_due := false # leave a clone as soon as no hunter sees us
+var _fix_t := 0.0
+var _slim_t := 0.0
 var _ls_cover := Vector3.INF # Last Stand: where to duck back to
 var _ls_peek_t := 0.0
 var _ls_seen_t := 0.0 # Last Stand: how long the hunter has been in view (reaction time)
@@ -116,8 +141,13 @@ var _sweep_t := 0.0 # seconds of look-around left at a stop
 var _swept := false # looked around at the current stop already
 var _unreachable := false # the last goal had no path (arrival there means nothing)
 var _unreach_run := 0
-var _sweep_yaw := 0.0
-var _scan_phase := 0.0
+var _views := {} # room name -> Array[Vector3]: the spots that together see its things
+var _gaze: Node3D = null # the thing being looked at
+var _gaze_t := 0.0
+var _gazed := {} # instance id -> msec, looked at on this visit
+var _inspect: Node3D = null # something strange to walk up to
+var _inspect_t := 0.0
+var _react_t := 0.0 # seconds before the hands follow the eyes
 var _taunts_seen := 0
 var _scans_seen := 0
 var _investigate := Vector3.INF
@@ -135,6 +165,12 @@ func _init(player: Node) -> void:
 	_rng.randomize()
 	skill = clampi(int(Net.args.get("bot-skill", 1)), 0, 2)
 	_taunt_t = _rng.randf_range(20.0, 40.0)
+	var who := RandomNumberGenerator.new()
+	who.seed = hash(str(Net.args.get("name", "bot")))
+	_nerve = who.randf()
+	_chatty = who.randf()
+	_pace = who.randf()
+	_trigger = who.randf()
 
 
 func _phase_time() -> float:
@@ -176,6 +212,10 @@ func think(delta: float, game: Node) -> void:
 			p._vote_map(_rng.randi() % MapBuilder.count())
 	if game.phase == PH.Phase.HUNTING and p.team == PH.Team.PROP:
 		_mischief(delta, game)
+	if game.phase == PH.Phase.LOBBY or (game.phase == PH.Phase.ROUND_OVER and p.team == PH.Team.HUNTER):
+		if p.alive:
+			_loiter(delta, game)
+		return
 	if not p.alive or p.team == PH.Team.NONE:
 		return
 	if p.team == PH.Team.PROP:
@@ -205,7 +245,12 @@ func _reset_round_state() -> void:
 	_searched.clear()
 	_hunter_rooms.clear()
 	_hunter_tests.clear()
-	_hunter_last.clear()
+	_statue_t = 0.0
+	_clone_due = false
+	_gaze = null
+	_gazed.clear()
+	_inspect = null
+	_loiter_who = null
 	_known_hunters.clear()
 	_know_t = 0.0
 	_room = ""
@@ -234,6 +279,7 @@ func _ensure_map_knowledge(game: Node) -> void:
 		return
 	_map_for = map
 	_rooms.clear()
+	_views.clear()
 	_decoy_room.clear()
 	_odd_cache.clear()
 	_decoys = game.get_tree().get_nodes_in_group("decoy")
@@ -321,6 +367,13 @@ func _oddness(obj: Node3D, id: int) -> float:
 		var c: Array = _odd_cache[iid]
 		if (c[0] as Vector3).distance_to(pos) < 0.3 and absf(angle_difference(float(c[1]), yaw)) < 0.1:
 			return float(c[2])
+	var odd := _oddness_at(pos, yaw, id, obj)
+	_odd_cache[iid] = [pos, yaw, odd]
+	return odd
+
+
+## How odd an object of this kind looks at this place (`obj` = the one standing there, or null to try a spot).
+func _oddness_at(pos: Vector3, yaw: float, id: int, obj: Node3D) -> float:
 	var odd := 0.0
 	var same := 0
 	for dd: Node3D in _near_decoys(pos):
@@ -341,7 +394,7 @@ func _oddness(obj: Node3D, id: int) -> float:
 	qs.shape = box
 	qs.transform = Transform3D(Basis(Vector3.UP, yaw), pos + Vector3.UP * (sz.y * 0.5 + 0.08))
 	qs.collision_mask = PH.LAYER_WORLD
-	qs.exclude = [obj.get_rid()] if obj is CollisionObject3D else []
+	qs.exclude = [(obj if obj else p).get_rid()]
 	if space.intersect_shape(qs, 1).is_empty():
 		odd += 0.25
 	# floating: nothing under its base
@@ -352,7 +405,6 @@ func _oddness(obj: Node3D, id: int) -> float:
 	var rn := _room_of(pos)
 	if _rooms.has(rn) and not (_rooms[rn]["kinds"] as Dictionary).has(id):
 		odd += 0.4
-	_odd_cache[iid] = [pos, yaw, odd]
 	return odd
 
 
@@ -388,19 +440,31 @@ func _think_prop(delta: float, game: Node) -> void:
 			_think_t = 0.25
 			_watch_hunters(game, 0.25)
 		_maybe_taunt(delta, game)
-		var threat := _closest_hunter(game)
-		var spotted := _watch_t > float(PH.BOT_FLEE_WATCH[skill])
-		var tested := _tests_near(4.0) >= 2 - (1 if skill == 0 else 0)
+		var spotted := _watch_t > float(PH.BOT_FLEE_WATCH[skill]) * lerpf(0.75, 1.6, _nerve)
+		var tested := _tests_near(3.5) >= (1 if skill == 0 or _nerve < 0.25 else 2)
 		if (hurt or spotted or tested) and _panic_t <= 0.0 and game.time_left > 6.0:
 			_watch_t = 0.0
 			_hunter_tests.clear()
 			_panic_t = _rng.randf_range(3.5, 6.0)
 			p.freezing = false
 			_settled = false
-			if p.clones_left > 0 and _rng.randf() < 0.5 + 0.2 * skill:
-				p._use_clone()
+			_statue_t = 0.0
+			_clone_due = p.clones_left > 0 and _rng.randf() < 0.5 + 0.2 * skill
 			print("[PH] %s: bot flees (%s)" % [Net.local_name, "hurt" if hurt else ("spotted" if spotted else "hunter testing nearby")])
-			_pick_hide_spot(game, threat.global_position if threat else Vector3.INF)
+			_pick_hide_spot(game, _nearest_known(12000))
+		if _clone_due and _panic_t < 3.2 and not _in_sight(700):
+			_clone_due = false # round the corner: let them find "us" standing here
+			p._use_clone()
+	if _settled and game.phase == PH.Phase.HUNTING:
+		_fix_t -= delta
+		if _fix_t <= 0.0: # a hurried spot that looks wrong: better it while nobody is around
+			_fix_t = _rng.randf_range(6.0, 12.0)
+			var alone := _nearest_known(9000)
+			if skill >= 1 and (alone == Vector3.INF or alone.distance_to(p.global_position) > 20.0) and game.time_left > 25.0 \
+					and _oddness_at(p.global_position, _hide_yaw, p.current_form(), p) >= 0.6:
+				print("[PH] %s: bot looks out of place here, moves on" % Net.local_name)
+				_settled = false
+				_pick_hide_spot(game, Vector3.INF)
 	if _settled:
 		p.freezing = true
 		if _hide_decoy and is_instance_valid(_hide_decoy) and p.current_form() != int(_hide_decoy.get_meta("prop_id")) \
@@ -414,7 +478,25 @@ func _think_prop(delta: float, game: Node) -> void:
 	var id := int(_hide_decoy.get_meta("prop_id"))
 	if p.current_form() != id and _hide_decoy.global_position.distance_to(p.global_position) <= PH.DISGUISE_RANGE - 0.5:
 		p.become(id, _hide_yaw)
+	elif p.current_form() != id and p._disguise_cd <= 0.0:
+		_slim_t -= delta
+		if _slim_t <= 0.0: # a crate is too wide for half the gaps: be something small on the way
+			_slim_t = 0.5
+			_slim_down()
+	if game.phase == PH.Phase.HUNTING and _panic_t <= 0.0: # caught in the open: things do not walk
+		if _watched() and _statue_t < 7.0 * (0.6 + 0.8 * _nerve):
+			_statue_t += delta
+			p.freezing = p.current_form() >= 0
+			return
+		_statue_t = maxf(_statue_t - delta * 0.5, 0.0)
 	var arrived := _follow(delta, game)
+	if _panic_t > 0.0 and not arrived and skill >= 1 and _in_sight(600): # run like someone shoots at you
+		_jink_t -= delta
+		if _jink_t <= 0.0:
+			_jink_t = _rng.randf_range(0.28, 0.65)
+			_jink = _rng.randf_range(0.35, 0.75) * (-1.0 if _jink > 0.0 else 1.0)
+			jump = _rng.randf() < 0.3
+		p._bot_move = (p._bot_move + Vector2(-p._bot_move.y, p._bot_move.x) * _jink).normalized()
 	var off: float = p.global_position.distance_to(_hide_spot)
 	var blocked := false
 	if arrived and off > 2.2: # the path gave out short of the spot (blocked, or unstuck used)
@@ -434,6 +516,18 @@ func _think_prop(delta: float, game: Node) -> void:
 			_set_goal(_hide_spot)
 	if arrived or (game.phase == PH.Phase.HIDING and game.time_left < 1.2):
 		_settle(game)
+
+
+func _slim_down() -> void:
+	var own := PropLibrary.size(maxi(p.current_form(), 0))
+	if maxf(own.x, own.z) < 0.7:
+		return
+	for o: Node3D in _near_decoys(p.global_position):
+		var id := int(o.get_meta("prop_id"))
+		var sz := PropLibrary.size(id)
+		if maxf(sz.x, sz.z) < 0.65 and sz.y < 1.2 and o.global_position.distance_to(p.global_position) < PH.DISGUISE_RANGE - 0.3:
+			p.become(id, p.head.rotation.y)
+			return
 
 
 ## Walk straight to a spot the navmesh does not reach (beside a wall).
@@ -533,6 +627,7 @@ func _pick_hide_spot(game: Node, away: Vector3) -> void:
 			s -= 6.0
 		scored.append([s, d])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var found: Array = [] # [score, decoy, spot, yaw]: the better the player, the more places they weigh up
 	for e: Array in scored.slice(0, 16):
 		var d: Node3D = e[1]
 		var spot := _spot_beside(d)
@@ -541,11 +636,20 @@ func _pick_hide_spot(game: Node, away: Vector3) -> void:
 		var plen := _path_length(spot)
 		if plen < 0.0 or (not hunting and plen > reach):
 			continue
-		_hide_decoy = d
-		_hide_spot = spot
-		_hide_yaw = d.global_rotation.y + deg_to_rad(_rng.randf_range(-3.0, 3.0))
+		var yaw := d.global_rotation.y + deg_to_rad(_rng.randf_range(-3.0, 3.0))
+		found.append([float(e[0]) - 3.0 * _oddness_at(spot, yaw, int(d.get_meta("prop_id")), null), d, spot, yaw])
+		if found.size() >= (1 if _panic_t > 0.0 else 1 + 2 * skill):
+			break
+	if not found.is_empty():
+		var pick: Array = found[0]
+		for f: Array in found:
+			if float(f[0]) > float(pick[0]):
+				pick = f
+		_hide_decoy = pick[1]
+		_hide_spot = pick[2]
+		_hide_yaw = pick[3]
 		_settled = false
-		_set_goal(spot)
+		_set_goal(_hide_spot)
 		return
 	# no clean spot that can be reached: hide right here as the nearest decoy in reach
 	var near: Node3D = game.nearest_decoy(p.global_position)
@@ -671,6 +775,19 @@ func _note_hunters(game: Node) -> void:
 		if heard or (d < 40.0 and _clear(me, q.global_position + Vector3.UP * 1.2, [q.get_rid(), p.get_rid()])):
 			_known_hunters[q.get_instance_id()] = [q.global_position, now]
 			_hunter_rooms[_room_of(q.global_position)] = now
+	for e: Array in _new_shots(game): # a shot is heard far off, and so is what it hits close by
+		var s: Node = game.get_player(int(e[0]))
+		if s == null or s.team != PH.Team.HUNTER or not s.alive:
+			continue
+		var from: Vector3 = e[1]
+		var d := from.distance_to(me)
+		if d < 45.0:
+			var err := d * 0.12
+			from += Vector3(_rng.randf_range(-err, err), 0, _rng.randf_range(-err, err))
+			_known_hunters[s.get_instance_id()] = [from, now]
+			_hunter_rooms[_room_of(from)] = now
+		if (e[2] as Vector3).distance_to(me) < 6.0:
+			_hunter_tests.append([e[2], now])
 
 
 ## Last known hunter positions no older than `max_age` ms.
@@ -683,8 +800,54 @@ func _hunters_known(max_age: int) -> Array[Vector3]:
 	return out
 
 
-## Props keep an eye on the hunters: who is looking at us, which rooms they have searched and
-## whether they are shooting objects right beside us.
+## Shots heard since the last look at the log.
+func _new_shots(game: Node) -> Array:
+	var n := mini(int(game.shots_heard) - _shots_seen, game.shot_log.size())
+	_shots_seen = int(game.shots_heard)
+	return game.shot_log.slice(game.shot_log.size() - n) if n > 0 else []
+
+
+## The closest of the hunters we know about, INF if none.
+func _nearest_known(max_age: int) -> Vector3:
+	var best := Vector3.INF
+	for h: Vector3 in _hunters_known(max_age):
+		if best == Vector3.INF or h.distance_to(p.global_position) < best.distance_to(p.global_position):
+			best = h
+	return best
+
+
+## A hunter we saw a moment ago can still see the place we are at.
+func _in_sight(max_age: int) -> bool:
+	var me: Vector3 = p.global_position + Vector3.UP * 0.4
+	for h: Vector3 in _hunters_known(max_age):
+		if _clear(h + Vector3.UP * 1.6, me, [p.get_rid()]):
+			return true
+	return false
+
+
+var _watched_t := 0.0
+var _watched_now := false
+
+
+## A hunter in view is facing our way (checked a few times a second).
+func _watched() -> bool:
+	_watched_t -= p.get_physics_process_delta_time()
+	if _watched_t > 0.0:
+		return _watched_now
+	_watched_t = 0.2
+	_watched_now = false
+	var me: Vector3 = p.global_position + Vector3.UP * 0.4
+	for q in p._game().all_players():
+		if q.team != PH.Team.HUNTER or not q.alive:
+			continue
+		var eye: Vector3 = q.camera.global_position
+		if eye.distance_to(me) < 26.0 and (-q.camera.global_transform.basis.z).dot((me - eye).normalized()) > 0.45 \
+				and _clear(eye, me, [q.get_rid(), p.get_rid()]):
+			_watched_now = true
+	return _watched_now
+
+
+## Props keep an eye on the hunters: who is looking at us, and which shots hit things beside us.
 func _watch_hunters(game: Node, dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	var me: Vector3 = p.global_position + Vector3.UP * 0.4
@@ -699,14 +862,6 @@ func _watch_hunters(game: Node, dt: float) -> void:
 		var los := _clear(eye, me, [q.get_rid(), p.get_rid()])
 		if los and ((d < 2.8) or (d < 9.0 and fwd.dot(to) > 0.975)):
 			staring = true
-		# a hunter aiming at things right beside us is testing this spot
-		if los and d < 16.0 and fwd.dot(to) > 0.93:
-			var iid: int = q.get_instance_id()
-			if _hunter_last.has(iid):
-				var lf: Vector3 = _hunter_last[iid][1]
-				if lf.dot(fwd) < 0.995: # the aim moved onto something near us
-					_hunter_tests.append([me, now])
-			_hunter_last[iid] = [eye, fwd]
 	_hunter_tests = _hunter_tests.filter(func(e: Array) -> bool: return now - int(e[1]) < 6000)
 	_watch_t = _watch_t + dt if staring else maxf(_watch_t - dt * 2.0, 0.0)
 
@@ -727,20 +882,23 @@ func _mischief(delta: float, game: Node) -> void:
 	if _mischief_t > 0.0 or p.armed:
 		return
 	_mischief_t = _rng.randf_range(5.0, 11.0)
-	var near: Node3D = null
-	var near_d := 26.0
-	for q in game.all_players():
-		if q.team == PH.Team.HUNTER and q.alive and q.global_position.distance_to(p.global_position) < near_d:
-			near = q
-			near_d = q.global_position.distance_to(p.global_position)
-	if near == null or _rng.randf() > 0.35 + 0.15 * skill:
+	var near := Vector3.INF
+	if p.alive:
+		near = _nearest_known(6000)
+		if near != Vector3.INF and near.distance_to(p.global_position) > 26.0:
+			near = Vector3.INF
+	else: # a ghost sees them all
+		var h := _closest_hunter(game)
+		if h and h.global_position.distance_to(p.global_position) < 26.0:
+			near = h.global_position
+	if near == Vector3.INF or _rng.randf() > 0.35 + 0.15 * skill:
 		return
 	var all := game.get_tree().get_nodes_in_group("decoy")
 	for i in 24:
 		if all.is_empty():
 			return
 		var d: Node3D = all[_rng.randi() % all.size()]
-		var to_hunter := d.global_position.distance_to(near.global_position)
+		var to_hunter := d.global_position.distance_to(near)
 		if to_hunter < 4.0 or to_hunter > 16.0:
 			continue
 		if not p.alive:
@@ -766,7 +924,7 @@ func _maybe_taunt(delta: float, game: Node) -> void:
 				seen = true
 	if seen or nearest < 11.0 or game.time_left < 10.0:
 		return
-	if _rng.randf() > float(PH.BOT_TAUNT_CHANCE[skill]) * 0.6:
+	if _rng.randf() > float(PH.BOT_TAUNT_CHANCE[skill]) * lerpf(0.35, 0.95, _chatty):
 		return
 	# no idea where they are: the middle one, not the loudest
 	var tier := 1 if nearest == INF else (2 if nearest > 28.0 else (1 if nearest > 18.0 else 0))
@@ -793,7 +951,7 @@ func _fight_back(delta: float, game: Node) -> void:
 	var fwd: Vector3 = -p.camera.global_transform.basis.z
 	var in_cone := fwd.dot((aim_at - p.camera.global_position).normalized()) > 0.57 or dist < 3.0
 	var sees := in_cone and _can_see(aim_at, h)
-	var heard := dist < 15.0 * (0.8 + 0.2 * skill)
+	var heard := dist < 15.0 * (0.8 + 0.2 * skill) and _ls_h_vel.length() > 1.0 # footsteps
 	if sees or heard:
 		_ls_known = hp_now
 	_ls_peek_t -= delta
@@ -913,27 +1071,30 @@ func _think_hunter(delta: float, game: Node) -> void:
 		_listen(game)
 	if _target != null and (not is_instance_valid(_target) or (_target.has_method("current_form") and not _target.alive)):
 		_target = null
-	if _target == null:
+	if _target == null and _inspect == null:
 		_pick_test_target(game)
 	if _target != null:
+		_inspect = null
 		_engage(delta, game)
 		return
 	if p.weapon != 0:
 		p._select_weapon(0)
 	if not p.reloading and p.ak_ammo < PH.AK_MAG * 0.5:
 		p._request_reload() # reload between rooms, not in a fight
+	if _inspect != null and _walk_up(delta, game):
+		return
 	if _sweep_t > 0.0: # standing in a room, looking it over
 		_sweep_t -= delta
-		p.head.rotation.y = lerp_angle(p.head.rotation.y, _sweep_yaw, 1.0 - exp(-delta * (4.5 if skill == 2 else 3.0)))
-		p.head.rotation.x = lerpf(p.head.rotation.x, -0.2, 1.0 - exp(-delta * 3.0))
-		if absf(angle_difference(p.head.rotation.y, _sweep_yaw)) < 0.2:
-			_sweep_yaw += deg_to_rad(_rng.randf_range(70.0, 110.0))
+		if not _look_over(delta, 13.0, false): # seen it all
+			_sweep_t = minf(_sweep_t, 0.3)
 		return
-	var arrived := _follow(delta, game)
-	if _goal != Vector3.INF and not arrived: # walking: glance side to side so the eyes cover the room
-		sprint = skill == 2 and p.global_position.distance_to(_goal) > 8.0 # runs between rooms, walks in
-		_scan_phase += delta * 1.7
-		p.head.rotation.y += sin(_scan_phase) * 0.9 * delta * 1.7
+	var arrived := _follow(delta, game, true)
+	if _goal != Vector3.INF and not arrived:
+		var far: float = p.global_position.distance_to(_goal)
+		var hurry := _investigate != Vector3.INF
+		sprint = far > (5.0 if hurry else 8.0) and (hurry or skill == 2 or game.time_left < 45.0) # runs between rooms, walks in
+		if sprint or hurry or not _look_over(delta, 9.0, true): # walking: the eyes go over what is on the way
+			_look_ahead(delta)
 		return
 	# arrived somewhere (or the goal could not be reached: then no look-around there)
 	_unreach_run = _unreach_run + 1 if _unreachable else 0
@@ -948,13 +1109,14 @@ func _think_hunter(delta: float, game: Node) -> void:
 	if _investigate != Vector3.INF:
 		_investigate = Vector3.INF
 		if not _unreachable:
-			_start_sweep(2.5)
+			_gazed.clear()
+			_start_sweep(3.5)
 			if p.scanner_uses > 0 and _rng.randf() < 0.35 + 0.15 * skill:
 				_use_scanner()
 		return
 	if not _swept and not _unreachable and _room != "":
 		_swept = true
-		_start_sweep(1.6 if skill == 0 else 2.2)
+		_start_sweep(3.4)
 		return
 	_swept = false
 	if _room != "" and not _room_points.is_empty():
@@ -966,8 +1128,225 @@ func _think_hunter(delta: float, game: Node) -> void:
 
 
 func _start_sweep(t: float) -> void:
-	_sweep_t = t
-	_sweep_yaw = p.head.rotation.y + deg_to_rad(_rng.randf_range(60.0, 120.0) * (1.0 if _rng.randf() < 0.5 else -1.0))
+	_sweep_t = t * lerpf(1.2, 0.8, _pace)
+	_gaze_t = 0.0
+
+
+# ---------------------------------------------------------------- eyes
+
+## Turn the view smoothly (a spring without overshoot; `time` = about how long it takes).
+func _turn_to(yaw: float, pitch: float, delta: float, time: float) -> void:
+	var o := 2.0 / time
+	var x := o * delta
+	var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var off := Vector2(angle_difference(yaw, p.head.rotation.y), p.head.rotation.x - pitch)
+	var t := (_turn_vel + off * o) * delta
+	_turn_vel = (_turn_vel - t * o) * e
+	var at := (off + t) * e
+	p.head.rotation.y = wrapf(yaw + at.x, -PI, PI)
+	p.head.rotation.x = clampf(pitch + at.y, -1.3, 1.3)
+
+
+func _look_at(at: Vector3, delta: float, time := 0.0) -> void:
+	var d: Vector3 = at - p.camera.global_position
+	if time <= 0.0:
+		time = [0.34, 0.25, 0.18][skill] * lerpf(1.25, 0.85, _pace)
+	_turn_to(atan2(-d.x, -d.z), atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), delta, time)
+
+
+## Where the path is a few metres on, so corners are looked into before they are reached.
+func _path_ahead(far: float) -> Vector3:
+	var at: Vector3 = p.global_position
+	for i in range(_path_i, _path.size()):
+		var d := at.distance_to(_path[i])
+		if d >= far:
+			return at.lerp(_path[i], far / d)
+		far -= d
+		at = _path[i]
+	return at
+
+
+func _look_ahead(delta: float) -> void:
+	var at := _path_ahead(3.0)
+	var d: Vector3 = at - p.global_position
+	if Vector2(d.x, d.z).length() < 0.5:
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	_turn_to(atan2(-d.x, -d.z) + sin(t * 1.1) * 0.09 + sin(t * 2.7) * 0.04, -0.1 + clampf(d.y * 0.2, -0.3, 0.3), delta, 0.3)
+
+
+## Look at one thing after the other. False when there is nothing left to look at from here.
+func _look_over(delta: float, r: float, walking: bool) -> bool:
+	_gaze_t -= delta
+	if not is_instance_valid(_gaze):
+		_gaze = null
+	if _gaze_t <= 0.0:
+		if _gaze != null:
+			_seen_group(_gaze)
+		_gaze = _next_gaze(r, walking)
+		_gaze_t = 0.35 # nothing: not asked again at once
+		if _gaze != null:
+			_gaze_t = _rng.randf_range(0.2, 0.46) * lerpf(1.35, 0.75, _pace) * [1.3, 1.0, 0.8][skill]
+			if _score(_obs.get(_gaze.get_instance_id(), {"susp": 0.0})) > 0.2: # hm, strange
+				_gaze_t += _rng.randf_range(0.3, 0.6)
+	if _gaze == null:
+		return false
+	_look_at(_gaze.global_position + Vector3.UP * 0.3, delta)
+	return true
+
+
+## Looked at: this one and what stands right beside it.
+func _seen_group(obj: Node3D) -> void:
+	var now := Time.get_ticks_msec()
+	_gazed[obj.get_instance_id()] = now
+	for o: Node3D in _near_objects(obj.global_position, 1.3):
+		if _score(_obs.get(o.get_instance_id(), {"susp": 0.0})) < 0.25:
+			_gazed[o.get_instance_id()] = now
+
+
+## The next thing the eyes go to: near where they are, the strange before the ordinary.
+func _next_gaze(r: float, walking: bool) -> Node3D:
+	var now := Time.get_ticks_msec()
+	var ahead: Vector3 = _path_ahead(2.0) - p.global_position
+	var way := atan2(-ahead.x, -ahead.z)
+	var list := _near_objects(p.global_position, r)
+	for cl: Node3D in p.get_tree().get_nodes_in_group("clone"):
+		if cl.global_position.distance_to(p.global_position) < r:
+			list.append(cl)
+	var scored: Array = []
+	for o: Node3D in list:
+		var iid := o.get_instance_id()
+		if _checked.has(iid) or now - int(_gazed.get(iid, -60000)) < 20000:
+			continue
+		var d: Vector3 = o.global_position - p.global_position
+		var yaw := atan2(-d.x, -d.z)
+		if d.length() < 0.8 or (walking and absf(angle_difference(way, yaw)) > 1.5):
+			continue
+		scored.append([absf(angle_difference(p.head.rotation.y, yaw)) + d.length() * 0.07
+			- _score(_obs.get(iid, {"susp": 0.0})) * 0.9 + _rng.randf() * 0.35, o])
+	scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for e: Array in scored.slice(0, 7):
+		var o: Node3D = e[1]
+		if _can_see(o.global_position + Vector3.UP * 0.35, o):
+			return o
+		_gazed[o.get_instance_id()] = now - 17000 # hidden from here: not again for three seconds
+	return null
+
+
+## Up to four spots in a room that together see nearly all of its things (worked out once per room).
+func _views_of(rn: String) -> Array:
+	if _views.has(rn):
+		return _views[rn]
+	var pts: Array = _rooms[rn]["pts"]
+	var things: Array = _rooms[rn]["decoys"]
+	var spots: Array = []
+	var left := {}
+	for i in range(0, pts.size(), maxi(1, pts.size() / 16)):
+		var sees: Array = []
+		for k in range(0, things.size(), maxi(1, things.size() / 60)):
+			var o: Node3D = things[k]
+			if is_instance_valid(o) and o.global_position.distance_to(pts[i]) < 9.0 \
+					and _clear((pts[i] as Vector3) + Vector3.UP * 1.6, o.global_position + Vector3.UP * 0.4, [p.get_rid(), (o as CollisionObject3D).get_rid()]):
+				sees.append(k)
+				left[k] = true
+		spots.append([pts[i], sees])
+	var out: Array = []
+	var all := left.size()
+	while out.size() < 4 and not left.is_empty():
+		var best: Array = []
+		var most := 0
+		for s: Array in spots:
+			var n := 0
+			for k: int in s[1]:
+				if left.has(k):
+					n += 1
+			if n > most:
+				most = n
+				best = s
+		if best.is_empty() or (not out.is_empty() and most < maxf(2.0, all * 0.07)):
+			break
+		out.append(best[0])
+		for k: int in best[1]:
+			left.erase(k)
+	if out.is_empty():
+		out.append(_rooms[rn]["center"])
+	_views[rn] = out
+	return out
+
+
+## Go and stand in front of something strange before judging it. False once that is over.
+func _walk_up(delta: float, game: Node) -> bool:
+	_inspect_t -= delta
+	if not is_instance_valid(_inspect) or _checked.has(_inspect.get_instance_id()) \
+			or (_inspect.has_method("current_form") and not _inspect.alive):
+		_inspect = null
+		return false
+	var obj := _inspect
+	var at := obj.global_position + Vector3.UP * 0.35
+	if at.distance_to(p.camera.global_position) < 3.8 or _inspect_t <= 0.0:
+		_inspect = null
+		_goal = Vector3.INF
+		if _score(_obs.get(obj.get_instance_id(), {"susp": 0.0})) >= _doubt(game):
+			_test(obj)
+		else: # from close by it is fine
+			_checked[obj.get_instance_id()] = true
+		return false
+	_set_goal(obj.global_position)
+	_look_at(at, delta)
+	if _follow(delta, game, true):
+		_inspect_t = 0.0
+	return true
+
+
+# ---------------------------------------------------------------- between rounds
+
+## In the lobby, and hunters after a round: stroll, look about, walk up to somebody and hop or duck hello.
+func _loiter(delta: float, game: Node) -> void:
+	_loiter_t -= delta
+	_hop_t -= delta
+	if _loiter_t <= 0.0:
+		_loiter_t = _rng.randf_range(2.0, 5.0)
+		_loiter_who = null
+		_goal = Vector3.INF
+		var r := _rng.randf()
+		if r < 0.45 and _nav_region != null and Time.get_ticks_msec() > _nav_ready_ms:
+			var a := _rng.randf() * TAU
+			var to := NavigationServer3D.map_get_closest_point(_nav_map(), p.global_position + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(3.0, 11.0))
+			if absf(to.y - p.global_position.y) < 1.0 and _path_length(to) > 0.5:
+				_set_goal(to)
+				_loiter_t = _rng.randf_range(4.0, 8.0)
+		elif r < 0.75:
+			var near: Array = game.all_players().filter(func(q: Node3D) -> bool:
+				return q != p and q.alive and q.global_position.distance_to(p.global_position) < 20.0)
+			if not near.is_empty():
+				_loiter_who = near[_rng.randi() % near.size()]
+				_loiter_t = _rng.randf_range(4.0, 8.0)
+				_hops = _rng.randi_range(0, 4)
+	if is_instance_valid(_loiter_who):
+		var d: Vector3 = _loiter_who.global_position - p.global_position
+		if d.length() > 2.4:
+			_set_goal(_loiter_who.global_position)
+		else:
+			_goal = Vector3.INF
+			_look_at(_loiter_who.global_position + Vector3.UP * 1.5, delta, 0.3)
+			if _hops > 0 and _hop_t <= 0.0:
+				_hops -= 1
+				_hop_t = _rng.randf_range(0.3, 0.6)
+				jump = _hops % 2 == 0
+			crouch = _hops % 2 == 1 and _hop_t > 0.12
+			return
+	if _goal != Vector3.INF:
+		if not _follow(delta, game, true):
+			_look_ahead(delta)
+		return
+	_loiter_look -= delta
+	if _loiter_look <= 0.0:
+		_loiter_look = _rng.randf_range(0.8, 2.4)
+		_sway_to = p.head.rotation.y + _rng.randf_range(-1.3, 1.3)
+	_turn_to(_sway_to, 0.0, delta, 0.45)
+
+
+var _sway_to := 0.0
 
 
 func _finish_room(game: Node) -> void:
@@ -979,10 +1358,11 @@ func _finish_room(game: Node) -> void:
 		_use_scanner()
 	_room = ""
 	_tests_here = 0
+	_gazed.clear()
 
 
-## Next room: unsearched (or longest ago) and busy, near, not where another hunter is; recent sounds
-## pull the choice their way.
+## Next room: unsearched (or longest ago) and busy, near, not where another hunter is; one with something
+## in it that was never cleared up pulls harder, above all near the end.
 func _pick_room(game: Node) -> void:
 	if _rooms.is_empty():
 		return
@@ -992,6 +1372,11 @@ func _pick_room(game: Node) -> void:
 		if q != p and q.alive and q.team == PH.Team.HUNTER:
 			others.append(_room_of(q.global_position))
 	var here := _room_of(p.global_position)
+	var doubts := {} # room -> the strangest thing left in it
+	for iid: int in _obs:
+		if not _checked.has(iid):
+			var dr := _room_of(_obs[iid]["pos"])
+			doubts[dr] = maxf(float(doubts.get(dr, 0.0)), _score(_obs[iid]))
 	var best := ""
 	var best_s := -INF
 	for rn: String in _rooms:
@@ -1000,10 +1385,12 @@ func _pick_room(game: Node) -> void:
 		if n == 0:
 			continue
 		var age := float(now - int(_searched.get(rn, now - 600000))) / 1000.0
-		if age < 25.0:
+		var doubt := minf(float(doubts.get(rn, 0.0)), 1.0)
+		if age < 25.0 and (doubt < 0.45 or age < 10.0):
 			continue
 		var dist: float = (r["center"] as Vector3).distance_to(p.global_position)
-		var s := minf(age, 120.0) * 0.05 + sqrt(float(n)) * 0.6 - dist * 0.06 + _rng.randf() * 0.8
+		var s := minf(age, 120.0) * 0.05 + sqrt(float(n)) * 0.6 - dist * 0.06 + _rng.randf() * 0.8 \
+			+ doubt * (1.2 if game.time_left > 60.0 else 2.6)
 		if rn in others:
 			s -= 3.0
 		if rn == here:
@@ -1015,14 +1402,21 @@ func _pick_room(game: Node) -> void:
 		_searched.clear()
 		return
 	_room = best
-	var pts: Array = (_rooms[best]["pts"] as Array).duplicate()
-	pts.shuffle()
-	var stops := clampi(pts.size() / 10, 1, 3)
-	_room_points.clear()
-	for i in stops:
-		_room_points.append(pts[i])
-	_set_goal(_rooms[best]["center"])
+	var views := _views_of(best).duplicate()
+	var order: Array = [] # the nearest first, then on from there
+	var at: Vector3 = p.global_position
+	while not views.is_empty():
+		var k := 0
+		for i in views.size():
+			if (views[i] as Vector3).distance_to(at) < (views[k] as Vector3).distance_to(at):
+				k = i
+		at = views.pop_at(k)
+		order.append(NavigationServer3D.map_get_closest_point(_nav_map(), at + Vector3(_rng.randf_range(-0.7, 0.7), 0, _rng.randf_range(-0.7, 0.7))))
+	order.reverse()
+	_room_points = order
+	_set_goal(_room_points.pop_back())
 	_tests_here = 0
+	_gazed.clear()
 
 
 ## Look at every object in view (decoys and disguised players alike) and build suspicion from
@@ -1038,7 +1432,8 @@ func _perceive(game: Node, dt: float) -> void:
 		var sn: Node = game.get_player(int(game.last_stand_id))
 		if sn and sn.alive and sn.armed:
 			if _sniper_ammo >= 0 and int(sn.ammo) < _sniper_ammo and (_target != sn):
-				_investigate = sn.global_position
+				var off: float = sn.global_position.distance_to(p.global_position) * 0.07
+				_investigate = sn.global_position + Vector3(_rng.randf_range(-off, off), 0, _rng.randf_range(-off, off))
 				_investigate_why = "sniper shot"
 				_set_goal(_investigate)
 			_sniper_ammo = int(sn.ammo)
@@ -1103,7 +1498,8 @@ func _perceive(game: Node, dt: float) -> void:
 		var id: int = obj.current_form() if is_player else int(obj.get_meta("prop_id"))
 		var dist_f := clampf(1.25 - d / 14.0, 0.15, 1.0)
 		# how odd it looks is a level, not a pile: staring longer only makes the read surer
-		o["look"] = minf(float(o["look"]) + dt * dist_f * mult, 1.5)
+		var focus := 0.65 + 1.1 * smoothstep(0.93, 0.995, fwd.dot(to / d)) # what the eyes rest on, they see better
+		o["look"] = minf(float(o["look"]) + dt * dist_f * mult * focus, 1.5)
 		o["odd"] = _oddness(obj, id) * 0.45 * minf(float(o["look"]), 1.0)
 		var rate := 0.0
 		if moved > 0.4: # something moving: anyone notices that
@@ -1173,6 +1569,19 @@ func _listen(game: Node) -> void:
 			_stats["heard"] += 1
 			for o: Node3D in _near_objects(tp, 3.0 + err): # whatever stands there is now suspect
 				_bump(o, 0.3)
+	for e: Array in _new_shots(game): # a team mate's shots hit something that bleeds: go and help
+		var s: Node = game.get_player(int(e[0]))
+		if _target != null or not bool(e[3]) or s == null or s == p or s.team != PH.Team.HUNTER \
+				or (e[1] as Vector3).distance_to(p.global_position) > 34.0:
+			continue
+		var to: Vector3 = e[2]
+		if _investigate == Vector3.INF or _investigate_why != "mate" or _investigate.distance_to(to) > 3.0:
+			print("[PH] %s: bot goes to help %s (%.0f m)" % [Net.local_name, s.display_name, to.distance_to(p.global_position)])
+			_investigate = to + Vector3(_rng.randf_range(-1.5, 1.5), 0, _rng.randf_range(-1.5, 1.5))
+			_investigate_why = "mate"
+			_inspect = null
+			_sweep_t = 0.0
+			_set_goal(_investigate)
 	if _target != null or _investigate != Vector3.INF:
 		return
 	for q in game.all_players():
@@ -1220,7 +1629,7 @@ func _pick_test_target(game: Node) -> void:
 	if _tests_here >= limit:
 		return
 	var best: Node3D = null
-	var best_s := 0.3 - (0.12 if game.time_left < 60.0 else 0.0)
+	var best_s := _doubt(game)
 	var now := Time.get_ticks_msec()
 	for iid: int in _obs:
 		var o: Dictionary = _obs[iid]
@@ -1236,10 +1645,22 @@ func _pick_test_target(game: Node) -> void:
 		if s > best_s:
 			best_s = s
 			best = obj
-	if best:
-		_tests_here += 1
-		_stats["tests"] += 1
-		_start_target(best, "test")
+	if best and best.global_position.distance_to(p.global_position) > 5.5 and float(_obs[best.get_instance_id()]["look"]) < 1.0:
+		_inspect = best # closer first
+		_inspect_t = 4.5
+	elif best:
+		_test(best)
+
+
+## How strange a thing must be to be worth a bullet.
+func _doubt(game: Node) -> float:
+	return 0.3 + lerpf(0.05, -0.05, _trigger) - (0.12 if game.time_left < 60.0 else 0.0)
+
+
+func _test(obj: Node3D) -> void:
+	_tests_here += 1
+	_stats["tests"] += 1
+	_start_target(obj, "test")
 
 
 func _start_target(t: Node3D, why: String) -> void:
@@ -1250,6 +1671,7 @@ func _start_target(t: Node3D, why: String) -> void:
 		t.global_position.distance_to(p.global_position), why])
 	_target_shots = 0
 	_target_t = 0.0
+	_react_t = (0.15 if why == "test" else [0.55, 0.34, 0.2][skill]) * _rng.randf_range(0.75, 1.35)
 	_target_seen_ms = Time.get_ticks_msec()
 	_target_last = t.global_position
 	_target_vel = Vector3.ZERO
@@ -1261,6 +1683,11 @@ func _start_target(t: Node3D, why: String) -> void:
 func _engage(delta: float, game: Node) -> void:
 	var is_prop := _target.has_method("current_form")
 	_target_t += delta
+	_react_t -= delta
+	if _react_t > 0.0: # seen, not yet shooting
+		if _goal != Vector3.INF:
+			_follow(delta, game, true)
+		return
 	if _target_t > (8.0 if _target_confirmed else 3.0) and not (is_prop and _target.armed):
 		_drop_target("timed out")
 		return
@@ -1416,6 +1843,7 @@ const FLICK := [3.5, 6.0, 9.0]
 
 
 func _aim(at: Vector3, delta: float, speed: float) -> void:
+	_turn_vel = Vector2.ZERO
 	var d: Vector3 = at - p.camera.global_position
 	var yaw := atan2(-d.x, -d.z) + _aim_off.x
 	var pitch := atan2(d.y, Vector2(d.x, d.z).length()) + _aim_off.y
@@ -1484,6 +1912,41 @@ func _nav_map() -> RID:
 	return p.get_world_3d().navigation_map
 
 
+var _steer_t := 0.0
+var _steer_off := 0.0 # degrees off the straight way
+const STEER := [30.0, 55.0, 85.0, 115.0]
+
+
+## The way round what stands right in front: the end of a banister, a door post, somebody else. Feels
+## half a metre ahead with the bot's own body (a step higher, along the slope) and turns only as far as it must.
+func _steer(dir: Vector3, wp: Vector3, delta: float) -> Vector3:
+	_steer_t -= delta
+	if _steer_t <= 0.0:
+		_steer_t = 0.1
+		var side := -1.0 if _steer_off < 0.0 else 1.0
+		_steer_off = 0.0
+		if not _free(wp, 0.5):
+			var at := Transform3D(p.global_transform.basis, p.global_position + Vector3.UP * 0.32)
+			if p.is_on_floor() and wp.y > p.global_position.y + 0.3 and not p.test_move(at.translated(Vector3.UP * 0.5), dir * 0.5):
+				jump = true # the way leads over something low
+				return dir
+			for a: float in STEER:
+				for sg: float in [side, -side]:
+					if _steer_off == 0.0 and not p.test_move(at, dir.rotated(Vector3.UP, deg_to_rad(a * sg)) * 0.4):
+						_steer_off = a * sg
+	return dir if _steer_off == 0.0 else dir.rotated(Vector3.UP, deg_to_rad(_steer_off))
+
+
+## Can the bot's own body go this way for `far` metres (a step higher, along the slope)?
+func _free(to: Vector3, far: float) -> bool:
+	var d: Vector3 = to - p.global_position
+	var flat := Vector2(d.x, d.z).length()
+	if flat < 0.05:
+		return true
+	d.y = clampf(d.y - 0.15, -flat, flat)
+	return not p.test_move(Transform3D(p.global_transform.basis, p.global_position + Vector3.UP * 0.32), d * minf(far / flat, 1.0))
+
+
 ## Walk along the path to _goal. Returns true on arrival. `strafe` keeps the current aim.
 func _follow(delta: float, _game: Node, strafe := false) -> bool:
 	if _wiggle_t > 0.0: # blocked: a few steps off to one side before trying the path again
@@ -1507,8 +1970,9 @@ func _follow(delta: float, _game: Node, strafe := false) -> bool:
 	var pos: Vector3 = p.global_position
 	while _path_i < _path.size():
 		var wp := _path[_path_i]
-		if Vector2(wp.x - pos.x, wp.z - pos.z).length() < 0.55 and absf(wp.y - pos.y) < 1.6:
-			_path_i += 1
+		var off := Vector2(wp.x - pos.x, wp.z - pos.z).length()
+		if absf(wp.y - pos.y) < 1.6 and (off < 0.28 or (off < 0.6 and (_path_i + 1 >= _path.size() or _free(_path[_path_i + 1], 0.7)))):
+			_path_i += 1 # (cutting a corner only where the body fits round it)
 		else:
 			break
 	if _path_i >= _path.size():
@@ -1519,10 +1983,8 @@ func _follow(delta: float, _game: Node, strafe := false) -> bool:
 	var wp := _path[_path_i]
 	var dir := Vector3(wp.x - pos.x, 0, wp.z - pos.z).normalized()
 	if not strafe:
-		var yaw := atan2(-dir.x, -dir.z)
-		p.head.rotation.y = lerp_angle(p.head.rotation.y, yaw, 1.0 - exp(-delta * 6.0))
-		p.head.rotation.x = lerpf(p.head.rotation.x, -0.12, 1.0 - exp(-delta * 4.0))
-	var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * dir
+		_look_ahead(delta)
+	var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * _steer(dir, wp, delta)
 	p._bot_move = Vector2(local.x, local.z).normalized()
 	# stuck? hop, then re-plan, then use the unstuck key
 	_stuck_t += delta
@@ -1531,6 +1993,9 @@ func _follow(delta: float, _game: Node, strafe := false) -> bool:
 			_jump_tries += 1
 			_stuck_total += 1
 			jump = true
+			if Net.args.has("bot-trace"):
+				print("[PH] %s: bot hops at %s next %s goal %s, %s, %s" % [Net.local_name, str(pos.snapped(Vector3.ONE * 0.1)), str(wp.snapped(Vector3.ONE * 0.1)),
+					str(_goal.snapped(Vector3.ONE * 0.1)), "lobby" if _game.phase == PH.Phase.LOBBY else ("hunter" if p.team == PH.Team.HUNTER else PropLibrary.prop_name(maxi(p.current_form(), 0))), _room_of(pos)])
 			if _jump_tries == 2 or _jump_tries == 4:
 				var wa := _rng.randf() * TAU
 				_wiggle_dir = Vector3(cos(wa), 0, sin(wa))

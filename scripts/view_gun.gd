@@ -1,0 +1,728 @@
+class_name ViewGun
+extends Node3D
+## The local player's gun and hands on the screen (1.26.0). A child of the camera, only on the owner's own
+## windowed game; everybody else sees HunterBody. Looks only: shots leave from the camera and the server
+## decides, so nothing here may change an aim, a speed or a time that counts.
+##
+## - It has its own lens (`FOV`): the world may be shown at 80 or 100 degrees, the gun never stretches with it.
+##   Because of that a point of the gun is not where the world would draw it; effects go through out_of_lens().
+## - It moves once per drawn frame, not per physics tick: springs for sway, steps, landings and recoil,
+##   and keyed moves (reload, pump, bolt, draw, inspect) on top.
+## - player.gd fills in what the player is doing (the plain variables below) and calls frame().
+
+const AK := 0
+const SHOTGUN := 1
+const SNIPER := 2
+const FOV := 54.0 # degrees, upright
+const LAYER := 1 << 11 # drawn on its own layer: the torch in our hand does not shine on the hand that holds it
+const CLIP := 0.45 # the gun is drawn this much nearer in depth, so it does not sink into a wall
+## Where each gun is held, and where it sits with the eye behind its sights.
+const HIP := [Vector3(0.146, -0.155, -0.375), Vector3(0.146, -0.182, -0.40), Vector3(0.148, -0.200, -0.45)]
+const HIP_ROT := [Vector3(0.6, 3.4, -2.0), Vector3(1.9, 3.4, -3.0), Vector3(0.6, 3.0, -2.0)]
+const AIM := [Vector3(0.0, -0.0885, -0.33), Vector3(0.010, -0.112, -0.265), Vector3(0.0, -0.125, -0.30)]
+const AIM_ROT := [Vector3.ZERO, Vector3(2.6, 1.2, -1.5), Vector3.ZERO] # (the shotgun is only brought up to the shoulder)
+const LOW := [Vector3(-0.030, -0.052, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.02, -0.045, 0.04)] # sprinting
+const LOW_ROT := Vector3(-11.0, 31.0, 13.0)
+const PORT := [Vector3(0.026, 0.024, -0.045), Vector3(0.031, 0.013, -0.055), Vector3(0.030, 0.048, 0.0)] # cases come out here
+## The kick of one shot: metres back and up, degrees up / to the side / about the barrel (the last two to either side).
+const KICK := [[0.021, 0.0015, 1.5, 0.5, 1.5], [0.060, 0.010, 8.5, 1.2, 3.2], [0.075, 0.014, 10.0, 1.2, 3.6]]
+const KICK_HZ := [6.4, 3.3, 2.9] # how quickly the arms take it up again
+const KICK_DAMP := [0.62, 0.60, 0.66]
+const FINGER_TIME := 2.2 # s after a shot the finger goes back to lie along the gun
+
+const SWAP_DOWN := 0.14
+const SWAP_UP := 0.34
+const INSPECT_TIME := 3.1
+const WATCH_TIME := 2.7
+const EASE_STEP := 1.0 / 240.0
+
+## Keyed moves: [seconds, metres, degrees]. Between the keys it runs along a smooth curve.
+const MAG_OUT := 0.22 # (the same moments as the sounds, see player.reloading)
+const MAG_IN := 1.10
+const RELOAD := [
+	[0.0, Vector3.ZERO, Vector3.ZERO], [0.17, Vector3(-0.040, 0.040, 0.012), Vector3(9, 8, -24)],
+	[0.24, Vector3(-0.042, 0.030, 0.014), Vector3(5, 9, -27)], [0.36, Vector3(-0.040, 0.044, 0.012), Vector3(11, 8, -25)],
+	[0.70, Vector3(-0.038, 0.040, 0.010), Vector3(10, 7, -24)], [0.98, Vector3(-0.038, 0.034, 0.010), Vector3(7, 7, -25)],
+	[MAG_IN, Vector3(-0.040, 0.058, 0.006), Vector3(14, 6, -22)], [1.20, Vector3(-0.034, 0.040, 0.008), Vector3(8, 5, -19)]]
+const RELOAD_END := [[1.46, Vector3(-0.008, 0.006, 0.004), Vector3(2, 0, -4)], [1.62, Vector3(0.002, -0.005, 0.0), Vector3(-1, 0, 1.5)], [1.8, Vector3.ZERO, Vector3.ZERO]]
+const RELOAD_RACK := [[1.38, Vector3(-0.024, 0.016, 0.006), Vector3(5, -7, 15)], [1.44, Vector3(-0.024, 0.016, 0.004), Vector3(5, -7, 16)],
+	[1.52, Vector3(-0.024, 0.012, 0.034), Vector3(8, -8, 18)], [1.57, Vector3(-0.022, 0.014, -0.010), Vector3(1, -6, 14)],
+	[1.64, Vector3(-0.018, 0.012, 0.002), Vector3(4, -5, 11)], [1.8, Vector3.ZERO, Vector3.ZERO]]
+const PUMP := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.10, Vector3(0, 0.004, 0.004), Vector3(2, 1, -2)], [0.255, Vector3(-0.004, 0.006, 0.020), Vector3(6, 3, -7)],
+	[0.40, Vector3(-0.002, -0.004, -0.012), Vector3(-2.5, 1, -2)], [0.52, Vector3(0, 0.001, 0.002), Vector3(0.6, 0, 0.5)], [0.66, Vector3.ZERO, Vector3.ZERO]]
+const BOLT := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.20, Vector3(-0.012, -0.004, 0.004), Vector3(1, 3, -8)], [0.36, Vector3(-0.018, -0.008, 0.006), Vector3(0, 4, -15)],
+	[0.54, Vector3(-0.018, -0.006, 0.034), Vector3(4, 4, -17)], [0.74, Vector3(-0.014, -0.008, -0.006), Vector3(-2, 3, -11)],
+	[0.88, Vector3(-0.008, -0.003, 0.002), Vector3(1, 1, -4)], [1.05, Vector3.ZERO, Vector3.ZERO]]
+const THROW := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.018, -0.050, 0.02), Vector3(-9, 10, 9)], [0.26, Vector3(0.022, -0.056, 0.03), Vector3(-7, 13, 11)],
+	[0.36, Vector3(0.012, -0.070, 0.0), Vector3(-15, 5, 5)], [0.62, Vector3.ZERO, Vector3.ZERO]]
+const INSPECT := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3(-0.060, 0.048, -0.02), Vector3(13, 33, -15)], [0.62, Vector3(-0.066, 0.052, -0.02), Vector3(16, 40, -20)],
+	[1.12, Vector3(-0.064, 0.050, -0.02), Vector3(13, 42, -16)], [1.52, Vector3(-0.050, 0.046, -0.03), Vector3(16, -8, 26)], [1.80, Vector3(-0.046, 0.044, -0.03), Vector3(14, -22, 40)],
+	[2.36, Vector3(-0.048, 0.042, -0.03), Vector3(16, -25, 44)], [2.78, Vector3(-0.006, -0.008, 0.002), Vector3(-2, 0, -2)], [INSPECT_TIME, Vector3.ZERO, Vector3.ZERO]]
+const WATCH := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.38, Vector3(0.026, -0.045, 0.02), Vector3(-8, 6, 10)], [1.0, Vector3(0.028, -0.048, 0.02), Vector3(-9, 6, 11)],
+	[1.9, Vector3(0.027, -0.046, 0.02), Vector3(-8, 6, 10)], [2.4, Vector3(0.002, 0.004, 0), Vector3(1, 0, -1)], [WATCH_TIME, Vector3.ZERO, Vector3.ZERO]]
+## The magazine turns out of the gun about its front lip.
+const MAG_LIP := Vector3(0, -0.036, -0.118)
+const MAG_TILT := 0.50 # radians
+
+static var _lenses := {} # material -> the same seen through the gun's lens
+static var _seen: Array = [] # all of those, to change their lens together
+static var _lens_now := FOV
+
+
+class Spring: ## A damped spring in three directions, exact enough at any frame rate.
+	var x := Vector3.ZERO
+	var v := Vector3.ZERO
+	var k := 0.0
+	var c := 0.0
+
+	func _init(hz: float, damping: float) -> void:
+		tune(hz, damping)
+
+	func tune(hz: float, damping: float) -> void:
+		var w := hz * TAU
+		k = w * w
+		c = 2.0 * damping * w
+
+	func step(dt: float, to := Vector3.ZERO) -> Vector3:
+		var left := minf(dt, 0.1)
+		while left > 0.0:
+			var h := minf(left, EASE_STEP)
+			v += ((to - x) * k - v * c) * h
+			x += v * h
+			left -= h
+		return x
+
+	func rest() -> void:
+		x = Vector3.ZERO
+		v = Vector3.ZERO
+
+
+# --- what the player is doing (set by player.gd before frame())
+var cam: Camera3D
+var kind := AK # the gun that should be out
+var shown := false
+var speed := 0.0 # over the floor, m/s
+var strafe := 0.0 # -1 left .. 1 right
+var advance := 0.0 # -1 backwards .. 1 forwards
+var fall := 0.0 # m/s upwards
+var on_floor := true
+var sprint := false
+var crouch := false
+var aim := 0.0 # 0 hip .. 1 sights
+var look := Vector2.ZERO # pitch and yaw, radians
+var wall := 0.0 # 0 free .. 1 something right in front
+var alert := false # the hunt is on: a finger may go to the trigger
+var away := false # round over: lower it
+var clock := 0.0 # seconds left, for the watch
+var paint := 0
+var lamp := false # the torch is on: some of its light comes back from the room
+var day := true # a soft light from the upper left gives the hands their shape: rooms are lit evenly from all round
+
+var arms: ViewArms = null
+var guns: Array[Node3D] = []
+var cases: Array = [] # [seconds until it comes out, kind]: player.gd draws them
+var _out := -1 # the gun that is really in the hands now
+var _swap := -1.0 # seconds into changing guns
+var _swap_from := -1
+var _mags: Node3D = null # the magazine in the hand
+var _act := ""
+var _act_t := 0.0
+var _rack := false # this reload ends with the charging handle
+var _work := -1.0 # 0..1 through a pump or bolt stroke
+var _throw := -1.0
+var _since := 10.0 # s since the last shot
+var _heat := 0.0 # shots fired lately
+var _ready := 0.0 # 1 = finger on the trigger
+var _away := 0.0
+var _inspects := 0
+var _t := randf() * 50.0
+var _phase := 0.0
+var _move := 0.0
+var _run := 0.0
+var _low := 0.0
+var _wall := 0.0
+var _crouched := 0.0
+var _look_was := Vector2.INF
+var _falling := 0.0
+var _was_air := false
+var _sway := Spring.new(3.6, 0.52) # the gun comes after a turn of the view
+var _lean := Spring.new(2.6, 0.62) # and leans into a step to the side
+var _land := Spring.new(3.0, 0.48)
+var _kick_p := Spring.new(6.4, 0.6)
+var _kick_r := Spring.new(6.4, 0.6)
+var _flash: Array[MeshInstance3D] = []
+var _flash_left := 0.0
+var _smoke_wait := 0.0
+var _look_name := ""
+var _glim: OmniLight3D
+var punch := Vector3.ZERO # degrees: what the shots do to the camera for a moment (player.gd adds it)
+var _punch := Spring.new(5.2, 0.55)
+
+
+func _init() -> void:
+	name = "ViewGun"
+	guns = [Weapons.make_ak47(false), Weapons.make_shotgun(false), Weapons.make_sniper(false)]
+	for g in guns:
+		g.visible = false
+		add_child(g)
+	_mags = Weapons.make_ak_mag()
+	_mags.visible = false
+	add_child(_mags)
+	dress(0)
+	_make_flash()
+	_own_layer(self)
+	_glim = OmniLight3D.new()
+	_glim.light_cull_mask = LAYER
+	_glim.light_color = Color(1.0, 0.94, 0.82)
+	_glim.light_energy = 0.0
+	_glim.omni_range = 1.6
+	_glim.light_specular = 0.6
+	_glim.position = Vector3(-0.42, 0.40, -0.35)
+	add_child(_glim)
+
+
+## Off the layers of the map: no snow, no wet shine, no bullet marks, and other cameras do not see it.
+static func _own_layer(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers = LAYER
+	for c in n.get_children():
+		_own_layer(c)
+
+
+## Who is holding it: "tee", "tie" or "laststand".
+func wear(look_name: String) -> void:
+	if look_name == _look_name:
+		return
+	_look_name = look_name
+	if arms:
+		arms.queue_free()
+	arms = ViewArms.make_arms(look_name)
+	add_child(arms)
+	_own_layer(arms)
+
+
+func dress(which: int) -> void:
+	paint = which
+	for g: Node3D in guns + [_mags]:
+		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = null if mi.mesh != null and mi.mesh.surface_get_material(0) != null else mi.material_override
+		Weapons.paint(g, which)
+		through_lens(g)
+
+
+# ------------------------------------------------------------------ the lens
+
+## The same material, drawn with the gun's own field of view and never inside a wall. Shared: one per source.
+static func lens(m: Material) -> Material:
+	if m == null or _seen.has(m):
+		return m
+	if _lenses.has(m):
+		return _lenses[m]
+	var d: Material = m.duplicate()
+	if d is BaseMaterial3D:
+		d.use_fov_override = true
+		d.fov_override = _lens_now
+		d.use_z_clip_scale = true
+		d.z_clip_scale = CLIP
+	elif d is ShaderMaterial:
+		d.set_shader_parameter("fov_override", _lens_now)
+		d.set_shader_parameter("z_clip_scale", CLIP)
+	_lenses[m] = d
+	_seen.append(d)
+	return d
+
+
+## Everything under `n` is seen through the gun's lens from now on.
+static func through_lens(n: Node) -> void:
+	for mi: MeshInstance3D in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 2.0
+		if mi.material_override != null:
+			mi.material_override = lens(mi.material_override)
+			continue
+		for i in mi.mesh.get_surface_count():
+			var own := mi.get_surface_override_material(i)
+			mi.set_surface_override_material(i, lens(own if own != null else mi.mesh.surface_get_material(i)))
+
+
+static func _set_lens(f: float) -> void:
+	if absf(f - _lens_now) < 0.01:
+		return
+	_lens_now = f
+	for m: Material in _seen:
+		if m is BaseMaterial3D:
+			m.fov_override = f
+		else:
+			(m as ShaderMaterial).set_shader_parameter("fov_override", f)
+
+
+## The place in the world that lies, on the screen, exactly where this point of the gun (camera space) is drawn.
+func out_of_lens(p: Vector3) -> Vector3:
+	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(_lens_now) * 0.5)
+	return cam.global_transform * Vector3(p.x * k, p.y * k, p.z)
+
+
+## How much bigger than life a thing must be at that place to look as big as the gun beside it.
+func lens_scale() -> float:
+	return tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(_lens_now) * 0.5)
+
+
+func muzzle() -> Vector3:
+	var g := guns[_out if _out >= 0 else kind]
+	return out_of_lens(transform * g.transform * (g.get_node("Muzzle") as Node3D).position)
+
+
+func port() -> Vector3:
+	var i := _out if _out >= 0 else kind
+	return out_of_lens(transform * guns[i].transform * (PORT[i] as Vector3))
+
+
+# ------------------------------------------------------------------ things that happen
+
+func fired() -> void:
+	var i := kind
+	if _swap >= 0.0: # shooting straight after a change: the new gun is simply there
+		_finish_swap()
+	if _act != "":
+		_stop_act()
+	var a := 1.0 - aim * 0.55
+	var k: Array = KICK[i]
+	var wild := randf_range(-1.0, 1.0)
+	_kick_p.tune(KICK_HZ[i], KICK_DAMP[i])
+	_kick_r.tune(KICK_HZ[i], KICK_DAMP[i])
+	var w := TAU * float(KICK_HZ[i]) * 1.65 # (an impulse of this size swings out by about one)
+	_kick_p.v += Vector3(wild * 0.003 * a, float(k[1]) * a, float(k[0]) * lerpf(1.0, 0.85, aim)) * w
+	_kick_r.v += Vector3(float(k[2]) * a * lerpf(1.0, 0.30, aim), wild * float(k[3]) * a, randf_range(-1.0, 1.0) * float(k[4]) * a) * w
+	_punch.v += Vector3([0.16, 0.9, 1.15][i], randf_range(-1.0, 1.0) * [0.10, 0.35, 0.4][i], randf_range(-1.0, 1.0) * [0.22, 0.7, 0.8][i]) * (1.0 - aim * 0.35) * 40.0
+	_since = 0.0
+	_heat += [1.0, 4.0, 5.0][i]
+	if i > 0:
+		_work = 0.0
+	cases.append([0.015 if i == AK else (0.22 if i == SHOTGUN else 0.46), i])
+	_light_flash(i)
+
+
+func reload(on: bool, empty := false) -> void:
+	if on:
+		_finish_swap()
+		_act = "reload"
+		_act_t = 0.0
+		_rack = empty
+	elif _act == "reload" and _act_t < 1.5:
+		_stop_act()
+
+
+func change(to: int) -> void:
+	if to == kind and _out == to:
+		return
+	_stop_act()
+	_work = -1.0
+	_swap_from = _out
+	kind = to
+	_swap = 0.0 if _swap_from >= 0 and _swap_from != to else SWAP_DOWN
+
+
+func throw() -> void:
+	if _act == "inspect" or _act == "watch":
+		_stop_act()
+	_throw = 0.0
+
+
+## Nothing to do: turn the gun over and have a look at it, or look what time it is.
+func inspect() -> void:
+	if not busy():
+		_act = "watch" if _look_name.begins_with("tee") and _inspects % 2 == 1 else "inspect"
+		_act_t = 0.0
+		_inspects += 1
+
+
+func busy() -> bool:
+	return _act != "" or _throw >= 0.0 or _work >= 0.0 or _swap >= 0.0
+
+
+## The trigger was pulled and nothing happened.
+func dry() -> void:
+	_kick_r.v += Vector3(-7.0, 0, 4.0)
+	_since = minf(_since, 0.5)
+
+
+## A fresh round: everything back in its place, and the gun comes up.
+func fresh() -> void:
+	_stop_act()
+	_work = -1.0
+	_throw = -1.0
+	_swap = -1.0
+	_out = -1
+	_heat = 0.0
+	_away = 0.0
+	_look_was = Vector2.INF
+	cases.clear()
+	for s: Spring in [_sway, _lean, _land, _kick_p, _kick_r, _punch]:
+		s.rest()
+
+
+func _stop_act() -> void:
+	if _act == "reload" and _mags:
+		_mags.visible = false
+		_own_mag(true)
+	_act = ""
+	_act_t = 0.0
+
+
+func _finish_swap() -> void:
+	_swap = -1.0
+	_out = kind
+
+
+func _own_mag(on: bool) -> void:
+	var m := guns[AK].get_node_or_null("Mag") as Node3D
+	if m:
+		m.visible = on
+
+
+# ------------------------------------------------------------------ every drawn frame
+
+static func _key(keys: Array, t: float) -> Array:
+	var n := keys.size()
+	if t <= float(keys[0][0]):
+		return [keys[0][1], keys[0][2]]
+	if t >= float(keys[n - 1][0]):
+		return [keys[n - 1][1], keys[n - 1][2]]
+	var i := 0
+	while float(keys[i + 1][0]) < t:
+		i += 1
+	var t1 := float(keys[i][0])
+	var t2 := float(keys[i + 1][0])
+	var h := t2 - t1
+	var u := (t - t1) / h
+	var out := []
+	for c in [1, 2]:
+		var a: Vector3 = keys[i][c]
+		var b: Vector3 = keys[i + 1][c]
+		# the speed at each key, from its neighbours: no stop at every key, as a hand moves
+		var ma := ((b - (keys[i - 1][c] as Vector3)) / (t2 - float(keys[i - 1][0]))) if i > 0 else Vector3.ZERO
+		var mb := (((keys[i + 2][c] as Vector3) - a) / (float(keys[i + 2][0]) - t1)) if i + 2 < n else Vector3.ZERO
+		var u2 := u * u
+		var u3 := u2 * u
+		out.append(a * (2 * u3 - 3 * u2 + 1) + ma * h * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + mb * h * (u3 - u2))
+	return out
+
+
+static func _b(deg: Vector3) -> Basis:
+	return Basis.from_euler(deg * (PI / 180.0))
+
+
+func frame(delta: float) -> void:
+	delta = minf(delta, 0.1)
+	_t += delta
+	_since += delta
+	_heat = maxf(_heat - delta * 2.6, 0.0)
+	if not shown:
+		for g in guns:
+			g.visible = false
+		if arms:
+			arms.visible = false
+		_mags.visible = false
+		_out = -1
+		_stop_act()
+		_flash_left = 0.0
+		_show_flash(false)
+		cases.clear()
+		punch = _punch.step(delta)
+		return
+	if _out < 0: # it was not there a moment ago: it comes up
+		_out = kind
+		_swap = SWAP_DOWN
+		_swap_from = -1
+	elif _out != kind and _swap < 0.0:
+		change(kind)
+	# --- changing guns: the old one drops away, the new one comes up
+	var drop := 0.0
+	if _swap >= 0.0:
+		_swap += delta
+		if _swap < SWAP_DOWN:
+			drop = smoothstep(0.0, 1.0, _swap / SWAP_DOWN)
+		else:
+			_out = kind
+			var u := clampf((_swap - SWAP_DOWN) / SWAP_UP, 0.0, 1.0)
+			drop = 1.0 - (1.0 - pow(1.0 - u, 3.0)) * (1.0 + 0.16 * sin(u * PI) * (1.0 - u)) # a touch too high, then settled
+			if u >= 1.0:
+				_swap = -1.0
+				drop = 0.0
+	var g := guns[_out]
+	for i in 3:
+		guns[i].visible = i == _out
+	_steps(delta)
+	_advance(delta)
+	# --- add it all up, in camera space
+	var free := 1.0 - aim
+	var p := (HIP[_out] as Vector3).lerp(AIM[_out], aim)
+	var r := (HIP_ROT[_out] as Vector3).lerp(AIM_ROT[_out], aim)
+	p += (LOW[_out] as Vector3) * _low
+	r += LOW_ROT * _low
+	var loose := lerpf(1.0, 0.16, aim)
+	# walking: the weight goes from foot to foot, so the gun swings to the side once while it dips twice
+	var sw := sin(_phase)
+	var dip := cos(_phase * 2.0)
+	var walk := _move * loose * lerpf(1.0, 1.75, _low)
+	p += Vector3(sw * 0.0062, dip * 0.0040, 0.0) * walk
+	r += Vector3(dip * 0.50 - _low * dip * 1.3, sw * 0.75 + _low * sw * 2.6, sw * 0.9 + _low * sw * 2.2) * walk
+	# standing: breath, and hands that are never quite still
+	var still := loose * (1.0 - _move * 0.7)
+	p += Vector3(sin(_t * 0.83) * 0.0012, sin(_t * 1.55) * 0.0019, 0) * still
+	r += Vector3(sin(_t * 1.55 - 0.5) * 0.28, sin(_t * 0.71) * 0.22, sin(_t * 0.97 + 1.0) * 0.25) * still
+	var s := _sway.x
+	p += Vector3(s.y * 0.0030, -s.x * 0.0026, 0) * loose
+	r += Vector3(-s.x * 1.05, -s.y * 1.15, -s.y * 0.75) * loose
+	p += Vector3(_lean.x.x * 0.0065, 0, _lean.x.z * 0.006) * loose
+	r += Vector3(0, _lean.x.x * 0.5, -_lean.x.x * 2.1) * loose
+	p.y += _land.x.y * loose
+	r.x += (_land.x.y * 130.0 + _land.x.x) * loose
+	p += Vector3(-0.006, -0.006, 0.012) * _crouched * free
+	r.z += -3.5 * _crouched * free
+	# something right in front: pull it in and point it up and across
+	p += Vector3(-0.012, -0.030, 0.105) * _wall * free
+	r += Vector3(-21.0, 15.0, 5.0) * _wall * free
+	var act := _action()
+	p += act[0]
+	r += act[1]
+	p += Vector3(0.015, -0.27, 0.09) * drop
+	r += Vector3(-34.0, 17.0, 12.0) * drop
+	p.y -= _away * _away * 0.42
+	r.x -= _away * 32.0
+	g.position = p
+	g.basis = _b(r)
+	# recoil turns the gun about the shoulder, not about its trigger
+	var kr := _kick_r.x
+	var kb := _b(kr)
+	var butt := Vector3(0.0, -0.06, 0.34)
+	g.transform = g.transform * Transform3D(kb, butt - kb * butt)
+	g.position += _kick_p.x
+	if _away >= 1.0:
+		g.visible = false
+	_set_lens(lerpf(FOV, FOV * 0.86, aim) if _out != SNIPER else lerpf(FOV, FOV * 0.72, aim))
+	_hands(g)
+	_glim.light_energy = lerpf(_glim.light_energy, 0.30 if day else (0.22 if lamp else 0.0), 1.0 - exp(-delta * 10.0))
+	_glim.visible = _glim.light_energy > 0.004
+	_glow(delta)
+	punch = _punch.step(delta)
+
+
+func _steps(delta: float) -> void:
+	_move = lerpf(_move, clampf(speed / 6.0, 0.0, 1.25) if on_floor else 0.12, 1.0 - exp(-delta * 9.0))
+	var racing := sprint and on_floor and speed > 7.0 and _since > 0.45 and aim < 0.1 and _act != "reload" and _throw < 0.0
+	_low = lerpf(_low, 1.0 if racing else 0.0, 1.0 - exp(-delta * (8.0 if racing else 13.0)))
+	_phase = fposmod(_phase + delta * speed * lerpf(1.55, 1.42, _low), TAU) if speed > 0.2 else lerp_angle(_phase, 0.0, 1.0 - exp(-delta * 4.0))
+	_crouched = lerpf(_crouched, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 9.0))
+	_wall = lerpf(_wall, wall if _act != "reload" else wall * 0.3, 1.0 - exp(-delta * 9.0))
+	_away = move_toward(_away, 1.0 if away else 0.0, delta * 2.8)
+	if _look_was == Vector2.INF:
+		_look_was = look
+	var turn := Vector2(angle_difference(_look_was.x, look.x), angle_difference(_look_was.y, look.y)) / maxf(delta, 0.001)
+	_look_was = look
+	turn = turn.limit_length(9.0) # rad/s
+	_sway.step(delta, Vector3(turn.x, turn.y, 0) * 0.62)
+	_lean.step(delta, Vector3(strafe, 0, advance * 0.6) * clampf(speed / 6.0, 0.0, 1.3))
+	if not on_floor:
+		_falling = minf(_falling, fall)
+	elif _was_air:
+		_land.v += Vector3(-_falling * 0.10, clampf(_falling * 0.085, -0.75, -0.12), 0)
+		_falling = 0.0
+	if on_floor and not _was_air and crouch != (_crouched > 0.5) and absf(_crouched - 0.5) > 0.45:
+		_land.v.y -= 0.10
+	_was_air = not on_floor
+	_land.step(delta, Vector3(0, clampf(-fall * 0.0035, -0.016, 0.022), 0) if not on_floor else Vector3.ZERO)
+	_kick_p.step(delta)
+	_kick_r.step(delta)
+
+
+func _advance(delta: float) -> void:
+	if _act != "":
+		_act_t += delta
+		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME}[_act]
+		if _act != "reload" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
+			_act_t = maxf(_act_t, ends - 0.35) # something better to do
+		if _act_t >= ends:
+			_stop_act()
+	if _work >= 0.0:
+		_work += delta / (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)
+		if _work >= 1.35:
+			_work = -1.0
+	if _throw >= 0.0:
+		_throw += delta / HunterBody.THROW_TIME
+		if _throw >= 1.0:
+			_throw = -1.0
+	var on := alert and (_since < FINGER_TIME or aim > 0.3) and _low < 0.4 and _act == ""
+	_ready = lerpf(_ready, 1.0 if on else 0.0, 1.0 - exp(-delta * (30.0 if on else 7.0)))
+	for c: Array in cases:
+		c[0] = float(c[0]) - delta
+
+
+## What the keyed moves do to the gun now: [metres, degrees].
+func _action() -> Array:
+	var moves: Array = []
+	match _act:
+		"reload":
+			moves.append(_key(RELOAD + (RELOAD_RACK if _rack else RELOAD_END), _act_t))
+		"inspect":
+			moves.append(_key(INSPECT, _act_t))
+		"watch":
+			moves.append(_key(WATCH, _act_t))
+	if _work >= 0.0 and _out > 0:
+		moves.append(_key(BOLT if _out == SNIPER else PUMP, _work * (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)))
+	if _throw >= 0.0:
+		moves.append(_key(THROW, _throw * HunterBody.THROW_TIME))
+	var sum := [Vector3.ZERO, Vector3.ZERO]
+	for m: Array in moves:
+		sum[0] += m[0]
+		sum[1] += m[1]
+	return sum
+
+
+func _hands(g: Node3D) -> void:
+	if arms == null:
+		return
+	arms.visible = g.visible
+	if not g.visible:
+		return
+	var wt := _work if _work >= 0.0 and _work < 1.0 else -1.0
+	var w := HunterBody.work_curve(wt) if _out > 0 else 0.0
+	var s := _act_t if _act == "reload" else -1.0
+	var racked := HunterBody.rack(s) if _rack else 0.0
+	Weapons.work(g, w if _out > 0 else maxf(racked, HunterBody.ak_slide(-1.0, _since)))
+	var at := g.transform
+	arms.gun_hands(at, _out, w, wt, 1.0 - smoothstep(0.04, 0.15, _since) if _out == AK else 1.0 - smoothstep(0.08, 0.3, _since))
+	arms.pose_fingers(1, _off_trigger(), 1.0 - _ready)
+	var bend_l := 0.62
+	if s >= 0.0:
+		bend_l = _reload_hands(at, s)
+	elif _act == "watch":
+		bend_l = _watch_hand()
+	if _throw >= 0.0:
+		bend_l = 1.0
+	arms.grenade(_throw)
+	arms.reach(bend_l)
+	arms.set_watch(clock, _lens_now)
+
+
+## The right hand's fingers with the first one straight along the gun, off the trigger.
+func _off_trigger() -> PackedFloat32Array:
+	var f := HunterBody.fingers(["ak_right", "shotgun_right", "sniper_right"][_out]).duplicate()
+	f[5] = [-9.0, -7.0, -9.0][_out]
+	f[6] = 2.0
+	f[7] = [-7.0, -6.0, -4.0][_out]
+	f[8] = 9.0
+	f[9] = 5.0
+	return f
+
+
+## The left hand takes the magazine out, carries it down out of sight and comes back with a full one; the
+## right hand pulls the handle if the gun was shot empty. Returns how the left elbow hangs.
+func _reload_hands(at: Transform3D, s: float) -> float:
+	var grip: Transform3D = HandPoses.GRIP["mag_left"]
+	var tilted := Transform3D(Basis.IDENTITY, MAG_LIP) * Transform3D(Basis(Vector3.RIGHT, MAG_TILT), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -MAG_LIP)
+	var below := Transform3D(Basis.IDENTITY, Vector3(-0.004, -0.085, 0.012)) * tilted
+	var pouch := Transform3D(HunterBody.hand_basis(Vector3(0.45, 0.75, -0.5), Vector3(-0.7, 0.1, 0.7)), Vector3(-0.20, -0.50, -0.26)) * grip.affine_inverse()
+	var seat := Transform3D.IDENTITY.interpolate_with(tilted, smoothstep(MAG_OUT - 0.04, MAG_OUT + 0.05, s))
+	seat = seat.interpolate_with(below, smoothstep(MAG_OUT + 0.03, MAG_OUT + 0.15, s))
+	var m := at * seat
+	m = m.interpolate_with(pouch, smoothstep(0.30, 0.58, s))
+	if s > 0.60:
+		var up := at * below
+		m = pouch.interpolate_with(up, smoothstep(0.62, 0.93, s))
+		m = m.interpolate_with(at * tilted, smoothstep(0.88, 1.0, s))
+		m = m.interpolate_with(at, smoothstep(MAG_IN - 0.08, MAG_IN, s))
+	var held := s > MAG_OUT - 0.03 and s < MAG_IN
+	_mags.visible = held
+	_mags.transform = m
+	_own_mag(not held)
+	arms.move_hand(0, m * grip, HunterBody.fingers("mag_left"), smoothstep(0.0, 0.16, s) * (1.0 - smoothstep(1.15, 1.40, s)))
+	if _rack:
+		var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+		var pull := HunterBody.rack(s)
+		var h := at * Transform3D(Basis.IDENTITY, Weapons.AK_HANDLE - k0 + Vector3(0, 0, Weapons.AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
+		arms.move_hand(1, h, HunterBody.fingers("bolt_right"), smoothstep(1.16, 1.40, s) * (1.0 - smoothstep(1.60, 1.78, s)))
+	return lerpf(0.62, 0.8, smoothstep(0.3, 0.5, s) * (1.0 - smoothstep(0.7, 0.95, s)))
+
+
+## The left wrist comes up in front of the eyes.
+func _watch_hand() -> float:
+	var by := smoothstep(0.0, 0.46, _act_t) * (1.0 - smoothstep(WATCH_TIME - 0.75, WATCH_TIME - 0.12, _act_t))
+	var b := HunterBody.hand_basis(Vector3(0.90, 0.40, -0.10), Vector3(0.20, -0.62, -0.75))
+	var rock := Basis(b.y, sin(_act_t * 3.1) * 0.05)
+	arms.move_hand(0, Transform3D(rock * b, Vector3(0.005, -0.050, -0.30)), HunterBody.fingers("fist"), by)
+	arms.pose_fingers(0, HunterBody.fingers("relax"), by * 0.45)
+	return lerpf(0.62, 0.12, by)
+
+
+# ------------------------------------------------------------------ fire
+
+func _make_flash() -> void:
+	for i in 3: # two stars across the barrel, one tongue along it
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		mi.mesh = q
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_fog = true
+		m.albedo_color = Color(1.0, 0.86, 0.62)
+		mi.material_override = lens(m)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 2.0
+		mi.visible = false
+		add_child(mi)
+		_flash.append(mi)
+
+
+func _show_flash(on: bool) -> void:
+	for f in _flash:
+		f.visible = on
+
+
+func _light_flash(i: int) -> void:
+	if Fx.off():
+		return
+	_flash_left = [0.034, 0.050, 0.055][i]
+	for f in _flash:
+		(f.material_override as StandardMaterial3D).albedo_texture = Fx.tex("star%d" % (randi() % 4))
+	var big: float = [0.24, 0.46, 0.44][i] * randf_range(0.8, 1.2) * lerpf(1.0, 0.55, aim)
+	_flash[0].set_meta("size", Vector3(big, big, 1))
+	_flash[1].set_meta("size", Vector3(big * 0.6, big * 0.6, 1))
+	_flash[2].set_meta("size", Vector3(big * 1.5, big * 0.42, 1))
+	for f in _flash:
+		f.set_meta("roll", randf() * TAU)
+
+
+## The flash sits on the muzzle for a frame or two; a hot barrel smokes when the shooting stops.
+func _glow(delta: float) -> void:
+	var g := guns[_out]
+	var m := g.transform * (g.get_node("Muzzle") as Node3D).position
+	var on := _flash_left > 0.0 and g.visible
+	_show_flash(on)
+	if on:
+		var ahead := -g.basis.z.normalized()
+		for i in 2:
+			_flash[i].transform = Transform3D(Basis(Vector3.BACK, float(_flash[i].get_meta("roll"))).scaled_local(_flash[i].get_meta("size")), m + ahead * (0.02 + 0.05 * i))
+		var side := ahead.cross(m.normalized()).normalized()
+		_flash[2].transform = Transform3D(Basis(ahead, side, ahead.cross(side)).scaled_local(_flash[2].get_meta("size")), m + ahead * 0.09)
+		_flash_left -= delta
+	if _heat > 7.0 and _since > 0.16:
+		_smoke_wait -= delta
+		if _smoke_wait <= 0.0:
+			_smoke_wait = 0.09
+			Fx.smoke(get_tree().current_scene, muzzle(), 1, 0.045, Color(0.86, 0.86, 0.84, 0.13), 0.9, 0.42, 0.25)
+
+
+## The grenade still in the hand (null once it has left it).
+func held_grenade() -> Node3D:
+	return arms.ball if arms and arms.visible and arms.ball and arms.ball.visible else null
+
+
+func throwing_hand() -> Vector3:
+	return out_of_lens(transform * (arms.ball.position if arms and arms.ball else Vector3(-0.1, 0.0, -0.5)))

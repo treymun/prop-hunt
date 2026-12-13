@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the gun models side by side and saves a PNG (windowed run, not --headless):
 ##   godot --path . -s tools/gun_preview.gd -- --out=C:/path/guns.png [--yaw=deg] [--dist=m]
-##   ... -- --out=... --view=ak|sniper|shotgun   first-person view exactly as placed in player.gd
+##   (the first-person view: tools/view_preview.gd)
 ##   ... -- --out=... --view=hunter      a hunter holding the AK (third person)
 ##   ... -- --out=... --view=hunters     every hunter character model + the Last Stand character
 ## Use it to check weapon model changes in scripts/weapons.gd.
@@ -68,36 +68,6 @@ func _initialize() -> void:
 		root.add_child(hcam)
 		hcam.look_at_from_position(Vector3(-1.6, 1.5, -2.2), Vector3(0, 1.1, -0.3))
 		hcam.make_current()
-		return
-	if view != "":
-		var floor_mesh := MeshInstance3D.new()
-		floor_mesh.mesh = PropLibrary.part_mesh("box", Vector3(40, 0.1, 40))
-		floor_mesh.material_override = PropLibrary.color_material(Color(0.55, 0.6, 0.58))
-		floor_mesh.position = Vector3(0, -1.65, -10)
-		root.add_child(floor_mesh)
-		var vcam := Camera3D.new()
-		vcam.fov = 80
-		root.add_child(vcam)
-		vcam.make_current()
-		var player_script: GDScript = load("res://scripts/player.gd")
-		var consts := player_script.get_script_constant_map()
-		var gun: Node3D
-		match view:
-			"ak":
-				gun = Weapons.make_ak47(false)
-				gun.position = consts["AK_VIEW_POS"]
-			"sniper":
-				gun = Weapons.make_sniper(false)
-				gun.position = consts["SNIPER_VIEW_POS"]
-			_:
-				gun = Weapons.make_shotgun(false)
-				gun.position = consts["SHOTGUN_VIEW_POS"]
-		gun.rotation_degrees = Vector3(0, consts["VIEW_GUN_YAW"], -2)
-		vcam.add_child(gun)
-		var cross := Label.new()
-		cross.text = "+"
-		get_root().add_child(cross)
-		cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		return
 	var ak := Weapons.make_ak47(true)
 	ak.position = Vector3(0, 0.55, 0)
