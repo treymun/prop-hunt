@@ -826,6 +826,13 @@ static func morph_puff(parent: Node, at: Vector3, size: Vector3) -> void:
 		"grow": Vector2(0.5, 1.4), "ramp": [Color(0.86, 0.82, 0.74, 0.0), Color(0.86, 0.82, 0.74, 0.5), Color(0.86, 0.82, 0.74, 0.0)]})
 
 
+## A ghost was here: a few pale wisps that curl up and are gone.
+static func wisp(parent: Node, at: Vector3) -> void:
+	emit(parent, at, quad("smoke"), {"amount": 12, "life": 1.5, "dir": Vector3.UP, "spread": 40.0,
+		"vel": Vector2(0.25, 0.9), "damp": 0.6, "grav": Vector3(0, 0.35, 0), "radius": 0.3, "scale": Vector2(0.18, 0.5),
+		"grow": Vector2(0.4, 1.7), "ramp": [Color(0.72, 0.9, 1.0, 0.0), Color(0.72, 0.9, 1.0, 0.38), Color(0.8, 0.95, 1.0, 0.0)]})
+
+
 ## Tip a prop's look away from a blast and let it spring back. Same curve for real and fake props.
 static func rock(vis: Node3D, away: Vector3, amount: float) -> void:
 	var parent := vis.get_parent() as Node3D

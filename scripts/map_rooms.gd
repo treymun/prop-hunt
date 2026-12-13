@@ -98,6 +98,7 @@ var _tired: OmniLight3D
 var _tired_energy := 0.0
 var _tired_mat: StandardMaterial3D
 var _tired_glow := 0.0
+var _haunted: Array = [] # lamps a ghost is at: [lamp, its strength, seconds in, seconds in all, bulb, its look, the copy, glow, own number]
 var _next_fit := 5.0
 var _fit := -1.0
 var _blows := {} # board -> how hard its papers flap
@@ -225,7 +226,64 @@ static func blast(at: Vector3) -> void:
 			_here._blows[b[0]] = 1.0
 
 
+## The lamps near a spot, nearest first (two at most).
+static func _lamps_near(at: Vector3) -> Array[OmniLight3D]:
+	var out: Array[OmniLight3D] = []
+	if _here == null or not is_instance_valid(_here):
+		return out
+	for c in _here.get_parent().get_parent().get_children():
+		if c is OmniLight3D and c.has_meta("room_lamp") and (c as OmniLight3D).position.distance_to(at) < PH.HAUNT_LAMP_REACH:
+			out.append(c)
+	out.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
+		return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
+	return out.slice(0, 2)
+
+
+static func has_lamp(at: Vector3) -> bool:
+	return not _lamps_near(at).is_empty()
+
+
+## A ghost is at the lamps near `at`: they stutter and go dark a few times, then burn on.
+static func haunt(at: Vector3, seconds: float) -> void:
+	for l in _lamps_near(at):
+		if _here._haunted.any(func(h: Array) -> bool: return h[0] == l):
+			continue
+		var bulb := l.get_meta("bulb") as MeshInstance3D if l.has_meta("bulb") else null
+		var look: StandardMaterial3D = null
+		var glow := 0.0
+		if bulb and bulb.material_override is StandardMaterial3D:
+			look = bulb.material_override.duplicate()
+			glow = look.emission_energy_multiplier
+			_here._haunted.append([l, l.light_energy, 0.0, seconds, bulb, bulb.material_override, look, glow, randf() * 9.0])
+			bulb.material_override = look
+		else:
+			_here._haunted.append([l, l.light_energy, 0.0, seconds, null, null, null, 0.0, randf() * 9.0])
+
+
+func _haunt_step(dt: float) -> void:
+	for i in range(_haunted.size() - 1, -1, -1):
+		var h: Array = _haunted[i]
+		if not is_instance_valid(h[0]):
+			_haunted.remove_at(i)
+			continue
+		h[2] += dt
+		var t: float = h[2]
+		var over: bool = t >= float(h[3])
+		var n: float = h[8]
+		var f := sin(t * 43.0 + n) * sin(t * 19.0 + n * 2.0) + 0.5 * sin(t * 7.0 + n)
+		var k := 1.0 if over else lerpf(0.04 if f > -0.12 else 0.75 + 0.5 * absf(f), 1.0, smoothstep(float(h[3]) - 0.35, float(h[3]), t))
+		(h[0] as OmniLight3D).light_energy = float(h[1]) * k
+		if h[4] != null and is_instance_valid(h[4]):
+			(h[6] as StandardMaterial3D).emission_energy_multiplier = float(h[7]) * k
+			if over:
+				(h[4] as MeshInstance3D).material_override = h[5]
+		if over:
+			_haunted.remove_at(i)
+
+
 func _process(delta: float) -> void:
+	if not _haunted.is_empty():
+		_haunt_step(delta)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
@@ -273,7 +331,7 @@ func _process(delta: float) -> void:
 
 ## A tired lamp: every now and then it dips a few times, never right off, then burns on.
 func _flicker(dt: float) -> void:
-	if _tired == null or not is_instance_valid(_tired):
+	if _tired == null or not is_instance_valid(_tired) or not _haunted.is_empty():
 		return
 	if _fit < 0.0:
 		_next_fit -= dt

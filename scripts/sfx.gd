@@ -42,6 +42,12 @@ const CATALOG := {
 	"weapon_switch": ["Hunter swaps weapon (sling rattle, gun handling clack)", 0.3, false],
 	"grenade_pin": ["Grenade pin pulled before the throw (metal ping)", 0.3, false],
 	"laststand": ["Last Stand start alarm", 0.66, false],
+	"ghost_lamp": ["A ghost makes a lamp flicker (electric buzz, crackle, relay clicks)", 1.6, false],
+	"ghost_rattle": ["A ghost rattles a fake prop (loose object shaking on the floor)", 0.9, false],
+	"ghost_door": ["A ghost rattles a door (handle and latch shaken hard)", 1.0, false],
+	"ghost_knock": ["A ghost knocks on a wall (three hollow knocks)", 0.9, false],
+	"lured": ["A hunter fell for your thrown voice or haunting (sly two-note chuckle)", 0.4, false],
+	"infected": ["Infection mode: a found prop turns into a hunter (sick gurgle, rising sting)", 0.9, false],
 	"reload": ["AK-47 reload (magazine out/in, bolt)", 1.8, false],
 	"dry": ["Empty gun dry-fire click", 0.1, false],
 	"morph": ["Prop disguise change poof", 0.4, false],
@@ -484,6 +490,25 @@ static func stream(kind: String) -> AudioStream:
 			samples = _mix([_noise(0.03, 0.4)])
 			samples.append_array(_silence(0.5))
 			samples.append_array(_mix([_noise(0.05, 0.5), _tone(900.0, 0.04, 0.3, true)]))
+		"ghost_lamp": # mains buzz that cuts in and out
+			samples = _sweep(118.0, 122.0, 1.6, 0.5, "square", 30.0)
+			for i in samples.size():
+				var t := float(i) / RATE
+				samples[i] *= 1.0 if sin(t * 43.0) * sin(t * 19.0) > 0.1 else 0.05
+		"ghost_rattle", "ghost_door": # a run of short knocks
+			samples = _silence(1.0)
+			for i in 11:
+				_add_at(samples, _lowpass(_noise(0.05, 0.9), 3 if kind == "ghost_door" else 6), int((0.04 + i * 0.078 + randf() * 0.02) * RATE))
+		"ghost_knock":
+			samples = _silence(0.9)
+			for i in 3:
+				_add_at(samples, _mix([_sweep(190.0, 80.0, 0.12, 0.9, "sine", 0.0), _lowpass(_noise(0.06, 0.5), 5)]), int((0.05 + i * 0.26) * RATE))
+		"lured":
+			samples = _silence(0.4)
+			_add_at(samples, _sweep(520.0, 700.0, 0.14, 0.4, "sine", 0.0), 0)
+			_add_at(samples, _sweep(640.0, 980.0, 0.2, 0.4, "sine", 0.0), int(0.15 * RATE))
+		"infected": # a wobbling gurgle that rises
+			samples = _mix([_sweep(70.0, 240.0, 0.9, 0.5, "square", 14.0), _lowpass(_noise(0.9, 0.5), 8), _sweep(180.0, 660.0, 0.9, 0.25, "sine", 9.0)])
 		"morph": # quick rising puff
 			samples = _mix([_noise(0.25, 0.35), _sweep(300.0, 900.0, 0.25, 0.3, "sine", 0.0)])
 		_:

@@ -42,6 +42,7 @@ var host_players_per_hunter := PH.PLAYERS_PER_HUNTER
 var host_match_rounds := PH.MATCH_ROUNDS
 var host_last_stand := true
 var host_found_join := false # found props come back as hunters (1.18.0, off by default)
+var host_infection := false # infection mode (1.24.0): found props turn into hunters
 var host_night := false
 var host_low_gravity := false
 var host_weather := PH.WEATHER_OFF # 0 off, 1 rain, 2 snow
@@ -95,6 +96,7 @@ func _ready() -> void:
 		host_match_rounds = int(cfg.get_value("host", "match_rounds", host_match_rounds))
 		host_last_stand = bool(cfg.get_value("host", "last_stand", host_last_stand))
 		host_found_join = bool(cfg.get_value("host", "found_join", host_found_join))
+		host_infection = bool(cfg.get_value("host", "infection", host_infection))
 		host_night = bool(cfg.get_value("host", "night", host_night))
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
@@ -141,6 +143,7 @@ func save() -> void:
 	cfg.set_value("host", "match_rounds", host_match_rounds)
 	cfg.set_value("host", "last_stand", host_last_stand)
 	cfg.set_value("host", "found_join", host_found_join)
+	cfg.set_value("host", "infection", host_infection)
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.set_value("host", "weather", host_weather)

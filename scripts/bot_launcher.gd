@@ -31,6 +31,11 @@ static func set_count(n: int, port: int, skill := 1) -> int:
 	return _pids.size()
 
 
+## A practice bot by its name (the bots are named "Bot Ada", "Bot Bix"...).
+static func is_bot_name(player: String) -> bool:
+	return player.begins_with("Bot ") and NAMES.has(player.substr(4).rstrip("0123456789"))
+
+
 static func stop_all() -> void:
 	for pid in _pids:
 		OS.kill(pid)

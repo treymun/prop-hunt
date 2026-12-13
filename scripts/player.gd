@@ -103,6 +103,7 @@ var _reload_tween: Tween
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
+var throws_left := 0 # prop: thrown voices left this round (server-owned, synced)
 var my_vote := -1 # local: map id chosen this ROUND_OVER
 var sprayed_ack := false # local: the server confirmed a decoy shot (bot-spray test hook)
 var _dry_notified := false
@@ -358,7 +359,7 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
-			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left",
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:clones_left", ".:throws_left",
 			".:finds", ".:taunts", ".:deaths"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)
@@ -687,11 +688,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				flashlight_depleted = false
 				Sfx.play_ui(self, "flashlight", -8.0)
 	elif event.is_action_pressed("use"):
-		_try_disguise()
+		if alive:
+			_try_disguise()
+		else:
+			_game().mischief.haunt(self, Mischief.RATTLE)
+	elif event.is_action_pressed("throw_voice"):
+		_game().mischief.throw_voice(self)
 	elif event.is_action_pressed("scanner"):
 		_use_scanner()
 	elif event.is_action_pressed("grenade"):
-		_use_grenade()
+		if alive:
+			_use_grenade()
+		else:
+			_game().mischief.haunt(self, Mischief.LAMP)
 	elif event.is_action_pressed("weapon_1"):
 		if _game().phase == PH.Phase.ROUND_OVER:
 			_vote_map(0)
@@ -2301,7 +2310,8 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
 		game.taunt_log = game.taunt_log.slice(-16)
 	var me: Node = game.local_player()
 	if me and me.team == PH.Team.HUNTER and me.alive:
-		_taunt_marker(game, float(t["marker"]), tier == PH.TAUNT_TIERS.size() - 1)
+		Mischief.mark(game, global_position + Vector3.UP * (_form_height(current_form()) + 0.6), float(t["marker"]),
+			tier == PH.TAUNT_TIERS.size() - 1)
 	if forced and is_multiplayer_authority():
 		game.notice("You were quiet too long - auto-taunt!")
 
@@ -2315,28 +2325,6 @@ func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
 				return # armed half way through a big taunt: the rest of it is not heard
 		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_KINDS - 1),
 			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5, not is_multiplayer_authority())
-
-
-## Hunters see a "?" float up where the taunt came from (through walls, briefly).
-func _taunt_marker(game: Node, time := PH.TAUNT_MARKER_TIME, big := false) -> void:
-	var l := Label3D.new()
-	l.text = "?"
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.font_size = 96
-	l.outline_size = 16
-	l.pixel_size = 0.008
-	l.modulate = Color(1.0, 0.85, 0.2)
-	game.add_child(l)
-	l.global_position = global_position + Vector3.UP * (_form_height(current_form()) + 0.6)
-	var tw := l.create_tween()
-	tw.set_parallel(true)
-	if big:
-		l.text = "?!"
-		l.font_size = 120
-	tw.tween_property(l, "position:y", l.position.y + 1.0, time)
-	tw.tween_property(l, "modulate:a", 0.0, time)
-	tw.chain().tween_callback(l.queue_free)
 
 
 ## Server -> owner: move to a spawn point and reset per-round state.

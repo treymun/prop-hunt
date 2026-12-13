@@ -1441,22 +1441,33 @@ func _process(_delta: float) -> void:
 		_motd.text = "MOTD: %s" % motd
 
 	if phase == PH.Phase.LOBBY:
-		var tags := ""
-		if game.night:
-			tags += "  -  NIGHT"
-		if game.weather != PH.WEATHER_OFF:
-			tags += "  -  " + PH.weather_name(game.weather).to_upper()
-		_top.text = "LOBBY  ·  %s%s  ·  %d player%s" % [MapBuilder.map_name(game.map_id), tags.replace("  -  ", "  ·  "),
+		_top.text = "LOBBY  ·  %s  ·  %d player%s" % [MapBuilder.map_name(game.map_id),
 			Net.players.size(), "" if Net.players.size() == 1 else "s"]
 		var lines := PackedStringArray(["Players:"])
 		for id in Net.players:
-			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else ""))
+			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else (" (runs the match)" if id == game.lobby_host else "")))
 		lines.append("")
 		var hunt_s: float = MapBuilder.hunt_time(game.map_id) if game.hunt_auto else float(game.hunt_time)
 		lines.append("Hide %ds  ·  Hunt %d:%02d%s  ·  1 hunter per %d" % [roundi(game.hide_time), floori(hunt_s / 60.0),
 			roundi(hunt_s) % 60, " (+10 s a prop above 4)" if game.hunt_auto else "", game.players_per_hunter])
-		if multiplayer.is_server():
-			lines.append("(change map and times in the Esc menu)")
+		var modes := PackedStringArray() # what is different about the next round
+		if game.infection:
+			lines[lines.size() - 1] = lines[lines.size() - 1].get_slice("  ·  1 hunter per", 0)
+			modes.append("INFECTION")
+		elif game.found_join:
+			modes.append("found props hunt")
+		if not game.last_stand_on and not game.infection:
+			modes.append("no Last Stand")
+		if game.night:
+			modes.append("night")
+		if game.weather != PH.WEATHER_OFF:
+			modes.append(PH.weather_name(game.weather))
+		if game.low_gravity:
+			modes.append("low gravity")
+		if not modes.is_empty():
+			lines.append("Next round: " + ", ".join(modes))
+		if game.match_host.mine():
+			lines.append("(change map, times and modes: Esc > Match)")
 		_roster.text = "\n".join(lines)
 	elif phase == PH.Phase.MATCH_OVER:
 		_top.text = "MATCH OVER  ·  next match in %s" % clock
@@ -1496,11 +1507,12 @@ func _process(_delta: float) -> void:
 		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
 	elif phase == PH.Phase.LOBBY: # at the bottom: people stand in the middle, with their names over them
 		_center.label_settings.font_color = UiTheme.PAPER
-		var can_start: bool = multiplayer.is_server() or game.dedicated
+		var can_start: bool = game.match_host.mine()
 		if float(game.time_left) > 0.0: # the dedicated server's lobby countdown
 			_center.text = "Round starts in %d s\nmore players can still join" % ceili(float(game.time_left))
 		else:
-			_center.text = "Press ENTER to start the round" if can_start else "Waiting for the host to start..."
+			_center.text = "Press ENTER to start the round" if can_start else "Waiting for %s to start..." % (
+				"the host" if game.lobby_host == 0 else Net.player_name(game.lobby_host))
 	else:
 		_center.text = ""
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if phase == PH.Phase.LOBBY else VERTICAL_ALIGNMENT_CENTER
@@ -1709,6 +1721,9 @@ func _help(me: Node, phase: int) -> String:
 			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s free camera" % [
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
+		if game.mischief.is_ghost(me):
+			return "You are a ghost: %s flicker the lamps  ·  %s rattle what you look at  ·  %s / %s watch players  ·  %s %s camera" % [
+				_k("grenade"), _k("use"), _k("shoot"), _k("spectate_prev"), _k("free_cam"), "free" if target else "follow"]
 		if target and me.restricted_view(): # out hunters only watch their team (no free camera)
 			return "Watching %s (hunter)  ·  %s / %s: next / previous hunter" % [
 				target.display_name, _k("shoot"), _k("spectate_prev")]
@@ -1725,9 +1740,14 @@ func _help(me: Node, phase: int) -> String:
 		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim  ·  %s crouch  ·  Esc menu" % [
 			_k("shoot"), _k("spectate_prev"), _k("sprint"), _k("crouch")]
 	if me.team == PH.Team.PROP:
-		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
-			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("freeze"), _k("unstuck")]
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s throw your voice  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
+			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("throw_voice"), _k("freeze"), _k("unstuck")]
 	return ""
+
+
+func _ready_in(kind: String) -> String:
+	var t: float = game.mischief.wait_left(kind)
+	return "in %d s" % ceili(t) if t > 0.0 else "ready (%s)" % _k("grenade" if kind == Mischief.LAMP else "use")
 
 
 func _status(me: Node, phase: int) -> String:
@@ -1737,7 +1757,10 @@ func _status(me: Node, phase: int) -> String:
 		var mode := "Spectating"
 		if me.free_cam or me.spectate_target() == null:
 			mode = "Free cam - %d m/s (Shift: fast)" % roundi(me.free_cam_speed())
-		return "Room: %s\n%s" % [me.room_name, mode]
+		var out := "Room: %s\n%s" % [me.room_name, mode]
+		if game.mischief.is_ghost(me):
+			out += "\nGhost: lamps %s  ·  rattle %s" % [_ready_in(Mischief.LAMP), _ready_in(Mischief.RATTLE)]
+		return out
 	var s := "Room: %s" % me.room_name
 	if me.stamina < PH.STAMINA_MAX - 0.01 and not me.armed: # props sprint on stamina too (1.14.0)
 		s += "\nStamina %d%%%s" % [roundi(me.stamina / PH.STAMINA_MAX * 100.0),
@@ -1748,6 +1771,9 @@ func _status(me: Node, phase: int) -> String:
 	if me.team == PH.Team.PROP and not me.armed:
 		s += "\nDisguise: %s%s  ·  Clone %s (%s)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used", _k("clone")]
+		var wait: float = game.mischief.wait_left(Mischief.VOICE) if me.throws_left > 0 else 0.0
+		s += "\nThrow your voice: %s (%s)%s" % ["●".repeat(me.throws_left) + "○".repeat(maxi(PH.THROW_USES - me.throws_left, 0)),
+			_k("throw_voice"), "  in %d s" % ceili(wait) if wait > 0.0 else ""]
 		if me.freezing:
 			s += "\nFROZEN - cannot move, jump or turn (%s %s)" % [Net.key_text("freeze"), "to unfreeze" if Settings.freeze_toggle else "held"]
 		if me.speed_burst_left() > 0.0:

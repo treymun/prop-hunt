@@ -74,6 +74,7 @@ var _arrive_fails := 0
 var _pick_cd := 0.0
 var _last_health := -1.0
 var _last_max := -1.0
+var _mischief_t := 8.0
 var _taunt_t := 0.0
 var _panic_t := 0.0
 var _watch_t := 0.0
@@ -173,6 +174,8 @@ func think(delta: float, game: Node) -> void:
 			_reset_round_state()
 		if _phase == PH.Phase.ROUND_OVER and _rng.randf() < 0.5:
 			p._vote_map(_rng.randi() % MapBuilder.count())
+	if game.phase == PH.Phase.HUNTING and p.team == PH.Team.PROP:
+		_mischief(delta, game)
 	if not p.alive or p.team == PH.Team.NONE:
 		return
 	if p.team == PH.Team.PROP:
@@ -717,6 +720,37 @@ func _tests_near(r: float) -> int:
 
 
 ## Taunt for points when no hunter can see us and they are not close; bigger the further they are.
+## Throw the voice to a fake prop away from us while a hunter is around; once found, rattle and flicker
+## things near the hunters now and then.
+func _mischief(delta: float, game: Node) -> void:
+	_mischief_t -= delta
+	if _mischief_t > 0.0 or p.armed:
+		return
+	_mischief_t = _rng.randf_range(5.0, 11.0)
+	var near: Node3D = null
+	var near_d := 26.0
+	for q in game.all_players():
+		if q.team == PH.Team.HUNTER and q.alive and q.global_position.distance_to(p.global_position) < near_d:
+			near = q
+			near_d = q.global_position.distance_to(p.global_position)
+	if near == null or _rng.randf() > 0.35 + 0.15 * skill:
+		return
+	var all := game.get_tree().get_nodes_in_group("decoy")
+	for i in 24:
+		if all.is_empty():
+			return
+		var d: Node3D = all[_rng.randi() % all.size()]
+		var to_hunter := d.global_position.distance_to(near.global_position)
+		if to_hunter < 4.0 or to_hunter > 16.0:
+			continue
+		if not p.alive:
+			if game.mischief.bot_haunt(p, d, Mischief.RATTLE if _rng.randf() < 0.65 else Mischief.LAMP):
+				return
+		elif d.global_position.distance_to(p.global_position) > 9.0:
+			if game.mischief.bot_throw(p, d):
+				return
+
+
 func _maybe_taunt(delta: float, game: Node) -> void:
 	_taunt_t -= delta
 	if _taunt_t > 0.0 or p.taunt_cooldown_left() > 0.0:

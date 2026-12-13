@@ -137,12 +137,26 @@ const GRENADE_DECOY_PENALTY := 20 # damage the hunter takes if the blast only hi
 # Props
 const TAUNT_COOLDOWN := 4.0
 const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
+# Mischief (1.24.0): voices thrown by hiding props, and ghosts (props that have been found).
+const THROW_USES := 2 # thrown voices a prop has each round
+const THROW_COOLDOWN := 8.0
+const THROW_RANGE := 30.0 # m from the camera to the spot
+const HAUNT_RANGE := 18.0 # m: how near a ghost has to be
+const HAUNT_KEEP_OFF := 2.0 # m: no rattling this near to a prop that still hides
+const HAUNT_LAMP_COOLDOWN := 18.0
+const HAUNT_LAMP_TIME := 2.8 # s the lamps flicker
+const HAUNT_LAMP_REACH := 8.0 # m from the spot to a lamp
+const HAUNT_RATTLE_COOLDOWN := 7.0
+const LURE_TIME := 12.0 # s: a fake prop shot this soon...
+const LURE_RANGE := 2.5 # ...and this near (m) was shot because of the thrown voice or the ghost
+const SCORE_LURE := 1
 const CRACK_TIME := 4.0 # cracks show on a hit prop this long, then fade (it may hide again)
 # A prop that survives a hit gets a short escape burst, with a cooldown.
 const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
 const KILL_CAM_TIME := 2.5 # a found prop watches itself break apart, then whoever found it
+const INFECTION_PLAYERS := 8 # infection mode starts with one hunter for every this many players
 const FOUND_JOIN_DELAY := 4.0 # s after being found before a prop joins the hunters (host option; after the kill cam)
 # Spectator free camera (V when out): fly speed and the Shift boost.
 const FREE_CAM_SPEED := 12.0
@@ -167,7 +181,6 @@ const NAME_TAG_FONT := 40
 const NAME_TAG_FADE := Vector2(16.0, 36.0) # teammates: full until x m, gone at y m
 const NAME_TAG_FADE_SPECTATOR := Vector2(35.0, 80.0) # spectators read the whole map
 const NAME_TAG_MAX_LIFT := 4 # most tags stacked above one another before they just overlap
-const TAUNT_MARKER_TIME := 1.6 # hunters see a "?" where a taunt came from
 const DISGUISE_RANGE := 6.0
 const UNSTUCK_COOLDOWN := 3.0
 # Prop health = PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume in m^3), clamped.

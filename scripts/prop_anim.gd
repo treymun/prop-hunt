@@ -70,6 +70,47 @@ func dance(tier: int) -> void:
 	_dance_tier = clampi(tier, 0, DANCE_TIME.size() - 1)
 
 
+## A fake prop does what a taunting one does (a thrown voice): the same dance from the same resting pose.
+static func dance_decoy(body: Node3D, tier: int) -> void:
+	var v := _decoy_look(body)
+	if v == null:
+		return
+	var a := PropAnim.new() # (only for its measurements and the pose; goes with the prop)
+	a.set_physics_process(false)
+	a.size = PropLibrary.size(int(body.get_meta("prop_id", 0)))
+	a._dance_tier = clampi(tier, 0, DANCE_TIME.size() - 1)
+	v.add_child(a)
+	_decoy_moves(v, DANCE_TIME[a._dance_tier], a._pose_dance, func() -> void: a.queue_free())
+
+
+## A ghost shakes a fake prop.
+static func shake_decoy(body: Node3D) -> void:
+	var v := _decoy_look(body)
+	if v == null:
+		return
+	var tall := clampf(PropLibrary.size(int(body.get_meta("prop_id", 0))).y / 1.0, 0.35, 2.2)
+	_decoy_moves(v, 0.9, func(t: float) -> Transform3D:
+		var out := minf(t * 8.0, 1.0) * pow(1.0 - t, 1.4) / tall
+		return Transform3D(Basis.from_euler(Vector3(sin(t * 41.0) * 0.1, sin(t * 33.0) * 0.14, sin(t * 47.0 + 1.0) * 0.12) * out),
+			Vector3(0, absf(sin(t * 44.0)) * 0.035 * out, 0)), func() -> void: pass)
+
+
+static func _decoy_look(body: Node3D) -> Node3D:
+	var v := body.get_node_or_null("Visual") as Node3D
+	return null if v == null or v.has_meta("moving") else v
+
+
+static func _decoy_moves(v: Node3D, seconds: float, pose: Callable, done: Callable) -> void:
+	var rest := Transform3D(Basis.from_scale(v.scale), v.position) # (a blast may be rocking it right now)
+	v.set_meta("moving", true)
+	var tw := v.create_tween()
+	tw.tween_method(func(t: float) -> void: v.transform = (pose.call(t) as Transform3D) * rest, 0.0, 1.0, seconds)
+	tw.tween_callback(func() -> void:
+		v.transform = rest
+		v.remove_meta("moving")
+		done.call())
+
+
 func squash(v: float) -> void:
 	_squash_v -= v
 

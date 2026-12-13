@@ -23,13 +23,13 @@ var _leave_ask: PanelContainer # host with other players: leaving ends their gam
 var _leave_quits := false # the question is about quitting to the desktop, not the main menu
 var _leave_ask_text: Label
 var _host_box: VBoxContainer
+var _bots_box: VBoxContainer # inside it: only on the host's own machine
+var _motd_box: VBoxContainer # inside it: the host and admins
+var _host_note: Label # "you were here first..."
+var _host_checks := {} # setting key -> CheckButton
+var _host_refreshing := false # the menu is only showing the values the game has
 var _map_pick: OptionButton
 var _map_desc: Label
-var _last_stand_check: CheckButton
-var _found_join_check: CheckButton
-var _hunt_auto_check: CheckButton
-var _night_check: CheckButton
-var _low_gravity_check: CheckButton
 var _weather_pick: OptionButton
 var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
@@ -66,10 +66,15 @@ E - disguise as the object you're looking at (up to 6 m). Pick something that ha
 F - drop a frozen decoy copy (once per round).  R - lock facing.  U - unstuck.
 Hold T for the taunt wheel: small +1, medium +2, big +3 (louder and longer; tap T for small).
 If you don't taunt for 45 s you taunt anyway (small, no points), so keep moving between spots.
+X - throw your voice: a small taunt comes from the spot you look at (2 per round). If a hunter
+shoots a fake prop there, you get a point.
+Out of the round? You are a ghost: G makes the lamps flicker, E rattles what you look at.
 "EYES ON YOU" means a hunter is aiming right at you. A red edge means you were hit;
 if you survive a hit you get a 1 s speed burst to escape.
 [color=#b07a00]Last Stand:[/color] the last prop gets a sniper rifle with 5 rounds that drops a hunter
 in one shot. Right click to zoom, Shift to steady. Each shot shows the hunters where you are.
+
+[color=#b07a00]Infection[/color] (the host picks it): every prop that is found joins the hunters. Be the last one standing!
 
 [font_size=22][color=#c4241a]Hunters[/color][/font_size]
 Left click - shoot the AK-47.  Right click - aim.  1/2 - AK/shotgun.  R - reload.
@@ -342,6 +347,9 @@ func _start_game() -> void:
 	game.name = "Game"
 	add_child(game)
 	_menu.hide()
+	game.match_host.changed.connect(func() -> void:
+		if _pause.visible:
+			_refresh_host_box())
 	_set_captured(true)
 	if Net.args.has("camera"): # debug: fixed camera for screenshots, "x,y,z,yaw_deg,pitch_deg"
 		var v := str(Net.args["camera"]).split(",")
@@ -389,9 +397,9 @@ func _screenshot(path: String) -> void:
 
 
 func _set_pause(on: bool) -> void:
-	if not on and game and multiplayer.is_server() and _motd_edit != null \
+	if not on and game and _pause.visible and game.match_host.mine_all() and _motd_edit != null \
 			and _motd_edit.text != str(game.motd):
-		game.set_match_setting("motd", _motd_edit.text) # apply what was typed but not submitted
+		_host_setting(_motd_edit.text, "motd") # apply what was typed but not submitted
 	var was_open := _pause.visible
 	_pause.visible = on
 	if on and not was_open:
@@ -541,12 +549,18 @@ func _build_pause_menu() -> void:
 			if on:
 				Settings.tips_done = [])
 
-	var body := _tab("Match (host)")
+	var body := _tab("Match")
 	_host_tab = body.get_parent().get_parent() # the tab page is the ScrollContainer
-	# Host-only match settings.
+	# Match settings, for whoever runs the match: the host, an admin, or the first player on a dedicated
+	# server (MatchHost). All of them go through _host_setting.
 	_host_box = VBoxContainer.new()
 	_host_box.add_theme_constant_override("separation", 8)
 	body.add_child(_host_box)
+	_host_note = Label.new()
+	_host_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_host_note.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	_host_note.add_theme_font_size_override("font_size", 14)
+	_host_box.add_child(_host_note)
 	var map_label := Label.new()
 	map_label.text = "Map (changes now in the lobby, otherwise next round)"
 	_host_box.add_child(map_label)
@@ -556,8 +570,7 @@ func _build_pause_menu() -> void:
 		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("map", i)
+		_host_setting(i, "map")
 		_map_desc.text = MapBuilder.desc(i))
 	_host_box.add_child(_map_pick)
 	_map_desc = Label.new()
@@ -566,63 +579,12 @@ func _build_pause_menu() -> void:
 	_map_desc.add_theme_font_size_override("font_size", 14)
 	_map_desc.text = MapBuilder.desc(Settings.host_map)
 	_host_box.add_child(_map_desc)
-	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
-		_host_setting.bind("hide_time"))
-	_hunt_auto_check = CheckButton.new()
-	_hunt_auto_check.text = "Automatic hunting time (fits the map and number of props)"
-	_hunt_auto_check.button_pressed = Settings.host_hunt_auto
-	_hunt_auto_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("hunt_auto", on))
-	_host_box.add_child(_hunt_auto_check)
-	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s, turns automatic off)", 60.0, 600.0, 30.0,
-		Settings.host_hunt_time, func(v: float) -> void:
-			_host_setting(v, "hunt_time")
-			_hunt_auto_check.set_pressed_no_signal(false))
-	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
-		Settings.host_players_per_hunter,
-		_host_setting.bind("players_per_hunter"))
-	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
-		Settings.host_match_rounds,
-		_host_setting.bind("match_rounds"))
-	# Practice bots: computer players that hide and hunt (each is a background copy of the game).
-	_host_sliders["bots"] = _slider(_host_box, "Practice bots", 0.0, float(BotLauncher.MAX_BOTS), 1.0, 0.0,
-		func(v: float) -> void:
-			if game:
-				game.set_match_setting("bots", roundi(v)))
-	_last_stand_check = CheckButton.new()
-	_last_stand_check.text = "Last Stand (sniper for the last prop)"
-	_last_stand_check.button_pressed = Settings.host_last_stand
-	_last_stand_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("laststand", on))
-	_host_box.add_child(_last_stand_check)
-	_found_join_check = CheckButton.new()
-	_found_join_check.text = "Found props join the hunters (for the rest of the round)"
-	_found_join_check.button_pressed = Settings.host_found_join
-	_found_join_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("found_join", on))
-	_host_box.add_child(_found_join_check)
-	_night_check = CheckButton.new()
-	_night_check.text = "Night (dark map, lamps lit, hunter flashlights)"
-	_night_check.button_pressed = Settings.host_night
-	_night_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("night", on))
-	_host_box.add_child(_night_check)
-	_low_gravity_check = CheckButton.new()
-	_low_gravity_check.text = "Low gravity (moon jumps)"
-	_low_gravity_check.button_pressed = Settings.host_low_gravity
-	_low_gravity_check.toggled.connect(func(on: bool) -> void:
-		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("low_gravity", on))
-	_host_box.add_child(_low_gravity_check)
+	_header(_host_box, "Modes")
+	_host_check("infection", "Infection (found props turn into hunters)", Settings.host_infection)
+	_host_check("laststand", "Last Stand (sniper for the last prop)", Settings.host_last_stand)
+	_host_check("found_join", "Found props join the hunters (for the rest of the round)", Settings.host_found_join)
+	_host_check("night", "Night (dark map, lamps lit, hunter flashlights)", Settings.host_night)
+	_host_check("low_gravity", "Low gravity (moon jumps)", Settings.host_low_gravity)
 	var weather_label := Label.new()
 	weather_label.text = "Weather (rain/snow; changes apply live)"
 	_host_box.add_child(weather_label)
@@ -633,28 +595,50 @@ func _build_pause_menu() -> void:
 	_weather_pick.selected = Settings.host_weather
 	_weather_pick.item_selected.connect(func(i: int) -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
-		if game:
-			game.set_match_setting("weather", i))
+		_host_setting(i, "weather"))
 	_host_box.add_child(_weather_pick)
-	var motd_label := Label.new()
-	motd_label.text = "Message of the day (shown in the lobby, sent in chat on join)"
-	_host_box.add_child(motd_label)
-	_option(_host_box, "Bot difficulty", PH.BOT_DIFFICULTY_NAMES, Settings.bot_difficulty,
+	_header(_host_box, "Times and teams")
+	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
+		_host_setting.bind("hide_time"))
+	_host_check("hunt_auto", "Automatic hunting time (fits the map and number of props)", Settings.host_hunt_auto)
+	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s, turns automatic off)", 60.0, 600.0, 30.0,
+		Settings.host_hunt_time, func(v: float) -> void:
+			if not _host_refreshing:
+				_host_setting(v, "hunt_time")
+				_host_checks["hunt_auto"].set_pressed_no_signal(false))
+	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
+		Settings.host_players_per_hunter,
+		_host_setting.bind("players_per_hunter"))
+	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
+		Settings.host_match_rounds,
+		_host_setting.bind("match_rounds"))
+	# The host's own machine: computer players that hide and hunt (each is a background copy of the game).
+	_bots_box = VBoxContainer.new()
+	_bots_box.add_theme_constant_override("separation", 8)
+	_host_box.add_child(_bots_box)
+	_header(_bots_box, "Practice bots")
+	_host_sliders["bots"] = _slider(_bots_box, "Practice bots", 0.0, float(BotLauncher.MAX_BOTS), 1.0, 0.0,
+		func(v: float) -> void: _host_setting(roundi(v), "bots"))
+	_option(_bots_box, "Bot difficulty", PH.BOT_DIFFICULTY_NAMES, Settings.bot_difficulty,
 		func(i: int) -> void:
 			Settings.bot_difficulty = i
-			if game:
-				game.set_match_setting("bot_difficulty", i))
+			_host_setting(i, "bot_difficulty"))
+	_motd_box = VBoxContainer.new()
+	_motd_box.add_theme_constant_override("separation", 8)
+	_host_box.add_child(_motd_box)
+	_header(_motd_box, "Welcome message")
+	var motd_label := Label.new()
+	motd_label.text = "Message of the day (shown in the lobby, sent in chat on join)"
+	_motd_box.add_child(motd_label)
 	_motd_edit = LineEdit.new()
 	_motd_edit.placeholder_text = "Welcome! Press Esc > How to play for the rules"
 	_motd_edit.max_length = PH.MOTD_MAX_LENGTH
 	_motd_edit.custom_minimum_size.y = 36
-	_motd_edit.text_submitted.connect(func(text: String) -> void:
-		if game:
-			game.set_match_setting("motd", text))
+	_motd_edit.text_submitted.connect(func(text: String) -> void: _host_setting(text, "motd"))
 	_motd_edit.focus_exited.connect(func() -> void: # apply when the host clicks away to Resume
 		if game and _motd_edit.text != str(game.motd):
-			game.set_match_setting("motd", _motd_edit.text))
-	_host_box.add_child(_motd_edit)
+			_host_setting(_motd_edit.text, "motd"))
+	_motd_box.add_child(_motd_edit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
@@ -897,31 +881,46 @@ func _click(button: BaseButton) -> void:
 			Sfx.play_ui(self, "ui_hover", -12.0))
 
 
+## A match setting was changed in the menu: our own game does it, a dedicated server is asked.
 func _host_setting(value: Variant, key: String) -> void:
-	if game:
-		game.set_match_setting(key, value)
+	if game and not _host_refreshing:
+		game.match_host.ask(key, value)
+
+
+func _host_check(key: String, text: String, value: bool) -> void:
+	var c := CheckButton.new()
+	c.text = text
+	c.button_pressed = value
+	c.toggled.connect(func(on: bool) -> void:
+		Sfx.play_ui(self, "ui_click", -3.0)
+		_host_setting(on, key))
+	_host_box.add_child(c)
+	_host_checks[key] = c
 
 
 func _refresh_host_box() -> void:
-	_host_box.visible = game != null and multiplayer.is_server() and Net.is_online()
+	_host_box.visible = game != null and game.match_host.mine()
 	var host_idx := _tabs.get_tab_idx_from_control(_host_tab)
 	if not _host_box.visible and _tabs.current_tab == host_idx:
 		_tabs.current_tab = 0
 	_tabs.set_tab_hidden(host_idx, not _host_box.visible)
 	if not _host_box.visible:
 		return
+	_bots_box.visible = multiplayer.is_server()
+	_motd_box.visible = game.match_host.mine_all()
+	_host_note.visible = not game.match_host.mine_all()
+	_host_note.text = "You were here first, so you run this match. When you leave, the next player takes over."
 	_map_pick.select(game.map_id)
 	_map_desc.text = MapBuilder.desc(game.map_id)
-	_last_stand_check.set_pressed_no_signal(game.last_stand_on)
-	_found_join_check.set_pressed_no_signal(game.found_join)
-	_hunt_auto_check.set_pressed_no_signal(game.hunt_auto)
-	_night_check.set_pressed_no_signal(game.night)
-	_low_gravity_check.set_pressed_no_signal(game.low_gravity)
+	for key: String in _host_checks:
+		_host_checks[key].set_pressed_no_signal(bool(game.get(MatchHost.KEYS[key]["var"])))
 	_weather_pick.select(game.weather)
 	_motd_edit.text = str(game.motd)
+	_host_refreshing = true # (before 1.24.0 opening this menu turned the automatic hunting time off)
 	for key in _host_sliders:
 		_host_sliders[key].set_value_no_signal(float(game.get(key)))
 		_host_sliders[key].value_changed.emit(float(game.get(key))) # refresh its label
+	_host_refreshing = false
 
 
 func _slider(parent: Control, text: String, lo: float, hi: float, step: float, value: float, apply: Callable,

@@ -59,6 +59,8 @@ func _tips_for(team: int) -> Array:
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "froze"},
 			{"text": "Hold %s for the taunt wheel - bigger taunts score more (+1, +2, +3)" % k.call("taunt"),
 				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "taunted"},
+			{"text": "Look at a spot and press %s: a taunt comes from there, not from you" % k.call("throw_voice"),
+				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "threw"},
 		]
 	if team == PH.Team.HUNTER:
 		return [
@@ -120,7 +122,7 @@ func _show(tip: Dictionary, me: Node) -> void:
 	_current = tip
 	_left = float(tip["time"])
 	_start = {"prop_id": me.prop_id, "freezing": me.freezing, "taunts": me.taunts,
-		"scanner": me.scanner_uses, "grenades": me.grenades_left}
+		"scanner": me.scanner_uses, "grenades": me.grenades_left, "throws": me.throws_left}
 	_text.text = str(tip["text"])
 	_card.visible = true
 	_card.modulate.a = 0.0
@@ -138,6 +140,8 @@ func _done(kind: String, me: Node) -> bool:
 			return me.freezing != _start["freezing"]
 		"taunted":
 			return me.taunts > int(_start["taunts"])
+		"threw":
+			return me.throws_left < int(_start["throws"])
 		"scanned":
 			return me.scanner_uses < int(_start["scanner"])
 		"grenade":

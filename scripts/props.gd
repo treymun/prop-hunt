@@ -1429,7 +1429,7 @@ static func character_scene(look: int) -> PackedScene:
 		if _laststand_scene == null:
 			_laststand_scene = load(LASTSTAND_MODEL)
 		return _laststand_scene
-	look = clampi(look, 0, HUNTER_MODELS.size() - 1)
+	look = clampi(look % INFECTED_LOOK, 0, HUNTER_MODELS.size() - 1)
 	if not _hunter_scenes.has(look):
 		_hunter_scenes[look] = load(HUNTER_MODELS[look])
 	return _hunter_scenes[look]
@@ -1440,9 +1440,16 @@ static func make_laststand_visual() -> HunterBody:
 	return HunterBody.make(character_scene(-1), 2)
 
 
+const INFECTED_LOOK := 100 # added to a hunter's look: it was a prop until it was infected (a sick green shirt)
+const INFECTED_SHIRT := Color(0.42, 0.78, 0.12)
+
+
 ## A hunter with character model `look`. `gun`: 0 = AK-47, 1 = shotgun (so others see what it holds).
 static func make_hunter_visual(look: int, gun := 0) -> HunterBody:
-	return HunterBody.make(character_scene(maxi(look, 0)), gun)
+	var b := HunterBody.make(character_scene(maxi(look, 0)), gun)
+	if look >= INFECTED_LOOK and DisplayServer.get_name() != "headless":
+		b.tint(INFECTED_SHIRT)
+	return b
 
 
 ## Shirt colours in the lobby, so friends can tell each other apart.

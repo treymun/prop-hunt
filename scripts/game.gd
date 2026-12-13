@@ -85,6 +85,15 @@ var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
+var mischief: Mischief # thrown voices and ghosts
+var match_host: MatchHost # who may change the match settings on a dedicated server
+var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
+	set(v):
+		if v == lobby_host:
+			return
+		lobby_host = v
+		if match_host:
+			match_host.on_changed()
 var motd := "": # host setting: message of the day, synced and shown in the lobby
 	set(v):
 		var t := str(v)
@@ -122,8 +131,11 @@ var _lobby_count_players := 0 # players in when the countdown last (re)started o
 var _lobby_countdown := PH.LOBBY_AUTOSTART_DELAY # server: countdown length (dedicated: PH.LOBBY_COUNTDOWN)
 var _reload_seq := {} # server: peer id -> number of the AK reload in progress (a cancelled one is ignored)
 var _last_spawn_pair := -1 # server: the spawn pair the last round used (the next one picks another)
+var infection := false # host option (synced): found props turn into hunters, the last survivor gets the rifle
 var found_join := false # host option (synced): a found prop comes back as a hunter (off by default)
 var _join_queue := {} # server: peer id -> true once a found prop is due to join the hunters this round
+var _infected_round := false # server: this round was started as an infection round
+var _turning := {} # infection: found props on their way to the hunters (peer id -> true)
 var _converted := {} # server: peer id -> true for found props now hunting (no hunters-win bonus)
 var _round_start_scores := {} # server: display name -> score when this round started (Round MVP)
 var _round_had_hunters := false
@@ -181,6 +193,7 @@ func _ready() -> void:
 		players_per_hunter = int(Net.args.get("ratio", Settings.host_players_per_hunter))
 		match_rounds = clampi(int(Net.args.get("rounds", Settings.host_match_rounds)), 1, 20)
 		_kill_player_name = str(Net.args.get("kill-player", ""))
+		_kill_timer = float(Net.args.get("kill-after", _kill_timer)) # s into the hunt
 		_perf_log = Net.args.has("perf-log")
 		_lag_comp = not Net.args.has("no-lag-comp")
 		_admin_password = str(Net.args.get("admin-password", "")).strip_edges()
@@ -205,6 +218,11 @@ func _ready() -> void:
 			found_join = vf is bool or str(vf).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			found_join = Settings.host_found_join
+		if Net.args.has("infection"):
+			var vi: Variant = Net.args["infection"]
+			infection = vi is bool or str(vi).to_lower() not in ["0", "false", "off", "no"]
+		else:
+			infection = Settings.host_infection
 		if Net.args.has("night"):
 			var vn: Variant = Net.args["night"]
 			night = vn is bool or str(vn).to_lower() not in ["0", "false", "off", "no"]
@@ -227,6 +245,16 @@ func _ready() -> void:
 			motd = str(Net.args["motd"]).replace("_", " ").strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
 		else:
 			motd = str(Settings.host_motd).strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
+	match_host = MatchHost.new()
+	match_host.name = "MatchHost"
+	match_host.game = self
+	add_child(match_host)
+	if multiplayer.is_server():
+		match_host.learn_own()
+	mischief = Mischief.new()
+	mischief.name = "Mischief"
+	mischief.game = self
+	add_child(mischief)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -436,7 +464,7 @@ func _mem_report() -> void:
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
-			"players_per_hunter", "match_rounds", "last_stand_on", "found_join", "vote_counts", "dedicated", "night", "low_gravity", "weather",
+			"players_per_hunter", "match_rounds", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
 			"motd"]:
 		var np := NodePath(".:" + prop)
 		cfg.add_property(np)
@@ -512,7 +540,7 @@ func _process(delta: float) -> void:
 								_check_win()
 								break
 			if time_left <= 0.0:
-				_end_round(PH.Team.PROP, "Time's up - the props survived!")
+				_end_round(PH.Team.PROP, "Time's up - the props survived%s!" % (" the infection" if _infected_round else ""))
 		PH.Phase.ROUND_OVER:
 			time_left -= delta
 			if time_left <= 0.0:
@@ -654,7 +682,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if multiplayer.is_server():
 			start_round()
 		elif dedicated:
-			_request_start.rpc_id(1)
+			if phase == PH.Phase.LOBBY:
+				_request_start.rpc_id(1)
 
 
 ## True while the local player is typing (chat), so game keys are ignored.
@@ -738,6 +767,7 @@ func _sync_players() -> void:
 			if multiplayer.is_server():
 				_feed_others(p.peer_id, "%s left" % p.display_name)
 			p.queue_free()
+	match_host.roster_changed()
 	_check_win.call_deferred()
 
 
@@ -859,9 +889,15 @@ func _step_bots() -> void:
 			_feed.rpc("Practice bots: %d" % _bots_wanted)
 
 
-func set_match_setting(key: String, value: Variant) -> void:
+## Server: change a match setting. `guest` = by a dedicated server's first player (MatchHost): it counts
+## for now, and the server's own saved settings stay as they are.
+func set_match_setting(key: String, value: Variant, guest := false) -> void:
 	if not multiplayer.is_server():
 		return
+	var saved := {}
+	if guest:
+		for k: String in MatchHost.KEYS:
+			saved[k] = Settings.get(MatchHost.KEYS[k]["saved"])
 	match key:
 		"map":
 			var id := clampi(int(value), 0, MapBuilder.count() - 1)
@@ -913,11 +949,16 @@ func set_match_setting(key: String, value: Variant) -> void:
 			found_join = bool(value)
 			Settings.host_found_join = found_join
 			_feed.rpc("Found props join the hunters: %s" % ("on" if found_join else "off"))
+		"infection":
+			infection = bool(value)
+			Settings.host_infection = infection
+			_feed.rpc("Infection mode: %s%s" % ["on" if infection else "off",
+				"" if not infection or phase == PH.Phase.LOBBY else " (from the next round)"])
 		"night":
 			var want := bool(value)
 			Settings.host_night = want
 			if want == night:
-				pass
+				_pending_night = -1 # (switched on and off again during a round)
 			elif phase == PH.Phase.LOBBY:
 				_pending_night = -1
 				_change_night(want)
@@ -940,6 +981,11 @@ func set_match_setting(key: String, value: Variant) -> void:
 			if motd.is_empty():
 				line = "MOTD cleared"
 			_feed.rpc(line)
+	if guest:
+		for k: String in saved:
+			Settings.set(MatchHost.KEYS[k]["saved"], saved[k])
+		return
+	match_host.learn(key)
 	if not Net.args.has("name"): # test runs don't touch the player's saved settings
 		Settings.save()
 
@@ -1083,8 +1129,10 @@ func _request_start() -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server():
 		return
-	if is_admin(sender):
+	if match_host.runs(sender):
 		start_round()
+	elif lobby_host != 0:
+		_chat_reply(sender, "%s starts the rounds here." % Net.player_name(lobby_host))
 	else:
 		_chat_reply(sender, "Only the host or an admin can start rounds (/login <password>).")
 
@@ -1193,6 +1241,9 @@ func start_round() -> void:
 				break
 	var n := players.size()
 	var hunters := 0 if n == 1 else clampi(roundi(float(n) / players_per_hunter), 1, n - 1)
+	_infected_round = infection
+	if _infected_round and hunters > 0: # it starts with one (two in a big game) and spreads
+		hunters = clampi(ceili(n / float(PH.INFECTION_PLAYERS)), 1, n - 1)
 	round_num += 1
 	_lobby_timer = 0.0
 	_lobby_counting = false
@@ -1200,6 +1251,7 @@ func start_round() -> void:
 	for p in all_players():
 		_round_start_scores[p.display_name] = p.score
 	_join_queue.clear()
+	_turning.clear()
 	_converted.clear()
 	_round_finds.clear()
 	_round_hits.clear()
@@ -1208,6 +1260,7 @@ func start_round() -> void:
 	_round_survival.clear()
 	_round_close.clear()
 	_round_clone_fooled.clear()
+	mischief.reset()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
@@ -1252,6 +1305,7 @@ func start_round() -> void:
 		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
 		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
 		p.clones_left = 0 if is_hunter else PH.CLONE_USES
+		p.throws_left = 0 if is_hunter else PH.THROW_USES
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -1264,8 +1318,11 @@ func start_round() -> void:
 	_snipes = 0
 	status_text = ""
 	_set_phase(PH.Phase.HIDING, hide_time)
-	_feed.rpc("Round %d on %s: %s vs %s. Props, hide!" % [
+	_feed.rpc(("Round %d on %s: INFECTION! %s vs %s. Whoever is found hunts too." if _infected_round
+		else "Round %d on %s: %s vs %s. Props, hide!") % [
 		round_num, MapBuilder.map_name(map_id), PH.plural(hunters, "hunter"), PH.plural(n - hunters, "prop")])
+	if _infected_round:
+		print("[PH] infection round: %s to start with" % PH.plural(hunters, "hunter"))
 	if night:
 		_feed.rpc("Night round: hunters carry flashlights.")
 		print("[PH] night round: hunters carry flashlights")
@@ -1399,7 +1456,7 @@ func _round_award_list() -> Array:
 	var hider_t := 0.0
 	for id in _round_survival:
 		var p: Node = get_player(int(id))
-		if p == null or p.team != PH.Team.PROP:
+		if p == null or (p.team != PH.Team.PROP and not _converted.has(p.peer_id)):
 			continue
 		var t := float(_round_survival[id])
 		if t > hider_t:
@@ -1589,6 +1646,7 @@ func _return_to_lobby() -> void:
 		p.scanner_uses = 0
 		p.grenades_left = 0
 		p.clones_left = 0
+		p.throws_left = 0
 		p.max_health = PH.PLAYER_HEALTH
 		p.health = PH.PLAYER_HEALTH
 		p.alive = true
@@ -1670,31 +1728,39 @@ func _check_win() -> void:
 			props_here += 1
 	if _round_had_hunters and hunters_here == 0:
 		_end_round(PH.Team.NONE, "Round void - every hunter left. No survival points this round.")
-	elif _round_had_props and props_here == 0:
+	elif _round_had_props and props_here == 0 and _converted.is_empty(): # (turned into hunters is not "left")
 		_end_round(PH.Team.NONE, "Round void - every prop left. No win points this round.")
 	elif _round_had_props and props_alive == 0:
-		_end_round(PH.Team.HUNTER, "Every prop was found - hunters win!")
+		_end_round(PH.Team.HUNTER, "Everyone is infected - hunters win!" if _infected_round else "Every prop was found - hunters win!")
+	elif _round_had_hunters and hunters_alive == 0 and _infected_round \
+			and _turning.keys().any(func(id: int) -> bool: return get_player(id) != null):
+		print("[PH] infection: no hunter standing, but a found prop is about to turn")
 	elif _round_had_hunters and hunters_alive == 0:
-		_end_round(PH.Team.PROP, "The sniper took them all out - props win!" if last_stand_id != 0
+		_end_round(PH.Team.PROP, "The last survivor took them all out - the infection is over!" if _infected_round and last_stand_id != 0
+				else "The sniper took them all out - props win!" if last_stand_id != 0
 				else "The hunters are down - props win!")
 	elif phase == PH.Phase.HUNTING and props_alive == 1 and _round_props_start >= 2 and last_stand_id == 0:
 		_start_last_stand()
-	if found_join and phase == PH.Phase.HUNTING: # host option: found props come back as hunters
+	if (found_join or _infected_round) and phase == PH.Phase.HUNTING: # found props come back as hunters
 		for p in all_players():
 			if p.team == PH.Team.PROP and not p.alive and not _join_queue.has(p.peer_id):
 				_join_queue[p.peer_id] = true
+				_notify.rpc_id(p.peer_id, "found_join")
+				_turning[p.peer_id] = true
 				get_tree().create_timer(PH.FOUND_JOIN_DELAY).timeout.connect(_join_hunters.bind(p.peer_id, round_num))
 
 
 ## Server (found_join): a found prop respawns as a hunter at the hunters' spawn - AK only (no scanner
 ## or grenade), no hunter turn counted, and no hunters-win bonus at the end of the round.
 func _join_hunters(peer_id: int, for_round: int) -> void:
+	if round_num == for_round:
+		_turning.erase(peer_id)
 	var p: Node = get_player(peer_id)
 	if p == null or round_num != for_round or phase != PH.Phase.HUNTING or p.alive or p.team != PH.Team.PROP:
 		return
 	_converted[peer_id] = true
 	p.team = PH.Team.HUNTER
-	p.look = randi() % PropLibrary.HUNTER_MODELS.size()
+	p.look = randi() % PropLibrary.HUNTER_MODELS.size() + (PropLibrary.INFECTED_LOOK if _infected_round else 0)
 	p.max_health = PH.PLAYER_HEALTH
 	p.health = p.max_health
 	p.armed = false
@@ -1704,18 +1770,21 @@ func _join_hunters(peer_id: int, for_round: int) -> void:
 	p.scanner_uses = 0
 	p.grenades_left = 0
 	p.clones_left = 0
+	p.throws_left = 0
 	p.alive = true
 	var spots := MapBuilder.spawn_spots(get_world_3d().direct_space_state,
 		MapBuilder.spawn_pairs(map_id)[maxi(_last_spawn_pair, 0)][1], 1, true)
 	p.reset_to.rpc_id(p.peer_id, spots[0], randf() * TAU)
 	print("[PH] %s was found and joins the hunters" % p.display_name)
-	_feed.rpc("%s was found and joins the hunters" % p.display_name)
+	_notify.rpc_id(p.peer_id, "infected" if _infected_round else "joined_hunters")
+	_feed.rpc("%s is infected and hunts now!" % p.display_name if _infected_round
+		else "%s was found and joins the hunters" % p.display_name)
 
 
 ## Server: the last prop standing gets a sniper rifle and full health.
 ## `solo` = the round started with only one prop (2-3 players); used for the log/smoke test.
 func _start_last_stand(solo := false) -> void:
-	if not last_stand_on:
+	if not last_stand_on and not _infected_round: # (the last survivor of an infection always gets it)
 		return
 	for p in all_players():
 		if p.alive and p.team == PH.Team.PROP:
@@ -1727,7 +1796,8 @@ func _start_last_stand(solo := false) -> void:
 			var tag := "SOLO LAST STAND" if solo else "LAST STAND"
 			print("[PH] %s: %s is armed (rifle %d/%d), %d/%d hp" % [tag, p.display_name, PH.SNIPER_AMMO,
 				PH.SNIPER_AMMO, p.health, p.max_health])
-			_feed.rpc("LAST STAND! %s is the last prop and got a sniper rifle!" % p.display_name)
+			_feed.rpc("LAST STAND! %s is the last %s and got a sniper rifle!" % [p.display_name,
+				"survivor" if _infected_round else "prop"])
 			for q in all_players(): # own message per player (the armed flag may not have synced yet)
 				_notify.rpc_id(q.peer_id, "laststand_you" if q == p else "laststand")
 			return
@@ -1934,6 +2004,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			_note_decoy(shooter.display_name)
 			if c is Node:
 				_note_clone_fooled(c)
+				mischief.decoy_shot(c.global_position)
 			if not c.has_meta("sprayed"): # mark it for hunters so the team doesn't re-shoot it
 				c.set_meta("sprayed", true)
 				for hunter in all_players():
@@ -1971,6 +2042,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var prop_pellets := 0
 	var decoy_hits := 0
 	var clone_fooled := {} # clone owner id -> true, counted once per shotgun blast
+	var fake_at := Vector3.INF # the first fake prop this blast hit
 	var impacts: Array = [] # [pos, normal, group] for a few world pellet hits (effects only)
 	var moved := _rewind_for(shooter)
 	var hits: Array = []
@@ -1999,6 +2071,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			prop_pellets += 1
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			decoy_hits += 1
+			if fake_at == Vector3.INF:
+				fake_at = c.global_position
 			if c.is_in_group("clone") and c.has_meta("owner_id"):
 				clone_fooled[int(c.get_meta("owner_id"))] = true
 	var hit_any := false
@@ -2031,6 +2105,8 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_notify.rpc_id(shooter.peer_id, "hitmarker")
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
 	var penalty := 0
+	if fake_at != Vector3.INF:
+		mischief.decoy_shot(fake_at)
 	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
 		penalty = PH.SHOTGUN_DECOY_PENALTY * decoy_hits
 		_note_decoy(shooter.display_name, decoy_hits)
@@ -2122,6 +2198,11 @@ func _note_clone_fooled(decoy: Node) -> void:
 	var owner := get_player(owner_id)
 	if owner:
 		print("[PH] %s: a decoy clone fooled a hunter" % owner.display_name)
+
+
+## Server: a hunter shot a fake prop because of this player's thrown voice or haunting.
+func note_lure(p: Node, _kind: String) -> void:
+	_round_clone_fooled[p.peer_id] = int(_round_clone_fooled.get(p.peer_id, 0)) + 1
 
 
 ## Server: a surviving prop gets a short escape burst, at most once per cooldown.
@@ -2259,6 +2340,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		if decoy_hit and thrower and thrower.alive:
 			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
+			mischief.decoy_shot(pos)
 			_notify.rpc_id(thrower.peer_id, "penalty:%d" % PH.GRENADE_DECOY_PENALTY)
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
 				_death_fx.rpc(thrower.global_position, thrower.peer_id)
@@ -2338,11 +2420,13 @@ func _admin_login(sender: int, arg: String) -> void:
 		print("[PH] wrong admin password from %s (%d/%d)" % [Net.player_name(sender), fails + 1, PH.ADMIN_LOGIN_TRIES])
 		return
 	_admins[sender] = true
+	match_host._you_are_admin.rpc_id(sender)
 	_chat_reply(sender, "You are now an admin on this server.")
 	print("[PH] %s is now an admin" % Net.player_name(sender))
 
 
-## Server: chat commands, for the listen host or a logged-in admin (see is_admin).
+## Server: chat commands, for the listen host, a logged-in admin (see is_admin), or the first player on a
+## dedicated server (see MatchHost).
 ##   /login <password>   /start   /map <number or name>   /hide <seconds>   /hunt <seconds>
 ##   /ratio <players per hunter>   /bots <n>   /motd <text>   ... (/help lists them)
 func _chat_command(sender: int, text: String) -> void:
@@ -2352,9 +2436,14 @@ func _chat_command(sender: int, text: String) -> void:
 	if cmd == "login" or cmd == "admin":
 		_admin_login(sender, arg)
 		return
-	if not is_admin(sender):
-		_chat_reply(sender, "Only the host or an admin can use commands%s." % (" (/login <password>)" if dedicated else ""))
+	if not match_host.runs(sender):
+		_chat_reply(sender, "Only %s or an admin can use commands%s." % ["the host" if lobby_host == 0 else Net.player_name(lobby_host),
+			" (/login <password>)" if dedicated else ""])
 		print("[PH] command refused for %s: /%s (not an admin)" % [Net.player_name(sender), cmd])
+		return
+	if not is_admin(sender) and cmd in ["bots", "motd"]: # the first player on a dedicated server
+		_chat_reply(sender, "Only an admin can use /%s on this server." % cmd)
+		print("[PH] command refused for %s: /%s (for admins only)" % [Net.player_name(sender), cmd])
 		return
 	match cmd:
 		"start":
@@ -2373,52 +2462,60 @@ func _chat_command(sender: int, text: String) -> void:
 					names.append("%d = %s" % [i + 1, MapBuilder.map_name(i)])
 				_chat_reply(sender, "Maps: " + ", ".join(names))
 			else:
-				set_match_setting("map", id)
+				match_host.change(sender, "map", id)
 		"hide", "hunt":
 			if cmd == "hunt" and arg.to_lower() == "auto":
-				set_match_setting("hunt_auto", true)
+				match_host.change(sender, "hunt_auto", true)
 			elif arg.is_valid_float():
 				var lo := 5.0 if cmd == "hide" else 30.0
-				set_match_setting(cmd + "_time", clampf(float(arg), lo, 900.0))
-				_feed.rpc("%s time: %ds" % [cmd.capitalize(), roundi(float(arg))])
+				match_host.change(sender, cmd + "_time", clampf(float(arg), lo, 900.0))
+				_feed.rpc("%s time: %ds" % [cmd.capitalize(), roundi(hide_time if cmd == "hide" else hunt_time)])
 		"ratio":
 			if arg.is_valid_int():
-				set_match_setting("players_per_hunter", clampi(int(arg), 2, 10))
+				match_host.change(sender, "players_per_hunter", clampi(int(arg), 2, 10))
 				_feed.rpc("1 hunter per %d players" % players_per_hunter)
 		"rounds":
 			if arg.is_valid_int():
-				set_match_setting("match_rounds", clampi(int(arg), 1, 20))
+				match_host.change(sender, "match_rounds", clampi(int(arg), 1, 20))
 				_feed.rpc("%s per match" % PH.plural(match_rounds, "round"))
 		"foundjoin":
 			var a := arg.to_lower()
 			if a in ["on", "1", "true", "yes"]:
-				set_match_setting("found_join", true)
+				match_host.change(sender, "found_join", true)
 			elif a in ["off", "0", "false", "no"]:
-				set_match_setting("found_join", false)
+				match_host.change(sender, "found_join", false)
 			else:
 				_chat_reply(sender, "Use /foundjoin on or /foundjoin off.")
+		"infection":
+			var a := arg.to_lower()
+			if a in ["on", "1", "true", "yes"]:
+				match_host.change(sender, "infection", true)
+			elif a in ["off", "0", "false", "no"]:
+				match_host.change(sender, "infection", false)
+			else:
+				_chat_reply(sender, "Use /infection on or /infection off.")
 		"laststand":
 			var a := arg.to_lower()
 			if a in ["on", "1", "true", "yes"]:
-				set_match_setting("laststand", true)
+				match_host.change(sender, "laststand", true)
 			elif a in ["off", "0", "false", "no"]:
-				set_match_setting("laststand", false)
+				match_host.change(sender, "laststand", false)
 			else:
 				_chat_reply(sender, "Use /laststand on or /laststand off.")
 		"night":
 			var a := arg.to_lower()
 			if a in ["on", "1", "true", "yes"]:
-				set_match_setting("night", true)
+				match_host.change(sender, "night", true)
 			elif a in ["off", "0", "false", "no"]:
-				set_match_setting("night", false)
+				match_host.change(sender, "night", false)
 			else:
 				_chat_reply(sender, "Use /night on or /night off.")
 		"gravity":
 			var a := arg.to_lower()
 			if a in ["on", "low", "moon", "1", "true", "yes"]:
-				set_match_setting("low_gravity", true)
+				match_host.change(sender, "low_gravity", true)
 			elif a in ["off", "normal", "0", "false", "no"]:
-				set_match_setting("low_gravity", false)
+				match_host.change(sender, "low_gravity", false)
 			else:
 				_chat_reply(sender, "Use /gravity on or /gravity off.")
 		"weather":
@@ -2426,19 +2523,19 @@ func _chat_command(sender: int, text: String) -> void:
 			if id < 0:
 				_chat_reply(sender, "Use /weather off, /weather rain or /weather snow.")
 			else:
-				set_match_setting("weather", id)
+				match_host.change(sender, "weather", id)
 		"motd":
-			set_match_setting("motd", arg)
+			match_host.change(sender, "motd", arg)
 		"bots":
 			if dedicated and not _allow_bots_cmd: # bots are processes on the server's machine
 				_chat_reply(sender, "Practice bots are off on this dedicated server (start it with --allow-bots).")
 				print("[PH] /bots refused on the dedicated server (no --allow-bots)")
 			elif arg.is_valid_int():
-				set_match_setting("bots", int(arg))
+				match_host.change(sender, "bots", int(arg))
 			else:
 				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
+			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
 
 
 func _chat_reply(to: int, text: String) -> void:
@@ -2571,6 +2668,21 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("A hunter's scanner just picked you up - they know you're close!")
 			Sfx.play_ui(self, "hurt", -14.0)
+		"lured":
+			if hud:
+				hud.notice("A hunter fell for it!  +%d" % PH.SCORE_LURE)
+			Sfx.play_ui(self, "lured", -3.0)
+		"found_join":
+			if hud:
+				hud.notice("You'll be back in a moment - as a hunter!")
+		"infected":
+			print("[PH] %s: infected" % Net.local_name)
+			if hud:
+				hud.notice("You're infected! Help the hunters find the rest.")
+			Sfx.play_ui(self, "infected", -3.0)
+		"joined_hunters":
+			if hud:
+				hud.notice("You're a hunter now. Find the rest!")
 		"sniper_empty":
 			if hud:
 				hud.notice("Out of rounds - the rifle is gone. You're a prop again: hide!")

@@ -19,7 +19,9 @@
 #   Scenario J: the Playground park map builds on all peers and a round runs there.
 #   Scenario W: weather - the --weather=rain flag and the /weather snow chat command.
 #   Scenario V: join rules - a client with another build version is refused with a clear message; on a
-#               dedicated server only a /login admin (--admin-password) runs commands; /bots is refused.
+#               dedicated server the first player changes match settings (1.24.0: not /motd or /bots), the next
+#               one takes over when they leave, anybody else needs /login (--admin-password); /bots is refused;
+#               and the server goes back to its own settings when everyone has left.
 #   Scenario K: the School map builds on all peers and a round runs there.
 #   Scenario Q: the server snaps back a client that reports impossible position jumps (--teleport-hack),
 #               refuses a burst of AK shots (--fire-hack) and a disguise taken from out of reach (--disguise-hack).
@@ -535,16 +537,19 @@ if ($Only -eq "" -or $Only -eq "W") {
 if ($Only -eq "" -or $Only -eq "V") {
     $port = 28400 + (Get-Random -Maximum 200)
     $s = Start-Godot "V_server" @("--dedicated", "--name=Server", "--port=$port", "--admin-password=vpass",
-        "--quit-after=16")
+        "--quit-after=30")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=20")
-    $old = Start-Godot "V_old" (@("--name=Oldie", "--fake-version=0.9.0") + $opts)
-    $user = Start-Godot "V_user" (@("--name=User", "--bot-chat=/night_on|/login_wrong") + $opts)
-    $adm = Start-Godot "V_admin" (@("--name=Admin", "--login=vpass", "--bot-chat=/hide_45|/bots_2") + $opts)
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect")
+    $first = Start-Godot "V_first" (@("--name=First", "--bot-chat=/night_on|/rounds_3|/motd_nope", "--quit-after=14") + $opts)
+    $n = 0
+    while ((Read-Log $s) -notmatch "First runs the match now" -and $n -lt 40) { Start-Sleep -Milliseconds 250; $n++ }
+    $old = Start-Godot "V_old" (@("--name=Oldie", "--fake-version=0.9.0", "--quit-after=20") + $opts)
+    $user = Start-Godot "V_user" (@("--name=User", "--bot-chat=/gravity_on|/login_wrong", "--quit-after=18") + $opts)
+    $adm = Start-Godot "V_admin" (@("--name=Admin", "--login=vpass", "--bot-chat=/hide_45|/bots_2", "--quit-after=18") + $opts)
     $solo = Start-Godot "V_solo" @("--host", "--name=Solo", "--bot", "--port=$($port + 300)", "--autostart=1",
         "--hide-time=2", "--hold-results=16", "--quit-after=8")
-    Wait-All @($s, $old, $user, $adm, $solo) 30
-    Show @($s, $old, $user, $adm, $solo)
+    Wait-All @($s, $first, $old, $user, $adm, $solo) 45
+    Show @($s, $first, $old, $user, $adm, $solo)
     Check ((Read-Log $solo) -match "a round needs at least 2 players \(1 here\)") "V: a solo host was not told it needs 2 players"
     Check ((Read-Log $solo) -notmatch "Round 1 on") "V: a solo host started a round with no hunters"
     Check ((Read-Log $solo) -match "results card: 16 score row\(s\) in 2 column\(s\)") "V: a 16-player results card did not list everyone in two columns"
@@ -552,13 +557,19 @@ if ($Only -eq "" -or $Only -eq "V") {
     Check ($st -match "refused Oldie: version 0\.9\.0") "V: the server let in a client with another build"
     Check ($st -notmatch "Oldie joined") "V: the client with another build joined anyway"
     Check ((Read-Log $old) -match "Version mismatch: the host runs") "V: the other build was not told about the mismatch"
-    Check ($st -match "command refused for User: /night") "V: a non-admin ran a command on the dedicated server"
-    Check ($st -notmatch "Night: on") "V: the non-admin's /night on was applied"
+    Check ($st -match "First runs the match now \(first in\)") "V: the first player does not run the match"
+    Check ((Read-Log $first) -match "First: we run the match now") "V: the first player was not told"
+    Check ($st -match "Night: on" -and $st -match "3 rounds per match") "V: the first player's /night on and /rounds 3 did not work"
+    Check ($st -match "command refused for First: /motd \(for admins only\)") "V: the first player changed the server's welcome message"
+    Check ($st -match "command refused for User: /gravity") "V: the second player ran a command on the dedicated server"
+    Check ($st -notmatch "Low gravity: on") "V: the second player's /gravity on was applied"
+    Check ($st -match "(User|Admin) runs the match now \(next in line\)") "V: nobody took over when the first player left"
+    Check ($st -match "everyone left: match settings back to the server's own \([1-9]") "V: the server kept the players' settings after they left"
     Check ($st -match "wrong admin password from User") "V: a wrong /login was not refused"
     Check ($st -match "Admin is now an admin") "V: the admin's /login with the right password failed"
     Check ($st -match "Hide time: 45s") "V: the admin's /hide command did not work"
     Check ($st -match "/bots refused on the dedicated server") "V: /bots started bots on a dedicated server"
-    foreach ($r in @($s, $user, $adm)) {
+    foreach ($r in @($s, $first, $user, $adm)) {
         Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "$($r.Name) log has script errors"
     }
 }
