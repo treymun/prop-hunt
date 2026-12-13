@@ -522,13 +522,15 @@ if ($Only -eq "" -or $Only -eq "W") {
     $port = 28000 + (Get-Random -Maximum 200)
     $s = Start-Godot "W_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
         "--map=4", "--hide-time=3", "--hunt-time=10", "--last-stand=0", "--first-hunter=Hunter",
-        "--weather=rain", "--admin-password=smokeW", "--quit-after=30")
+        "--weather=rain", "--admin-password=smokeW", "--quit-after=38")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=35")
-    $c1 = Start-Godot "W_hunter" (@("--name=Hunter", "--login=smokeW", "--bot-chat=/weather_snow") + $opts)
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=43")
     $c2 = Start-Godot "W_propA" (@("--name=PropA") + $opts)
     $c3 = Start-Godot "W_propB" (@("--name=PropB") + $opts)
-    Wait-All @($s, $c1, $c2, $c3) 40
+    # The hunter turns the rain into snow as soon as it is in: it comes once PropA has built its map and has its rain.
+    for ($i = 0; $i -lt 40 -and (Read-Log $c2) -notmatch "weather: rain"; $i++) { Start-Sleep -Milliseconds 500 }
+    $c1 = Start-Godot "W_hunter" (@("--name=Hunter", "--login=smokeW", "--bot-chat=/weather_snow") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 48
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
