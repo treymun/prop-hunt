@@ -90,6 +90,9 @@ No one to play with? The host can add practice bots (Esc > Match, or type /bots 
 Hunters win by finding every prop; props win by surviving or taking out all hunters.
 After each round vote for the next map with 1-6. A match is 6 rounds by default,
 ends with an MVP summary, then scores reset.
+Every round gives experience. New levels unlock hats, gun paints and taunts: put them on in the
+Locker (main menu, or Esc). The game never shows a hiding prop's hat to the hunters.
+On the Official server the first player in runs the match: Esc > Match.
 
 [font_size=22][color=#c4241a]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
