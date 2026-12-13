@@ -59,6 +59,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
 | `ghost_rattle` | A ghost rattles a fake prop (loose object shaking on the floor) | 0.90 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
+| `grenade_bounce` | Thrown grenade hitting a floor, wall or thing (heavy metal clunk, short) | 0.30 s | no |
 | `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
@@ -113,6 +114,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
 | `scrape_soft` | Prop shuffling over grass or carpet | 0.16 s | no |
+| `sensor_beep` | A motion sensor notices a prop (two quick electronic chirps) | 0.45 s | no |
+| `sensor_place` | A motion sensor is stuck to a surface (small plastic puck, adhesive pat, switch click) | 0.35 s | no |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
@@ -138,6 +141,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
+| `topple` | A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter) | 0.60 s | no |
+| `topple_soft` | A shot prop falls over: something soft hits the floor (cushion, cardboard, bag; dull thump) | 0.45 s | no |
 | `toy_alarm` | Shot: fire alarm bell rattles | 1.70 s | no |
 | `toy_bell` | Shot: brass bell struck once | 2.00 s | no |
 | `toy_chime` | Shot: wind chimes knocked | 2.20 s | no |
@@ -161,6 +166,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_thirty` | Announcer: "Thirty seconds!" | 2.20 s | no |
 | `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
 | `weapon_switch` | Hunter swaps weapon (sling rattle, gun handling clack) | 0.30 s | no |
+| `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 
 Notes:
