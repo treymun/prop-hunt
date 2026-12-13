@@ -9718,6 +9718,26 @@ static func spawn_spots(space: PhysicsDirectSpaceState3D, center: Vector3, count
 	return out
 
 
+## Which way to look from a spawn spot (feet + 1 m): into the room, not at the wall in front of your nose. One of the good
+## directions, not always the same.
+static func open_yaw(space: PhysicsDirectSpaceState3D, spot: Vector3) -> float:
+	var free: Array[float] = []
+	for i in 24:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
+		var eye := spot + Vector3.UP * 0.62
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * 16.0, PH.LAYER_WORLD))
+		free.append(16.0 if hit.is_empty() else eye.distance_to(hit["position"]))
+	var scores: Array[float] = []
+	for i in 24: # what the whole picture shows, and nothing close in the middle of it
+		var sum := 0.0
+		for k in range(-2, 3):
+			sum += free[posmod(i + k, 24)]
+		scores.append(sum / 5.0 + minf(free[i], minf(free[posmod(i - 1, 24)], free[(i + 1) % 24])))
+	var top: float = scores.max()
+	var good: Array = range(24).filter(func(i: int) -> bool: return scores[i] >= top * 0.85)
+	return TAU * int(good.pick_random()) / 24.0
+
+
 ## How many free spots spawn_spots finds without padding (tools/spawn_check.gd).
 static func spawn_room(space: PhysicsDirectSpaceState3D, center: Vector3, want: int, hunters: bool) -> int:
 	return spawn_spots(space, center, want, hunters, false).size()

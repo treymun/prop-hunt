@@ -123,8 +123,8 @@ func _process(delta: float) -> void:
 
 
 func host(port: int, as_dedicated := false) -> Error:
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, PH.MAX_PLAYERS)
+	var peer := NetPeer.new()
+	var err := peer.serve(port, PH.MAX_PLAYERS)
 	if err != OK:
 		return err
 	host_port = port
@@ -133,6 +133,12 @@ func host(port: int, as_dedicated := false) -> Error:
 	if args.has("drop-socket"): # test hook: the socket fails once, N s from now
 		get_tree().create_timer(float(args["drop-socket"])).timeout.connect(peer.close)
 		args.erase("drop-socket")
+	if args.has("fail-socket"): # test hook: N s from now (before anybody joins) the system starts refusing some of our sends
+		get_tree().create_timer(float(args["fail-socket"])).timeout.connect(func() -> void:
+			if peer.host:
+				print("[PH] network: test - sending to an impossible address")
+				peer.host.connect_to_host("0.0.0.0", 1))
+		args.erase("fail-socket")
 	dedicated = as_dedicated
 	players = {} if dedicated else {1: {"name": local_name}}
 	if dedicated:
@@ -152,8 +158,8 @@ func host(port: int, as_dedicated := false) -> Error:
 
 
 func join(address: String, port: int) -> Error:
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, port)
+	var peer := NetPeer.new()
+	var err := peer.connect_to(address, port)
 	if err != OK:
 		return err
 	lan_stop_discovery() # done looking; the game window does not need the list
@@ -515,31 +521,27 @@ func _fail_join(text: String) -> void:
 func peer_rtt_ms(id: int) -> int:
 	if id == multiplayer.get_unique_id():
 		return 0
-	var mp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if mp == null:
-		return 0
-	var ep: ENetPacketPeer = mp.get_peer(id)
-	return 0 if ep == null else roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	var mp := multiplayer.multiplayer_peer as NetPeer
+	return 0 if mp == null else mp.ping(id)
 
 
 ## Server: every client's round trip time, so clients see everyone's ping on the scoreboard
 ## (before 1.15.0 a client saw only its own link to the host; other rows showed "-").
 func _broadcast_pings() -> void:
-	var mp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var mp := multiplayer.multiplayer_peer as NetPeer
 	if mp == null:
 		return
 	var table := {}
 	for id: int in multiplayer.get_peers():
-		var ep: ENetPacketPeer = mp.get_peer(id)
-		if ep:
-			table[id] = roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+		if mp.link(id):
+			table[id] = mp.ping(id)
 	pings = table
 	if not table.is_empty():
 		_wire_pings.rpc(table)
 
 
-## We lost the server - or we are the server and lost our own socket: ENet closes it for good after one
-## failed send or receive, which a server busy building its map has been seen to run into (1.24.0).
+## We lost the server - or we are the server and lost our own socket: NetPeer gives up once nothing has worked for
+## ten seconds (until 1.25.0 a single failed send or receive was the end of the game).
 func _on_server_disconnected() -> void:
 	lost_hosting = host_port > 0
 	if args.has("quit-on-disconnect"): # test hook: clients end when the server does

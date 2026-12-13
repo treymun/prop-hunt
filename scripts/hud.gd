@@ -6,6 +6,8 @@ var game: Node
 
 var _top: Label
 var _sub: Label
+var _keys_for := ""
+var _keys_t := 0.0
 var _motd: Label # host's message of the day in the lobby
 var _rounds_seen := 0 # rounds this peer has been in, for the new-player hint (first 2)
 var _last_seen_round := -1
@@ -69,9 +71,9 @@ void fragment() {
 const BLIND_TIPS := [
 	"Watch for objects that don't match the room.",
 	"Shooting a fake prop hurts you - look before you fire.",
-	"Q scans for nearby real props, twice per round.",
+	"{scanner} scans for nearby real props, twice per round.",
 	"A moving prop rolls, hops or waddles - catch it on the move.",
-	"R reloads the AK. G throws your one grenade.",
+	"{lock_rotation} reloads the AK. {grenade} throws your one grenade.",
 	"The last prop gets a sniper rifle - keep your distance.",
 	"Check corners, behind furniture and under desks.",
 ]
@@ -137,6 +139,10 @@ var _results := {} # game._match_results_data(); cleared back in the lobby
 var _loading: MomentCards.LoadingCard # map-change card
 var _loading_tween: Tween
 var _loading_shown_ms := 0
+var _joining := false # the card says "Joining"
+var _join_tip := randi() % BLIND_TIPS.size()
+var _infection_round := -1 # the last round that began as an infection round
+var _known_round := -1
 var _battery_box: ColorRect # night hunter flashlight charge (background)
 var _battery_fill: ColorRect
 var _battery_label: Label
@@ -770,6 +776,7 @@ func _strip_style(first := false, mine := false) -> StyleBoxFlat:
 func show_loading(map_id: int, night: bool) -> void:
 	if _loading_tween:
 		_loading_tween.kill()
+	_joining = false
 	_loading.show_map(map_id, night)
 	_loading.modulate.a = 1.0
 	_loading.visible = true
@@ -1213,7 +1220,7 @@ func add_feed(text: String, kind := "info") -> void:
 			var tag := text.substr(1, close - 1)
 			var chip_color := _feed_tag_color(tag)
 			if chip_color.a > 0.0:
-				chip = "[bgcolor=#%s] [color=#ffffff][b]%s[/b][/color] [/bgcolor] " % [
+				chip = "[bgcolor=#%s] [color=#ffffff][b]%s[/b][/color] [/bgcolor]   " % [
 					chip_color.to_html(false), tag.to_upper()]
 				text = text.substr(close + 1).strip_edges()
 	l.text = "%s%s" % [chip, text]
@@ -1474,9 +1481,16 @@ func _process(_delta: float) -> void:
 		_awards_root.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false
-		_center.text = "Connecting to %s...  %d s\nEsc: menu" % [Net.join_target, int(maxf(Net.join_elapsed, 0.0))] \
-			if Net.join_elapsed >= 0.0 else "Connecting..."
+		_center.text = ""
+		_loading.show_join("Official server" if Net.joining_official else Net.join_target, int(maxf(Net.join_elapsed, 0.0)),
+			_wait_tip(_join_tip))
+		_loading.modulate.a = 1.0
+		_loading.visible = true
+		_joining = true
 		return
+	if _joining: # in: the card goes, unless the map is being set up behind it (show_loading)
+		_joining = false
+		hide_loading()
 
 	_top_panel.visible = true
 	_status_panel.visible = true
@@ -1529,7 +1543,12 @@ func _process(_delta: float) -> void:
 		_top.text = "MATCH OVER  ·  next match in %s" % clock
 		_roster.text = ""
 	else:
-		_top.text = "ROUND %d  ·  %s  ·  %s" % [game.round_num, PH.phase_name(phase).to_upper(), clock]
+		if _known_round != game.round_num: # (the option can change during a round, for the next one)
+			_known_round = game.round_num
+			if game.infection:
+				_infection_round = game.round_num
+		_top.text = "%sROUND %d  ·  %s  ·  %s" % ["INFECTION " if _infection_round == game.round_num else "",
+			game.round_num, PH.phase_name(phase).to_upper(), clock]
 		if phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING:
 			var left := 0
 			for p in game.all_players():
@@ -1637,6 +1656,7 @@ func _process(_delta: float) -> void:
 	_top.label_settings.font_color = UiTheme.RED \
 		if phase == PH.Phase.HUNTING and game.time_left <= 10.0 and game.time_left > 0.0 else UiTheme.INK
 	_sub.text = _help(me, phase)
+	_fold_keys(me, phase, _delta)
 	_info.text = _status(me, phase)
 	_update_status_panel(me, phase)
 	_update_ammo_panel(me, phase)
@@ -1698,6 +1718,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
+	_feed.offset_top = 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
 		var left := 0
@@ -1705,7 +1726,7 @@ func _process(_delta: float) -> void:
 			if p.alive and p.team == PH.Team.PROP:
 				left += 1
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 5.0), BLIND_TIPS.size())
-		_blind_board.update(game.map_id, maxf(game.time_left, 0.0), float(game.hide_time), left, BLIND_TIPS[tip_i])
+		_blind_board.update(game.map_id, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
 	_slap_edges()
 
 
@@ -1759,6 +1780,28 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 	if sec <= 10 and sec < _timer_prev_sec:
 		Sfx.play_ui(self, "tick", -2.0)
 	_timer_prev_sec = sec
+
+
+## The line of keys under the clock goes once you have had time to read it; a new role brings its own line back.
+func _fold_keys(me: Node, phase: int, delta: float) -> void:
+	var play: bool = me.alive and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
+	var kind := "%d %s %s %d" % [me.team, me.armed, play, phase if me.team == PH.Team.HUNTER else 0]
+	if kind != _keys_for:
+		_keys_for = kind
+		_keys_t = 0.0
+	_keys_t += delta
+	var seen := 1.0
+	if play and Settings.key_hints == 2:
+		seen = 0.0
+	elif play and Settings.key_hints == 1:
+		seen = clampf(PH.KEYS_SHOWN + 1.0 - _keys_t, 0.0, 1.0)
+	_sub.modulate.a = seen
+	_sub.visible = seen > 0.0
+
+
+## A tip for hunters in the box (and for who waits to join), with the keys as this player has set them.
+func _wait_tip(i: int) -> String:
+	return str(BLIND_TIPS[i]).format({"scanner": _k("scanner"), "lock_rotation": _k("lock_rotation"), "grenade": _k("grenade")})
 
 
 func _help(me: Node, phase: int) -> String:
@@ -1923,8 +1966,7 @@ func _ping_text(id: int) -> String:
 	if Net.pings.has(id): # the server's table: every client's link to the host
 		return "%dms" % int(Net.pings[id])
 	var mp := multiplayer.multiplayer_peer
-	if mp is ENetMultiplayerPeer and not multiplayer.is_server():
-		var ep: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(1)
-		if ep and id == multiplayer.get_unique_id(): # my own link, before the first table arrives
-			return "%dms" % roundi(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	if mp is NetPeer and not multiplayer.is_server():
+		if id == multiplayer.get_unique_id(): # my own link, before the first table arrives
+			return "%dms" % (mp as NetPeer).ping(1)
 	return "-"

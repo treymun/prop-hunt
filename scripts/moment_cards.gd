@@ -462,6 +462,7 @@ class WaitBoard extends Control:
 class LoadingCard extends ColorRect:
 	var _back: TextureRect
 	var _photo: PanelContainer
+	var _title: Label
 	var _name: Label
 	var _desc: Label
 
@@ -482,8 +483,7 @@ class LoadingCard extends ColorRect:
 		card.add_theme_stylebox_override("panel", UiTheme.card("kraft", false, 40, 30))
 		center.add_child(card)
 		var col := MomentCards._column(card, 10)
-		var title := MomentCards._marker(col, 42, UiTheme.INK)
-		title.text = "Setting up..."
+		_title = MomentCards._marker(col, 42, UiTheme.INK)
 		var holder := Control.new() # (a container would straighten the photo)
 		holder.custom_minimum_size = Vector2(620, 386)
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -497,7 +497,18 @@ class LoadingCard extends ColorRect:
 		_desc = MomentCards._body(col, 20, UiTheme.INK_SOFT)
 		_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+	## While a client waits for the server's answer: any map's photo, where it is going and for how long already.
+	func show_join(where: String, seconds: int, tip: String) -> void:
+		_title.text = "Joining" + ".".repeat(1 + seconds % 3)
+		if not visible:
+			var any := randi() % MapBuilder.count()
+			MapPhotos.fill(_photo, any, 0)
+			_back.texture = MapPhotos.photo(any, 0)
+		_name.text = where.to_upper()
+		_desc.text = "%s\n%s" % [tip, "Still knocking (%d s).  Esc: back to the menu" % seconds if seconds >= 4 else "Esc: back to the menu"]
+
 	func show_map(map_id: int, night: bool) -> void:
+		_title.text = "Setting up..."
 		_name.text = (MapBuilder.map_name(map_id) + ("  -  night" if night else "")).to_upper()
 		_desc.text = MapBuilder.desc(map_id)
 		MapPhotos.fill(_photo, map_id, 0)

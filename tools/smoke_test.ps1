@@ -59,8 +59,9 @@
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
+#   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|VO|SK|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1093,6 +1094,23 @@ if ($Only -eq "" -or $Only -eq "SK") {
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
     Check ((Read-Log $h) -notmatch "SCRIPT ERROR|Parse Error") "SK: the host's log has errors"
     Check ((Read-Log $h) -match "back to menu \(Your game lost its network connection") "SK: the host was not told its game lost the network"
+}
+
+# ---------------- Scenario SF: the system refuses some of the server's sends, and the game goes on
+if ($Only -eq "" -or $Only -eq "SF") {
+    $port = 31600 + (Get-Random -Maximum 150)
+    $s = Start-Godot "SF_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=4", "--autostart=2", "--hide-time=3",
+        "--hunt-time=6", "--last-stand=0", "--fail-socket=0.1", "--quit-after-rounds=1", "--quit-after=40")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=38")
+    $c1 = Start-Godot "SF_client1" (@("--name=Ann") + $opts)
+    $c2 = Start-Godot "SF_client2" (@("--name=Bo") + $opts)
+    Wait-All @($s, $c1, $c2) 50
+    Show @($s, $c1, $c2)
+    $st = Read-Log $s
+    Check ($st -match "a send or receive failed \(3 so far\), carrying on") "SF: the test made no sends fail"
+    Check ($st -notmatch "the network socket failed|giving up") "SF: the server closed after a few failed sends"
+    foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

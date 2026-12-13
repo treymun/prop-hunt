@@ -574,6 +574,7 @@ static func find_eye(space: PhysicsDirectSpaceState3D, center: Vector3, want: fl
 				var off := Vector3(cos(a), 0, -sin(a)) * float(side)
 				if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, center + off, PH.LAYER_WORLD)).is_empty():
 					score += 0.12
+			score -= (1.0 - clear_view(space, eye, center, d * 0.7)) * 1.6
 			if foe != Vector3.INF:
 				var view := (center - eye).normalized()
 				var to_foe := foe - eye
@@ -586,6 +587,21 @@ static func find_eye(space: PhysicsDirectSpaceState3D, center: Vector3, want: fl
 				best = score
 				out = [dir, d]
 	return out
+
+
+## How much of the picture has nothing in it closer than `near` (0 to 1). The line to the middle of the picture can be
+## free while a door frame or a pillar beside it fills half the screen.
+static func clear_view(space: PhysicsDirectSpaceState3D, eye: Vector3, aim: Vector3, near: float) -> float:
+	var dir := (aim - eye).normalized()
+	if absf(dir.y) > 0.97:
+		return 1.0
+	var b := Basis.looking_at(dir)
+	var open := 0
+	for x: float in [-0.7, -0.42, -0.18, 0.18, 0.42, 0.7]:
+		for y: float in [-0.2, 0.05, 0.3]:
+			if _free(space, eye, (b * Vector3(x, y, -1.0)).normalized(), near) >= near:
+				open += 1
+	return open / 18.0
 
 
 static func _free(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float) -> float:

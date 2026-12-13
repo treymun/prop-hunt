@@ -69,7 +69,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
     e.g. `shoot:-8` = Mouse 4), `--effects-volume=V` / `--voice-volume=V` / `--music-volume=V` (0..1, this run only)
   - Looking: `--screenshot=PATH --screenshot-delay=S` (or `=3,6,9` for several shots, saved as PATH_1.png ...;
     windowed only), `--camera=x,y,z,yaw_deg,pitch_deg` (fixed camera), `--open-menu` (host opens the Esc menu; without `--host` it opens Settings from the main menu),
-    `--open-help` (opens the main menu's How to play panel), `--open-controls` (opens the Esc key rebinding panel),
+    `--open-help` (opens How to play; `=N` picks a page), `--open-controls` (opens the Esc key rebinding panel),
     `--hide-hud` (start with the HUD hidden; F1 toggles it), `--crosshair=red,1.5` (crosshair preset for
     screenshots; never saves), `--graphics=low|medium|high` (preview a quality level for screenshots; never saves).
     `--vsync=0` (VSync off and no frame cap for this run; with `--perf-log` the log then shows uncapped `fps=`/`draws=`; never saves).
@@ -151,10 +151,14 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   the 1400 MiB `MemoryMax`. Headroom is thin (~140 MB).
   More RAM (4 GB, 2 vCores) is still the comfortable size. Do not shrink visuals to fit: the owner chose
   quality over a smaller server.
-- **A failed socket (1.24.0):** ENet closes a server for good after one failed send or receive (seen in 3 of
-  about 40 starts on this PC while the server was busy building its map; the cause below ENet is unknown). The
-  server then sat in the main menu, still "running" for systemd. `main._reopen_server` now starts the game
-  again on the same port at once, and exits with code 1 if it cannot, so `Restart=always` takes over. Smoke SK.
+- **A failed socket (1.25.0):** Godot's own `ENetMultiplayerPeer` closes for good after one failed send or
+  receive, and everybody is thrown out. `net_peer.gd` (`NetPeer`) takes its place for hosts, servers and
+  clients: same messages on the wire, but a failed send is logged ("a send or receive failed ... carrying on")
+  and the game goes on; it gives up only after `GIVE_UP` (10 s) of nothing but failures. Never go back to
+  `ENetMultiplayerPeer`, and read pings and links from `NetPeer.ping/link`. It also delivers what came in
+  before a disconnect and lets the last messages out, so a refused player sees the reason. Smoke SF
+  (`--fail-socket=S`, a server that fails some sends), V (the reason), SK (`--drop-socket`: a truly lost socket;
+  `main._reopen_server` starts the game again on the same port, or exits with code 1 so systemd does).
 - The same box used to run the Crazy Legs lobby (`clmr-lobbies`, /opt/clmr, also UDP 47197). setup.sh
   disables it and never removes it. To switch back: `systemctl disable --now prophunt && systemctl
   enable --now clmr-lobbies` (only one can hold the port).
@@ -236,6 +240,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 |---|---|
 | `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + announcer voice + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`), LAN discovery (host beacon every 1 s on UDP `PH.DISCOVERY_PORT` + menu listener `Net.lan_games`) |
+| `net_peer.gd` (`NetPeer`) | The network connection itself (1.25.0): ENet that survives a failed send. See "A failed socket" |
+| `how_to_play.gd` (`HowToPlay`) | The How to play card (1.25.0), from the main menu and the Esc menu: pages of key + what it does. Keys come from `Net.key_text`, numbers from `PH`/the running game: never type either into the text. A new key or rule gets a row here |
 | `main.gd` | Main menu (a card on the left, a little scene with a hunter and a sneaking prop on the right - `menu_scene.gd` on the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) plus Locker, built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
@@ -267,6 +273,18 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
 | `progress.gd` (`Progress`), `locker.gd` (`Locker`), `level_card.gd` (`LevelCard`), `hats.gd` (`Hats`) | Levels that carry over (`user://progress.cfg`), the Locker tab, the card after a round, the hats |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
+
+### Screens and cameras (1.25.0)
+- **Reasons have a card.** Back in the menu for any reason but leaving: `main._show_note(text)`. A label that wraps
+  wants one frame before its card can be fitted (`reset_size`).
+- **Joining** shows the loading card (`LoadingCard.show_join`) with a tip and the seconds waited; the same card
+  becomes "Setting up..." when the map is built.
+- **Keys under the clock** fold away after `PH.KEYS_SHOWN` s in a role (`Settings.key_hints`: 0 always, 1 first
+  seconds, 2 off). Texts that name a key use `Net.key_text` (`hud._wait_tip` for the tips).
+- **Nobody starts facing a wall:** `MapBuilder.open_yaw(space, spot)` picks the most open of 24 directions.
+- **A shot of somebody must show them:** `RoundMoments.clear_view(space, eye, aim, near)` (0 hidden, 1 free) counts in
+  `find_eye` (best hiding place, kill cam, play of the round) and picks the shoulder camera in `play_of_round.gd`.
+- Hedge leaves within about a metre of the camera dissolve (`HEDGE` in `map_life.gd`).
 
 ### Map flavor (1.25.0)
 Every map is somebody's place with one running joke: 0 STILLWELL STORAGE & FREIGHT ("It won't move. We promise.", Dave did

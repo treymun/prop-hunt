@@ -10,13 +10,17 @@ var _menu: Control
 var _name_edit: LineEdit
 var _addr_edit: LineEdit
 var _port_edit: LineEdit
+const LEFT := "You left the game." # (the one reason for being back in the menu that needs no card)
 var _status: Label
+var _note: PanelContainer # the main menu's big message: why you are back here, or what went wrong
+var _note_text: Label
 var _pause: CanvasLayer
 var _pause_card: PanelContainer # slapped in when the settings open
 var _last_hover_ms := 0
 var _resume_btn: Button # "Resume" in a game, "Back" when the settings were opened from the main menu
 var _leave_btn: Button
 var _quit_btn: Button
+var _more_row: HBoxContainer
 var _pause_title: Control
 var _pause_game_title: Control
 var _leave_ask: PanelContainer # host with other players: leaving ends their game too
@@ -38,7 +42,7 @@ var _host_tab: Control # the Match tab page, hidden for clients
 var _menu_music: AudioStreamPlayer # the theme tune: only while the menu is up
 var _menu_world: Node3D # the map and the little scene behind the main menu (menu_scene.gd)
 var _starting := false # a menu button is already starting a game
-var _menu_help: PanelContainer
+var _help: HowToPlay # over the main menu and the Esc menu
 var _controls_panel: PanelContainer
 var _rebind_buttons := {} # action -> Button in the controls panel
 var _rebind_action := "" # action waiting for the next key press
@@ -56,53 +60,6 @@ var _discover_name := ""
 var _discover_wait := 0.0
 var _discover_timeout_logged := false
 const MENU_MAP := 4 # the open-air Playground
-const MENU_HELP_TEXT := """[font_size=22][color=#c4241a]Goal[/color][/font_size]
-Most players are props: press E while looking at an object to become it, then hide.
-Hunters must find and shoot every prop before the clock runs out. Shooting an ordinary
-object (not a player) hurts the hunter, so watch for the objects that move.
-
-[font_size=22][color=#c4241a]Props[/color][/font_size]
-E - disguise as the object you're looking at (up to 6 m). Pick something that has twins nearby.
-F - drop a frozen decoy copy (once per round).  R - lock facing.  U - unstuck.
-Hold T for the taunt wheel: small +1, medium +2, big +3 (louder and longer; tap T for small).
-If you don't taunt for 45 s you taunt anyway (small, no points), so keep moving between spots.
-X - throw your voice: a small taunt comes from the spot you look at (2 per round). If a hunter
-shoots a fake prop there, you get a point.
-Out of the round? You are a ghost: G makes the lamps flicker, E rattles what you look at.
-"EYES ON YOU" means a hunter is aiming right at you. A red edge means you were hit;
-if you survive a hit you get a 1 s speed burst to escape.
-[color=#b07a00]Last Stand:[/color] the last prop gets a sniper rifle with 5 rounds that drops a hunter
-in one shot. Right click to zoom, Shift to steady. Each shot shows the hunters where you are.
-
-[color=#b07a00]Infection[/color] (the host picks it): every prop that is found joins the hunters. Be the last one standing!
-
-[font_size=22][color=#c4241a]Hunters[/color][/font_size]
-Left click - shoot the AK-47.  Right click - aim.  1/2 - AK/shotgun.  R - reload.
-Q - scanner (2/round).  G - grenade (1/round; costs 20 health if it only hits fakes).
-Shooting a fake prop costs 3 health (an orange "FAKE" warning); every hit on a real prop
-gives 2 back. Listen for taunts - they are louder the closer you are.
-The host can turn on Night: a dark map, lit lamps and a flashlight for every hunter.
-The host can also pick rain or snow weather for any map (Esc menu).
-No one to play with? The host can add practice bots (Esc > Match, or type /bots 4 in chat).
-
-[font_size=22][color=#c4241a]Rounds and scoring[/color][/font_size]
-30 s hiding, then 3 minutes of hunting by default (the host can change both).
-Hunters win by finding every prop; props win by surviving or taking out all hunters.
-After each round vote for the next map with 1-6. A match is 6 rounds by default,
-ends with an MVP summary, then scores reset.
-Every round gives experience. New levels unlock hats, gun paints and taunts: put them on in the
-Locker (main menu, or Esc). The game never shows a hiding prop's hat to the hunters.
-On the Official server the first player in runs the match: Esc > Match.
-
-[font_size=22][color=#c4241a]Controls[/color][/font_size]
-WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
-Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
-B - talk: players near you hear you, muffled by walls. If a hunter hears a hiding prop, it counts as a taunt.
-Y - chat.  Enter - start the round (host).  Esc - game menu (settings, back to main menu).  F1 - hide the HUD.  F10 - back to main menu.
-When you are out: click / right click to watch players, V toggles the free camera (Shift: fast).
-Every key and mouse button can be changed in Esc > Controls > Change key bindings."""
-
-
 func _exit_tree() -> void:
 	# Stop every player and release the loaded sound files before the engine checks for leaks:
 	# an .ogg still playing at quit leaves its playback object behind (smoke fails on that).
@@ -145,6 +102,8 @@ func _ready() -> void:
 	if Net.args.has("practice-bot"):
 		Engine.max_fps = 30 # a headless loop would otherwise spin a whole core (physics stays 60 Hz)
 	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
+	_help = HowToPlay.new()
+	add_child(_help)
 	_build_menu()
 	_build_pause_menu()
 	_build_menu_world.call_deferred()
@@ -160,7 +119,7 @@ func _ready() -> void:
 	if not (Net.args.has("host") or Net.args.has("join") or Net.args.has("dedicated") or Net.args.has("practice")):
 		Net.official_probe_start() # the Official server button's online check
 	if Net.args.has("open-help"): # debug: screenshot the How to play panel
-		_show_help.call_deferred()
+		_help.show_card.call_deferred(true, int(Net.args["open-help"]) if str(Net.args["open-help"]).is_valid_int() else -1)
 	Net.connection_failed.connect(_back_to_menu)
 	Net.server_disconnected.connect(func() -> void:
 		if Net.lost_hosting and Net.args.has("dedicated"):
@@ -243,6 +202,11 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _rebind_action != "": # waiting for a new key in the controls panel (see _input)
 		return
+	if _help.is_open():
+		if event.is_action_pressed("ui_cancel"):
+			_help.show_card(false)
+			get_viewport().set_input_as_handled()
+		return
 	if _leave_ask != null and _leave_ask.visible and event.is_action_pressed("ui_cancel"):
 		_leave_ask.hide()
 		get_viewport().set_input_as_handled()
@@ -252,10 +216,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if game == null:
-		if _menu_help.visible and event.is_action_pressed("ui_cancel"):
-			_show_help(false)
-			get_viewport().set_input_as_handled()
-		elif _pause.visible and event.is_action_pressed("ui_cancel"):
+		if _pause.visible and event.is_action_pressed("ui_cancel"):
 			_set_pause(false)
 			get_viewport().set_input_as_handled()
 		return
@@ -263,7 +224,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_pause(not _pause.visible)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("leave"):
-		_back_to_menu("You left the game.")
+		_back_to_menu(LEFT)
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_set_captured(true)
@@ -305,7 +266,7 @@ func _host() -> void:
 	Net.local_name = Net.clean_name(_name_edit.text, 1)
 	var err := Net.host(int(_port_edit.text))
 	if err != OK:
-		_status.text = "Could not host (error %d). Is the port already in use?" % err
+		_show_note("Could not host (error %d). Is the port already in use?" % err)
 		return
 	_start_game()
 
@@ -359,7 +320,8 @@ func _join_to(address: String, port: int, official: bool) -> void:
 	Net.joining_official = official
 	var err := Net.join(address, port)
 	if err != OK:
-		_status.text = "Could not start connecting (error %d)." % err
+		_show_note(("There is no computer called \"%s\". Check the address." % address) if err == ERR_CANT_RESOLVE
+			else "Could not start connecting (error %d)." % err)
 		return
 	# Create the world right away so it exists before the host replicates anything.
 	_start_game()
@@ -405,13 +367,29 @@ func _back_to_menu(message: String) -> void:
 	for k in ["host", "join"]: # started straight into a game: from here on this is a normal main menu
 		Net.args.erase(k)
 	_pause.hide()
-	_menu_help.hide()
+	_help.show_card(false)
+	_help.game = null
 	_menu.show()
 	_build_menu_world.call_deferred()
 	Net.lan_start_discovery() # look for LAN games again (the game window had the port closed)
 	Net.official_probe_start()
-	_status.text = message
+	if message == LEFT:
+		_note.hide()
+	else:
+		_show_note(message)
 	_set_captured(false)
+
+
+## Something went wrong, or you were sent back here: a card beside the menu until you click it or play again.
+func _show_note(text: String) -> void:
+	_note_text.text = text
+	_note.modulate.a = 0.0
+	_note.show()
+	# (a wrapping label asks for far too much height until it has its width: fit the card once it knows)
+	await get_tree().process_frame
+	_note.reset_size()
+	_note.modulate.a = 1.0
+	UiTheme.slap_in(_note)
 
 
 func _set_captured(on: bool) -> void:
@@ -442,7 +420,7 @@ func _set_pause(on: bool) -> void:
 		_refresh_host_box()
 	_resume_btn.text = "Resume" if game else "Back"
 	_leave_btn.visible = game != null
-	_quit_btn.visible = game != null
+	_more_row.visible = game != null
 	_pause_title.visible = game == null
 	_pause_game_title.visible = game != null
 	_leave_ask.hide()
@@ -578,6 +556,8 @@ func _build_pause_menu() -> void:
 	_header(hud, "Info")
 	_check(hud, "Show FPS counter", Settings.show_fps,
 		func(on: bool) -> void: Settings.show_fps = on)
+	_option(hud, "Keys under the clock while you play", ["Always", "First %d seconds" % int(PH.KEYS_SHOWN), "Off"], Settings.key_hints,
+		func(i: int) -> void: Settings.key_hints = i)
 	_check(hud, "First-time tips (turn on again to see them again)", Settings.tips_enabled,
 		func(on: bool) -> void:
 			Settings.tips_enabled = on
@@ -697,11 +677,24 @@ func _build_pause_menu() -> void:
 	leave.pressed.connect(_ask_leave.bind(false))
 	row.add_child(leave)
 	_click(leave)
+	_more_row = HBoxContainer.new() # in a game only: the main menu has both buttons itself
+	_more_row.add_theme_constant_override("separation", 12)
+	box.add_child(_more_row)
+	var rules := Button.new()
+	rules.text = "How to play"
+	rules.custom_minimum_size.y = 36
+	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rules.pressed.connect(func() -> void:
+		_help.game = game
+		_help.show_card())
+	_more_row.add_child(rules)
+	_click(rules)
 	_quit_btn = Button.new()
 	_quit_btn.text = "Quit to desktop"
 	_quit_btn.custom_minimum_size.y = 36
+	_quit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quit_btn.pressed.connect(_ask_leave.bind(true))
-	box.add_child(_quit_btn)
+	_more_row.add_child(_quit_btn)
 	_click(_quit_btn)
 	_build_leave_ask()
 	_build_controls_panel()
@@ -752,7 +745,7 @@ func _leave_now(quit: bool) -> void:
 	if quit:
 		_quit()
 	else:
-		_back_to_menu("You left the game.")
+		_back_to_menu(LEFT)
 
 
 ## Voice chat: on/off, loudness, which microphone, a level to try it with, and who to mute.
@@ -1159,7 +1152,7 @@ func _build_menu() -> void:
 	help_btn.text = "How to play"
 	help_btn.custom_minimum_size.y = 40
 	help_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	help_btn.pressed.connect(_show_help)
+	help_btn.pressed.connect(_help.show_card)
 	help_row.add_child(help_btn)
 	_click(help_btn)
 	var settings_btn := Button.new()
@@ -1202,6 +1195,33 @@ func _build_menu() -> void:
 	_status.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	box.add_child(_status)
 
+	_note = PanelContainer.new()
+	_note.add_theme_stylebox_override("panel", UiTheme.card("paper", false, 30, 22))
+	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_note.anchor_left = 0.69 # the middle of the scene beside the menu card
+	_note.anchor_right = 0.69
+	_note.offset_top = 70
+	_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var note := VBoxContainer.new()
+	note.custom_minimum_size.x = 460
+	note.add_theme_constant_override("separation", 12)
+	_note.add_child(note)
+	note.add_child(UiTheme.dymo_label("Back in the menu", 16, UiTheme.RED, Control.SIZE_SHRINK_CENTER))
+	_note_text = Label.new()
+	_note_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note_text.add_theme_font_size_override("font_size", 22)
+	_note_text.add_theme_color_override("font_color", UiTheme.INK)
+	note.add_child(_note_text)
+	var okay := Button.new()
+	okay.text = "OK"
+	okay.custom_minimum_size.x = 150
+	okay.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	okay.pressed.connect(_note.hide)
+	note.add_child(okay)
+	_note.hide()
+	_menu.add_child(_note)
+
 	var version := Label.new()
 	version.text = "Prop Hunt  v%s" % str(ProjectSettings.get_setting("application/config/version", ""))
 	version.add_theme_font_size_override("font_size", 15)
@@ -1213,39 +1233,6 @@ func _build_menu() -> void:
 	version.offset_right = -16
 	version.offset_bottom = -10
 	_menu.add_child(version)
-
-	_build_help_panel()
-
-
-func _build_help_panel() -> void:
-	_menu_help = _card_overlay(_menu, Vector2(940, 800))
-	var col: VBoxContainer = _menu_help.get_meta("column")
-
-	col.add_child(_marker_title("How to play", 48, -2.0))
-
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.text = MENU_HELP_TEXT
-	text.scroll_active = true
-	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 18)
-	text.add_theme_color_override("default_color", UiTheme.INK)
-	col.add_child(text)
-
-	var close := Button.new()
-	close.text = "Back"
-	close.custom_minimum_size.y = 40
-	close.pressed.connect(_show_help.bind(false))
-	col.add_child(close)
-	_click(close)
-
-
-func _show_help(on := true) -> void:
-	if on != _menu_help.visible:
-		Sfx.play_ui(self, "ui_open" if on else "ui_close", -2.0 if on else -4.0)
-	_menu_help.visible = on
-	if on:
-		UiTheme.slap_in(_overlay_card(_menu_help))
 
 
 ## The card inside a _card_overlay (for the slap-in).

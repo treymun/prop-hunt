@@ -24,6 +24,7 @@ const SHOTS := {
 
 ## Where one player was all round long.
 class Track:
+	var who := "" # its name: the player may have left by the time the film runs
 	var from := 0 # the frame it starts at
 	var pos := PackedVector3Array()
 	var look := PackedVector2Array() # pitch of the head, heading of the model
@@ -65,7 +66,7 @@ var _eye := Vector3.ZERO
 var _dir := Vector3.BACK
 var _dist := 3.0
 var _second := false
-var _side := 0.62 # which shoulder the camera looks over
+var _over := Vector3(0.62, 0.22, 1.9) # where the camera sits behind the shoulder
 var _ran := 0.0 # s the film has run
 var _cut := 0.0
 var _shots := 0
@@ -209,6 +210,7 @@ func _physics_process(delta: float) -> void:
 		if t == null:
 			t = Track.new()
 			t.from = _times.size() - 1
+			t.who = str(p.display_name)
 			_tracks[p.peer_id] = t
 		while t.from + t.pos.size() < _times.size() - 1: # (it was away for a moment)
 			t.pos.append(t.pos[-1])
@@ -436,7 +438,7 @@ func _make_actor(id: int, code: int) -> Actor:
 		a.body.dress_up(_wear(id))
 	if id == _film["star"] or id == _film["foe"]:
 		var label := Label3D.new()
-		label.text = Net.player_name(id)
+		label.text = (_tracks[id] as Track).who if _tracks.has(id) else Net.player_name(id)
 		label.font = UiTheme.marker()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
@@ -528,12 +530,23 @@ func _film_shoulder(delta: float, cut: bool) -> void:
 	var head: Vector3 = (w[0] as Vector3) + Vector3.UP * 1.62
 	var b := Basis(Vector3.UP, (w[1] as Vector2).y) * Basis(Vector3.RIGHT, clampf((w[1] as Vector2).x, -0.6, 0.5))
 	var space := get_world_3d().direct_space_state
-	if cut: # over the shoulder with more room behind it
-		_side = 0.62
-		var right := RoundMoments._free(space, head, b * Vector3(0.62, 0.22, 1.9).normalized(), 2.3)
-		if right < 1.9 and RoundMoments._free(space, head, b * Vector3(-0.62, 0.22, 1.9).normalized(), 2.3) > right + 0.2:
-			_side = -0.62
-	var want := b * Vector3(_side, 0.22, 1.9)
+	if cut: # over the shoulder that sees most, now and when it happens
+		var views: Array = [[head, b]]
+		var later := _where(int(_film["star"]), float(_film["at"]))
+		if not later.is_empty():
+			views.append([(later[0] as Vector3) + Vector3.UP * 1.62, Basis(Vector3.UP, (later[1] as Vector2).y)])
+		var best := -INF
+		for o: Vector3 in [Vector3(0.62, 0.22, 1.9), Vector3(-0.62, 0.22, 1.9), Vector3(0.55, 0.3, 1.3), Vector3(-0.55, 0.3, 1.3), Vector3(0.3, 0.75, 1.8)]:
+			var score := 0.0
+			for v: Array in views:
+				var back: Vector3 = (v[1] as Basis) * o
+				var room := clampf(RoundMoments._free(space, v[0], back.normalized(), o.length() + 0.2) - 0.2, 0.35, o.length())
+				var from := (v[0] as Vector3) + back.normalized() * room
+				score += RoundMoments.clear_view(space, from, (v[0] as Vector3) - (v[1] as Basis).z * 9.0, 2.6) + room * 0.25
+			if score > best + 0.04: # (the first ones are the nicer ones)
+				best = score
+				_over = o
+	var want := b * _over
 	var free := RoundMoments._free(space, head, want.normalized(), want.length() + 0.2) - 0.2
 	var eye := head + want.normalized() * clampf(free, 0.35, want.length())
 	var aim := head - b.z * 9.0

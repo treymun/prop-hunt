@@ -75,7 +75,9 @@ void fragment() {
 	vec4 t = texture(tex, UV);
 	vec2 px = UV * vec2(textureSize(tex, 0));
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	ALPHA = t.a * (1.0 + lod * 0.22);
+	float near = smoothstep(0.5, 1.25, length(VERTEX)); // leaves right at the camera dissolve: a prop beside a hedge sees past it
+	float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	ALPHA = t.a * (1.0 + lod * 0.22) * step(grain, near);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	float white = snow * smoothstep(0.35, 0.8, up + (t.g - 0.45) * 0.6);
 	ALBEDO = mix(tone * t.rgb * 2.0, vec3(0.84, 0.88, 0.94), white);

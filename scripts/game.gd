@@ -372,7 +372,7 @@ var _net_stats_n := 0
 
 ## Server (--net-stats): ENet bytes sent/received per second, logged every 5 s during a hunt.
 func _net_stats_tick(delta: float) -> void:
-	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var enet := multiplayer.multiplayer_peer as NetPeer
 	if enet == null or enet.host == null:
 		return
 	_net_stats_t += delta
@@ -1328,7 +1328,7 @@ func start_round() -> void:
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
 		var spot: Vector3 = hunter_spots[i] if is_hunter else prop_spots[i - hunters]
-		p.reset_to.rpc_id(p.peer_id, spot, randf() * TAU)
+		p.reset_to.rpc_id(p.peer_id, spot, MapBuilder.open_yaw(space, spot))
 	_round_had_hunters = hunters > 0
 	_round_had_props = n - hunters > 0
 	_round_props_start = n - hunters
@@ -1811,7 +1811,7 @@ func _join_hunters(peer_id: int, for_round: int) -> void:
 	p.alive = true
 	var spots := MapBuilder.spawn_spots(get_world_3d().direct_space_state,
 		MapBuilder.spawn_pairs(map_id)[maxi(_last_spawn_pair, 0)][1], 1, true)
-	p.reset_to.rpc_id(p.peer_id, spots[0], randf() * TAU)
+	p.reset_to.rpc_id(p.peer_id, spots[0], MapBuilder.open_yaw(get_world_3d().direct_space_state, spots[0]))
 	print("[PH] %s was found and joins the hunters" % p.display_name)
 	_notify.rpc_id(p.peer_id, "infected" if _infected_round else "joined_hunters")
 	_feed.rpc("%s is infected and hunts now!" % p.display_name if _infected_round

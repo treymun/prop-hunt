@@ -218,6 +218,7 @@ const MOTD_MAX_LENGTH := 120 # host's lobby welcome message, also sent once in c
 const CROSSHAIR_BASE_SIZE := 30 # font size at 1x
 const HUD_HEALTH_BAR_WIDTH := 260.0 # px, bottom-left status panel
 const HUD_LOW_HEALTH := 0.35 # below this share of max health the screen edge pulses red
+const KEYS_SHOWN := 25.0 # s the line of keys stays under the clock (Settings.key_hints)
 const CROSSHAIR_SIZE_MIN := 0.5
 const CROSSHAIR_SIZE_MAX := 2.0
 const CROSSHAIR_COLORS := {
