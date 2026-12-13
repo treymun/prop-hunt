@@ -405,7 +405,7 @@ Barrel, Cactus). Keep to it when you add something.
   - What made it fair, measured (54 findings before, none now): Low's flat walls are toned like the pictures they stand for
     (`WallLooks.TONES`, as `Materials.TONES` for the rest); lamps and air per setting (`MapLight.EVEN_LAMPS`, `EVEN_AIR`, most in small rooms,
     nothing on the Playground); on High the lamps with shadows stop at walls that the same lamps shine through on Low and Medium, so the
-    rooms behind get that light back from a hidden lamp (`MapLight.Leaks`); High's corner shadows (SSAO) are softer.
+    lamps of the rooms behind burn that much brighter (`MapLight.Leaks`; an extra lamp for every room cost 12 % of the frame rate); High's corner shadows (SSAO) are softer.
   - What hides people must be equally thick for everyone: rain, snow (`MapWeather.RAIN_DROPS`, `SNOW_FLAKES`) and smoke (`Fx.emit`) no longer
     depend on the setting. Sparks, chips, splashes and grass blades may.
   - Allowed to be missing on Low (`DECORATION` in the check): grass blades, leaves round the hedges, dirt along the walls. Mirrors are live only

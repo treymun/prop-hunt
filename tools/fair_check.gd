@@ -7,7 +7,7 @@ extends SceneTree
 ##     picture is compared with and without them: how much of them shows, and how far they stand out from what is behind them
 ## Needs a window (a headless run draws nothing), so it opens one outside the screen:
 ##   godot --path . --resolution 960x540 --position 4000,4000 -s tools/fair_check.gd -- [--maps=0,4] [--times=day,night]
-##     [--settings=low,high] [--list] every room, not only the bad ones [--out=DIR] pictures of the bad places
+##     [--settings=low,high] [--list] every room, not only the bad ones [--out=DIR] pictures of the bad places [--all] of every place
 ## Prints "[PH] fair check: OK (...)" or "[PH] fair check: UNFAIR ..." lines; the exit code is 1 then.
 
 const NAMES := ["Low", "Medium", "High"]
@@ -32,6 +32,7 @@ var _them: Array[Node3D] = []
 var _bad := 0
 var _out := ""
 var _list := false
+var _all := false
 var _qs: Array = [0, 1, 2]
 
 
@@ -50,6 +51,7 @@ func _run() -> void:
 		return
 	_out = str(args.get("out", ""))
 	_list = args.has("list")
+	_all = args.has("all")
 	if args.has("settings"):
 		_qs = Array(str(args["settings"]).split(",")).map(func(s: String) -> int: return NAMES.find(s.capitalize()))
 	var t0 := Time.get_ticks_msec()
@@ -275,7 +277,7 @@ func _judge(title: String, spots: Array, got: Array) -> void:
 				sum[2] += outs[q]
 				sum[3] += 1
 		var bad := false
-		if MOVES.has(spots[i][0]):
+		if MOVES.has(spots[i][0]) and not _all:
 			continue
 		if light.max() > light.min() * ROOM_LIGHT and light.max() - light.min() > NOTHING:
 			_unfair("%s: %s is brighter on one setting: %s" % [title, spots[i][0], _row(light, "%.0f")])
@@ -285,7 +287,7 @@ func _judge(title: String, spots: Array, got: Array) -> void:
 			bad = true
 		if _list:
 			print("[PH] fair check:   %s: light %s, stand out %s |%s" % [spots[i][0], _row(light, "%.0f"), _row(outs, "%.0f"), which])
-		if bad and _out != "":
+		if (bad or _all) and _out != "":
 			DirAccess.make_dir_recursive_absolute(_out)
 			for q in got.size():
 				(got[q]["shots"][i] as Image).save_jpg("%s/%s_%s_%s.jpg" % [_out, title.to_lower().replace(", ", "_").replace(" ", "-"), str(spots[i][0]).to_lower().replace(" ", "-"), NAMES[_qs[q]].to_lower()], 0.9)

@@ -37,6 +37,7 @@ const LAMP_SPECULAR := 0.22 # lamps hang close to ceilings and drew white streak
 const FADE := 0.85 # how lamps get weaker with distance
 const LEAK_BACK := 0.8 # how much of the light that shadows took from the rooms behind a wall they get back
 const LEAK_MIN := 0.04 # less lost light than this nobody misses
+const LEAK_MOST := 1.8 # a lamp gets at most this many times brighter for it
 const CEILING_GAP := 1.15 # the light itself sits this far below the ceiling, under the visible lamp
 const PROBE_MIN_AREA := 24.0 # m2: rooms smaller than this borrow their neighbour's reflections
 const PROBE_MAX := 14
@@ -159,8 +160,9 @@ static func finish(map: Node3D, d: Dictionary, _map_id: int) -> void:
 
 
 ## A lamp without shadows also shines through walls, and that is how Low and Medium light many small rooms beside a big one. On High
-## the lamp with shadows stops at the wall, and those rooms were far darker (1.28.0). They get the same light back from a lamp of
-## their own that nobody sees. Waits for the first physics step: only then can it ask what stands between.
+## the lamp with shadows stops at the wall, and those rooms were far darker (1.28.0). Their own lamps burn that much brighter instead
+## (an extra lamp for every room cost 12 % of the frame rate in the House); only a room without a lamp gets one that nobody sees.
+## Waits for the first physics step: only then can it ask what stands between.
 class Leaks extends Node:
 	var map_id := 0
 
@@ -168,29 +170,42 @@ class Leaks extends Node:
 		set_physics_process(false)
 		var map := get_parent() as Node3D
 		var space := map.get_world_3d().direct_space_state
-		var lamps: Array[OmniLight3D] = []
+		var all_: Array[OmniLight3D] = []
 		for c in map.get_children():
-			if c is OmniLight3D and c.has_meta("room_lamp") and (c as OmniLight3D).shadow_enabled:
-				lamps.append(c)
+			if c is OmniLight3D and c.has_meta("room_lamp"):
+				all_.append(c)
+		var more := {} # lamp -> how many times brighter
 		var made := 0
 		for r: Array in MapBuilder.defs()[map_id].get("room_names", []):
 			var rect: Rect2 = r[0]
 			var low := maxf(float(r[2]), 0.0)
 			var mid := Vector3(rect.get_center().x, low + 1.4, rect.get_center().y)
 			var lost := 0.0
+			var here := 0.0
 			var tone := Color(0, 0, 0)
-			for l in lamps:
-				if l.position.distance_to(mid) > l.omni_range:
+			var own: Array[OmniLight3D] = []
+			for l in all_:
+				var inside := rect.has_point(Vector2(l.position.x, l.position.z)) and l.position.y > low and l.position.y < float(r[3])
+				if inside:
+					own.append(l)
+				elif not l.shadow_enabled or l.position.distance_to(mid) > l.omni_range:
 					continue
 				var dark := 0.0
 				for k: Vector2 in [Vector2.ZERO, Vector2(0.3, 0.3), Vector2(-0.3, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, -0.3)]:
 					var at := mid + Vector3(k.x * rect.size.x, 0, k.y * rect.size.y)
-					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(l.position, at, PH.LAYER_WORLD)).is_empty():
-						dark += 0.2 * MapLight.reach(l.position.distance_to(at), l.omni_range)
+					var light := 0.2 * MapLight.reach(l.position.distance_to(at), l.omni_range)
+					if inside:
+						here += light * l.light_energy
+					elif not space.intersect_ray(PhysicsRayQueryParameters3D.create(l.position, at, PH.LAYER_WORLD)).is_empty():
+						dark += light
 				var e := dark * l.light_energy / float(l.get_meta("even", 1.0)) * l.shadow_opacity * MapLight.LEAK_BACK
 				lost += e
 				tone += l.light_color * e
 			if lost < MapLight.LEAK_MIN:
+				continue
+			if here > 0.0:
+				for l in own:
+					more[l] = maxf(float(more.get(l, 1.0)), minf(1.0 + lost / here, MapLight.LEAK_MOST))
 				continue
 			var top := minf(low + 2.5, float(r[3]) - 0.2)
 			var fill := OmniLight3D.new()
@@ -202,7 +217,14 @@ class Leaks extends Node:
 			fill.position = Vector3(mid.x, top, mid.z)
 			map.add_child(fill)
 			made += 1
-		print("[PH] light: %d rooms get back what came through their walls" % made)
+		for l: OmniLight3D in more:
+			l.light_energy *= float(more[l])
+			if l.has_meta("full"): # (MapWeather goes back to this one)
+				l.set_meta("full", float(l.get_meta("full")) * float(more[l]))
+			var rooms := MapRooms.of(map)
+			if rooms != null and rooms._tired == l: # (so does the one that flickers)
+				rooms._tired_energy *= float(more[l])
+		print("[PH] light: what stopped at walls comes back: %d lamps brighter, %d hidden ones" % [more.size(), made])
 
 
 ## How much of a lamp arrives `d` metres away (the engine's own formula).

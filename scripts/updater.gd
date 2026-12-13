@@ -126,8 +126,9 @@ static func notes(body: String, most := 4) -> PackedStringArray:
 		if not (line.begins_with("- ") or line.begins_with("* ")):
 			continue
 		line = line.substr(2).replace("**", "").replace("`", "").strip_edges()
-		if line.length() > 90:
-			line = line.substr(0, 88).get_slice("\n", 0).strip_edges() + "..."
+		if line.length() > 90: # its first sentence, or as many whole words as fit
+			var first := line.get_slice(". ", 0)
+			line = first if first.length() <= 90 else line.substr(0, 88).rsplit(" ", true, 1)[0] + "..."
 		out.append(line)
 		if out.size() == most:
 			break
