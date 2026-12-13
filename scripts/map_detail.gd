@@ -159,7 +159,7 @@ class Batch:
 
 	## Returns how far the z-fighting guard made the box stand out on each side.
 	func box(center: Vector3, size: Vector3, color: Color, kind := "painted") -> float:
-		kind = Materials.for_box(kind, center, size)
+		kind = Materials.finish(Materials.for_box(kind, center, size), color)
 		var st: SurfaceTool = tools.get(kind)
 		if st == null:
 			st = SurfaceTool.new()
@@ -226,7 +226,7 @@ static func vertex_material(kind: String) -> StandardMaterial3D:
 	var m := (Materials.surface(kind if kind != "" else "painted", Color.WHITE) as StandardMaterial3D).duplicate() as StandardMaterial3D
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	m.albedo_color = Color.WHITE
+	m.albedo_color = Materials.toned(kind if kind != "" else "painted", Color.WHITE)
 	_mats[key] = m
 	return m
 
@@ -312,7 +312,7 @@ static func _dress_piece(b: Batch, d: Dictionary, boxes: Array, c: Vector3, s: V
 	var bottom := c.y - s.y * 0.5
 	# Worktop: overhangs 2.5 cm, a shade off the body (laminate counters get a stone-grey top).
 	var top_col := col.darkened(0.18) if kind == "wood" else col.lerp(Color(0.62, 0.6, 0.57), 0.55)
-	var top_kind := "wood" if kind == "wood" else ("metal" if kind == "metal" else "painted")
+	var top_kind := "wood" if kind == "wood" else ("metal" if kind == "metal" else "worktop")
 	if kind == "metal":
 		top_col = Color(0.7, 0.71, 0.72)
 	b.box(Vector3(c.x, top_y - 0.018, c.z), Vector3(s.x + 0.05, 0.045, s.z + 0.05), top_col, top_kind)

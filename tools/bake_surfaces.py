@@ -244,26 +244,24 @@ def asphalt():
 
 def metal():
     n = 512
-    br = noise(n, 0.9, 8, 200, 0.03, 1.0)
-    cl = noise(n, 2.4, 1, 10)
-    scr = step(2.6, 3.2, noise(n, 0.6, 20, 200, 0.06, 1.0))
-    val = 0.88 + br * 0.03 + cl * 0.02 + scr * 0.08
-    save("metal", tone(val), 0.34 + br * 0.05 + cl * 0.05 + scr * 0.1, br * 0.3 - scr * 0.6, 0.8)
+    br = noise(n, 0.5, 30, 250, 40.0, 1.0)  # brushed: hairlines as long as the sheet (1.27.0: the old dents read as leather)
+    cl = noise(n, 2.4, 1, 6)
+    val = 0.9 + br * 0.018 + cl * 0.015
+    save("metal", tone(val), 0.4 + br * 0.03 + cl * 0.035, br * 0.02, 0.8)
 
 
 def painted_metal():
     n = 512
-    peel = noise(n, 1.2, 60, 160)
+    peel = noise(n, 1.2, 60, 160)  # a sprayed coat: only just not flat
     cl = noise(n, 2.4, 1, 8) * 0.4
-    scr = step(3.0, 3.5, noise(n, 0.7, 20, 200, 0.12, 1.0))
-    save("painted_metal", tone(0.95 + cl * 0.012 - scr * 0.2), 0.42 + cl * 0.05 + scr * 0.25, peel * 0.5 - scr, 0.6)
+    save("painted_metal", tone(0.95 + cl * 0.012), 0.5 + cl * 0.05, peel * 0.04, 0.6)
 
 
 def painted():
     n = 512
-    br = noise(n, 1.4, 10, 160, 0.2, 1.0)
+    br = noise(n, 1.1, 40, 220, 3.0, 1.0)  # a roller's fine grain
     cl = noise(n, 2.4, 1, 8)
-    save("painted", tone(0.95 + cl * 0.012 + br * 0.008), 0.7 + cl * 0.015 + br * 0.02, br * 0.6, 0.6)
+    save("painted", tone(0.95 + cl * 0.012 + br * 0.006), 0.72 + cl * 0.02 + br * 0.012, br * 0.035, 0.6)
 
 
 def dirt():

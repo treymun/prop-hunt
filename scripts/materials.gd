@@ -29,9 +29,13 @@ const KINDS := {
 	"carpet": {"rough": 1.0, "metal": 0.0, "scale": 1.3, "bump": 0.9, "spec": 0.12},
 	"grass": {"rough": 1.0, "metal": 0.0, "scale": 0.25, "bump": 0.9, "spec": 0.18},
 	"asphalt": {"rough": 0.91, "metal": 0.0, "scale": 0.24, "bump": 1.0, "spec": 0.3},
-	"metal": {"rough": 0.34, "metal": 0.85, "scale": 0.65, "bump": 0.5, "spec": 0.8},
-	"painted_metal": {"rough": 0.48, "metal": 0.22, "scale": 0.8, "bump": 0.25, "spec": 0.45},
-	"painted": {"rough": 0.72, "metal": 0.0, "scale": 0.9, "bump": 0.3, "spec": 0.3},
+	"metal": {"rough": 0.4, "metal": 0.8, "scale": 0.65, "bump": 0.5, "spec": 0.6},
+	"painted_metal": {"rough": 0.5, "metal": 0.12, "scale": 0.8, "bump": 0.5, "spec": 0.4},
+	"painted": {"rough": 0.72, "metal": 0.0, "scale": 0.9, "bump": 0.5, "spec": 0.3},
+	# dark "metal" is steel with paint on it (bare metal hardly shows its own colour: door frames were black glass)
+	"dark_steel": {"rough": 0.52, "metal": 0.05, "scale": 0.8, "bump": 0.5, "spec": 0.35, "as": "metal", "tex": "painted_metal"},
+	"car_paint": {"rough": 0.24, "metal": 0.0, "scale": 1.0, "bump": 0.0, "spec": 0.5, "as": "painted_metal"},
+	"worktop": {"rough": 0.5, "metal": 0.0, "scale": 1.6, "bump": 0.3, "spec": 0.4, "as": "painted", "tex": "plaster"},
 	"glass": {"rough": 0.06, "metal": 0.3, "scale": 1.0, "bump": 0.0, "spec": 0.9, "transparent": true},
 	"fabric": {"rough": 0.96, "metal": 0.0, "scale": 1.1, "bump": 0.8, "spec": 0.2},
 	"brick": {"rough": 0.9, "metal": 0.0, "scale": 0.96, "bump": 1.0, "spec": 0.25},
@@ -40,6 +44,12 @@ const KINDS := {
 	"metro": {"rough": 0.3, "metal": 0.0, "scale": 1.11, "bump": 1.0, "spec": 0.5},
 	"dirt": {"rough": 1.0, "metal": 0.0, "scale": 0.38, "bump": 1.0, "spec": 0.15},
 }
+
+## How bright each texture is on the whole. Low draws no textures: its flat colours are toned by this, so a place is
+## as bright (and a night as dark) as it is for everyone else.
+const TONES := {"concrete": 0.83, "plaster": 0.9, "ceiling": 0.95, "wood_floor": 0.85, "wood": 0.87, "wood_up": 0.87, "tile": 0.88,
+	"vinyl": 0.88, "carpet": 0.85, "grass": 0.78, "asphalt": 0.76, "metal": 0.9, "painted_metal": 0.95, "painted": 0.95,
+	"fabric": 0.86, "brick": 0.85, "block": 0.9, "boards": 0.85, "metro": 0.91, "dirt": 0.8, "checker": 0.89}
 
 static var _materials := {}
 static var _textures := {}
@@ -71,6 +81,19 @@ static func has_kind(kind: String) -> bool:
 	return KINDS.has(kind)
 
 
+## Dark "metal" is painted steel.
+static func finish(kind: String, color: Color) -> String:
+	return "dark_steel" if kind == "metal" and color.v < 0.45 else kind
+
+
+## A colour as Low shows it (see TONES).
+static func toned(kind: String, color: Color) -> Color:
+	if quality() != QUALITY_LOW or not KINDS.has(kind):
+		return color
+	var t := float(TONES.get(str((KINDS[kind] as Dictionary).get("tex", kind)), 1.0))
+	return Color(color.r * t, color.g * t, color.b * t, color.a)
+
+
 ## What a box of this surface needs where it is: a slab overhead is a matte ceiling, and the grain of
 ## wood runs along the longest side.
 static func for_box(kind: String, center: Vector3, size: Vector3) -> String:
@@ -87,7 +110,7 @@ static func for_box(kind: String, center: Vector3, size: Vector3) -> String:
 ## One shared material for a surface kind and tint. `world` = true uses world-space
 ## triplanar coordinates (maps); false uses object space (props that move around).
 static func surface(kind_name: String, color: Color, world := true, emit_energy := 0.0) -> StandardMaterial3D:
-	var kind := kind_name if KINDS.has(kind_name) else "painted"
+	var kind := finish(kind_name, color) if KINDS.has(kind_name) else "painted"
 	var q := quality()
 	var key := "%s|%s|%s|%.2f|%d" % [kind, color.to_html(true), str(world), emit_energy, q]
 	if _materials.has(key):
@@ -95,7 +118,7 @@ static func surface(kind_name: String, color: Color, world := true, emit_energy 
 	var d: Dictionary = KINDS[kind]
 	var m := StandardMaterial3D.new()
 	m.resource_name = "mat_%s" % d.get("as", kind) # footsteps and bullet marks ask for it
-	m.albedo_color = color
+	m.albedo_color = toned(kind, color)
 	m.roughness = float(d["rough"])
 	m.metallic = float(d["metal"])
 	m.metallic_specular = float(d["spec"])
@@ -145,6 +168,7 @@ static func checker(kind_name: String, color_a: Color, color_b: Color, cells: Ve
 	var m := StandardMaterial3D.new()
 	m.resource_name = "mat_checker_%s" % kind
 	m.albedo_texture = ImageTexture.create_from_image(two)
+	m.albedo_color = Color.WHITE if q >= QUALITY_MEDIUM else Color.WHITE * TONES["checker"]
 	m.roughness = float(d["rough"])
 	m.metallic_specular = float(d["spec"])
 	m.uv1_scale = Vector3(cells.x / 2.0, cells.y / 2.0, 1.0)
