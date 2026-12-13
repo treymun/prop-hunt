@@ -42,7 +42,7 @@ func _ready() -> void:
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(line)
 	_tabs = TabContainer.new()
-	_tabs.custom_minimum_size = Vector2(860, 540)
+	_tabs.custom_minimum_size = Vector2(860, 560)
 	_tabs.tab_clicked.connect(func(_i: int) -> void: Sfx.play_ui(self, "ui_tab", -4.0))
 	col.add_child(_tabs)
 	var close := Button.new()
@@ -132,7 +132,6 @@ func _fill() -> void:
 	_row(page, "+%d" % PH.SCORE_SNIPE, "Last Stand: a hunter taken out with the rifle.", AMBER)
 	_row(page, "The match", "%d rounds, then the best player is named and the scores start again. After each round you vote for the next map with %s to %s." % [
 		rounds, _k("weapon_1"), _k("weapon_6")], UiTheme.BLUE)
-	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them. Whoever walks away from the game sits out until they're back.", UiTheme.BLUE)
 	_row(page, "Levels", "Every round gives experience. New levels open hats, gun paints and taunts: put them on in the Locker. Hunters never see a hiding prop's hat.", UiTheme.BLUE)
 
 	page = _page("Other keys")
@@ -144,6 +143,8 @@ func _fill() -> void:
 	_row(page, "Enter", "Start the round, if you run the match. On the official server that is whoever was there first.")
 	_row(page, "Out?", "%s and %s watch the next and previous player, %s flies freely." % [_k("shoot"), _k("spectate_prev"), _k("free_cam")], UiTheme.BLUE)
 	_row(page, _k("toggle_hud"), "Hide everything on the screen, for a nice picture.")
+	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them (%s yes, %s no). Whoever walks away from the game sits out until they're back." % [
+		_k("vote_yes"), _k("vote_no")], UiTheme.BLUE)
 	_text(page, "Change any of these under Esc > Controls > Change key bindings.", true)
 
 

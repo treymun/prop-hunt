@@ -1309,7 +1309,7 @@ func start_round() -> void:
 	_join_queue.clear()
 	_turning.clear()
 	_converted.clear()
-	_lone_hunter = hunters == 1 and n > 1 and not _infected_round
+	_lone_hunter = hunters == 1 and n > 1 and not _infected_round and not Net.args.has("no-second-life")
 	_second_wind = 0
 	_round_finds.clear()
 	_round_hits.clear()
@@ -1410,7 +1410,8 @@ func _end_round(winner: int, text: String) -> void:
 		get_tree().create_timer(3.0).timeout.connect(_quit_after_rounds) # a method: dropped if Game is freed
 	var survivors := PackedStringArray()
 	for p in all_players():
-		jobs.pay(p)
+		if winner != PH.Team.NONE: # (a void round is worth nothing)
+			jobs.pay(p)
 		if p.team == PH.Team.PROP and p.alive:
 			note_hide_spot(p, true)
 	var film := play.choose(time_left) if winner != PH.Team.NONE else 0.0

@@ -96,6 +96,11 @@ function Start-Godot([string]$name, [string[]]$gameArgs) {
     if (($gameArgs -contains "--dedicated") -and -not ($gameArgs -match "^--lobby-countdown")) {
         $gameArgs = $gameArgs + @("--lobby-countdown=2")
     }
+    # A lone hunter comes back once and the clock gets up to 44 s more (1.27.0). The bots shoot themselves out in a few
+    # seconds and most scenarios time a short round to its end, so only scenario RU plays that rule.
+    if ((($gameArgs -contains "--dedicated") -or ($gameArgs -contains "--host")) -and $name -notlike "RU_*") {
+        $gameArgs = $gameArgs + @("--no-second-life")
+    }
     $all = @("--headless", "--path", $root, "--") + $gameArgs
     $p = Start-Process -FilePath $Godot -ArgumentList $all -RedirectStandardOutput $log `
         -RedirectStandardError "$log.err" -PassThru -NoNewWindow

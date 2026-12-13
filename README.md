@@ -58,6 +58,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | Mouse | look (click the window to capture the mouse) |
 | Left click (hold) | shoot - hunters have an automatic AK-47 |
 | 1 / 2 | hunter: switch AK-47 / shotgun - round over: vote for the next map |
+| 1-4 | hunter, while the props hide: pick your extra tool |
 | 3-6 | round over: vote for that map (up to six maps) |
 | Right click (hold) | raise the gun and aim - with the sniper rifle: look through the scope |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
@@ -67,7 +68,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | Shift (scoped) | steady the scoped aim for up to 3 s |
 | E | become the object you're looking at (props) - dots mark what you can become, the outlined one is what you get |
 | Mouse wheel | props: go through the things near the crosshair |
-| F | drop a frozen decoy copy of your disguise (props, once per round) |
+| F | props: drop a frozen decoy copy of your disguise (once per round) - hunters: use your whistle or stick a motion sensor |
 | R | props: lock / unlock rotation - hunters: reload the AK-47 (with a full magazine: have a look at your gun) |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
 | X | props: throw your voice - a small taunt comes from the spot you look at (2 per round) |
@@ -77,6 +78,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | U | unstuck - move to the nearest free spot |
 | Tab | scoreboard |
 | Y | chat |
+| F2 / F3 | vote yes / no when somebody started a vote to kick |
 | Click / Right click | when you're out: watch next / previous player |
 | V | when you're out: toggle follow-cam / free-cam (WASD/Space/Ctrl fly, hold Shift: 3x faster) |
 | Enter | start round (host) |
@@ -133,8 +135,8 @@ the clients go back to the main menu with a "Lost connection" message.
   scores then reset for the next match.
 - Hunters have 2 scanner pings per round: press Q to make real props within 12 m glow faintly through
   walls for 1.5 s. Only the hunter who scanned sees the glow; fake props never light up.
-- Hunters get 1 grenade per round (G): it arcs, explodes after 2 s and damages props within 4 m with
-  falloff. If it only catches fake props, the thrower takes a small self-damage penalty.
+- Hunters get 1 grenade per round (G): it bounces off walls, furniture and people, explodes after 2 s and damages props
+  within 4 m with falloff. If it only catches fake props, the thrower takes a small self-damage penalty.
 - Hunters can swap to a shotgun (2, back to the AK with 1): 8 pellets in a spread, 35 m range, slower
   fire. It is deadly up close; the spread makes it weaker at distance (each pellet does its own damage).
 - The AK-47 magazine holds 30 rounds; press R to reload (1.8 s, watch the mag drop and go back in).
@@ -143,7 +145,18 @@ the clients go back to the main menu with a "Lost connection" message.
   hits a fake object - so don't just spray everything. Hits on a real prop leave a brief dust puff,
   so hunter teammates can spot the action. A fake prop a hunter shoots gets a cyan X for the hunter team,
   so nobody wastes bullets on it twice.
-- Points: find a prop +3, hunters win +2 each, survive as a prop +3, taunt +1. Everyone takes a turn as hunter.
+- Points: find a prop +3, hunters win +2 each, survive as a prop +3, taunt +1. Everyone takes a turn as hunter, and the number of
+  rounds is moved to the nearest one where everybody hunts equally often.
+- **Points for daring:** a hiding prop gets +1 for every minute it stays hidden, for a hunter who looks it over and walks away, and for
+  moving to a new hiding place. Now and then it gets a side job (+2), such as fetching a price tag. These points
+  show up when the prop is found or the round ends, so the scoreboard never gives anybody away.
+- **Hunter tools:** while the props hide, each hunter picks one extra: a second grenade, a vest (+40 health), a whistle the nearest
+  prop has to answer (twice), or two motion sensors that beep when a prop moves near them.
+- **One hunter only:** in small games a lone hunter who goes down comes back once.
+- Shots hit what they look like they hit: a bullet between the legs of a chair flies on. Light fake props fall over when
+  they are shot or blown up, and stand up again for the next round. Heavy disguises start, stop and jump more slowly.
+- **Trouble?** Esc > Players: mute somebody or start a vote to kick them (the host can remove them at once). Whoever walks
+  away from the keyboard sits out until they are back.
 
 ## Building an .exe to share
 Open the project in Godot and use Project > Export > "Windows Desktop", or:

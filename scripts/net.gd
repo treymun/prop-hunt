@@ -603,6 +603,10 @@ func _register(requested_name: String, version: String = "") -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	var n := clean_name(requested_name, id)
+	# Practice bots always run on the server's own PC. Anybody else with a bot's name loses the "Bot": bots cannot
+	# be voted out or muted, so it would be a place to hide.
+	if BotLauncher.is_bot_name(n) and not address_of(id) in ["127.0.0.1", "::1", "0:0:0:0:0:0:0:1", ""]:
+		n = n.substr(4)
 	var no: String = str(door.call(id, n)) if door.is_valid() else ""
 	if not no.is_empty():
 		print("[PH] refused %s: kicked before" % n)

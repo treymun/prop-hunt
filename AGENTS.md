@@ -95,6 +95,12 @@ and shoot props; props disguise themselves as objects on the map and hide.
     shoots), `--occlusion-log` (log footsteps/taunts muffled by walls), `--brightness=V` (preview the
     brightness setting; never saves). `tools/spawn_check.gd [--find]` checks every map's spawn pairs
     (or lists candidate spots); it takes several minutes.
+  - 1.27.0: `--kit=N` (this hunter's tool: 0 grenade, 1 vest, 2 whistle, 3 sensors), `--kit-near`
+    (server: the props hop about by the first sensor), `--kit-test` (use the tool every 6 s), `--job=KIND` (only this side job), `--job-test`
+    (a prop does a price tag job by itself), `--kill-twice` (the kill hook strikes a lone hunter again), `--no-second-life` (the smoke script
+    passes it to every server but RU's), `--away-after=S` and `--away-test` (nobody at the keyboard), `--votekick=NAME` and `--vote=yes|no`,
+    `--tumble-test` (server: fakes near the first player are shot, then blown up), `--stand=x,y,z[,yaw,pitch]` (puts the
+    local player there a second into every phase, for pictures), `--no-mirrors`.
   - 1.24.0: `--infection` (server: infection mode), `--no-lobby-host` (dedicated server: the first player gets no
     say over the match settings), `--kill-after=S` (the `--kill-player` hook waits S s into the hunt),
     `--mischief-test` (the local prop throws its voice, and once found haunts a lamp and a fake prop; use it
@@ -214,11 +220,14 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    takes over; IN infection, the play of the round and experience; MI thrown voices and ghosts (opens a small
    window, because lamps are not built headless); VO voice chat; SK a server whose socket fails; PK picking a disguise
    (1.26.0: `tools/pick_check.gd` on every map, then `--pick-test`, a client with the real key and mouse wheel).
+   Since 1.27.0: HB shots against every prop's real shape, the grenade's flight, fakes that fall, limp bodies; RU the
+   lone hunter's second life, side jobs, even hunter turns; KT hunter tools; FF a fallen fake lies in the same place on every screen and
+   stands again next round; KV vote to kick, the closed door, a hunter who is away.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -275,6 +284,12 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `voice_chat.gd` (`VoiceChat`), `voice_hud.gd` | Voice chat by distance (hold B): microphone, ADPCM packets, who hears whom, the talker list on the HUD |
 | `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
 | `progress.gd` (`Progress`), `locker.gd` (`Locker`), `level_card.gd` (`LevelCard`), `hats.gd` (`Hats`) | Levels that carry over (`user://progress.cfg`), the Locker tab, the card after a round, the hats |
+| `hit_shape.gd` (`HitShape`), `grenade.gd` (`Grenade`) | What a bullet and a grenade really meet (1.27.0): fine grids of every prop, a grenade that bounces and stops |
+| `round_rules.gd` (`RoundRules`), `prop_jobs.gd` (`PropJobs`), `job_card.gd` (`JobCard`) | Fair match length and the lone hunter's way back; points for daring and side jobs with their slip on the HUD (1.27.0) |
+| `hunter_kit.gd` (`HunterKit`), `kit_board.gd` (`KitBoard`) | The one extra tool of each hunter and the row it is picked from (1.27.0) |
+| `house_rules.gd` (`HouseRules`) | Vote to kick, removing somebody, players who are away (1.27.0) |
+| `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
+| `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Screens and cameras (1.25.0)
@@ -360,6 +375,37 @@ Barrel, Cactus). Keep to it when you add something.
 - Scripts that `PropLibrary` or `HunterBody` reach must not name the autoloads `Net` or `Settings`: the tools run with
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
 
+### Rules of the 1.27.0 features
+- **Real shapes (`HitShape`).** To walking every prop is still one plain block. A bullet (and a grenade) that enters the block goes
+  on through a fine grid of what is really there, and flies on if it meets nothing. Fakes, look-alikes, copies and players use the
+  same grid, so a shot never tells them apart: keep it that way. **After adding or changing a prop:**
+  `godot --headless --path . -s tools/hit_shape_build.gd` (writes `assets/hit_grids.res`), then `tools/hit_shape_check.gd`.
+- **Weight:** `PropFeel.heft(id)` (0 a mug, 1 a piano) comes from `PropFeel.KILOS`, else from size and material; it sets start, stop,
+  jump and knockback (`PH.PROP_START` ...). A new prop whose guess is off gets a line in `KILOS`.
+- **Fakes that fall over (`Tumble`):** only things a hunter shot himself fall; a blast throws those about and only rocks everything
+  else, real or fake. Never let something fall that nobody shot: what stays standing would be a player. The server lets a
+  body fall and tells everybody where it is; they stand up again for the next round. Late joiners get the list.
+- **Limp bodies (`Ragdoll`)** are looks only and differ a little per screen: nothing may depend on where a body lies.
+- **Lone hunter:** a round that started with one hunter gives that hunter one more life (`PH.SECOND_LIFE_*`). The rifle still kills
+  with one shot. **Match length:** `RoundRules.even_rounds` moves the host's number to the nearest one where everybody hunts equally often.
+- **Points for daring, side jobs (`PropJobs`)** go into a jar and are paid when the player is found or the round ends. Never show or
+  pay one earlier: a score that moves tells a hunter where somebody is.
+- **Hunter tools (`HunterKit`, `KitBoard`):** one each, picked with 1-4 while the props hide (the keys pick the tool then, not the gun),
+  remembered in the settings; the clone key uses it. The vest and the grenade count at once. The whistle makes the nearest prop in range answer with a small taunt that scores nothing; a sensor
+  sticks to the map only (never to a thing: it could be a player) and notices only props that move. New tools: append, the number goes over the network.
+- **`HouseRules`:** vote to kick, remove (host, admins), away players. Somebody away counts as out; a round whose hunters are all away
+  is void. Bots and the host cannot be voted out. Names and addresses of who was removed live in memory for `PH.KICK_BAR` s only.
+- **Mirrors (`Mirrors`):** one real mirror at a time, the nearest, Medium and High only. The panes of a Floor Mirror are the same on a
+  player in disguise and on a fake, and only distance decides which one is real: never let it depend on anything else. Our own body is drawn for the mirror only (`Mirrors.SELF`). `--no-mirrors` turns them off.
+- **Moonlight** is the same on every quality on purpose (`PH.MOONLIGHT`): nobody may see more at night than the others.
+- **Scenery (`Scenery`):** a map asks for a shape with the material name `"look:<name>"` (van, skip, screen, boards, lamp, lantern,
+  mailbox, stall, fan, switch, junction) on a block, a solid or a wall panel. Collision stays the plain box. `"look:hidden"` = collision only.
+- **Materials:** `Materials.finish` / `toned` keep metal and paint calm; the pictures come from `tools/bake_surfaces.py`.
+- **Faces:** `python tools/bake_faces.py` draws blink, grin and shock for the three people into `assets/hunters/face_*.png` and marks the
+  face in their GLBs. **Run it again after `rig_hunters.py` or `add_hands.py`**, which write those GLBs afresh, then `--import`. `HunterBody` mixes the
+  pictures (`PERSON_SHADER`, `_make_face`, `show_face`). Look: `godot --path . -s tools/face_preview.gd -- --out=DIR --faces=calm,blink,grin,shock`.
+- **Sounds:** bounce, whistle, sensor and topple sounds are cut by `C:\PropHuntBoss\elevenlabs\process_tools.py` (raw takes in `tools_1.27`).
+
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
   `map_id`, `night`, `weather`, `hide_time`, `hunt_time`, `players_per_hunter`, `match_rounds`, `last_stand_on`, `vote_counts`,
@@ -395,7 +441,7 @@ Barrel, Cactus). Keep to it when you add something.
 - Players are spawned only by the server through `Game/Spawner` (`spawn_function = _spawn_player`).
   Node name = peer id. Anything a peer needs to build a player must be in the spawn data.
 - Grenades are spawned only by the server through `Game/GrenadeSpawner` (`_spawn_grenade`): the server
-  simulates the RigidBody3D, clients build a frozen copy whose position/rotation is synced. The fuse
+  moves it in traced steps (`Grenade`, since 1.27.0 no physics body), clients get a copy whose position/rotation is synced. The fuse
   timer and damage run on the server; the explosion is an RPC (`_grenade_fx`).
 - The map must be identical on every peer (same code + same seed). Decoys are not networked.
 - `PropLibrary.PROPS` indexes and `MapBuilder.defs()` indexes are sent over the network: only **append**.
@@ -924,6 +970,9 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   prop break-ups and tracers, guns and arms, hit feedback, light, sky, moving scenery, walls and pictures, weather
   and night, round-end / found / Last Stand moments, menu, loading, vote and results. Models, guns, map layouts
   and the cardboard style stayed. Rules: "Looks (1.22.0)".
+- [x] 1.27.0: fifteen improvements (owner: "Send it all to Opus", "Yes"): shots against real shapes, bouncing grenade, second life for a
+  lone hunter, even hunter turns, points for daring and side jobs, hunter tools, vote to kick and away players, weight, fakes that fall
+  over, limp bodies, mirrors, moonlit nights, calmer materials, shaped scenery, moving faces. Rules: "Rules of the 1.27.0 features".
 - [x] 1.26.0: our own arms, hands and gunplay redone ("Our own hands (1.26.0)"), practice bots that look, hear, hide and
   walk more like people ("Practice bots act like people (1.26.0)"), pump and bolt sounds, live crosshair on the HUD tab.
 - [x] 1.21.0: map mistakes fixed on all six maps (303 found by the new checker, plus an outside picture
