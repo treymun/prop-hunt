@@ -46,6 +46,7 @@ const CATALOG := {
 	"ghost_rattle": ["A ghost rattles a fake prop (loose object shaking on the floor)", 0.9, false],
 	"ghost_door": ["A ghost rattles a door (handle and latch shaken hard)", 1.0, false],
 	"ghost_knock": ["A ghost knocks on a wall (three hollow knocks)", 0.9, false],
+	"level_up": ["A new level after a round (bright rising chime)", 0.6, false],
 	"replay": ["The play of the round starts (tape rewinds, then a punchy hit)", 0.9, false],
 	"lured": ["A hunter fell for your thrown voice or haunting (sly two-note chuckle)", 0.4, false],
 	"infected": ["Infection mode: a found prop turns into a hunter (sick gurgle, rising sting)", 0.9, false],
@@ -90,6 +91,10 @@ const CATALOG := {
 	"taunt3": ["Taunt 4: air horn", 0.70, false],
 	"taunt4": ["Taunt 5: wolf whistle", 0.70, false],
 	"taunt5": ["Taunt 6: ba-dum-tss", 0.77, false],
+	"taunt6": ["Taunt 7 (locker): rubber chicken screams", 0.8, false],
+	"taunt7": ["Taunt 8 (locker): cuckoo clock", 0.9, false],
+	"taunt8": ["Taunt 9 (locker): sad trombone", 1.3, false],
+	"taunt9": ["Taunt 10 (locker): evil laugh", 1.1, false],
 	# UI / round flow
 	"ui_click": ["Menu or button click (tap on a cardboard tag)", 0.12, false],
 	"ui_hover": ["Pointer moves onto a menu button (paper brush)", 0.14, false],
@@ -405,6 +410,24 @@ static func stream(kind: String) -> AudioStream:
 			samples.append_array(_sweep(140.0, 55.0, 0.14, 0.8, "sine", 0.0))
 			samples.append_array(_silence(0.08))
 			samples.append_array(_noise(0.35, 0.35))
+		"taunt6": # rubber chicken
+			samples = _sweep(700.0, 1250.0, 0.3, 0.4, "square", 18.0)
+			samples.append_array(_sweep(1250.0, 480.0, 0.5, 0.4, "square", 26.0))
+		"taunt7": # cuckoo, cuckoo
+			for i in 2:
+				samples.append_array(_tone(784.0, 0.14, 0.4, false))
+				samples.append_array(_silence(0.04))
+				samples.append_array(_tone(622.0, 0.2, 0.4, false))
+				samples.append_array(_silence(0.07))
+		"taunt8": # wah, wah, wah, waaah
+			for f in [311.0, 294.0, 277.0]:
+				samples.append_array(_sweep(f, f * 0.97, 0.24, 0.35, "square", 0.0))
+				samples.append_array(_silence(0.04))
+			samples.append_array(_sweep(262.0, 233.0, 0.5, 0.35, "square", 7.0))
+		"taunt9": # ha ha ha haaa
+			for i in 4:
+				samples.append_array(_sweep(260.0 - i * 22.0, 180.0 - i * 16.0, 0.16 if i < 3 else 0.42, 0.45, "square", 9.0))
+				samples.append_array(_silence(0.07))
 		"step":
 			samples = _mix([_sweep(110.0, 50.0, 0.07, 0.7, "sine", 0.0), _noise(0.05, 0.25)])
 		"land": # boots hitting the floor
@@ -504,6 +527,9 @@ static func stream(kind: String) -> AudioStream:
 			samples = _silence(0.9)
 			for i in 3:
 				_add_at(samples, _mix([_sweep(190.0, 80.0, 0.12, 0.9, "sine", 0.0), _lowpass(_noise(0.06, 0.5), 5)]), int((0.05 + i * 0.26) * RATE))
+		"level_up":
+			for f in [523.0, 659.0, 784.0, 1047.0]:
+				samples.append_array(_tone(f, 0.1 if f < 1000.0 else 0.3, 0.3, false))
 		"replay":
 			samples = _silence(0.9)
 			_add_at(samples, _sweep(300.0, 2400.0, 0.5, 0.25, "square", 34.0), 0)

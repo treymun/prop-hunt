@@ -71,7 +71,7 @@ func _check_catalog() -> void:
 			for sm in re_string.search_all(line.substr(m.get_end())):
 				var kind := sm.get_string(1)
 				if kind.contains("%d"): # player.gd builds "taunt%d" from the taunt number
-					for i in PH.TAUNT_KINDS:
+					for i in PH.TAUNT_ALL:
 						used[kind.replace("%d", str(i))] = true
 				elif kind == "impact_": # GunFx: "impact_" + surface group
 					for g in GunFx.IMPACTS:

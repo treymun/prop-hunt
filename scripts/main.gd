@@ -178,11 +178,7 @@ func _ready() -> void:
 			await get_tree().create_timer(float(Net.args["menu-wait"])).timeout
 		_host()
 		if Net.args.has("open-menu"): # debug: for screenshots of the Esc menu (--open-menu=N picks a tab)
-			_set_pause(true)
-			if str(Net.args["open-menu"]).is_valid_int():
-				_tabs.current_tab = int(Net.args["open-menu"])
-				if Net.args.has("menu-scroll"): # how far down the page, in pixels
-					(_tabs.get_current_tab_control() as ScrollContainer).set_deferred("scroll_vertical", int(Net.args["menu-scroll"]))
+			_debug_menu()
 	elif Net.args.has("official-join"): # test hook: press Official server after N s (default 4)
 		var wait = Net.args["official-join"]
 		await get_tree().create_timer(4.0 if wait is bool else float(wait)).timeout
@@ -191,11 +187,21 @@ func _ready() -> void:
 		var a = Net.args["join"]
 		_addr_edit.text = "127.0.0.1" if a is bool else str(a)
 		_join()
+		if Net.args.has("open-menu"):
+			get_tree().create_timer(6.0).timeout.connect(_debug_menu)
 	elif Net.args.has("open-menu"): # debug: the main menu's Settings (no game running)
-		_set_pause.call_deferred(true)
+		_debug_menu.call_deferred()
 	if Net.args.has("open-controls"): # debug: screenshot the key rebinding panel
 		_set_pause.call_deferred(true)
 		_show_controls.call_deferred(true)
+
+
+func _debug_menu() -> void:
+	_set_pause(true)
+	if str(Net.args["open-menu"]).is_valid_int():
+		_tabs.current_tab = int(Net.args["open-menu"])
+		if Net.args.has("menu-scroll"): # how far down the page, in pixels
+			(_tabs.get_current_tab_control() as ScrollContainer).set_deferred("scroll_vertical", int(Net.args["menu-scroll"]))
 
 
 ## Rebinding listens here, before the GUI, so a mouse click on the panel can become the binding
@@ -554,6 +560,7 @@ func _build_pause_menu() -> void:
 			if on:
 				Settings.tips_done = [])
 
+	_tab("Locker").add_child(Locker.new())
 	var body := _tab("Match")
 	_host_tab = body.get_parent().get_parent() # the tab page is the ScrollContainer
 	# Match settings, for whoever runs the match: the host, an admin, or the first player on a dedicated
@@ -1099,11 +1106,27 @@ func _build_menu() -> void:
 	practice_btn.text = "Practice vs bots"
 	practice_btn.tooltip_text = "Host a private game with computer players (count and difficulty: Esc > Match)"
 	practice_btn.custom_minimum_size.y = 40
+	practice_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	practice_btn.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO)) # a sale sticker
 	practice_btn.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
 	practice_btn.pressed.connect(_with_card.bind(_practice))
-	box.add_child(practice_btn)
+	var fun_row := HBoxContainer.new()
+	fun_row.add_theme_constant_override("separation", 10)
+	box.add_child(fun_row)
+	fun_row.add_child(practice_btn)
 	_click(practice_btn)
+	Progress.ready()
+	var locker_btn := Button.new()
+	locker_btn.text = "Locker  (level %d)" % Progress.level()
+	locker_btn.tooltip_text = "Your level, and the hats, gun paint and taunts it unlocked"
+	locker_btn.custom_minimum_size.y = 40
+	locker_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	locker_btn.pressed.connect(func() -> void:
+		_set_pause(true)
+		_tabs.current_tab = _tabs.get_tab_idx_from_control(_tabs.get_node("Locker")))
+	_menu.visibility_changed.connect(func() -> void: locker_btn.text = "Locker  (level %d)" % Progress.level())
+	fun_row.add_child(locker_btn)
+	_click(locker_btn)
 
 	var help_row := HBoxContainer.new()
 	help_row.add_theme_constant_override("separation", 10)

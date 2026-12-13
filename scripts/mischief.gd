@@ -241,7 +241,7 @@ func _throw(at: Vector3, path: String) -> void:
 	p.last_taunt_ms = Time.get_ticks_msec() # it has made itself heard: no automatic taunt for a while
 	_remember(at, p.peer_id, VOICE)
 	print("[PH] %s threw its voice %.1f m away (%d left)" % [p.display_name, at.distance_to(p.global_position), p.throws_left])
-	_thrown.rpc(at, path, randi() % PH.TAUNT_KINDS)
+	_thrown.rpc(at, path, Progress.taunt_in(p.wear) if Progress.taunt_in(p.wear) >= 0 else randi() % PH.TAUNT_KINDS)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -294,7 +294,7 @@ func decoy_shot(at: Vector3, hunter := 0) -> void:
 func _thrown(at: Vector3, path: String, sound: int) -> void:
 	var tier: Dictionary = PH.TAUNT_TIERS[0]
 	var db := float(tier["db"])
-	Sfx.play_at(game, "taunt%d" % clampi(sound, 0, PH.TAUNT_KINDS - 1), at + Vector3.UP * 0.5, db, 6.0 + db * 0.5, true)
+	Sfx.play_at(game, "taunt%d" % clampi(sound, 0, PH.TAUNT_ALL - 1), at + Vector3.UP * 0.5, db, 6.0 + db * 0.5, true)
 	_heard(at)
 	var tall := 0.3
 	var d := get_node_or_null(NodePath(path)) as Node3D if not path.is_empty() else null

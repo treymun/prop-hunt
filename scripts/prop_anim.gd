@@ -37,6 +37,9 @@ var floats := false # a duck: bobs on the pond exactly like the look-alike ducks
 var label := 0 # which label a tin has
 
 
+var hat: Hats
+
+
 func setup(id: int, game: Node, tin := 0) -> void:
 	label = tin
 	host = game
@@ -48,6 +51,15 @@ func setup(id: int, game: Node, tin := 0) -> void:
 	vis = PropLibrary.make_visual(id, label)
 	add_child(vis)
 	Fx.prepare_break(id)
+
+
+## A hat from the locker on top (or none).
+func wear_hat(id: int) -> void:
+	if hat:
+		hat.queue_free()
+	hat = Hats.for_prop(vis, form, id)
+	if hat:
+		add_child(hat)
 
 
 ## The new shape springs up out of a squash and a quick spin.

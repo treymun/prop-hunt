@@ -49,6 +49,8 @@ static var _poses := {} # HandPoses.FINGERS, packed
 var sk: Skeleton3D
 var mesh: MeshInstance3D
 var gun: Node3D # what the hands hold (null = empty hands)
+var hat := 0 # Progress.HATS
+var gun_paint := 0 # Progress.PAINTS
 var gun_kind := -1 # 0 AK, 1 shotgun, 2 sniper rifle
 var mount: Node3D # the gun hangs here
 var _bone := PackedInt32Array()
@@ -198,6 +200,15 @@ static func dyed_material(mi: MeshInstance3D, c: Color) -> Material:
 	return _mats[key]
 
 
+## What this player put on in the locker (Progress).
+func dress_up(wear: int) -> void:
+	gun_paint = Progress.paint_in(wear)
+	Weapons.paint(gun, gun_paint)
+	if Progress.hat_in(wear) != hat:
+		hat = Progress.hat_in(wear)
+		Hats.on_person(self, sk, mesh, hat)
+
+
 func set_gun(kind: int) -> void:
 	if kind == gun_kind:
 		return
@@ -208,6 +219,7 @@ func set_gun(kind: int) -> void:
 	if kind >= 0:
 		gun = Weapons.make_sniper(true) if kind == 2 else (Weapons.make_shotgun(true) if kind == 1 else Weapons.make_ak47(true))
 		gun.position = HELD_AT[kind]
+		Weapons.paint(gun, gun_paint)
 		mount.add_child(gun)
 		MapWeather.dry(gun)
 	_raise = 0.0
@@ -800,6 +812,9 @@ func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6, power := 0.0) -> Hunt
 	var b := HunterBody.make(load(get_child(0).scene_file_path), -1)
 	b.name = "Fallen"
 	b.mesh.set_surface_override_material(0, mesh.get_surface_override_material(0))
+	if hat > 0:
+		b.hat = hat
+		Hats.on_person(b, b.sk, b.mesh, hat)
 	game.add_child(b)
 	b.global_transform = Transform3D(Basis(Vector3.UP, global_basis.get_euler().y), global_position)
 	b._d = _d.duplicate()
@@ -812,6 +827,7 @@ func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6, power := 0.0) -> Hunt
 	last_fall = Time.get_ticks_msec()
 	if gun:
 		var g := Weapons.make_sniper(true) if gun_kind == 2 else (Weapons.make_shotgun(true) if gun_kind == 1 else Weapons.make_ak47(true))
+		Weapons.paint(g, gun_paint)
 		FxBits.of(game).add(g, gun.global_transform.orthonormalized(), dir.normalized() * (0.5 + power) + dir.normalized().cross(Vector3.UP) * (1.1 if randf() < 0.5 else -1.1) + Vector3.UP * 0.5,
 			5.0, 0.035, 0.22, 3.0, true)
 	return b
@@ -884,6 +900,8 @@ func _process(delta: float) -> void:
 	_fall_pose()
 	if _dead > _fade_at:
 		mesh.transparency = clampf((_dead - _fade_at) / 0.7, 0.0, 1.0)
+		if hat > 0 and sk.has_node("HatBone"): # (its parts are opaque: it shrinks away instead)
+			sk.get_node("HatBone").get_child(0).scale = Vector3.ONE * maxf(1.0 - mesh.transparency, 0.02)
 	if _dead > _fade_at + 0.8:
 		queue_free()
 

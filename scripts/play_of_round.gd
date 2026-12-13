@@ -65,6 +65,7 @@ var _eye := Vector3.ZERO
 var _dir := Vector3.BACK
 var _dist := 3.0
 var _second := false
+var _side := 0.62 # which shoulder the camera looks over
 var _ran := 0.0 # s the film has run
 var _cut := 0.0
 var _shots := 0
@@ -414,6 +415,11 @@ func _move_actors(dt: float) -> void:
 		a.yaw = look.y
 
 
+func _wear(id: int) -> int:
+	var p: Node = game.get_player(id)
+	return p.wear if p != null else 0
+
+
 func _make_actor(id: int, code: int) -> Actor:
 	var a := Actor.new()
 	a.root = Node3D.new()
@@ -423,9 +429,11 @@ func _make_actor(id: int, code: int) -> Actor:
 		a.anim = PropAnim.new()
 		a.root.add_child(a.anim)
 		a.anim.setup(form, game, game.tin_label(id, form))
+		a.anim.wear_hat(Progress.hat_in(_wear(id)))
 	else:
 		a.body = PropLibrary.make_laststand_visual() if form == -1 else PropLibrary.make_hunter_visual(code >> 16, (code >> 13) & 3)
 		a.root.add_child(a.body)
+		a.body.dress_up(_wear(id))
 	if id == _film["star"] or id == _film["foe"]:
 		var label := Label3D.new()
 		label.text = Net.player_name(id)
@@ -477,6 +485,7 @@ func _act(e: Array) -> void:
 				Sfx.play_at(game, "break_" + PropFeel.material(v.anim.form), (e[3] as Vector3) + Vector3.UP * 0.5, -1.0)
 				Fx.break_prop(game, v.anim.form, Transform3D(yaw, e[3]), e[4], v.anim.label)
 				var who := PropLibrary.make_lobby_visual(absi(int(e[2])) % 10)
+				who.dress_up(_wear(int(e[2])))
 				game.add_child(who)
 				who.global_transform = Transform3D(yaw, e[3])
 				who.step(0.016, Vector3.ZERO, false, 0.0, v.yaw, false)
@@ -518,8 +527,13 @@ func _film_shoulder(delta: float, cut: bool) -> void:
 		return
 	var head: Vector3 = (w[0] as Vector3) + Vector3.UP * 1.62
 	var b := Basis(Vector3.UP, (w[1] as Vector2).y) * Basis(Vector3.RIGHT, clampf((w[1] as Vector2).x, -0.6, 0.5))
-	var want := b * Vector3(0.62, 0.22, 1.9)
 	var space := get_world_3d().direct_space_state
+	if cut: # over the shoulder with more room behind it
+		_side = 0.62
+		var right := RoundMoments._free(space, head, b * Vector3(0.62, 0.22, 1.9).normalized(), 2.3)
+		if right < 1.9 and RoundMoments._free(space, head, b * Vector3(-0.62, 0.22, 1.9).normalized(), 2.3) > right + 0.2:
+			_side = -0.62
+	var want := b * Vector3(_side, 0.22, 1.9)
 	var free := RoundMoments._free(space, head, want.normalized(), want.length() + 0.2) - 0.2
 	var eye := head + want.normalized() * clampf(free, 0.35, want.length())
 	var aim := head - b.z * 9.0

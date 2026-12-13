@@ -1376,6 +1376,11 @@ func _end_round(winner: int, text: String) -> void:
 		elif p.team == PH.Team.PROP and p.alive:
 			p.score += PH.SCORE_SURVIVE
 			survivors.append("%s (%s)" % [p.display_name, p.form_name()])
+	if not void_round:
+		for p in all_players(): # experience for the locker: everyone who was in it
+			if p.team != PH.Team.NONE:
+				var won: bool = p.team == winner and not (winner == PH.Team.HUNTER and _converted.has(p.peer_id))
+				_earned.rpc_id(p.peer_id, Progress.XP_PLAYED + Progress.XP_POINT * maxi(round_points(p), 0) + (Progress.XP_WON if won else 0))
 	# Recap lines under the headline.
 	var lines := PackedStringArray([text])
 	if _round_had_props:
@@ -1713,6 +1718,19 @@ func _publish_votes() -> void:
 
 
 ## Server: points a player scored since this round started.
+## Server -> one player: the round is over, this is what it was worth.
+@rpc("authority", "call_local", "reliable")
+func _earned(amount: int) -> void:
+	if not Progress.active():
+		return
+	var from := Progress.xp
+	Progress.xp += clampi(amount, 0, 1000)
+	Progress.save()
+	print("[PH] %s: +%d experience (level %d)" % [Net.local_name, amount, Progress.level()])
+	if hud:
+		hud.earned(from, Progress.xp)
+
+
 func round_points(p: Node) -> int:
 	return int(p.score) - int(_round_start_scores.get(p.display_name, p.score))
 

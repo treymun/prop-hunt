@@ -82,11 +82,11 @@ func caption_is_best() -> bool:
 
 
 func show_vote() -> bool:
-	return not running() or _t >= (VOTE_AT if _has_tour() else HEADLINE)
+	return not running() or not playing() and _t >= (VOTE_AT if _has_tour() else HEADLINE)
 
 
 func show_awards() -> bool:
-	return not running() or _t >= (BEST_UNTIL if _has_tour() else HEADLINE + 0.4)
+	return not running() or not playing() and _t >= (BEST_UNTIL if _has_tour() else HEADLINE + 0.4)
 
 
 func dark() -> float:
@@ -298,12 +298,12 @@ func _show_winners() -> void:
 	for s: Array in _spots:
 		if bool(s[3]):
 			var size := _size(s)
-			list.append([maxi(int(s[4]), -1), str(s[2]), game.tin_label(int(s[9]), int(s[4])), maxf(maxf(size.x, size.z), 0.7)])
+			list.append([maxi(int(s[4]), -1), str(s[2]), game.tin_label(int(s[9]), int(s[4])), maxf(maxf(size.x, size.z), 0.7), int(s[9])])
 	if list.is_empty():
 		var found := _spots.map(func(s: Array) -> int: return int(s[9])) # (a found prop that hunts on did not win)
 		for p: Node in game.all_players():
 			if p.team == PH.Team.HUNTER and not found.has(p.peer_id):
-				list.append([-2, str(p.display_name), int(p.look), 0.95])
+				list.append([-2, str(p.display_name), int(p.look), 0.95, p.peer_id])
 	list = list.slice(0, WINNERS_MAX)
 	var place: Array = []
 	while not list.is_empty():
@@ -335,6 +335,13 @@ func _show_winners() -> void:
 		else:
 			who = PropLibrary.make_hunter_visual(int(w[2]), -1)
 		_crowd.add_child(who)
+		var player: Node = game.get_player(int(w[4]))
+		if player != null and who is HunterBody:
+			(who as HunterBody).dress_up(player.wear)
+		elif player != null:
+			var hat := Hats.for_prop(who, int(w[0]), Progress.hat_in(player.wear))
+			if hat:
+				who.add_child(hat)
 		who.position = Vector3(x, 0, 0)
 		who.rotation.y = PI
 		_winners.append([who, 0.0, _winners.size() * 0.9, int(w[0]) >= 0])

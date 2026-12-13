@@ -309,6 +309,102 @@ static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool)
 	return root
 
 
+## Gun paint from the locker (Progress.PAINTS): looks only. The gun's own texture stays visible underneath.
+const PAINT_SHADER := "shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform int kind = 1;
+varying vec3 at;
+varying vec3 side;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void vertex() {
+	at = VERTEX;
+	side = NORMAL;
+}
+void fragment() {
+	vec3 own = texture(tex, UV).rgb;
+	float light = dot(own, vec3(0.3, 0.59, 0.11));
+	float worn = clamp(0.55 + light * 2.6, 0.5, 1.35); // dark corners and scratches of the real gun
+	float wood = smoothstep(0.35, 0.6, (max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b))) / max(max(own.r, max(own.g, own.b)), 0.02));
+	float n = noise(at * 24.0) * 0.65 + noise(at * 51.0 + 7.0) * 0.35;
+	vec3 c = vec3(0.5);
+	float metal = 0.1;
+	float rough = 0.55;
+	vec3 glow = vec3(0.0);
+	if (kind == 1) { // snow: white with grey-blue patches
+		c = mix(vec3(0.86, 0.89, 0.92), vec3(0.42, 0.5, 0.58), step(0.54, n));
+		c = mix(c, vec3(0.2, 0.25, 0.31), step(0.67, n));
+	} else if (kind == 2) { // jungle
+		c = mix(vec3(0.2, 0.27, 0.1), vec3(0.42, 0.38, 0.2), step(0.5, n));
+		c = mix(c, vec3(0.07, 0.11, 0.05), step(0.62, n));
+		c = mix(c, vec3(0.2, 0.12, 0.06), step(noise(at * 30.0 + 31.0), 0.3));
+	} else if (kind == 3) { // candy: pink and white barber stripes
+		float s = fract((at.z + at.y * 0.8) * 17.0);
+		c = mix(vec3(0.95, 0.2, 0.5), vec3(0.97, 0.93, 0.95), smoothstep(0.48, 0.52, s) - smoothstep(0.96, 1.0, s));
+		rough = 0.22;
+	} else if (kind == 4) { // tiger
+		float s = abs(fract(at.z * 13.0 + (n - 0.5) * 1.5 + abs(at.y) * 3.0) - 0.5) * 2.0;
+		c = mix(vec3(0.95, 0.45, 0.06), vec3(0.04, 0.03, 0.03), smoothstep(0.52, 0.6, s + n * 0.25));
+	} else if (kind == 5) { // carbon: a fine weave with red trim where the wood was
+		vec2 w = floor(at.zy * 260.0);
+		c = mix(vec3(0.035), vec3(0.11), mod(w.x + w.y, 2.0));
+		c = mix(c, vec3(0.6, 0.03, 0.03), wood * 0.9);
+		metal = 0.5;
+		rough = 0.3;
+	} else if (kind == 6) { // neon: black with glowing lines
+		float g = max(smoothstep(0.9, 0.97, abs(fract(at.z * 11.0 - at.y * 5.0) - 0.5) * 2.0), smoothstep(0.93, 0.99, abs(fract(at.y * 21.0 + 0.3) - 0.5) * 2.0) * 0.7);
+		c = vec3(0.03, 0.03, 0.05);
+		vec3 hue = mix(vec3(0.05, 0.95, 1.0), vec3(1.0, 0.1, 0.85), smoothstep(-0.45, 0.25, at.z));
+		glow = hue * g * 1.8;
+		c += hue * g * 0.5;
+		rough = 0.35;
+	} else { // gold
+		c = mix(vec3(1.0, 0.7, 0.24), vec3(0.85, 0.48, 0.14), wood);
+		metal = 1.0;
+		rough = 0.26;
+		worn = clamp(0.75 + light * 1.4, 0.7, 1.15);
+	}
+	ALBEDO = c * worn;
+	METALLIC = metal;
+	ROUGHNESS = clamp(rough + (texture(orm, UV).g - 0.5) * 0.25, 0.08, 1.0);
+	EMISSION = glow + (kind == 7 ? c * 0.05 : vec3(0.0));
+	NORMAL_MAP = texture(bumps, UV).rgb;
+}"
+static var _paints := {} # [material, paint] -> ShaderMaterial
+
+
+static func paint(gun: Node3D, which: int) -> void:
+	if gun == null or DisplayServer.get_name() == "headless":
+		return
+	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		if src == null or src.albedo_texture == null: # (the plain gun without its model)
+			continue
+		if which <= 0:
+			mi.material_override = null
+			continue
+		var key := [src, which]
+		if not _paints.has(key):
+			var m := ShaderMaterial.new()
+			m.shader = Fx.shader("gun_paint", PAINT_SHADER)
+			m.set_shader_parameter("tex", src.albedo_texture)
+			m.set_shader_parameter("orm", src.roughness_texture)
+			m.set_shader_parameter("bumps", src.normal_texture)
+			m.set_shader_parameter("kind", which)
+			_paints[key] = m
+		mi.material_override = _paints[key]
+
+
 static func material(key: String) -> Material:
 	if _materials.has(key):
 		return _materials[key]

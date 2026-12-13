@@ -23,6 +23,7 @@ var _awards_root: VBoxContainer
 var _awards_cards: VBoxContainer
 var _awards_text := "-" # the recap lines the cards were made from
 var _awards: Array = []
+var _level_card: LevelCard # experience after a round
 var _cards: MomentCards # the staged moments: headline, hiding places, found by, Last Stand
 var _intro: Label
 var _intro_left := 0.0
@@ -169,6 +170,9 @@ func _ready() -> void:
 	voices.game = game
 	voices.name = "Voices"
 	add_child(voices)
+	_level_card = LevelCard.new()
+	_level_card.name = "LevelCard"
+	add_child(_level_card)
 
 	_low_hp = ColorRect.new()
 	var lm := ShaderMaterial.new()
@@ -603,7 +607,8 @@ func set_match_results(d: Dictionary) -> void:
 		var photo := MomentCards.WinnerPhoto.new()
 		var ids := Net.players.keys()
 		ids.sort()
-		photo.build(maxi(ids.find(int(mvp.get("id", 0))), 0), int(mvp.get("form", -1)), Vector2(292, 246))
+		photo.build(maxi(ids.find(int(mvp.get("id", 0))), 0), int(mvp.get("form", -1)), Vector2(292, 246),
+			game.get_player(int(mvp.get("id", 0))).wear if game.get_player(int(mvp.get("id", 0))) else 0)
 		mcol.add_child(photo)
 		var tag := UiTheme.dymo_label("MATCH MVP", 17, UiTheme.RED)
 		tag.position = Vector2(6, 6)
@@ -868,6 +873,11 @@ func _board_chip(text: String, color: Color) -> Label:
 	return chip
 
 
+## The round gave this much experience (game.gd _earned).
+func earned(from: int, to: int) -> void:
+	_level_card.earned(from, to)
+
+
 func _create_board_row(id: int) -> void:
 	var row := PanelContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -904,6 +914,9 @@ func _create_board_row(id: int) -> void:
 	name.clip_text = true
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_box.add_child(name)
+	var level := _board_chip("", UiTheme.GREEN)
+	level.visible = false
+	name_box.add_child(level)
 	var host := _board_chip("HOST", UiTheme.DYMO)
 	host.visible = false
 	name_box.add_child(host)
@@ -918,7 +931,7 @@ func _create_board_row(id: int) -> void:
 	var ping := _board_cell(h, 72, "-", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 16)
 
 	_board_row_nodes[id] = row
-	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "host": host, "you": you,
+	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "level": level, "host": host, "you": you,
 		"team": team, "score": score, "finds": finds, "deaths": deaths, "taunts": taunts,
 		"ping": ping, "style": st}
 
@@ -965,6 +978,9 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	var name: Label = labels["name"]
 	name.text = str(p.display_name)
 	name.label_settings.font_color = UiTheme.INK
+	var level: Label = labels["level"]
+	level.visible = Progress.level_in(p.wear) > 0
+	level.text = "LV %d" % Progress.level_in(p.wear)
 	var host: Label = labels["host"]
 	host.visible = p.peer_id == 1
 	var you: Label = labels["you"]
@@ -1633,6 +1649,7 @@ func _process(_delta: float) -> void:
 		_recap.text = ""
 		_new_hint.visible = false
 	_cards.visible = true
+	_level_card.update(_delta, game.phase == PH.Phase.LOBBY or (moments.running() and moments.show_vote()) or (game.phase == PH.Phase.MATCH_OVER and _results_root.visible))
 	var staged := _cards.update(_delta, dying, show_board, result)
 	if staged: # the moment has the screen to itself: the everyday panels wait
 		_intro_left = 0.0

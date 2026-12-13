@@ -169,7 +169,8 @@ const FREE_CAM_SPEED := 12.0
 const FREE_CAM_FAST_MULT := 3.0
 const FREE_CAM_BOT_FLIGHT := 0.8 # --bot-freecam test hook: seconds of fast climbing
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
-const TAUNT_KINDS := 6 # number of taunt sounds (Sfx "taunt0".."taunt5")
+const TAUNT_KINDS := 6 # taunt sounds everybody has (Sfx "taunt0".."taunt5")
+const TAUNT_ALL := 10 # and the ones from the locker (Progress.TAUNTS)
 # The taunt wheel (1.17.0): hold the taunt key, pick a size, release. Bigger taunts are louder and
 # longer (more sounds in a row, a longer "?" over the prop for hunters) and score more; the cooldown
 # after a taunt follows its size, so big ones score a little faster but give the prop away more.

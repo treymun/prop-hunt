@@ -143,6 +143,11 @@ var model: Node3D
 var _visual_key := ""
 var collision: CollisionShape3D
 var name_label: Label3D
+var wear := 0: # owner: level, hat, gun paint and favourite taunt in one number (Progress.pack, synced in InputSync)
+	set(v):
+		if v != wear:
+			wear = v
+			_dress_up()
 var view_gun: Node3D # first-person gun, only shown to the local hunter
 var shotgun_view: Node3D # first-person shotgun for hunters (weapon 1)
 var sniper_view: Node3D # first-person rifle for an armed (Last Stand) prop
@@ -345,9 +350,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -445,12 +450,15 @@ func _apply_form() -> void:
 				body = PropLibrary.make_lobby_visual(_lobby_slot())
 				_wave_in = randf_range(0.6, 1.6) # hello
 			model.add_child(body)
+			body.dress_up(wear)
 			_held = -1
 			_anim_prev_pos = global_position
 		else:
 			prop_anim = PropAnim.new()
 			prop_anim.setup(form, _game(), label)
 			model.add_child(prop_anim)
+			prop_anim.wear_hat(Progress.hat_in(wear))
+			_show_hat()
 			if morphing:
 				prop_anim.pop()
 				Fx.morph_puff(_game(), global_position, PropLibrary.size(form))
@@ -577,6 +585,7 @@ func _process(_delta: float) -> void:
 	_update_flashlight_battery(_delta)
 	_update_heartbeat()
 	if is_multiplayer_authority():
+		wear = Progress.pack() if Progress.active() else (Progress.bot_pack(str(display_name)) if Net.args.has("practice-bot") else 0)
 		var room := MapBuilder.room_at(_game().map_id, global_position)
 		if room != _last_room:
 			_last_room = room
@@ -1051,6 +1060,30 @@ func _lobby_slot() -> int:
 	return maxi(ids.find(peer_id), 0)
 
 
+## Something else was picked in the locker.
+func _dress_up() -> void:
+	if not _built or not is_inside_tree():
+		return
+	if body != null:
+		body.dress_up(wear)
+	if prop_anim != null:
+		prop_anim.wear_hat(Progress.hat_in(wear))
+		_show_hat()
+	if is_multiplayer_authority():
+		for g in [view_gun, shotgun_view, sniper_view]:
+			Weapons.paint(g, Progress.paint_in(wear))
+
+
+## A hunter who is still in the game never sees the hat on a prop.
+func _show_hat() -> void:
+	if prop_anim == null or prop_anim.hat == null:
+		return
+	var game := _game()
+	var me: Node = game.local_player()
+	prop_anim.hat.visible = me != null and not (me.team == PH.Team.HUNTER and me.alive
+		and (game.phase == PH.Phase.HIDING or game.phase == PH.Phase.HUNTING))
+
+
 func _animate_prop(delta: float, vel: Vector3) -> void:
 	var w := 1.0 - exp(-delta * 10.0) # a hit's jolt (flinch) settles back
 	model.rotation.z = lerp_angle(model.rotation.z, 0.0, w)
@@ -1058,6 +1091,7 @@ func _animate_prop(delta: float, vel: Vector3) -> void:
 	model.scale = model.scale.lerp(Vector3.ONE, w)
 	if DisplayServer.get_name() == "headless" or not alive:
 		return
+	_show_hat()
 	var yaw := model.rotation.y
 	var rate := angle_difference(_anim_prev_yaw, yaw) / maxf(delta, 0.0001)
 	_anim_prev_yaw = yaw
@@ -1085,6 +1119,7 @@ func death_show(pos: Vector3, dir: Vector3, power := 0.0) -> void:
 		Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir, game.tin_label(peer_id, current_form()))
 		# ...and the person who was hiding tumbles out of it.
 		var who := PropLibrary.make_lobby_visual(_lobby_slot())
+		who.dress_up(wear)
 		game.add_child(who)
 		who.global_transform = Transform3D(yaw, pos)
 		who.step(0.016, Vector3.ZERO, false, 0.0, model.rotation.y, false)
@@ -1741,6 +1776,7 @@ func _animate_reload(on: bool) -> void:
 	if _reload_mag == null:
 		_reload_mag = Weapons.make_ak_mag()
 		view_gun.add_child(_reload_mag)
+		Weapons.paint(_reload_mag, Progress.paint_in(wear))
 	_reload_mag.visible = false
 	var mag := view_gun.get_node_or_null("Mag") as Node3D # primitive gun only (--no-gun-models)
 	if not on:
@@ -2288,6 +2324,10 @@ func server_taunt(award: bool, tier := 0) -> void:
 	var kinds: Array = []
 	var bag := range(PH.TAUNT_KINDS)
 	bag.shuffle()
+	var favourite := Progress.taunt_in(wear)
+	if favourite >= 0: # the one from the locker comes first
+		bag.erase(favourite)
+		bag.push_front(favourite)
 	for i in int(PH.TAUNT_TIERS[tier]["sounds"]):
 		kinds.append(bag[i]) # different sounds back to back
 	_taunt.rpc(kinds, auto, tier)
@@ -2350,7 +2390,7 @@ func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
 			await get_tree().create_timer(0.62).timeout
 			if not is_instance_valid(self) or not is_inside_tree() or not alive or armed:
 				return # armed half way through a big taunt: the rest of it is not heard
-		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_KINDS - 1),
+		Sfx.play_at(game, "taunt%d" % clampi(int(kinds[i]), 0, PH.TAUNT_ALL - 1),
 			global_position + Vector3.UP * 0.5, db, 6.0 + db * 0.5, not is_multiplayer_authority())
 
 
