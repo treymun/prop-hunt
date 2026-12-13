@@ -125,6 +125,9 @@ var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
 var _kill_cam_weapon := ""
 var _gun_away := false # round over: no gun in the view
+var _stand_left := 0.0
+var _stand_phase := -1
+var _mirrored := false # our own body is up for the mirror (show_in_mirror)
 var _body_shown := false # the camera is not in our head: draw our own body
 var _scan_glow: Node3D # local-only scanner glow on this prop
 var _health_tag: Label3D # local-only health readout above a prop the local hunter hit
@@ -273,6 +276,7 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	camera = Camera3D.new()
 	camera.name = "Camera"
 	camera.fov = Settings.fov
+	camera.cull_mask &= ~Mirrors.SELF
 	spring.add_child(camera)
 	MapWeather.dry(camera)
 	flashlight = SpotLight3D.new()
@@ -580,6 +584,14 @@ func _process(_delta: float) -> void:
 		_health_tag_left = maxf(_health_tag_left - _delta, 0.0)
 		if _health_tag: # (not through the LAST STAND banner)
 			_health_tag.visible = _health_tag_left > 0.0 and not _game().hud.covered()
+	if Net.args.has("stand") and is_multiplayer_authority(): # screenshot hook: x,y,z[,yaw,pitch], a second into every phase
+		_stand_left = 1.2 if _stand_phase != _game().phase else _stand_left - get_process_delta_time()
+		_stand_phase = _game().phase
+		if _stand_left > -0.3 and _stand_left <= 0.0:
+			var v := str(Net.args["stand"]).split_floats(",")
+			global_position = Vector3(v[0], v[1], v[2])
+			velocity = Vector3.ZERO
+			head.rotation = Vector3(deg_to_rad(v[4]) if v.size() > 4 else 0.0, deg_to_rad(v[3]) if v.size() > 3 else 0.0, 0.0)
 	if Net.args.has("look-yaw") and is_multiplayer_authority() and not _look_hook_done: # screenshot hook
 		_look_hook_done = true
 		head.rotation.y = deg_to_rad(float(Net.args["look-yaw"]))
@@ -1307,6 +1319,27 @@ func put_gun_away(away: bool) -> void:
 		return
 	_body_shown = false
 	_apply_form()
+
+
+## Owner in first person: our own body stands where we stand, but only the mirror in front of us sees it. Called
+## every frame while a mirror shows the room.
+func show_in_mirror(on: bool) -> void:
+	var own_eyes := is_multiplayer_authority() and alive and spring.spring_length == 0.0 and not _body_shown
+	on = on and own_eyes
+	if not on and not _mirrored:
+		return
+	_mirrored = on
+	for n: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		if on and n.layers != Mirrors.SELF:
+			n.set_meta("was", [n.layers, n.cast_shadow])
+			n.layers = Mirrors.SELF
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif not on and n.has_meta("was"):
+			n.layers = n.get_meta("was")[0]
+			n.cast_shadow = n.get_meta("was")[1]
+			n.remove_meta("was")
+	if on or own_eyes:
+		model.visible = on
 
 
 ## The camera is elsewhere: our own body stands where we stand.

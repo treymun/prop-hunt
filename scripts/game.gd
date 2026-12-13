@@ -295,6 +295,11 @@ func _ready() -> void:
 	tumble.name = "Tumble"
 	tumble.game = self
 	add_child(tumble)
+	if DisplayServer.get_name() != "headless":
+		var mirrors := Mirrors.new()
+		mirrors.name = "Mirrors"
+		mirrors.game = self
+		add_child(mirrors)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -1059,6 +1064,9 @@ func _change_night(on: bool) -> void:
 func _apply_weather() -> void:
 	if _map:
 		MapBuilder.apply_weather(_map, map_id, weather, night)
+	var mirrors := get_node_or_null("Mirrors") as Mirrors
+	if mirrors:
+		mirrors.refresh()
 	_refresh_weather_fx()
 	if weather != PH.WEATHER_OFF:
 		var view := ""

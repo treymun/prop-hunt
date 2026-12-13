@@ -1209,6 +1209,10 @@ static func _make_model_visual(id: int, scene: PackedScene) -> Node3D:
 	holder.name = "Visual"
 	model.transform = _model_fit[id] * model.transform
 	holder.add_child(model)
+	if str(PROPS[id]["name"]) == "Floor Mirror" and DisplayServer.get_name() != "headless":
+		var glass := Mirrors.pane(Vector2(0.238, 1.31)) # over the model's own pane, which leans a little
+		glass.transform = Transform3D(Basis(Vector3.RIGHT, 0.1022), Vector3(0.0015, 0.9, 0.0875))
+		holder.add_child(glass)
 	return holder
 
 

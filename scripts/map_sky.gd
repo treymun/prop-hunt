@@ -121,4 +121,4 @@ static func style(map: Node3D, d: Dictionary, night: bool, weather: int) -> void
 	m.set_shader_parameter("drift", 0.009 if wet else 0.004)
 	m.set_shader_parameter("night", 1.0 if night else 0.0)
 	# the moon stands where the moonlight comes from
-	m.set_shader_parameter("moon_dir", Basis.from_euler(Vector3(deg_to_rad(-62), deg_to_rad(-40), 0)).z)
+	m.set_shader_parameter("moon_dir", Basis.from_euler(MapLight.MOON * (PI / 180.0)).z)

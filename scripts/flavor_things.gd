@@ -21,8 +21,8 @@ const WHITE := Color(0.92, 0.92, 0.9)
 const STEEL := Color(0.7, 0.72, 0.75)
 const INK := Color(0.1, 0.1, 0.11)
 const FLAGS := [Color(0.86, 0.25, 0.22), Color(0.95, 0.76, 0.2), Color(0.2, 0.55, 0.72), Color(0.35, 0.66, 0.36), Color(0.93, 0.5, 0.2)]
-## A mirror shows a plain room that moves as you walk past: a floor, walls with doorways, a ceiling. (A real
-## reflection would need the room drawn twice, and showing players in it would give them away.)
+## A shiny ball shows a plain room that moves as you walk past: a floor, walls with doorways, a ceiling. (Flat
+## mirrors are Mirrors.pane: the nearest one shows the real room.)
 const MIRROR := """
 shader_type spatial;
 render_mode diffuse_burley;
@@ -47,6 +47,7 @@ render_mode unshaded, shadows_disabled;
 void fragment() { ALBEDO = pow(COLOR.rgb, vec3(2.2)) * 1.7; }
 """
 
+var panes: Array = [] # [place, size] of flat mirrors
 var _o := Vector3.ZERO
 var _b := Basis.IDENTITY
 
@@ -203,7 +204,7 @@ func _towels() -> void:
 
 func _mirror(w := 0.56) -> void:
 	cube(Vector3(0, 0, 0.012), Vector3(w, 0.8, 0.024), STEEL, "metal")
-	sheet("mirror", Color.WHITE, _p(Vector3(-w * 0.5 + 0.02, -0.38, 0.026)), _p(Vector3(w * 0.5 - 0.02, -0.38, 0.026)), _p(Vector3(w * 0.5 - 0.02, 0.38, 0.026)), _p(Vector3(-w * 0.5 + 0.02, 0.38, 0.026)))
+	panes.append([Transform3D(_b, _p(Vector3(0, 0, 0.027))), Vector2(w - 0.04, 0.76)])
 
 
 func _mirror_wide() -> void:
@@ -763,6 +764,11 @@ func commit(parent: Node3D, label: String, shadows := false) -> void:
 	var root := Node3D.new()
 	root.name = label
 	parent.add_child(root)
+	if DisplayServer.get_name() != "headless":
+		for p: Array in panes:
+			var g := Mirrors.pane(p[1])
+			g.transform = p[0]
+			root.add_child(g)
 	for kind: String in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = kind if kind != "" else "plain"

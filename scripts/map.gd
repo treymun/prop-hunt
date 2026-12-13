@@ -41,7 +41,7 @@ extends RefCounted
 ##   night_lamps: [[Vector3 pos, Color, range, energy]] (optional; replaces the generic night lamp grid; [] = none)
 ##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
 ##   arts: [[Vector3 centre, Vector3 facing, float w, float h]]  a picture or poster (scripts/map_art.gd)
-##   wall_panels: [[Vector3 center, Vector3 size, Color, mat?]]  non-colliding accent panels
+##   wall_panels: [[Vector3 center, Vector3 size, Color, mat?]]  non-colliding accent panels (mat "mirror": 5th value = the way it faces)
 ##   solids: [[Vector3 center, Vector3 size, Color, mat?]]        extra solid boxes (headers, upper infill)
 ##   windows: [[Vector3 center, Vector3 size, yaw, clear_or_sides?]]  windows with frames; a bool 4th
 ##            value = clear glass (real openings), an int = sides (2 mirrors frame/sill both ways)
@@ -2323,7 +2323,7 @@ static func _def_office() -> Dictionary:
 	for mz: float in [16.14, 20.14]: # mirrors over the basins
 		for mx: float in [-16.6, -15.7, -14.8]:
 			panels.append([Vector3(mx, 1.6, mz), Vector3(0.6, 0.8, 0.02), charcoal, "painted_metal"])
-			panels.append([Vector3(mx, 1.6, mz + 0.012), Vector3(0.54, 0.74, 0.02), Color(0.7, 0.78, 0.82), "glass"])
+			panels.append([Vector3(mx, 1.6, mz + 0.012), Vector3(0.54, 0.74, 0.02), Color(0.7, 0.78, 0.82), "mirror", Vector3(0, 0, 1)])
 	# Meeting rooms: whiteboards on the north walls.
 	for wb: Array in [[Vector3(19.4, 1.65, -15.88), 3.0], [Vector3(19.5, 1.65, -7.88), 2.4]]:
 		panels.append([wb[0], Vector3(float(wb[1]) + 0.08, 1.18, 0.03), Color(0.62, 0.64, 0.66), "metal"])
@@ -3519,7 +3519,8 @@ static func _def_house() -> Dictionary:
 		var mp: Vector3 = mr[0]
 		var msz := Vector3(0.03, 0.8, 0.6) if bool(mr[1]) else Vector3(0.6, 0.8, 0.03)
 		panels.append([mp, msz + Vector3(0.0, 0.1, 0.0) + (Vector3(0, 0, 0.1) if bool(mr[1]) else Vector3(0.1, 0, 0)), trim, "metal"])
-		panels.append([mp + (Vector3(0.012 if mp.x < -10.0 else -0.012, 0, 0) if bool(mr[1]) else Vector3(0, 0, 0.012)), msz, Color(0.72, 0.86, 0.92), "glass"])
+		panels.append([mp + (Vector3(0.012 if mp.x < -10.0 else -0.012, 0, 0) if bool(mr[1]) else Vector3(0, 0, 0.012)), msz, Color(0.72, 0.86, 0.92), "mirror",
+			Vector3(1.0 if mp.x < -10.0 else -1.0, 0, 0) if bool(mr[1]) else Vector3(0, 0, 1)])
 	# Washing line between two posts behind the house, a few things pegged out.
 	for wp: float in [-3.0, 3.0]:
 		panels.append([Vector3(wp, 1.1, -14.5), Vector3(0.08, 2.2, 0.08), Color(0.6, 0.6, 0.62), "metal"])
@@ -5940,7 +5941,7 @@ static func _def_playground() -> Dictionary:
 		[Vector3(18, 1.0, -21.79), Vector3(7.4, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
 		[Vector3(15.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
 		[Vector3(20.5, 1.0, -16.21), Vector3(2.9, 1.8, 0.02), Color(0.7, 0.8, 0.82)],
-		[Vector3(14.21, 1.65, -18.1), Vector3(0.02, 0.8, 2.2), Color(0.55, 0.7, 0.8)],
+		[Vector3(14.21, 1.65, -18.1), Vector3(0.02, 0.8, 2.2), Color(0.55, 0.7, 0.8), "mirror", Vector3(1, 0, 0)],
 		[Vector3(16.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
 		[Vector3(20.0, 2.54, -19.0), Vector3(1.2, 0.02, 0.4), Color(0.95, 0.95, 0.88)],
 		[Vector3(16.4, 2.85, -19.2), Vector3(1.1, 0.2, 0.7), Color(0.42, 0.44, 0.46)],
@@ -8302,7 +8303,7 @@ static func _def_school() -> Dictionary:
 	panels.append([Vector3(7.75, 1.02, -18.95), Vector3(0.05, 0.24, 0.05), Color(0.62, 0.64, 0.66), "metal"])
 	panels.append([Vector3(7.66, 1.12, -18.95), Vector3(0.18, 0.05, 0.05), Color(0.62, 0.64, 0.66), "metal"])
 	panels.append([Vector3(7.77, 1.75, -18.95), Vector3(0.03, 0.7, 0.85), frame, "wood"])
-	panels.append([Vector3(7.75, 1.75, -18.95), Vector3(0.02, 0.6, 0.75), Color(0.62, 0.76, 0.86), "glass"])
+	panels.append([Vector3(7.75, 1.75, -18.95), Vector3(0.02, 0.6, 0.75), Color(0.62, 0.76, 0.86), "mirror", Vector3(-1, 0, 0)])
 	panels.append([Vector3(7.73, 1.3, -18.3), Vector3(0.1, 0.25, 0.2), Color(0.8, 0.8, 0.78), "painted"])
 	panels.append([Vector3(7.74, 2.9, -6.0), Vector3(0.06, 0.26, 1.7), Color(0.93, 0.93, 0.9), "painted"])
 	panels.append([Vector3(7.7, 2.9, -6.0), Vector3(0.03, 0.1, 1.1), Color(0.55, 0.55, 0.52), "metal"])
@@ -8442,7 +8443,7 @@ static func _def_school() -> Dictionary:
 	# Toilet mirrors over the sinks, and the nurse's eye chart.
 	for ox2: float in [0.0, 24.4]:
 		for mz2: float in [-3.3, -2.5, -1.7]:
-			panels.append([Vector3(-16.62 + ox2, 1.65, mz2), Vector3(0.02, 0.7, 0.55), Color(0.7, 0.8, 0.86), "glass"])
+			panels.append([Vector3(-16.62 + ox2, 1.65, mz2), Vector3(0.02, 0.7, 0.55), Color(0.7, 0.8, 0.86), "mirror", Vector3(-1, 0, 0)])
 		# tiled wall behind the stalls (it also keeps auto wall decor out of the toilets)
 		panels.append([Vector3(-20.2 + ox2, 1.25, -3.785), Vector3(7.2, 2.3, 0.02), Color(0.78, 0.84, 0.86), "tile"])
 	panels.append([Vector3(-13.38, 1.9, -0.8), Vector3(0.02, 0.9, 0.6), Color(0.95, 0.95, 0.92), "painted"])
@@ -8991,6 +8992,9 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		if pk == "clock": # hands that move (see _wall_clock)
 			if life:
 				life.clock(p[0], p[4], p[5])
+		elif pk == "mirror": # a pane that shows the room, facing p[4]
+			_visual_box(map, p[0], p[1], Color(0.62, 0.68, 0.7), "metal")
+			_mirror(map, p[0], p[1], p[4])
 		elif pk == "washing" and life:
 			life.cloth(p[0], p[1], p[2])
 		else:
@@ -9879,19 +9883,19 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	var sun_color: Color = d["sun_color"]
 	var sun_energy := 1.1
 	if night:
-		top = Color(0.015, 0.02, 0.06)
-		horizon = Color(0.05, 0.07, 0.14)
-		ground_horizon = Color(0.03, 0.04, 0.09)
-		sky_energy = 0.5
+		top = Color(0.03, 0.045, 0.12) # (1.27.0: a moonlit night; outside it was close to black)
+		horizon = Color(0.13, 0.18, 0.33)
+		ground_horizon = Color(0.05, 0.07, 0.14)
+		sky_energy = 0.6
 		ground_energy = 0.4
 		glow = PH.GRAPHICS_GLOW_NIGHT
 		glow_threshold = 1.15
 		exposure = PH.GRAPHICS_EXPOSURE_NIGHT
-		fog_color = Color(0.05, 0.07, 0.13) # thin blue haze so the dark corners still read as depth
+		fog_color = Color(0.08, 0.11, 0.2) # thin blue haze so the dark corners still read as depth
 		fog_density = 0.004
-		sun_rot = Vector3(-62, -40, 0)
-		sun_color = Color(0.62, 0.72, 1.0)
-		sun_energy = 0.16 # moonlight
+		sun_rot = MapLight.MOON
+		sun_color = Color(0.6, 0.72, 1.0)
+		sun_energy = PH.MOONLIGHT
 	if weather != PH.WEATHER_OFF: # grey, wet sky and a dimmer sun
 		top = top.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND).darkened(0.12)
 		horizon = horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)
@@ -10308,6 +10312,14 @@ static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thick
 
 
 ## A flat, non-colliding decorative box: trim, beams, accent panels and signs.
+static func _mirror(map: Node3D, center: Vector3, size: Vector3, facing: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var g := Mirrors.pane(Vector2(maxf(size.x, size.z), size.y))
+	g.transform = Transform3D(Basis(Vector3.UP.cross(facing), Vector3.UP, facing), center + facing * (absf(size.dot(facing)) * 0.5 + 0.004))
+	map.add_child(g)
+
+
 static func _visual_box(map: Node3D, center: Vector3, size: Vector3, color: Color, kind := "") -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size

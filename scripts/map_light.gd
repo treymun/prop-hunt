@@ -32,6 +32,8 @@ const PROBE_MIN_AREA := 24.0 # m2: rooms smaller than this borrow their neighbou
 const PROBE_MAX := 14
 ## Visual layer of things that sway all the time. Room lamps leave them out of their shadows: the leaves of
 ## a whole map are one mesh, so every lamp it reaches would draw its shadows again on every frame.
+const MOON := Vector3(-41, -40, 0) # where the moonlight comes from: low enough to fall on walls and to edge what stands against it
+const NIGHT_AIR := 0.3 # light from the night sky that reaches everywhere, on top of the map's own
 const SWAYING := 4
 const DECALS_ON := 1 | SWAYING # what bullet marks, scorch, snow and wet ground lie on (hunters are on 2)
 const SHADOW_ROOM_AREA := 20.0 # High: rooms at least this big get a lamp with shadows...
@@ -57,7 +59,7 @@ static func place(light: OmniLight3D, map_id: int, night: bool, ceiling: float) 
 static func ambient(env: Environment, map_id: int, night: bool) -> void:
 	var l := look(map_id)
 	env.ambient_light_color = l["ambient"] if not night else (l["ambient"] as Color).lerp(Color(0.5, 0.62, 1.0), 0.6)
-	env.ambient_light_energy = float(l["night"] if night else l["day"])
+	env.ambient_light_energy = float(l["night"]) + NIGHT_AIR if night else float(l["day"])
 	env.ambient_light_sky_contribution = float(l["sky"]) if not night else 0.15
 
 
