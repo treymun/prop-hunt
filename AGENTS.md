@@ -190,7 +190,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Scenario Z: lag compensation - `tools/lag_comp_check.gd` (ray-vs-shape maths and the rewind cap), then a
    hunter bot whose shots are held back 200 ms fires at a strafing prop: with lag compensation at least 80%
    hit, without it at most half do. Scenario X: the taunt wheel (big/medium/small score +3/+2/+1 and are
-   heard as 3/2/1 sounds, a too-early taunt is refused), each team's three first-time tips, and
+   heard as 3/2/1 sounds, a too-early taunt is refused), each team's first-time tips (props four, hunters three), and
    `tools/tuning_check.gd` (grenade falloff, taunt sizes); since 1.18.0 also the muffled hiding music, the
    last-30-s intensity layer and a footstep/taunt muffled by a wall. Scenario P: the dedicated lobby -
    the countdown starts over on each join, "X joined"/"X left" feed lines, the automatic hunt time, a spawn

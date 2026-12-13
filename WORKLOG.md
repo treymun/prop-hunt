@@ -1870,4 +1870,7 @@ settings", then "also can you add proximity chat so the prop can use that as a t
 - Found: two players leaving in the same moment logged a send error on the server; the "X left" line now waits a frame.
 - Exports leave `docs/`, `builds/` and `server/` out: old pictures from `builds/` had been packed into the game.
 Protocol changed (synced `wear`, new RPCs), so the version is 1.24.0 and the official server must be redeployed with it.
+Checked: the full smoke test once. It failed on C and W (luck and timing: the rain test's client joined after the snow
+command) and X (the test expected three prop tips, there are four now), and showed one real bug, a script error when a
+listen host's socket fails. After the fixes X, P, SK x3 and W x3 passed, C three of four.
 Not checked: a real microphone with real people, how loud voices are against the game, the new sounds by ear.

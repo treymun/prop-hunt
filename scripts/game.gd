@@ -2594,9 +2594,9 @@ func _chat(from: String, text: String) -> void:
 
 ## Server: a feed line to everyone but one peer (the one joining or leaving).
 func _feed_others(skip_id: int, text: String) -> void:
-	print("[PH] feed (others): %s" % text)
-	if multiplayer.multiplayer_peer == null:
+	if not is_inside_tree() or multiplayer.multiplayer_peer == null: # (called a frame late: the game may be over by now)
 		return
+	print("[PH] feed (others): %s" % text)
 	var connected := multiplayer.get_peers()
 	for id: int in Net.players.keys():
 		if id != skip_id and (id == 1 or id in connected):

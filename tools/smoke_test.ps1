@@ -802,9 +802,10 @@ if ($Only -eq "" -or $Only -eq "X") {
         -and $ht -match "Taunter taunted \(small, 1 sound\)") "X: the hunter did not hear the three taunt sizes"
     Check ($st -match "Loudmouth: Taunter \(3 taunts\)") "X: the round awards did not count the three taunts"
     foreach ($i in 1..3) {
-        Check ($tt -match "Taunter: tip \(prop $i/3\)") "X: the prop never got tip $i of 3"
+        Check ($tt -match "Taunter: tip \(prop $i/4\)") "X: the prop never got tip $i of 4"
         Check ($ht -match "Watcher: tip \(hunter $i/3\)") "X: the hunter never got tip $i of 3"
     }
+    Check ($tt -match "Taunter: tip \(prop 4/4\)") "X: the prop never got tip 4 of 4"
     Check ($tt -match "tips done \(prop\)") "X: the prop's tips never finished"
     # 1.18.0 sound: the hunt track is muffled while props hide and opens up for the hunt; the last 30 s
     # add the intensity layer; footsteps/taunts through walls are quieter (props hide in the main hall,
@@ -1088,6 +1089,7 @@ if ($Only -eq "" -or $Only -eq "SK") {
     Check ($st -match "(?s)the network socket failed - opening the server again.*dedicated server on port $port") "SK: the server did not open again"
     Check ($st -notmatch "back to menu") "SK: the dedicated server went to the main menu"
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
+    Check ((Read-Log $h) -notmatch "SCRIPT ERROR|Parse Error") "SK: the host's log has errors"
     Check ((Read-Log $h) -match "back to menu \(Your game lost its network connection") "SK: the host was not told its game lost the network"
 }
 
