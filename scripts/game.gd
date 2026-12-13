@@ -2813,9 +2813,13 @@ func _health_tag(peer_id: int, hp: int, max_hp: int) -> void:
 		p.show_health_tag(hp, max_hp)
 
 
+var won_side := PH.Team.NONE # who won the round that just ended: they grin until the next one (player.gd)
+
+
 ## Server -> everyone: a win or lose jingle depending on the round winner.
 @rpc("authority", "call_local", "reliable")
 func _round_jingle(winner: int) -> void:
+	won_side = winner
 	if winner == PH.Team.NONE: # a void round: no winner, no jingle
 		print("[PH] %s: round void" % Net.local_name)
 		return

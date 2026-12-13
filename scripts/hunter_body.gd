@@ -28,19 +28,45 @@ const BOLT_TIME := 1.05
 const THROW_TIME := 0.62
 const THROW_RELEASE := 0.36 # of THROW_TIME: the grenade leaves the hand (GrenadeLook shows it from here on)
 
-const TINT_SHADER := "shader_type spatial;
+## The person: their texture, a dyed shirt in the lobby, and a face that moves (1.27.0). The face is painted on the skin,
+## so tools/bake_faces.py drew a shut-eyed, a grinning and a shocked one; UV2 says where on those pictures a point of
+## the skin lies and the green vertex colour that it is face at all (red marks the shirt).
+const PERSON_SHADER := "shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+uniform float dyed = 0.0; // 1 = the shirt gets its player's colour
 uniform vec4 shirt : source_color = vec4(1.0);
 uniform float level = 0.3; // the shirt's own usual brightness in the texture
 uniform float red_shirt = 0.0; // 1 = this shirt is bright red: any such red is shirt, whatever the mask says
+uniform float lid = 0.043; // how far an eyelid travels
+instance uniform vec3 face = vec3(0.0); // eyes shut, grin, shock: 0..1
+vec4 picture(vec2 at, vec2 cell) {
+	return texture(faces, (clamp(at, 0.004, 0.996) + cell) * 0.5);
+}
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
-	float l = dot(c, vec3(0.3, 0.59, 0.11)) / level;
-	vec3 dyed = shirt.rgb * clamp(0.35 + 0.65 * l, 0.25, 1.6);
-	float red = smoothstep(0.05, 0.14, c.r - 2.2 * max(c.g, c.b)) * red_shirt;
-	ALBEDO = mix(c, dyed, max(smoothstep(0.35, 0.65, COLOR.r), red));
-	ROUGHNESS = 0.85;
-	SPECULAR = 0.3;
+	if (dyed > 0.5) {
+		float l = dot(c, vec3(0.3, 0.59, 0.11)) / level;
+		vec3 shirt_now = shirt.rgb * clamp(0.35 + 0.65 * l, 0.25, 1.6);
+		float red = smoothstep(0.05, 0.14, c.r - 2.2 * max(c.g, c.b)) * red_shirt * (1.0 - COLOR.g);
+		c = mix(c, shirt_now, max(smoothstep(0.35, 0.65, COLOR.r), red));
+	}
+	float wet = 0.0;
+	if (COLOR.g > 0.01 && face.x + face.y + face.z > 0.01) {
+		float there = smoothstep(0.0, 0.5, COLOR.g);
+		vec4 grin = picture(UV2, vec2(1.0, 0.0));
+		vec4 shock = picture(UV2, vec2(0.0, 1.0));
+		c = mix(c, grin.rgb, grin.a * there * face.y);
+		c = mix(c, shock.rgb, shock.a * there * face.z);
+		// the lids come down like a shutter, lashes first
+		vec4 shut = picture(UV2 + vec2(0.0, (1.0 - face.x) * lid), vec2(0.0, 0.0));
+		float may = picture(UV2, vec2(1.0, 1.0)).a;
+		c = mix(c, shut.rgb, shut.a * there * may * smoothstep(0.0, 0.2, face.x));
+	}
+	ALBEDO = c;
+	ROUGHNESS = mix(0.9, 0.85, dyed);
+	SPECULAR = mix(0.5, 0.3, dyed);
 }"
 
 static var _mats := {} # texture -> plain material (the vertex colour is only a shirt mask)
@@ -101,6 +127,13 @@ var _glance_wait := 2.0
 var idle_style := 0
 var cheer := false # both arms up and a little jump (the winner's photo)
 var _cheer := 0.0
+# the face (1.27.0)
+var grin := false # this person is pleased (their side won)
+var _face := Vector3.ZERO # eyes shut, grin, shock: 0..1
+var _face_set := Vector3.ZERO # what the shader last got
+var _fright := 0.0 # seconds of shock left
+var _blink := randf_range(0.5, 4.0) # seconds to the next blink
+var _lids := -1.0 # seconds into one
 # falling over (a killed hunter or sniper)
 var _dead := -1.0
 var _fade_at := 3.6
@@ -170,14 +203,9 @@ static func fingers(pose: String) -> PackedFloat32Array:
 	return _poses[pose]
 
 
-## The model's texture without its vertex colour (that one marks the shirt, it is not a tint).
+## The model's own clothes.
 static func plain_material(mi: MeshInstance3D) -> Material:
-	var src := mi.mesh.surface_get_material(0)
-	if not _mats.has(src):
-		var m: BaseMaterial3D = src.duplicate()
-		m.vertex_color_use_as_albedo = false
-		_mats[src] = m
-	return _mats[src]
+	return _person_material(mi, Color.WHITE, false)
 
 
 ## Lobby: dye the shirt.
@@ -186,16 +214,22 @@ func tint(c: Color) -> void:
 
 
 static func dyed_material(mi: MeshInstance3D, c: Color) -> Material:
-	var key := [mi.mesh.surface_get_material(0), c.to_rgba32()]
+	return _person_material(mi, c, true)
+
+
+static func _person_material(mi: MeshInstance3D, c: Color, dyed: bool) -> Material:
+	var key := [mi.mesh.surface_get_material(0), c.to_rgba32() if dyed else -1]
 	if not _mats.has(key):
 		var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
 		var m := ShaderMaterial.new()
-		m.shader = Fx.shader("shirt", TINT_SHADER)
+		m.shader = Fx.shader("person", PERSON_SHADER)
 		m.set_shader_parameter("tex", src.albedo_texture)
+		m.set_shader_parameter("dyed", 1.0 if dyed else 0.0)
 		m.set_shader_parameter("shirt", c)
-		var file := mi.mesh.resource_path + (mi.owner.scene_file_path if mi.owner else "")
-		m.set_shader_parameter("level", 0.29 if file.contains("tee") else 0.1)
-		m.set_shader_parameter("red_shirt", 1.0 if file.contains("tee") else 0.0)
+		var who := (mi.mesh.resource_path + (mi.owner.scene_file_path if mi.owner else "")).to_lower()
+		m.set_shader_parameter("level", 0.29 if who.contains("tee") else 0.1)
+		m.set_shader_parameter("red_shirt", 1.0 if who.contains("tee") else 0.0)
+		m.set_shader_parameter("faces", load("res://assets/hunters/face_%s.png" % ("hunter_tee" if who.contains("tee") else ("laststand" if who.contains("laststand") else "hunter_tie"))))
 		_mats[key] = m
 	return _mats[key]
 
@@ -262,6 +296,7 @@ func wave() -> void:
 
 ## A shot hit this person: `dir` = the way the bullet flew, in model axes.
 func flinch(dir: Vector3) -> void:
+	_fright = maxf(_fright, 0.55)
 	_flinch = Vector3(dir.x, 0, dir.z).normalized()
 
 
@@ -312,6 +347,42 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 		_idle_look(delta, speed)
 	_pose(delta, dirv, speed, yaw)
 	_apply()
+	_make_face(delta)
+
+
+const BLINK := 0.17 # seconds, shut and open again
+
+
+## Once a frame: blinks, a grin for winners, a shocked look when hit or found.
+func _make_face(delta: float) -> void:
+	_blink -= delta
+	if _blink <= 0.0:
+		_lids = 0.0
+		_blink = randf_range(2.2, 5.5) if randf() > 0.16 else 0.3 # (now and then twice in a row)
+	var shut := 0.0
+	if _lids >= 0.0:
+		_lids += delta
+		shut = sin(clampf(_lids / BLINK, 0.0, 1.0) * PI)
+		if _lids >= BLINK:
+			_lids = -1.0
+	_fright = maxf(_fright - delta, 0.0)
+	var fright := 1.0 if _fright > 0.0 else 0.0
+	_face.z = move_toward(_face.z, fright, delta * (16.0 if fright > _face.z else 4.0))
+	var glad := (1.0 if grin or cheer else (0.8 if _wave >= 0.0 else 0.0)) * (1.0 - fright)
+	_face.y = move_toward(_face.y, glad, delta * 5.0)
+	_face.x = clampf(shut * 1.15, 0.0, 1.0) * (1.0 - _face.z)
+	_set_face(_face)
+
+
+func _set_face(f: Vector3) -> void:
+	if f.distance_squared_to(_face_set) > 0.00002 or (f == Vector3.ZERO and _face_set != f):
+		_face_set = f
+		mesh.set_instance_shader_parameter("face", f)
+
+
+## Tools and pictures: one face, held.
+func show_face(what: String) -> void:
+	_set_face({"calm": Vector3.ZERO, "blink": Vector3(1, 0, 0), "half": Vector3(0.5, 0, 0), "grin": Vector3(0, 1, 0), "shock": Vector3(0, 0, 1)}[what])
 
 
 ## How far back the pump or the bolt is, 0..1, at `t` = 0..1 through the move.
@@ -900,6 +971,8 @@ func _process(delta: float) -> void:
 		return
 	_dead += delta * pace
 	_fall_pose(delta * pace)
+	var lying := smoothstep(0.0, 0.5, _dead - float(BEFORE[_fall_kind]) - float(TIPS[_fall_kind]) - 0.5)
+	_set_face(Vector3(lying, 0, (1.0 - lying) * minf(0.4 + _dead * 9.0, 1.0))) # shocked, then the eyes fall shut
 	if _dead > _fade_at:
 		mesh.transparency = clampf((_dead - _fade_at) / 0.7, 0.0, 1.0)
 		if hat > 0 and sk.has_node("HatBone"): # (its parts are opaque: it shrinks away instead)

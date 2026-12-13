@@ -1107,6 +1107,8 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 			_wave_in = randf_range(14.0, 40.0)
 	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.6
 	var yaw := model.rotation.y
+	var g := _game()
+	body.grin = g.won_side == team and team != PH.Team.NONE and (g.phase == PH.Phase.ROUND_OVER or g.phase == PH.Phase.MATCH_OVER)
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 	if is_instance_valid(_scan_glow) and _scan_glow is HunterBody:
 		(_scan_glow as HunterBody).mirror(body)

@@ -666,6 +666,7 @@ class WinnerPhoto extends SubViewportContainer:
 		root.add_child(plinth)
 		_body = PropLibrary.make_lobby_visual(slot)
 		_body.dress_up(wear)
+		_body.grin = true
 		_body.position = plinth.position + Vector3(0, 0.12, 0)
 		_body.rotation.y = PI + 0.12
 		root.add_child(_body)
