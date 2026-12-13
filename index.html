@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop Hunt — Hide in plain sight</title>
+<meta name="description" content="Play hide and seek as everyday objects. Up to 16 players, six maps and one last prop with a sniper rifle. A multiplayer game for Windows.">
+<meta name="theme-color" content="#bd9463">
+<meta property="og:title" content="Prop Hunt — Hide in plain sight">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Hide as furniture. Hunt your friends. Watch out for the last prop.">
+<meta property="og:image" content="https://treymun.github.io/prop-hunt/img/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="The Prop Hunt title assembled from hundreds of tiny props">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="box.svg">
+<link rel="preload" href="img/poster.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="fonts/PermanentMarker-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to trailer</a>
+<header>
+ <nav aria-label="Main">
+ <a class="brand" href="#main"><img src="box.svg" width="56" height="51" alt="">Prop Hunt</a>
+ <div><a href="#rules">How to play</a><a href="#players">Players</a><a href="#maps">Maps</a><a href="#tips">Tricks</a><a href="#controls">Controls</a></div>
+ </nav>
+</header>
+<main id="main">
+<section class="hero" aria-label="Prop Hunt trailer and download">
+ <div class="cinema taped">
+  <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg" width="1920" height="1080" aria-label="Prop Hunt trailer">
+   <source src="prophunt_trailer_web.mp4" type="video/mp4">
+   <track kind="captions" label="English" srclang="en" src="captions.vtt">
+  </video>
+  <div class="deck" hidden>
+   <button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14" stroke="currentColor" fill="none" stroke-width="2"/></svg>Play with sound</button>
+   <button id="play" aria-label="Play muted trailer">▶</button>
+   <button id="cc" aria-label="English captions" aria-pressed="false">CC</button>
+   <div class="clock"><span id="elapsed">00:00</span> / 00:39</div>
+   <div class="progress" aria-hidden="true"></div>
+  </div>
+ </div>
+ <div class="pitch paper">
+  <div class="stamp">Windows &nbsp; / &nbsp; Multiplayer</div>
+  <h1>Prop <em>Hunt</em></h1>
+  <div class="sticker"><small>UP TO</small>16<small>PLAYERS</small></div>
+  <p>Hide as furniture. Hunt your friends.<br>Fear the last chair standing.</p>
+  <a class="download" href="https://github.com/treymun/prop-hunt"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" stroke="currentColor" stroke-width="3" fill="none"/></svg><span>Download coming soon</span></a>
+  <small class="connect">Play over LAN or the internet</small>
+ </div>
+</section>
+<section id="rules"><h2>How to play</h2><div class="grid rules"><article class="paper"><img src="img/hide.webp" alt="" loading="lazy"><h3><span>01</span> Hide</h3><p>You get 30 seconds. Pick from 150+ objects and find a spot where a second armchair makes perfect sense.</p></article><article class="paper"><img src="img/hunt.webp" alt="" loading="lazy"><h3><span>02</span> Hunt</h3><p>Find the players hiding in plain sight. Hit an innocent object and you lose health.</p></article><article class="paper"><img src="img/last.webp" alt="" loading="lazy"><h3><span>03</span> Last Stand</h3><p>The last prop gets a sniper rifle. Suddenly the hunters are looking for a hiding spot.</p></article></div></section><section id="players"><h2>The lineup</h2><div class="grid players"><figure class="paper taped"><img src="img/player0.webp" loading="lazy" width="860" height="688" alt="Hunter in a red T-shirt and glasses on the sports court"><figcaption>Red tee</figcaption></figure><figure class="paper taped"><img src="img/player1.webp" loading="lazy" width="860" height="688" alt="Hunter in a shirt and tie in the school hallway"><figcaption>The tie</figcaption></figure><figure class="paper taped"><img src="img/player2.webp" loading="lazy" width="860" height="688" alt="The last player with headphones in red light"><figcaption>Headphones</figcaption></figure></div></section><section id="maps"><h2>Six maps</h2><div class="grid maps"><figure class="paper"><img loading="lazy" width="880" height="495" alt="Warehouse Block in daylight" src="img/map0.webp"><figcaption>Warehouse Block</figcaption></figure><figure class="paper"><img loading="lazy" width="880" height="495" alt="Office in daylight" src="img/map1.webp"><figcaption>Office</figcaption></figure><figure class="paper"><img loading="lazy" width="880" height="495" alt="House in daylight" src="img/map2.webp"><figcaption>House</figcaption></figure><figure class="paper"><img loading="lazy" width="880" height="495" alt="Supermarket in daylight" src="img/map3.webp"><figcaption>Supermarket</figcaption></figure><figure class="paper"><img loading="lazy" width="880" height="495" alt="Playground in daylight" src="img/map4.webp"><figcaption>Playground</figcaption></figure><figure class="paper"><img loading="lazy" width="880" height="495" alt="School in daylight" src="img/map5.webp"><figcaption>School</figcaption></figure></div></section>
+<section id="tips"><h2>Tricks</h2>
+<div class="notes paper">
+ <article><h3><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M19 8l12-5 13 5-12 6-13-6v9m13-3v20l12-7V8M3 20l12-6 14 6-12 6-14-6v15l14 6V26m0 15 12-6V20"/></svg>Props</h3><p>Leave a decoy behind and slip away. Freeze to avoid a telltale turn. Feeling brave? Taunt for a point.</p></article>
+ <article><h3><svg viewBox="0 0 48 44" aria-hidden="true"><circle cx="23" cy="22" r="18"/><circle cx="23" cy="22" r="10"/><path d="m23 22 16-14M4 22h38M23 4v36"/></svg>Hunters</h3><p>Carry an AK-47, a shotgun and one grenade. You get two scanner pulses each round. Save one for the last suspicious corner.</p></article>
+ <article><h3><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M13 28C2 29 1 13 12 14 14-1 34 2 34 12 48 10 49 29 36 28ZM18 32l-4 8m13-8-4 8m13-8-4 8"/></svg>Any map</h3><p>Play at night, in rain or in snow. After dark, use your flashlight to spot the lamp that just switched itself off.</p></article>
+</div></section>
+<section id="controls"><h2>Controls</h2><div class="keys paper"><details><summary>Getting around</summary><dl><div><dt><kbd>W A S D</kbd></dt><dd>Move</dd></div><div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div><div><dt><kbd>Mouse</kbd></dt><dd>Look. Click the window to capture the mouse.</dd></div><div><dt><kbd>U</kbd></dt><dd>Move to the nearest free spot</dd></div><div><dt><kbd>Tab</kbd></dt><dd>Show the scoreboard</dd></div><div><dt><kbd>Y</kbd></dt><dd>Chat</dd></div></dl></details><details><summary>Props</summary><dl><div><dt><kbd>E</kbd></dt><dd>Become the object in view</dd></div><div><dt><kbd>F</kbd></dt><dd>Drop a frozen decoy once per round</dd></div><div><dt><kbd>R</kbd></dt><dd>Lock or unlock rotation</dd></div><div><dt><kbd>T</kbd></dt><dd>Taunt for one point. Everyone hears it.</dd></div><div><dt><kbd>C</kbd></dt><dd>Freeze or unfreeze. Hold mode is available in Controls.</dd></div></dl></details><details><summary>Hunters</summary><dl><div><dt><kbd>1 / 2</kbd></dt><dd>Switch between the AK-47 and shotgun</dd></div><div><dt><kbd>Left click</kbd></dt><dd>Hold to shoot</dd></div><div><dt><kbd>R</kbd></dt><dd>Reload the AK-47</dd></div><div><dt><kbd>Q</kbd></dt><dd>Use a scanner pulse, twice per round</dd></div><div><dt><kbd>G</kbd></dt><dd>Throw a grenade, once per round</dd></div><div><dt><kbd>Ctrl</kbd></dt><dd>Crouch</dd></div><div><dt><kbd>L</kbd></dt><dd>Toggle the flashlight at night</dd></div></dl></details><details><summary>Last Stand</summary><dl><div><dt><kbd>Left click</kbd></dt><dd>Shoot</dd></div><div><dt><kbd>Right click</kbd></dt><dd>Hold to use the scope</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Steady the scoped view for up to three seconds</dd></div></dl></details><details><summary>Spectating and voting</summary><dl><div><dt><kbd>Click / Right click</kbd></dt><dd>Watch the next or previous player</dd></div><div><dt><kbd>V</kbd></dt><dd>Switch between follow and free camera</dd></div><div><dt><kbd>W A S D</kbd></dt><dd>Move the free camera</dd></div><div><dt><kbd>Space / Ctrl</kbd></dt><dd>Fly up or down</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Move the free camera three times faster</dd></div><div><dt><kbd>1 – 6</kbd></dt><dd>Vote for the next map after a round</dd></div></dl></details><details><summary>Hosting and menus</summary><dl><div><dt><kbd>Enter</kbd></dt><dd>Start a round as host</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Open the game menu, settings and key bindings</dd></div><div><dt><kbd>F10</kbd></dt><dd>Leave for the main menu</dd></div></dl></details></div></section>
+</main>
+<footer><div><a href="https://github.com/treymun/prop-hunt">Prop Hunt on GitHub ↗</a><a href="fonts/PermanentMarker-LICENSE.txt">Permanent Marker licence</a><a href="fonts/BarlowCondensed-OFL.txt">Barlow Condensed licence</a></div></footer>
+</body></html>
