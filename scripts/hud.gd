@@ -1726,7 +1726,7 @@ func _process(_delta: float) -> void:
 			if p.alive and p.team == PH.Team.PROP:
 				left += 1
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 5.0), BLIND_TIPS.size())
-		_blind_board.update(game.map_id, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
+		_blind_board.update(game.map_id, game.round_num, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
 	_slap_edges()
 
 

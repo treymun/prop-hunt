@@ -659,7 +659,7 @@ Barrel, Cactus). Keep to it when you add something.
   scores carry on underneath. They fit inside `ROUND_OVER_TIME` and `MATCH_SUMMARY_TIME` (smoke A and M time
   their runs around those). "Best hiding place" (`RoundMoments.worth`: survived first, then time hidden and
   seconds a hunter stood within 3 m) gives no points. HUD parts that must wait ask `moments.show_*()`.
-- **Map photos:** after a big change to a map, take its three photos again (how: top of `map_photos.gd`).
+- **Map photos:** after a big change to a map, take its five photos again (how: top of `map_photos.gd`).
 - **Map checker (1.21.0):** `tools/map_check.gd` builds each map as the game does and fails on: `door` (a
   hunter cannot walk through an opening, or straight in from either side), `blocked` (anything standing or
   hanging in an opening), `reach` (floor in a named room no walk reaches), `hidden` (a spot a small prop

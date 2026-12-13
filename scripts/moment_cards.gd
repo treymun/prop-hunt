@@ -28,7 +28,7 @@ void fragment() {
 }
 """
 
-const WAIT_PHOTO := 7.0 # s each photo of the map stays on the waiting board
+const WAIT_PHOTO := 6.0 # s each photo of the map stays on the waiting board
 
 var game: Node
 var moments: RoundMoments
@@ -376,12 +376,14 @@ func stand_up() -> bool:
 ## What hunters see with the box over their head: photos of the map, the countdown and tips. Fills
 ## `box` (the blindfold); `update_wait` every frame.
 class WaitBoard extends Control:
+	const PILE := 5
 	var _photos: Array[PanelContainer] = []
 	var _count: Label
 	var _bar: ColorRect
 	var _props: Label
 	var _tip: Label
 	var _map := -1
+	var _round := -1
 	var _at := -1
 
 	func _ready() -> void:
@@ -391,10 +393,10 @@ class WaitBoard extends Control:
 		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(mid)
 		mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		for i in 3: # a small pile: the one on top is the photo of the moment
-			var p := MapPhotos.snapshot(Vector2(760, 428), [-2.2, 1.4, -0.8][i], 30)
+		for i in PILE: # a small pile: the one on top is the photo of the moment
+			var p := MapPhotos.snapshot(Vector2(760, 428), [-2.2, 1.4, -0.8, 2.1, -1.5][i], 30)
 			mid.add_child(p)
-			p.position = Vector2(-690, -236) + Vector2([0, 10, -6][i], [0, -8, 6][i])
+			p.position = Vector2(-690, -236) + Vector2([0, 10, -6, 5, -11][i], [0, -8, 6, 9, -4][i])
 			p.pivot_offset = Vector2(392, 245)
 			_photos.append(p)
 		var col := VBoxContainer.new()
@@ -436,19 +438,21 @@ class WaitBoard extends Control:
 		_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_tip.custom_minimum_size = Vector2(390, 60)
 
-	func update(map_id: int, left: float, total: float, props: int, tip: String) -> void:
-		if map_id != _map:
+	## `round_num`: every round on the same map starts with another photo.
+	func update(map_id: int, round_num: int, left: float, total: float, props: int, tip: String) -> void:
+		if map_id != _map or round_num != _round:
 			_map = map_id
+			_round = round_num
 			_at = -1
-			for i in 3:
-				MapPhotos.fill(_photos[i], map_id, i)
+			for i in PILE:
+				MapPhotos.fill(_photos[i], map_id, (i + maxi(round_num - 1, 0) * 2) % maxi(MapPhotos.count(map_id), 1))
 		var sec := ceili(left)
 		_count.text = str(sec)
 		_count.label_settings.font_color = Color(1.0, 0.42, 0.3) if sec <= 5 else UiTheme.FLUORO
 		_bar.size = Vector2(400.0 * clampf(left / maxf(total, 1.0), 0.0, 1.0), 10)
 		_props.text = "%s picking a hiding place right now" % ("1 prop is" if props == 1 else "%d props are" % props)
 		_tip.text = tip
-		var top := int(maxf(total - left, 0.0) / WAIT_PHOTO) % 3
+		var top := int(maxf(total - left, 0.0) / WAIT_PHOTO) % PILE
 		if top != _at:
 			_at = top
 			_photos[top].move_to_front()

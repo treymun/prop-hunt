@@ -1,16 +1,16 @@
 class_name MapPhotos
-## Photos of the maps, three each (assets/maps/map<id>_<n>.jpg, 960x540; the first is the one on the
+## Photos of the maps, five each (assets/maps/map<id>_<n>.jpg, 960x540; the first is the one on the
 ## loading card, the map vote and the hosting menu). They were taken in the game on High by day. To take
-## a new one: `--host --map=N --hide-hud --camera=x,y,z,yaw,pitch --screenshot=out.png --graphics=high`,
-## then save it at 960x540 and run tools/fix_texture_imports.py.
+## new ones: `--host --map=N --hide-hud --graphics=high --tour=DIR --tour-shots=3` photographs every room
+## (map_tour.gd); pick, save at 960x540 and run tools/fix_texture_imports.py.
 
 const CAPTIONS := [
-	["Loading dock", "Rec room", "Break room"],
-	["Cubicle farm", "Lounge", "Break room"],
-	["Patio", "Family room", "East lawn"],
-	["Checkout", "Produce", "Bakery & deli"],
-	["Playground", "Sports court", "Picnic lawn"],
-	["Classroom", "Gym", "Cafeteria"],
+	["Main hall", "Rec room", "Storage room", "Break room", "Locker room"],
+	["Reception", "Games room", "Lounge", "Break room", "Wellness room"],
+	["Patio", "Living room", "Kids' bedroom", "Teen bedroom", "Home cinema"],
+	["Produce", "Entrance", "Bakery & deli", "Customer service", "Service alley"],
+	["Playground", "Duck pond", "Park entrance", "Garden beds", "Sports court"],
+	["Classroom", "Gym", "Cafeteria", "Library", "Entrance lobby"],
 ]
 
 

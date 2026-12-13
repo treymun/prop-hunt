@@ -15,7 +15,7 @@ real, innocent object hurts the hunter.
    - LAN discovery uses UDP port **24566** (the game itself uses **24565**). Allow the game through the
      Windows firewall on the host PC if the list stays empty.
 3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
-   main menu lists the rules and every control.
+   main menu (and in the **Esc** menu) shows the rules and every control, with your own keys.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
    Playground park or the School), hiding/hunting time, match length, team split, night mode, rain or
    snow weather, and low gravity in the **Esc** menu.
