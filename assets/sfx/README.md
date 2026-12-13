@@ -54,6 +54,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
+| `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
+| `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
+| `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
+| `ghost_rattle` | A ghost rattles a fake prop (loose object shaking on the floor) | 0.90 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
 | `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
@@ -74,12 +78,15 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_tile` | Bullet hitting ceramic tile | 0.25 s | no |
 | `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
+| `infected` | Infection mode: a found prop turns into a hunter (sick gurgle, rising sting) | 0.90 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
+| `level_up` | A new level after a round (bright rising chime) | 1.20 s | no |
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
+| `lured` | A hunter fell for your thrown voice or haunting (sneaky plucked run up) | 0.80 s | no |
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
@@ -87,6 +94,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
+| `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
@@ -110,6 +118,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt3` | Taunt 4: air horn | 0.70 s | no |
 | `taunt4` | Taunt 5: wolf whistle | 0.70 s | no |
 | `taunt5` | Taunt 6: ba-dum-tss | 0.77 s | no |
+| `taunt6` | Taunt 7 (locker): rubber chicken screams | 0.80 s | no |
+| `taunt7` | Taunt 8 (locker): cuckoo clock | 1.50 s | no |
+| `taunt8` | Taunt 9 (locker): sad trombone | 1.90 s | no |
+| `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `ui_card` | Scoreboard/recap/results card slides onto the table | 0.27 s | no |
@@ -118,13 +130,13 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ui_hover` | Pointer moves onto a menu button (paper brush) | 0.14 s | no |
 | `ui_open` | Settings/help card opens (masking tape rip) | 0.44 s | no |
 | `ui_tab` | Settings tab change (paper flick) | 0.25 s | no |
-| `vo_hide` | Announcer: "Props... go hide!" (hiding phase starts) | 1.70 s | no |
-| `vo_hunt` | Announcer: "The hunt is on!" (hunters released) | 1.00 s | no |
-| `vo_hunters_win` | Announcer: "Hunters win!" | 0.80 s | no |
-| `vo_laststand` | Announcer: "Last stand!" | 1.00 s | no |
-| `vo_one_minute` | Announcer: "One minute remaining." | 0.90 s | no |
-| `vo_props_win` | Announcer: "Props win!" | 0.70 s | no |
-| `vo_thirty` | Announcer: "Thirty seconds!" | 0.90 s | no |
+| `vo_hide` | Announcer, hiding starts: "Props... go hide!" | 2.90 s | no |
+| `vo_hunt` | Announcer, hunters released: "The hunt is on!" | 2.50 s | no |
+| `vo_hunters_win` | Announcer: "Hunters win!" | 2.90 s | no |
+| `vo_laststand` | Announcer: "Last stand!" | 3.50 s | no |
+| `vo_one_minute` | Announcer: "One minute left!" | 2.10 s | no |
+| `vo_props_win` | Announcer: "Props win!" | 2.80 s | no |
+| `vo_thirty` | Announcer: "Thirty seconds!" | 2.20 s | no |
 | `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
 | `weapon_switch` | Hunter swaps weapon (sling rattle, gun handling clack) | 0.30 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
