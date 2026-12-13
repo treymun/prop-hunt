@@ -1852,3 +1852,20 @@ of the first-person view is left, and hands and gun are back in the next round. 
 Announcer: the old robotic voice is replaced by a character with 21 lines (see AGENTS.md). A speech recogniser heard
 all 21 lines word for word in the finished files; nobody has judged by ear yet how funny they are. Client-side only,
 so the version stays 1.23.0 and the server needs nothing.
+
+## 2026-12-12 - 1.24.0 five features, first player runs the match, voice chat (Claude)
+Owner: "do the 5 cool features and also add the ability for the first person to join the actual server to change match
+settings", then "also can you add proximity chat so the prop can use that as a taunt instead". Rules in AGENTS.md.
+- First player: the Match tab opens for the first person on a dedicated server; passes on when they leave; back to the
+  server's own settings when all have left.
+- Infection, thrown voices (X, 2 a round), ghosts (G lamps, E rattle), voice chat (hold B), the play of the round
+  (eight kinds of moments, slow motion, two cameras), levels (10 hats, 7 gun paints, 4 new taunts).
+- Sounds: twelve new ones from ElevenLabs, 48 takes for under 400 credits. Picked by their loudness curves and
+  spectrograms, not by ear: nobody has listened to them yet. Put together from takes: the cuckoo (one call played twice), the
+  lure (one pluck, four pitches), the replay (a whoosh plus a hit made here), the lamp (its buzz cut up).
+- Found while testing: a server whose socket fails once sat in the main menu for good (AGENTS.md "A failed socket").
+  It now opens again. The cause underneath was not found; it did not show up again in 18 starts with engine logging on.
+- Found: two players leaving in the same moment logged a send error on the server; the "X left" line now waits a frame.
+- Exports leave `docs/`, `builds/` and `server/` out: old pictures from `builds/` had been packed into the game.
+Protocol changed (synced `wear`, new RPCs), so the version is 1.24.0 and the official server must be redeployed with it.
+Not checked: a real microphone with real people, how loud voices are against the game, the new sounds by ear.

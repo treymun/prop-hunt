@@ -23,8 +23,11 @@ real, innocent object hurts the hunter.
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - it broadcasts the same LAN beacon, so players on the network
 see it in the list. Then any player can press Enter or type `/start` in chat.
-Chat commands for the host (or anyone on a dedicated server): `/start`, `/map 2`, `/hide 45`, `/hunt 240`,
-`/ratio 4`, `/rounds 6`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
+On a dedicated server (the Official server too) the **first player in runs the match**: they get the Match tab in
+the Esc menu and can start rounds. When they leave, whoever has been there longest takes over. When everybody has
+left, the server goes back to its own settings.
+Chat commands for the host or that player: `/start`, `/map 2`, `/hide 45`, `/hunt 240`, `/ratio 4`, `/rounds 6`,
+`/infection on|off`, `/foundjoin on|off`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
 
 ## Playing over the internet
 The host's PC must be reachable by the other players. There are two ways to do it.
@@ -66,6 +69,9 @@ the clients go back to the main menu with a "Lost connection" message.
 | F | drop a frozen decoy copy of your disguise (props, once per round) |
 | R | props: lock / unlock rotation - hunters: reload the AK-47 |
 | T | taunt - plays a sound everyone hears, +1 point (props) |
+| X | props: throw your voice - a small taunt comes from the spot you look at (2 per round) |
+| B (hold) | talk - players near you hear you |
+| G / E | when you're out as a prop: make lamps flicker / rattle what you look at |
 | C | props: freeze in place - no moving, jumping or turning until you press C again (hold mode in Esc > Controls) |
 | U | unstuck - move to the nearest free spot |
 | Tab | scoreboard |
@@ -92,6 +98,16 @@ the clients go back to the main menu with a "Lost connection" message.
   A tense synth loop plays for everyone during the Last Stand and stops when the round ends; the
   round recap credits how many hunters the sniper took out. If it takes out every hunter, the props win.
   The host can turn Last Stand off for a more classic round in the Esc menu or with `/laststand off`.
+- **Infection** (Esc > Match): every prop that is found turns into a hunter in a green shirt. The last survivor gets the
+  sniper rifle.
+- **Ghosts:** a found prop can haunt the rest of the round. If a hunter shoots a fake prop because of a ghost or a thrown
+  voice, whoever did it gets a point.
+- **Voice chat:** hold B. Voices come from where the player stands and fade with distance; walls muffle them. In the
+  lobby everybody hears everybody. A hiding prop that a hunter can hear scores like a small taunt. Esc > Audio has
+  the volume and a microphone test, or turns it off.
+- **Play of the round:** after each round everybody sees a short film of its best moment.
+- **Levels:** every round gives experience. New levels unlock hats, gun paints and taunts, worn from the **Locker** (main
+  menu or Esc). They change looks and sounds only, and hunters never see a hiding prop's hat.
 - The host can turn on **Night** (Esc menu or `/night on`) on any map: the sky goes dark, the map lamps
   glow and extra lamp posts light the paths, and every hunter carries a flashlight. The flashlight
   battery drains while the beam is on and recharges while it is off; when it runs out the light stays

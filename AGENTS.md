@@ -95,6 +95,16 @@ and shoot props; props disguise themselves as objects on the map and hide.
     shoots), `--occlusion-log` (log footsteps/taunts muffled by walls), `--brightness=V` (preview the
     brightness setting; never saves). `tools/spawn_check.gd [--find]` checks every map's spawn pairs
     (or lists candidate spots); it takes several minutes.
+  - 1.24.0: `--infection` (server: infection mode), `--no-lobby-host` (dedicated server: the first player gets no
+    say over the match settings), `--kill-after=S` (the `--kill-player` hook waits S s into the hunt),
+    `--mischief-test` (the local prop throws its voice, and once found haunts a lamp and a fake prop; use it
+    without `--bot`, whose dead camera flies off; lamps only exist in a window), `--voice-test=FILE` (that sound
+    is the microphone), `--voice-save=FILE.wav` (write what this player heard; also switches hearing on in a
+    headless client), `--voice-log`, `--hold-voices` (sample talkers on the HUD), `--play-shots=PREFIX` (a
+    picture every 0.45 s of the play of the round), `--xp=N` (start with N experience; also makes a bot or a
+    headless client earn it; never saved), `--wear=HAT,PAINT,TAUNT` (numbers from `Progress`),
+    `--menu-scroll=PX` (with `--open-menu=N`), `--drop-socket=S` (a server's network socket fails once).
+    `--open-menu=N` counts Controls 0, Video 1, Audio 2, HUD 3, Locker 4, Match 5 and now works with `--join`.
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
 - Test runs that pass `--name` never overwrite the player's saved settings; keep it that way.
 
@@ -137,6 +147,10 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   the 1400 MiB `MemoryMax`. Headroom is thin (~140 MB).
   More RAM (4 GB, 2 vCores) is still the comfortable size. Do not shrink visuals to fit: the owner chose
   quality over a smaller server.
+- **A failed socket (1.24.0):** ENet closes a server for good after one failed send or receive (seen in 3 of
+  about 40 starts on this PC while the server was busy building its map; the cause below ENet is unknown). The
+  server then sat in the main menu, still "running" for systemd. `main._reopen_server` now starts the game
+  again on the same port at once, and exits with code 1 if it cannot, so `Restart=always` takes over. Smoke SK.
 - The same box used to run the Crazy Legs lobby (`clmr-lobbies`, /opt/clmr, also UDP 47197). setup.sh
   disables it and never removes it. To switch back: `systemctl disable --now prophunt && systemctl
   enable --now clmr-lobbies` (only one can hold the port).
@@ -188,10 +202,14 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    `/login` + command works, `/bots` is refused without `--allow-bots`. Q also refuses a 20-shot burst
    (`--fire-hack`) and an out-of-reach disguise (`--disguise-hack`, remote in C too); S hides the hunter's
    HUD and the blindfold must stay up. Fails on any engine error.
+   Since 1.24.0: V also checks that the first player on a dedicated server runs the match settings and the next one
+   takes over; IN infection, the play of the round and experience; MI thrown voices and ghosts (opens a small
+   window, because lamps are not built headless); VO voice chat; SK a server whose socket fails.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
-   `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` while iterating. Add checks for new features.
+   `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
+   `-Only VO` / `-Only SK` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -214,7 +232,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 |---|---|
 | `settings.gd` (autoload `Settings`) | Mouse + scoped sensitivity, FOV, volume + music volume + announcer voice + mute-in-background, invert-Y, freeze toggle/hold, fullscreen/vsync/frame cap/MSAA/render scale, graphics quality (Low/Medium/High), crosshair colour/size, FPS counter, key bindings, name, last join IP/port, the host's match settings incl. the MOTD; saved to `user://settings.cfg` |
 | `net.gd` (autoload `Net`) | ENet host/join/dedicated, roster `Net.players {peer_id: {name}}` (names made unique), input actions + saved key bindings (`REBIND_ACTIONS`, `set_binding`, `reset_bindings`), CLI args (`Net.args`), LAN discovery (host beacon every 1 s on UDP `PH.DISCOVERY_PORT` + menu listener `Net.lan_games`) |
-| `main.gd` | Main menu (a card on the left, a little scene with a hunter and a sneaking prop on the right - `menu_scene.gd` on the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
+| `main.gd` | Main menu (a card on the left, a little scene with a hunter and a sneaking prop on the right - `menu_scene.gd` on the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) plus Locker, built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
 | `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it, bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar (the blindfold is on its own CanvasLayer under the HUD, so F1 never lifts it), "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
@@ -236,7 +254,33 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
 | `wall_looks.gd` (`WallLooks`), `map_art.gd` (`MapArt`) | One shared wall material that shows each room its own covering; pictures and posters from `assets/art` |
 | `round_moments.gd` (`RoundMoments`), `moment_cards.gd` (`MomentCards`), `map_photos.gd` (`MapPhotos`), `menu_scene.gd` (`MenuScene`) | Round-end camera tour, kill camera spot, Last Stand pause; their cards plus the waiting board, vote board, loading card and winner photo; three photos per map (`assets/maps`); the menu's scene |
+| `match_host.gd` (`MatchHost`) | Who may change the match settings on a dedicated server: the first player in, then whoever has been there longest; `KEYS` lists what they may change |
+| `mischief.gd` (`Mischief`) | Thrown voices (X) and ghosts (G lamps, E rattle); the server remembers the spot and pays +1 when a hunter falls for it |
+| `voice_chat.gd` (`VoiceChat`), `voice_hud.gd` | Voice chat by distance (hold B): microphone, ADPCM packets, who hears whom, the talker list on the HUD |
+| `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
+| `progress.gd` (`Progress`), `locker.gd` (`Locker`), `level_card.gd` (`LevelCard`), `hats.gd` (`Hats`) | Levels that carry over (`user://progress.cfg`), the Locker tab, the card after a round, the hats |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
+
+### Rules of the 1.24.0 features
+- **First player** (dedicated only): `game.lobby_host` is synced. What they change is never written to the server's
+  settings and goes back when the last player leaves. Bots, the welcome message and `/login` stay with the admin.
+  A setting they may touch must be in `MatchHost.KEYS` (type and range are checked there by the server).
+- **Infection:** `infection` is a match setting, `_infected_round` is how this round was started. One hunter per
+  `INFECTION_PLAYERS`; found props turn after `FOUND_JOIN_DELAY`; the last one gets the rifle; a round does not end
+  while a found prop is still about to turn. Infected hunters wear green (`INFECTED_LOOK`).
+- **Mischief:** only fake props and scenery move, never a player in disguise; no rattling within `HAUNT_KEEP_OFF` of a
+  prop that still hides; hunters who are out cannot haunt. A thrown voice gives hunters exactly what a small
+  taunt gives them, nothing that tells them apart.
+- **Voice:** the server decides who gets each packet (`hears`): nobody hears the dead but the dead, and hunters hear
+  nothing while blindfolded. A hidden prop heard by a hunter for a second scores like a small taunt. Nothing is
+  stored. Practice bots and headless clients get no voices.
+- **Play of the round:** the server picks and sends only which moment; every screen films it from its own
+  recording, so no positions are sent. It may not change a score or shorten the map vote.
+- **Levels:** looks and sounds only. The server hands out the experience, each PC keeps its own file, test runs with
+  `--name` never save it. Only append to `HATS`, `PAINTS`, `TAUNTS` (places are synced in `player.wear`). Living
+  hunters must never be shown a hiding prop's hat (`player._show_hat`).
+- Scripts that `PropLibrary` or `HunterBody` reach must not name the autoloads `Net` or `Settings`: the tools run with
+  `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
 
 ### Networking rules (breaking these causes desyncs - be careful)
 - **Server = host = peer 1** and owns round state: `phase`, `time_left`, `round_num`, `status_text`,
@@ -755,6 +799,9 @@ comes in later phases. Put every tuning number in `ph.gd`. Add a smoke-test chec
 a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots can exercise it.
 
 ### Done so far
+- [x] 1.24.0: infection mode, the play of the round, ghosts, thrown voices, levels with a locker (owner: "do the 5
+  cool features"), the first player on a dedicated server runs the match, voice chat by distance that counts as a
+  taunt, and a server that opens again when its socket fails. Rules: "Rules of the 1.24.0 features".
 - [x] 1.23.0: five-fingered hands, remade guns, flicker fixes, Last Stand no longer acts like a prop, Back to main
   menu, and the second picture review's ten ideas (rules: "Looks (1.23.0)").
 - [x] Rounds (lobby -> hiding -> hunting -> round over), fair hunter rotation, scores by name, recap.
