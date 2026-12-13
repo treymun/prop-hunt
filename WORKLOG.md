@@ -1932,3 +1932,24 @@ spot; alone MI passed four of four). After the last edits MN, MI, C and RL again
 at 21:9 and 4:3. Two infection rounds and twelve normal ones between bots: no script errors.
 After the last polish and the new disguise picking: the full smoke test again (with the new scenario PK), everything passed.
 Not checked: the pump and bolt sounds by ear, how the guns feel in a person's hand, bots against real people.
+
+
+## 2026-12-13 - 1.27.0 fifteen improvements: fairer small games, real shapes, weight, faces (Claude)
+Owner: "Send it all to Opus" (a list of fifteen ideas from a review), then "Yes" to all of them, the four rule changes included.
+- Rules: a lone hunter who goes down comes back once; the number of rounds moves to the nearest one where everybody hunts equally often;
+  props earn points for daring and side jobs, paid only when they are found or the round ends; every hunter picks one extra tool
+  (second grenade, vest, whistle, motion sensors); vote to kick, and players who walk away sit out.
+- Physics: bullets and grenades meet the real shape of every prop; the grenade bounces and stops (it used to roll on at 5.8 m/s and
+  fly through people); props move by their weight; light fakes fall over when shot, in the same place on every screen; people who go
+  down are limp.
+- Looks: mirrors that show the room, moonlit nights, calmer metal and paint, a van, skips, lamps and stalls with a proper shape,
+  faces that blink, grin when their side wins and look shocked when hit or found. Six new sounds (ElevenLabs).
+- How it all works and what may not be broken: AGENTS.md "Rules of the 1.27.0 features".
+- Found while checking: a round that was called off still paid the daring points (fixed); somebody who called themselves "Bot Ada" could
+  not be voted out (fixed: practice bots always run on the server's own PC, anybody else loses the "Bot").
+- Also fixed: while watching somebody the camera dipped behind a wall for a moment (41 of 1800 pictures next to running hunters, now 0 of
+  2100): the arm is measured once a tick, the picture is drawn in between (`player._watch_from_this_side`).
+Balance: 18 rounds between three bots (1 hunter, 2 props, 180 s, Normal, three on each map): 9 to the props, 9 to the hunter. The second
+life came up in 7 of them, 3 of those went to the hunter.
+Frame rate, both finished programs, the same spots of every room, 1920x1080, High, vsync off: 0-3 % lower on average (222-330 fps), at
+night 2-6 % (177-280). Rooms with a live mirror cost most (150-210). Low and High are equally bright at night (mean 71 and 65 of 255).

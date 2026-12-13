@@ -566,6 +566,8 @@ func _process(_delta: float) -> void:
 	_draw_between()
 	if is_multiplayer_authority():
 		_frame_view(_delta)
+		if not alive and spring.spring_length > 1.0:
+			_watch_from_this_side()
 	_update_flashlight()
 	_update_flashlight_battery(_delta)
 	_update_heartbeat()
@@ -769,6 +771,19 @@ func _draw_between() -> void:
 		head.position = _head_at
 		model.position = Vector3.ZERO
 	name_label.position = _tag_at + model.position
+
+
+## Watching somebody: the arm is measured once a tick, the picture is drawn in between, up to a step further on. Next to
+## a wall that was enough to look out of it from behind for a moment, so every picture checks its own line (1.27.0).
+func _watch_from_this_side() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var from := spring.global_position
+	var back := spring.global_basis.z.normalized()
+	var far := spring.get_hit_length()
+	var q := PhysicsRayQueryParameters3D.create(from, from + back * (far + spring.margin), PH.LAYER_WORLD, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	camera.position.z = far if hit.is_empty() else clampf(from.distance_to(hit["position"]) - spring.margin, 0.05, far)
 
 
 ## The eye of a person is `h` above the floor from now on; ours glides there.
