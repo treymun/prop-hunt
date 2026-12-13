@@ -160,7 +160,12 @@ func _ready() -> void:
 		_show_help.call_deferred()
 	Net.connection_failed.connect(_back_to_menu)
 	Net.server_disconnected.connect(func() -> void:
-		_back_to_menu(Net.official_down_text(true) if Net.joining_official else "Lost connection to the host."))
+		if Net.lost_hosting and Net.args.has("dedicated"):
+			_reopen_server()
+		elif Net.lost_hosting:
+			_back_to_menu("Your game lost its network connection. Host it again and your friends can rejoin.")
+		else:
+			_back_to_menu(Net.official_down_text(true) if Net.joining_official else "Lost connection to the host."))
 	if Net.args.has("quit-after"):
 		get_tree().create_timer(float(Net.args["quit-after"])).timeout.connect(_quit)
 	if Net.args.has("screenshot"): # --screenshot-delay=5 or a list like 4,8,12 (files get _1, _2, ... added)
@@ -316,6 +321,18 @@ func _host_dedicated() -> void:
 	game.name = "Game"
 	add_child(game)
 	_menu.hide()
+
+
+## A dedicated server whose socket failed starts over at once, on the same port. (It used to sit in the main
+## menu, where nobody could join and the service that restarts it saw a program that was still running.)
+func _reopen_server() -> void:
+	print("[PH] %s: the network socket failed - opening the server again" % Net.local_name)
+	BotLauncher.stop_all()
+	if game:
+		remove_child(game)
+		game.queue_free()
+		game = null
+	_host_dedicated.call_deferred()
 
 
 func _join() -> void:

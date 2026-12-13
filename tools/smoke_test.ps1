@@ -51,8 +51,16 @@
 #               unreachable floor, covered window or sign on any map; its self-test still catches all 11 kinds.
 #   Scenario MN: the main menu in a small window (1.22.0 crashed each time it was closed from there, and every
 #               other scenario is headless): its music plays, stops for a game, comes back after it, clean exit.
+#   Scenario IN: infection (1.24.0) - found props turn into hunters, the last survivor gets the rifle, the play
+#               of the round is filmed and shown, and everybody earns experience (--xp shows the levels).
+#   Scenario MI: mischief (1.24.0) - a prop throws its voice (a second one at once is refused); once found its ghost
+#               makes lamps flicker and rattles a fake prop, and every player hears it. Opens a small window.
+#   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
+#               near it, from its place, and the sound that arrives is more than silence.
+#   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
+#               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|VO|SK|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -978,6 +986,108 @@ if ($Only -eq "" -or $Only -eq "MN") {
         }
     }
     Wait-All @($h) 30
+}
+
+# ---------------- Scenario IN: infection, the play of the round, experience
+if ($Only -eq "" -or $Only -eq "IN") {
+    $port = 30400 + (Get-Random -Maximum 150)
+    $s = Start-Godot "IN_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--autostart=4", "--ratio=4",
+        "--hide-time=5", "--hunt-time=40", "--rounds=1", "--infection", "--first-hunter=Gunner", "--kill-player=Pat,Quin",
+        "--kill-after=4", "--quit-after-rounds=1", "--quit-after=140")
+    Start-Sleep -Seconds 2
+    $cl = @()
+    foreach ($n in @("Gunner", "Pat", "Quin", "Rae")) {
+        $how = if ($n -eq "Gunner") { "--bot-hold-fire" } else { "--bot-seek" } # (the found props get the time to turn)
+        $cl += Start-Godot "IN_$n" @("--join=127.0.0.1", "--port=$port", "--name=$n", "--bot", $how, "--xp=60", "--quit-on-disconnect", "--quit-after=138")
+    }
+    Wait-All (@($s) + $cl) 150
+    Show (@($s) + $cl)
+    $st = Read-Log $s
+    Check ($st -match "infection round: 1 hunter to start with") "IN: --infection did not start an infection round"
+    if ($st -match "test hook: killed Pat") {
+        Check ($st -match "Pat is infected and hunts now!") "IN: a found prop did not turn into a hunter"
+    }
+    Check ($st -match "\S+ was found and joins the hunters") "IN: nobody joined the hunters"
+    Check ($st -match "LAST STAND! \S+ is the last survivor and got a sniper rifle!") "IN: the last survivor did not get the rifle"
+    Check ($st -match "round 1 over|match results") "IN: the round never ended"
+    Check ($st -match "play of the round: \S+ .+\(\w+, [\d.]+ s ago, [\d.]+ s long\)") "IN: the server picked no play of the round"
+    foreach ($c in $cl) {
+        $t = Read-Log $c
+        Check ($t -match "\w+: play of the round: ") "IN: $($c.Name) was not told the play of the round"
+        Check ($t -match "\+\d+ experience \(level \d+\)") "IN: $($c.Name) earned no experience"
+    }
+    foreach ($r in (@($s) + $cl)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "IN: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario MI: thrown voices and ghosts (the ghost needs lamps, so it runs in a small window)
+if ($Only -eq "" -or $Only -eq "MI") {
+    $port = 30600 + (Get-Random -Maximum 150)
+    $s = Start-Godot "MI_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=4", "--ratio=4",
+        "--hide-time=3", "--hunt-time=34", "--last-stand=0", "--first-hunter=Hank", "--kill-player=Ghosty", "--kill-after=7",
+        "--quit-after-rounds=1", "--quit-after=80")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=78")
+    $cl = @(Start-Godot "MI_hunter" (@("--name=Hank", "--bot", "--bot-hold-fire") + $opts))
+    foreach ($n in @("Pia", "Pim")) { $cl += Start-Godot "MI_$n" (@("--name=$n", "--bot", "--bot-freeze") + $opts) }
+    $log = Join-Path $logs "MI_ghost.log"
+    $all = @("--path", $root, "--resolution", "640x360", "--position", "40,40", "--audio-driver", "Dummy", "--",
+        "--name=Ghosty", "--mischief-test", "--graphics=low") + $opts
+    $p = Start-Process -FilePath $Godot -ArgumentList $all -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $cl += @{ Name = "MI_ghost"; Proc = $p; Log = $log }
+    Wait-All (@($s) + $cl) 90
+    Show (@($s) + $cl)
+    $st = Read-Log $s
+    Check ($st -match "Ghosty threw its voice [\d.]+ m away \(1 left\)") "MI: the prop did not throw its voice"
+    Check ($st -match "Ghosty refused: voice again too soon") "MI: a second thrown voice was accepted at once"
+    Check (([regex]::Matches($st, "Ghosty threw its voice")).Count -eq 1) "MI: more than one voice was thrown"
+    Check ($st -match "ghost Ghosty: lamps") "MI: the ghost could not make the lamps flicker"
+    Check ($st -match "ghost Ghosty: rattle \(fake prop\)") "MI: the ghost could not rattle a fake prop"
+    foreach ($c in $cl) {
+        $t = Read-Log $c
+        Check ($t -match "a voice came from ") "MI: $($c.Name) never heard the thrown voice"
+        Check ($t -match "haunted \(lamp\)" -and $t -match "haunted \(rattle\)") "MI: $($c.Name) never heard the ghost"
+    }
+    foreach ($r in (@($s) + $cl)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "MI: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario VO: voice chat by distance
+if ($Only -eq "" -or $Only -eq "VO") {
+    $port = 30800 + (Get-Random -Maximum 150)
+    $s = Start-Godot "VO_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--autostart=3", "--ratio=3",
+        "--hide-time=3", "--hunt-time=24", "--last-stand=0", "--first-hunter=Ear", "--voice-log", "--quit-after-rounds=1", "--quit-after=70")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=68")
+    $wavs = @((Join-Path $logs "VO_ear.wav"), (Join-Path $logs "VO_other.wav")) # what each of them heard
+    foreach ($w in $wavs) { if (Test-Path $w) { Remove-Item $w } }
+    $c1 = Start-Godot "VO_hunter" (@("--name=Ear", "--bot-hold-fire", "--voice-log", "--voice-save=$($wavs[0])") + $opts)
+    $c2 = Start-Godot "VO_talker" (@("--name=Talker", "--bot-freeze", "--voice-test=res://assets/sfx/vo_hunt_1.ogg") + $opts)
+    $c3 = Start-Godot "VO_other" (@("--name=Other", "--bot-freeze", "--voice-log", "--voice-save=$($wavs[1])") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 80
+    Show @($s, $c1, $c2, $c3)
+    foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
+    Check ((Read-Log $s) -match "voice: \d+ packets passed on") "VO: the server never passed a voice on"
+    Check ((Read-Log $c3) -match "hears Talker \(\d+ packets, from its place\)") "VO: a player near the talker never heard it"
+    # (the hunter walks about: whether it comes near enough is luck, so only the other prop's sound is measured)
+    Check ((Test-Path $wavs[1]) -and (Get-Item $wavs[1]).Length -gt 100000) "VO: no sound arrived (VO_other.wav)"
+}
+
+# ---------------- Scenario SK: the server's network socket fails
+if ($Only -eq "" -or $Only -eq "SK") {
+    $port = 31000 + (Get-Random -Maximum 150)
+    $s = Start-Godot "SK_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--autostart=2", "--hide-time=3",
+        "--hunt-time=6", "--last-stand=0", "--drop-socket=6", "--quit-after-rounds=1", "--quit-after=50")
+    $h = Start-Godot "SK_host" @("--host", "--name=Hosty", "--port=$($port + 200)", "--map=0", "--drop-socket=8", "--quit-after=14")
+    Start-Sleep -Seconds 12
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=38")
+    $c1 = Start-Godot "SK_client1" (@("--name=Ann") + $opts)
+    $c2 = Start-Godot "SK_client2" (@("--name=Bo") + $opts)
+    Wait-All @($s, $h, $c1, $c2) 60
+    Show @($s, $h, $c1, $c2)
+    $st = Read-Log $s
+    Check ($st -match "(?s)the network socket failed - opening the server again.*dedicated server on port $port") "SK: the server did not open again"
+    Check ($st -notmatch "back to menu") "SK: the dedicated server went to the main menu"
+    foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
+    Check ((Read-Log $h) -match "back to menu \(Your game lost its network connection") "SK: the host was not told its game lost the network"
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

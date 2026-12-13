@@ -25,6 +25,7 @@ var lan_info_provider := Callable()
 var _lan_id := "" # unique per host process, so two hosts on one PC stay apart
 var _lan_game_port := 0
 var host_port := 0 # the port we host on (practice bots join it)
+var lost_hosting := false # server_disconnected: it was our own game that dropped (see _on_server_disconnected)
 var _lan_beacon: PacketPeerUDP = null # broadcast copy (other PCs)
 var _lan_beacon_loop: PacketPeerUDP = null # 127.0.0.1 copy (same PC, or no LAN interface)
 var _lan_beacon_timer := 0.0
@@ -129,6 +130,9 @@ func host(port: int, as_dedicated := false) -> Error:
 	host_port = port
 	lan_stop_discovery() # free the fixed discovery port; a host has no menu list to show
 	multiplayer.multiplayer_peer = peer
+	if args.has("drop-socket"): # test hook: the socket fails once, N s from now
+		get_tree().create_timer(float(args["drop-socket"])).timeout.connect(peer.close)
+		args.erase("drop-socket")
 	dedicated = as_dedicated
 	players = {} if dedicated else {1: {"name": local_name}}
 	if dedicated:
@@ -171,6 +175,7 @@ func leave() -> void:
 		_status_server = null
 	players = {}
 	pings = {}
+	host_port = 0
 	dedicated = false
 	join_elapsed = -1.0
 	roster_changed.emit()
@@ -533,7 +538,10 @@ func _broadcast_pings() -> void:
 		_wire_pings.rpc(table)
 
 
+## We lost the server - or we are the server and lost our own socket: ENet closes it for good after one
+## failed send or receive, which a server busy building its map has been seen to run into (1.24.0).
 func _on_server_disconnected() -> void:
+	lost_hosting = host_port > 0
 	if args.has("quit-on-disconnect"): # test hook: clients end when the server does
 		print("[PH] server gone - quitting")
 		leave() # drop the dead peer first, or nodes log errors asking it for ids this frame

@@ -775,7 +775,7 @@ func _sync_players() -> void:
 		if not Net.players.has(p.peer_id) and not p.is_queued_for_deletion():
 			_saved_scores[p.display_name] = p.score
 			if multiplayer.is_server():
-				_feed_others(p.peer_id, "%s left" % p.display_name)
+				_feed_others.call_deferred(p.peer_id, "%s left" % p.display_name) # (two may leave at once)
 			p.queue_free()
 	match_host.roster_changed()
 	_check_win.call_deferred()
