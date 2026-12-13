@@ -97,13 +97,14 @@ const CATALOG := {
 	"win": ["Round/match win jingle", 0.60, false],
 	"lose": ["Round/match loss jingle", 0.76, false],
 	# announcer voice lines (Esc > Audio > Announcer voice turns them off)
-	"vo_hide": ["Announcer: \"Props... go hide!\" (hiding phase starts)", 1.7, false],
-	"vo_hunt": ["Announcer: \"The hunt is on!\" (hunters released)", 1.0, false],
-	"vo_laststand": ["Announcer: \"Last stand!\"", 1.0, false],
-	"vo_hunters_win": ["Announcer: \"Hunters win!\"", 0.8, false],
-	"vo_props_win": ["Announcer: \"Props win!\"", 0.7, false],
-	"vo_one_minute": ["Announcer: \"One minute remaining.\"", 0.9, false],
-	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 0.9, false],
+	# one character, three different lines each (_1 short and plain, _2 and _3 with a joke)
+	"vo_hide": ["Announcer, hiding starts: \"Props... go hide!\"", 2.9, false],
+	"vo_hunt": ["Announcer, hunters released: \"The hunt is on!\"", 2.5, false],
+	"vo_laststand": ["Announcer: \"Last stand!\"", 3.5, false],
+	"vo_hunters_win": ["Announcer: \"Hunters win!\"", 2.9, false],
+	"vo_props_win": ["Announcer: \"Props win!\"", 2.8, false],
+	"vo_one_minute": ["Announcer: \"One minute left!\"", 2.1, false],
+	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 2.2, false],
 	# music / ambience (looping)
 	"menu_loop": ["Main menu theme: the props sing that they are only furniture, then the band plays", 8.0, true],
 	"lobby_loop": ["Calm lobby background music", 8.0, true],
@@ -123,6 +124,8 @@ static var _variants := {} # kind -> [AudioStream, ...] when several variation f
 static var _dir := "" # override folder (default SFX_DIR, or --sfx-dir=PATH for tests)
 static var _dir_parsed := false
 static var _quitting := false # set by quit_clean: nothing new may start playing after it
+static var _voice: WeakRef = null # the announcer line that is playing now
+static var _voice_last := {} # announcer line kind -> the version heard last
 
 
 ## `occlude` (footsteps, taunts): quieter and muffled for each wall or floor between the sound and
@@ -231,7 +234,7 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 		return
 	print("[PH] announcer: %s" % kind)
 	if delay <= 0.0:
-		play_ui(parent, kind, volume_db, "Voice")
+		_speak(parent, kind, volume_db)
 		return
 	# A weak reference, not the node: if the game is left before the delay ends the node is freed, and a
 	# lambda that captured it would log "Lambda capture ... was freed".
@@ -239,13 +242,35 @@ static func play_voice(parent: Node, kind: String, delay := 0.0, volume_db := 0.
 	parent.get_tree().create_timer(delay).timeout.connect(func() -> void:
 		var n: Node = ref.get_ref()
 		if n:
-			play_ui(n, kind, volume_db, "Voice"))
+			_speak(n, kind, volume_db))
+
+
+## One voice, so one line at a time: a new line cuts off the one before it ("Hunters win!" while the Last
+## Stand line is still going). Never the same version of a line twice in a row.
+static func _speak(parent: Node, kind: String, volume_db: float) -> void:
+	var old: AudioStreamPlayer = _voice.get_ref() if _voice else null
+	if old and old.is_inside_tree():
+		var t := old.create_tween()
+		t.tween_property(old, "volume_db", -60.0, 0.12)
+		t.tween_callback(old.queue_free)
+	var p := play_ui(parent, kind, volume_db, "Voice")
+	if p == null:
+		return
+	_voice = weakref(p)
+	var list: Array = _variants.get(kind, [])
+	if list.size() > 1:
+		var pick := list.find(p.stream)
+		if pick == int(_voice_last.get(kind, -1)):
+			pick = (pick + 1 + randi() % (list.size() - 1)) % list.size()
+			p.stream = list[pick]
+			p.play()
+		_voice_last[kind] = pick
 
 
 ## Non-positional sound (UI feedback for the local player).
-static func play_ui(parent: Node, kind: String, volume_db := 0.0, bus_name := "Effects") -> void:
+static func play_ui(parent: Node, kind: String, volume_db := 0.0, bus_name := "Effects") -> AudioStreamPlayer:
 	if _quitting or parent == null or not parent.is_inside_tree():
-		return
+		return null
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)
 	p.volume_db = volume_db
@@ -253,6 +278,7 @@ static func play_ui(parent: Node, kind: String, volume_db := 0.0, bus_name := "E
 	parent.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+	return p
 
 
 ## A bus by name, or Master when it does not exist (tool scripts run without the Settings

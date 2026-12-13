@@ -690,7 +690,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   file-only) and a play call through `Sfx.play_at` / `play_ui` / `play_voice` / `stream`.
 - **ElevenLabs audio (1.5):** every slot except the legacy `shot` and the `taunt` alias now has a real
   ElevenLabs file in `assets/sfx/` (Sound Effects v2 for SFX and the seamless `heartbeat_loop`/`rain_loop`,
-  Eleven Music for the three music loops, TTS voice "Adam" for the announcer). Variations: ak x3,
+  Eleven Music for the three music loops, announcer: see below). Variations: ak x3,
   shotgun x2, hit x2, die x2, step x4, scrape x3, land x2. Files are trimmed, mono (music/rain stereo),
   SFX peak -1 dBFS with variations matched by RMS, music at about -17 dB RMS with a 4 s equal-power
   crossfade seam (`PH.MUSIC_BASE_DB` sets the level; the Last Stand loop follows the music slider too).
@@ -701,6 +701,12 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   silent. `sfx.gd` must not name the `Settings` autoload directly (tools/sfx_list.gd runs without
   autoloads), so `play_voice` looks it up by path. The generator/processing scripts and raw takes live
   outside the repo in `C:\PropHuntBoss\elevenlabs` (never put the API key in the repo).
+- **Announcer (12 Dec 2026):** a character, not a plain reader: ElevenLabs voice "Medraut" (dry theatrical villain),
+  model eleven_v4 with acting directions. Seven moments with three lines each, `vo_<moment>_1..3.ogg` (_1 short,
+  _2 and _3 joke that the props are furniture). `Sfx._speak` picks one, never the same twice in a row, and a new
+  line cuts off the one before it: lines run up to 4.9 s, so "Hunters win!" can start during the Last Stand line.
+  Takes in `C:\PropHuntBoss\elevenlabs\raw_announcer`, cut and levelled by `process_announcer.py` there (whispered
+  lines sit 3 dB lower). Use the same voice and script for new lines.
 - **Menu music (12 Dec 2026):** `menu_loop.ogg`, 62 bars at 112 BPM (2:13): the props sing that they are only
   furniture, then the band plays a round. Two ElevenLabs Music v2.5 takes joined on the bar line by
   `C:\PropHuntBoss\elevenlabs\process_menu.py` (raw takes in `raw_menu/`: C2 is the song, E3 the band). The file opens

@@ -1843,3 +1843,12 @@ Fps while touring, High: Warehouse 289, Office 281, House 214, Supermarket 159, 
 410, 334, 338, 771, 228.
 Not checked: a round between real people, many characters close together, snow and pond on Low and Medium, the prop view
 with a real mouse.
+
+## 2026-12-12 - Hands after death, new announcer (Claude)
+Owner's report: floating hands while spectating. A player who is out no longer runs `_physics_process`, and only
+that hid the first-person arms. `_apply_form` now hides them, and `_drop_view` ends the zoom and the aim when you die
+(the film also showed the view staying zoomed in after dying while aiming the AK). Filmed nine ways of dying: nothing
+of the first-person view is left, and hands and gun are back in the next round. Smoke A, S, LS, RL, MN pass.
+Announcer: the old robotic voice is replaced by a character with 21 lines (see AGENTS.md). A speech recogniser heard
+all 21 lines word for word in the finished files; nobody has judged by ear yet how funny they are. Client-side only,
+so the version stays 1.23.0 and the server needs nothing.
