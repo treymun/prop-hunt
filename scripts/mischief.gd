@@ -267,7 +267,7 @@ func _remember(at: Vector3, peer: int, kind: String) -> void:
 
 
 ## Server: a hunter shot a fake prop at `at`. Somebody who lured them there gets a point, once per lure.
-func decoy_shot(at: Vector3) -> void:
+func decoy_shot(at: Vector3, hunter := 0) -> void:
 	var now := Time.get_ticks_msec()
 	for i in range(_lures.size() - 1, -1, -1):
 		var l: Array = _lures[i]
@@ -284,6 +284,7 @@ func decoy_shot(at: Vector3) -> void:
 		print("[PH] %s fooled a hunter (%s, +%d)" % [p.display_name, l[3], PH.SCORE_LURE])
 		game._notify.rpc_id(p.peer_id, "lured")
 		game.note_lure(p, str(l[3]))
+		game.play.note_lure(p, hunter, at, str(l[3]))
 		return
 
 

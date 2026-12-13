@@ -36,6 +36,7 @@ var _cut := 0.0 # the quick dip to dark at a cut
 var _crowd: Node3D # the winners' shot
 var _winners: Array = [] # [node, floor height, phase, is it a disguise?]
 var _winner_names := PackedStringArray()
+var _played := false # this round's play of the round has been shown
 var _tried := false # (no room for that shot: the tour goes on)
 
 
@@ -50,12 +51,21 @@ func _has_tour() -> bool:
 
 
 func show_headline() -> bool:
-	return running() and _t < HEADLINE + 0.25
+	return running() and _t < HEADLINE + 0.25 and not playing() and not _played
+
+
+## The play of the round is on (the clock of the round end stands still meanwhile).
+func playing() -> bool:
+	return game.play.playing()
+
+
+func play_card() -> Array:
+	return game.play.card()
 
 
 ## The strip naming the hiding place on screen.
 func show_caption() -> bool:
-	return running() and _stop >= 0 and (_t < BEST_UNTIL or game.phase == PH.Phase.ROUND_OVER)
+	return running() and (playing() or (_stop >= 0 and (_t < BEST_UNTIL or game.phase == PH.Phase.ROUND_OVER)))
 
 
 ## The winners are on screen: their names (empty before that).
@@ -80,11 +90,11 @@ func show_awards() -> bool:
 
 
 func dark() -> float:
-	return clampf(_cut, 0.0, 1.0)
+	return clampf(game.play.dark() if playing() else _cut, 0.0, 1.0)
 
 
 func letterbox() -> float:
-	return 1.0 if running() and _stop >= 0 and _t < BEST_UNTIL else 0.0
+	return 1.0 if running() and (playing() or (_stop >= 0 and _t < BEST_UNTIL)) else 0.0
 
 
 # ------------------------------------------------------------------ round end
@@ -150,6 +160,8 @@ func end() -> void:
 		_slow.kill()
 		_slow = null
 	HunterBody.pace = 1.0
+	game.play.stop()
+	_played = false
 	if _t < 0.0:
 		return
 	_t = -1.0
@@ -174,7 +186,19 @@ func _process(delta: float) -> void:
 		if _t > 1.5 or game.phase == PH.Phase.LOBBY: # (the spots can arrive just before the phase does)
 			end()
 			return
+	if playing():
+		if not game.play.step(delta):
+			for m: Array in _marks:
+				(m[0] as Node3D).visible = true
+		return
 	_t += delta
+	if _t >= HEADLINE and not _played and game.play.waiting():
+		_played = true
+		_t = HEADLINE
+		for m: Array in _marks:
+			(m[0] as Node3D).visible = false
+		game.play.start()
+		return
 	for i in _marks.size():
 		var arrow: Node3D = _marks[i][1]
 		arrow.position.y = float(arrow.get_meta("y")) + sin(_t * 4.0 + i) * 0.06

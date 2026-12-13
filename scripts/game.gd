@@ -85,6 +85,7 @@ var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
+var play: PlayOfRound # the film of the best moment
 var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var match_host: MatchHost # who may change the match settings on a dedicated server
@@ -252,6 +253,10 @@ func _ready() -> void:
 	add_child(match_host)
 	if multiplayer.is_server():
 		match_host.learn_own()
+	play = PlayOfRound.new()
+	play.name = "Play"
+	play.game = self
+	add_child(play)
 	voice = VoiceChat.new()
 	voice.name = "VoiceChat"
 	voice.game = self
@@ -1169,6 +1174,7 @@ func _note_close_calls(delta: float) -> void:
 		for h in all_players():
 			if h.team == PH.Team.HUNTER and h.alive and h.global_position.distance_squared_to(p.global_position) < 9.0:
 				_round_close[p.peer_id] = float(_round_close.get(p.peer_id, 0.0)) + _close_t
+				play.note_near(p, h)
 				break
 	_close_t = 0.0
 
@@ -1266,6 +1272,7 @@ func start_round() -> void:
 	_round_close.clear()
 	_round_clone_fooled.clear()
 	mischief.reset()
+	play.reset()
 	_last_boost_ms.clear()
 	_auto_taunt_timer = 1.0
 	var now := Time.get_ticks_msec()
@@ -1352,6 +1359,7 @@ func _end_round(winner: int, text: String) -> void:
 	for p in all_players():
 		if p.team == PH.Team.PROP and p.alive:
 			note_hide_spot(p, true)
+	var film := play.choose(time_left) if winner != PH.Team.NONE else 0.0
 	if not _round_spots.is_empty():
 		print("[PH] reveal: %d hiding spot(s)" % _round_spots.size())
 		_reveal_spots.rpc(_round_spots)
@@ -1434,7 +1442,7 @@ func _end_round(winner: int, text: String) -> void:
 		_match_done = true
 		_votes.clear()
 		vote_counts = {}
-		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME)
+		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME + film)
 		for line in summary:
 			print("[PH] %s" % line)
 		_feed.rpc("Match over! %s" % (summary[1] if summary.size() > 1 else ""))
@@ -1444,7 +1452,7 @@ func _end_round(winner: int, text: String) -> void:
 	status_text = "\n".join(lines)
 	_votes.clear()
 	vote_counts = {}
-	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME)
+	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME + film)
 	_feed.rpc(text)
 	_round_jingle.rpc(winner)
 	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
@@ -1508,7 +1516,7 @@ func _round_award_list() -> Array:
 			decoy = p
 	if decoy and most_fooled > 0:
 		awards.append({"award": "decoy_master", "title": "Decoy master", "name": decoy.display_name,
-			"detail": "a clone fooled a hunter" if most_fooled == 1 else "%d clones fooled hunters" % most_fooled})
+			"detail": "fooled a hunter with a fake" if most_fooled == 1 else "fooled hunters %d times" % most_fooled})
 	return awards
 
 
@@ -1983,6 +1991,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					_notify.rpc_id(shooter.peer_id, "kill")
 					_death_fx.rpc(c.global_position, c.peer_id, to - origin, 1.0)
 					_feed.rpc("[sniper] %s sniped %s!" % [shooter.display_name, c.display_name], "snipe")
+					play.note_kill(shooter, c, "rifle")
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			_hit_puff.rpc(to, c.peer_id, to - origin)
@@ -2002,14 +2011,16 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_death_fx.rpc(c.global_position, c.peer_id, to - origin, 0.3)
 				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, c.form_name()], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
+				play.note_kill(shooter, c, "AK-47")
 			else:
+				play.note_hurt(c, shooter)
 				_maybe_boost(c)
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			_notify.rpc_id(shooter.peer_id, "penalty:%d" % PH.DECOY_PENALTY)
 			_note_decoy(shooter.display_name)
 			if c is Node:
 				_note_clone_fooled(c)
-				mischief.decoy_shot(c.global_position)
+				mischief.decoy_shot(c.global_position, shooter.peer_id)
 			if not c.has_meta("sprayed"): # mark it for hunters so the team doesn't re-shoot it
 				c.set_meta("sprayed", true)
 				for hunter in all_players():
@@ -2020,6 +2031,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			if shooter.server_damage(PH.DECOY_PENALTY):
 				_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 				_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
+				play.note_oops(shooter)
 	var impact := ""
 	var normal := Vector3.UP
 	if not hit.is_empty() and not hit_prop and not (hit["collider"] is PlayerScript):
@@ -2102,7 +2114,9 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					p.form_name()], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
+			play.note_kill(shooter, p, "shotgun")
 		else:
+			play.note_hurt(p, shooter)
 			_maybe_boost(p)
 	for id in puff_at:
 		_hit_puff.rpc(puff_at[id], int(id), puff_at[id] - origin)
@@ -2111,7 +2125,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		shooter.server_heal(prop_pellets * PH.SHOTGUN_HEAL)
 	var penalty := 0
 	if fake_at != Vector3.INF:
-		mischief.decoy_shot(fake_at)
+		mischief.decoy_shot(fake_at, shooter.peer_id)
 	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
 		penalty = PH.SHOTGUN_DECOY_PENALTY * decoy_hits
 		_note_decoy(shooter.display_name, decoy_hits)
@@ -2119,6 +2133,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		if shooter.server_damage(penalty):
 			_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
+			play.note_oops(shooter)
 	_shotgun_fx.rpc(shooter.peer_id, origin, ends, hit_any, impacts)
 	print("[PH] %s fired the shotgun (%d prop(s) hit, %d fake pellet(s), penalty %d)" % [shooter.display_name,
 		prop_damage.size(), decoy_hits, penalty])
@@ -2324,6 +2339,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					p.form_name()], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
+			play.note_kill(thrower, p, "grenade")
 		else: # not lethal: the thrower gets a hit marker + health tag, nobody gets a feed line naming it
 			print("[PH] grenade hit %s for %d (not lethal)" % [p.display_name, dmg])
 			if thrower:
@@ -2345,7 +2361,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		if decoy_hit and thrower and thrower.alive:
 			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
-			mischief.decoy_shot(pos)
+			mischief.decoy_shot(pos, thrower.peer_id)
 			_notify.rpc_id(thrower.peer_id, "penalty:%d" % PH.GRENADE_DECOY_PENALTY)
 			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
 				_death_fx.rpc(thrower.global_position, thrower.peer_id)
@@ -2800,6 +2816,7 @@ func _scanner_result(ids: Array) -> void:
 @rpc("authority", "call_local", "reliable")
 func _grenade_fx(pos: Vector3) -> void:
 	Sfx.play_at(self, "grenade", pos, 2.0)
+	play.saw("blast", [pos])
 	Fx.explosion(self, pos)
 	MapRooms.blast(pos)
 	_jolt_decoys(pos, PH.GRENADE_RADIUS * 1.3)
@@ -2860,6 +2877,7 @@ func _hit_puff(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 	var victim := get_player(victim_id)
 	if victim:
 		victim.flinch(dir)
+	play.saw("hit", [victim_id, pos, dir])
 	if victim and victim.team == PH.Team.PROP and victim.current_form() >= 0 and not victim.armed:
 		Fx.prop_bits(self, pos, dir, victim.current_form(), 14, 3.2)
 		victim.show_damage()
@@ -2872,6 +2890,7 @@ func _hit_puff(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 @rpc("authority", "call_local", "reliable")
 func _death_fx(pos: Vector3, victim_id := 0, dir := Vector3.ZERO, power := 0.0) -> void:
 	Sfx.play_at(self, "die", pos + Vector3.UP * 0.5)
+	play.saw("death", [victim_id, pos, dir, power])
 	var victim := get_player(victim_id)
 	if victim:
 		if victim.team == PH.Team.PROP and not victim.armed and victim.current_form() >= 0:
@@ -2891,6 +2910,7 @@ func _muzzle_flash(shooter: Node, at: Vector3, big: bool) -> void:
 func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impact := "",
 		normal := Vector3.UP) -> void:
 	var shooter := get_player(shooter_id)
+	play.saw("shot", [shooter_id, to, []])
 	var sniper: bool = shooter != null and shooter.armed
 	_gun_sound("sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
 	if hit_prop:
@@ -2910,6 +2930,8 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 @rpc("authority", "call_local", "unreliable")
 func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, impacts: Array = []) -> void:
 	var shooter := get_player(shooter_id)
+	if not ends.is_empty():
+		play.saw("shot", [shooter_id, ends[0], ends])
 	_gun_sound("shotgun", from, -3.0)
 	if hit_prop:
 		Sfx.play_at(self, "hit", from, -2.0)

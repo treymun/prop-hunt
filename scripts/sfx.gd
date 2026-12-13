@@ -46,6 +46,7 @@ const CATALOG := {
 	"ghost_rattle": ["A ghost rattles a fake prop (loose object shaking on the floor)", 0.9, false],
 	"ghost_door": ["A ghost rattles a door (handle and latch shaken hard)", 1.0, false],
 	"ghost_knock": ["A ghost knocks on a wall (three hollow knocks)", 0.9, false],
+	"replay": ["The play of the round starts (tape rewinds, then a punchy hit)", 0.9, false],
 	"lured": ["A hunter fell for your thrown voice or haunting (sly two-note chuckle)", 0.4, false],
 	"infected": ["Infection mode: a found prop turns into a hunter (sick gurgle, rising sting)", 0.9, false],
 	"reload": ["AK-47 reload (magazine out/in, bolt)", 1.8, false],
@@ -503,6 +504,10 @@ static func stream(kind: String) -> AudioStream:
 			samples = _silence(0.9)
 			for i in 3:
 				_add_at(samples, _mix([_sweep(190.0, 80.0, 0.12, 0.9, "sine", 0.0), _lowpass(_noise(0.06, 0.5), 5)]), int((0.05 + i * 0.26) * RATE))
+		"replay":
+			samples = _silence(0.9)
+			_add_at(samples, _sweep(300.0, 2400.0, 0.5, 0.25, "square", 34.0), 0)
+			_add_at(samples, _mix([_sweep(160.0, 50.0, 0.34, 0.9, "sine", 0.0), _lowpass(_noise(0.2, 0.5), 5)]), int(0.5 * RATE))
 		"lured":
 			samples = _silence(0.4)
 			_add_at(samples, _sweep(520.0, 700.0, 0.14, 0.4, "sine", 0.0), 0)

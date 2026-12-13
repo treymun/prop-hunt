@@ -81,7 +81,7 @@ func _ready() -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.visible = false
 		add_child(b)
-		b.set_anchors_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE)
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE)
 		_bars.append(b)
 
 	_head = _card("kraft", 64, 18)
@@ -239,10 +239,22 @@ func update(delta: float, dying: bool, board_up: bool, result: String) -> bool:
 		_headline(result)
 	_shown["headed"] = run
 	_up(_strip, run and moments.show_caption() and not board_up, false)
-	var spot: Array = moments.caption_spot() if moments.winners().is_empty() else [moments.winners()]
+	var film := moments.play_card()
+	if not film.is_empty() and _stand.visible: # a Last Stand that was over at once
+		if _stand_tween:
+			_stand_tween.kill()
+		_stand.visible = false
+		_grey = 0.0
+		_gold = 0.0
+	var spot: Array = film if not film.is_empty() else (moments.caption_spot() if moments.winners().is_empty() else [moments.winners()])
 	if _strip.visible and spot != _strip_spot:
 		_strip_spot = spot
-		if moments.winners().is_empty():
+		if not film.is_empty():
+			_strip_tag.text = "PLAY OF THE ROUND"
+			_strip_tag.add_theme_stylebox_override("normal", UiTheme.dymo_box(10, 2, UiTheme.RED))
+			_strip_name.text = str(film[0])
+			_strip_line.text = str(film[1])
+		elif moments.winners().is_empty():
 			_name_place(spot, moments.caption_is_best())
 		else:
 			_name_winners(moments.winners(), result)
