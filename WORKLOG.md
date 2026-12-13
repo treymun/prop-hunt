@@ -1969,3 +1969,8 @@ for every version; a check on every build that Low and High show the same things
 - Found on the way: the question for a new version got no answer while the menu was still loading, and was not asked again. It is now.
 - Found in the full smoke test (H lost two players once): whoever needed more than 5 s to load a map was dropped from the game, and everybody was
   when the server did. Shown on purpose with `--slow-build=9`: thrown out before, stays now (smoke scenario SB).
+Checked: the finished program updated itself from a pretend GitHub (808 MB, the connection broken off twice) and asked the real one which version is
+the newest; every state of the card on a picture; two rounds with bots, no script errors. Frame rate at 1920x1080, High, the same spots of every
+room: 2-4 % below 1.26.0 in the Office, the House and the School (226-318 fps), the same on Low. The full smoke test on the code before the fix for slow
+PCs: H, RL and KT failed once and passed nine of nine alone (H = the dropped players; RL and KT were luck).
+Not checked: the new sounds by ear, real players, a real update from GitHub (only possible once a version after this one is out).
