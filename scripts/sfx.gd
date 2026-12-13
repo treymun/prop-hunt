@@ -64,6 +64,8 @@ const CATALOG := {
 	"rifle_bolt": ["Last Stand rifle: the bolt worked after a shot (up, back, home, down)", 0.95, false],
 	"ads": ["Raising a rifle to the shoulder (cloth and gear rustle)", 0.25, false],
 	"grenade_bounce": ["Thrown grenade hitting a floor, wall or thing (heavy metal clunk, short)", 0.3, false],
+	"topple": ["A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter)", 0.6, false],
+	"topple_soft": ["A shot prop falls over: something soft hits the floor (cushion, cardboard, bag; dull thump)", 0.45, false],
 	"whistle": ["A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow)", 0.8, false],
 	"sensor_place": ["A motion sensor is stuck to a surface (small plastic puck, adhesive pat, switch click)", 0.35, false],
 	"sensor_beep": ["A motion sensor notices a prop (two quick electronic chirps)", 0.45, false],
@@ -480,6 +482,10 @@ static func stream(kind: String) -> AudioStream:
 			samples = _lowpass(_noise(0.2, 0.25), 10)
 		"grenade_bounce":
 			samples = _mix([_tone(1150.0, 0.1, 0.35, true), _sweep(260.0, 120.0, 0.07, 0.6, "sine", 0.0), _noise(0.03, 0.3)])
+		"topple":
+			samples = _mix([_sweep(190.0, 70.0, 0.16, 0.8, "sine", 0.0), _noise(0.07, 0.35)])
+		"topple_soft":
+			samples = _lowpass(_mix([_sweep(130.0, 60.0, 0.16, 0.8, "sine", 0.0), _noise(0.1, 0.4)]), 8)
 		"whistle":
 			samples = _mix([_sweep(2700.0, 2850.0, 0.6, 0.35, "sine", 38.0), _sweep(2950.0, 3050.0, 0.6, 0.25, "sine", 38.0)])
 		"sensor_place":

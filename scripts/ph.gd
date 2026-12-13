@@ -234,6 +234,13 @@ const SENSOR_REACH := 3.5 # m: how far a hunter can stick one
 const SENSOR_SPEED := 0.5 # m/s: slower than this goes unnoticed
 const SENSOR_PAUSE := 2.5 # s between two beeps
 
+# How a prop moves by its weight (1.27.0, PropFeel.heft: 0 = a mug, 1 = a piano). [light, heavy]
+const PROP_START := [0.05, 0.3] # s to full speed...
+const PROP_STOP := [0.05, 0.22] # ...and to a stop
+const PROP_COAST := [0.45, 0.85] # s a ball or a thing on wheels runs on when you let go (freezing stops it at once)
+const PROP_JUMP := [1.0, 0.75] # part of JUMP_HEIGHT
+const PROP_KICKED := [1.45, 0.4] # part of HIT_KNOCKBACK
+
 # Points for daring and side jobs (1.27.0, PropJobs). They are paid out when the player is found or the round
 # ends, so the scoreboard never tells a hunter who is near.
 const HIDDEN_EVERY := 60.0 # s alive in the hunt

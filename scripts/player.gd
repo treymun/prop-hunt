@@ -182,6 +182,7 @@ var _shake_left := 0.0 # camera hit/shoot shake, owner only
 var _shake_duration := 0.14
 var _shake_amp := 0.0
 var _shake_t := 0.0
+var _pace := Vector3.ZERO # owner: how the legs (or wheels) carry us right now
 var _knockback := Vector3.ZERO # owner: short push away from the shooter when hit
 # Physics runs 60 times a second, the screen maybe 144: what is drawn slides between the last two ticks (_draw_between).
 var _head_at := Vector3(0, 1.6, 0) # where the head really is (head.position is moved off it only for drawing)
@@ -857,13 +858,17 @@ func _tick(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
 	elif _wants("jump") and not frozen and not freezing:
-		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT) - _gravity * delta * 0.5 # (the first step has no gravity yet)
-	velocity.x = dir.x * speed + _knockback.x
-	velocity.z = dir.z * speed + _knockback.z
+		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT * _by_weight(PH.PROP_JUMP)) - _gravity * delta * 0.5 # (the first step has no gravity yet)
+	_gather(dir * speed, speed, delta, frozen or freezing)
+	velocity.x = _pace.x + _knockback.x
+	velocity.z = _pace.z + _knockback.z
 	_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
 	var pre_step := global_position
 	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta # before the slide zeroes it
 	move_and_slide()
+	if _pace.length_squared() > 0.01 and is_on_wall(): # it does not push on through a wall
+		var against := get_wall_normal()
+		_pace -= against * minf(_pace.dot(against), 0.0)
 	if is_bot and Net.args.has("bot-jump") and _bot_jump.z == 0.0:
 		_bot_jump_tick(pre_step.y)
 	if team == PH.Team.HUNTER or armed:
@@ -1667,6 +1672,30 @@ func _update_scope_sway(delta: float) -> void:
 	camera.rotation = base
 
 
+## One of the [light, heavy] pairs of PH for the thing we are; people get 1.0 or the light end.
+func _by_weight(pair: Array) -> float:
+	if not is_prop_now() or current_form() < 0:
+		return 1.0
+	return lerpf(pair[0], pair[1], PropFeel.heft(current_form()))
+
+
+## Owner: towards the speed we want (1.27.0). A person and a mug do as they are told, a piano takes a moment
+## to get going and to stop, balls and wheels run on.
+func _gather(want: Vector3, speed: float, delta: float, hold: bool) -> void:
+	var form := current_form()
+	if hold or not is_prop_now() or form < 0:
+		_pace = want
+		return
+	var heft := PropFeel.heft(form)
+	var braking := want.length_squared() < 0.01 or want.dot(_pace) < 0.0
+	var time: float = lerpf(PH.PROP_START[0], PH.PROP_START[1], heft)
+	if braking:
+		time = lerpf(PH.PROP_STOP[0], PH.PROP_STOP[1], heft)
+		if PropFeel.coasts(form) and want.length_squared() < 0.01:
+			time = lerpf(PH.PROP_COAST[0], PH.PROP_COAST[1], heft)
+	_pace = _pace.move_toward(want, maxf(speed, WALK_SPEED) / time * delta)
+
+
 ## Owner: kick the camera briefly (shots, taking a hit).
 func add_camera_shake(deg: float, duration := 0.14) -> void:
 	_shake_amp = maxf(_shake_amp, deg)
@@ -1681,7 +1710,7 @@ func apply_knockback(dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 0.01:
 		return
-	_knockback = flat.normalized() * PH.HIT_KNOCKBACK
+	_knockback = flat.normalized() * PH.HIT_KNOCKBACK * _by_weight(PH.PROP_KICKED)
 	add_camera_shake(PH.HIT_SHAKE_DEG, 0.18)
 	print("[PH] %s: hit knockback" % Net.local_name)
 
@@ -2366,6 +2395,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 		print("[PH] %s: teleport hack stopped by the server" % Net.local_name)
 	position = pos
 	velocity = Vector3.ZERO
+	_pace = Vector3.ZERO
 	head.rotation = Vector3(0, yaw, 0)
 	camera.rotation = Vector3.ZERO
 	zoomed = false

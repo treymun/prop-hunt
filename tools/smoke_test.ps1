@@ -58,11 +58,14 @@
 #   Scenario PK: picking a disguise (1.26.0) - tools/pick_check.gd aims a little off at things on every map; then a
 #               client walks up to nine things, uses the real wheel and key, and must become what was marked.
 #   Scenario HB: bullets against every prop's real shape (tools/hit_shape_check.gd) and the grenade's flight on
-#               every map (tools/grenade_check.gd), 1.27.0.
+#               every map (tools/grenade_check.gd), shot fakes that fall over (tools/tumble_check.gd)
+#               and limp bodies (tools/ragdoll_check.gd), 1.27.0.
 #   Scenario RU: the rules of 1.27.0 - a lone hunter who falls comes back once and only once, a side job and a new
 #               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
 #   Scenario KT: hunter tools (1.27.0) - hunters get the tool they ask for, the nearest prop answers a whistle, a
 #               motion sensor notices a prop that moves next to it.
+#   Scenario FF: fakes that fall over when shot or blown up (1.27.0) - they lie in the same place on every screen, also
+#               for somebody who joins later, and stand where they belong in the next round.
 #   Scenario KV: votes and absent players (1.27.0) - more than half of the others kick a player, who is told why and
 #               not let in again; a hunter who does nothing is sent to sit out, the round is void, the next one starts without them.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
@@ -71,7 +74,7 @@
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|KV|VO|SK|SF|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1096,7 +1099,7 @@ if ($Only -eq "" -or $Only -eq "PK") {
 
 # ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0)
 if ($Only -eq "" -or $Only -eq "HB") {
-    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"))) {
+    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"), @("tumble_check", "tumble check: OK"), @("ragdoll_check", "ragdoll check: OK"))) {
         $log = Join-Path $logs "HB_$($run[0]).log"
         $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/$($run[0]).gd") `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
@@ -1163,6 +1166,40 @@ if ($Only -eq "" -or $Only -eq "KT") {
     Check ($st -match "sticks a sensor in") "KT: no sensor was placed"
     Check ($st -match "sensor \d+ in .*: \w+ moved") "KT: a sensor did not notice a prop moving next to it"
     foreach ($r in $runs) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "KT: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario FF: shot fakes fall over, end up in the same place everywhere and stand up for the next round
+if ($Only -eq "" -or $Only -eq "FF") {
+    $port = 31880 + (Get-Random -Maximum 100)
+    $s = Start-Godot "FF_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=2",
+        "--hide-time=4", "--hunt-time=26", "--last-stand=0", "--first-hunter=Hunter", "--tumble-test", "--quit-after-rounds=2", "--quit-after=120")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--bot-freeze", "--quit-on-disconnect", "--quit-after=116")
+    $c1 = Start-Godot "FF_hunter" (@("--name=Hunter") + $opts)
+    $c2 = Start-Godot "FF_prop" (@("--name=Prop") + $opts)
+    $until = (Get-Date).AddSeconds(60) # somebody joins after the last of them has come to rest
+    while ((Get-Date) -lt $until -and (Read-Log $s) -notmatch "test hook: blast next to") { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Seconds 7
+    $c3 = Start-Godot "FF_late" (@("--name=Late") + $opts)
+    Wait-All @($s, $c1, $c2, $c3) 130
+    Show @($s, $c1, $c2, $c3)
+    $runs = @($s, $c1, $c2, $c3)
+    $lies = @{} # run -> thing -> where it lay last in the first round it saw
+    foreach ($r in $runs) {
+        $lies[$r.Name] = @{}
+        $first = ((Read-Log $r) -split "things stand up again")[0]
+        foreach ($m in [regex]::Matches($first, "fell: (.+? #\d+) lies at (.+)")) { $lies[$r.Name][$m.Groups[1].Value] = $m.Groups[2].Value.Trim() }
+    }
+    $all = $lies["FF_server"]
+    Check ($all.Count -ge 3) "FF: only $($all.Count) shot fakes fell over on the server"
+    Check (@($all.Values | Where-Object { $_ -match "leaning ([3-9]\d|1\d\d)$" }).Count -ge 1) "FF: nothing really fell over"
+    foreach ($r in @($c1, $c2, $c3)) {
+        foreach ($k in $all.Keys) { Check ($lies[$r.Name][$k] -eq $all[$k]) "FF: $($r.Name) has $k at '$($lies[$r.Name][$k])', the server at '$($all[$k])'" }
+    }
+    foreach ($r in $runs) {
+        Check ((Read-Log $r) -match "things stand up again") "FF: $($r.Name): the fakes did not stand up for the next round"
+        Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "FF: $($r.Name) had script errors"
+    }
 }
 
 # ---------------- Scenario KV: a vote to kick, the door stays shut afterwards, and a hunter who is not there sits out

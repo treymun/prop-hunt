@@ -790,7 +790,7 @@ enum Fall { KNEES, STUMBLE, SPIN, THROWN }
 const BEFORE := [0.62, 0.72, 0.46, 0.0] # seconds until the body tips over
 const TIPS := [0.6, 0.62, 0.6, 0.62] # and how long it then takes to lie
 const GOES := [0.0, 0.62, 0.35, 1.05] # how far it travels on the way (m)
-const LIES := 1.3 # the room a person needs to lie down (m)
+const LIES := 0.95 # the room a person needs to go down that way (m); against a wall they slump
 
 static var pace := 1.0 # the last find of a round: falls and loose pieces run slower for a moment (RoundMoments)
 static var last_fall := -100000 # when somebody last went down on this screen (Time.get_ticks_msec)
@@ -804,6 +804,8 @@ var _fall_spin := 0.0
 var _tipped := false
 var _limp := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO] # where the hands (out, up) and the feet (down, out) end up
 var _roll := 0.0 # the way the head rolls
+var _doll: Ragdoll # from the moment the body tips over (1.27.0)
+var _head_up := 0.17 # from the neck joint to the middle of the head
 
 
 ## A copy of this person that falls over where they stood, drops the gun and fades. Everyone sees it.
@@ -881,14 +883,14 @@ func _plan_fall(way: Vector3, power: float) -> void:
 func _room(w: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
 	var reach := LIES + 1.1
-	for y: float in [0.35, 1.0]:
+	for y: float in [1.15]: # (over a sofa or a low table: the body drapes itself over it)
 		var from := _fall_from + Vector3.UP * y
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + w * reach, PH.LAYER_WORLD))
 		if not hit.is_empty():
 			reach = minf(reach, from.distance_to(hit["position"]))
-	for at: float in [0.6, 1.2, 1.9]:
-		var from := _fall_from + w * at + Vector3.UP * 0.5
-		if at < reach and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.9, PH.LAYER_WORLD)).is_empty():
+	for at: float in [0.6, 1.2, 1.9]: # (stairs are fine, the edge of a roof is not)
+		var from := _fall_from + w * at + Vector3.UP * 0.9
+		if at < reach and space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.2, PH.LAYER_WORLD)).is_empty():
 			return at
 	return reach
 
@@ -897,7 +899,7 @@ func _process(delta: float) -> void:
 	if _dead < 0.0:
 		return
 	_dead += delta * pace
-	_fall_pose()
+	_fall_pose(delta * pace)
 	if _dead > _fade_at:
 		mesh.transparency = clampf((_dead - _fade_at) / 0.7, 0.0, 1.0)
 		if hat > 0 and sk.has_node("HatBone"): # (its parts are opaque: it shrinks away instead)
@@ -912,7 +914,7 @@ func _sag(b: int, parent: int, euler: Vector3, t: float) -> void:
 	_d[b] = _d[parent] * Transform3D(Basis(was.slerp(Quaternion.from_euler(euler), t)), _j[b]) * Transform3D(Basis.IDENTITY, -_j[b])
 
 
-func _fall_pose() -> void:
+func _fall_pose(delta: float) -> void:
 	var before: float = BEFORE[_fall_kind]
 	var all: float = before + TIPS[_fall_kind]
 	var on := clampf(_dead / all, 0.0, 1.0)
@@ -931,7 +933,9 @@ func _fall_pose() -> void:
 			if before > 0.0:
 				_fall_upright(1.0, d, gone)
 				_dead_bones = _d.duplicate()
-		_fall_over(clampf((_dead - before) / TIPS[_fall_kind], 0.0, 1.0), maxf(_dead - all, 0.0), d)
+		var s := clampf((_dead - before) / TIPS[_fall_kind], 0.0, 1.0)
+		_fall_over(s, maxf(_dead - all, 0.0), d)
+		_go_limp(s, delta)
 	for i in 2:
 		_f_now[i] = _mixed(_f_now[i], fingers("relax"), 0.12) # the grip lets go
 	_apply()
@@ -1048,3 +1052,99 @@ func _fall_over(s: float, after: float, d: Vector3) -> void:
 		flung.y = maxf(flung.y, 0.07) + (0.42 if _fall_kind == Fall.THROWN else 0.2) * sin(late * PI) * smoothstep(0.1, 0.5, s) + (0.1 * exp(-7.0 * after) * absf(sin(after * 9.0 + i)) if late >= 1.0 else 0.0)
 		_limb(ua, hand0.lerp(flung, smoothstep(0.0, 0.8, s)), _elbow_rest(ua), _d[B.CHEST].basis * Vector3(sgn, -0.4, 0.5).lerp(Vector3(sgn * 0.4, -1.0, -0.12 if back else 0.12), t)) # (in the end the elbows lie on the floor)
 		_d[ua + 2] = Transform3D(_d[ua + 1].basis, _d[ua + 1] * _j[ua + 2]) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
+
+
+## The points of the limp body, from the deltas `d` of a pose (model space).
+func _doll_points(d: Array[Transform3D]) -> PackedVector3Array:
+	var o := PackedVector3Array()
+	o.resize(Ragdoll.COUNT)
+	o[Ragdoll.P.HIP_L] = d[B.HIPS] * _j[B.ULL]
+	o[Ragdoll.P.HIP_R] = d[B.HIPS] * _j[B.ULR]
+	o[Ragdoll.P.WAIST] = d[B.SPINE] * _waist()
+	o[Ragdoll.P.NECK] = d[B.CHEST] * _j[B.NECK]
+	o[Ragdoll.P.SH_L] = d[B.CHEST] * _j[B.UAL]
+	o[Ragdoll.P.SH_R] = d[B.CHEST] * _j[B.UAR]
+	o[Ragdoll.P.HEAD] = d[B.HEAD] * (_j[B.NECK] + Vector3(0, _head_up, 0))
+	for i in 2:
+		var ul := B.ULL if i == 0 else B.ULR
+		var ua := B.UAL if i == 0 else B.UAR
+		o[Ragdoll.P.KNEE_L + i] = d[ul] * _j[ul + 1]
+		o[Ragdoll.P.ANK_L + i] = d[ul + 1] * _j[ul + 2]
+		o[Ragdoll.P.TOE_L + i] = d[ul + 2] * _toe(ul + 2)
+		o[Ragdoll.P.ELB_L + i] = d[ua] * _j[ua + 1]
+		o[Ragdoll.P.WR_L + i] = d[ua + 1] * _j[ua + 2]
+	return o
+
+
+func _waist() -> Vector3:
+	return (_j[B.SPINE] + _j[B.CHEST]) * 0.5
+
+
+func _toe(foot: int) -> Vector3:
+	return Vector3(_j[foot].x, 0.035, _j[foot].z - 0.15)
+
+
+## The planned fall lets go of the body: from here on it is limp, and for a moment still leans on the plan.
+func _go_limp(s: float, delta: float) -> void:
+	var plan := global_transform * _doll_points(_d)
+	if _doll == null:
+		var flat: Array[Transform3D] = []
+		flat.resize(COUNT)
+		flat.fill(Transform3D.IDENTITY)
+		_doll = Ragdoll.new(_doll_points(flat), plan, get_world_3d().direct_space_state,
+			_fall_way * (2.6 if _fall_kind == Fall.THROWN else 0.5) + Vector3.UP * (1.5 if _fall_kind == Fall.THROWN else 0.0))
+	_doll.step(delta, plan, clampf(1.0 - s / 0.8, 0.0, 1.0))
+	_from_doll()
+
+
+func _from_doll() -> void:
+	var inv := global_transform.affine_inverse()
+	var p: PackedVector3Array = inv * _doll.at
+	var mid := (p[Ragdoll.P.HIP_L] + p[Ragdoll.P.HIP_R]) * 0.5
+	var mid0 := (_j[B.ULL] + _j[B.ULR]) * 0.5
+	var w0 := _waist()
+	var hb := _frame(p[Ragdoll.P.WAIST] - mid, p[Ragdoll.P.HIP_R] - p[Ragdoll.P.HIP_L]) * _frame(w0 - mid0, _j[B.ULR] - _j[B.ULL]).transposed()
+	_d[B.HIPS] = Transform3D(hb, mid) * Transform3D(Basis.IDENTITY, -mid0)
+	var cb := _frame(p[Ragdoll.P.NECK] - p[Ragdoll.P.WAIST], p[Ragdoll.P.SH_R] - p[Ragdoll.P.SH_L]) \
+		* _frame(_j[B.NECK] - w0, _j[B.UAR] - _j[B.UAL]).transposed()
+	var sb := Basis(hb.get_rotation_quaternion().slerp(cb.get_rotation_quaternion(), 0.5))
+	_d[B.SPINE] = Transform3D(sb, _d[B.HIPS] * _j[B.SPINE]) * Transform3D(Basis.IDENTITY, -_j[B.SPINE])
+	_d[B.CHEST] = Transform3D(cb, _d[B.SPINE] * _j[B.CHEST]) * Transform3D(Basis.IDENTITY, -_j[B.CHEST])
+	# The head follows its own point and rolls to one side; on the face it is turned right over.
+	var neck := _d[B.CHEST] * _j[B.NECK]
+	var up := (p[Ragdoll.P.HEAD] - p[Ragdoll.P.NECK]).normalized()
+	var nb := Basis(Quaternion(cb.y.normalized(), up)) * cb
+	var down := inv.basis.orthonormalized() * Vector3.DOWN
+	var face_down := clampf((nb * Vector3.FORWARD).dot(down), 0.0, 1.0)
+	var lying := 1.0 - absf(up.dot(down))
+	nb = nb * Basis(Vector3.UP, _roll * lerpf(0.7, 1.0, face_down) * lying * clampf(_doll.age * 2.2, 0.0, 1.0) + signf(_roll) * 0.45 * face_down * lying)
+	_d[B.NECK] = Transform3D(Basis(cb.get_rotation_quaternion().slerp(nb.get_rotation_quaternion(), 0.5)), neck) * Transform3D(Basis.IDENTITY, -_j[B.NECK])
+	_d[B.HEAD] = Transform3D(nb, _d[B.NECK] * _j[B.HEAD]) * Transform3D(Basis.IDENTITY, -_j[B.HEAD])
+	for i in 2:
+		var ul := B.ULL if i == 0 else B.ULR
+		var hip := _d[B.HIPS] * _j[ul]
+		var knee := p[Ragdoll.P.KNEE_L + i]
+		var ank := p[Ragdoll.P.ANK_L + i]
+		_bones(ul, hip, knee, ank, Vector3.FORWARD, (p[Ragdoll.P.HIP_R] - p[Ragdoll.P.HIP_L]).cross(ank - hip).normalized())
+		var foot := _d[ul + 1] * _j[ul + 2]
+		var shin := (foot - _d[ul + 1] * _j[ul + 1]).normalized()
+		var shin0 := (_j[ul + 2] - _j[ul + 1]).normalized()
+		var fb := _frame(p[Ragdoll.P.TOE_L + i] - ank, -shin) * _frame(_toe(ul + 2) - _j[ul + 2], -shin0).transposed()
+		_d[ul + 2] = Transform3D(fb, foot) * Transform3D(Basis.IDENTITY, -_j[ul + 2])
+		var ua := B.UAL if i == 0 else B.UAR
+		var rest := _elbow_rest(ua)
+		_bones(ua, _d[B.CHEST] * _j[ua], p[Ragdoll.P.ELB_L + i], p[Ragdoll.P.WR_L + i], rest, cb * rest)
+		_d[ua + 2] = Transform3D(_d[ua + 1].basis, _d[ua + 1] * _j[ua + 2]) * Transform3D(Basis.IDENTITY, -_j[ua + 2])
+
+
+## A limb through three points, with the bones' own lengths. `usual` = where the middle joint points when straight.
+func _bones(b: int, a: Vector3, m: Vector3, e: Vector3, pole_rest: Vector3, usual: Vector3) -> void:
+	m = a + (m - a).normalized() * _j[b].distance_to(_j[b + 1])
+	e = m + (e - m).normalized() * _j[b + 1].distance_to(_j[b + 2])
+	var line := (e - a).normalized()
+	var off := m - a
+	off -= line * off.dot(line)
+	var out := off * 12.0 + (usual - line * usual.dot(line)) * 0.3
+	var r := place(_j[b], _j[b + 1], _j[b + 2], pole_rest, a, m, e, out.normalized())
+	_d[b] = r[0]
+	_d[b + 1] = r[1]

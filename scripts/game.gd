@@ -23,6 +23,8 @@ var phase: int = PH.Phase.LOBBY:
 			if v == PH.Phase.HUNTING and hud:
 				Sfx.play_ui(self, "horn", -8.0)
 				Sfx.play_voice(self, "vo_hunt", 0.45)
+			if v == PH.Phase.HIDING and tumble != null:
+				tumble.restore()
 			if v == PH.Phase.HIDING and hud:
 				Sfx.play_voice(self, "vo_hide", 0.3)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
@@ -95,6 +97,7 @@ var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
+var tumble: Tumble # shot fakes that fall over
 var rules: HouseRules # votes to kick, players who are away
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
@@ -288,6 +291,10 @@ func _ready() -> void:
 	rules.name = "HouseRules"
 	rules.game = self
 	add_child(rules)
+	tumble = Tumble.new()
+	tumble.name = "Tumble"
+	tumble.game = self
+	add_child(tumble)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -456,6 +463,11 @@ func _rebuild_with_card() -> void:
 	hud.hide_loading()
 
 
+## Is the map of `map_id` there (and not about to be built)?
+func map_is_built() -> bool:
+	return not _rebuild_pending and _map != null and _map.is_inside_tree()
+
+
 func _build_map() -> void:
 	# Dedicated servers hold one map's prop models at a time (1.17.0): the old map is freed at once
 	# (not at the end of the frame) and its models dropped before the new map loads. Holding every
@@ -542,6 +554,9 @@ func _process(delta: float) -> void:
 			if time_left <= 0.0:
 				_set_phase(PH.Phase.HUNTING, _round_hunt)
 				_feed.rpc("Ready or not, here they come!")
+				if Net.args.has("tumble-test"): # test hook: some fakes near the first player are shot, then blown up
+					var who: Node3D = all_players()[0]
+					get_tree().create_timer(2.0).timeout.connect(func() -> void: tumble.test(who.global_position))
 		PH.Phase.HUNTING:
 			time_left -= delta
 			for p in all_players():
@@ -784,6 +799,7 @@ func _sync_players() -> void:
 				print("[PH] late join: %s spectates until the next round" % pname)
 				if id != 1:
 					_send_clones_to(id, pname)
+					tumble.tell(id)
 			p.score = int(_saved_scores.get(pname, 0))
 			if multiplayer.is_server() and id != 1:
 				_feed_others(id, "%s joined" % pname)
@@ -2161,6 +2177,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			_notify.rpc_id(shooter.peer_id, "penalty:%d" % PH.DECOY_PENALTY)
 			_note_decoy(shooter.display_name)
+			tumble.shot(c, hit["position"], (to - origin).normalized() * Tumble.BULLET)
 			if c is Node:
 				_note_clone_fooled(c)
 				mischief.decoy_shot(c.global_position, shooter.peer_id)
@@ -2203,6 +2220,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var decoy_hits := 0
 	var clone_fooled := {} # clone owner id -> true, counted once per shotgun blast
 	var fake_at := Vector3.INF # the first fake prop this blast hit
+	var knocked := {} # fake -> [where the first pellet hit, all the pellets' push]
 	var impacts: Array = [] # [pos, normal, group] for a few world pellet hits (effects only)
 	var moved := _rewind_for(shooter)
 	var hits: Array = []
@@ -2231,10 +2249,15 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			prop_pellets += 1
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			decoy_hits += 1
+			if not knocked.has(c):
+				knocked[c] = [hit["position"], Vector3.ZERO]
+			knocked[c][1] += (hit["position"] - origin).normalized() * Tumble.PELLET
 			if fake_at == Vector3.INF:
 				fake_at = c.global_position
 			if c.is_in_group("clone") and c.has_meta("owner_id"):
 				clone_fooled[int(c.get_meta("owner_id"))] = true
+	for c in knocked:
+		tumble.shot(c, knocked[c][0], knocked[c][1])
 	var hit_any := false
 	for owner_id in clone_fooled:
 		_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
@@ -2441,6 +2464,8 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 	var pos := g.global_position
 	g.queue_free()
 	_grenade_fx.rpc(pos)
+	if phase == PH.Phase.HUNTING:
+		tumble.blast(pos)
 	var thrower := get_player(thrower_id)
 	var who := "The grenade"
 	if thrower:
