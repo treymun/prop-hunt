@@ -117,6 +117,29 @@ const CATALOG := {
 	"vo_props_win": ["Announcer: \"Props win!\"", 2.8, false],
 	"vo_one_minute": ["Announcer: \"One minute left!\"", 2.1, false],
 	"vo_thirty": ["Announcer: \"Thirty seconds!\"", 2.2, false],
+	# the voice of a map (Esc > Audio > Map announcements). _1 to _7 are fixed lines: MapSounds.LINES holds their words
+	"pa_0": ["Warehouse tannoy (a bored worker, seven lines)", 8.8, false],
+	"pa_1": ["Office front desk (calm, pleasant, seven lines)", 8.1, false],
+	"pa_2": ["House smart speaker (polite, deadpan, seven lines)", 6.1, false],
+	"pa_3": ["Supermarket store announcement (very cheerful, seven lines)", 8.2, false],
+	"pa_4": ["Park keeper on a megaphone (weary, kind, seven lines)", 7.3, false],
+	"pa_5": ["Head teacher on the school loudspeaker (dry, seven lines)", 8.8, false],
+	# things on the walls that a shot sets off (MapSounds.shot)
+	"toy_bell": ["Shot: brass bell struck once", 2.0, false],
+	"toy_gong": ["Shot: bronze gong struck once", 3.2, false],
+	"toy_alarm": ["Shot: fire alarm bell rattles", 1.7, false],
+	"toy_fish": ["Shot: singing fish plaque flaps and dies", 2.1, false],
+	"toy_cuckoo": ["Shot: cuckoo clock falls apart (spring, gears)", 1.5, false],
+	"toy_chime": ["Shot: wind chimes knocked", 2.2, false],
+	"toy_phone": ["Shot: wall telephone rings and rattles", 1.2, false],
+	"toy_horn": ["Shot: tannoy horn hit (clank, feedback)", 0.8, false],
+	# quiet hums of single rooms (FlavorLists "hums")
+	"hum_fridge_loop": ["Cold aisle: fridges humming", 7.2, true],
+	"hum_server_loop": ["Server room: fans", 7.2, true],
+	"hum_water_loop": ["Water lapping and trickling (pond)", 9.2, true],
+	"hum_boiler_loop": ["Boiler and warm pipes", 9.2, true],
+	"hum_vent_loop": ["Kitchen extractor fan", 7.2, true],
+	"hum_clock_loop": ["Wall clock ticking, one tick a second", 6.0, true],
 	# music / ambience (looping)
 	"menu_loop": ["Main menu theme: the props sing that they are only furniture, then the band plays", 8.0, true],
 	"lobby_loop": ["Calm lobby background music", 8.0, true],
@@ -299,6 +322,13 @@ static func bus(bus_name: String) -> StringName:
 	return StringName(bus_name) if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
 
 
+## A given variation of a sound (0 = the file <name>_1), or null when there is none: lines whose words matter.
+static func variant(kind: String, i: int) -> AudioStream:
+	stream(kind) # loads all of them
+	var list: Array = _variants.get(kind, [])
+	return list[i] if i >= 0 and i < list.size() else null
+
+
 static func stream(kind: String) -> AudioStream:
 	if _variants.has(kind): # several files: a fresh random pick for every shot/step
 		var list: Array = _variants[kind]
@@ -325,7 +355,7 @@ static func stream(kind: String) -> AudioStream:
 		_cache[kind] = pick
 		return pick
 	var samples := PackedFloat32Array()
-	if kind.begins_with("vo_"): # no announcer file: stay silent rather than beep
+	if kind.begins_with("vo_") or kind.begins_with("pa_") or kind.begins_with("toy_") or kind.begins_with("hum_"): # no file: silent, not a beep
 		samples = _silence(0.05)
 	match kind:
 		"shot":

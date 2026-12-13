@@ -244,6 +244,8 @@ static func dress(map: Node3D, d: Dictionary, map_id: int) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(d["seed"]) * 31 + 7
 		var blockers := _wall_blockers(map, d)
+		for t in MapFlavor.taken:
+			blockers.append(t.grow(0.1))
 		n_decor = _wall_decor(decor, rng, d, map_id, boxes, blockers)
 		n_switch = _switches(decor, d, boxes, map_id)
 	if map_id == 2:
@@ -257,7 +259,7 @@ static func dress(map: Node3D, d: Dictionary, map_id: int) -> void:
 
 ## Floor heights furniture can stand on: the ground and any upper floor slab.
 static func _floor_levels(d: Dictionary) -> Array:
-	var out := [0.0]
+	var out: Array = (d.get("levels", [0.0]) as Array).duplicate()
 	for r in d.get("upper_rooms", []):
 		var y := float(r[3])
 		if not out.has(y):
@@ -426,31 +428,40 @@ static func _handle(b: Batch, face_c: Vector2, nrm: Vector2, tng: Vector2, u: fl
 
 ## Things a wall decoration must not overlap: windows, doorways, panels, signs and tall
 ## props. Each is an AABB (world space).
-static func _wall_blockers(map: Node3D, d: Dictionary) -> Array:
+## What a wall item must keep clear of. `tight`: with less air around it. `props`: tall props that stand in front too.
+static func _wall_blockers(map: Node3D, d: Dictionary, tight := false, props := true) -> Array:
 	var out: Array = []
+	var air := 0.15 if tight else 0.6
 	var wall_h: float = d["wall_h"]
 	for w in d.get("windows", []):
 		var c: Vector3 = w[0]
 		var s: Vector3 = w[1]
 		var yaw := int(round(float(w[2]))) % 180
-		var size := Vector3(s.x + 0.6, s.y + 0.6, 0.8) if yaw == 0 else Vector3(0.8, s.y + 0.6, s.x + 0.6)
+		var size := Vector3(s.x + air, s.y + air, 0.8) if yaw == 0 else Vector3(0.8, s.y + air, s.x + air)
 		out.append(AABB(c - size * 0.5, size))
 	for dw in d.get("doorways", []) + d.get("gaps", []):
 		var p: Vector2 = dw[0]
-		var wd := float(dw[1]) + 1.2
+		var wd := float(dw[1]) + (0.55 if tight else 1.2)
 		var size := Vector3(wd, wall_h * 2.0, 1.2) if str(dw[2]) == "x" else Vector3(1.2, wall_h * 2.0, wd)
-		out.append(AABB(Vector3(p.x, 0, p.y) - Vector3(size.x, 0, size.z) * 0.5, size))
+		var low := 3.2 if dw.size() > 4 and float(dw[4]) > 1.0 else 0.0 # (a door upstairs only)
+		out.append(AABB(Vector3(p.x, low, p.y) - Vector3(size.x, 0, size.z) * 0.5, size))
 	for key in ["wall_panels", "lit_panels"]:
+		var no := -1
 		for p in d.get(key, []):
+			no += 1
+			if key == "wall_panels" and MapFlavor.gone.has(no):
+				continue
 			var c: Vector3 = p[0]
 			var s: Vector3 = p[1]
-			out.append(AABB(c - s * 0.5, s).grow(0.25))
+			out.append(AABB(c - s * 0.5, s).grow(0.07 if tight else 0.25))
 	for sg in d.get("signs", []):
 		var pos: Vector3 = sg[0]
-		var wd := float(sg[3]) + 0.6
+		var wd := float(sg[3]) + (0.16 if tight else 0.6)
 		var yaw := int(round(float(sg[1]))) % 180
 		var size := Vector3(wd, 1.1, 0.8) if yaw == 0 else Vector3(0.8, 1.1, wd)
 		out.append(AABB(pos - size * 0.5, size))
+	if not props:
+		return out
 	# Every placed prop taller than a table top (shelves, machines, lamps, plants) and all
 	# look-alike set dressing above waist height.
 	for n in map.get_children():
@@ -580,13 +591,18 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 	var nrm := Vector3(0, 0, sgn) if axis == "x" else Vector3(sgn, 0, 0)
 	var base := Vector3(along, yc, fixed) if axis == "x" else Vector3(fixed, yc, along)
 	var styles: Array = {
-		0: ["safety", "board", "poster", "vent", "safety", "frame"],
+		0: ["board", "poster", "vent", "poster", "frame"],
 		1: ["frame", "whiteboard", "frame", "board", "vent", "frame"],
 		2: ["frame", "frame", "mirror", "frame", "shelf", "frame"],
 		3: ["poster", "poster", "vent", "poster", "board"],
 		5: ["poster", "board", "frame", "poster", "vent", "whiteboard"],
 	}.get(map_id, ["frame"])
 	var style: String = styles[rng.randi() % styles.size()]
+	if style in ["board", "whiteboard", "poster"]: # nobody holds a meeting in the washroom
+		var room := MapBuilder.room_at(map_id, Vector3(base.x, lv + 1.0, base.z) + nrm * 0.8).to_lower()
+		for wet: String in ["toilet", "wc", "bath", "shower", "suite", "changing", "first aid", "nurse", "wellness"]:
+			if wet in room:
+				style = "frame" if style == "poster" else "vent"
 	match style:
 		"frame":
 			var w := minf(maxw, rng.randf_range(0.6, 1.1))
@@ -612,16 +628,6 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 			_flat(b, vb, nrm, axis, 0.6, 0.32, 0.03, Color(0.78, 0.79, 0.8), "painted_metal")
 			for k in 5:
 				_flat(b, vb + Vector3(0, -0.12 + 0.06 * float(k), 0), nrm, axis, 0.52, 0.018, 0.042, Color(0.5, 0.52, 0.54), "painted_metal")
-		"safety":
-			var green := rng.randf() < 0.5
-			_flat(b, base, nrm, axis, 0.42, 0.42, 0.02, Color(0.95, 0.8, 0.1) if not green else Color(0.1, 0.55, 0.3), "painted")
-			_flat(b, base, nrm, axis, 0.3, 0.3, 0.026, Color(0.1, 0.1, 0.1) if not green else Color(0.95, 0.95, 0.92), "painted")
-			# fire alarm call point / fuse box beside it
-			var off := (Vector3(0.55, -0.35, 0) if axis == "x" else Vector3(0, -0.35, 0.55))
-			if rng.randf() < 0.5:
-				_flat(b, base + off, nrm, axis, 0.14, 0.14, 0.05, Color(0.8, 0.1, 0.08), "painted")
-			else:
-				_flat(b, base + off + Vector3(0, -0.1, 0), nrm, axis, 0.4, 0.55, 0.12, Color(0.62, 0.64, 0.6), "painted_metal")
 		"mirror":
 			_flat(b, base + Vector3(0, 0.1, 0), nrm, axis, 0.62, 0.92, 0.03, Color(0.32, 0.22, 0.14), "wood")
 			_flat(b, base + Vector3(0, 0.1, 0), nrm, axis, 0.52, 0.82, 0.036, Color(0.82, 0.86, 0.9), "metal")

@@ -12,6 +12,7 @@ extends RefCounted
 ##     wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, glass,
 ##     fabric, ...). Defaults are picked per map, so a map improves without listing them.
 ##   boundary_h: height of the outer map-edge walls only (defaults to wall_h)
+##   levels: the heights of its floors, when there is more than one (wall decoration: MapDetail, MapFlavor)
 ##   open_windows: true cuts real holes in the outer shell for windows listed near a boundary,
 ##     so the glass shows the sky and any outside backdrop (default false = decorative glass)
 ##   tints:  [[Rect2(x, z, w, d), Color, y?, thickness?, mat?]]  coloured floor areas (visual only);
@@ -2491,7 +2492,7 @@ static func _def_office() -> Dictionary:
 		[Vector3(-4.4, 3.05, -20.0), Color(1.0, 0.9, 0.74), 5.0, 0.95], # lobby seating
 	]
 	var signs: Array = [
-		[Vector3(0, 2.75, -23.7), 0.0, "PROP HUNT INC.", 4.4, Color(0.92, 0.88, 0.7)],
+		[Vector3(0, 2.75, -23.7), 0.0, "ORDINARY OBJECTS LTD", 4.4, Color(0.92, 0.88, 0.7)],
 		[Vector3(5.88, 2.5, -20.5), 270.0, "RECEPTION", 1.8, Color(0.3, 0.22, 0.12)],
 		[Vector3(0, 3.2, -15.88), 0.0, "OFFICE", 2.2, Color(0.12, 0.16, 0.22)],
 		[Vector3(-21.0, 2.72, -17.88), 0.0, "HR", 0.9, Color(0.16, 0.2, 0.26)],
@@ -4183,7 +4184,7 @@ static func _def_house() -> Dictionary:
 		"name": "House",
 		"desc": "A big family house: two floors of real-sized rooms, garage, fenced garden and lawns.",
 		"outside_name": "Outside",
-		"half": 24.0, "seed": 20261209, "wall_h": 6.6, "boundary_h": 2.6,
+		"half": 24.0, "seed": 20261209, "wall_h": 6.6, "boundary_h": 2.6, "levels": [0.0, 3.4],
 		# a timber privacy fence you can see the neighbours over (collision still 2.6 m)
 		"boundary_style": {"type": "timber", "top": 1.9, "color": Color(0.56, 0.41, 0.27)},
 		"floor_color": Color(0.34, 0.46, 0.3), "wall_color": wall,
@@ -5233,7 +5234,7 @@ static func _def_supermarket() -> Dictionary:
 	# ---- wall signs, posters, pilasters and crown trim
 	signs.append([Vector3(0.0, 3.26, 17.72), 180.0, "WELCOME", 3.0, Color(0.16, 0.32, 0.38)])
 	signs.append([Vector3(4.4, 3.26, 17.72), 180.0, "OPEN 7 DAYS", 2.4, Color(0.2, 0.24, 0.28)])
-	signs.append([Vector3(0.0, 3.95, 18.22), 0.0, "SUPERMARKET", 4.6, Color(0.12, 0.22, 0.34)])
+	signs.append([Vector3(0.0, 3.95, 18.22), 0.0, "SHELF LIFE", 4.6, Color(0.12, 0.22, 0.34)])
 	panels.append([Vector3(0.0, 3.02, 18.55), Vector3(8.0, 0.14, 1.0), Color(0.55, 0.12, 0.1)])
 	panels.append([Vector3(0.0, 2.9, 19.05), Vector3(8.0, 0.3, 0.05), Color(0.45, 0.1, 0.09)])
 	signs.append([Vector3(-8.4, 0.48, 6.64), 0.0, "SALE", 0.9, Color(0.62, 0.12, 0.1)])
@@ -6053,7 +6054,7 @@ static func _def_playground() -> Dictionary:
 		[Vector3(17.8, 2.35, 2.35), 180.0, "SPORTS COURT", 2.8, Color(0.15, 0.2, 0.3)],
 		[Vector3(14.9, 2.35, 21.9), 270.0, "DUCK POND", 2.4, Color(0.12, 0.24, 0.3)],
 		[Vector3(25.0, 2.52, -14.41), 0.0, "MAINTENANCE", 2.2, Color(0.3, 0.22, 0.1)],
-		[Vector3(0, 3.48, 27.45), 180.0, "WELCOME TO THE PARK", 3.8, Color(0.22, 0.3, 0.16)],
+		[Vector3(0, 3.48, 27.45), 180.0, "WELCOME TO STILLWATER PARK", 3.8, Color(0.22, 0.3, 0.16)],
 		[Vector3(5.12, 2.0, 22.2), 270.0, "PARK MAP", 1.6, Color(0.12, 0.2, 0.12)],
 		[Vector3(-5.18, 2.2, -17), 90.0, "SNACKS", 1.8, Color(0.42, 0.2, 0.12)],
 	]
@@ -8603,7 +8604,7 @@ static func _def_school() -> Dictionary:
 		[Vector3(7.9, 3.3, 20.24), 0.0, "GYM", 2.0, Color(0.18, 0.28, 0.42)],
 		[Vector3(-13.0, 3.3, 19.72), 180.0, "TO YARD", 2.0, Color(0.24, 0.32, 0.2)],
 		[Vector3(23.72, 3.25, 0.0), 270.0, "MAIN ENTRANCE", 2.8, Color(0.18, 0.26, 0.4)],
-		[Vector3(26.0, 3.18, 2.26), 0.0, "PROP HUNT HIGH", 3.6, Color(0.14, 0.22, 0.34)],
+		[Vector3(26.0, 3.18, 2.26), 0.0, "HIDEWELL SCHOOL", 3.6, Color(0.14, 0.22, 0.34)],
 		[Vector3(9.0, 3.15, 4.28), 0.0, "HOME  0  -  0  GUEST", 4.6, Color(0.1, 0.12, 0.14)],
 		[Vector3(18.78, 3.3, 7.0), 270.0, "PE STORE", 1.8, Color(0.18, 0.28, 0.42)],
 		[Vector3(18.78, 3.3, 13.5), 270.0, "CHANGING", 1.8, Color(0.18, 0.28, 0.42)],
@@ -8611,9 +8612,9 @@ static func _def_school() -> Dictionary:
 		[Vector3(-17.78, 3.3, 13.0), 90.0, "KITCHEN", 1.6, Color(0.3, 0.3, 0.32)],
 		[Vector3(-17.78, 3.3, 17.5), 90.0, "PANTRY", 1.6, Color(0.3, 0.3, 0.32)],
 		[Vector3(22.95, 3.3, -3.72), 0.0, "TROPHIES", 1.8, Color(0.3, 0.24, 0.15)],
-		[Vector3(0.0, 3.3, 20.24), 0.0, "PROP HUNT HIGH", 4.6, Color(0.14, 0.22, 0.34)],
-		[Vector3(0.0, 1.78, 20.3), 0.0, "HOME OF THE HORNETS", 3.2, Color(0.12, 0.3, 0.2)],
-		[Vector3(29.42, 1.75, 0.0), 90.0, "PROP HUNT HIGH", 4.6, Color(0.14, 0.22, 0.34)],
+		[Vector3(0.0, 3.3, 20.24), 0.0, "HIDEWELL SCHOOL", 4.6, Color(0.14, 0.22, 0.34)],
+		[Vector3(0.0, 1.78, 20.3), 0.0, "HOME OF THE CHAMELEONS", 3.2, Color(0.12, 0.3, 0.2)],
+		[Vector3(29.42, 1.75, 0.0), 90.0, "HIDEWELL SCHOOL", 4.6, Color(0.14, 0.22, 0.34)],
 	]
 
 	# --- Beyond the boundary: a wide grass surround, a street with parked cars, simple
@@ -8977,6 +8978,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		_wall_trim(map, d)
 	var life := MapLife.of(map)
 	var covered := MapBoards.covered(d, map_id)
+	covered.merge(MapFlavor.strip(d, map_id))
 	var panel_no := -1
 	for p in d.get("wall_panels", []):
 		panel_no += 1
@@ -9162,6 +9164,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 			_sign_on_rods(d, sg[0], float(sg[1]), float(sg[3])))
 	_lap("scatter + signs")
 	_zguard_pass(map)
+	MapFlavor.build(map, d, map_id)
 	MapDetail.dress(map, d, map_id)
 	MapArt.commit(map)
 	WallLooks.floor_dirt(map, d, map_id)
@@ -11215,9 +11218,13 @@ static func _sign(map: Node3D, pos: Vector3, yaw_deg: float, text: String, width
 		label.font_size = 96
 		label.pixel_size = px
 		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		label.modulate = Color(0.98, 0.96, 0.9)
-		label.outline_size = 10
-		label.outline_modulate = Color(0.06, 0.06, 0.06)
+		if bg.get_luminance() > 0.5: # dark letters on a light board (1.25.0: cream on cream could not be read)
+			label.modulate = Color(0.1, 0.13, 0.18)
+			label.outline_size = 0
+		else:
+			label.modulate = Color(0.98, 0.96, 0.9)
+			label.outline_size = 10
+			label.outline_modulate = Color(0.06, 0.06, 0.06)
 		# clear of the board even after the z-fighting guard has grown it by up to 2.4 cm
 		label.position = Vector3(0, 0, 0.062 if side > 0.0 else -0.072)
 		label.rotation.y = 0.0 if side > 0.0 else PI

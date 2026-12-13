@@ -380,6 +380,8 @@ func _start_game() -> void:
 		if _pause.visible:
 			_refresh_host_box())
 	_set_captured(true)
+	if Net.args.has("tour"): # debug: photographs every room, then quits
+		MapTour.start(game)
 	if Net.args.has("camera"): # debug: fixed camera for screenshots, "x,y,z,yaw_deg,pitch_deg"
 		var v := str(Net.args["camera"]).split(",")
 		var cam := Camera3D.new()
@@ -556,6 +558,8 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.music_volume = v)
 	_check(audio, "Announcer voice", Settings.announcer,
 		func(on: bool) -> void: Settings.announcer = on)
+	_option(audio, "Map announcements (the voice on the loudspeaker)", ["Off", "Voice", "Voice and words"], Settings.map_voice,
+		func(i: int) -> void: Settings.map_voice = i)
 	_build_voice_settings(audio)
 	_header(audio, "Background")
 	_check(audio, "Mute when the game is in the background", Settings.mute_unfocused,

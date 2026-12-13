@@ -66,6 +66,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `hide_loop` | Optional hiding-phase music (without it the hunt track plays muffled) | 8.00 s | **yes** |
 | `hit` | Bullet or pellet hit confirm | 0.07 s | no |
 | `horn` | Hunt start horn | 0.50 s | no |
+| `hum_boiler_loop` | Boiler and warm pipes | 9.20 s | **yes** |
+| `hum_clock_loop` | Wall clock ticking, one tick a second | 6.00 s | **yes** |
+| `hum_fridge_loop` | Cold aisle: fridges humming | 7.20 s | **yes** |
+| `hum_server_loop` | Server room: fans | 7.20 s | **yes** |
+| `hum_vent_loop` | Kitchen extractor fan | 7.20 s | **yes** |
+| `hum_water_loop` | Water lapping and trickling (pond) | 9.20 s | **yes** |
 | `hunt_intensity_loop` | Last 30 s of a hunt: layer under the music (clock ticks, low rumble) | 2.00 s | **yes** |
 | `hunt_loop` | Tense hiding/hunting background music (muffled while props hide) | 8.00 s | **yes** |
 | `hurt` | Local player hurt buzz | 0.12 s | no |
@@ -91,6 +97,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
+| `pa_0` | Warehouse tannoy (a bored worker, seven lines) | 8.80 s | no |
+| `pa_1` | Office front desk (calm, pleasant, seven lines) | 8.10 s | no |
+| `pa_2` | House smart speaker (polite, deadpan, seven lines) | 6.10 s | no |
+| `pa_3` | Supermarket store announcement (very cheerful, seven lines) | 8.20 s | no |
+| `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
+| `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
@@ -124,6 +136,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
+| `toy_alarm` | Shot: fire alarm bell rattles | 1.70 s | no |
+| `toy_bell` | Shot: brass bell struck once | 2.00 s | no |
+| `toy_chime` | Shot: wind chimes knocked | 2.20 s | no |
+| `toy_cuckoo` | Shot: cuckoo clock falls apart (spring, gears) | 1.50 s | no |
+| `toy_fish` | Shot: singing fish plaque flaps and dies | 2.10 s | no |
+| `toy_gong` | Shot: bronze gong struck once | 3.20 s | no |
+| `toy_horn` | Shot: tannoy horn hit (clank, feedback) | 0.80 s | no |
+| `toy_phone` | Shot: wall telephone rings and rattles | 1.20 s | no |
 | `ui_card` | Scoreboard/recap/results card slides onto the table | 0.27 s | no |
 | `ui_click` | Menu or button click (tap on a cardboard tag) | 0.12 s | no |
 | `ui_close` | Settings/help card closes (cardboard laid down) | 0.35 s | no |

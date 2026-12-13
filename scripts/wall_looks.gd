@@ -77,6 +77,8 @@ uniform float scales[8];
 uniform bool panel = false; uniform vec3 panel_color : source_color; // the lower wall panelling
 uniform float wear = 1.0;
 uniform bool textured = true; uniform float bump = 1.0;
+uniform bool painted = false; // a mural: the same wall again with a picture on it (MapFlavor), so the bricks show through
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 wp; varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
 void fragment() {
@@ -95,6 +97,7 @@ void fragment() {
 		col = panel_color;
 		if (layer != 3) { layer = 4; } // painted boards under plaster and wallpaper
 	}
+	if (painted) { vec4 p = texture(paint, UV); col = mix(col, p.rgb, p.a * 0.95); }
 	vec2 gx = dFdx(uv); vec2 gy = dFdy(uv);
 	if (textured) {
 		float s = scales[layer];

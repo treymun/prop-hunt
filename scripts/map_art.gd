@@ -113,7 +113,7 @@ static func fill_frames(d: Dictionary, map_id: int) -> int:
 	for i in panels.size():
 		var a: Vector3 = panels[i][1]
 		var ax := 0 if a.x < 0.09 else (2 if a.z < 0.09 else -1)
-		if ax < 0 or a.y < 0.35 or a.y > 1.3:
+		if MapFlavor.gone.has(i) or ax < 0 or a.y < 0.35 or a.y > 1.3:
 			continue
 		var along := 2 - ax
 		for j in range(i + 1, mini(i + 8, panels.size())):

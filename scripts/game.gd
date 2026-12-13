@@ -117,6 +117,7 @@ var _music: AudioStreamPlayer # calm lobby / tense hunt phase loops
 var _music_kind := ""
 var _weather_fx: GPUParticles3D # rain/snow around the local camera (local peers only)
 var _weather_audio: AudioStreamPlayer # quiet rain or snow-wind loop (local peers only)
+var map_sounds: MapSounds # the map's own voice and hums
 var _amb_in: AudioStreamPlayer # ambience beds, crossfaded by whether there is a roof over the camera
 var _amb_out: AudioStreamPlayer
 var _amb_mix := 0.5 # 1 = indoors
@@ -331,6 +332,11 @@ func _ready() -> void:
 				a.bus = Sfx.bus("Effects")
 				add_child(a)
 				a.play()
+
+	map_sounds = MapSounds.new()
+	map_sounds.name = "MapSounds"
+	map_sounds.game = self
+	add_child(map_sounds)
 
 	_apply_weather() # tint the sky and start the local rain/snow view (if the host had it on)
 
@@ -2613,6 +2619,13 @@ func _feed(text: String, kind := "info") -> void:
 		hud.add_feed(text, kind)
 
 
+## Server -> everyone: the voice of the map says line `line` (MapSounds.LINES).
+@rpc("authority", "call_local", "reliable")
+func _map_voice(line: int) -> void:
+	if map_sounds:
+		map_sounds.speak(line)
+
+
 ## Local only: a short message for this player (not networked).
 func notice(text: String) -> void:
 	if hud:
@@ -2929,6 +2942,7 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 		normal := Vector3.UP) -> void:
 	var shooter := get_player(shooter_id)
 	play.saw("shot", [shooter_id, to, []])
+	MapSounds.shot(self, from, to)
 	var sniper: bool = shooter != null and shooter.armed
 	_gun_sound("sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
 	if hit_prop:
@@ -2948,6 +2962,7 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 @rpc("authority", "call_local", "unreliable")
 func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, impacts: Array = []) -> void:
 	var shooter := get_player(shooter_id)
+	var eye := from
 	if not ends.is_empty():
 		play.saw("shot", [shooter_id, ends[0], ends])
 	_gun_sound("shotgun", from, -3.0)
@@ -2963,6 +2978,7 @@ func _shotgun_fx(shooter_id: int, from: Vector3, ends: Array, hit_prop: bool, im
 		var imp: Array = impacts[i]
 		GunFx.impact(self, imp[0], imp[1], str(imp[2]), i == 0) # one impact sound per blast
 	for e in ends:
+		MapSounds.shot(self, eye, e)
 		Fx.tracer(self, from, e, Color(1.0, 0.75, 0.32), 0.008, 0.0)
 
 

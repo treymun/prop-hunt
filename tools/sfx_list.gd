@@ -73,6 +73,9 @@ func _check_catalog() -> void:
 				if kind.contains("%d"): # player.gd builds "taunt%d" from the taunt number
 					for i in PH.TAUNT_ALL:
 						used[kind.replace("%d", str(i))] = true
+				elif kind == "toy_": # MapSounds.shot: "toy_" + what hangs there
+					for t: String in MapSounds.REACH:
+						used["toy_" + t] = true
 				elif kind == "impact_": # GunFx: "impact_" + surface group
 					for g in GunFx.IMPACTS:
 						used["impact_" + g] = true

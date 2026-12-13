@@ -87,6 +87,8 @@ var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
 var _notice: Label
+var _caption: RichTextLabel # what the voice of the map is saying
+var _caption_tween: Tween
 var _recap: Label
 var _vote: Label
 var _chat_box: VBoxContainer
@@ -219,6 +221,25 @@ func _ready() -> void:
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_notice.offset_top = 140
+
+	_caption = RichTextLabel.new()
+	_caption.bbcode_enabled = true
+	_caption.fit_content = true
+	_caption.scroll_active = false
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.modulate.a = 0.0
+	_caption.add_theme_font_size_override("normal_font_size", 22)
+	_caption.add_theme_font_size_override("bold_font_size", 22)
+	_caption.add_theme_constant_override("outline_size", 8)
+	_caption.add_theme_color_override("default_color", Color(1.0, 0.98, 0.93))
+	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	add_child(_caption)
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_caption.offset_left = -330
+	_caption.offset_right = 330
+	_caption.offset_top = -100
+	_caption.offset_bottom = -30 # under the tips
+	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	_scope = ColorRect.new()
 	var sm := ShaderMaterial.new()
@@ -1395,6 +1416,20 @@ func add_chat(from: String, text: String) -> void:
 	_chat_lines.append([l, Time.get_ticks_msec() + 10000])
 	while _chat_lines.size() > 8:
 		_chat_lines.pop_front()[0].queue_free()
+
+
+## What the voice of the map is saying (MapSounds), for `seconds`. An empty text takes it away.
+func caption(who: String, text: String, seconds: float) -> void:
+	if _caption_tween and _caption_tween.is_valid():
+		_caption_tween.kill()
+	_caption_tween = _caption.create_tween()
+	if text == "":
+		_caption_tween.tween_property(_caption, "modulate:a", 0.0, 0.3)
+		return
+	_caption.text = "[center][color=#ffcf4d]%s:[/color] %s[/center]" % [who, text]
+	_caption_tween.tween_property(_caption, "modulate:a", 1.0, 0.25)
+	_caption_tween.tween_interval(seconds)
+	_caption_tween.tween_property(_caption, "modulate:a", 0.0, 0.5)
 
 
 func notice(text: String) -> void:

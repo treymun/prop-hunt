@@ -104,6 +104,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     picture every 0.45 s of the play of the round), `--xp=N` (start with N experience; also makes a bot or a
     headless client earn it; never saved), `--wear=HAT,PAINT,TAUNT` (numbers from `Progress`),
     `--menu-scroll=PX` (with `--open-menu=N`), `--drop-socket=S` (a server's network socket fails once).
+  - 1.25.0: `--tour=DIR` (photograph every room of the map, then quit; `--tour-rooms=A,B`, `--tour-at=x,y,z,yaw,pitch;...`,
+    `--tour-shots=2`; with `--tour-speed --vsync=0` it logs fps, GPU time and draw calls per spot instead),
+    `--no-flavor` (the map without MapFlavor, to compare looks or speed).
     `--bot-jump` (the bot jumps once and logs how high it got; smoke T).
     `--open-menu=N` counts Controls 0, Video 1, Audio 2, HUD 3, Locker 4, Match 5 and now works with `--join`.
     USE THESE to look at every visual/UI change. Yaw 0 looks toward -Z; yaw 90 looks toward -X.
@@ -254,6 +257,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `hunter_body.gd` (`HunterBody`), `view_arms.gd` (`ViewArms`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall; the local player's own arms on the first-person gun |
 | `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
 | `wall_looks.gd` (`WallLooks`), `map_art.gd` (`MapArt`) | One shared wall material that shows each room its own covering; pictures and posters from `assets/art` |
+| `map_flavor.gd` (`MapFlavor`), `flavor_lists.gd`, `flavor_sheet.gd` (made by a tool), `flavor_things.gd` | Each map's own character (1.25.0): its company or family, running joke, signs, posters, murals, cloth, floor paint, small things on walls. See "Map flavor (1.25.0)" |
+| `map_sounds.gd` (`MapSounds`) | Each map's voice on the loudspeaker, things that ring when a shot hits them, quiet hums of single rooms |
+| `map_tour.gd` (`MapTour`) | `--tour`: photographs or times every room of a map |
 | `round_moments.gd` (`RoundMoments`), `moment_cards.gd` (`MomentCards`), `map_photos.gd` (`MapPhotos`), `menu_scene.gd` (`MenuScene`) | Round-end camera tour, kill camera spot, Last Stand pause; their cards plus the waiting board, vote board, loading card and winner photo; three photos per map (`assets/maps`); the menu's scene |
 | `match_host.gd` (`MatchHost`) | Who may change the match settings on a dedicated server: the first player in, then whoever has been there longest; `KEYS` lists what they may change |
 | `mischief.gd` (`Mischief`) | Thrown voices (X) and ghosts (G lamps, E rattle); the server remembers the spot and pays +1 when a hunter falls for it |
@@ -261,6 +267,31 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
 | `progress.gd` (`Progress`), `locker.gd` (`Locker`), `level_card.gd` (`LevelCard`), `hats.gd` (`Hats`) | Levels that carry over (`user://progress.cfg`), the Locker tab, the card after a round, the hats |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
+
+### Map flavor (1.25.0)
+Every map is somebody's place with one running joke: 0 STILLWELL STORAGE & FREIGHT ("It won't move. We promise.", Dave did
+it), 1 ORDINARY OBJECTS LTD ("Fifty years of not being noticed."), 2 the Underwoods at No. 12 (a chair nobody bought is in every family photo), 3 SHELF LIFE
+("Food that stays put", Captain Can), 4 STILLWATER PARK (run by the ducks; Gerald), 5 HIDEWELL SCHOOL (houses Chair, Lamp,
+Barrel, Cactus). Keep to it when you add something.
+- Pictures: `tools/flavor/m<map>.py` draws them as SVG, `python tools/flavor/bake_flavor.py <map>` packs them into
+  `assets/art/flavor_<map>.png` and writes `flavor_sheet.gd`; then `--import`. Where they hang: `flavor_lists.gd` (the top of the
+  file explains the short notation). The game finds the exact free place itself, so a map can change; the log line
+  `[PH] flavor: N pieces hung, no place for ...` names what did not fit. Look at the result with `--tour`.
+- Looks only: no collision, nothing on a headless peer, the same places on every computer (nothing random), the same on every
+  graphics quality, and nothing that looks like something a prop can turn into. It must never add decoys.
+- Measured cost on High: 1-2 % of the frame rate.
+- **Sounds (`MapSounds`).** The server picks one of the map's seven lines (`_map_voice` RPC): one while the props hide, then at
+  45, 125, 205 ... s left in the hunt, never at its start, near the 60 s and 30 s calls, or in a Last Stand. It comes from the
+  nearest wall speaker (`#horn`) within 26 m, else from all around, on the Voice bus, about 8 dB below the announcer, with
+  the words on the screen. Esc > Audio > Map announcements: off / voice / voice and words (`Settings.map_voice`).
+  `pa_<map>_1..7.ogg` are fixed lines, not random takes: `MapSounds.LINES` holds their words in the same order.
+- Things that ring when shot (`toy_*`): `FlavorThings` adds them to `MapSounds.toys`. Every computer works it out from the
+  shot it draws, so nothing goes over the network.
+- Hums (`hum_*_loop`, `"hums"` in the lists) belong to a room, never to an object: a real fridge that hums next to a player
+  disguised as one that does not would give the player away.
+- `tools/map_sounds_check.gd` (needs a window) fires at every bell, phone and fish and checks lines, files and hums.
+- Raw takes and the scripts that cut and level them: `C:\PropHuntBoss\elevenlabs\maps_1.25`. Voices: ElevenLabs Callum, Matilda,
+  River, Laura, George, Alice, model eleven_v4; effects: text to sound v3, the better of two takes by level and spectrum.
 
 ### Rules of the 1.24.0 features
 - **Jump:** `PH.JUMP_HEIGHT` (1.1 m, was 1.54; owner: "lower jump height"), props and hunters alike. The map tools read it.
