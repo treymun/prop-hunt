@@ -1953,3 +1953,17 @@ Balance: 18 rounds between three bots (1 hunter, 2 props, 180 s, Normal, three o
 life came up in 7 of them, 3 of those went to the hunter.
 Frame rate, both finished programs, the same spots of every room, 1920x1080, High, vsync off: 0-3 % lower on average (222-330 fps), at
 night 2-6 % (177-280). Rooms with a live mirror cost most (150-210). Low and High are equally bright at night (mean 71 and 65 of 255).
+Checked: the full smoke test on the finished 1.27.0: all passed but X, whose server was set to quit about ten seconds before its round
+could end (it has more time now). Trial rounds with bots in the finished program: no script errors.
+
+## 2026-12-13 - 1.28.0 update button, fair graphics check (Claude)
+Owner: "Do 2 and 4 for it to do afterwards" (two of five ideas: an in-game download, since friends have to fetch the whole game again
+for every version; a check on every build that Low and High show the same things).
+- **Update button:** the main menu says when a new version is out; one press fetches it, checks it and restarts into it. Broken connections go
+  on where they stopped, a damaged file is thrown away. `Updater`, `UpdateCard`, smoke scenario UP. People on 1.27.0 and older still have to
+  download this one by hand.
+- **Fair graphics check:** `tools/fair_check.gd`, part of `tools/build.ps1`. Its first run found 54 unfair places on the six maps. Low was up to
+  15 % brighter inside and people stood out 15-25 % more there. The main reason: Low's flat walls were never toned like its floors and
+  things. Now none: light within 8 % on every map (two spots under roofs on the Playground 12 %), people stand out within 11 %. Planted mistakes (no bushes on Low, brighter lamps on Low) are caught.
+- Snow had 2.5 times as many flakes on High as on Low, rain 2.3 times, explosion smoke 2.2 times: the same for everyone now.
+- Found on the way: the question for a new version got no answer while the menu was still loading, and was not asked again. It is now.

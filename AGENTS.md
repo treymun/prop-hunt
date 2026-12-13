@@ -95,6 +95,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     shoots), `--occlusion-log` (log footsteps/taunts muffled by walls), `--brightness=V` (preview the
     brightness setting; never saves). `tools/spawn_check.gd [--find]` checks every map's spawn pairs
     (or lists candidate spots); it takes several minutes.
+  - 1.28.0: `--update-url=http://127.0.0.1:PORT/latest` (the update button asks `tools/release_server.gd` on this PC instead of
+    GitHub; any other address is ignored), `--update-exe=FILE` (what gets replaced), `--update-go[=get]` (presses the buttons by
+    itself; `get` = only the first one), `--update-then=A|B` (how the new program is started), `--updated=V` (the card after an update).
   - 1.27.0: `--kit=N` (this hunter's tool: 0 grenade, 1 vest, 2 whistle, 3 sensors), `--kit-near`
     (server: the props hop about by the first sensor), `--kit-test` (use the tool every 6 s), `--job=KIND` (only this side job), `--job-test`
     (a prop does a price tag job by itself), `--kill-twice` (the kill hook strikes a lone hunter again), `--no-second-life` (the smoke script
@@ -223,11 +226,12 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Since 1.27.0: HB shots against every prop's real shape, the grenade's flight, fakes that fall, limp bodies; RU the
    lone hunter's second life, side jobs, even hunter turns; KT hunter tools; FF a fallen fake lies in the same place on every screen and
    stands again next round; KV vote to kick, the closed door, a hunter who is away.
+   Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -240,7 +244,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Scenario MC (1.21.0) runs the map checker `tools/map_check.gd` on all six maps, plus its `--self-test`.
    **After any change to a map run it yourself** (`godot --headless --path . -s tools/map_check.gd -- --maps=N`,
    about 12 s a map), then `tools/spawn_check.gd`. Make builds with `tools/build.ps1` (checks the maps,
-   exports, updates the Desktop copy); `server/deploy.sh` runs the same check before its export.
+   compares the graphics settings, exports, updates the Desktop copy); `server/deploy.sh` runs the same map check before its export.
+   **After any change to light, materials, plants or anything that asks `Materials.quality()`** run the fair graphics check (1.28.0; needs
+   a window, 25-40 s a map): `godot --path . --resolution 960x540 --position 4000,4000 -s tools/fair_check.gd -- --maps=N [--list] [--out=DIR]`.
 3. For visual/UI changes, take a `--screenshot` and look at it.
 4. Commit each finished feature separately with a clear message. Never commit `.godot/`,
    `builds/`, or `tools/smoke_logs/`.
@@ -290,6 +296,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `house_rules.gd` (`HouseRules`) | Vote to kick, removing somebody, players who are away (1.27.0) |
 | `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
 | `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
+| `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Screens and cameras (1.25.0)
@@ -374,6 +381,29 @@ Barrel, Cactus). Keep to it when you add something.
   hunters must never be shown a hiding prop's hat (`player._show_hat`).
 - Scripts that `PropLibrary` or `HunterBody` reach must not name the autoloads `Net` or `Settings`: the tools run with
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
+
+### Rules of the 1.28.0 features
+- **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
+  10 minutes back in it, or when the server turns out to be newer; without any answer up to eight times, 12 s apart). Test runs (`--name`), headless runs and the editor never ask.
+  Nothing is fetched or replaced without a press. It takes only our own release (`FILES`), over https, and only when GitHub lists
+  a SHA-256 for it; what came is compared with that, and once more right before the swap. Never loosen any of that.
+  - **A release must have its program attached as `PropHunt.exe` under a tag like `v1.28.0`**, newer than the last: that is all the button
+    reads, plus the first four lines of the release text that start with "- " (so put the best news there).
+  - The part that has come so far lies beside the program as `PropHunt-<version>-<hash>.part`, so a broken download goes on, also
+    tomorrow. (Godot's `HTTPRequest` deletes the file when a connection breaks, hence the loop of our own in `_fetch`.)
+  - Windows lets a running program be renamed but not removed: ours becomes `<name>.old.exe`, and the new one clears it away.
+
+- **Fair graphics (`tools/fair_check.gd`).** Low, Medium and High must show a player the same things. The build looks at every room of
+  every map by day and by night on all three, with people and a small prop at the same places, and stops when (1) something stands on one
+  setting only, (2) a room or a whole map is brighter on one, (3) people stand out or show more on one. Fix the cause, not the limits.
+  - What made it fair, measured (54 findings before, none now): Low's flat walls are toned like the pictures they stand for
+    (`WallLooks.TONES`, as `Materials.TONES` for the rest); lamps and air per setting (`MapLight.EVEN_LAMPS`, `EVEN_AIR`, most in small rooms,
+    nothing on the Playground); on High the lamps with shadows stop at walls that the same lamps shine through on Low and Medium, so the
+    rooms behind get that light back from a hidden lamp (`MapLight.Leaks`); High's corner shadows (SSAO) are softer.
+  - What hides people must be equally thick for everyone: rain, snow (`MapWeather.RAIN_DROPS`, `SNOW_FLAKES`) and smoke (`Fx.emit`) no longer
+    depend on the setting. Sparks, chips, splashes and grass blades may.
+  - Allowed to be missing on Low (`DECORATION` in the check): grass blades, leaves round the hedges, dirt along the walls. Mirrors are live only
+    from Medium on (a second picture of the room is too much for a weak PC); the check does not look at rain, snow, smoke or mirrors.
 
 ### Rules of the 1.27.0 features
 - **Real shapes (`HitShape`).** To walking every prop is still one plain block. A bullet (and a grenade) that enters the block goes
@@ -824,7 +854,8 @@ Barrel, Cactus). Keep to it when you add something.
   The map environment uses ACES tone mapping with tuned exposure, SSAO, subtle additive glow, colour
   grading, a sky/ambient balance and soft 4-split sun shadows. Esc > Video > Graphics quality:
   Low = flat colours, no SSAO/glow, one cheap shadow split; Medium = textures + 55%-strength normal
-  maps (default); High = full normal maps, stronger SSAO and more glow levels. Quality is per player,
+  maps (default); High = full normal maps, stronger SSAO and more glow levels. All three must be equally fair
+  ("Rules of the 1.28.0 features"). Quality is per player,
   never synced. It applies immediately when changed in the lobby (the local map rebuilds) and otherwise
   on the next map build; dedicated servers always use Low so they generate no textures. Check with
   `--graphics=low|medium|high` and `--map=N --camera=... --screenshot=...`, day, night and rain.

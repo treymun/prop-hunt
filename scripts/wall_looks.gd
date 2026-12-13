@@ -9,6 +9,9 @@ extends RefCounted
 ## layer number = place in this list: [texture, repeats per metre]
 const LAYERS := [["plaster", 0.4], ["concrete", 0.32], ["brick", 0.96], ["block", 0.83], ["boards", 0.71],
 	["metro", 1.11], ["paper_stripe", 0.83], ["paper_leaf", 1.1]]
+## How bright each of them is on the whole, stains and scuffs included. Low draws no patterns: its flat walls are toned by this, or
+## people would stand out against them far better than on High (1.28.0, see Materials.TONES and tools/fair_check.gd).
+const TONES: Array[float] = [0.88, 0.81, 0.84, 0.88, 0.84, 0.89, 0.91, 0.91]
 const ROOMY := 8 # lookup pixels per metre
 
 const CREAM := Color(0.9, 0.87, 0.78)
@@ -74,6 +77,7 @@ uniform sampler2D rooms_up : source_color, filter_nearest, repeat_disable;  // t
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float reach; uniform float split = 1000.0;
 uniform float scales[8];
+uniform float tones[8]; // of the light, not of the colour code
 uniform bool panel = false; uniform vec3 panel_color : source_color; // the lower wall panelling
 uniform float wear = 1.0;
 uniform bool textured = true; uniform float bump = 1.0;
@@ -116,6 +120,8 @@ void fragment() {
 		col *= 1.0 - 0.1 * smoothstep(0.45, 0.8, big);
 		col = mix(col, vec3(0.1, 0.085, 0.065), (dirt * 0.42 + scuff * 0.4) * wear);
 		rough = mix(rough, 0.95, dirt * 0.6);
+	} else {
+		col *= tones[layer];
 	}
 	ALBEDO = col; ROUGHNESS = rough; SPECULAR = 0.4;
 }
@@ -159,6 +165,10 @@ static func begin(d: Dictionary, map_id: int, kind: String) -> void:
 	for l: Array in LAYERS:
 		scales.append(l[1])
 	m.set_shader_parameter("scales", scales)
+	var tones := PackedFloat32Array()
+	for t in TONES:
+		tones.append(Color(t, t, t).srgb_to_linear().r)
+	m.set_shader_parameter("tones", tones)
 	var rich := Materials.quality() >= Materials.QUALITY_MEDIUM
 	m.set_shader_parameter("textured", rich)
 	m.set_shader_parameter("wear", float(WEAR[map_id]))

@@ -9760,8 +9760,8 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	env.ssao_enabled = q >= 1
 	if q >= 1:
 		env.ssao_radius = 0.9 if q == 1 else 1.25
-		env.ssao_intensity = 1.7 if q == 1 else 2.2
-		env.ssao_power = 1.8
+		env.ssao_intensity = 1.6 if q == 1 else 1.75 # (more hides people in corners that Low shows plainly: tools/fair_check.gd)
+		env.ssao_power = 1.7
 		env.ssao_detail = 0.4 if q == 1 else 0.6
 		env.ssao_light_affect = 0.12
 	# Screen-space bounce light on High: floors tint the walls and corners fill in softly.
@@ -10003,7 +10003,7 @@ static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energ
 	light.omni_range = range_m
 	light.light_energy = energy
 	light.shadow_enabled = false
-	MapLight.place(light, _build_id, true, pos.y + MapLight.CEILING_GAP)
+	MapLight.place(light, _build_id, true, pos.y + MapLight.CEILING_GAP, pole)
 	map.add_child(light)
 	_lamp_fixture(map, pos)
 	var post := MeshInstance3D.new()

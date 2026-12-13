@@ -16,8 +16,8 @@ const SNOW_DEPTH := 3.5 # snow lies on things up to this high above the ground (
 const SPLASHES := [50, 110, 170] # rings at once on Low, Medium, High
 const SPLASH_TIME := 0.3
 const SPLASH_REACH := 9.0
-const RAIN_AMOUNTS := [1200, 2000, 2800]
-const SNOW_AMOUNTS := [1800, 3000, 4600]
+const RAIN_DROPS := 2800 # in the air at once. The same on every setting (1.28.0): they hide people far away a little, and Low saw
+const SNOW_FLAKES := 4600 # through a snowfall that had less than half of them
 
 const FALL := """
 shader_type spatial;
@@ -443,7 +443,7 @@ func _physics_process(delta: float) -> void:
 
 ## Sets up the look of the particles: soft thin streaks or round flakes.
 static func particles(fx: GPUParticles3D, pm: ParticleProcessMaterial, rain: bool) -> void:
-	fx.amount = (RAIN_AMOUNTS if rain else SNOW_AMOUNTS)[Materials.quality()]
+	fx.amount = RAIN_DROPS if rain else SNOW_FLAKES
 	pm.scale_min = 0.75 if rain else 0.55
 	pm.scale_max = 1.3 if rain else 1.5
 	if not rain:

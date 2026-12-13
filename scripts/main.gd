@@ -56,6 +56,8 @@ var _official_btn: Button
 var _official_dot: TextureRect
 var _official_label: Label
 var _official_sig := ""
+var _updater: Updater # the update button (a window with a real program behind it only)
+var _update_card: UpdateCard
 var _discover_pending := false # --discover-join: wait for a beacon, then join it
 var _discover_name := ""
 var _discover_wait := 0.0
@@ -107,6 +109,7 @@ func _ready() -> void:
 	add_child(_help)
 	_build_menu()
 	_build_pause_menu()
+	_set_up_updates()
 	_build_menu_world.call_deferred()
 	# A menu client listens for LAN game beacons. `--discover-join[=NAME]` waits for one and
 	# joins through it (the beacon carries the real game port).
@@ -374,11 +377,47 @@ func _back_to_menu(message: String) -> void:
 	_build_menu_world.call_deferred()
 	Net.lan_start_discovery() # look for LAN games again (the game window had the port closed)
 	Net.official_probe_start()
+	if _updater != null:
+		_updater.check(message.contains("newer version"))
+		if message.contains("newer version"):
+			_update_card.remind()
 	if message == LEFT:
 		_note.hide()
 	else:
 		_show_note(message)
 	_set_captured(false)
+
+
+## The update button (1.28.0): finished programs with a window ask GitHub, and tests ask their own little server.
+func _set_up_updates() -> void:
+	var test := str(Net.args.get("update-url", ""))
+	if test == "" and (not OS.has_feature("template") or DisplayServer.get_name() == "headless" or Net.args.has("name")
+			or Net.args.has("dedicated") or Net.args.has("practice-bot")):
+		return
+	_updater = Updater.new(Net.game_version(), str(Net.args.get("update-exe", OS.get_executable_path())) if test != "" else OS.get_executable_path(), test)
+	add_child(_updater)
+	_update_card = UpdateCard.new(_updater)
+	_menu.add_child(_update_card)
+	_update_card.restart_wanted.connect(_restart_updated)
+	if Net.args.has("updated"):
+		_update_card.show_done(Net.game_version())
+	_updater.clear_old()
+	if test != "":
+		_updater.start_with = str(Net.args.get("update-then", "")).split("|", false)
+		if Net.args.has("update-go"):
+			_updater.changed.connect(func() -> void:
+				if _updater.state == Updater.NEWER:
+					_updater.start.call_deferred()
+				elif _updater.state == Updater.READY and _updater.problem == "" and str(Net.args["update-go"]) != "get":
+					_restart_updated.call_deferred())
+	_updater.check()
+
+
+## The new version is here and checked: it takes our place, and we close.
+func _restart_updated() -> void:
+	PropLibrary.finish_warm() # (a model that is being read keeps our file busy)
+	if await _updater.swap():
+		_quit()
 
 
 ## Something went wrong, or you were sent back here: a card beside the menu until you click it or play again.
@@ -1596,6 +1635,8 @@ func _refresh_official() -> void:
 	match st:
 		"online":
 			if str(o.get("version", "")) != mine:
+				if _updater != null and Net.newer(str(o.get("version", "")), mine):
+					_updater.check() # (it came out while this menu was open)
 				text = ("There is a new version: %s (you have %s). Get it to play online." if Net.newer(str(o.get("version", "")), mine)
 						else "Still on version %s, you have %s. Until it is updated: host a game or practice.") % [o.get("version", "?"), mine]
 				color = UiTheme.ORANGE

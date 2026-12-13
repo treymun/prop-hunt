@@ -19,14 +19,24 @@ const LOOKS := [
 	{ # Supermarket: crisp white shop light
 		"ambient": Color(0.93, 0.98, 1.0), "day": 0.82, "night": 0.22, "sky": 0.2,
 		"lamp_day": 0.85, "lamp_night": 0.46, "tint": Color(0.96, 1.0, 1.0)},
-	{ # Playground: sunshine; lanterns at night
+	{ # Playground: sunshine; lanterns at night ("open": hardly a room on it, so nothing to even out)
+		"open": true,
 		"ambient": Color(0.9, 0.92, 0.9), "day": 0.62, "night": 0.42, "sky": 0.5,
 		"lamp_day": 0.75, "lamp_night": 1.0, "tint": Color(1.0, 0.9, 0.72)},
 	{ # School: clear morning light, slightly yellow tubes
 		"ambient": Color(1.0, 0.97, 0.9), "day": 0.72, "night": 0.2, "sky": 0.2,
 		"lamp_day": 0.85, "lamp_night": 0.36, "tint": Color(1.0, 0.97, 0.86)},
 ]
+## The same room was brighter on Low than on High: High draws soft shadows in every corner and keeps lamps behind walls (1.28.0).
+## [Low, Medium, High] lamps and light from everywhere, so that a room is as bright for everyone. Measured: tools/fair_check.gd.
+const EVEN_LAMPS: Array[float] = [0.9, 1.0, 1.12]
+const EVEN_AIR: Array[float] = [0.97, 1.0, 1.08]
+const ROOM := 40.0 # m2: a room this small needs all of it...
+const HALL := 250.0 # ...and one this big hardly any: its corners are far away
 const LAMP_SPECULAR := 0.22 # lamps hang close to ceilings and drew white streaks on them
+const FADE := 0.85 # how lamps get weaker with distance
+const LEAK_BACK := 0.8 # how much of the light that shadows took from the rooms behind a wall they get back
+const LEAK_MIN := 0.04 # less lost light than this nobody misses
 const CEILING_GAP := 1.15 # the light itself sits this far below the ceiling, under the visible lamp
 const PROBE_MIN_AREA := 24.0 # m2: rooms smaller than this borrow their neighbour's reflections
 const PROBE_MAX := 14
@@ -45,13 +55,25 @@ static func look(map_id: int) -> Dictionary:
 	return LOOKS[clampi(map_id, 0, LOOKS.size() - 1)]
 
 
+## How much of EVEN_LAMPS a lamp needs: all of it in a small room, little in a hall, none under the sky.
+static func _small(map_id: int, at: Vector3) -> float:
+	var area := 0.0
+	for r: Array in MapBuilder.defs()[map_id].get("room_names", []):
+		if (r[0] as Rect2).has_point(Vector2(at.x, at.z)) and at.y >= float(r[2]) and at.y <= float(r[3]):
+			area = (r[0] as Rect2).get_area()
+			break
+	return clampf(inverse_lerp(HALL, ROOM, area), 0.25, 1.0) if area > 0.0 else 0.0
+
+
 ## Lamp colour, strength and height. `ceiling` = height of the ceiling above it.
-static func place(light: OmniLight3D, map_id: int, night: bool, ceiling: float) -> void:
+static func place(light: OmniLight3D, map_id: int, night: bool, ceiling: float, outside := false) -> void:
 	var l := look(map_id)
 	light.light_color = light.light_color * (l["tint"] as Color)
-	light.light_energy *= float(l["lamp_night"] if night else l["lamp_day"])
+	var even := 1.0 if outside or l.has("open") else lerpf(1.0, EVEN_LAMPS[Materials.quality()], _small(map_id, light.position))
+	light.light_energy *= float(l["lamp_night"] if night else l["lamp_day"]) * even
+	light.set_meta("even", even)
 	light.light_specular = LAMP_SPECULAR
-	light.omni_attenuation = 0.85
+	light.omni_attenuation = FADE
 	light.position.y = minf(light.position.y, ceiling - CEILING_GAP)
 	light.set_meta("room_lamp", true)
 
@@ -59,7 +81,8 @@ static func place(light: OmniLight3D, map_id: int, night: bool, ceiling: float) 
 static func ambient(env: Environment, map_id: int, night: bool) -> void:
 	var l := look(map_id)
 	env.ambient_light_color = l["ambient"] if not night else (l["ambient"] as Color).lerp(Color(0.5, 0.62, 1.0), 0.6)
-	env.ambient_light_energy = float(l["night"]) + NIGHT_AIR if night else float(l["day"])
+	var even: float = 1.0 if l.has("open") else EVEN_AIR[Materials.quality()]
+	env.ambient_light_energy = float(l["night"]) * even + NIGHT_AIR if night else float(l["day"]) * even
 	env.ambient_light_sky_contribution = float(l["sky"]) if not night else 0.15
 
 
@@ -127,7 +150,66 @@ static func finish(map: Node3D, d: Dictionary, _map_id: int) -> void:
 				l.distance_fade_begin = 34.0
 				l.distance_fade_length = 8.0
 				l.distance_fade_shadow = 20.0
+	if shadows > 0:
+		var leaks := Leaks.new()
+		leaks.name = "Leaks"
+		leaks.map_id = _map_id
+		map.add_child(leaks)
 	print("[PH] light: %d lamps, %d with shadows, %d reflection probes" % [lamps.size(), shadows, probes])
+
+
+## A lamp without shadows also shines through walls, and that is how Low and Medium light many small rooms beside a big one. On High
+## the lamp with shadows stops at the wall, and those rooms were far darker (1.28.0). They get the same light back from a lamp of
+## their own that nobody sees. Waits for the first physics step: only then can it ask what stands between.
+class Leaks extends Node:
+	var map_id := 0
+
+	func _physics_process(_delta: float) -> void:
+		set_physics_process(false)
+		var map := get_parent() as Node3D
+		var space := map.get_world_3d().direct_space_state
+		var lamps: Array[OmniLight3D] = []
+		for c in map.get_children():
+			if c is OmniLight3D and c.has_meta("room_lamp") and (c as OmniLight3D).shadow_enabled:
+				lamps.append(c)
+		var made := 0
+		for r: Array in MapBuilder.defs()[map_id].get("room_names", []):
+			var rect: Rect2 = r[0]
+			var low := maxf(float(r[2]), 0.0)
+			var mid := Vector3(rect.get_center().x, low + 1.4, rect.get_center().y)
+			var lost := 0.0
+			var tone := Color(0, 0, 0)
+			for l in lamps:
+				if l.position.distance_to(mid) > l.omni_range:
+					continue
+				var dark := 0.0
+				for k: Vector2 in [Vector2.ZERO, Vector2(0.3, 0.3), Vector2(-0.3, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, -0.3)]:
+					var at := mid + Vector3(k.x * rect.size.x, 0, k.y * rect.size.y)
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(l.position, at, PH.LAYER_WORLD)).is_empty():
+						dark += 0.2 * MapLight.reach(l.position.distance_to(at), l.omni_range)
+				var e := dark * l.light_energy / float(l.get_meta("even", 1.0)) * l.shadow_opacity * MapLight.LEAK_BACK
+				lost += e
+				tone += l.light_color * e
+			if lost < MapLight.LEAK_MIN:
+				continue
+			var top := minf(low + 2.5, float(r[3]) - 0.2)
+			var fill := OmniLight3D.new()
+			fill.omni_range = clampf(rect.size.length() * 0.75, 3.0, 12.0)
+			fill.omni_attenuation = MapLight.FADE
+			fill.light_specular = 0.0
+			fill.light_color = Color(tone.r / lost, tone.g / lost, tone.b / lost)
+			fill.light_energy = lost / maxf(MapLight.reach(top - low - 1.0, fill.omni_range), 0.1)
+			fill.position = Vector3(mid.x, top, mid.z)
+			map.add_child(fill)
+			made += 1
+		print("[PH] light: %d rooms get back what came through their walls" % made)
+
+
+## How much of a lamp arrives `d` metres away (the engine's own formula).
+static func reach(d: float, range_: float) -> float:
+	var n := d / range_
+	var edge := maxf(1.0 - n * n * n * n, 0.0)
+	return edge * edge * pow(maxf(d, 0.0001), -FADE)
 
 
 ## Where lamps and flashlights keep their shadows. Godot's own layout has places of different sizes, and a

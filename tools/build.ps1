@@ -1,5 +1,6 @@
 # Makes the Windows build (1.21.0): checks every map, exports, then updates the Desktop copy.
-# A map mistake (a blocked doorway, a floating prop, a room nobody can reach...) stops the build.
+# A map mistake (a blocked doorway, a floating prop, a room nobody can reach...) stops the build,
+# and so does a map that shows more on one graphics setting than on another (1.28.0, tools/fair_check.gd).
 #   powershell -ExecutionPolicy Bypass -File tools/build.ps1 [-NoCopy] [-Godot path] [-Desktop folder]
 param(
     [string]$Godot = "",
@@ -18,6 +19,32 @@ if ($code -ne 0 -or -not ($out -match "map check: OK \(6 maps") -or ($out -match
     Write-Host "BUILD STOPPED: fix the map mistakes above first."
     exit 1
 }
+
+Write-Host "Comparing Low, Medium and High on every map (about a minute and a half, in windows outside the screen)..."
+$dir = Join-Path ([IO.Path]::GetTempPath()) "prophunt_fair_$PID"
+New-Item -ItemType Directory -Force $dir | Out-Null
+$was = $env:APPDATA
+$env:APPDATA = $dir # (never the player's own settings)
+$runs = foreach ($m in "0,3", "1,4", "2,5") { # the two slowest maps apart
+    $log = Join-Path $dir ("fair_" + $m.Replace(",", "_") + ".log")
+    $p = Start-Process $Godot -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
+        -ArgumentList "--path `"$root`" --windowed --resolution 960x540 --position 4000,4000 -s tools/fair_check.gd -- --maps=$m --out=`"$dir\pictures`""
+    $null = $p.Handle # (without this Windows forgets the exit code)
+    @{ p = $p; log = $log }
+}
+$env:APPDATA = $was
+$fair = $true
+foreach ($r in $runs) {
+    if (-not $r.p.WaitForExit(600000)) { Stop-Process -Id $r.p.Id -Force -ErrorAction SilentlyContinue }
+    $out = @(Get-Content $r.log -ErrorAction SilentlyContinue) + @(Get-Content "$($r.log).err" -ErrorAction SilentlyContinue)
+    $out | Select-String "fair check: (UNFAIR|OK|cannot)|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
+    if ($r.p.ExitCode -ne 0 -or -not ($out -match "fair check: OK \(2 maps") -or ($out -match "SCRIPT ERROR")) { $fair = $false }
+}
+if (-not $fair) {
+    Write-Host "BUILD STOPPED: the graphics settings do not show the same things (pictures in $dir\pictures)."
+    exit 1
+}
+Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 
 $exe = Join-Path $root "builds\PropHunt.exe"
 $before = if (Test-Path $exe) { (Get-Item $exe).LastWriteTimeUtc } else { [datetime]::MinValue }

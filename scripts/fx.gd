@@ -133,7 +133,7 @@ static func off() -> bool:
 	return DisplayServer.get_name() == "headless"
 
 
-## Share of the particles drawn on Low / Medium / High.
+## Share of the sparks, chips and splinters drawn on Low / Medium / High (never of smoke, see emit).
 static func density() -> float:
 	return [0.45, 0.75, 1.0][Materials.quality()]
 
@@ -359,7 +359,8 @@ static func emit(parent: Node, at: Vector3, mesh: Mesh, o: Dictionary) -> CPUPar
 	p.emitting = false # or every particle is born at the parent's origin (see the top of this file)
 	p.one_shot = true
 	p.local_coords = false
-	p.amount = maxi(1, roundi(float(o.get("amount", 8)) * (1.0 if o.get("exact", false) else density())))
+	var all_: bool = o.get("exact", false) or mesh == _mesh.get("smoke") # smoke hides people: as thick for everyone (1.28.0)
+	p.amount = maxi(1, roundi(float(o.get("amount", 8)) * (1.0 if all_ else density())))
 	p.lifetime = float(o.get("life", 0.5))
 	p.lifetime_randomness = float(o.get("life_rand", 0.35))
 	p.explosiveness = float(o.get("explosive", 1.0))

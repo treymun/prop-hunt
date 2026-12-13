@@ -29,6 +29,9 @@ left, the server goes back to its own settings.
 Chat commands for the host or that player: `/start`, `/map 2`, `/hide 45`, `/hunt 240`, `/ratio 4`, `/rounds 6`,
 `/infection on|off`, `/foundjoin on|off`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
 
+**New versions:** everybody needs the same one. Since 1.28.0 the main menu tells you when a new version is out: press **Update now**, and
+the game downloads it, checks it and restarts. Your name, settings and levels stay. (Older versions: download it once by hand.)
+
 ## Playing over the internet
 The host's PC must be reachable by the other players. There are two ways to do it.
 

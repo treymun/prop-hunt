@@ -74,7 +74,9 @@
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|D]
+#   Scenario UP: the menu's update button (1.28.0) against a pretend GitHub on this PC: a download that breaks off twice goes on
+#      where it was and the two programs change places; a damaged one is thrown away and the old program stays.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|UP|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -805,12 +807,12 @@ if ($Only -eq "" -or $Only -eq "X") {
     Check ($xt -match "tuning check: OK") "X: tuning check failed (see X_tuning.log): $(($xt -split "`n" | Select-String 'FAIL') -join '; ')"
     $port = 29800 + (Get-Random -Maximum 150)
     $s = Start-Godot "X_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--hide-time=4",
-        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=50", "--map=0", "--spawn-pair=0")
+        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=64", "--map=0", "--spawn-pair=0")
     Start-Sleep -Seconds 3
-    $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--occlusion-log", "--quit-on-disconnect", "--quit-after=48")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--occlusion-log", "--quit-on-disconnect", "--quit-after=62")
     $h = Start-Godot "X_hunter" (@("--name=Watcher") + $opts) # no --bot: stands still, never shoots
     $t = Start-Godot "X_prop" (@("--name=Taunter", "--bot", "--no-taunt", "--bot-taunt=3,2,1") + $opts)
-    Wait-All @($s, $h, $t) 60
+    Wait-All @($s, $h, $t) 75
     Show @($s, $h, $t)
     $st = Read-Log $s
     $ht = Read-Log $h
@@ -1295,6 +1297,52 @@ if ($Only -eq "" -or $Only -eq "SF") {
     Check ($st -match "a send or receive failed \(3 so far\), carrying on") "SF: the test made no sends fail"
     Check ($st -notmatch "the network socket failed|giving up") "SF: the server closed after a few failed sends"
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
+}
+
+# ---------------- Scenario UP: the update button, against tools/release_server.gd
+if ($Only -eq "" -or $Only -eq "UP") {
+    $port = 34000 + (Get-Random -Maximum 400)
+    $dir = Join-Path $logs "update"
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    foreach ($d in @("good", "bad")) { New-Item -ItemType Directory -Force (Join-Path $dir $d) | Out-Null }
+    # The "new version" is a small Windows program (it does nothing here) made 12 MB long.
+    $new = Join-Path $dir "new.exe"
+    $bytes = New-Object byte[] 12000000
+    (New-Object Random 7).NextBytes($bytes)
+    $small = [IO.File]::ReadAllBytes("$env:WINDIR\System32\where.exe")
+    [Array]::Copy($small, $bytes, $small.Length)
+    [IO.File]::WriteAllBytes($new, $bytes)
+    foreach ($d in @("good", "bad")) { Set-Content (Join-Path $dir "$d\PropHunt.exe") "the old program" }
+    $servers = @()
+    foreach ($s in @(@("UP_server", $port, "--cut=5000000"), @("UP_server_bad", ($port + 500), "--wrong"))) {
+        $log = Join-Path $logs "$($s[0]).log"
+        $servers += Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/release_server.gd", "--",
+            "--port=$($s[1])", "--file=$new", "--version=9.9.9", $s[2], "--quit-after=45") -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    }
+    Start-Sleep -Seconds 4
+    $g = Start-Godot "UP_good" @("--name=Ann", "--no-lan", "--update-url=http://127.0.0.1:$port/latest",
+        "--update-exe=$(Join-Path $dir 'good\PropHunt.exe')", "--update-go", "--quit-after=32")
+    $b = Start-Godot "UP_bad" @("--name=Bo", "--no-lan", "--update-url=http://127.0.0.1:$($port + 500)/latest",
+        "--update-exe=$(Join-Path $dir 'bad\PropHunt.exe')", "--update-go", "--quit-after=14")
+    Wait-All @($g, $b) 45
+    # what the new program does first: clear the old one away
+    $n = Start-Godot "UP_after" @("--name=Ann", "--no-lan", "--update-url=http://127.0.0.1:1/latest",
+        "--update-exe=$(Join-Path $dir 'good\PropHunt.exe')", "--updated=9.9.9", "--quit-after=5")
+    Wait-All @($n) 20
+    foreach ($p in $servers) { if (-not $p.HasExited) { $p.Kill() } }
+    Show @($g, $b, $n)
+    $gt = Read-Log $g
+    $bt = Read-Log $b
+    foreach ($r in @($g, $b, $n)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error|ERROR:") "UP: $($r.Name) log has errors" }
+    Check (([regex]::Matches($gt, "connection broke at")).Count -eq 2) "UP: the download did not break off twice"
+    Check ($gt -match "9.9.9 is here and it is the right file") "UP: the file was not checked"
+    Check ($gt -match "swapped, starting 9.9.9") "UP: the programs did not change places"
+    Check ((Get-FileHash (Join-Path $dir "good\PropHunt.exe")).Hash -eq (Get-FileHash $new).Hash) "UP: the new program is not where the old one was"
+    Check (-not (Test-Path (Join-Path $dir "good\PropHunt.old.exe"))) "UP: the old program was not cleared away"
+    Check ($bt -match "wrong file" -and $bt -notmatch "swapped") "UP: a damaged download was not refused"
+    Check ((Get-Content (Join-Path $dir "bad\PropHunt.exe") -Raw) -match "the old program") "UP: a damaged download replaced the program"
+    Check (@(Get-ChildItem (Join-Path $dir "bad")).Count -eq 1) "UP: a damaged download was left lying about"
+    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots
