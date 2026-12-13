@@ -14,7 +14,7 @@ const elapsed=document.getElementById('elapsed')
 const progress=document.querySelector('.progress')
 film.addEventListener('timeupdate',()=>{
  scrub.value=film.currentTime
- elapsed.textContent='00:'+String(Math.floor(film.currentTime)).padStart(2,'0')
+ elapsed.textContent=(film.currentTime>=60?'01:':'00:')+String(Math.floor(film.currentTime)%60).padStart(2,'0')
  progress.style.transform='scaleX('+(film.duration?film.currentTime/film.duration:0)+')'
 })
 const update=()=>{
@@ -92,11 +92,16 @@ film.addEventListener('error',()=>{
 async function checkRelease(){
  try{
  const response=await fetch('https://api.github.com/repos/treymun/prop-hunt/releases/latest',{credentials:'omit',referrerPolicy:'no-referrer'})
- if(!response.ok)return
+ if(!response.ok)throw Error('release unavailable')
  const release=await response.json()
  if(!release.html_url?.startsWith(download.href+'/releases/tag/'))return
- for(const link of downloads){link.href=release.html_url;link.querySelector('span').textContent='Download for Windows'}
- }catch{/* The repository link remains available offline or when rate limited. */}
+ const asset=release.assets?.find(x=>x.name==='PropHunt.exe'&&x.state==='uploaded'&&x.size>0&&x.browser_download_url?.startsWith(download.href+'/releases/download/'))
+ for(const link of downloads){link.href=asset?.browser_download_url||release.html_url;link.querySelector('span').textContent='Download for Windows'}
+ document.querySelector('#notes').href=release.html_url
+ document.querySelector('#version').textContent=[release.tag_name,asset&&Math.round(asset.size/1000000)+' MB',asset?'Windows .exe':'Windows'].filter(Boolean).join('  ·  ')
+ if(asset)document.querySelector('#getExe').textContent='Download PropHunt.exe and open it on your Windows PC.'
+ }catch{document.querySelector('#version').textContent='Check GitHub for availability'
+ document.querySelector('#getExe').textContent='When a Windows build is available, open its release page to download PropHunt.exe.'}
 }
 checkRelease()
 
@@ -109,8 +114,9 @@ function showMap(m,i){
  map=m;view=(i+3)%3
  const name=places[m].textContent
  places.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(m===k)))
+ scenery.parentElement.getAnimations().forEach(a=>a.cancel());if(!motion.matches)scenery.parentElement.animate([{opacity:.5,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:330})
  scenery.src='img/map'+m+'-'+view+'.webp'
- scenery.alt=name+' — '+views[m][view]
+ scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new Event('mapchange'))
  document.querySelector('#place').textContent=name
  document.querySelector('#fraction').textContent=(view+1)+' / 3'
 }
