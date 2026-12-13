@@ -282,6 +282,10 @@ func _ready() -> void:
 	tips.name = "Tips"
 	tips.game = game
 	add_child(tips)
+	var ballot := BallotCard.new()
+	ballot.name = "BallotCard"
+	ballot.game = game
+	add_child(ballot)
 	var slip := JobCard.new()
 	slip.name = "JobCard"
 	slip.game = game
@@ -1011,7 +1015,7 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	you.visible = is_me
 	var team: Label = labels["team"]
 	# nobody has a team before the first round: "LOBBY" there, "SPECTATOR" for a mid-round joiner
-	team.text = PH.team_name(p.team).to_upper() if playing else ("LOBBY" if game.phase == PH.Phase.LOBBY else "SPECTATOR")
+	team.text = PH.team_name(p.team).to_upper() if playing else ("AWAY" if p.away else ("LOBBY" if game.phase == PH.Phase.LOBBY else "SPECTATOR"))
 	team.label_settings.font_color = team_color
 	if playing and p.alive:
 		alive.text = "●"

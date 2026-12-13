@@ -38,6 +38,7 @@ var _weather_pick: OptionButton
 var _motd_edit: LineEdit
 var _host_sliders := {} # setting key -> HSlider
 var _tabs: TabContainer # Esc menu pages: Controls, Video, Audio, HUD, Match (host)
+var _people_page: Control # the Players tab page, hidden in the main menu
 var _host_tab: Control # the Match tab page, hidden for clients
 var _menu_music: AudioStreamPlayer # the theme tune: only while the menu is up
 var _menu_world: Node3D # the map and the little scene behind the main menu (menu_scene.gd)
@@ -701,6 +702,7 @@ func _build_pause_menu() -> void:
 	_click(_quit_btn)
 	_build_leave_ask()
 	_build_controls_panel()
+	_people_tab()
 
 
 ## "Leave and end the game for everyone?" - only a host with other players in the game is asked.
@@ -824,6 +826,96 @@ func _build_voice_settings(audio: Control) -> void:
 				else:
 					game.voice.muted.erase(who))
 			people.add_child(m))
+
+
+## Esc > Players: who is here, muting, and a vote to kick (the host and admins can remove somebody at once).
+func _people_tab() -> void:
+	var page := _tab("Players")
+	_people_page = page.get_parent().get_parent()
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	page.add_child(list)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	note.add_theme_font_size_override("font_size", 14)
+	page.add_child(note)
+	var was := [""]
+	var fill := func() -> void:
+		if game == null or not page.is_visible_in_tree():
+			return
+		var now := ""
+		for p in game.all_players():
+			now += "%d%s%s%s%s " % [p.peer_id, p.away, game.rules.can_ask(p), game.rules.can_remove(p), game.rules.ballot.is_empty()]
+		if now == was[0]:
+			return
+		was[0] = now
+		for c in list.get_children():
+			c.queue_free()
+		for p in game.all_players():
+			_people_row(list, p)
+		note.text = "A vote needs more than half of the others who are here, and at least %d players. Whoever is voted out can come back in %d minutes." % [
+			PH.KICK_LEAST, roundi(PH.KICK_BAR / 60.0)]
+	page.visibility_changed.connect(func() -> void:
+		was[0] = ""
+		fill.call())
+	var tick := Timer.new()
+	tick.wait_time = 0.5
+	tick.autostart = true
+	tick.timeout.connect(fill)
+	page.add_child(tick)
+
+
+func _people_row(list: Control, p: Node) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	list.add_child(row)
+	var who := Label.new()
+	var about := PackedStringArray()
+	if p == game.local_player():
+		about.append("you")
+	if p.peer_id == 1:
+		about.append("host")
+	if BotLauncher.is_bot_name(p.display_name):
+		about.append("bot")
+	if p.away:
+		about.append("away")
+	who.text = p.display_name + ("  (%s)" % ", ".join(about) if not about.is_empty() else "")
+	who.custom_minimum_size.y = 40
+	who.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.clip_text = true
+	row.add_child(who)
+	if p == game.local_player() or BotLauncher.is_bot_name(p.display_name):
+		return
+	var called: String = p.display_name
+	var id: int = p.peer_id
+	var mute := Button.new()
+	mute.text = "Unmute" if game.voice.muted.has(called) else "Mute"
+	mute.custom_minimum_size = Vector2(100, 40)
+	mute.pressed.connect(func() -> void:
+		if game.voice.muted.has(called):
+			game.voice.muted.erase(called)
+		else:
+			game.voice.muted[called] = true
+		mute.text = "Unmute" if game.voice.muted.has(called) else "Mute")
+	row.add_child(mute)
+	if not game.rules.can_remove(p) and id == 1:
+		return
+	var out := Button.new()
+	out.custom_minimum_size = Vector2(130, 40)
+	if game.rules.can_remove(p): # the host or an admin: at once, but asked twice
+		out.text = "Remove"
+		out.pressed.connect(func() -> void:
+			if out.text == "Remove":
+				out.text = "Sure?"
+				return
+			game.rules.remove(id))
+	else:
+		out.text = "Vote to kick"
+		out.disabled = not game.rules.can_ask(p) or not game.rules.ballot.is_empty()
+		out.pressed.connect(func() -> void: game.rules.ask(id))
+	row.add_child(out)
 
 
 ## A labelled on/off setting; saved outside --name test runs.
@@ -1032,8 +1124,10 @@ func _host_check(key: String, text: String, value: bool) -> void:
 func _refresh_host_box() -> void:
 	_host_box.visible = game != null and game.match_host.mine()
 	var host_idx := _tabs.get_tab_idx_from_control(_host_tab)
-	if not _host_box.visible and _tabs.current_tab == host_idx:
+	var people_idx := _tabs.get_tab_idx_from_control(_people_page)
+	if (not _host_box.visible and _tabs.current_tab == host_idx) or (game == null and _tabs.current_tab == people_idx):
 		_tabs.current_tab = 0
+	_tabs.set_tab_hidden(people_idx, game == null)
 	_tabs.set_tab_hidden(host_idx, not _host_box.visible)
 	if not _host_box.visible:
 		return

@@ -63,13 +63,15 @@
 #               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
 #   Scenario KT: hunter tools (1.27.0) - hunters get the tool they ask for, the nearest prop answers a whistle, a
 #               motion sensor notices a prop that moves next to it.
+#   Scenario KV: votes and absent players (1.27.0) - more than half of the others kick a player, who is told why and
+#               not let in again; a hunter who does nothing is sent to sit out, the round is void, the next one starts without them.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|VO|SK|SF|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|KV|VO|SK|SF|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1161,6 +1163,38 @@ if ($Only -eq "" -or $Only -eq "KT") {
     Check ($st -match "sticks a sensor in") "KT: no sensor was placed"
     Check ($st -match "sensor \d+ in .*: \w+ moved") "KT: a sensor did not notice a prop moving next to it"
     foreach ($r in $runs) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "KT: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario KV: a vote to kick, the door stays shut afterwards, and a hunter who is not there sits out
+if ($Only -eq "" -or $Only -eq "KV") {
+    $port = 31720 + (Get-Random -Maximum 150)
+    $s = Start-Godot "KV_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=3",
+        "--lobby-countdown=8", "--hide-time=5", "--hunt-time=40", "--first-hunter=Absent", "--away-after=24", "--quit-after-rounds=2", "--quit-after=110")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect", "--quit-after=106")
+    $a = Start-Godot "KV_alice" (@("--name=Alice", "--votekick=Dora") + $opts)
+    $b = Start-Godot "KV_bob" (@("--name=Bob", "--vote=yes") + $opts)
+    $c = Start-Godot "KV_carl" (@("--name=Carl", "--vote=yes") + $opts)
+    $x = Start-Godot "KV_absent" (@("--name=Absent", "--away-test") + $opts)
+    $d = Start-Godot "KV_dora" (@("--name=Dora", "--vote=no") + $opts)
+    $d.Proc.WaitForExit(30000) | Out-Null
+    $e = Start-Godot "KV_dora2" (@("--name=Dora") + $opts)
+    Wait-All @($s, $a, $b, $c, $x, $d, $e) 120
+    Show @($s, $a, $b, $c, $x, $d, $e)
+    $st = Read-Log $s
+    Check ($st -match "vote: Alice asks to kick Dora") "KV: the vote did not start"
+    Check ($st -match "vote: Dora was voted out \(3 to 0\)") "KV: three of four votes did not kick the player"
+    Check ($st -notmatch "vote: Dora says") "KV: the player it was about could vote"
+    Check ((Read-Log $d) -match "out: The other players voted you out") "KV: the kicked player was not told why"
+    Check ($st -match "refused Dora: kicked before") "KV: the kicked player was let in again"
+    Check ((Read-Log $e) -match "out: You were kicked from this game") "KV: the refused player was not told why"
+    Check ($st -match "Absent is away \(phase Hunting\)") "KV: a hunter who does nothing was not noticed"
+    Check ($st -match "Round void - every hunter left or is away") "KV: the round went on without its only hunter"
+    Check ((Read-Log $x) -match "Absent: away") "KV: the absent player was not told"
+    Check ($st -notmatch "(Alice|Bob|Carl) is away") "KV: somebody who was there was taken for absent"
+    $second = ($st -split "round 1 over")[-1]
+    Check ($second -match "hunter look: (Alice|Bob|Carl)" -and $second -notmatch "hunter look: Absent") "KV: the second round picked an absent hunter (or never came)"
+    foreach ($r in @($s, $a, $b, $c, $x, $d, $e)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "KV: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario VO: voice chat by distance

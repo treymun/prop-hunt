@@ -32,6 +32,8 @@ var _lan_beacon_timer := 0.0
 var _lan_listener: PacketPeerUDP = null
 var _lan_expire_timer := 0.0
 var _lan_warned := false
+## Server: the game sets this to a method(id, name) that says why somebody may not come in ("" = welcome).
+var door := Callable()
 var join_target := "" # "address:port" while a join is in progress, for the connecting screen
 var join_elapsed := -1.0 # s since the join started; -1 when not joining
 var pings: Dictionary = {} # peer id -> round trip ms to the server (from the server's broadcasts)
@@ -60,7 +62,7 @@ var joining_official := false # the join in progress (or the game we are in) is 
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
 	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
-	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "leave"]
+	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "vote_yes", "vote_no", "leave"]
 ## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
 ## shoot, aim and any other action can sit on a mouse button (Mouse 4/5, wheel...).
 const ACTION_LABELS := {
@@ -73,7 +75,7 @@ const ACTION_LABELS := {
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
 	"clone": "Decoy clone (prop) / tool (hunter)", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
-	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD",
+	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
 	"leave": "Leave game",
 }
 
@@ -601,6 +603,11 @@ func _register(requested_name: String, version: String = "") -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	var n := clean_name(requested_name, id)
+	var no: String = str(door.call(id, n)) if door.is_valid() else ""
+	if not no.is_empty():
+		print("[PH] refused %s: kicked before" % n)
+		remove(id, no)
+		return
 	var taken := players.values().map(func(p: Dictionary) -> String: return str(p["name"]))
 	var base := n
 	var k := 2
@@ -654,6 +661,8 @@ func _register_inputs() -> void:
 	_key("flashlight", [KEY_L])
 	_key("free_cam", [KEY_V])
 	_key("toggle_hud", [KEY_F1])
+	_key("vote_yes", [KEY_F2])
+	_key("vote_no", [KEY_F3])
 	_key("start_round", [KEY_ENTER, KEY_KP_ENTER])
 	_key("scoreboard", [KEY_TAB])
 	_key("leave", [KEY_F10])
@@ -758,6 +767,31 @@ func _version_mismatch(server_version: String) -> void:
 		return
 	connection_failed.emit(("The host has a newer version (%s, yours is %s). Get the new one to join." if newer(server_version, game_version())
 			else "The host still has version %s, yours is %s. The host needs the new one first.") % [server_version, game_version()])
+
+
+## Server: show somebody out, with the reason.
+func remove(id: int, reason: String) -> void:
+	if not multiplayer.is_server() or id == 1 or not (id in multiplayer.get_peers()):
+		return
+	_you_are_out.rpc_id(id, reason)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		if multiplayer.multiplayer_peer != null and id in multiplayer.get_peers():
+			multiplayer.multiplayer_peer.disconnect_peer(id))
+
+
+func address_of(id: int) -> String:
+	var peer := multiplayer.multiplayer_peer
+	return (peer as NetPeer).address_of(id) if peer is NetPeer else ""
+
+
+@rpc("authority", "reliable")
+func _you_are_out(reason: String) -> void:
+	print("[PH] out: %s" % reason)
+	leave()
+	if args.has("quit-on-disconnect") or args.has("practice-bot"):
+		Sfx.quit_clean(get_tree())
+		return
+	connection_failed.emit(reason)
 
 
 ## Server -> clients: the ping table. Declared after _version_mismatch and named to sort after

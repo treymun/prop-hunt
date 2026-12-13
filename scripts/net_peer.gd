@@ -27,6 +27,11 @@ var _bad_since := 0
 var _gone: ENetPacketPeer # it left, but its last packets are not handed over yet
 
 
+## Where this player connects from, "" when unknown.
+func address_of(id: int) -> String:
+	return (_peers[id] as ENetPacketPeer).get_remote_address() if _peers.has(id) else ""
+
+
 func serve(port: int, max_clients: int) -> Error:
 	host = ENetConnection.new()
 	var err := host.create_host_bound("*", port, max_clients)

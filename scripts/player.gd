@@ -111,6 +111,7 @@ var reloading := false: # server-owned: AK reload in progress
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var kit := -1 # hunter: the extra tool of this round (HunterKit; server-owned, synced)
+var away := false # nobody at the keyboard: sits out (HouseRules; server-owned, synced)
 var kit_uses := 0 # how often it can still be used (server-owned, synced)
 var clones_left := 0 # prop decoy-clone uses left this round (server-owned, synced)
 var throws_left := 0 # prop: thrown voices left this round (server-owned, synced)
@@ -340,7 +341,7 @@ func _add_synchronizers() -> void:
 
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
-			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:kit", ".:kit_uses", ".:clones_left", ".:throws_left",
+			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:kit", ".:kit_uses", ".:away", ".:clones_left", ".:throws_left",
 			".:finds", ".:taunts", ".:deaths"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)

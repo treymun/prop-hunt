@@ -75,7 +75,8 @@ func pick(kind: int, by_hand := true) -> void:
 		Sfx.play_ui(self, "weapon_switch", -6.0)
 		if Settings.hunter_kit != kind:
 			Settings.hunter_kit = kind
-			Settings.save()
+			if not Net.args.has("name"):
+				Settings.save()
 	_ask.rpc_id(1, kind)
 
 

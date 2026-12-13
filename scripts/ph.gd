@@ -213,6 +213,16 @@ const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
 const SCORE_SURVIVE := 3 # every prop still alive at the end
 const SCORE_TAUNT := 1 # per small taunt (TAUNT_TIERS has the medium and big scores)
 
+# Players who walked away, and voting somebody out (1.27.0, HouseRules).
+const AWAY_AFTER := 90.0 # s without touching anything: they sit out (a warning comes at two thirds)...
+const AWAY_SLOW := 0.35 # ...where the clock runs this fast for a hidden prop, and for somebody watching
+const AWAY_LEAVE := 300.0 # a dedicated server gives their place to somebody else after this much more
+const KICK_LEAST := 3 # people who have to be here for a vote
+const KICK_TIME := 30.0 # s to vote
+const KICK_AGAIN := 90.0 # s before the same player may ask again
+const KICK_SPARED := 180.0 # s nobody can ask again about somebody the players kept
+const KICK_BAR := 600.0 # s before somebody who was thrown out may come back
+
 # One extra tool for each hunter, picked while the props hide (1.27.0, HunterKit).
 const VEST_HEALTH := 40
 const WHISTLE_USES := 2

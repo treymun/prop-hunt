@@ -132,6 +132,7 @@ func _fill() -> void:
 	_row(page, "+%d" % PH.SCORE_SNIPE, "Last Stand: a hunter taken out with the rifle.", AMBER)
 	_row(page, "The match", "%d rounds, then the best player is named and the scores start again. After each round you vote for the next map with %s to %s." % [
 		rounds, _k("weapon_1"), _k("weapon_6")], UiTheme.BLUE)
+	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them. Whoever walks away from the game sits out until they're back.", UiTheme.BLUE)
 	_row(page, "Levels", "Every round gives experience. New levels open hats, gun paints and taunts: put them on in the Locker. Hunters never see a hiding prop's hat.", UiTheme.BLUE)
 
 	page = _page("Other keys")

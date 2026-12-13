@@ -70,13 +70,17 @@ func mine_all() -> bool:
 func roster_changed() -> void:
 	if not multiplayer.is_server() or not game.dedicated or Net.args.has("no-lobby-host"):
 		return
-	if Net.players.has(game.lobby_host):
+	var old: Node = game.get_player(game.lobby_host)
+	if Net.players.has(game.lobby_host) and (old == null or not old.away):
 		return
 	var next := 0
 	for id: int in Net.players: # (in the order they joined)
-		if id != 1 and not BotLauncher.is_bot_name(Net.player_name(id)):
+		var p: Node = game.get_player(id)
+		if id != 1 and not BotLauncher.is_bot_name(Net.player_name(id)) and (p == null or not p.away):
 			next = id
 			break
+	if next == 0 and Net.players.has(game.lobby_host): # everyone is away
+		return
 	var was: int = game.lobby_host
 	game.lobby_host = next
 	if next != 0:

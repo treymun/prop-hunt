@@ -95,6 +95,7 @@ var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
+var rules: HouseRules # votes to kick, players who are away
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
 	set(v):
@@ -283,6 +284,10 @@ func _ready() -> void:
 	kit.name = "HunterKit"
 	kit.game = self
 	add_child(kit)
+	rules = HouseRules.new()
+	rules.name = "HouseRules"
+	rules.game = self
+	add_child(rules)
 	_ready_to_build = true
 	if _map == null: # the map_id setter above may already have built it
 		_build_map()
@@ -1207,7 +1212,7 @@ func _reveal_spots(spots: Array) -> void:
 ## PH.LOBBY_FULL_COUNTDOWN when the server is full, and stops if players leave below the minimum.
 ## time_left carries it to the clients' HUD ("Round starts in N s").
 func _lobby_tick(delta: float) -> void:
-	var n := Net.players.size()
+	var n := Net.players.size() - all_players().filter(func(p: Node) -> bool: return p.away).size()
 	if _autostart <= 0 or n < _autostart:
 		if _lobby_counting:
 			print("[PH] lobby countdown stopped (%d of %d players)" % [n, _autostart])
@@ -1235,7 +1240,7 @@ func _lobby_tick(delta: float) -> void:
 func start_round() -> void:
 	if not multiplayer.is_server() or phase != PH.Phase.LOBBY:
 		return
-	var players := all_players()
+	var players := all_players().filter(rules.here)
 	if players.is_empty():
 		return
 	if players.size() < PH.MIN_ROUND_PLAYERS and not _allow_solo:
@@ -1344,6 +1349,9 @@ func start_round() -> void:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
 		var spot: Vector3 = hunter_spots[i] if is_hunter else prop_spots[i - hunters]
 		p.reset_to.rpc_id(p.peer_id, spot, MapBuilder.open_yaw(space, spot, 0.0 if is_hunter else p.PROP_CAMERA_DISTANCE))
+	for p in all_players():
+		if p.away:
+			sit_out(p, true)
 	_round_had_hunters = hunters > 0
 	_round_had_props = n - hunters > 0
 	_round_props_start = n - hunters
@@ -1701,6 +1709,22 @@ func _return_to_lobby() -> void:
 	_set_phase(PH.Phase.LOBBY, 0.0)
 
 
+## Server: this player is not there. In a round they become a spectator, like somebody who joined late.
+func sit_out(p: Node, starting := false) -> void:
+	if not starting and (phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING or p.team == PH.Team.NONE):
+		return
+	if not starting:
+		jobs.pay(p)
+	p.alive = false
+	p.armed = false
+	p.reloading = false
+	p.kit = HunterKit.NONE
+	p.kit_uses = 0
+	p.team = PH.Team.NONE
+	if not starting:
+		_check_win.call_deferred()
+
+
 ## Server: most votes wins; ties are broken randomly.
 func _pick_vote_winner() -> int:
 	var counts := {}
@@ -1783,9 +1807,9 @@ func _check_win() -> void:
 		elif p.team == PH.Team.PROP:
 			props_here += 1
 	if _round_had_hunters and hunters_here == 0:
-		_end_round(PH.Team.NONE, "Round void - every hunter left. No survival points this round.")
+		_end_round(PH.Team.NONE, "Round void - every hunter left or is away. No survival points this round.")
 	elif _round_had_props and props_here == 0 and _converted.is_empty(): # (turned into hunters is not "left")
-		_end_round(PH.Team.NONE, "Round void - every prop left. No win points this round.")
+		_end_round(PH.Team.NONE, "Round void - every prop left or is away. No win points this round.")
 	elif _round_had_props and props_alive == 0:
 		_end_round(PH.Team.HUNTER, "Everyone is infected - hunters win!" if _infected_round else "Every prop was found - hunters win!")
 	elif _round_had_hunters and hunters_alive == 0 and _infected_round \
@@ -2569,6 +2593,13 @@ func _chat_command(sender: int, text: String) -> void:
 	var words := text.substr(1).split(" ", false)
 	var cmd := words[0].to_lower() if words.size() > 0 else ""
 	var arg := " ".join(words.slice(1)) if words.size() > 1 else ""
+	if cmd == "votekick":
+		var who := rules.find(arg)
+		if who == 0:
+			_chat_reply(sender, "Use /votekick <player>: the name, or how it begins.")
+		else:
+			rules.start_vote(sender, who)
+		return
 	if cmd == "login" or cmd == "admin":
 		_admin_login(sender, arg)
 		return
@@ -2582,6 +2613,14 @@ func _chat_command(sender: int, text: String) -> void:
 		print("[PH] command refused for %s: /%s (for admins only)" % [Net.player_name(sender), cmd])
 		return
 	match cmd:
+		"kick":
+			var who := rules.find(arg)
+			if not is_admin(sender):
+				_chat_reply(sender, "Only the host or an admin can do that. Ask the others with /votekick <player>.")
+			elif who == 0:
+				_chat_reply(sender, "Use /kick <player>: the name, or how it begins.")
+			else:
+				rules.remove_for(sender, who)
 		"start":
 			start_round()
 		"map":
@@ -2671,7 +2710,7 @@ func _chat_command(sender: int, text: String) -> void:
 			else:
 				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>")
+			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>, /kick <player>, /votekick <player>")
 
 
 func _chat_reply(to: int, text: String) -> void:
@@ -2815,6 +2854,22 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("A hunter fell for it!  +%d" % PH.SCORE_LURE)
 			Sfx.play_ui(self, "lured", -3.0)
+		"still_there":
+			if hud:
+				hud.notice("Still there? Press something, or you'll sit out.")
+			Sfx.play_ui(self, "timer", -4.0)
+			if DisplayServer.get_name() != "headless":
+				DisplayServer.window_request_attention()
+		"away":
+			print("[PH] %s: away" % Net.local_name)
+			if hud:
+				hud.notice("You seem to be away, so you're sitting out. Press any key when you're back.")
+		"back":
+			if hud:
+				hud.notice("Welcome back! You're in from the next round.")
+		"back_lobby":
+			if hud:
+				hud.notice("Welcome back!")
 		"no_answer":
 			if hud:
 				hud.notice("No answer: no prop within %d m." % roundi(PH.WHISTLE_RANGE))
