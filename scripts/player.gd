@@ -49,6 +49,8 @@ var health: int = PH.PLAYER_HEALTH
 var max_health: int = PH.PLAYER_HEALTH
 var alive := true:
 	set(v):
+		if alive and not v:
+			_drop_view()
 		alive = v
 		if alive and free_cam: # next round: always respawn in follow-cam
 			free_cam = false
@@ -476,6 +478,19 @@ func _apply_form() -> void:
 		shotgun_view.visible = local_view and team == PH.Team.HUNTER and weapon == 1
 	if sniper_view:
 		sniper_view.visible = local_view and armed
+	if _arms and not (local_view and (team == PH.Team.HUNTER or armed)):
+		_arms.visible = false # nothing updates the hands once this player is out (_update_arms)
+
+
+## Owner, going out: the sights and the scope come down, so spectating starts with the normal view.
+func _drop_view() -> void:
+	if not _built or not is_inside_tree() or not is_multiplayer_authority():
+		return
+	zoomed = false
+	aiming = false
+	_ads_t = 0.0
+	camera.fov = Settings.fov
+	camera.rotation = Vector3.ZERO
 
 
 ## Server: a prop changed shape -> rescale its health to the new size, keeping the same percentage.
