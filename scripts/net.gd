@@ -172,6 +172,13 @@ func join(address: String, port: int) -> Error:
 	return OK
 
 
+## A map is being built: see NetPeer.loading.
+func map_loading() -> void:
+	var peer := multiplayer.multiplayer_peer as NetPeer
+	if peer != null:
+		peer.loading()
+
+
 func leave() -> void:
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()

@@ -226,12 +226,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Since 1.27.0: HB shots against every prop's real shape, the grenade's flight, fakes that fall, limp bodies; RU the
    lone hunter's second life, side jobs, even hunter turns; KT hunter tools; FF a fallen fake lies in the same place on every screen and
    stands again next round; KV vote to kick, the closed door, a hunter who is away.
-   Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places.
+   Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places;
+   SB a player's PC, then the server, says nothing for 9 s over every map it loads, and nobody is dropped.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -241,6 +242,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Scenario C depends on the hunter bot finding a prop within 35 s, which is random (passed 5 of 6 runs in 1.21.0, 3 of 6 in 1.20.0, 1 of 6 in 1.19.1).
    If C fails only with "never got the sniper", run that scenario again before assuming a bug. L's hunter
    uses `--bot-seek` (1.20.0), so an L "never found a prop" is worth a look.
+   RL fails when its Gunner happens to find the only prop in the first seconds ("every prop was found" before the reloads): run it again.
    Scenario MC (1.21.0) runs the map checker `tools/map_check.gd` on all six maps, plus its `--self-test`.
    **After any change to a map run it yourself** (`godot --headless --path . -s tools/map_check.gd -- --maps=N`,
    about 12 s a map), then `tools/spawn_check.gd`. Make builds with `tools/build.ps1` (checks the maps,
@@ -393,6 +395,10 @@ Barrel, Cactus). Keep to it when you add something.
     tomorrow. (Godot's `HTTPRequest` deletes the file when a connection breaks, hence the loop of our own in `_fetch`.)
   - Windows lets a running program be renamed but not removed: ours becomes `<name>.old.exe`, and the new one clears it away.
 
+- **Loading takes as long as it takes.** A game that builds a map says nothing until it is done, and ENet drops whoever is silent for 5 s:
+  players with slow PCs were thrown out while loading, and everybody when the server was slow. Both ends now wait 45 s while a map may be
+  loading (`NetPeer.loading`, called round every build and for every newcomer) and 10 s otherwise. Anything new that freezes the game for
+  seconds must call `Net.map_loading()` first. `--slow-build=S` (test) makes every map take S seconds longer.
 - **Fair graphics (`tools/fair_check.gd`).** Low, Medium and High must show a player the same things. The build looks at every room of
   every map by day and by night on all three, with people and a small prop at the same places, and stops when (1) something stands on one
   setting only, (2) a room or a whole map is brighter on one, (3) people stand out or show more on one. Fix the cause, not the limits.

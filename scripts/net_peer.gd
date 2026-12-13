@@ -6,6 +6,11 @@ extends MultiplayerPeerExtension
 ## only gives up when nothing has worked for GIVE_UP.
 
 const GIVE_UP := 10000 # ms of nothing but errors
+## ENet drops whoever says nothing for 5 s. A game that builds a map says nothing until it is done, and a slow PC takes longer
+## than that: its player was thrown out while loading (until 1.28.0). Both ends wait longer, most of all while maps load (`loading`).
+const SILENT := 10000 # ms without a sign of life...
+const SILENT_LOADING := 45000 # ...and while a map may be loading at either end:
+const LOADING_TIME := 60000 # this long after somebody came in or a map was built
 const RELIABLE := 0 # ENetMultiplayerPeer keeps the first two channels for itself
 const UNRELIABLE := 1
 const OWN := 2
@@ -24,6 +29,7 @@ var _channel := 0
 var _mode := MultiplayerPeer.TRANSFER_MODE_RELIABLE
 var _refuse := false
 var _bad_since := 0
+var _loading_until := 0 # 0 = nobody is loading
 var _gone: ENetPacketPeer # it left, but its last packets are not handed over yet
 
 
@@ -78,6 +84,19 @@ func ping(id: int) -> int:
 func _add(id: int, p: ENetPacketPeer) -> void:
 	_peers[id] = p
 	_ids[p] = id
+	loading() # (the first thing a newcomer does)
+
+
+## Maps are loading here or at the other end: be patient with everybody for a while.
+func loading() -> void:
+	_loading_until = Time.get_ticks_msec() + LOADING_TIME
+	_be_patient(SILENT_LOADING)
+
+
+func _be_patient(ms: int) -> void:
+	for p: ENetPacketPeer in _peers.values():
+		if p.is_active():
+			p.set_timeout(32, ms, ms) # (32 = how often it asks again, ENet's own number)
 
 
 func _drop(id: int) -> void:
@@ -90,6 +109,9 @@ func _poll() -> void:
 		var p := _gone
 		_gone = null
 		_lost(p)
+	if _loading_until > 0 and Time.get_ticks_msec() > _loading_until:
+		_loading_until = 0
+		_be_patient(SILENT)
 	var failed := 0
 	while host != null:
 		var e: Array = host.service(0)

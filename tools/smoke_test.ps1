@@ -74,9 +74,10 @@
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
+#   Scenario SB: a player's PC, then the server, freezes for 9 s over every map it loads; nobody is dropped (1.28.0).
 #   Scenario UP: the menu's update button (1.28.0) against a pretend GitHub on this PC: a download that breaks off twice goes on
 #      where it was and the two programs change places; a damaged one is thrown away and the old program stays.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|UP|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|SB|UP|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1300,6 +1301,26 @@ if ($Only -eq "" -or $Only -eq "SF") {
 }
 
 # ---------------- Scenario UP: the update button, against tools/release_server.gd
+if ($Only -eq "" -or $Only -eq "SB") {
+    # one player's PC, then the server, takes 9 s longer over every map than it says anything: nobody may be dropped for that
+    foreach ($who in @("client", "server")) {
+        $port = 31780 + (Get-Random -Maximum 150)
+        $slow = @("--slow-build=9")
+        $s = Start-Godot "SB_server_$who" (@("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=4", "--autostart=2", "--hide-time=3",
+            "--hunt-time=5", "--last-stand=0", "--quit-after=100") + $(if ($who -eq "server") { @("--quit-after-rounds=2") + $slow } else { @("--quit-after-rounds=1") }))
+        Start-Sleep -Seconds 2
+        $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=98")
+        $c1 = Start-Godot "SB_slow_$who" (@("--name=Slow") + $opts + $(if ($who -eq "client") { $slow } else { @() }))
+        $c2 = Start-Godot "SB_fast_$who" (@("--name=Fast") + $opts)
+        Wait-All @($s, $c1, $c2) 110
+        Show @($s, $c1, $c2)
+        $st = Read-Log $s
+        Check ($(if ($who -eq "client") { Read-Log $c1 } else { $st }) -match "loading takes 9 s longer") "SB: nobody was slow (the $who)"
+        $over = $st.LastIndexOf("phase -> Round over")
+        Check (([regex]::Matches($st, "phase -> Round over")).Count -eq $(if ($who -eq "server") { 2 } else { 1 })) "SB: not every round was played (slow $who)"
+        if ($over -gt 0) { Check ($st.Substring(0, $over) -notmatch "(Slow|Fast) left") "SB: somebody was dropped while a map was loading (slow $who)" }
+    }
+}
 if ($Only -eq "" -or $Only -eq "UP") {
     $port = 34000 + (Get-Random -Maximum 400)
     $dir = Join-Path $logs "update"

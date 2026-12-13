@@ -187,9 +187,12 @@ func tick(delta: float) -> void:
 	if _sensors.is_empty():
 		return
 	var now := Time.get_ticks_msec()
-	if Net.args.has("kit-near") and now > int(_next_ms.get(0, 0)): # test hook (smoke KT): the props hop about by the first sensor
+	if Net.args.has("kit-near") and now > int(_next_ms.get(0, 0)): # test hook (smoke KT): the props hop about by a sensor with room around it
 		_next_ms[0] = now + 3000
-		var spots := MapBuilder.spawn_spots(get_world_3d().direct_space_state, (_sensors[0]["node"] as Node3D).global_position, 4, true, false)
+		var spots := []
+		for s in _sensors:
+			if spots.is_empty():
+				spots.assign(MapBuilder.spawn_spots(get_world_3d().direct_space_state, (s["node"] as Node3D).global_position, 4, true, false))
 		for q in game.all_players():
 			if q.team == PH.Team.PROP and q.alive and not spots.is_empty():
 				q.reset_to.rpc_id(q.peer_id, spots.pick_random(), 0.0)

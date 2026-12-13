@@ -491,14 +491,19 @@ func _build_map() -> void:
 	elif not Fx.off():
 		FxBits.of(self).clear() # splinters of the old map's last prop
 	var t0 := Time.get_ticks_msec()
+	Net.map_loading() # everybody builds it now, and nobody can answer meanwhile
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
+	if Net.args.has("slow-build"): # test hook (smoke SB): a slow PC, which says nothing for this many seconds more
+		print("[PH] %s: test - loading takes %s s longer" % [Net.local_name, Net.args["slow-build"]])
+		OS.delay_msec(int(float(Net.args["slow-build"]) * 1000.0))
 	if lean:
 		freed += PropLibrary.end_model_usage(map_id)
 		if freed > 0:
 			print("[PH] %s: released %d prop models the new map does not use" % [Net.local_name, freed])
 	print("[PH] %s: built map %s (%d decoys%s) in %d ms" % [Net.local_name, MapBuilder.map_name(map_id),
 		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else "", Time.get_ticks_msec() - t0])
+	Net.map_loading()
 	Fx.warm(self, night)
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 	Settings.apply_brightness()

@@ -1967,3 +1967,5 @@ for every version; a check on every build that Low and High show the same things
   things. Now none: light within 8 % on every map (two spots under roofs on the Playground 12 %), people stand out within 11 %. Planted mistakes (no bushes on Low, brighter lamps on Low) are caught.
 - Snow had 2.5 times as many flakes on High as on Low, rain 2.3 times, explosion smoke 2.2 times: the same for everyone now.
 - Found on the way: the question for a new version got no answer while the menu was still loading, and was not asked again. It is now.
+- Found in the full smoke test (H lost two players once): whoever needed more than 5 s to load a map was dropped from the game, and everybody was
+  when the server did. Shown on purpose with `--slow-build=9`: thrown out before, stays now (smoke scenario SB).
