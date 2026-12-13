@@ -85,6 +85,7 @@ var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
 var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
 var dedicated := false # true when the server has no local player
+var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
@@ -251,6 +252,10 @@ func _ready() -> void:
 	add_child(match_host)
 	if multiplayer.is_server():
 		match_host.learn_own()
+	voice = VoiceChat.new()
+	voice.name = "VoiceChat"
+	voice.game = self
+	add_child(voice)
 	mischief = Mischief.new()
 	mischief.name = "Mischief"
 	mischief.game = self

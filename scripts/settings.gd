@@ -11,7 +11,11 @@ var volume := 0.8 # 0..1 master volume
 var music_volume := 0.5 # 0..1 phase music, separate from the master volume
 var effects_volume := 1.0 # 0..1 game sounds (shots, steps, taunts, UI) - the "Effects" bus
 var voice_volume := 1.0 # 0..1 announcer lines - the "Voice" bus
-const BUSES := ["Effects", "Voice", "Music"] # made at start-up, all sending to Master
+var voice_chat := true # talk to and hear players near you (1.24.0)
+var chat_volume := 1.0 # 0..1 other players' voices - the "Chat" bus
+var mic_device := "Default"
+var mic_boost := 1.0 # extra microphone loudness (0.5 .. 4)
+const BUSES := ["Effects", "Voice", "Music", "Chat"] # made at start-up, all sending to Master
 var invert_y := false
 var fullscreen := false
 var vsync := true
@@ -61,6 +65,10 @@ func _ready() -> void:
 		music_volume = float(cfg.get_value("audio", "music_volume", music_volume))
 		effects_volume = clampf(float(cfg.get_value("audio", "effects_volume", effects_volume)), 0.0, 1.0)
 		voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", voice_volume)), 0.0, 1.0)
+		voice_chat = bool(cfg.get_value("audio", "voice_chat", voice_chat))
+		chat_volume = clampf(float(cfg.get_value("audio", "chat_volume", chat_volume)), 0.0, 1.0)
+		mic_device = str(cfg.get_value("audio", "mic_device", mic_device))
+		mic_boost = clampf(float(cfg.get_value("audio", "mic_boost", mic_boost)), 0.5, 4.0)
 		invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 		bindings = cfg.get_value("controls", "bindings", bindings)
 		fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
@@ -132,6 +140,10 @@ func save() -> void:
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "effects_volume", effects_volume)
 	cfg.set_value("audio", "voice_volume", voice_volume)
+	cfg.set_value("audio", "voice_chat", voice_chat)
+	cfg.set_value("audio", "chat_volume", chat_volume)
+	cfg.set_value("audio", "mic_device", mic_device)
+	cfg.set_value("audio", "mic_boost", mic_boost)
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("network", "last_ip", last_ip)
 	cfg.set_value("network", "last_port", last_port)
@@ -227,6 +239,7 @@ func _apply() -> void:
 	_set_bus("Effects", effects_volume)
 	_set_bus("Voice", voice_volume)
 	_set_bus("Music", music_volume)
+	_set_bus("Chat", chat_volume)
 	apply_display()
 	changed.emit()
 

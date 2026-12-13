@@ -58,7 +58,7 @@ var joining_official := false # the join in progress (or the game we are in) is 
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
-	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "throw_voice", "unstuck", "freeze", "crouch",
+	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
 	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "leave"]
 ## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
 ## shoot, aim and any other action can sit on a mouse button (Mouse 4/5, wheel...).
@@ -70,7 +70,7 @@ const ACTION_LABELS := {
 	"weapon_3": "Vote map 3", "weapon_4": "Vote map 4", "weapon_5": "Vote map 5", "weapon_6": "Vote map 6",
 	"use": "Disguise / rattle (ghost)",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
-	"clone": "Decoy clone", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
+	"clone": "Decoy clone", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
 	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD",
 	"leave": "Leave game",
@@ -625,6 +625,7 @@ func _register_inputs() -> void:
 	_key("clone", [KEY_F])
 	_key("taunt", [KEY_T])
 	_key("throw_voice", [KEY_X])
+	_key("voice", [KEY_B])
 	_key("unstuck", [KEY_U])
 	_key("freeze", [KEY_C])
 	_key("crouch", [KEY_CTRL])

@@ -94,6 +94,7 @@ ends with an MVP summary, then scores reset.
 [font_size=22][color=#c4241a]Controls[/color][/font_size]
 WASD / Space / Shift - move / jump / sprint.  Mouse - look.  Tab - scoreboard.
 Ctrl - crouch (hunters).  C - freeze in place (props).  L - flashlight (night).
+B - talk: players near you hear you, muffled by walls. If a hunter hears a hiding prop, it counts as a taunt.
 Y - chat.  Enter - start the round (host).  Esc - game menu (settings, back to main menu).  F1 - hide the HUD.  F10 - back to main menu.
 When you are out: click / right click to watch players, V toggles the free camera (Shift: fast).
 Every key and mouse button can be changed in Esc > Controls > Change key bindings."""
@@ -180,6 +181,8 @@ func _ready() -> void:
 			_set_pause(true)
 			if str(Net.args["open-menu"]).is_valid_int():
 				_tabs.current_tab = int(Net.args["open-menu"])
+				if Net.args.has("menu-scroll"): # how far down the page, in pixels
+					(_tabs.get_current_tab_control() as ScrollContainer).set_deferred("scroll_vertical", int(Net.args["menu-scroll"]))
 	elif Net.args.has("official-join"): # test hook: press Official server after N s (default 4)
 		var wait = Net.args["official-join"]
 		await get_tree().create_timer(4.0 if wait is bool else float(wait)).timeout
@@ -527,6 +530,8 @@ func _build_pause_menu() -> void:
 		func(v: float) -> void: Settings.music_volume = v)
 	_check(audio, "Announcer voice", Settings.announcer,
 		func(on: bool) -> void: Settings.announcer = on)
+	_build_voice_settings(audio)
+	_header(audio, "Background")
 	_check(audio, "Mute when the game is in the background", Settings.mute_unfocused,
 		func(on: bool) -> void: Settings.mute_unfocused = on)
 
@@ -717,6 +722,81 @@ func _leave_now(quit: bool) -> void:
 		_quit()
 	else:
 		_back_to_menu("You left the game.")
+
+
+## Voice chat: on/off, loudness, which microphone, a level to try it with, and who to mute.
+func _build_voice_settings(audio: Control) -> void:
+	_header(audio, "Voice chat (hold %s to talk)" % Net.key_text("voice"))
+	_check(audio, "Voice chat - talk to and hear players near you", Settings.voice_chat, func(on: bool) -> void:
+		Settings.voice_chat = on
+		if game != null:
+			game.voice.set_ears())
+	_slider(audio, "Voice chat volume", 0.0, 1.0, 0.05, Settings.chat_volume,
+		func(v: float) -> void: Settings.chat_volume = v)
+	var mics: Array = Array(AudioServer.get_input_device_list())
+	_option(audio, "Microphone", mics, mics.find(Settings.mic_device), func(i: int) -> void:
+		Settings.mic_device = str(mics[i])
+		AudioServer.input_device = Settings.mic_device
+		if game != null:
+			game.voice.reset_mic())
+	_slider(audio, "Microphone boost", 0.5, 4.0, 0.1, Settings.mic_boost,
+		func(v: float) -> void: Settings.mic_boost = v, "x")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	audio.add_child(row)
+	var try := CheckButton.new()
+	try.text = "Try the microphone"
+	row.add_child(try)
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.step = 0.01
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size.y = 18
+	row.add_child(bar)
+	var tick := Timer.new()
+	tick.wait_time = 0.05
+	bar.add_child(tick)
+	tick.timeout.connect(func() -> void:
+		if game == null:
+			return
+		bar.value = game.voice.level
+		if game.voice.mic_trouble != "":
+			try.text = game.voice.mic_trouble)
+	try.toggled.connect(func(on: bool) -> void:
+		if game == null:
+			return
+		game.voice.test_mic(on)
+		bar.value = 0.0
+		if on:
+			tick.start()
+		else:
+			tick.stop())
+	var people := VBoxContainer.new()
+	audio.add_child(people)
+	audio.visibility_changed.connect(func() -> void: # (rebuilt whenever the page comes up)
+		if not audio.is_visible_in_tree():
+			try.button_pressed = false # leaving the page closes the microphone
+			return
+		for c in people.get_children():
+			c.queue_free()
+		row.visible = game != null # (in the main menu there is nobody to talk to yet)
+		if game == null:
+			return
+		for p in game.all_players():
+			if p == game.local_player() or BotLauncher.is_bot_name(p.display_name):
+				continue
+			var who: String = p.display_name
+			var m := CheckButton.new()
+			m.text = "Mute %s" % who
+			m.button_pressed = game.voice.muted.has(who)
+			m.toggled.connect(func(on: bool) -> void:
+				if on:
+					game.voice.muted[who] = true
+				else:
+					game.voice.muted.erase(who))
+			people.add_child(m))
 
 
 ## A labelled on/off setting; saved outside --name test runs.

@@ -2316,6 +2316,33 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0) -> void:
 		game.notice("You were quiet too long - auto-taunt!")
 
 
+## Server: this prop talked where a hunter could hear it (VoiceChat): worth a small taunt.
+func server_voice_taunt() -> void:
+	last_taunt_ms = Time.get_ticks_msec()
+	_last_taunt_tier = 0
+	score += PH.SCORE_TAUNT
+	taunts += 1
+	_game().note_taunt(display_name)
+	_game().note_round_taunt(peer_id)
+	print("[PH] %s talked near a hunter (+%d)" % [display_name, PH.SCORE_TAUNT])
+	_voice_taunt.rpc()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _voice_taunt() -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	var game := _game()
+	if prop_anim != null:
+		prop_anim.dance(0)
+	game.taunt_log.append([global_position, Time.get_ticks_msec()])
+	var me: Node = game.local_player()
+	if me and me.team == PH.Team.HUNTER and me.alive and me.global_position.distance_to(global_position) < PH.VOICE_RANGE:
+		Mischief.mark(game, global_position + Vector3.UP * (_form_height(current_form()) + 0.6), float(PH.TAUNT_TIERS[0]["marker"]))
+	if is_multiplayer_authority():
+		game.notice("A hunter heard you!  +%d" % PH.SCORE_TAUNT)
+
+
 ## Taunt sounds one after another from this prop (it may move between them: they follow it).
 func _play_taunt_sounds(game: Node, kinds: Array, db: float) -> void:
 	for i in kinds.size():

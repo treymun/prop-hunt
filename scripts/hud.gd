@@ -165,6 +165,11 @@ func _ready() -> void:
 	_cards.name = "MomentCards"
 	add_child(_cards) # first: its grey-out veil must not cover the other panels
 
+	var voices: Control = preload("res://scripts/voice_hud.gd").new()
+	voices.game = game
+	voices.name = "Voices"
+	add_child(voices)
+
 	_low_hp = ColorRect.new()
 	var lm := ShaderMaterial.new()
 	var lsh := Shader.new()
@@ -1711,8 +1716,8 @@ func _help(me: Node, phase: int) -> String:
 	if phase == PH.Phase.MATCH_OVER:
 		return "Match over - final results. Scores reset when the next match starts."
 	if phase == PH.Phase.LOBBY:
-		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  Esc menu" % [
-			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat")]
+		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  hold %s to talk  ·  Esc menu" % [
+			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat"), _k("voice")]
 	if phase == PH.Phase.ROUND_OVER:
 		return "Back to the lobby in a moment  ·  %s: vote for the next map" % _vote_keys() \
 			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
@@ -1733,15 +1738,15 @@ func _help(me: Node, phase: int) -> String:
 		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]
 	if me.team == PH.Team.HUNTER:
-		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch%s  ·  Esc menu" % [
-			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"),
+		return "%s shoot  ·  %s aim  ·  %s/%s weapon  ·  %s reload  ·  %s scanner  ·  %s grenade  ·  %s crouch  ·  %s talk%s  ·  Esc menu" % [
+			_k("shoot"), _k("spectate_prev"), _k("weapon_1"), _k("weapon_2"), _k("lock_rotation"), _k("scanner"), _k("grenade"), _k("crouch"), _k("voice"),
 			("  ·  %s flashlight" % _k("flashlight")) if game.night else ""]
 	if me.armed:
 		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim  ·  %s crouch  ·  Esc menu" % [
 			_k("shoot"), _k("spectate_prev"), _k("sprint"), _k("crouch")]
 	if me.team == PH.Team.PROP:
-		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s throw your voice  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
-			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("throw_voice"), _k("freeze"), _k("unstuck")]
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s throw your voice  ·  %s talk  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
+			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("throw_voice"), _k("voice"), _k("freeze"), _k("unstuck")]
 	return ""
 
 

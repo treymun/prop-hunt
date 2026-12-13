@@ -137,6 +137,12 @@ const GRENADE_DECOY_PENALTY := 20 # damage the hunter takes if the blast only hi
 # Props
 const TAUNT_COOLDOWN := 4.0
 const CLONE_USES := 1 # frozen decoy copy of your disguise, once per round
+# Voice chat (1.24.0)
+const VOICE_RANGE := 26.0 # m a voice carries
+const VOICE_UNIT_SIZE := 4.5 # how far off it is still at full loudness
+const VOICE_TAUNT_PACKETS := 25 # 40 ms each: a second of talking near a hunter...
+const VOICE_TAUNT_COOLDOWN := 7.0 # ...is a small taunt, this often (s)
+
 # Mischief (1.24.0): voices thrown by hiding props, and ghosts (props that have been found).
 const THROW_USES := 2 # thrown voices a prop has each round
 const THROW_COOLDOWN := 8.0

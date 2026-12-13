@@ -148,7 +148,7 @@ static func play_at(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, 
 		var walls := walls_between(parent, pos)
 		if walls > 0:
 			p.volume_db -= PH.OCCLUSION_DB * walls
-			p.bus = _muffled_bus(walls)
+			p.bus = muffled_bus(walls)
 			if occlusion_log and _occl_logged < 6:
 				_occl_logged += 1
 				print("[PH] sfx occluded: %s behind %s (-%d dB, muffled): %s" % [kind,
@@ -191,16 +191,16 @@ static func walls_between(parent: Node, pos: Vector3) -> int:
 	return walls
 
 
-## An Effects sub-bus with a low-pass: one wall muffles, two muffle more.
-static func _muffled_bus(walls: int) -> StringName:
-	var name := "EffectsMuffled%d" % clampi(walls, 1, 2)
+## An Effects (or voice chat) sub-bus with a low-pass: one wall muffles, two muffle more.
+static func muffled_bus(walls: int, of := "Effects") -> StringName:
+	var name := "%sMuffled%d" % [of, clampi(walls, 1, 2)]
 	if AudioServer.get_bus_index(name) < 0:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, name)
-		AudioServer.set_bus_send(i, bus("Effects"))
+		AudioServer.set_bus_send(i, bus(of))
 		var lp := AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = PH.OCCLUSION_CUTOFF_HZ / clampi(walls, 1, 2)
+		lp.cutoff_hz = PH.OCCLUSION_CUTOFF_HZ * (1.0 if of == "Effects" else 1.6) / clampi(walls, 1, 2) # (words stay clear)
 		AudioServer.add_bus_effect(i, lp)
 	return StringName(name)
 
