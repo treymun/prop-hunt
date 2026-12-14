@@ -78,7 +78,7 @@ const BLIND_TIPS := [
 	"{scanner} scans for nearby real props, twice per round.",
 	"A moving prop rolls, hops or waddles - catch it on the move.",
 	"{lock_rotation} reloads the AK. {grenade} throws a grenade.",
-	"The last prop gets a sniper rifle - keep your distance.",
+	"The last prop gets a sniper rifle. See its scope glint? Get behind something.",
 	"Check corners, behind furniture and under desks.",
 ]
 
@@ -1912,7 +1912,7 @@ func _help(me: Node, phase: int) -> String:
 			if MapBuilder.count() > 1 else "Back to the lobby in a moment  ·  %s: ready" % _k("start_round")
 	if not me.alive:
 		if me.team == PH.Team.NONE:
-			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s free camera" % [
+			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s camera" % [
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
 		if game.mischief.is_ghost(me):
@@ -1922,7 +1922,7 @@ func _help(me: Node, phase: int) -> String:
 			return "Watching %s (hunter)  ·  %s / %s: next / previous hunter" % [
 				target.display_name, _k("shoot"), _k("spectate_prev")]
 		if target:
-			return "Watching %s (%s)  ·  %s / %s: next / previous  ·  %s free camera" % [
+			return "Watching %s (%s)  ·  %s / %s: next / previous  ·  %s camera" % [
 				target.display_name, PH.team_name(target.team), _k("shoot"), _k("spectate_prev"), Net.key_text("free_cam")]
 		return "Free cam %d m/s  ·  WASD/Space/Ctrl fly  ·  Shift fast  ·  %s follow cam" % [
 			roundi(me.free_cam_speed()), Net.key_text("free_cam")]

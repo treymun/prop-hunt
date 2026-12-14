@@ -97,8 +97,16 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (or lists candidate spots); it takes several minutes.
   - 1.29.0: **watch whole matches:** `python tools/watch_match.py OUT --map 5 --players 4 --seconds 300 --windows 1` (practice bots on a
     dedicated server, a profile of its own; the windows are filmed), then `python tools/watch_report.py OUT` (waits between rounds, finds,
-    Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes`.
+    Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes[=MS]` (pictures that took longer, by the real clock).
     Its `--countdown -1` uses the game's own countdowns, `--ready` lets every player press the ready key.
+  - 1.29.0, the Last Stand: `--duel=A,B,C,D` (server: the Last Stand begins by itself A to B s into the hunt, whoever else hides is found then,
+    and C to D s are left on the clock), `--duel-last=NAME` (who is left; `!NAME` = anybody else), `--duel-face=M` (sniper and nearest hunter
+    stand face to face M metres apart when the fight begins, and again after the second life), `--head-start=S`, `--call-quiet=S` (both for this
+    run), `--early-hack` (a `--bot` hunter asks the server for shots and a grenade in the head start; smoke DU), `--watch-behind` (found props start behind the
+    sniper, not in their eyes). `--smooth-log` also says how much the sniper's view trembles for whoever looks through it. **Measure the balance**
+    (bots, whole Last Stands): `python tools/watch_match.py OUT --map 4 --players 3 --seconds 1200 --countdown 3 --server "--duel=12,25,20,110 --hide-time=10
+    --hunt-time=150 --ratio=3 --rounds=20"` (6 players: two hunters, four props), then `python tools/duel_report.py OUT/server.log [--list]`:
+    who wins, how long, how many shots.
   - 1.29.0, lobby: `--bot-ready` (this client presses the ready key as soon as it counts; `=2,5,8` presses it 2, 5 and 8 s after its first map is
     there, then goes on like the plain one once a round is over; `=map` presses it once in every lobby, 1 s after its map is there; test
     clients never press it otherwise), `--over-chat=TEXT` (like `--bot-chat`,
@@ -241,11 +249,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    build that the players finish before a slow server, the game's own countdowns (25 s, then 10 s), which hold while the Match menu is open,
    and a press while the server still builds its map.
    Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist.
+   DU the Last Stand: the rules (`tools/duel_check.gd`: clock, rifle cone, when and where a room call comes), nobody can shoot in the head start, the hunters
+   are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` / `-Only DU` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -310,6 +320,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `hunter_kit.gd` (`HunterKit`), `kit_board.gd` (`KitBoard`) | The one extra tool of each hunter and the row it is picked from (1.27.0) |
 | `house_rules.gd` (`HouseRules`) | Vote to kick, removing somebody, players who are away (1.27.0) |
 | `lobby_desk.gd` (`LobbyDesk`), `lobby_board.gd` (`LobbyBoard`) | Between the rounds (1.29.0): who is ready, whose map is still loading, the countdowns, who hunts next; the list and the tape that show it |
+| `last_stand.gd` (`LastStand`), `duel_hud.gd` (`DuelHud`), `scope_glint.gd` (`ScopeGlint`) | The duel (1.29.0): head start, clock, room calls, how it ended; what is on the screen meanwhile; the flash of a scope that points at you |
+| `spectator.gd` (`Spectator`), `watch_tag.gd` (`WatchTag`), `sniped_film.gd` (`SnipedFilm`) | Watching when out (1.29.0): the sniper's eyes, the camera behind people, who is watched first; the tag with the name and the keys; the film of a rifle hit |
 | `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
 | `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
 | `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
@@ -425,9 +437,26 @@ Barrel, Cactus). Keep to it when you add something.
   middle, messages (or a vote to kick) right, each the newest lines that fit; who talks goes into the top left corner. Anything new that
   can come up while the props hide needs a place there too: the board itself fills the rest of the screen. Its photos, and the one on the
   loading card, are day pictures: `MapPhotos.at_night` turns them into moonlight for a night round.
+- **The duel (`LastStand`, node of the game on every peer, `game.duel`).** The server runs it; `hold` (s left of the head start), `spare` and `coming` are synced.
+  - *Head start* (`LAST_STAND_HEAD_START`): whatever arms the last prop goes through `game._start_last_stand`, and that starts it. `duel.holding()` is true meanwhile:
+    `server_damage`, shots, grenades and the kit refuse, the hunt clock stands still. Anything new that can hurt somebody must ask it too. A
+    hunter coming back for the second life is not a new Last Stand, so there is no new head start.
+  - *Clock:* 60 to 90 s; a round that began with one prop keeps its 45 (`LAST_STAND_SOLO_MIN`) and is never cut.
+  - *Room calls* (`PH.CALL_*`): `LastStand.room_call()` gives the room, or a place within 8 m of the sniper when the room is big, long or outdoors. Never the player, never
+    on the loudspeaker (that is the map's voice). None after a shot until it was quiet again, none with an empty rifle, in an infection or when a found prop hunts.
+  - *The rifle's cone* is one sum for everybody (`player.rifle_spread`): the shot, the crosshair, the bots, whoever looks through the sniper's eyes. Through the scope it is 0.
+  - *The glint* is only drawn for whoever the scope points at, in clear sight, and is equally big on Low, Medium and High, by day and by night
+    (`PIXELS`, no light of its own). The bots ask the same function (`ScopeGlint.points_at`).
+  - *For bots too:* they go to the called room like a player would; they are told nothing a player is not.
+- **Watching (`Spectator`).** V goes round: the sniper's eyes, behind them, free camera. **The eyes are for found props only:** `eyes_allowed()` is false for
+  hunters who are out (`restricted_view`) and wherever found props come back as hunters. What the sniper sees is put together from what is synced (look, zoom,
+  rounds, crouch), smoothed a little behind the newest look (`--smooth-log`: below 0.02 degrees of trembling).
+- **What a film of a kill may show:** `SnipedFilm` gives a hunter with a second life no more than the marker of the shot did, and is over before they are back.
+  The title of the Last Stand waits for the own film only on the screen of whoever was just found.
+- **Read sounds ahead** (`Sfx.soon`) when they first play in the middle of a fight: reading one takes 5 to 60 ms of a picture.
 - **No subsurface scattering** anywhere (`ViewArms` had it on the skin): the first picture with it makes the engine compile every material of the
-  map again, a frozen screen of 4 s the first time somebody hunted. `--spikes` does not show such a stop (the engine caps the frame time):
-  look at the file times of `--film` pictures.
+  map again, a frozen screen of 4 s the first time somebody hunted. `--spikes` shows such a stop since it reads the real clock (the frame time
+  the engine reports never goes over 133 ms).
 - **Name tags:** the name lies over its paper by `sorting_offset`, not by `render_priority`. Window glass writes depth, so whatever is drawn after
   a pane in front of it is gone.
 - **Walking (`HunterBody._stride`, `_stand_feet`, `_legs`).** A foot on the floor stays on its spot in the world (`_carry_feet`) until it is lifted;
@@ -1110,7 +1139,7 @@ a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots
   view-model bob, muzzle flash + light. Others see hunters holding it.
 - [x] **Last Stand** (owner's idea): when one prop is left in a round that started with 2+ props, it
   gets a detailed one-shot sniper rifle (`armed`, synced in StateSync), full health, first-person
-  view, and the clock tops up to `LAST_STAND_MIN_TIME`. Hold right click to scope in: smooth zoom,
+  view, and the clock is set to `LAST_STAND_MIN_TIME`..`LAST_STAND_MAX_TIME` (1.29.0: after a head start, see "The duel" in the 1.29.0 rules). Hold right click to scope in: smooth zoom,
   full scope overlay (black ring, reticle, mil dots, red dot - shader in `hud.gd`), slower aim while
   scoped. Hunters see the rifle on the prop. Smoke scenario C checks it.
   Since 1.14.0 the sniper always fights at `PLAYER_HEALTH` (100/100, not its prop size), cannot change
@@ -1655,7 +1684,7 @@ appear ONLY on that map, a hunter spawn room, clear paths, screenshots from abov
   `user://settings.cfg` like the other options; the HUD crosshair (hunters and the armed Last Stand prop)
   restyles live when the preset changes. `--crosshair=red,1.5` is the screenshot hook (never saves);
   smoke A checks the preset reaches the client HUD. Screenshots checked red 1.5x in game and the Esc menu.
-- [x] Spectator free camera (V, rebindable): a dead player toggles between following someone and flying
+- [x] Spectator free camera (V, rebindable; since 1.29.0 V goes round through three views, see "Watching"): a dead player toggles between following someone and flying
   the camera. WASD flies, Space/Ctrl rise/sink, mouse looks and holding Shift flies 3x faster
   (`PH.FREE_CAM_SPEED`/`FREE_CAM_FAST_MULT`); purely local, no new synced state. The HUD shows
   "Free cam - N m/s (Shift: fast)" and the controls; respawning next round switches back to follow-cam.

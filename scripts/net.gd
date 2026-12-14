@@ -75,7 +75,7 @@ const ACTION_LABELS := {
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
 	"clone": "Decoy clone (prop) / tool (hunter)", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
-	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD", "start_round": "Ready for the round", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
+	"scoreboard": "Scoreboard", "free_cam": "Change the camera (when out)", "toggle_hud": "Toggle HUD", "start_round": "Ready for the round", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
 	"leave": "Leave game",
 }
 

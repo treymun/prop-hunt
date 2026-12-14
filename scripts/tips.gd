@@ -53,14 +53,16 @@ func _enabled() -> bool:
 func _tips_for(role: String) -> Array:
 	var k := Net.key_text
 	if role == "sniper":
-		return [
+		var out := [
 			{"text": "From the hip the rifle mostly misses - hold %s for the scope" % k.call("spectate_prev"),
 				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": "scoped"},
 			{"text": "Every shot shows them where you are - shoot, then move",
 				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
-			{"text": "Stay quiet for %d s and they hear which room you are in" % roundi(PH.CALL_QUIET),
-				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
 		]
+		if not game.infection and not game.found_join: # (nobody calls the room there)
+			out.append({"text": "Stay quiet for %d s and they hear which room you are in" % roundi(PH.CALL_QUIET),
+				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""})
+		return out
 	if role == "duel":
 		return [
 			{"text": "One hit from the sniper and you're out - stay behind cover, never stand still",
@@ -93,7 +95,7 @@ func _tips_for(role: String) -> Array:
 
 func _process(delta: float) -> void:
 	var me: Node = game.local_player() if game else null
-	if me == null or not _enabled():
+	if me == null or not _enabled() or (not me.alive and not _current.is_empty()): # (a film of how you were found stands there now)
 		_hide_now()
 		return
 	var phase: int = game.phase

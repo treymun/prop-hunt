@@ -92,7 +92,7 @@ func _fill() -> void:
 	_text(page, "Half furniture store, half hide and seek. Props turn into ordinary objects and hide between the real ones. Hunters have to work out which chair is looking back at them.")
 	_row(page, "Props", "You get %d seconds to become something and find a spot. Still standing when the clock runs out? The props win." % roundi(hide), UiTheme.GREEN)
 	_row(page, "Hunters", "You wait with a box over your head, then go looking. Find every prop before time is up. Careful: shooting real furniture hurts you.", UiTheme.RED)
-	_row(page, "Last Stand", "The last prop left gets a sniper rifle with %d rounds. One hit takes a hunter out, but every shot shows where you are." % PH.SNIPER_AMMO, AMBER)
+	_row(page, "Last Stand", "The last prop left gets a sniper rifle with %d rounds, and %d seconds to find a good spot: nobody can shoot until then. One hit takes a hunter out, but every shot shows where you are." % [PH.SNIPER_AMMO, roundi(PH.LAST_STAND_HEAD_START)], AMBER)
 	_row(page, "One hunter", "In a small game with a single hunter, that hunter comes back once.", UiTheme.RED)
 	_row(page, "Infection", "A mode the host can pick: whoever is found hunts too. Be the last one standing.", AMBER)
 	_row(page, "Bots", "Nobody to play with? Choose Practice vs bots in the main menu, or add bots under Esc > Match when you host.", UiTheme.BLUE)
@@ -108,6 +108,7 @@ func _fill() -> void:
 	_row(page, _k("throw_voice"), "Throw your voice: the taunt comes from where you look, %s a round. +%d if a hunter shoots a fake there." % [_times(PH.THROW_USES), PH.SCORE_LURE])
 	_row(page, _k("unstuck"), "Stuck between things? This gets you out.")
 	_row(page, "Hit?", "You run faster for a second. Use it.", UiTheme.RED)
+	_row(page, "Last one left?", "Hold %s for the scope: from the hip the rifle mostly misses. Don't hide for long: after %d quiet seconds the hunters hear which room you're in." % [_k("spectate_prev"), roundi(PH.CALL_QUIET)], AMBER)
 	_row(page, "Found?", "Haunt them as a ghost: %s flickers the lamps, %s rattles what you look at." % [_k("grenade"), _k("use")], UiTheme.BLUE)
 
 	page = _page("Hunters")
@@ -120,6 +121,7 @@ func _fill() -> void:
 	_row(page, _k("clone"), "Your extra tool. Pick one with %s to %s while the props hide: a second grenade, a vest (+%d health), a whistle the nearest prop must answer, or two motion sensors." % [_k("weapon_1"), _k("weapon_4"), PH.VEST_HEALTH])
 	_row(page, _k("crouch"), "Crouch: harder to spot over a shelf, and you can look under tables.")
 	_row(page, _k("flashlight"), "Flashlight, when the host picked night.")
+	_row(page, "Last Stand", "One hit from the sniper and you're out. A glint or a heartbeat means the scope is on you: get behind something.", AMBER)
 	_row(page, "Listen", "Taunts get louder as you come closer. And watch for the thing that was not there a moment ago.", AMBER)
 
 	page = _page("Points")
@@ -141,7 +143,7 @@ func _fill() -> void:
 	_row(page, _k("chat"), "Type in the chat.")
 	_row(page, _k("scoreboard"), "Hold for the scores.")
 	_row(page, _k("start_round"), "Ready for the next round: once everybody is, it starts early. Whoever runs the match (online: who was there first) presses it twice to start at once.")
-	_row(page, "Out?", "%s and %s watch the next and previous player, %s flies freely." % [_k("shoot"), _k("spectate_prev"), _k("free_cam")], UiTheme.BLUE)
+	_row(page, "Out?", "%s and %s watch the next and previous player, %s changes the camera: behind them or flying free, and in a Last Stand props look through the sniper's eyes." % [_k("shoot"), _k("spectate_prev"), _k("free_cam")], UiTheme.BLUE)
 	_row(page, _k("toggle_hud"), "Hide everything on the screen, for a nice picture.")
 	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them (%s yes, %s no). Whoever walks away from the game sits out until they're back." % [
 		_k("vote_yes"), _k("vote_no")], UiTheme.BLUE)
