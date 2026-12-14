@@ -240,6 +240,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Since 1.29.0: LB the lobby: ready, taken back, somebody away, who was shown as the next hunter hunts, map and night together are one
    build that the players finish before a slow server, the game's own countdowns (25 s, then 10 s), which hold while the Match menu is open,
    and a press while the server still builds its map.
+   Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
@@ -291,7 +292,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
 | `prop_pick.gd` (`PropPick`), `pick_rank.gd` (`PickRank`), `pick_marks.gd` (`PickMarks`) | What a prop player can turn into and which one the key takes (1.26.0): the choice and its outline, the sums (also used by the server and `tools/pick_check.gd`), the dots and the tag on the HUD. `pick_test.gd` = `--pick-test[=N]`, `--pick-shots=DIR` |
 | `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
-| `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): steps that match the speed, aim, reload, throw, wave, cheer, flinch, fall |
+| `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): planted steps in every direction (1.29.0), aim, reload, throw, wave, cheer, flinch, fall; the look of skin and cloth (`PERSON_SHADER`) |
 | `view_gun.gd` (`ViewGun`), `view_arms.gd` (`ViewArms`), `reticle.gd` (`Reticle`) | Our own hands (1.26.0): the gun in view and how it moves, the arms that hold it, the crosshair and hit marks. See "Our own hands (1.26.0)" |
 | `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
 | `wall_looks.gd` (`WallLooks`), `map_art.gd` (`MapArt`) | One shared wall material that shows each room its own covering; pictures and posters from `assets/art` |
@@ -429,6 +430,39 @@ Barrel, Cactus). Keep to it when you add something.
   look at the file times of `--film` pictures.
 - **Name tags:** the name lies over its paper by `sorting_offset`, not by `render_priority`. Window glass writes depth, so whatever is drawn after
   a pane in front of it is gone.
+- **Walking (`HunterBody._stride`, `_stand_feet`, `_legs`).** A foot on the floor stays on its spot in the world (`_carry_feet`) until it is lifted;
+  where it comes down is chosen a little ahead of the hips. The legs run on one clock (`_phase`, each foot down for `_duty` of it), so a faster or
+  a sideways way only changes how long and how quick the steps are. Going sideways the hips turn into the way they go and the chest
+  stays on the aim (people did the splits before: 1.24 m between the ankles at 6 m/s, now 0.75); backwards the legs walk backwards.
+  Looks only: hit boxes and speed know nothing of it.
+  - After any change to it: `godot --headless --path . -s tools/walk_preview.gd` (68 ways to go, stairs and kerbs among them, and 30 sudden changes for each person; ends with
+    "walk check: OK", also part of HB), then look at sheets and film strips (`--out=DIR --sheets=r6,fr9 --strips="r6>l6"`). Fix the steps, not the `LIMITS`.
+  - **Other players come over the net in jerks** (a steady 9.5 m/s reads 5, 18, 14, 10 on a slow PC): `_evened` takes them out before the steps are planned.
+    Always look at the cases ending in `n` (as the others see them) and `s` (on a slow PC) too: what is right for our own body alone fell apart there.
+    `PH.remote_glide`: a remote player who stops no longer runs on for half a metre and slides back; it goes by how far apart that player's
+    places really come (`PH.remote_gap`), so a slow sender is not pulled back between two of them.
+  - **Stairs are not a jump.** Somebody else's speed up or down does not say whether they fly: ask `HunterBody.flying` (is there a floor close below?).
+    The feet follow the slope (`_grade`). Cases with `u`, `d`, `k` in the walk check; its limits are a little wider there.
+  - **The floor one sees lies 2-5 cm over the one people walk on** (coloured floors and rugs are sheets on top). `MapBuilder.floor_over(at)` knows by how much, read from
+    the sheets of the map that stands, and `body.floor_over` lifts the drawn person. Whoever draws a person standing somewhere sets it. Crouched only the feet come up.
+  - A creeping person's head stays where the crouched shape is that shots are tested against (`CREEP_UP`, `CREEP_LEAN`; `LIMITS["head"]`).
+  - The models do not stand flat: `SOLES` says for each foot how to lay its sole on the floor. A changed or new model needs its own row.
+- **Clothes (`tools/bake_cloth.py`).** Every person has two maps made by us: `assets/hunters/cloth_<who>_n.png` (folds, seams, stitches, creases)
+  and `cloth_<who>.png` (red: roughness; green: how open the spot is to the light; blue: what it is, `KIND`: shirt 1.0, trousers 0.45, tie 0.26, canvas shoes 0.21,
+  nothing 0; only the shirt is over 0.5; alpha: how much weave shows). `cloth_weave.png` is the thread pattern for all. The folds are not painted: the tool takes the model's own cloth, makes it a
+  little longer than the body under it and lets it buckle, so they lie where elbows, waist, knees and ankles push them.
+  - Faces, skin, hair colour, logos and the colour pictures are not touched, apart from the hips, which had no place of their own on the picture
+    (`tools/paint_hips.py`; it stops when a texel of face, hands, shoes or tie changed). These are the owner's friends: keep it that way.
+  - Order after a change to a body's GLB: `rig_hunters.py` ... `mend_shoulders.py`, `bake_faces.py`, `paint_hips.py`, then
+    `godot --headless --path . -s tools/people_mesh.gd -- --out=WORK`, `python tools/bake_cloth.py WORK [who...] [--again]` (some minutes a person),
+    `--import`, `python tools/fix_texture_imports.py`, `--import`.
+  - A dyed shirt (lobby, infected) is the cloth map's blue channel, not the model's corner colours: clean hems. From afar the GPU averages that map: every empty texel carries on
+    the nearest patch (`carry_on`), the shader never reads the mask coarser than a quarter, and `tools/fix_texture_imports.py` turns Godot's `fix_alpha_border` off for these
+    maps (it overwrote the channels wherever alpha is 0). Leave one out and dyed shirts get black holes from 6 m on: look at 3, 6, 10 and 20 m after any change.
+  - The same on Low, Medium and High; a headless game does not load the maps. Only the folds and edges of near-black cloth get lighter, or a person in black is a
+    flat cut-out indoors; how far people stand out from the room was held to 1.28.0 within 3 % (they are 8 % brighter, nearly all of it those folds). After a change to `PERSON_SHADER` measure it again:
+    `godot --path . -s tools/people_preview.gd -- --out=DIR --shots=a:tie:20:0.95:3.4:Rec_room --map=0 [--night] --measure` prints both for every shot
+    (a shot is name:who:side:height:metres:room), then run `tools/fair_check.gd`.
 
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
@@ -806,7 +840,7 @@ Barrel, Cactus). Keep to it when you add something.
   `tools/blender/rig_hunters.py` from the 1.21.0 models (the look is unchanged). Hands (1.23.0): five fingers with
   bones, `hand_shape.py` -> `build_hand.py` -> `fit_grips.py` (closes the fingers round each gun) -> `add_hands.py`
   -> `write_poses.py` (writes `scripts/hand_poses.gd`), then `tools/mend_shoulders.py` (shoulder and sleeve holes,
-  the inside-out cap Tripo left in the hips). A new gun needs `fit_grips.py` and `write_poses.py` again. Hunters and guns are on
+  the inside-out cap Tripo left in the hips), then the clothes ("Rules of the 1.29.0 features"). A new gun needs `fit_grips.py` and `write_poses.py` again. Hunters and guns are on
   visual layer 2 as well (`MapWeather.dry`), so snow and puddle decals skip them. The hitbox never follows
   the pose.
 - **Walls, pictures, light:** a room's wall covering is a row in `WallLooks` by room name; its lighting is

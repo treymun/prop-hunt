@@ -410,7 +410,8 @@ func _move_actors(dt: float) -> void:
 		a.root.rotation.y = look.y
 		var local := Basis(Vector3.UP, -look.y) * vel
 		if a.body != null:
-			a.body.step(dt, local, absf(vel.y) > 1.6, look.x, look.y, (code >> 11) & 1 == 1)
+			a.body.floor_over = MapBuilder.floor_over(pos)
+			a.body.step(dt, local, HunterBody.flying(game.get_world_3d(), pos, vel.y), look.x, look.y, (code >> 11) & 1 == 1)
 		elif a.anim != null:
 			a.anim.step(dt, local, absf(vel.y) > 1.2, rate, 0.0)
 		a.was = pos

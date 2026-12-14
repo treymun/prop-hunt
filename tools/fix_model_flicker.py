@@ -15,7 +15,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
-WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 NEAR = 1.0e-3  # of the model's size: closer than this counts as "in the same place"
 PUSH = 8.0e-4
 BARY = [(a / 8.0, b / 8.0) for a in range(1, 8) for b in range(1, 8 - a)]

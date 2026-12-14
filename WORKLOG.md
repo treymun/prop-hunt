@@ -2010,3 +2010,40 @@ Measured (4 bots, 12 s hiding, 30 s hunting, one window; from the end of a round
 Checked: a PC that needs 28 s longer for every map, players who come and go, a listen host with a friend, a host alone with bots, the Match menu left
 open; pictures at 1280x720, 1600x900, 2560x1080 and 1200x900, with up to 16 names; no script errors.
 Not checked: real players, a real slow PC, the official server.
+
+## 2026-12-13 - 1.29.0 in the works: people as good as the guns (Claude)
+Owner: "Do all" (the ideas after 1.28.0). This part: how hunters and the Last Stand sniper walk, and what they wear.
+- **Steps.** Going sideways they did the splits: 1.24 m between the ankles at 6 m/s, and feet slid up to 1 m a step. Now a foot that is down stays
+  where it is, the hips turn into the way they go while the gun stays on the aim, side steps are short and quick: 0.75 m apart, a foot
+  slides 4 cm at most (6 while they change direction or the net jerks). Backwards, crouched, starting, stopping, turning on the spot, jumping: all of it. The soles lie flat
+  on the floor (the models stood on their toes, heels up to 28 mm in the air). `tools/walk_preview.gd` draws it and checks it in numbers (smoke HB).
+- **Found by filming a match:** the first version looked right in the tool and fell apart in a real game, legs in the air as if sitting: other players come over
+  the net in jerks and every jerk began a new step. The tool now walks people "as the others see them", also on a slow PC, and the jerks are evened out first.
+- **Found with it, older than this part:** every player who stopped ran on for up to half a metre on everybody else's screen and slid back a quarter of a second later
+  (`PH.remote_glide`). Now 12 cm after a run and 19 cm after a sprint, gone in a tenth of a second; from a PC that sends only 12 times a second 24 and 39 cm, as even as before.
+- **Found by looking at it once more:**
+  - On stairs, kerbs and low things the legs twitched between walking and jumping, as they always had: whoever came up or down fast counted as flying. Now the floor below
+    decides, and the feet follow the stairs. On the real stairs of the House, as others see it, jerks of a leg over 15 cm: up or down while aiming 8 and 10 -> 0, walking up 10 -> 0 and
+    down 8 -> 4, creeping up 7 -> 1 and down 33 -> 0. (Sprinting 0 -> 3 up and 4 -> 11 down: before, the legs hung still in a jump for 8 of 10 moments there.)
+  - Soles stood 2 to 5 cm deep in every coloured floor: what one sees is a sheet on top of the floor people walk on. `MapBuilder.floor_over` now knows how far, in all six maps
+    (2304 places looked at: 2159 within 4 mm, the rest are mostly tops of furniture).
+  - A creeping head stood up to 1.19 m high, over the shape that shots are tested against; now 1.10 to 1.13 as in 1.28.0 (1.19 only while creeping
+    down stairs).
+  - The gun twitched down for a moment when somebody only walked, seen on a slow PC. Legs move in a jump now, and people lean a little more into side steps.
+- **Clothes.** Folds at elbows, waist, knees and ankles, seams, stitches, cuffs, weave, a soft sheen where cloth turns away, dull leather on shoes and belt, silk
+  on the tie, hair with strands. Real normal and roughness maps for the three bodies, made in code by a small cloth solver (`tools/bake_cloth.py`): the cloth is made a little longer
+  than the body in it and buckles where it has to. Faces, skin, hair colour and logos are as they were. A black shirt reads as a shirt at 5 m.
+- The dyed shirts of the lobby and of infected players have clean hems now (they had jagged edges, and dye in the hair), also from afar: the first version had black holes
+  in them from 6 m on, because the empty space in the maps ran into the shirt. Looked at from 3, 6, 10 and 20 m, front and back.
+- Everybody in the lobby often wore the same red shirt: they were dressed before the list of players had come. Now they change when it does.
+- The Last Stand sniper is loaded with the map: putting them into the room took 114 to 124 ms, now 21 to 22.
+Measured against 1.28.0: people's brightness over 48 places (three maps, day and night) +8.2 % (tie +16.7 %, sniper +13.4 %, red shirt +2.3 %). That is the folds on black cloth,
+on purpose: without them the sniper was a flat black cut-out, day and night. How far they stand out from the room: -2.4 % (tie -2.5, sniper -2.7, red shirt -1.7).
+`fair_check`: OK on all six maps, day and night (372 places). Six people close up, 1920x1080, High, vsync off: 154 -> 148 fps, GPU +0.13 ms (the
+old and the new cloth shader by turns, three times, in the same scene); a step costs the processor the same (49 us). The program and the video memory grow by about 14 MB
+(three maps of 3.1 and three of 1.4 MB).
+Checked: walk check (98 cases for each person), the real stairs of the House, hit shapes, limp bodies, falling fakes, faces (calm, blink, grin, shock), Low / Medium / High next to each other, night,
+mirror, lobby with four players, winners' photo, play of the round, the sniper; three more filmed bot matches (House twice, School at night) without script errors; smoke HB, Z, RU, FF, C, S, PK, L.
+FF and C failed once each and then passed three times running: luck of the bots, not people (C: the test hunter shot too many fakes and was out before he found anybody; FF: the four fakes of
+that round all came to rest upright). Left: sleeves with ragged ends and a small spike in one armpit, as in 1.28.0; the moment of the Last Stand still loads its music and voices (45 to 125 ms).
+Not checked: real players on real lines.

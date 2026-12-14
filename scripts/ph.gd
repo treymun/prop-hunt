@@ -351,6 +351,20 @@ static func grenade_damage(dist: float) -> int:
 	return roundi(GRENADE_DAMAGE * (1.0 - f))
 
 
+const REMOTE_GAP := 1.0 / 30.0 # s between two places of a player whose PC and line keep up
+
+## How far (s) a remote player is carried on along its velocity, `age` s after its last new place came; `gap` = how far apart (s)
+## their places usually come. When the next one is overdue they have stopped: then back to that place, or they would slide half a
+## metre on and back after every run (1.29.0).
+static func remote_glide(age: float, gap := REMOTE_GAP) -> float:
+	return minf(age, REMOTE_EXTRAPOLATE) * (1.0 - smoothstep(1.5 * gap, 3.3 * gap, age))
+
+
+## That gap, evened out, after another place came `dt` s after the one before.
+static func remote_gap(was: float, dt: float) -> float:
+	return lerpf(was, clampf(dt, REMOTE_GAP, 0.1), 0.25)
+
+
 ## How far back (ms) a shot from a player with this round trip (ms) is checked, capped.
 static func lag_rewind_ms(rtt_ms: int) -> int:
 	return clampi(rtt_ms + LAG_COMP_EXTRA_MS, 0, LAG_COMP_MAX_MS)

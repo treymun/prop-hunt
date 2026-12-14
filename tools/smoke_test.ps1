@@ -59,7 +59,8 @@
 #               client walks up to nine things, uses the real wheel and key, and must become what was marked.
 #   Scenario HB: bullets against every prop's real shape (tools/hit_shape_check.gd) and the grenade's flight on
 #               every map (tools/grenade_check.gd), shot fakes that fall over (tools/tumble_check.gd)
-#               and limp bodies (tools/ragdoll_check.gd), 1.27.0.
+#               and limp bodies (tools/ragdoll_check.gd), 1.27.0; how people walk (tools/walk_preview.gd: feet that
+#               slide or stand too far apart, legs through one another, jumps, for every direction and speed), 1.29.0.
 #   Scenario RU: the rules of 1.27.0 - a lone hunter who falls comes back once and only once, a side job and a new
 #               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
 #   Scenario KT: hunter tools (1.27.0) - hunters get the tool they ask for, the nearest prop answers a whistle, a
@@ -1116,9 +1117,9 @@ if ($Only -eq "" -or $Only -eq "PK") {
     foreach ($r in @($s, $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "PK: $($r.Name) had script errors" }
 }
 
-# ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0)
+# ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0), people walk like people (1.29.0)
 if ($Only -eq "" -or $Only -eq "HB") {
-    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"), @("tumble_check", "tumble check: OK"), @("ragdoll_check", "ragdoll check: OK"))) {
+    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"), @("tumble_check", "tumble check: OK"), @("ragdoll_check", "ragdoll check: OK"), @("walk_preview", "walk check: OK"))) {
         $log = Join-Path $logs "HB_$($run[0]).log"
         $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/$($run[0]).gd") `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow

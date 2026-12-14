@@ -383,6 +383,7 @@ func _ready() -> void:
 		_heartbeat.bus = Sfx.bus("Effects")
 		add_child(_heartbeat)
 	_apply_form()
+	Net.roster_changed.connect(_new_shirt)
 
 
 ## -1 = human (lobby, hunter, the armed Last Stand sniper), otherwise an index into PropLibrary.
@@ -417,7 +418,8 @@ func _apply_form() -> void:
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
 	var label: int = _game().tin_label(peer_id, form) if form >= 0 else 0
-	var key := "%d/%d/%s/%d/%d" % [form, team, armed, look, label]
+	var slot := _lobby_slot() if form < 0 and not armed and team != PH.Team.HUNTER else 0
+	var key := "%d/%d/%s/%d/%d/%d" % [form, team, armed, look, label, slot]
 	if key != _visual_key:
 		_visual_key = key
 		var morphing := form >= 0 and prop_anim != null and prop_anim.form != form and alive and not Fx.off()
@@ -439,7 +441,7 @@ func _apply_form() -> void:
 			elif team == PH.Team.HUNTER:
 				body = PropLibrary.make_hunter_visual(look, weapon)
 			else:
-				body = PropLibrary.make_lobby_visual(_lobby_slot())
+				body = PropLibrary.make_lobby_visual(slot)
 				_wave_in = randf_range(0.6, 1.6) # hello
 			model.add_child(body)
 			body.dress_up(wear)
@@ -1043,12 +1045,13 @@ func _server_check_movement() -> void:
 var _rs_pos := Vector3.ZERO # remote smoothing: the last sync_pos seen, when it came and its velocity
 var _rs_t := 0.0
 var _rs_vel := Vector3.ZERO
+var _rs_gap := PH.REMOTE_GAP # seconds between two of their places, evened out
 
 
 func _follow_remote(delta: float) -> void:
 	var w := 1.0 - exp(-PH.REMOTE_SMOOTHING * delta)
 	# Updates arrive PH.INPUT_SYNC_HZ times a second, so between two of them the target is carried
-	# on along the last known velocity (at most PH.REMOTE_EXTRAPOLATE s) and the body glides instead
+	# on along the last known velocity (PH.remote_glide: at most PH.REMOTE_EXTRAPOLATE s) and the body glides instead
 	# of stepping at the update rate.
 	var now := Time.get_ticks_msec() * 0.001
 	if sync_pos != _rs_pos:
@@ -1056,13 +1059,14 @@ func _follow_remote(delta: float) -> void:
 		var step := sync_pos - _rs_pos
 		if dt > 0.0 and dt < 0.25 and step.length() < PH.REMOTE_SNAP_DISTANCE:
 			_rs_vel = _rs_vel.lerp(step / maxf(dt, 1.0 / PH.REMOTE_MAX_UPDATE_HZ), 0.6)
+			_rs_gap = PH.remote_gap(_rs_gap, dt)
 		else:
 			_rs_vel = Vector3.ZERO
 		_rs_pos = sync_pos
 		_rs_t = now
 	elif now - _rs_t > 0.25:
 		_rs_vel = Vector3.ZERO # stopped (or the updates stopped): no drifting
-	var target := sync_pos + _rs_vel * minf(now - _rs_t, PH.REMOTE_EXTRAPOLATE)
+	var target := sync_pos + _rs_vel * PH.remote_glide(now - _rs_t, _rs_gap)
 	if position.distance_to(sync_pos) > PH.REMOTE_SNAP_DISTANCE:
 		position = sync_pos
 		_rs_vel = Vector3.ZERO
@@ -1114,6 +1118,9 @@ func _animate_walk(delta: float) -> void:
 		_animate_body(delta, moved / maxf(delta, 0.0001))
 
 
+var _look_down := 0.0 # seconds to the next look at which floor is drawn under the feet
+
+
 func _animate_body(delta: float, vel: Vector3) -> void:
 	if DisplayServer.get_name() == "headless" or not alive or not model.visible:
 		return
@@ -1128,9 +1135,13 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 		if _wave_in <= 0.0:
 			body.wave()
 			_wave_in = randf_range(14.0, 40.0)
-	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.6
+	var air := not is_on_floor() if is_multiplayer_authority() else HunterBody.flying(get_world_3d(), global_position, vel.y)
 	var yaw := model.rotation.y
 	var g := _game()
+	_look_down -= delta
+	if _look_down <= 0.0 and not air:
+		_look_down = 0.1
+		body.floor_over = MapBuilder.floor_over(global_position)
 	body.grin = g.won_side == team and team != PH.Team.NONE and (g.phase == PH.Phase.ROUND_OVER or g.phase == PH.Phase.MATCH_OVER)
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 	if is_instance_valid(_scan_glow) and _scan_glow is HunterBody:
@@ -1142,6 +1153,12 @@ func _lobby_slot() -> int:
 	var ids := Net.players.keys()
 	ids.sort()
 	return maxi(ids.find(peer_id), 0)
+
+
+## Somebody came or left. (The list of players often comes after the people themselves, and then all of them wore the first shirt.)
+func _new_shirt() -> void:
+	if body != null and team == PH.Team.NONE and not armed:
+		_apply_form()
 
 
 ## Something else was picked in the locker.
