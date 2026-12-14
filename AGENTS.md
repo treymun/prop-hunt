@@ -231,7 +231,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    stands again next round; KV vote to kick, the closed door, a hunter who is away.
    Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places;
    SB a player's PC, then the server, says nothing for 9 s over every map it loads, and nobody is dropped.
-   Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist.
+   Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist,
+   and `tools/break_check.gd`: every prop has good pieces to break into, they land and are gone in time.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
@@ -280,9 +281,10 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
-| `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
+| `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
 | `prop_pick.gd` (`PropPick`), `pick_rank.gd` (`PickRank`), `pick_marks.gd` (`PickMarks`) | What a prop player can turn into and which one the key takes (1.26.0): the choice and its outline, the sums (also used by the server and `tools/pick_check.gd`), the dots and the tag on the HUD. `pick_test.gd` = `--pick-test[=N]`, `--pick-shots=DIR` |
-| `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
+| `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it is made of. Looks only |
+| `prop_break.gd` (`PropBreak`), `break_data.gd` (`BreakData`), `break_fallback.gd` (`BreakFallback`) | A found prop coming apart (1.29.0): flies the pieces; the pieces cut beforehand (`assets/breaks/`) and how they are packed; rougher ones cut on the spot for a prop that has none. See "Rules of the 1.29.0 features" |
 | `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): planted steps in every direction (1.29.0), aim, reload, throw, wave, cheer, flinch, fall; the look of skin and cloth (`PERSON_SHADER`) |
 | `view_gun.gd` (`ViewGun`), `view_arms.gd` (`ViewArms`), `reticle.gd` (`Reticle`) | Our own hands (1.26.0): the gun in view and how it moves, the arms that hold it, the crosshair and hit marks. See "Our own hands (1.26.0)" |
 | `map_light.gd`, `map_sky.gd`, `map_ground.gd`, `map_life.gd`, `map_weather.gd` | Per-map light table; cloud/star dome; "what is grass / open sky" pictures of a map; moving scenery (wind, pond, clocks, fans, film); wet ground, snow, splashes, lamp cones |
@@ -422,6 +424,15 @@ Barrel, Cactus). Keep to it when you add something.
     flat cut-out indoors; how far people stand out from the room was held to 1.28.0 within 3 % (they are 8 % brighter, nearly all of it those folds). After a change to `PERSON_SHADER` measure it again:
     `godot --path . -s tools/people_preview.gd -- --out=DIR --shots=a:tie:20:0.95:3.4:Rec_room --map=0 [--night] --measure` prints both for every shot
     (a shot is name:who:side:height:metres:room), then run `tools/fair_check.gd`.
+- **Props that break (`PropBreak`, `tools/bake_breaks.py`).** Every prop was cut beforehand into 4 to 32 closed pieces with the right stuff inside (splinters and raw wood, bent sheet with
+  bare edges, shards, foam, soil, a circuit board ...): `assets/breaks/<name>.res`, 24 MB. What a prop is made of and how it parts is one line in `tools/blender/break_recipes.py`.
+  - **New or changed prop** (model, size, picture): give it a recipe, then `python tools/bake_breaks.py "Its Name"` (needs Blender; no name = all 161, about a minute; ends with "break check: OK"), then LOOK:
+    `godot --path . --fixed-fps 60 --resolution 480x400 -s tools/break_preview.gd -- --out=DIR --only="Its Name"` (0.0, 0.1, 0.3 and 0.7 s from the side; `--how=shot|blast`, `--person`, `--whole`).
+    Without any of that it still breaks, into rougher pieces cut in the background when somebody turns into it (`--fallback` shows them). `break_check` (HB) fails when pieces are missing or no longer fit their prop.
+  - All pieces of a prop are one mesh and one draw call per material: the shader moves them, `PropBreak._fly` is a small simulation of our own, because films run at `HunterBody.pace`.
+    Pieces touch nobody and are gone after `PH.BREAK_TIME`: nothing may lie about that could be taken for a prop. Where the shot hit (`at`) and what it was (`bullet`, `shot`, `blast`) decides how they fly.
+  - The one who tumbles out stays in sight: `keep_off(body)` lets pieces slide off them and out of the line from the camera to them. Call it wherever a prop breaks with somebody in it.
+  - The same pieces on Low, Medium and High; only crumbs and shadows depend on the setting. `PropAnim` holds the pieces of its prop from the moment somebody turns into it, so nothing loads when it breaks.
 
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
@@ -582,7 +593,7 @@ Barrel, Cactus). Keep to it when you add something.
 - Read the value where it is used (`Settings.x`). Screenshot the tab with `--host --open-menu=N`.
 
 ## Adding content
-- **New prop:** append to `PropLibrary.PROPS` with `shape`/`size` (collision) and `parts` (look), then add
+- **New prop** (then also its real shape, 1.27.0, and its pieces, 1.29.0: see the rules above): append to `PropLibrary.PROPS` with `shape`/`size` (collision) and `parts` (look), then add
   its index to some map rooms/blocks. Give it a unique display name. In map defs, refer to props added in
   the same pass with `PropLibrary.id_of("Name")` instead of a raw number, so two branches appending props
   do not collide at merge. Check it with a `--camera` screenshot.
