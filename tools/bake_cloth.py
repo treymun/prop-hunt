@@ -10,8 +10,10 @@ game's shader has there (tools/people_mesh.gd hands over the meshes as the game 
     godot --headless --path . --import ; python tools/fix_texture_imports.py ; import again
 
 cloth_<who>_n.png  which way the surface faces (normal map)
-cloth_<who>.png    red roughness, green how open it lies (dark = down in a fold), blue short fibres (sheen at the edge, less
-                   mirror), alpha weave: 0 none, 0.5 all of the shirt's, 1 the trousers' twill
+cloth_<who>.png    red roughness, green how open it lies (dark = down in a fold), blue what it is (KIND: how many short fibres it has,
+                   and only the shirt is over 0.5), alpha weave: 0 none, 0.5 all of the shirt's, 1 the trousers' twill
+Between the patches both maps carry on with what is nearest, all the way: from a distance the GPU averages whole blocks of them,
+and empty space in there once ate black holes into the dyed shirts.
 cloth_weave.png    the threads, a tile of 25 mm, as slopes: red + green shirt, blue + alpha trousers
 The order when a body is made anew: tools/mend_shoulders.py, tools/paint_hips.py, then this.
 """
@@ -29,9 +31,14 @@ FOLDS, STUFF = 1536, 1024 # texels of the maps in the game
 SKIN, HAIR, SHIRT, TIE, BELT, TROUSERS, SHOE, SOLE, PLASTIC = range(9)
 DEEPER = dict(hunter_tie=1.0, hunter_tee=1.1, laststand=1.35) # a thin T-shirt barely buckles, but the eye wants to see it
 ROUGH = dict( # skin, hair, shirt, tie, belt, trousers, shoe, sole, plastic
-    hunter_tie=[0.74, 0.58, 0.80, 0.56, 0.42, 0.76, 0.42, 0.70, 0.45],
-    hunter_tee=[0.74, 0.62, 0.88, 0.50, 0.40, 0.88, 0.82, 0.62, 0.35],
-    laststand=[0.74, 0.58, 0.86, 0.50, 0.40, 0.84, 0.66, 0.62, 0.36])
+    hunter_tie=[0.78, 0.80, 0.80, 0.58, 0.55, 0.76, 0.62, 0.74, 0.62],
+    hunter_tee=[0.78, 0.80, 0.88, 0.50, 0.50, 0.88, 0.82, 0.72, 0.55],
+    laststand=[0.78, 0.78, 0.86, 0.50, 0.50, 0.84, 0.72, 0.72, 0.66])
+# how many short fibres: the shader takes 1.9 times this, at most 1, as sheen, and over 0.7 for a shirt to dye
+KIND = dict(
+    hunter_tie=[0, 0, 1, 0.26, 0, 0.45, 0, 0, 0],
+    hunter_tee=[0, 0, 1, 0.26, 0, 0.45, 0.21, 0, 0],
+    laststand=[0, 0, 1, 0.26, 0, 0.45, 0.21, 0, 0])
 # sewn lines: depth mm, width mm, stitches this far beside it mm, how much the thread pulls the cloth together mm
 SEWN = dict(hem=(0, 1, 0, 0.22), cuff=(0.25, 1.2, 3, 0.22), collar=(0.55, 1.3, 0, 0.1), yoke=(0.5, 1.2, 2.6, 0.15),
     armhole=(0.6, 1.4, 2.8, 0.30), side=(0.5, 1.2, 0, 0.25), outside=(0.6, 1.2, 0, 0.22), inside=(0.45, 1.2, 0, 0.2),
@@ -482,6 +489,23 @@ def blur(v, r):
     return v
 
 
+def carry_on(sheet, m):
+    """Every empty texel takes after the nearest one that is not."""
+    n = len(m)
+    yx = np.where(m[..., None], np.stack(np.mgrid[:n, :n], 2), -9 * n).astype(np.int32)
+    y, x = np.mgrid[:n, :n]
+    best = np.where(m, 0, 1 << 30)
+    step = n // 2
+    while step:
+        for dy, dx in ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)):
+            c = np.roll(yx, (dy * step, dx * step), (0, 1))
+            d = np.where(c[..., 0] < 0, 1 << 30, (c[..., 0] - y) ** 2 + (c[..., 1] - x) ** 2)
+            new = d < best
+            best[new], yx[new] = d[new], c[new]
+        step //= 2
+    return sheet[yx[..., 0], yx[..., 1]]
+
+
 def bake(work, who, again):
     b = Body(work, who, 2)
     x = b.p + DEEPER[who] * (folds(work, who, b, again) - b.p)
@@ -579,32 +603,24 @@ def bake(work, who, again):
     strand = blur(grey * have, 1) / np.maximum(blur(have, 1), 0.2) - blur(grey * have, 7) / np.maximum(blur(have, 7), 0.2)
     gy, gx = [np.where(blur(have, 1) > 0.99, g, 0)[m] for g in np.gradient(strand)]
     hair = made[:, HAIR]
-    v[:, 0] -= np.clip(gx * 26, -0.5, 0.5) * hair * 0.9
-    v[:, 1] += np.clip(gy * 26, -0.5, 0.5) * hair * 0.9
-    # faces stay as they are, arms and necks nearly
+    # faces stay as they are, arms and necks nearly; the lumps of the model make hair look melted and headphones crumpled
     keep = np.clip(np.maximum(face * 1.6, made[:, SKIN] * (p[:, 1] > 1.5)), 0, 1) * (1 - hair)
-    keep = np.maximum(keep, made[:, SKIN] * 0.55)[:, None]
+    keep = np.maximum(np.maximum(keep, made[:, SKIN] * 0.55), hair * 0.55 + made[:, PLASTIC] * 0.85)[:, None]
     v = unit(v * (1 - keep) + np.array([0, 0, 1.0]) * keep)
+    v[:, 0] -= np.clip(gx * 26, -0.5, 0.5) * hair * 0.45
+    v[:, 1] += np.clip(gy * 26, -0.5, 0.5) * hair * 0.45
+    v = unit(v)
     print("  cloth tilts (half, 9 of 10, 99 of 100): %.1f, %.1f, %.1f degrees" % tuple(np.degrees(np.arccos(np.percentile(v[cloth > 0.5, 2], [50, 10, 1])))))
 
     rough = made @ np.array(ROUGH[who]) + cloth * 0.035 * noise(p, 0.05, 41) + (made[:, SHOE] + made[:, BELT]) * 0.05 * noise(p, 0.02, 42)
     rough -= cloth * 0.05 * np.clip(-low / 0.002, 0, 1) # the tops of the folds are rubbed smoother
     lies = (1 - np.clip(low / 0.0022, 0, 1) * 0.55 * (cloth + 0.5 * made[:, TIE] + 0.5 * made[:, SHOE])) * (1 - 0.35 * dark)
     tie = who == "hunter_tie"
-    fibres = made @ np.array([0, 0, 1, 0.5, 0, 0.85, 0 if tie else 0.4, 0, 0])
+    fibres = made @ np.array(KIND[who], float)
     weave = made @ np.array([0, 0, 0.3 if tie else 0.5, 0, 0, 1.0, dict(hunter_tie=0, hunter_tee=0.5, laststand=0.3)[who], 0, 0])
     sheet = np.zeros((N, N, 7), np.float32)
     sheet[m] = np.concatenate([v * 0.5 + 0.5, np.stack([rough, np.where(face > 0.05, 1, lies), fibres, weave], 1)], 1)
-    for _ in range(10): # every patch runs on over its edge
-        total, count = np.zeros_like(sheet), np.zeros((N, N), np.float32)
-        for step in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-            near = np.roll(m, step, (0, 1))
-            total += np.roll(sheet, step, (0, 1)) * near[..., None]
-            count += near
-        new = ~m & (count > 0)
-        sheet[new] = total[new] / count[new][:, None]
-        m = m | new
-    sheet[~m] = [0.5, 0.5, 1, 0.8, 1, 0, 0]
+    sheet = carry_on(sheet, m)
     shrink = lambda v, size: np.stack([np.asarray(Image.fromarray(v[..., k]).resize((size, size), Image.LANCZOS)) for k in range(v.shape[2])], 2)
     save(unit(shrink(sheet[..., :3] * 2 - 1, FOLDS)) * 0.5 + 0.5, "cloth_%s_n.png" % who)
     save(shrink(sheet[..., 3:], STUFF), "cloth_%s.png" % who)

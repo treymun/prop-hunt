@@ -3,7 +3,8 @@
 Where an arm once touched the shirt, tools/mend_shoulders.py grew the surface again, but its triangles all lie on single points of
 the texture: patches of plain colour with skin-coloured dots. Here every patch is laid flat on a free spot of the texture and
 painted with the shirt round it. Little flaps that stand on their heads beside it are ironed flat, and what the arm left on the
-good shirt (skin, a black outline) takes the colour of the clean shirt next to it.
+good shirt (skin, a black outline) takes the colour of the clean shirt next to it. Faces, hair, hands, legs and the tie keep every
+point of their picture (hands_off): the tool ends with an error if one changed.
 
     python tools/paint_hips.py in.glb out.glb        (once, after tools/mend_shoulders.py; before tools/bake_cloth.py)
 """
@@ -16,6 +17,7 @@ from fix_model_flicker import fetch, read, store, write
 from mend_shoulders import put
 
 GAP = 9 # texels kept clear round a patch
+FAR_OFF = 22 # ... and between it and what hands_off() keeps: from a distance the GPU mixes what lies closer together
 
 
 def picture(doc, data):
@@ -81,6 +83,27 @@ def place(w, taken, n):
                 print("    size %.2f, turned %d, at" % (size, turn * 45), x, y)
                 return q + [x, y]
     raise SystemExit("no room")
+
+
+def wider(on, by):
+    """Grows a mask by so many texels, corners too."""
+    for _ in range(by):
+        for ax in (0, 1):
+            on = on | np.roll(on, 1, ax) | np.roll(on, -1, ax)
+    return on
+
+
+def hands_off(img, q, pos, tri, bad, n, who):
+    """Texels nobody may paint: all that is not the torso below the chest, and the tie."""
+    mid = pos[tri].mean(1)
+    keep = ~bad & ((mid[:, 1] > 1.36) | (mid[:, 1] < 0.93) | (np.abs(mid[:, 0]) > 0.3))
+    if who == "tie":
+        ks = np.nonzero(~bad & (mid[:, 1] > 0.93) & (np.abs(mid[:, 0]) < 0.16) & (mid[:, 2] < 0))[0]
+        on = fill(q[ks], n)
+        c = img[on >= 0]
+        red = np.bincount(on[on >= 0], (c[:, 0] > 70) & (c[:, 1] < 0.4 * c[:, 0]), len(ks))
+        keep[ks[red > 0]] = True
+    return fill(q[keep], n) >= 0
 
 
 def normals(p, t):
@@ -223,7 +246,8 @@ def main(src, dst):
     patches = {}
     for k in np.nonzero(bad)[0]:
         patches.setdefault(find(rep[tri[k, 0]]), []).append(k)
-    taken = fill(q[~bad], n) >= 0
+    before, keep = img.copy(), hands_off(img, q, pos, tri, bad, n, who)
+    taken = (fill(q[~bad], n) >= 0) | wider(keep, FAR_OFF - GAP)
     wash(img, q, pos, tri, nor, bad, n, who)
     good = np.nonzero(~bad)[0]
     mid = pos[tri].mean(1)
@@ -295,9 +319,17 @@ def main(src, dst):
         if who == "tee" and len(ks) > 50:
             hem(img, np.concatenate([ks, good]), moved[tri] * n, mid, area, c, n)
     put(doc, data, at["TEXCOORD_0"], moved.astype(np.float32))
+    edge = wider(keep, 3)
+    edge &= fill(moved[tri] * n, n) < 0
+    img[keep | edge] = before[keep | edge]
     blob = io.BytesIO()
     Image.fromarray(np.clip(img, 0, 255).round().astype(np.uint8)).save(blob, "JPEG", quality=95, subsampling=0)
+    now = np.asarray(Image.open(blob).convert("RGB")).astype(float)
     blob = blob.getvalue()
+    off = np.abs(now - before).max(2)[keep]
+    print("    kept as it was: %d texels, the most one changed: %d of 255" % (keep.sum(), off.max()))
+    if off.max() > 24: # (saving a JPEG moves them a little)
+        raise SystemExit("%s: the face, the hair, the tie or the legs were painted over" % src)
     print("    picture", v["byteLength"], "->", len(blob))
     blob += b"\0" * (-len(blob) % 4)
     # the new picture goes where the old one was
