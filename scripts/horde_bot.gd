@@ -21,6 +21,7 @@ var _errand_t := 0.0
 var _think_t := 0.0
 var _press_t := 0.0
 var _nade_t := 8.0
+var _dry := false # hardly a round left in any gun
 var _post := Vector3.INF
 var _post_t := 0.0
 
@@ -58,11 +59,17 @@ func think(delta: float) -> void:
 	if p.down:
 		return
 	_mind_the_gun(near)
+	if Net.args.has("bot-stands"): # test hook: it stays where it is
+		b.halt()
+		return
 	var fallen := _friend_to_help(near)
 	if fallen != null:
 		_help(fallen, delta, game)
 		return
 	var danger := 3.1 if b.skill > 0 else 2.2
+	_dry = p.mag_of(p.gun_a) + p.spare_of(p.gun_a) + (p.mag_of(p.gun_b) + p.spare_of(p.gun_b) if p.gun_b >= 0 else 0) < 8
+	if _dry and near > 2.0 and (not _errand.is_empty() or near > danger) and _shop(delta, game, 99.0):
+		return
 	if near < danger or close >= 3:
 		_errand = []
 		_run(delta)

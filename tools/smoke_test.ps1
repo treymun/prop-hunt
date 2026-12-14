@@ -1650,8 +1650,10 @@ if ($Only -eq "" -or $Only -eq "ZO") {
     $port = [regex]::Match((Read-Log $a[0]), "port (\d+)").Groups[1].Value
     $late = Start-Godot "ZO_late" @("--join=127.0.0.1", "--port=$port", "--name=Late", "--practice-bot", "--bot-skill=1", "--quit-on-disconnect", "--quit-after=115")
     $b = Start-Fight "ZO_boss" "zombies" 2 2 130 @("--wave=5", "--quit-after-rounds=1")
-    Wait-All ($a + $b + @($late)) 160
-    Show @($a[0], $b[0])
+    # alone, on top of a rack nobody can walk to: they jump up there, one goes down, gets up alone once, and then it is over
+    $c = Start-Fight "ZO_rack" "zombies" 0 1 110 @("--wave=4", "--doors=255", "--start-at=-5.3,2.6,-17.3", "--quit-after-rounds=1") @("--bot-stands")
+    Wait-All ($a + $b + $c + @($late)) 160
+    Show @($a[0], $b[0], $c[0])
     $t = Read-Log $a[0]
     Check ($t -match "horde: wave 1 is over") "ZO: wave 1 was never beaten"
     Check ($t -match "horde: wave 2, \d+ of them, 135 health") "ZO: wave 2 never came, or not stronger"
@@ -1660,9 +1662,11 @@ if ($Only -eq "" -or $Only -eq "ZO") {
     $t = Read-Log $b[0]
     Check ($t -match "horde: wave 5, \d+ of them and a big one") "ZO: the big one did not come in wave 5"
     Check ($t -match "goes down in wave 5") "ZO: two bots with pistols survived wave 5 unhurt"
-    Check ($t -match "is up again|has bled out") "ZO: somebody who was down neither got up nor bled out"
     Check ($t -match "fight over: ") "ZO: the game did not end with everybody down"
-    foreach ($r in ($a + $b + @($late))) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ZO: $($r.Name) had script errors" }
+    $t = Read-Log $c[0]
+    Check ($t -match "(?s)Bot 1 goes down.*Bot 1 is up again \(alone\)") "ZO: nothing got up onto the rack, or somebody alone did not get up by themselves"
+    Check ($t -match "(?s)is up again.*goes down.*fight over: ") "ZO: going down a second time did not end a game played alone"
+    foreach ($r in ($a + $b + $c + @($late))) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ZO: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

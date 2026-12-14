@@ -10,10 +10,11 @@ const DELAY := 130 # ...and ms the screens are behind them
 const BREAK := 8.0 # s between two waves
 const MOST := 24 # at once
 const START_CASH := 500
+const PISTOL_LEAST := 24 # rounds in the pocket for the pistol after each wave
 const SYNCED := ["Fight/Horde:wave", "Fight/Horde:left", "Fight/Horde:rest", "Fight/Horde:boss", "Fight/Horde:laid",
 	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box"]
 
-enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE}
+enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP}
 
 const HEAD := [Vector2(0.19, 1.55), Vector2(0.11, 1.45), Vector2(0.19, 1.55), Vector2(0.07, 1.40), Vector2(0.19, 1.54), Vector2(0.40, 2.06)] # forward, up (m), walking
 const WIDE := [0.32, 0.30, 0.32, 0.30, 0.32, 0.62] # the room one takes
@@ -22,6 +23,9 @@ const SMASH_AT := 0.62
 const CLAW_REACH := 1.15 # m from middle to middle where it strikes...
 const CLAW_FAR := 1.65 # ...and still hits
 const CHARGE_SPEED := 9.2
+const LEAP_FAR := 6.5 # m they jump onto whatever somebody is hiding on...
+const LEAP_HIGH := 4.2 # ...and how high
+const LEAP_WAIT := 0.9 # s they stand below first
 
 const BLEED := 35.0 # s on the floor until it is over
 const HELP := 3.2 # s to get somebody up...
@@ -56,7 +60,11 @@ class Beast:
 	var wild := 0.0
 	var cool := 0.0
 	var landed := false
-	var way := Vector3.ZERO # of a charge
+	var way := Vector3.ZERO # of a charge; where a leap ends
+	var off := Vector3.ZERO # where a leap began
+	var long := 0.6 # s a leap takes
+	var miss := 0.0 # s its way has not led to its prey
+	var perch := 0.0 # s it stays up there, off the walking floor
 	var skill_t := 6.0 # s until it screams or charges again
 	var mark := Vector3.ZERO
 	var mark_t := 0.0
@@ -143,6 +151,9 @@ func begin() -> void:
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
 	var spots := MapBuilder.spawn_spots(space, HordePlan.START[game.map_id] + Vector3.UP, maxi(folks.size(), 1), true)
 	for i in folks.size():
+		if Net.args.has("start-at"): # test hook: --start-at=x,y,z (feet), for example on top of a rack
+			var v := str(Net.args["start-at"]).split_floats(",")
+			spots[i] = Vector3(v[0], v[1] + 1.0, v[2])
 		_enter(folks[i], spots[i], true)
 	_rest_t = 1.5
 	rest = 2
@@ -281,13 +292,13 @@ func area_at(at: Vector3) -> int:
 	var nm := HordePlan.floor_of(fight.game.map_id)
 	if nm == null:
 		return -1
-	var best := 2.6
+	var best := 5.0
 	var found := -1
 	var areas: PackedInt32Array = nm.get_meta("areas")
 	var feet: PackedVector3Array = nm.get_meta("spots")
 	for i in feet.size():
-		var d := feet[i].distance_to(at)
-		if absf(feet[i].y - at.y) < 1.5 and d < best:
+		var d := Vector2(feet[i].x - at.x, feet[i].z - at.z).length() + absf(feet[i].y - at.y) * 1.5 # (they may stand on a rack)
+		if d < best:
 			best = d
 			found = areas[i]
 	return found
@@ -348,10 +359,18 @@ func _end_wave() -> void:
 	for p in _folks():
 		if p.alive:
 			p.grenades_left = mini(p.grenades_left + 2, 4)
+			_pistol_rounds(p)
 			_pay(p, 50)
 	_wave_off.rpc()
 	_come_in(true)
 	print("[PH] horde: wave %d is over; %s" % [wave, ", ".join(_folks().map(func(p: Node) -> String: return "%s %d kills %d points" % [p.display_name, p.finds, p.score]))])
+
+
+## Nobody is left with nothing: the pistol always has a few rounds when a wave is over or somebody is back on their feet.
+func _pistol_rounds(p: Node) -> void:
+	if p.down or p.slot_of(Arsenal.PISTOL) < 0 or p.reloading:
+		return
+	p.set_rounds(Arsenal.PISTOL, maxi(p.mag_of(Arsenal.PISTOL), p.mag_full(Arsenal.PISTOL)), maxi(p.spare_of(Arsenal.PISTOL), PISTOL_LEAST))
 
 
 func tick(delta: float) -> void:
@@ -380,12 +399,23 @@ func tick(delta: float) -> void:
 	if _net <= 0.0:
 		_net = SNAP
 		_send()
+	if Net.args.has("horde-trace") and Engine.get_physics_frames() % 300 < 1:
+		_tell()
 	if standing().is_empty() and not _down.values().any(func(d: Dictionary) -> bool: return d["own"]):
 		_over_t += delta
 		if _over_t > 2.2:
 			fight.finish(0, 0)
 	else:
 		_over_t = 0.0
+
+
+## --horde-trace, server: where they all are and what they are after.
+func _tell() -> void:
+	var list := beasts.values().map(func(z: Beast) -> String:
+		var p: Node = fight.game.get_player(z.prey) if z.prey != 0 else null
+		return "%s st%d %s%s" % [z.at.snapped(Vector3.ONE * 0.1), z.state, "-> %.0f m" % z.at.distance_to(p.global_position) if p != null else "no prey", " stuck%d" % z.stuck if z.stuck > 0 else ""])
+	print("[PH] horde: %d left, %d to come, next in %.1f: %s" % [left, _coming.size(), _next, "; ".join(list)])
+	print("[PH] horde: people %s" % [_folks().map(func(p: Node) -> Array: return [p.display_name, p.global_position.snapped(Vector3.ONE * 0.1), p.alive, p.down, p.health, p.rounds_left()])])
 
 
 func _spawn(delta: float) -> void:
@@ -488,14 +518,14 @@ func _move(dt: float) -> void:
 		_live(z, dt, nav, space, people)
 	for i in all.size(): # they do not stand in each other
 		var a: Beast = all[i]
-		if a.state == RISE:
+		if a.state == RISE or a.state == LEAP or a.perch > 0.0:
 			continue
 		for j in range(i + 1, all.size()):
 			var b: Beast = all[j]
 			var d := Vector2(b.at.x - a.at.x, b.at.z - a.at.z)
 			var room: float = WIDE[a.kind] + WIDE[b.kind]
 			var far := d.length()
-			if far >= room or b.state == RISE or absf(a.at.y - b.at.y) > 1.5:
+			if far >= room or b.state == RISE or b.state == LEAP or b.perch > 0.0 or absf(a.at.y - b.at.y) > 1.5:
 				continue
 			d = d / far if far > 0.01 else Vector2.RIGHT.rotated(a.id)
 			var push := (room - far) * 0.5
@@ -504,7 +534,7 @@ func _move(dt: float) -> void:
 			if b.kind != ZombieBody.K.BRUTE:
 				b.at += Vector3(d.x, 0, d.y) * push
 	for z: Beast in all:
-		if z.state != RISE:
+		if z.state != RISE and z.state != LEAP and z.perch <= 0.0:
 			var on := NavigationServer3D.map_get_closest_point(nav, z.at)
 			var off := Vector2(z.at.x - on.x, z.at.z - on.z)
 			var slack := 0.42 if shop.at_gap(z.at) else 0.03
@@ -549,6 +579,7 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 	z.slow = maxf(z.slow - dt, 0.0)
 	z.wild = maxf(z.wild - dt, 0.0)
 	z.cool = maxf(z.cool - dt, 0.0)
+	z.perch = maxf(z.perch - dt, 0.0)
 	z.skill_t = maxf(z.skill_t - dt, 0.0)
 	var p: Node = fight.game.get_player(z.prey)
 	if p != null and (not p.alive or p.down):
@@ -600,10 +631,14 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 		CHARGE:
 			_charge(z, dt, nav, people, to, flat)
 			return
+		LEAP:
+			_fly(z, people)
+			return
 		WALK:
 			z.think -= dt
 			if z.think <= 0.0:
 				z.think = randf_range(0.22, 0.4) if flat < 9.0 else randf_range(0.5, 0.9)
+				var long := z.think
 				p = _prey(z, people)
 				z.prey = p.peer_id if p != null else 0
 				if p != null:
@@ -611,12 +646,25 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 					flat = Vector2(to.x, to.z).length()
 					z.path = NavigationServer3D.map_get_path(nav, z.at, p.global_position, true)
 					z.leg = 1
+					z.miss = z.miss + long if _out_of_reach(z, p) else 0.0
+					if z.miss > LEAP_WAIT and _leap(z, p, to, flat, space):
+						return
 				elif z.path.is_empty() or z.leg >= z.path.size(): # nobody is on their feet: it wanders off
 					z.path = NavigationServer3D.map_get_path(nav, z.at, z.at + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)), true)
 					z.leg = 1
 			if p != null and _strike(z, p, to, flat, space):
 				return
-			speed = _speed(z)
+			speed = _speed(z) if z.perch <= 0.0 else 0.0
+			if z.perch > 0.0 and p != null and flat < 1.7 and absf(to.y) < 1.0:
+				z.perch = maxf(z.perch, 0.5)
+			elif z.perch > 0.0 and z.perch < 0.2: # (nobody here any more: down again)
+				_turn_to(z, LEAP)
+				z.off = z.at
+				z.way = NavigationServer3D.map_get_closest_point(nav, Vector3(z.at.x, (p.global_position.y if p != null else z.at.y - 1.5), z.at.z))
+				z.long = 0.5
+				z.perch = 0.0
+				_act.rpc(z.id, LEAP, 0)
+				return
 			if p == null:
 				speed = minf(speed, 1.6)
 			elif flat < float(WIDE[z.kind]) + 0.55 and absf(to.y) < 1.4: # (not into them)
@@ -707,6 +755,66 @@ func _strike(z: Beast, p: Node, to: Vector3, flat: float, space: PhysicsDirectSp
 		_act.rpc(z.id, CLAW, randi() % 2)
 		return true
 	return false
+
+
+## Somebody stands where no way leads: on a rack, a table, behind a counter.
+func _out_of_reach(z: Beast, p: Node) -> bool:
+	if z.path.is_empty():
+		return true
+	var gap: Vector3 = p.global_position - z.path[-1]
+	return Vector2(gap.x, gap.z).length() > 1.05 or gap.y > 1.7 or gap.y < -1.5
+
+
+## Then it jumps up there (or down again).
+func _leap(z: Beast, p: Node, to: Vector3, flat: float, space: PhysicsDirectSpaceState3D) -> bool:
+	if flat > LEAP_FAR or to.y > LEAP_HIGH or z.slow > 0.0:
+		return false
+	var feet: Vector3 = p.global_position
+	var there := 0
+	for q: Beast in beasts.values():
+		if q != z and (q.way if q.state == LEAP else q.at).distance_to(feet) < 1.7 and (q.state == LEAP or absf(q.at.y - feet.y) < 1.0):
+			there += 1
+	if there >= 3:
+		return false
+	var top := maxf(feet.y, z.at.y) + 1.5 # (over the edge, not through the wall)
+	var up := Vector3(z.at.x, top, z.at.z)
+	for leg: Array in [[z.at + Vector3.UP, up], [up, Vector3(feet.x, top, feet.z)]]:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(leg[0], leg[1], PH.LAYER_WORLD)).is_empty():
+			return false
+	var best := feet
+	for k in 5: # next to them, where there is something to stand on
+		var side := Vector3(-to.x, 0, -to.z).normalized().rotated(Vector3.UP, [0.0, 0.7, -0.7, 1.6, -1.6][k]) * 0.85
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + side + Vector3.UP * 1.2, feet + side + Vector3.DOWN * 0.7, PH.LAYER_WORLD))
+		if not hit.is_empty() and (hit["position"] as Vector3).y < feet.y + 0.7:
+			best = hit["position"]
+			break
+	z.way = best
+	z.off = z.at
+	z.long = 0.5 + 0.045 * flat + 0.07 * absf(to.y)
+	z.go = Vector3.ZERO
+	z.miss = 0.0
+	_turn_to(z, LEAP)
+	_act.rpc(z.id, LEAP, 0)
+	return true
+
+
+func _fly(z: Beast, people: Array) -> void:
+	var k := clampf(z.t / z.long, 0.0, 1.0)
+	_turn(z, z.way - z.off, STEP, 14.0)
+	z.at = z.off.lerp(z.way, k) + Vector3.UP * 4.0 * k * (1.0 - k) * (0.45 + 0.3 * maxf(z.way.y - z.off.y, 0.0))
+	if k < 1.0:
+		return
+	z.at = z.way
+	z.mark = z.at
+	z.stuck = 0
+	var on := NavigationServer3D.map_get_closest_point(_nav(), z.at)
+	z.perch = 2.2 if Vector2(on.x - z.at.x, on.z - z.at.z).length() > 0.35 or absf(on.y - z.at.y) > 0.6 else 0.0
+	z.cool = 0.12
+	z.think = 0.0
+	_turn_to(z, WALK)
+	if z.kind == ZombieBody.K.BRUTE:
+		_smash(z, people)
+		z.cool = 1.2
 
 
 ## Can the big one run straight at them?
@@ -1004,6 +1112,7 @@ func _up(p: Node, by: Node) -> void:
 	p.spare_b = g[5]
 	p.weapon = g[6]
 	p.reloading = false
+	_pistol_rounds(p)
 	fight._load[p.peer_id] = int(fight._load.get(p.peer_id, 0)) + 1
 	p.take_guns.rpc_id(p.peer_id, p.gun_a, p.gun_b, g[6])
 	p.shielded = true
@@ -1063,7 +1172,7 @@ func stats(s: Array) -> Array:
 	var h: Array = fight.game._top_pair(helps)
 	var q: Array = fight.game._top_pair(points)
 	out.append(["Best friend", h[0], "got %s up" % PH.plural(int(h[1]), "friend") if int(h[1]) > 0 else "-"])
-	out.append(["Most points", q[0], str(q[1])])
+	out.append(["Most points", q[0], str(int(q[1]))])
 	return out
 
 
@@ -1128,6 +1237,8 @@ func _act(id: int, what: int, arm: int) -> void:
 				get_tree().create_timer(0.4).timeout.connect(func() -> void:
 					if _on():
 						Fx.ring(fight.game, s.at + Vector3.UP * 0.25, Color(0.45, 1.0, 0.35, 0.8), 13.0, 0.8, 0.06))
+		LEAP:
+			Sfx.play_at(fight.game, "z_snarl", at, -1.0, 8.0)
 		ROAR:
 			Sfx.play_at(fight.game, "z_roar", at, 4.0, 18.0, false)
 			MapRooms.haunt(at, 1.6)
@@ -1136,7 +1247,7 @@ func _act(id: int, what: int, arm: int) -> void:
 	match what:
 		CLAW:
 			s.body.claw(arm)
-		SMASH:
+		SMASH, LEAP:
 			s.body.claw(1, true)
 		SCREAM, ROAR:
 			s.body.howl()
