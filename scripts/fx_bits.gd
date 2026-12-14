@@ -27,6 +27,9 @@ func add(node: Node3D, at: Transform3D, vel: Vector3, life: float, radius := 0.0
 		if is_instance_valid(old[0]):
 			old[0].queue_free()
 	var size := node.scale
+	if radius < 0.045 and not flat: # (nobody sees the shadow of an empty shell, but every lamp near it was drawn anew for it)
+		for g: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	node.global_transform = at.scaled_local(size)
 	var axis := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()

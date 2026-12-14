@@ -487,10 +487,12 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 		_dip_v -= clampf(-_fall * 0.32, 0.4, 2.6)
 		_fall = 0.0
 	_was_air = air
-	_dip_v += (-_dip * 190.0 - _dip_v * 17.0) * delta
-	_dip = clampf(_dip + _dip_v * delta, -0.28, 0.06)
-	_kick_v += (-_kick * 260.0 - _kick_v * 24.0) * delta
-	_kick = clampf(_kick + _kick_v * delta, -0.02, 0.13)
+	var dip := _spring(_dip, _dip_v, 0.0, 190.0, 17.0, delta)
+	_dip = clampf(dip.x, -0.28, 0.06)
+	_dip_v = dip.y
+	var kick := _spring(_kick, _kick_v, 0.0, 260.0, 24.0, delta)
+	_kick = clampf(kick.x, -0.02, 0.13)
+	_kick_v = kick.y
 	_since_fire += delta
 	_raise = minf(_raise + delta / RAISE_TIME, 1.0)
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-delta * 9.0))
@@ -667,8 +669,20 @@ func _turn_hips(delta: float, dirv: Vector3, speed: float) -> void:
 			_backing = false
 		_hip_to = clampf(ang, -HIPS_RIGHT, HIPS_LEFT)
 		want = lerpf(want, _hip_to, _walk)
-	_hip_v += ((want - _hip_yaw) * HIPS_SPEED * HIPS_SPEED - _hip_v * HIPS_SPEED * 1.9) * delta
-	_hip_yaw += _hip_v * delta
+	var hip := _spring(_hip_yaw, _hip_v, want, HIPS_SPEED * HIPS_SPEED, HIPS_SPEED * 1.9, delta)
+	_hip_yaw = hip.x
+	_hip_v = hip.y
+
+
+## A spring for one frame: where it is and how fast it goes. A long frame is cut up: in one go it would swing wider every time,
+## up to numbers that are none (zombies far away are drawn in steps of a tenth of a second).
+static func _spring(at: float, v: float, to: float, stiff: float, damp: float, delta: float) -> Vector2:
+	var n := clampi(ceili(delta / 0.034), 1, 12)
+	var dt := minf(delta, 0.4) / n
+	for i in n:
+		v += ((to - at) * stiff - v * damp) * dt
+		at += v * dt
+	return Vector2(at, v)
 
 
 ## The world goes by under the body: what stands on the floor stays there, and a foot in the air does not jerk along with the body.
