@@ -1981,3 +1981,25 @@ Owner: "on the hunters' waiting screen, the messages in the top right corner cov
 - While the waiting board is up the messages lie in the strip under the four tools: the newest that fit (two at 16:9, more on a
   taller screen). Everywhere else they hang where they did (`Hud._place_feed`).
 Checked: pictures of the running game at 1600x900, 2560x1080 and 1200x900; import without script errors; smoke A and E.
+
+## 2026-12-13 - 1.29.0 in the works: people as good as the guns (Claude)
+Owner: "Do all" (the ideas after 1.28.0). This part: how hunters and the Last Stand sniper walk, and what they wear.
+- **Steps.** Going sideways they did the splits: 1.24 m between the ankles at 6 m/s, and feet slid up to 1 m a step. Now a foot that is down stays
+  where it is, the hips turn into the way they go while the gun stays on the aim, side steps are short and quick: 0.75 m apart, a foot
+  slides 4 cm at most (6 while they change direction or the net jerks). Backwards, crouched, starting, stopping, turning on the spot, jumping: all of it. The soles lie flat
+  on the floor (the models stood on their toes, heels up to 28 mm in the air). `tools/walk_preview.gd` draws it and checks it in numbers (smoke HB).
+- **Found by filming a match:** the first version looked right in the tool and fell apart in a real game, legs in the air as if sitting: other players come over
+  the net in jerks and every jerk began a new step. The tool now walks people "as the others see them", also on a slow PC, and the jerks are evened out first.
+- **Found with it, older than this part:** every player who stopped ran on for up to half a metre on everybody else's screen and slid back a quarter of a second later
+  (`PH.remote_glide`). Now a few centimetres, gone in a tenth of a second.
+- **Clothes.** Folds at elbows, waist, knees and ankles, seams, stitches, cuffs, weave, a soft sheen where cloth turns away, leather that shines on shoes and belt, silk
+  on the tie, hair with strands. Real normal and roughness maps for the three bodies, made in code by a small cloth solver (`tools/bake_cloth.py`): the cloth is made a little longer
+  than the body in it and buckles where it has to. Faces, skin, hair colour and logos are as they were. A black shirt reads as a shirt at 5 m.
+- The dyed shirts of the lobby and of infected players have clean hems now (they had jagged edges, and dye in the hair).
+Measured against 1.28.0: people's brightness over 48 places (three maps, day and night) +2.4 % (tie +7.6 %, sniper +4.9 %, red shirt -0.9 %; black cloth, so a few thousandths),
+how far they stand out from the room -0.7 %. `fair_check`: OK on all six maps, day and night. Six people close up, 1920x1080, High, vsync off: 166 -> 165 fps, GPU +0.14 ms (the
+old and the new cloth shader by turns, three times, in the same scene); a step costs the processor the same (46 us). The program and the video memory grow by about 14 MB
+(three maps of 3.1 and three of 1.4 MB).
+Checked: walk check (76 cases for each person), hit shapes, limp bodies, falling fakes, faces (calm, blink, grin, shock), Low / Medium / High next to each other, night, mirror, lobby, winners' photo, play of the
+round, the sniper; three filmed bot matches without script errors; smoke HB, Z, RU, FF, C, S, PK, L.
+Not checked: real players on real lines.
