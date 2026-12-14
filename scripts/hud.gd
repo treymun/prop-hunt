@@ -84,6 +84,7 @@ var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must neve
 var _blind_logged_round := -1
 var _blind_board: MomentCards.WaitBoard
 var _kit_board: KitBoard
+var _feed_low := false # the messages lie under the waiting board's tools
 var _feed: VBoxContainer
 var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
@@ -1707,7 +1708,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
-	_feed.offset_top = 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
+	_place_feed()
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
 		var left := 0
@@ -1720,6 +1721,28 @@ func _process(_delta: float) -> void:
 		_status_panel.visible = false # the tools lie here; nothing to see in them yet
 		_ammo_panel.visible = false
 	_slap_edges()
+
+
+## The messages hang under the top bar on the right. The hunters' waiting board has its title there, so
+## while it is up they lie in the strip under the tools: the newest ones that fit, the rest wait.
+func _place_feed() -> void:
+	var low := _blind.visible
+	if low != _feed_low:
+		_feed_low = low
+		_feed.anchor_top = 1.0 if low else 0.0
+		_feed.anchor_bottom = _feed.anchor_top
+		_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN if low else Control.GROW_DIRECTION_END
+	var at := -5.0
+	if not low:
+		at = 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
+	_feed.offset_top = at
+	_feed.offset_bottom = at
+	var room: float = _blind.size.y + at - _kit_board.position.y - _kit_board.get_combined_minimum_size().y if low else INF
+	for i in range(_feed.get_child_count() - 1, -1, -1):
+		var line := _feed.get_child(i) as Control
+		room -= line.get_combined_minimum_size().y
+		line.visible = room >= 0.0 or i == _feed.get_child_count() - 1 # (the newest always shows)
+		room -= 4.0
 
 
 ## Cards that just appeared slap onto the table (with a cardboard swish); award cards one by one.

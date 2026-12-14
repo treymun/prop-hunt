@@ -1975,3 +1975,9 @@ room: 2-4 % below 1.26.0 in the Office, the House and the School (226-318 fps), 
 PCs: H, RL and KT failed once and passed nine of nine alone (H = the dropped players; RL and KT were luck).
 The full smoke test on the final code passed, every scenario.
 Not checked: the new sounds by ear, real players, a real update from GitHub (only possible once a version after this one is out).
+
+## 2026-12-13 - after 1.28.0: the waiting screen's title (Claude; not released)
+Owner: "on the hunters' waiting screen, the messages in the top right corner cover the 'Hunters, get ready!' title."
+- While the waiting board is up the messages lie in the strip under the four tools: the newest that fit (two at 16:9, more on a
+  taller screen). Everywhere else they hang where they did (`Hud._place_feed`).
+Checked: pictures of the running game at 1600x900, 2560x1080 and 1200x900; import without script errors; smoke A and E.
