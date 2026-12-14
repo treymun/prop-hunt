@@ -1,0 +1,369 @@
+class_name Gunner
+extends RefCounted
+## A shooter at their own screen (or a bot): the trigger, recoil and spread, aiming, changing guns, reloading, running
+## and sliding in the shooter modes (1.30.0). One for each player that is ours; player.gd hands over to it while
+## Game.gunning(). What a shot does is the server's business (Firefight); prop hunt keeps its own way of shooting.
+
+const SLOTS := 2
+
+var p: Node
+var game: Node
+var ads := 0.0 # 0 = hip, 1 = the gun is at the eye
+var slide := 0.0 # s left of a slide
+var sprinting := false
+var pick := Arsenal.AK # the main gun of the next life
+var _slide_way := Vector3.FORWARD
+var _slide_again := 0.0
+var _ready_in := 0.0 # s until it may shoot again after a sprint or a change of guns
+var _bloom := 0.0
+var _let_go := true # the trigger was released since the last shot (guns that fire once for each pull)
+var _asked := 0.0 # s since we asked for a reload the server has not confirmed yet (0 = did not)
+var _was_crouch := false
+var _last := -1 # the gun held before this one
+var _wheel_ms := 0
+var _was_weapon := -1
+var _bashing := 0.0 # s until a blow with the gun is over
+
+
+func _init(player: Node, g: Node) -> void:
+	p = player
+	game = g
+	pick = clampi(Settings.fight_gun, 0, Arsenal.COUNT - 1)
+	if Net.args.has("gun"): # test hook: --gun=sniper
+		for i in Arsenal.COUNT:
+			if str(Arsenal.of(i)["sound"]) == str(Net.args["gun"]):
+				pick = i
+
+
+## A new life: nothing of the old one is left.
+func fresh() -> void:
+	ads = 0.0
+	slide = 0.0
+	sprinting = false
+	_slide_again = 0.0
+	_ready_in = 0.35
+	_bloom = 0.0
+	_let_go = true
+	_asked = 0.0
+	_last = -1
+	_was_weapon = -1
+	_bashing = 0.0
+
+
+func stats() -> Dictionary:
+	return Arsenal.of(p.weapon)
+
+
+func _quick() -> bool:
+	return Perks.has(p.perks, Perks.QUICK)
+
+
+# ------------------------------------------------------------------ moving
+
+## How fast the legs go: called by player._tick before it moves. `dir` is the way wanted (flat, length 0 or 1).
+func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
+	_slide_again = maxf(_slide_again - delta, 0.0)
+	var g := stats()
+	var floor_on: bool = p.is_on_floor()
+	var crouch: bool = p._wants("crouch")
+	var want_run: bool = p._wants("sprint") and forward and not crouch and not p.down and not _wants_eye() \
+		and not (p._wants("shoot") and rounds_left() > 0 and not p.reloading) and _bashing <= 0.0
+	if sprinting and crouch and not _was_crouch and floor_on and _slide_again <= 0.0 and dir.length() > 0.1:
+		slide = PH.SLIDE_TIME
+		_slide_way = dir
+		_slide_again = PH.SLIDE_TIME + PH.SLIDE_WAIT
+		Sfx.play_at(game, "slide", p.global_position, -6.0)
+	_was_crouch = crouch
+	if slide > 0.0:
+		slide = maxf(slide - delta, 0.0)
+		if not crouch or p._wants("jump") or (not floor_on and slide < PH.SLIDE_TIME - 0.15):
+			slide = 0.0
+	if sprinting and not want_run and slide <= 0.0:
+		_ready_in = maxf(_ready_in, float(g["sprint_out"]))
+	sprinting = (want_run and dir.length() > 0.1) or slide > 0.0
+	if slide > 0.0:
+		var left := slide / PH.SLIDE_TIME
+		var steer := (_slide_way + dir * 0.35).normalized()
+		return steer * lerpf(PH.FIGHT_WALK * 0.7, PH.SLIDE_SPEED, sqrt(left))
+	var speed: float = PH.FIGHT_SPRINT if sprinting else PH.FIGHT_WALK
+	speed *= float(g["move"])
+	if Perks.has(p.perks, Perks.LEGS):
+		speed *= PH.PERK_LEGS
+	if p.down:
+		speed = PH.DOWN_SPEED
+	elif p.crouching:
+		speed *= 0.55
+	if ads > 0.0:
+		speed *= lerpf(1.0, 0.45 if p.weapon == Arsenal.SNIPER else 0.62, ads)
+	return dir * speed
+
+
+## Towards that speed: a person's legs take a moment to get going and to stop, and hardly steer in the air.
+func gather(now: Vector3, want: Vector3, delta: float) -> Vector3:
+	if slide > 0.0:
+		return want
+	var time := PH.FIGHT_START if want.length() > now.length() * 0.7 else PH.FIGHT_STOP
+	if not p.is_on_floor():
+		time = PH.FIGHT_AIR
+		if want.length_squared() < 0.01:
+			return now
+	return now.move_toward(want, PH.FIGHT_SPRINT / time * delta)
+
+
+# ------------------------------------------------------------------ shooting
+
+func _wants_eye() -> bool:
+	if p.brain != null:
+		return p.brain.aim
+	if p.is_bot or Net.args.has("ads"):
+		return Net.args.has("ads")
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not game.input_blocked() and Input.is_action_pressed("spectate_prev")
+
+
+## Every physics tick of a living player.
+func tick(delta: float) -> void:
+	_ready_in = maxf(_ready_in - delta, 0.0)
+	_bashing = maxf(_bashing - delta, 0.0)
+	if p.weapon != _was_weapon:
+		_was_weapon = p.weapon
+		_bloom = 0.0
+	if _asked > 0.0: # the hands began to reload on their own: did the server agree?
+		_asked += delta
+		if p.reloading:
+			_asked = 0.0
+		elif _asked > 1.0:
+			_asked = 0.0
+			if p.hands:
+				p.hands.reload(false)
+	if p._since_shot > 1.0:
+		p._unseen = 0
+	var live: bool = game.phase == PH.Phase.HUNTING
+	var pull: bool = p._wants("shoot")
+	var g := stats()
+	if not pull:
+		_let_go = true
+	var left := rounds_left()
+	var busy: bool = p.reloading and p.weapon != Arsenal.SHOTGUN
+	if pull and live and (bool(g["auto"]) or _let_go or p.brain != null):
+		if left > 0 and not busy and p._fire_cd <= 0.0 and _ready_in <= 0.0 and _bashing <= 0.0 and (_asked <= 0.0 or p.weapon == Arsenal.SHOTGUN):
+			_fire(g)
+			_let_go = false
+		elif left <= 0 and not p.reloading and _asked <= 0.0 and p._fire_cd <= 0.0:
+			_let_go = false
+			Sfx.play_ui(p, "dry", -6.0)
+			if p.hands:
+				p.hands.dry()
+			if spare_left() > 0:
+				reload()
+			else:
+				_fall_back()
+	elif live and left <= 0 and not p.reloading and _asked <= 0.0 and p._since_shot > 0.25 and spare_left() > 0 and p.alive: # (nobody forgets that)
+		reload()
+	var eye: bool = _wants_eye() and not busy and not sprinting and _ready_in <= 0.05 and _asked <= 0.0 and _bashing <= 0.0 and not p.down
+	if eye != p.aiming:
+		p.aiming = eye
+		Sfx.play_ui(p, "ads", -10.0)
+	var scope: bool = p.weapon == Arsenal.SNIPER and eye and ads > 0.86
+	if scope != p.zoomed:
+		p.zoomed = scope
+		if scope:
+			Sfx.play_ui(p, "scope", -8.0)
+
+
+func _fire(g: Dictionary) -> void:
+	p._fire_cd = float(g["cool"]) * (PH.PERK_QUICK_FIRE if _quick() else 1.0)
+	var gun: int = p.weapon
+	var eased := amount()
+	var b: Basis = p.camera.global_transform.basis
+	var origin: Vector3 = p.camera.global_position
+	var dir := -b.z
+	if gun != Arsenal.SHOTGUN: # (where its pellets go the server rolls)
+		var cone := tan(deg_to_rad(spread_deg()))
+		var ang := randf() * TAU
+		var r := sqrt(randf()) * cone
+		dir = (dir + b.x * cos(ang) * r + b.y * sin(ang) * r).normalized()
+	var bloom: Array = g["bloom"]
+	_bloom = minf(_bloom + float(bloom[0]), float(bloom[1]))
+	if p.brain == null:
+		var n: int = p._shot_index
+		var steady := lerpf(1.0, 0.72, eased) * (0.82 if p.crouching else 1.0)
+		var up := float(g["up"]) * (1.0 if not bool(g["auto"]) else lerpf(1.25, 0.8, clampf(n / 8.0, 0.0, 1.0)))
+		var side := float(g["side"])
+		var way := randf_range(-side, side) if not bool(g["auto"]) or n < 3 else sin(float(n) * 0.5 + 0.6) * side + randf_range(-side, side) * 0.35
+		var kick := Vector2(deg_to_rad(up), deg_to_rad(way)) * steady
+		p._climb += kick
+		p._recoil_back += kick * (0.5 if bool(g["auto"]) else 0.72)
+		p._shot_index += 1
+	if p.hands:
+		p.hands.fired()
+		p.work_sound()
+		if rounds_left() <= 5 and gun != Arsenal.SNIPER and gun != Arsenal.SHOTGUN:
+			Sfx.play_ui(p, "dry", -15.0)
+	if DisplayServer.get_name() != "headless":
+		game.fight.own_shot(p, origin, dir)
+	if not p.multiplayer.is_server():
+		p._unseen += 1
+	p._since_shot = 0.0
+	p._server_shoot.rpc_id(1, origin, dir, gun)
+
+
+## Nothing left for this gun at all: the other one comes out.
+func _fall_back() -> void:
+	var other: int = p.gun_b if p.weapon == p.gun_a else p.gun_a
+	if other >= 0 and p.mag_of(other) + p.spare_of(other) > 0:
+		take(other)
+
+
+## The spread cone now, in degrees.
+func spread_deg() -> float:
+	var g := stats()
+	if p.weapon == Arsenal.SHOTGUN:
+		return float(g["hip"]) * lerpf(1.0, float(g["aim"]), amount())
+	var s := float(g["hip"])
+	s += float(g["walk"]) * clampf(Vector2(p.velocity.x, p.velocity.z).length() / PH.FIGHT_SPRINT, 0.0, 1.0)
+	if not p.is_on_floor():
+		s += float(g["air"])
+	if p.crouching:
+		s *= 0.75
+	if p.weapon == Arsenal.SNIPER: # dead straight only once the eye is at the scope
+		return s * (1.0 - smoothstep(0.75, 0.97, ads))
+	return s * lerpf(1.0, float(g["aim"]), amount()) + _bloom * lerpf(1.0, 0.45, amount())
+
+
+## A blow with the gun, for whoever is too close to shoot at.
+func bash() -> void:
+	if not p.alive or p.down or _bashing > 0.0 or game.phase != PH.Phase.HUNTING:
+		return
+	if p.reloading or _asked > 0.0:
+		p._server_cancel_reload.rpc_id(1)
+		_asked = 0.0
+	_bashing = PH.BASH_EVERY
+	_ready_in = maxf(_ready_in, 0.45)
+	p.aiming = false
+	if p.hands:
+		p.hands.bash()
+	Sfx.play_ui(p, "boost", -12.0)
+	p._server_bash.rpc_id(1)
+
+
+## How far the gun is up, eased.
+func amount() -> float:
+	return ease(ads, -2.0)
+
+
+func settle(delta: float) -> void:
+	if p._since_shot > 0.06:
+		_bloom = maxf(_bloom - float((stats()["bloom"] as Array)[2]) * delta, 0.0)
+
+
+## The field of view the gun asks for; also moves the gun to the eye and back.
+func view(delta: float) -> float:
+	var g := stats()
+	var takes := float(g["ads"]) * (0.7 if _quick() else 1.0)
+	ads = move_toward(ads, 1.0 if p.aiming else 0.0, delta / takes)
+	if p.zoomed:
+		return Settings.fov * float(g["zoom"])
+	var fov := lerpf(Settings.fov, Settings.fov * (0.8 if p.weapon == Arsenal.SNIPER else float(g["zoom"])), amount())
+	return fov + (4.0 if sprinting and not p.down else 0.0)
+
+
+func rounds_left() -> int:
+	return maxi(p.mag_of(p.weapon) - p._unseen, 0)
+
+
+func spare_left() -> int:
+	return p.spare_of(p.weapon)
+
+
+# ------------------------------------------------------------------ reloading and changing guns
+
+func takes_to_reload() -> float:
+	return float(stats()["reload"]) * (PH.PERK_QUICK_LOAD if _quick() else 1.0)
+
+
+func reload() -> void:
+	if not p.alive or p.reloading or _asked > 0.0 or p._fire_cd > 0.5 or spare_left() <= 0:
+		return
+	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
+		return
+	if rounds_left() >= p.mag_full(p.weapon):
+		return
+	_asked = 0.001
+	p.aiming = false
+	if p.hands: # (at once: the server's yes is a moment away)
+		p.hands.reload(true, rounds_left() <= 0, takes_to_reload())
+	p._server_reload.rpc_id(1)
+
+
+## The server says we reload: true when the hands are already doing it.
+func began() -> bool:
+	var ours := _asked > 0.0
+	_asked = 0.0
+	return ours
+
+
+## Take gun number `gun` in the hands.
+func take(gun: int) -> void:
+	if not p.alive or gun == p.weapon or gun < 0 or (gun != p.gun_a and gun != p.gun_b) or p.down and gun != Arsenal.PISTOL:
+		return
+	if p.reloading or _asked > 0.0:
+		p._server_cancel_reload.rpc_id(1)
+		_asked = 0.0
+	_last = p.weapon
+	p.weapon = gun
+	p._unseen = 0
+	p.zoomed = false
+	p.aiming = false
+	ads = 0.0
+	slide = 0.0
+	_bloom = 0.0
+	p._fire_cd = maxf(p._fire_cd * 0.4, 0.0)
+	_ready_in = 0.42 if not _quick() else 0.28
+	if p.hands:
+		p.hands.change(gun)
+	Sfx.play_ui(p, "weapon_switch", -6.0)
+
+
+func other() -> void:
+	take(p.gun_b if p.weapon == p.gun_a else p.gun_a)
+
+
+## A number key: the guns in our hands, or the choice for the next life.
+func number(i: int) -> void:
+	if game.fight.choosing(p):
+		if i < Arsenal.PRIMARY.size():
+			choose(Arsenal.PRIMARY[i])
+		return
+	if i == 0:
+		take(p.gun_a)
+	elif i == 1:
+		take(p.gun_b)
+
+
+func choose(gun: int) -> void:
+	if gun == pick and p.gun_a == gun:
+		return
+	pick = gun
+	Settings.fight_gun = gun
+	if not p.is_bot:
+		Settings.save()
+	Sfx.play_ui(p, "weapon_switch", -6.0)
+	game.fight.ask_gun(gun)
+
+
+func wheel(_way: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _wheel_ms < 180: # (one notch, one change)
+		return
+	_wheel_ms = now
+	other()
+
+
+## The server gave us these guns: hold the right one.
+func armed_with(gun: int) -> void:
+	p.weapon = gun
+	p._unseen = 0
+	ads = 0.0
+	_asked = 0.0
+	if p.hands:
+		p.hands.change(gun)

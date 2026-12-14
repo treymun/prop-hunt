@@ -285,7 +285,7 @@ class Strip extends PanelContainer:
 		var runs: bool = g.match_host.mine()
 		var why: int = desk.board["why"]
 		if why == LobbyDesk.Why.FEW:
-			return ["A round needs %d players" % PH.MIN_ROUND_PLAYERS, "",
+			return ["%s needs %d players" % ["A round" if g.mode == 0 else PH.MODE_NAMES[g.mode], g.least()], "",
 				"Esc > Match adds practice bots, or wait for friends" if g.match_host.mine_all() else "Wait for somebody to join"]
 		var sec := ceili(g.time_left)
 		var missing := desk.missing()

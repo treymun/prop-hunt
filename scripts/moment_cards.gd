@@ -725,7 +725,7 @@ class WinnerPhoto extends SubViewportContainer:
 	var _prop: Node3D
 	var _t := 0.0
 
-	func build(slot: int, form: int, px: Vector2, wear := 0) -> void:
+	func build(slot: int, form: int, px: Vector2, wear := 0, shirt := Color(0, 0, 0, 0)) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stretch = true
 		custom_minimum_size = px
@@ -781,6 +781,8 @@ class WinnerPhoto extends SubViewportContainer:
 		root.add_child(plinth)
 		_body = PropLibrary.make_lobby_visual(slot)
 		_body.dress_up(wear)
+		if shirt.a > 0.0: # (the shooter modes: their side's)
+			_body.tint(shirt)
 		_body.grin = true
 		_body.position = plinth.position + Vector3(0, 0.12, 0)
 		_body.rotation.y = PI + 0.12

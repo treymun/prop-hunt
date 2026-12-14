@@ -106,6 +106,8 @@ var chat_open := false
 var _watching: WatchTag # out: whom you watch, and the keys for it
 var _duel: DuelHud # Last Stand: head start, room calls, hunters left
 var _fuse: FuseStrip # a quiet prop's own: how long until it is heard
+var fight: FightHud # the shooter modes have their own picture
+var _fight_board: FightHud.Board
 var _care: PanelContainer # a prop in careful mode: what the wheel and the keys do
 var _care_text: Label
 var _heard: HeardMarks # hunters: which way a taunt out of sight came from
@@ -265,6 +267,15 @@ func _ready() -> void:
 	add_child(_picks)
 	_cross = Reticle.new()
 	add_child(_cross)
+	fight = FightHud.new()
+	fight.game = game
+	fight.hud = self
+	fight.name = "FightHud"
+	add_child(fight)
+	_fight_board = FightHud.Board.new()
+	_fight_board.game = game
+	_fight_board.hud = fight
+	_fight_board.visible = false
 	_watching = WatchTag.new()
 	_watching.game = game
 	_watching.name = "WatchTag"
@@ -633,7 +644,8 @@ func set_match_results(d: Dictionary) -> void:
 	head.add_theme_constant_override("separation", 4)
 	_results_body.add_child(head)
 	var title := Label.new()
-	title.text = "Match over"
+	var fought: bool = d.has("fight")
+	title.text = "Match over" if not fought else PH.MODE_NAMES[int(d["fight"])]
 	title.label_settings = UiTheme.marker_settings(46, UiTheme.INK)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -669,7 +681,7 @@ func set_match_results(d: Dictionary) -> void:
 		var ids := Net.players.keys()
 		ids.sort()
 		photo.build(maxi(ids.find(int(mvp.get("id", 0))), 0), int(mvp.get("form", -1)), Vector2(292, 246),
-			game.get_player(int(mvp.get("id", 0))).wear if game.get_player(int(mvp.get("id", 0))) else 0)
+			game.get_player(int(mvp.get("id", 0))).wear if game.get_player(int(mvp.get("id", 0))) else 0, mvp.get("shirt", Color(0, 0, 0, 0)))
 		mcol.add_child(photo)
 		var tag := UiTheme.dymo_label("MATCH MVP", 17, UiTheme.RED)
 		tag.position = Vector2(6, 6)
@@ -690,6 +702,9 @@ func set_match_results(d: Dictionary) -> void:
 		PH.plural(int(mvp.get("taunts", 0)), "taunt"), surv / 60, surv % 60]
 	if int(mvp.get("form", -1)) >= 0:
 		facts += "\nbest disguise: %s" % PropLibrary.prop_name(int(mvp["form"]))
+	if fought:
+		facts = "%s  ·  %s  ·  %s" % [PH.plural(int(mvp.get("finds", 0)), "kill"), PH.plural(int(mvp.get("deaths", 0)), "death"),
+			PH.plural(int(mvp.get("taunts", 0)), "assist")]
 	mcol.add_child(_plain_label(facts, 18, UiTheme.INK_SOFT))
 	_results_mvp = mcard
 
@@ -728,7 +743,7 @@ func set_match_results(d: Dictionary) -> void:
 	score_col.custom_minimum_size.x = 280
 	score_col.add_theme_constant_override("separation", 4)
 	row.add_child(score_col)
-	score_col.add_child(UiTheme.dymo_label("FINAL SCORES", 15, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
+	score_col.add_child(UiTheme.dymo_label("FINAL SCORES" if not fought else "SCORE  ·  KILLS / DEATHS", 15, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN))
 	var all_scores: Array = d.get("scores", [])
 	# Past 8 players the rows go into two columns with a smaller font, so 16 still fit the card.
 	var two_cols := all_scores.size() > 8
@@ -765,11 +780,20 @@ func set_match_results(d: Dictionary) -> void:
 		num.custom_minimum_size.x = 34 if two_cols else 30
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(num)
-		var nm := _plain_label(str(e[0]) + ("  (you)" if me_row else ""), font, UiTheme.INK)
+		var nm := _plain_label(str(e[0]) + ("  (you)" if me_row else ""), font,
+			UiTheme.INK if not fought or int(e[3]) == 0 else PH.SIDE_COLORS[int(e[3])].darkened(0.25))
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm.clip_text = true
 		line.add_child(nm)
 		line.add_child(_plain_label(str(int(e[1])), font, UiTheme.INK, HORIZONTAL_ALIGNMENT_RIGHT))
+		if fought:
+			var kd := _plain_label("%d / %d" % [int(e[4]), int(e[5])], font, UiTheme.INK_SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
+			kd.custom_minimum_size.x = 58
+			line.add_child(kd)
+	if fought and MapBuilder.count() > 1:
+		var vote := FightHud.MapVote.new()
+		vote.game = game
+		_results_body.add_child(vote)
 	print("[PH] %s: results card: %d score row(s) in %d column(s)" % [Net.local_name, all_scores.size(), col_boxes.size()])
 
 
@@ -1534,19 +1558,24 @@ func _process(_delta: float) -> void:
 		_motd.text = "MOTD: %s" % motd
 
 	if phase == PH.Phase.LOBBY:
-		_top.text = "LOBBY  ·  %s  ·  %d player%s" % [MapBuilder.map_name(game.map_id),
+		_top.text = "%s  ·  %s  ·  %d player%s" % ["LOBBY" if game.mode == 0 else PH.MODE_NAMES[game.mode].to_upper(), MapBuilder.map_name(game.map_id),
 			Net.players.size(), "" if Net.players.size() == 1 else "s"]
 		var lines := PackedStringArray()
 		var hunt_s: float = MapBuilder.hunt_time(game.map_id) if game.hunt_auto else float(game.hunt_time)
 		lines.append("Hide %ds  ·  Hunt %d:%02d%s  ·  1 hunter per %d" % [roundi(game.hide_time), floori(hunt_s / 60.0),
 			roundi(hunt_s) % 60, " (+10 s a prop above 4)" if game.hunt_auto else "", game.players_per_hunter])
+		if game.mode != 0:
+			lines.clear()
+			lines.append("Next: %s. %s" % [PH.MODE_NAMES[game.mode], PH.MODE_LINES[game.mode]])
 		var modes := PackedStringArray() # what is different about the next round
-		if game.infection:
+		if game.mode != 0:
+			pass
+		elif game.infection:
 			lines[lines.size() - 1] = lines[lines.size() - 1].get_slice("  ·  1 hunter per", 0)
 			modes.append("INFECTION")
 		elif game.found_join:
 			modes.append("found props hunt")
-		if not game.last_stand_on and not game.infection:
+		if not game.last_stand_on and not game.infection and game.mode == 0:
 			modes.append("no Last Stand")
 		if game.night:
 			modes.append("night")
@@ -1583,8 +1612,14 @@ func _process(_delta: float) -> void:
 	_recap.text = ""
 	var show_board := (Input.is_action_pressed("scoreboard") or Net.args.has("hold-scoreboard")) and not chat_open
 	var board_was_visible := _board_root.visible
-	_board_root.visible = show_board
-	if show_board:
+	var fighting: bool = game.gunning()
+	_board_root.visible = show_board and not fighting
+	if _fight_board.get_parent() == null:
+		add_child(_fight_board)
+	_fight_board.visible = show_board and fighting and phase != PH.Phase.MATCH_OVER
+	if show_board and fighting:
+		_center.text = ""
+	elif show_board:
 		if not board_was_visible or now - _board_refresh_ms >= 250:
 			_board_refresh_ms = now
 			_refresh_scoreboard()
@@ -1594,6 +1629,10 @@ func _process(_delta: float) -> void:
 		result = parts[0] # the headline card says it
 		_center.text = ""
 		_make_round_cards(parts[1] if parts.size() > 1 else "")
+	elif fighting and phase != PH.Phase.LOBBY:
+		_center.text = ""
+		if phase == PH.Phase.MATCH_OVER:
+			result = ""
 	elif phase == PH.Phase.MATCH_OVER:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
 		result = str(_results.get("result", str(game.status_text).get_slice("\n", 0)))
@@ -1608,6 +1647,9 @@ func _process(_delta: float) -> void:
 		_hint_logged = true # first two rounds: point new players at the rules
 		print("[PH] %s: new-player hint shown" % Net.local_name)
 
+	if fighting:
+		_intro_phase = phase
+		_banner_phase = phase
 	if phase == PH.Phase.HIDING and me.team == PH.Team.PROP and _intro_phase != phase:
 		_intro_phase = phase
 		_intro_left = 2.5
@@ -1651,7 +1693,7 @@ func _process(_delta: float) -> void:
 	_vote_panel.visible = _vote.visible
 	if phase == PH.Phase.LOBBY and not _results.is_empty() and not Net.args.has("hold-results"):
 		set_match_results({})
-	_results_root.visible = ((phase == PH.Phase.MATCH_OVER and moments.show_awards()) or Net.args.has("hold-results")) \
+	_results_root.visible = ((phase == PH.Phase.MATCH_OVER and moments.show_awards() and not (fighting and fight.showing_end())) or Net.args.has("hold-results")) \
 		and not _results.is_empty() and not show_board
 	# Server award cards: shown during ROUND_OVER (next to the recap/vote), cleared in the lobby.
 	_awards_root.visible = phase == PH.Phase.ROUND_OVER and _awards_cards.get_child_count() > 0 and not show_board \
@@ -1674,15 +1716,21 @@ func _process(_delta: float) -> void:
 	_strip.visible = not show_board and (phase == PH.Phase.LOBBY or _results_root.visible)
 	if _strip.visible:
 		_strip.update(loose, phase == PH.Phase.MATCH_OVER)
+	if fighting:
+		_status_panel.visible = false
+		_ammo_panel.visible = false
+		_sub.text = ""
+		_top_panel.visible = phase == PH.Phase.MATCH_OVER and not fight.showing_end()
 	_notice.visible = phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER and not show_board
 	var hp_frac := float(me.health) / maxf(float(me.max_health), 1.0)
+	var show_battery_ok := not fighting
 	_low_hp.visible = me.alive and hp_frac < PH.HUD_LOW_HEALTH \
 		and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	if _low_hp.visible:
 		var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
 		(_low_hp.material as ShaderMaterial).set_shader_parameter("strength",
 			clampf(1.0 - hp_frac / PH.HUD_LOW_HEALTH, 0.25, 1.0) * pulse)
-	var show_battery: bool = game.night and me.team == PH.Team.HUNTER and me.alive \
+	var show_battery: bool = show_battery_ok and game.night and me.team == PH.Team.HUNTER and me.alive \
 		and phase == PH.Phase.HUNTING # (the light is off in the box and its battery full)
 	_battery_box.visible = show_battery
 	_battery_label.visible = show_battery
@@ -1692,17 +1740,19 @@ func _process(_delta: float) -> void:
 		_battery_fill.color = Color(1.0, 0.32, 0.24) if charge <= 0.25 else Color(1.0, 0.85, 0.3)
 		_battery_label.text = "FLASHLIGHT %s  %d%%" % ["ON" if me.flashlight_on else "OFF",
 			roundi(charge * 100.0)]
-	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING
+	_blind.visible = me.team == PH.Team.HUNTER and phase == PH.Phase.HIDING and not fighting
 	if _blind.visible and not visible and _blind_logged_round != game.round_num:
 		_blind_logged_round = game.round_num
 		print("[PH] %s: blindfold stays up with the HUD hidden" % Net.local_name)
 	var eyes: Node = me.eyes_of() # out, and looking through the sniper's
 	var seen: Node = eyes if eyes != null else me
-	_scope.visible = seen.alive and seen.armed and seen.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
+	_scope.visible = seen.alive and (seen.armed or fighting) and seen.scoped_in(me.camera.fov)
 	_cross.player = seen
 	_cross.wide = me.watch.spread() if eyes != null else -1.0
 	_cross.on = seen.alive and (me.team == PH.Team.HUNTER or seen.armed) and not _blind.visible and not _scope.visible \
 		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed)) and not game.duel.holding()
+	if fighting:
+		_cross.on = _cross.on and phase == PH.Phase.HUNTING and (me.weapon != Arsenal.SNIPER or me.ads_amount() < 0.05)
 	_picks.player = me
 	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
@@ -1713,12 +1763,15 @@ func _process(_delta: float) -> void:
 	if Net.args.has("hold-death"): # screenshot hook
 		dying = true
 		_cards.set_found("Hunter", "AK-47")
+	elif fighting:
+		dying = false
 	elif dying:
 		_cards.set_found(me.kill_cam_killer_name(), me.kill_cam_weapon(), me.sniped_from())
 	if dying:
 		_center.text = ""
 		_recap.text = ""
 		_new_hint.visible = false
+	fight.update(_delta, me, show_board or _results_root.visible)
 	_cards.visible = true
 	_level_card.update(_delta, game.phase == PH.Phase.LOBBY or (moments.running() and moments.show_vote()) or (game.phase == PH.Phase.MATCH_OVER and _results_root.visible))
 	var staged := _cards.update(_delta, dying, show_board, result)
@@ -1735,7 +1788,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
-	_watching.update(_delta, me, not me.alive and not staged and not show_board and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING))
+	_watching.update(_delta, me, not me.alive and not staged and not show_board and (not fighting or (fight._dead_t > game.fight.cam_time(me) and not game.fight.comes_back())) and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING))
 	_duel.update(_delta, me, _top_panel.position.y + _top_panel.size.y, staged or show_board or _cards.stand_up() and me.team != PH.Team.HUNTER and not me.armed)
 	_fuse.update(_delta, me, staged or show_board or _cards.stand_up())
 	_care.modulate.a = move_toward(_care.modulate.a, 1.0 if me.careful and not show_board else 0.0, _delta * 7.0)
@@ -1781,7 +1834,7 @@ func _place_texts(lobby: bool) -> void:
 	# messages
 	var at := -5.0
 	if not low:
-		at = 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
+		at = 104.0 if game.gunning() and game.phase != PH.Phase.MATCH_OVER and fight.feed_height() < 70.0 else 34.0 + fight.feed_height() if game.gunning() and game.phase != PH.Phase.MATCH_OVER else 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
 	_feed.offset_top = at
 	_feed.offset_bottom = at
 	for l: RichTextLabel in _feed.get_children():
@@ -1887,11 +1940,13 @@ func _timer_warnings(phase: int, sec: int, time_left: float) -> void:
 		return
 	if _timer_prev_sec > 60 and sec <= 60:
 		Sfx.play_ui(self, "timer", -7.0)
-		Sfx.play_voice(self, "vo_one_minute", 0.35)
+		if fight.calls_time():
+			Sfx.play_voice(self, "vo_one_minute", 0.35)
 		print("[PH] %s: round timer at 60 s" % Net.local_name)
 	if _timer_prev_sec > 30 and sec <= 30:
 		Sfx.play_ui(self, "timer", -7.0)
-		Sfx.play_voice(self, "vo_thirty", 0.35)
+		if fight.calls_time():
+			Sfx.play_voice(self, "vo_thirty", 0.35)
 		print("[PH] %s: round timer at 30 s" % Net.local_name)
 	if sec <= 10 and not _timer_final:
 		_timer_final = true

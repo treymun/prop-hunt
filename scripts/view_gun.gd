@@ -58,6 +58,8 @@ const BOLT := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.20, Vector3(-0.012, -0.004,
 	[0.88, Vector3(-0.008, -0.003, 0.002), Vector3(1, 1, -4)], [1.05, Vector3.ZERO, Vector3.ZERO]]
 const THROW := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.018, -0.050, 0.02), Vector3(-9, 10, 9)], [0.26, Vector3(0.022, -0.056, 0.03), Vector3(-7, 13, 11)],
 	[0.36, Vector3(0.012, -0.070, 0.0), Vector3(-15, 5, 5)], [0.62, Vector3.ZERO, Vector3.ZERO]]
+const BASH := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.09, Vector3(0.05, -0.02, 0.07), Vector3(6, -24, -20)], [0.20, Vector3(-0.15, 0.03, -0.20), Vector3(4, 52, 26)],
+	[0.30, Vector3(-0.16, 0.00, -0.17), Vector3(0, 58, 30)], [0.62, Vector3.ZERO, Vector3.ZERO]] # a blow with the gun
 const INSPECT := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3(-0.060, 0.048, -0.02), Vector3(13, 33, -15)], [0.62, Vector3(-0.066, 0.052, -0.02), Vector3(16, 40, -20)],
 	[1.12, Vector3(-0.064, 0.050, -0.02), Vector3(13, 42, -16)], [1.52, Vector3(-0.050, 0.046, -0.03), Vector3(16, -8, 26)], [1.80, Vector3(-0.046, 0.044, -0.03), Vector3(14, -22, 40)],
 	[2.36, Vector3(-0.048, 0.042, -0.03), Vector3(16, -25, 44)], [2.78, Vector3(-0.006, -0.008, 0.002), Vector3(-2, 0, -2)], [INSPECT_TIME, Vector3.ZERO, Vector3.ZERO]]
@@ -148,6 +150,7 @@ var _act_t := 0.0
 var _rack := false # this reload ends with the charging handle
 var _work := -1.0 # 0..1 through a pump or bolt stroke
 var _throw := -1.0
+var _bash := -1.0 # s into a blow with the gun
 var _since := 10.0 # s since the last shot
 var _heat := 0.0 # shots fired lately
 var _ready := 0.0 # 1 = finger on the trigger
@@ -360,6 +363,13 @@ func throw() -> void:
 	_throw = 0.0
 
 
+## A blow with the gun (the shooter modes).
+func bash() -> void:
+	_stop_act()
+	_shells = 0.0
+	_bash = 0.0
+
+
 ## Nothing to do: turn the gun over and have a look at it, or look what time it is.
 func inspect() -> void:
 	if not busy():
@@ -383,6 +393,7 @@ func fresh() -> void:
 	_stop_act()
 	_work = -1.0
 	_throw = -1.0
+	_bash = -1.0
 	_swap = -1.0
 	_out = -1
 	_heat = 0.0
@@ -591,6 +602,10 @@ func _advance(delta: float) -> void:
 		_work += delta / (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)
 		if _work >= 1.35:
 			_work = -1.0
+	if _bash >= 0.0:
+		_bash += delta
+		if _bash > 0.62:
+			_bash = -1.0
 	if _throw >= 0.0:
 		_throw += delta / HunterBody.THROW_TIME
 		if _throw >= 1.0:
@@ -625,6 +640,8 @@ func _action() -> Array:
 		moves.append(_key(BOLT if _out == SNIPER else PUMP, _work * (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)))
 	if _throw >= 0.0:
 		moves.append(_key(THROW, _throw * HunterBody.THROW_TIME))
+	if _bash >= 0.0:
+		moves.append(_key(BASH, _bash))
 	var sum := [Vector3.ZERO, Vector3.ZERO]
 	for m: Array in moves:
 		sum[0] += m[0]

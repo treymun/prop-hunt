@@ -2200,8 +2200,13 @@ func _ensure_nav(game: Node) -> void:
 	if map == null or map == _baked_for:
 		return
 	_baked_for = map
-	if _nav_region and is_instance_valid(_nav_region):
-		_nav_region.queue_free()
+	_nav_region = NavBook.lay(map, game.map_id) # (made beforehand, 1.30.0)
+	if _nav_region != null:
+		_nav_ready_ms = Time.get_ticks_msec() + 300
+		_path = PackedVector3Array()
+		_map_for = null
+		print("[PH] %s: bot navmesh %d polygons (from the book)" % [Net.local_name, _nav_region.navigation_mesh.get_polygon_count()])
+		return
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = PH.LAYER_WORLD

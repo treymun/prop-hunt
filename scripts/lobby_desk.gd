@@ -270,7 +270,7 @@ func start_now() -> void:
 func tick(delta: float) -> void:
 	game.time_left = 0.0
 	var here: Array = game.all_players().filter(game.rules.here)
-	var enough: bool = here.size() >= PH.MIN_ROUND_PLAYERS or game._allow_solo
+	var enough: bool = here.size() >= game.least() or game._allow_solo
 	if enough:
 		pick(here)
 	else:
@@ -376,7 +376,7 @@ func _tick_ready(here: Array, enough: bool, held: bool, slow: bool, delta: float
 	var all := enough and here.any(func(p: Node) -> bool: return _pressed.has(p.peer_id))
 	if all:
 		all = here.all(func(p: Node) -> bool: return _is_set(p) or _loads(p) >= PH.LOBBY_READY_WAIT) \
-			and here.filter(_is_set).size() >= mini(here.size(), PH.MIN_ROUND_PLAYERS) # (no round for one and somebody who still loads)
+			and here.filter(_is_set).size() >= mini(here.size(), game.least()) # (no round for one and somebody who still loads)
 	if not all:
 		if _ready_left >= 0.0:
 			print("[PH] not everybody is ready any more: the short countdown stopped")
@@ -404,7 +404,7 @@ func everybody_ready() -> bool:
 func pick(here: Array) -> Array:
 	var ids: Array = here.map(func(p: Node) -> int: return p.peer_id)
 	ids.sort()
-	var count: int = game.hunters_for(here.size())
+	var count: int = game.hunters_for(here.size()) if game.mode == 0 else 0 # (the shooter modes make their sides at the start)
 	var key := [ids, count]
 	if key == _picked_for:
 		return _hunters

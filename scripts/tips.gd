@@ -53,6 +53,24 @@ func _enabled() -> bool:
 ## show (phase), and how it is done early.
 func _tips_for(role: String) -> Array:
 	var k := Net.key_text
+	if role == "fight":
+		return [
+			{"text": "Number keys pick your gun, also while you wait to come back. %s: the pistol on your hip" % k.call("scanner"),
+				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": ""},
+			{"text": "Sprint, then %s: you slide. %s hits with the gun butt" % [k.call("crouch"), k.call("clone")],
+				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
+			{"text": "Hold %s to aim - the head counts most. Out of trouble your health comes back" % k.call("spectate_prev"),
+				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
+		]
+	if role == "zombies":
+		return [
+			{"text": "Every hit earns points. Spend them on guns, doors and drinks with %s" % k.call("use"),
+				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": ""},
+			{"text": "Keep moving and never let them corner you. %s hits with the gun butt" % k.call("clone"),
+				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
+			{"text": "A friend is down? Stand next to them and hold %s" % k.call("use"),
+				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
+		]
 	if role == "sniper":
 		var out := [
 			{"text": "From the hip the rifle mostly misses - hold %s for the scope" % k.call("spectate_prev"),
@@ -105,6 +123,8 @@ func _process(delta: float) -> void:
 		return
 	var phase: int = game.phase
 	var key := "prop" if me.team == PH.Team.PROP else ("hunter" if me.team == PH.Team.HUNTER else "")
+	if key == "hunter" and game.gunning():
+		key = "zombies" if game.fight.mode == PH.Mode.ZOMBIES else "fight"
 	if phase == PH.Phase.HUNTING and game.last_stand_id != 0:
 		if game.duel.holding(): # the countdown stands there
 			_hide_now()

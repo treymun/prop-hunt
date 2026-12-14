@@ -190,7 +190,7 @@ static func length(kind: String) -> float:
 # ------------------------------------------------------------------ recording
 
 func _physics_process(delta: float) -> void:
-	if Fx.off() or playing():
+	if Fx.off() or playing() or game.gunning(): # (the shooter modes have no film)
 		return
 	var on: bool = game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING \
 		or (not _film.is_empty() and (game.phase == PH.Phase.ROUND_OVER or game.phase == PH.Phase.MATCH_OVER))

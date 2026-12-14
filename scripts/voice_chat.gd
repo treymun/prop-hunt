@@ -296,6 +296,10 @@ func _relay(id: int, packet: PackedByteArray) -> void:
 func hears(p: Node, q: Node) -> int:
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
 		return 2
+	if game.gunning(): # a side hears its own people anywhere, the others only near them
+		if game.fight.teams() and p.side == q.side or game.fight.mode == PH.Mode.ZOMBIES:
+			return 2
+		return 1 if p.alive and q.global_position.distance_to(p.global_position) < PH.VOICE_RANGE else 0
 	if not p.alive:
 		return 0 if q.alive else 2 # out: only the others who are out
 	if q.alive and game.phase == PH.Phase.HIDING and p.team != q.team:

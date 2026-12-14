@@ -630,6 +630,7 @@ func _build_pause_menu() -> void:
 	_host_note.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	_host_note.add_theme_font_size_override("font_size", 14)
 	_host_box.add_child(_host_note)
+	_mode_picker(_host_box)
 	var map_label := Label.new()
 	map_label.text = "Map (changes now in the lobby, otherwise next round)"
 	_host_box.add_child(map_label)
@@ -648,10 +649,11 @@ func _build_pause_menu() -> void:
 	_map_desc.add_theme_font_size_override("font_size", 14)
 	_map_desc.text = MapBuilder.desc(Settings.host_map)
 	_host_box.add_child(_map_desc)
-	_header(_host_box, "Modes")
+	_header(_host_box, "Prop hunt")
 	_host_check("infection", "Infection (found props turn into hunters)", Settings.host_infection)
 	_host_check("laststand", "Last Stand (sniper for the last prop)", Settings.host_last_stand)
 	_host_check("found_join", "Found props join the hunters (for the rest of the round)", Settings.host_found_join)
+	_header(_host_box, "The world")
 	_host_check("night", "Night (dark map, lamps lit, hunter flashlights)", Settings.host_night)
 	_host_check("low_gravity", "Low gravity (moon jumps)", Settings.host_low_gravity)
 	var weather_label := Label.new()
@@ -666,7 +668,7 @@ func _build_pause_menu() -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
 		_host_setting(i, "weather"))
 	_host_box.add_child(_weather_pick)
-	_header(_host_box, "Times and teams")
+	_header(_host_box, "Prop hunt: times and teams")
 	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
 		_host_setting.bind("hide_time"))
 	_host_check("hunt_auto", "Automatic hunting time (fits the map and number of props)", Settings.host_hunt_auto)
@@ -752,6 +754,38 @@ func _build_pause_menu() -> void:
 	_build_leave_ask()
 	_build_controls_panel()
 	_people_tab()
+
+
+var _mode_pick: OptionButton
+var _mode_line: Label
+
+
+## What is played: prop hunt or one of the shooter modes (1.30.0).
+func _mode_picker(to: Control) -> void:
+	var l := Label.new()
+	l.text = "What you play (from the next round)"
+	to.add_child(l)
+	_mode_pick = OptionButton.new()
+	_mode_pick.custom_minimum_size.y = 40
+	for i in PH.MODE_NAMES.size():
+		_mode_pick.add_item(PH.MODE_NAMES[i], i)
+	_mode_pick.item_selected.connect(func(i: int) -> void:
+		Sfx.play_ui(self, "ui_click", -3.0)
+		_host_setting(i, "mode")
+		_mode_line.text = PH.MODE_LINES[i])
+	to.add_child(_mode_pick)
+	_mode_line = Label.new()
+	_mode_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_line.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	_mode_line.add_theme_font_size_override("font_size", 14)
+	to.add_child(_mode_line)
+	_show_mode(Settings.host_mode)
+
+
+func _show_mode(i: int) -> void:
+	if _mode_pick != null:
+		_mode_pick.select(i)
+		_mode_line.text = PH.MODE_LINES[i]
 
 
 ## "Leave and end the game for everyone?" - only a host with other players in the game is asked.
@@ -1185,6 +1219,7 @@ func _refresh_host_box() -> void:
 	_host_note.visible = not game.match_host.mine_all()
 	_host_note.text = "You were here first, so you run this match. When you leave, the next player takes over."
 	_map_pick.select(game.map_id)
+	_show_mode(game.mode)
 	_map_desc.text = MapBuilder.desc(game.map_id)
 	for key: String in _host_checks:
 		_host_checks[key].set_pressed_no_signal(bool(game.get(MatchHost.KEYS[key]["var"])))

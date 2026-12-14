@@ -22,16 +22,17 @@ var phase: int = PH.Phase.LOBBY:
 			print("[PH] %s: phase -> %s" % [Net.local_name, PH.phase_name(v)])
 			if v == PH.Phase.HUNTING and hud:
 				Sfx.play_ui(self, "horn", -8.0)
-				Sfx.play_voice(self, "vo_hunt", 0.45)
+				if not gunning():
+					Sfx.play_voice(self, "vo_hunt", 0.45)
 			if v == PH.Phase.HIDING and tumble != null:
 				tumble.restore()
-			if v == PH.Phase.HIDING and hud:
+			if v == PH.Phase.HIDING and hud and not gunning():
 				Sfx.play_voice(self, "vo_hide", 0.3)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
 				_clear_clones() # decoy clones only live for their round
 				if kit != null:
 					kit.clear()
-			if v == PH.Phase.ROUND_OVER:
+			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER:
 				var me := local_player()
 				if me:
 					me.my_vote = -1
@@ -81,6 +82,8 @@ var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow 
 		weather = w
 		if changed and is_inside_tree() and _ready_to_build:
 			_apply_weather()
+var mode := 0 # host setting (synced): what the next round plays (PH.Mode); what runs right now is fight.mode
+var fight: Firefight # the shooter modes: sides, guns, points
 var hide_time := PH.HIDE_TIME
 var hunt_time := PH.HUNT_TIME
 var hunt_auto := true # synced: hunt time follows the map and the number of props (MapBuilder.hunt_time)
@@ -242,6 +245,9 @@ func _ready() -> void:
 			found_join = vf is bool or str(vf).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			found_join = Settings.host_found_join
+		mode = Settings.host_mode
+		if Net.args.has("mode"):
+			mode = maxi(PH.mode_from_name(str(Net.args["mode"])), 0)
 		if Net.args.has("infection"):
 			var vi: Variant = Net.args["infection"]
 			infection = vi is bool or str(vi).to_lower() not in ["0", "false", "off", "no"]
@@ -315,6 +321,10 @@ func _ready() -> void:
 	lobby.name = "Lobby"
 	lobby.game = self
 	add_child(lobby)
+	fight = Firefight.new()
+	fight.name = "Fight"
+	fight.game = self
+	add_child(fight)
 	if DisplayServer.get_name() != "headless":
 		var mirrors := Mirrors.new()
 		mirrors.name = "Mirrors"
@@ -406,6 +416,8 @@ func _ready() -> void:
 			MapBuilder.map_name(map_id), hide_time, hunt_time, players_per_hunter, match_rounds,
 			"on" if last_stand_on else "off", "on" if night else "off", "on" if low_gravity else "off",
 			PH.weather_name(weather), " (dedicated)" if dedicated else ""])
+		if mode != 0:
+			print("[PH] mode: %s" % PH.MODE_NAMES[mode])
 
 
 ## Server: the live fields the LAN beacon advertises to menu clients.
@@ -419,6 +431,7 @@ func _lan_beacon_info() -> Dictionary:
 		"players": Net.players.size(),
 		"max": PH.MAX_PLAYERS,
 		"phase": PH.phase_name(phase),
+		"mode": PH.MODE_NAMES[mode],
 		"dedicated": dedicated,
 	}
 
@@ -591,7 +604,7 @@ func _mem_report() -> void:
 
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
+	for prop in Firefight.synced() + ["mode", "last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
 			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
 			"motd", "Lobby:board", "Duel:hold", "Duel:spare", "Duel:coming"]:
 		var np := NodePath(prop if ":" in prop else ".:" + prop)
@@ -632,6 +645,10 @@ func _process(delta: float) -> void:
 	match phase:
 		PH.Phase.LOBBY:
 			lobby.tick(delta)
+		PH.Phase.HIDING when gunning():
+			fight.count(delta)
+		PH.Phase.HUNTING when gunning():
+			fight.tick(delta)
 		PH.Phase.HIDING:
 			time_left -= delta
 			if time_left <= 0.0:
@@ -717,6 +734,8 @@ func _update_music() -> void:
 		kind = "hide_loop" # a recorded hiding cue, when one is in assets/sfx
 	if last_stand_id != 0 and phase == PH.Phase.HUNTING and not duel.waits():
 		kind = "" # the Last Stand loop takes the mix
+	if gunning() and phase != PH.Phase.MATCH_OVER:
+		kind = "zombies_loop" if fight.mode == PH.Mode.ZOMBIES else "action_loop"
 	_update_music_layers(kind)
 	if kind == _music_kind:
 		return
@@ -790,7 +809,7 @@ func _update_music_layers(kind: String) -> void:
 			print("[PH] %s: music: the hunt opens up" % Net.local_name)
 	if _intensity == null:
 		return
-	var want := phase == PH.Phase.HUNTING and last_stand_id == 0 and time_left > 0.0 		and time_left <= PH.MUSIC_INTENSITY_TIME
+	var want := phase == PH.Phase.HUNTING and last_stand_id == 0 and not (gunning() and fight.mode > PH.Mode.ROOM) and time_left > 0.0 		and time_left <= PH.MUSIC_INTENSITY_TIME
 	if want == _intensity_on:
 		return
 	_intensity_on = want
@@ -969,6 +988,21 @@ func local_player() -> Node:
 	return get_player(multiplayer.get_unique_id())
 
 
+## One of the shooter modes is being played (its countdown and its results too).
+func gunning() -> bool:
+	return fight != null and fight.mode != 0
+
+
+## May the next map be voted for right now?
+func voting() -> bool:
+	return phase == PH.Phase.ROUND_OVER or (phase == PH.Phase.MATCH_OVER and gunning())
+
+
+## How many players the next round needs.
+func least() -> int:
+	return PH.MODE_LEAST[mode]
+
+
 func is_frozen(p: Node) -> bool:
 	return phase == PH.Phase.HIDING and p.team == PH.Team.HUNTER
 
@@ -1051,6 +1085,11 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 				_pending_map = id
 				_feed.rpc("Next map: %s" % MapBuilder.map_name(id))
 			Settings.host_map = id
+		"mode":
+			mode = clampi(int(value), 0, PH.MODE_NAMES.size() - 1)
+			Settings.host_mode = mode
+			_feed.rpc("%s: %s" % ["Mode" if phase == PH.Phase.LOBBY else "Next round", PH.MODE_NAMES[mode]])
+			print("[PH] mode -> %s" % PH.MODE_NAMES[mode])
 		"hide_time":
 			hide_time = float(value)
 			Settings.host_hide_time = hide_time
@@ -1350,13 +1389,16 @@ func start_round() -> void:
 	var players := all_players().filter(rules.here)
 	if players.is_empty():
 		return
-	if players.size() < PH.MIN_ROUND_PLAYERS and not _allow_solo:
+	if players.size() < least() and not _allow_solo:
 		if not _solo_warned: # autostart retries every lobby tick; say it once per lobby
 			_solo_warned = true
-			print("[PH] a round needs at least %d players (%d here)" % [PH.MIN_ROUND_PLAYERS, players.size()])
-			_feed.rpc("A round needs at least %d players - add practice bots (Esc > Match) or wait for friends." % PH.MIN_ROUND_PLAYERS)
+			print("[PH] a round needs at least %d players (%d here)" % [least(), players.size()])
+			_feed.rpc("A round needs at least %d players - add practice bots (Esc > Match) or wait for friends." % least())
 		return
 	_solo_warned = false
+	if mode != 0:
+		_start_fight(players)
+		return
 	# Fair rotation: whoever has been hunter the fewest times goes first. The choice was made and shown in the lobby.
 	var chosen: Array = lobby.pick(players)
 	_times_hunter.merge(hunter_turns(players))
@@ -1459,6 +1501,44 @@ func start_round() -> void:
 	if night:
 		_feed.rpc("Night round: hunters carry flashlights.")
 		print("[PH] night round: hunters carry flashlights")
+
+
+## Server: the next round is one of the shooter modes (Firefight does the rest).
+func _start_fight(players: Array) -> void:
+	_match_done = false
+	_saved_scores.clear()
+	_reset_match_stats()
+	round_num += 1
+	match_len = round_num
+	round_began_ms = Time.get_ticks_msec()
+	lobby.close()
+	mischief.reset()
+	jobs.reset()
+	play.reset()
+	clock.reset()
+	duel.reset()
+	_join_queue.clear()
+	_infected_round = false
+	last_stand_id = 0
+	status_text = ""
+	for p in all_players():
+		if not p in players:
+			sit_out(p, true)
+	fight.begin(players, mode)
+	_feed.rpc("%s on %s. %s" % [PH.MODE_NAMES[mode], MapBuilder.map_name(map_id), PH.MODE_LINES[mode]])
+
+
+## Server: the fight has been decided (Firefight.finish): the results, then the lobby.
+func fight_over(text: String) -> void:
+	if Net.args.has("quit-after-rounds") and round_num >= int(Net.args["quit-after-rounds"]): # test hook
+		get_tree().create_timer(3.0).timeout.connect(_quit_after_rounds)
+	status_text = text
+	_match_done = true
+	_votes.clear()
+	vote_counts = {}
+	_over_t = 0.0
+	_over_film = 0.0
+	_set_phase(PH.Phase.MATCH_OVER, float(Net.args.get("over-time", PH.FIGHT_OVER_TIME)))
 
 
 func _set_phase(p: int, duration: float) -> void:
@@ -1758,6 +1838,8 @@ func _reset_match_stats() -> void:
 
 
 func _return_to_lobby() -> void:
+	if gunning():
+		fight.stop()
 	if _match_done:
 		for p in all_players():
 			p.score = 0
@@ -1823,8 +1905,9 @@ func _return_to_lobby() -> void:
 func sit_out(p: Node, starting := false) -> void:
 	if not starting and (phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING or p.team == PH.Team.NONE):
 		return
-	if not starting:
+	if not starting and not gunning():
 		jobs.pay(p)
+	p.side = 0
 	p.alive = false
 	p.armed = false
 	p.reloading = false
@@ -1857,7 +1940,7 @@ func _pick_vote_winner() -> int:
 ## Clients vote with 1/2/3 during ROUND_OVER; the server keeps one vote per player.
 @rpc("any_peer", "call_local", "reliable")
 func _vote_request(id: int) -> void:
-	if not multiplayer.is_server() or phase != PH.Phase.ROUND_OVER:
+	if not multiplayer.is_server() or not voting():
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if not Net.players.has(sender):
@@ -1899,6 +1982,9 @@ func _check_win() -> void:
 	if not is_inside_tree() or not multiplayer.is_server():
 		return
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
+		return
+	if gunning():
+		fight.check()
 		return
 	var hunters_alive := 0
 	var props_alive := 0
@@ -2193,6 +2279,9 @@ func _hit_now(who: Node3D, at: Vector3, rewound: Array) -> Vector3:
 
 ## Server: a hunter asked to fire. Ray(s) cast in the server's world.
 func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> void:
+	if gunning():
+		fight.shot(shooter, origin, dir, weapon)
+		return
 	if phase != PH.Phase.HUNTING or not shooter.alive:
 		return
 	if duel.holding():
@@ -2423,6 +2512,9 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 
 ## Server: start an AK reload (takes PH.AK_RELOAD_TIME, then the mag is full).
 func start_reload(p: Node) -> void:
+	if gunning():
+		fight.start_reload(p)
+		return
 	if not p.alive or p.team != PH.Team.HUNTER:
 		return
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
@@ -2438,6 +2530,9 @@ func start_reload(p: Node) -> void:
 
 ## Server: stop an AK reload part way (the player switched weapon); the magazine keeps what it had.
 func cancel_reload(p: Node, why: String) -> void:
+	if gunning():
+		fight.cancel_reload(p)
+		return
 	if not p.reloading:
 		return
 	_reload_seq[p.peer_id] = int(_reload_seq.get(p.peer_id, 0)) + 1 # the pending timer no longer counts
@@ -2570,13 +2665,16 @@ func throw_grenade(hunter: Node) -> void:
 		return
 	if hunter.grenades_left <= 0 or duel.holding():
 		return
+	var fighting := gunning()
+	if fighting and (hunter.down or hunter.shielded and phase != PH.Phase.HUNTING):
+		return
 	hunter.grenades_left -= 1
 	var dir: Vector3 = -hunter.camera.global_transform.basis.z
 	var pos: Vector3 = hunter.camera.global_position + dir * 0.6 - Vector3.UP * 0.15
-	var vel: Vector3 = dir * PH.GRENADE_THROW_SPEED + Vector3.UP * PH.GRENADE_THROW_UP
+	var vel: Vector3 = dir * (PH.FIGHT_GRENADE_SPEED if fighting else PH.GRENADE_THROW_SPEED) + Vector3.UP * PH.GRENADE_THROW_UP
 	_grenade_seq += 1
 	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel, "by": hunter.peer_id}) as Node3D
-	get_tree().create_timer(PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id))
+	get_tree().create_timer(PH.FIGHT_GRENADE_FUSE if fighting else PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id))
 	print("[PH] %s threw a grenade (%d left)" % [hunter.display_name, hunter.grenades_left])
 
 
@@ -2592,6 +2690,9 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		print("[PH] grenade fizzled (head start)")
 		return
 	_grenade_fx.rpc(pos)
+	if gunning():
+		fight.blast(pos, get_player(thrower_id))
+		return
 	if phase == PH.Phase.HUNTING:
 		tumble.blast(pos)
 	var thrower := get_player(thrower_id)
@@ -2792,6 +2893,12 @@ func _chat_command(sender: int, text: String) -> void:
 				_chat_reply(sender, "Maps: " + ", ".join(names))
 			else:
 				match_host.change(sender, "map", id)
+		"mode":
+			var m := PH.mode_from_name(arg)
+			if m < 0:
+				_chat_reply(sender, "Use /mode " + ", ".join(PH.MODE_KEYS) + ".")
+			else:
+				match_host.change(sender, "mode", m)
 		"hide", "hunt":
 			if cmd == "hunt" and arg.to_lower() == "auto":
 				match_host.change(sender, "hunt_auto", true)
@@ -2864,7 +2971,7 @@ func _chat_command(sender: int, text: String) -> void:
 			else:
 				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>, /kick <player>, /votekick <player>")
+			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /mode <name>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>, /kick <player>, /votekick <player>")
 
 
 func _chat_reply(to: int, text: String) -> void:

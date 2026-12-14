@@ -4,6 +4,77 @@ extends RefCounted
 
 enum Team { NONE, HUNTER, PROP }
 enum Phase { LOBBY, HIDING, HUNTING, ROUND_OVER, MATCH_OVER }
+## What is played (1.30.0). Only append: it is synced and saved as a number. In the shooter modes (all but the first)
+## everybody is Team.HUNTER and `side` says with whom; HIDING is the countdown, HUNTING the fight.
+enum Mode { PROP_HUNT, TDM, FFA, ROOM, BOMB, ZOMBIES }
+const MODE_NAMES := ["Prop Hunt", "Team Deathmatch", "Free for All", "Hold the Room", "Bomb", "Zombies"]
+## What somebody typed ("tdm", "zombies", "Team Death", "2") as a mode, or -1.
+static func mode_from_name(t: String) -> int:
+	t = t.strip_edges().to_lower().replace("_", " ")
+	if t.is_empty():
+		return -1
+	if t.is_valid_int():
+		return int(t) if int(t) >= 0 and int(t) < MODE_NAMES.size() else -1
+	for i in MODE_NAMES.size():
+		if str(MODE_KEYS[i]) == t.replace(" ", "") or str(MODE_NAMES[i]).to_lower().begins_with(t):
+			return i
+	return -1
+
+
+const MODE_KEYS := ["prophunt", "tdm", "ffa", "room", "bomb", "zombies"]
+const MODE_LINES := ["Hide as a thing, or find who did", "Red against Blue, first team to the kill limit", "Everyone for themselves",
+	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the waves together, 1 to 4 players"]
+const MODE_LEAST := [2, 2, 2, 2, 2, 1] # players a round needs
+const MODE_MOST := [16, 12, 12, 12, 12, 4] # ...and how many can play
+const RED := 1
+const BLUE := 2
+const SIDE_NAMES := ["", "Red", "Blue"]
+const SIDE_COLORS := [Color(0.9, 0.9, 0.9), Color(0.86, 0.18, 0.13), Color(0.16, 0.42, 0.88)]
+const SIDE_SHIRTS := [Color(0.5, 0.5, 0.5), Color(0.62, 0.06, 0.05), Color(0.05, 0.16, 0.56)]
+
+# --- The shooter modes (Firefight, Gunner; the guns themselves are in Arsenal) ---
+const FIGHT_WALK := 5.4 # m/s
+const FIGHT_SPRINT := 8.2
+const FIGHT_START := 0.10 # s from a stand to a run...
+const FIGHT_STOP := 0.08 # ...back...
+const FIGHT_AIR := 0.55 # ...and in the air
+const SLIDE_TIME := 0.75
+const SLIDE_SPEED := 10.2
+const SLIDE_WAIT := 0.45 # s between two slides
+const FIGHT_READY := 5.0 # s of countdown before a fight
+const FIGHT_RESPAWN := 3.5 # s out
+const FIGHT_SHIELD := 1.4 # s nobody can hurt a player who just came back (until it shoots)
+const FIGHT_HEALTH := 100 # (prop hunt's people have PLAYER_HEALTH)
+const FIGHT_HEAL_WAIT := 4.5 # s without a hit until the health comes back...
+const FIGHT_HEAL := 45.0 # ...a second
+const FIGHT_ASSIST := 25 # health taken from somebody within FIGHT_ASSIST_TIME s of their end makes an assist
+const FIGHT_ASSIST_TIME := 8.0
+const FIGHT_MULTI := 4.0 # s between two kills that count as a double
+const FIGHT_OVER_TIME := 22.0 # the results of a fight
+## Kills a side needs: more people, more kills, so that a match lasts about as long.
+static func tdm_goal(players: int) -> int:
+	return clampi(roundi((20 + players * 5) / 5.0) * 5, 30, 75)
+
+
+const TDM_TIME := 480.0
+static func ffa_goal(players: int) -> int:
+	return clampi(10 + players * 2, 15, 30)
+
+
+const FFA_TIME := 480.0
+const FIGHT_GRENADE_RADIUS := 6.0
+const FIGHT_GRENADE_NEAR := 1.6 # m: this close it is the full FIGHT_GRENADE_DAMAGE...
+const FIGHT_GRENADE_DAMAGE := 120.0
+const FIGHT_GRENADE_EDGE := 18.0 # ...and this much at the edge
+const FIGHT_GRENADE_FUSE := 1.7
+const FIGHT_GRENADE_SPEED := 15.0
+const BASH_EVERY := 0.75 # s between two blows with the gun (F)
+const BASH_RANGE := 2.1
+const BASH_DAMAGE := 55 # two of them, or one after a couple of shots; from behind one is enough
+const PERK_QUICK_LOAD := 0.6 # drinks of the zombie mode (Perks)
+const PERK_QUICK_FIRE := 0.85
+const PERK_LEGS := 1.14
+const DOWN_SPEED := 1.1
 
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 16

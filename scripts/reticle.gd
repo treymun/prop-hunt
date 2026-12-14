@@ -21,6 +21,7 @@ var _hit := -1.0 # seconds since the last one
 var _hit_kind := ""
 var _hits := 0.0 # hits close together make the strokes jump further
 var _reload := -1.0
+var _takes := PH.AK_RELOAD_TIME
 var _drawn := false
 var _demo_t := 0.0
 var _bloom := 0.0
@@ -32,7 +33,7 @@ func _ready() -> void:
 
 
 func hit(kind: String) -> void:
-	if kind == "hit" and _hit_kind == "kill" and _hit >= 0.0 and _hit < 0.4:
+	if kind != "kill" and _hit_kind == "kill" and _hit >= 0.0 and _hit < 0.4:
 		return # the shot that found them says so already
 	_hits = minf(_hits + 1.0, 4.0)
 	_hit = 0.0
@@ -51,11 +52,15 @@ func _process(delta: float) -> void:
 		return
 	var p := player
 	if on and p != null and is_instance_valid(p) and p.camera != null:
-		var want := 5.0 * big + _px(wide if wide >= 0.0 else p.spread_deg() if p.weapon == 0 or p.armed else PH.SHOTGUN_SPREAD_DEG, p.camera.fov)
+		var fight: bool = p.gunning()
+		var want := 5.0 * big + _px(wide if wide >= 0.0 else p.spread_deg() if p.weapon == 0 or p.armed or fight else PH.SHOTGUN_SPREAD_DEG, p.camera.fov)
 		_gap = lerpf(_gap, want, 1.0 - exp(-delta * 30.0))
 		var fast: bool = Vector2(p.velocity.x, p.velocity.z).length() > 7.0 and p._since_shot > 0.45
+		if fight and p.gunner != null:
+			fast = p.gunner.sprinting
+		_takes = PH.AK_RELOAD_TIME if not fight else p.reload_takes() * (1.0 if p.weapon != Arsenal.SHOTGUN else float(maxi(p.mag_full(p.weapon) - p.mag_of(p.weapon), 1)))
 		_solid = lerpf(_solid, 0.0 if p.reloading else (0.35 if fast else 1.0), 1.0 - exp(-delta * 12.0))
-		_reload = minf(_reload + delta, PH.AK_RELOAD_TIME) if p.reloading and _reload >= 0.0 else (0.0 if p.reloading else -1.0)
+		_reload = minf(_reload + delta, _takes) if p.reloading and _reload >= 0.0 else (0.0 if p.reloading else -1.0)
 	var busy := on or _hit >= 0.0
 	if busy or _drawn: # (once more after the last: a clean screen)
 		queue_redraw()
@@ -110,7 +115,7 @@ func _draw() -> void:
 				for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 					_bar(c + d * _gap, c + d * (_gap + l), w + (1.0 if armed else 0.0), color, _solid)
 		if _reload >= 0.0:
-			var k := clampf(_reload / PH.AK_RELOAD_TIME, 0.0, 1.0)
+			var k := clampf(_reload / maxf(_takes, 0.1), 0.0, 1.0)
 			draw_arc(c, 17.0 * big, -PI * 0.5, -PI * 0.5 + TAU, 40, Color(0, 0, 0, 0.35), 5.0, true)
 			draw_arc(c, 17.0 * big, -PI * 0.5, -PI * 0.5 + TAU * k, 40, color, 3.0, true)
 	if _hit < 0.0:
@@ -120,7 +125,7 @@ func _draw() -> void:
 	var t := _hit / time
 	var fade := 1.0 - smoothstep(0.45, 1.0, t)
 	var pop := 1.0 - pow(1.0 - clampf(_hit / 0.09, 0.0, 1.0), 3.0)
-	var ink := Color(1.0, 0.26, 0.2) if kill else (Color(1.0, 0.6, 0.15) if _hit_kind == "fake" else Color.WHITE)
+	var ink := Color(1.0, 0.26, 0.2) if kill else (Color(1.0, 0.6, 0.15) if _hit_kind == "fake" else (Color(1.0, 0.86, 0.25) if _hit_kind == "head" else Color.WHITE))
 	var from := (8.0 + 4.0 * pop + _hits * 1.2 * (1.0 - t)) * maxf(big, 0.8)
 	var length := (15.0 if kill else 10.0) * maxf(big, 0.8)
 	for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:

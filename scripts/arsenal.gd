@@ -35,7 +35,7 @@ const GUNS := [
 		"mag": 32, "spare": 128, "reload": 1.7, "hip": 1.4, "walk": 0.8, "air": 3.0, "aim": 0.24, "bloom": [0.14, 1.9, 8.0], "up": 0.30, "side": 0.24,
 		"zoom": 0.82, "ads": 0.13, "move": 1.03, "sprint_out": 0.14, "pellets": 1, "power": 0.2},
 ]
-const LINES := ["Steady and strong at any range", "One blast up close, nothing far away", "One shot to the chest or the head is enough", "Quick to draw, hits harder than you think", "Fast and light, best close by"]
+const LINES := ["Steady and strong at any range", "One blast up close, nothing far away", "One shot to the chest is enough", "Quick to draw when the rest is empty", "Fast and light, best close by"]
 
 
 static func of(gun: int) -> Dictionary:

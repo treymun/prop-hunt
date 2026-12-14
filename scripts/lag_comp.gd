@@ -80,3 +80,25 @@ static func ray_upright(o: Vector3, d: Vector3, r: float, half: float, capsule: 
 				if px * px + pz * pz <= r * r:
 					best = minf(best, t)
 	return best if best < INF else -1.0
+
+
+## A shot (from `o` along the unit `d`) at a person whose feet are at `feet`, closer than their collision shape: a head, a chest and
+## legs (1.30.0, the shooter modes). `size` = how big they are drawn (1 = 1.8 m). Returns [distance, is it the head, height above the feet],
+## or [] for a miss.
+static func ray_person(o: Vector3, d: Vector3, feet: Vector3, crouch: bool, size := 1.0) -> Array:
+	var tall := (1.14 if crouch else 1.78) * size
+	var near := ray_upright(o - feet - Vector3.UP * tall * 0.5, d, 0.62 * size, tall * 0.5 + 0.1, false)
+	if near < 0.0: # (nowhere near)
+		return []
+	var head := ray_sphere(o, d, feet + Vector3.UP * (tall - 0.15 * size), 0.165 * size)
+	var low := (0.30 if crouch else 0.80) * size
+	var top := tall - 0.31 * size
+	var chest := ray_upright(o - feet - Vector3.UP * (low + top) * 0.5, d, 0.275 * size, (top - low) * 0.5 + 0.06 * size, true)
+	var legs := ray_upright(o - feet - Vector3.UP * (low + 0.1 * size) * 0.5, d, 0.225 * size, (low + 0.1 * size) * 0.5, true)
+	var best := INF
+	for t: float in [head, chest, legs]:
+		if t >= 0.0:
+			best = minf(best, t)
+	if best == INF:
+		return []
+	return [best, head >= 0.0 and head <= best + 0.12 * size, o.y + d.y * best - feet.y]

@@ -34,9 +34,9 @@ var prop_id := -1:
 			_server_on_form_changed()
 			if old >= 0 and v >= 0 and is_inside_tree(): # a disguise swap, not the first spawn
 				Sfx.play_at(self, "morph", global_position + Vector3.UP * 0.5, -4.0)
-var weapon := 0: # hunter choice: 0 = AK-47, 1 = shotgun (owner-synced)
+var weapon := 0: # hunter choice: 0 = AK-47, 1 = shotgun; the shooter modes have all the guns of Arsenal (owner-synced)
 	set(v):
-		weapon = clampi(v, 0, 1)
+		weapon = clampi(v, 0, Arsenal.COUNT - 1)
 		_apply_form()
 
 # --- StateSync (server) ---
@@ -97,6 +97,9 @@ var reloading := false: # server-owned: AK reload in progress
 		if v == reloading:
 			return
 		reloading = v
+		if gunning():
+			_show_reload(v)
+			return
 		var empty := ak_ammo <= 0
 		if hands:
 			hands.reload(v, empty)
@@ -111,6 +114,35 @@ var reloading := false: # server-owned: AK reload in progress
 				_reload_snd.tween_interval(float(step[0]))
 				_reload_snd.tween_callback(func() -> void:
 					Sfx.play_at(self, str(step[1]), global_position + Vector3.UP * 1.2, float(step[2])))
+# The shooter modes (1.30.0), all server-owned and synced:
+var side := 0: # PH.RED or PH.BLUE, 0 = everyone for themselves
+	set(v):
+		side = v
+		_apply_form()
+var gun_a := -1 # the two guns carried (Arsenal numbers, -1 = none)...
+var gun_b := -1
+var mag_a := 0: # ...the rounds in them...
+	set(v):
+		_count_round(gun_a, mag_a, v)
+		mag_a = v
+var mag_b := 0:
+	set(v):
+		_count_round(gun_b, mag_b, v)
+		mag_b = v
+var spare_a := 0 # ...and in the pockets
+var spare_b := 0
+var better := 0 # bits: the guns the workbench has improved
+var perks := 0 # bits: Perks
+var cash := 0 # points to spend (the zombie mode)
+var down := false: # knocked out: crawls and waits for help
+	set(v):
+		if v == down:
+			return
+		down = v
+		if down and gunner != null:
+			gunner.fresh()
+var shielded := false # just came back: nobody can hurt it yet
+var gunner: Gunner = null # owner: the trigger and the legs in the shooter modes
 var scanner_uses := 0 # hunter scanner pings left this round (server-owned, synced)
 var grenades_left := 0 # hunter grenades left this round (server-owned, synced)
 var kit := -1 # hunter: the extra tool of this round (HunterKit; server-owned, synced)
@@ -370,7 +402,8 @@ func _add_synchronizers() -> void:
 	var state_cfg := SceneReplicationConfig.new()
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
 			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:kit", ".:kit_uses", ".:away", ".:clones_left", ".:throws_left",
-			".:finds", ".:taunts", ".:deaths"]: # (survived stays on the server: it changed every frame)
+			".:finds", ".:taunts", ".:deaths",
+			".:side", ".:gun_a", ".:gun_b", ".:mag_a", ".:mag_b", ".:spare_a", ".:spare_b", ".:better", ".:perks", ".:cash", ".:down", ".:shielded"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -386,7 +419,8 @@ func _ready() -> void:
 		camera.make_current()
 		is_bot = Net.args.has("bot") or Net.args.has("practice-bot")
 		if Net.args.has("practice-bot"):
-			brain = BotBrain.new(self)
+			brain = FightBrain.new(self)
+		gunner = Gunner.new(self, _game())
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
 		if (not is_bot or Net.args.has("bot-careful")) and DisplayServer.get_name() != "headless":
 			add_child(PropView.new())
@@ -437,7 +471,8 @@ func _apply_form() -> void:
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
 	var label: int = _game().tin_label(peer_id, form) if form >= 0 else 0
 	var slot := _lobby_slot() if form < 0 and not armed and team != PH.Team.HUNTER else 0
-	var key := "%d/%d/%s/%d/%d/%d" % [form, team, armed, look, label, slot]
+	var shirt: Color = _game().fight.shirt(self) if team == PH.Team.HUNTER and not armed else Color(0, 0, 0, 0)
+	var key := "%d/%d/%s/%d/%d/%d/%s" % [form, team, armed, look, label, slot, shirt.to_html() if shirt.a > 0.0 else ""]
 	if key != _visual_key:
 		_visual_key = key
 		var morphing := form >= 0 and prop_anim != null and prop_anim.form != form and alive and not Fx.off()
@@ -458,6 +493,8 @@ func _apply_form() -> void:
 				print("[PH] %s: Last Stand character" % display_name)
 			elif team == PH.Team.HUNTER:
 				body = PropLibrary.make_hunter_visual(look, weapon)
+				if shirt.a > 0.0 and DisplayServer.get_name() != "headless":
+					body.tint(shirt)
 			else:
 				body = PropLibrary.make_lobby_visual(slot)
 				_wave_in = randf_range(0.6, 1.6) # hello
@@ -478,7 +515,7 @@ func _apply_form() -> void:
 		_held = weapon
 		body.set_gun(weapon)
 		if not is_multiplayer_authority():
-			print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, "shotgun" if weapon == 1 else "AK-47"])
+			print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, Arsenal.gun_name(weapon).to_lower() if weapon > 0 else "AK-47"])
 	if form < 0:
 		_set_eye(1.1 if crouching else 1.6)
 		spring.spring_length = 0.0
@@ -571,6 +608,9 @@ func _update_flashlight() -> void:
 func _update_flashlight_battery(delta: float) -> void:
 	if not is_multiplayer_authority() or team != PH.Team.HUNTER:
 		return
+	if gunning(): # (a fight in the dark is no fun with an empty torch)
+		battery = 1.0
+		return
 	var night_on: bool = _game().night and alive
 	if flashlight_on and night_on and _game().phase == PH.Phase.HUNTING: # no drain behind the blindfold
 		var drain := PH.FLASHLIGHT_DRAIN * (60.0 if is_bot and Net.args.has("bot-flashlight") else 1.0)
@@ -631,7 +671,7 @@ func _process(_delta: float) -> void:
 	# Names are only shown to teammates (or spectators) so they don't give props away.
 	var me: Node = _game().local_player()
 	name_label.visible = alive and me != null and me != self and (
-		team == PH.Team.NONE or me.team == team or not me.alive)
+		(team == PH.Team.NONE or me.team == team or not me.alive) if not _game().gunning() else (side != 0 and side == me.side))
 	if name_label.visible and team == PH.Team.PROP and me.restricted_view():
 		name_label.visible = false # an out hunter sees no prop labels
 	if name_label.visible and _game().moments != null and _game().moments.filming():
@@ -648,6 +688,8 @@ func _process(_delta: float) -> void:
 	var ink := UiTheme.INK
 	if spectating: # colour-coded ink, like the scoreboard
 		ink = UiTheme.RED if team == PH.Team.HUNTER else UiTheme.GREEN
+	if side != 0 and _game().gunning():
+		ink = PH.SIDE_COLORS[side].darkened(0.25)
 	if text != _label_text:
 		_set_tag_text(text)
 		if spectating:
@@ -699,7 +741,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
 		if zoomed: # slower aim through the scope, scaled with the zoom
 			sens *= camera.fov / Settings.fov * Settings.scope_sensitivity
-		elif _ads_t > 0.0: # aiming down the AK sights: scaled with the zoom too
+		elif _ads_t > 0.0 or aiming: # aiming down the AK sights: scaled with the zoom too
 			sens *= camera.fov / Settings.fov
 		head.rotation.y -= event.relative.x * sens
 		var dy: float = event.relative.y * sens
@@ -728,6 +770,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				flashlight_on = true
 				flashlight_depleted = false
 				Sfx.play_ui(self, "flashlight", -8.0)
+	elif gunning() and _fight_key(event):
+		pass
 	elif event.is_action_pressed("use"):
 		if alive:
 			_try_disguise()
@@ -882,14 +926,15 @@ func _tick(delta: float) -> void:
 		_break_out()
 	if freezing:
 		_knockback = Vector3.ZERO # a frozen prop does not get shoved around
+	var shooter: bool = gunner != null and game.gunning()
 	crouching = (team == PH.Team.HUNTER or armed) and is_on_floor() \
-		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")))
+		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")) or down)
 	var frozen: bool = game.is_frozen(self)
 	_be_careful(delta, game, frozen)
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
-	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed and not careful
+	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed and not careful and not shooter
 	var sprinting := want_sprint
 	var running_start: bool = game.duel.runs(self) # the sniper's head start: nothing holds it back
 	if not running_start and (team == PH.Team.HUNTER or team == PH.Team.PROP): # props too: no endless sprint across the map
@@ -932,9 +977,12 @@ func _tick(delta: float) -> void:
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
 	if not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
-	elif _wants("jump") and not frozen and not freezing:
+	elif _wants("jump") and not frozen and not freezing and not down:
 		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT * _by_weight(PH.PROP_JUMP)) - _gravity * delta * 0.5 # (the first step has no gravity yet)
-	_gather(dir * speed, speed, delta, frozen or freezing)
+	if shooter:
+		_pace = Vector3.ZERO if frozen else gunner.gather(_pace, gunner.pace(dir, input.y < -0.3, delta), delta)
+	else:
+		_gather(dir * speed, speed, delta, frozen or freezing)
 	velocity.x = _pace.x + _knockback.x
 	velocity.z = _pace.z + _knockback.z
 	_knockback = _knockback.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
@@ -965,6 +1013,21 @@ func _tick(delta: float) -> void:
 		position = Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
 
+	if shooter:
+		gunner.tick(delta)
+	else:
+		_hunt_trigger(game)
+	if hands:
+		var from := camera.global_position
+		var ray := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * 1.05, PH.LAYER_WORLD, [get_rid()])
+		var stop := get_world_3d().direct_space_state.intersect_ray(ray)
+		_wall_near = 0.0 if stop.is_empty() else clampf((1.05 - from.distance_to(stop["position"])) / 0.6, 0.0, 1.0)
+	_footsteps(true)
+	_publish()
+
+
+## Owner, prop hunt: the trigger of the hunters' two guns and the Last Stand rifle, the scope and the sights.
+func _hunt_trigger(game: Node) -> void:
 	if armed and ammo > 0:
 		_dry_notified = false
 	if team == PH.Team.HUNTER and weapon == 0 and ak_ammo > 0:
@@ -1007,13 +1070,6 @@ func _tick(delta: float) -> void:
 	if want_ads != aiming:
 		aiming = want_ads
 		Sfx.play_ui(self, "ads", -10.0)
-	if hands:
-		var from := camera.global_position
-		var ray := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * 1.05, PH.LAYER_WORLD, [get_rid()])
-		var stop := get_world_3d().direct_space_state.intersect_ray(ray)
-		_wall_near = 0.0 if stop.is_empty() else clampf((1.05 - from.distance_to(stop["position"])) / 0.6, 0.0, 1.0)
-	_footsteps(true)
-	_publish()
 
 
 ## Owner: copy our state into the synced properties.
@@ -1182,7 +1238,9 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 		return
 	if reloading != _was_reloading:
 		_was_reloading = reloading
-		if reloading and weapon == 0:
+		if reloading and gunning():
+			body.reload(reload_takes())
+		elif reloading and weapon == 0:
 			body.reload()
 		else:
 			body.stop_reload()
@@ -1301,7 +1359,7 @@ var _walk_top := 0.0
 
 
 func _move_input() -> Vector2:
-	if freezing:
+	if freezing or (gunning() and _game().fight.pinned(self)):
 		return Vector2.ZERO
 	if Net.args.has("walk-test") and not is_bot and _game().phase == PH.Phase.HUNTING:
 		return _walk_test_input()
@@ -1362,6 +1420,7 @@ func _wants(action: String) -> bool:
 
 var _kill_eye := Vector3.ZERO
 var _kill_look := Vector3.ZERO
+var _kill_cam_len := PH.KILL_CAM_TIME
 var _moment_fov := 0.0 # Last Stand: the view draws a breath (degrees, eases back to 0)
 
 
@@ -1374,7 +1433,8 @@ func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	_kill_cam_killer = killer
 	_kill_cam_target = target
 	_kill_cam_weapon = weapon
-	_kill_cam_left = PH.KILL_CAM_TIME
+	_kill_cam_len = PH.KILL_CAM_TIME if not gunning() else _game().fight.cam_time(self)
+	_kill_cam_left = _kill_cam_len
 	free_cam = false
 	if watch != null:
 		watch.rest()
@@ -1419,10 +1479,10 @@ func _kill_cam_update(delta: float) -> void:
 		_kill_cam_left = 0.0
 		end_kill_cam()
 		return
-	var t := 1.0 - _kill_cam_left / PH.KILL_CAM_TIME
+	var t := (_kill_cam_len - _kill_cam_left) / PH.KILL_CAM_TIME
 	head.position = Vector3(0, 1.6, 0)
 	spring.spring_length = 0.0
-	var eye := _kill_eye.move_toward(_kill_look, 0.35 * t) # a slow push in
+	var eye := _kill_eye.move_toward(_kill_look, 0.35 * minf(t, 1.0)) # a slow push in
 	position = eye - head.position
 	var look := (_kill_look - eye).normalized()
 	var foe: Vector3 = _kill_cam_killer.camera.global_position - Vector3.UP * 0.25 - eye
@@ -1574,6 +1634,9 @@ func free_cam_speed() -> float:
 ## labels), so they cannot call out hiding props to their team. Found props keep the full view, unless they hunt
 ## themselves in a moment.
 func restricted_view() -> bool:
+	if gunning():
+		return not alive and team != PH.Team.NONE and side != 0 and _game().phase != PH.Phase.MATCH_OVER \
+			and _game().living_players().any(func(q: Node) -> bool: return q.side == side) # (nobody of ours is left: watch anybody)
 	if alive or not (team == PH.Team.HUNTER or (team == PH.Team.PROP and watch != null and watch.comes_back)):
 		return false
 	var ph: int = _game().phase
@@ -1585,7 +1648,7 @@ func _watchable() -> Array:
 	var living: Array = _game().living_players()
 	living.erase(self)
 	if restricted_view():
-		living = living.filter(func(p: Node) -> bool: return p.team == PH.Team.HUNTER)
+		living = living.filter(func(p: Node) -> bool: return p.team == PH.Team.HUNTER and (not gunning() or p.side == side))
 	return living
 
 
@@ -1696,6 +1759,14 @@ func _frame_view(delta: float) -> void:
 			hands.shown = false
 			hands.frame(delta)
 		return
+	if gunner != null and _game().gunning():
+		gunner.settle(delta)
+		_ads_t = 0.0
+		var want := gunner.view(delta) - _moment_fov
+		camera.fov = lerpf(camera.fov, want, 1.0 - exp(-delta * (26.0 if zoomed else 18.0)))
+		_frame_gun(delta)
+		_update_scope_sway(delta)
+		return
 	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, delta / PH.AK_ADS_TIME)
 	var hip_fov := lerpf(Settings.fov, Settings.fov * (PH.AK_ADS_FOV if weapon == 0 else PH.SHOTGUN_ADS_FOV), ads_amount()) - _moment_fov
 	camera.fov = lerpf(camera.fov, PH.SNIPER_ZOOM_FOV if zoomed else hip_fov, 1.0 - exp(-delta * 20.0))
@@ -1707,9 +1778,9 @@ func _frame_gun(delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var game := _game()
-	var gunner := team == PH.Team.HUNTER or armed
+	var with_gun := team == PH.Team.HUNTER or armed
 	if hands == null:
-		if not gunner and game.phase != PH.Phase.LOBBY: # (made in the lobby: a prop who gets the rifle has no time for it)
+		if not with_gun and game.phase != PH.Phase.LOBBY: # (made in the lobby: a prop who gets the rifle has no time for it)
 			return
 		hands = ViewGun.new()
 		hands.cam = camera
@@ -1717,12 +1788,15 @@ func _frame_gun(delta: float) -> void:
 		hands.dress(Progress.paint_in(wear))
 		flashlight.light_cull_mask &= ~ViewGun.LAYER
 	var h := hands
-	h.shown = gunner and not _body_shown and camera.fov > (PH.SNIPER_ZOOM_FOV + 12.0 if armed else 0.0)
+	var fight: bool = game.gunning()
+	h.shown = with_gun and not _body_shown and camera.fov > (PH.SNIPER_ZOOM_FOV + 12.0 if armed else (Settings.fov * 0.3 + 12.0 if fight and weapon == Arsenal.SNIPER else 0.0))
 	h.away = _gun_away
 	if team == PH.Team.PROP: # (from the start of the round, for the same reason)
 		h.wear(ViewArms.look_of(PropLibrary.character_scene(-1)))
-	elif gunner:
-		h.wear(ViewArms.look_of(PropLibrary.character_scene(look)) + (ViewArms.SICK if look >= PropLibrary.INFECTED_LOOK else ""))
+	elif with_gun:
+		var shirt: Color = game.fight.shirt(self) if not armed else Color(0, 0, 0, 0)
+		h.wear(ViewArms.look_of(PropLibrary.character_scene(look)) + (ViewArms.SICK if look >= PropLibrary.INFECTED_LOOK else "")
+			+ (":" + shirt.to_html(false) if shirt.a > 0.0 else ""))
 	var kind := ViewGun.SNIPER if armed else weapon
 	if h.kind != kind:
 		h.change(kind)
@@ -1733,7 +1807,8 @@ func _frame_gun(delta: float) -> void:
 	h.advance = -way.z
 	h.fall = velocity.y
 	h.on_floor = is_on_floor()
-	h.sprint = h.speed > lerpf(WALK_SPEED, SPRINT_SPEED, 0.5)
+	h.sprint = h.speed > lerpf(WALK_SPEED, SPRINT_SPEED, 0.5) if not fight else gunner.sprinting and gunner.slide <= 0.0 and h.speed > 3.0
+	h.empty = fight and rounds_left() <= 0
 	h.crouch = crouching
 	h.aim = ads_amount()
 	h.look = Vector2(head.rotation.x, head.rotation.y)
@@ -1751,6 +1826,8 @@ func _frame_gun(delta: float) -> void:
 
 ## Owner/HUD: rounds in the gun as the player knows it, shots the server has not counted yet included (-1 = no count).
 func rounds_left() -> int:
+	if gunning():
+		return maxi(mag_of(weapon) - _unseen, 0)
 	if armed:
 		return maxi(ammo - _unseen, 0)
 	return maxi(ak_ammo - _unseen, 0) if weapon == 0 else -1
@@ -1758,6 +1835,8 @@ func rounds_left() -> int:
 
 ## Owner/HUD: how far the AK is raised to the sights (eased 0..1).
 func ads_amount() -> float:
+	if gunning():
+		return gunner.amount() if gunner != null else 0.0
 	return ease(_ads_t, -2.0)
 
 
@@ -1770,6 +1849,8 @@ static func rifle_spread(speed: float, air: bool, fov: float) -> float:
 
 ## Owner/HUD: the current spread cone of the AK or the Last Stand rifle (degrees); 0 for the shotgun.
 func spread_deg() -> float:
+	if gunning():
+		return gunner.spread_deg() if gunner != null else 1.0
 	if armed:
 		return rifle_spread(Vector2(velocity.x, velocity.z).length(), not is_on_floor(), camera.fov)
 	if team != PH.Team.HUNTER or weapon != 0:
@@ -1824,7 +1905,8 @@ func throwing_hand() -> Vector3:
 ## The drift is applied to the camera (not the head), so the aim and the view move together.
 func _update_scope_sway(delta: float) -> void:
 	var base := Vector3.ZERO
-	if not armed or not alive:
+	var fight := gunning()
+	if not (armed or (fight and weapon == Arsenal.SNIPER)) or not alive:
 		_steady_left = PH.SCOPE_STEADY_TIME
 		_steadying = false
 		_sway_scale = 1.0
@@ -1846,7 +1928,7 @@ func _update_scope_sway(delta: float) -> void:
 			print("[PH] %s: steady aim ran out - scope sway is back" % Net.local_name)
 		_sway_scale = lerpf(_sway_scale, target, 1.0 - exp(-delta * 10.0))
 		_sway_t += delta * PH.SCOPE_SWAY_SPEED
-		var amp := deg_to_rad(PH.SCOPE_SWAY_DEG) * _sway_scale
+		var amp := deg_to_rad(PH.SCOPE_SWAY_DEG) * _sway_scale * (0.45 if fight else 1.0)
 		# Two slow sines each, so the drift doesn't look like an obvious loop.
 		var sx := sin(_sway_t) * 0.6 + sin(_sway_t * 0.37 + 1.7) * 0.4
 		var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
@@ -1938,8 +2020,10 @@ func show_health_tag(hp: int, max_hp: int) -> void:
 ## Number key `i` (from 0): a map vote between rounds, the extra tool while the props hide, a gun in the hunt.
 func _number(i: int) -> void:
 	var game := _game()
-	if game.phase == PH.Phase.ROUND_OVER:
+	if game.voting():
 		_vote_map(i)
+	elif game.gunning():
+		gunner.number(i)
 	elif game.phase == PH.Phase.HIDING and team == PH.Team.HUNTER and alive:
 		game.kit.pick(i)
 	elif i < 2:
@@ -1948,7 +2032,7 @@ func _number(i: int) -> void:
 
 func _vote_map(id: int) -> void:
 	var game := _game()
-	if game.phase != PH.Phase.ROUND_OVER:
+	if not game.voting():
 		return
 	if id < 0 or id >= MapBuilder.count():
 		return
@@ -1975,13 +2059,17 @@ func _select_weapon(w: int) -> void:
 
 ## Owner: R with nothing to reload: have a look at the gun (or at the time).
 func _fiddle() -> void:
-	if hands and alive and hands.shown and not reloading and not zoomed and not aiming and (armed or weapon == 1 or rounds_left() >= PH.AK_MAG):
+	if hands and alive and hands.shown and not reloading and not zoomed and not aiming \
+			and (armed or rounds_left() >= (mag_full(weapon) if gunning() else (PH.AK_MAG if weapon == 0 else -1))):
 		hands.inspect()
 
 
 ## Owner: ask the server to reload the AK. R still locks rotation for props.
 func _request_reload() -> void:
 	var game := _game()
+	if game.gunning():
+		gunner.reload()
+		return
 	if team != PH.Team.HUNTER or not alive or weapon != 0 or reloading:
 		return
 	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
@@ -2051,13 +2139,14 @@ func _shoot() -> void:
 
 ## Everyone hears the shotgun pumped and the rifle's bolt worked after a shot.
 func work_sound() -> void:
-	if weapon != 1 and not armed:
+	if weapon != Arsenal.SHOTGUN and weapon != Arsenal.SNIPER and not armed:
 		return
-	var rifle := armed
+	var rifle := armed or weapon == Arsenal.SNIPER
+	var held := weapon
 	var tw := create_tween()
 	tw.tween_interval(0.2)
 	tw.tween_callback(func() -> void:
-		if alive and armed == rifle and (rifle or weapon == 1):
+		if alive and weapon == held and (armed or held != 0):
 			Sfx.play_at(self, "rifle_bolt" if rifle else "pump", global_position + Vector3.UP * 1.2, -5.0))
 
 
@@ -2078,7 +2167,7 @@ func flinch(dir: Vector3) -> void:
 func _server_shoot(origin: Vector3, dir: Vector3, requested_weapon: int = 0) -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
 		return
-	_game().handle_shot(self, origin, dir.normalized(), clampi(requested_weapon, 0, 1))
+	_game().handle_shot(self, origin, dir.normalized(), clampi(requested_weapon, 0, 1 if not gunning() else Arsenal.COUNT - 1))
 
 
 ## Server: change max health, keeping the same fraction of health (Last Stand arming/disarming).
@@ -2242,7 +2331,7 @@ func _use_grenade() -> void:
 	var game := _game()
 	if team != PH.Team.HUNTER or not alive or game.phase != PH.Phase.HUNTING:
 		return
-	if grenades_left <= 0:
+	if grenades_left <= 0 or down:
 		return
 	_server_grenade.rpc_id(1)
 	if hands:
@@ -2702,6 +2791,8 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_let_go = false
 	_step_pace = 0.0
 	prop_id = -1
+	if gunner != null:
+		gunner.fresh()
 	_publish()
 
 
@@ -2721,6 +2812,124 @@ func muzzle_position() -> Vector3:
 
 func _game() -> Node:
 	return get_parent().get_parent()
+
+
+# ---------------------------------------------------------------- the shooter modes (1.30.0)
+
+## One of the shooter modes is on (Gunner and Firefight have the say).
+func gunning() -> bool:
+	return _built and is_inside_tree() and _game().gunning()
+
+
+func slot_of(gun: int) -> int:
+	return 0 if gun >= 0 and gun == gun_a else (1 if gun >= 0 and gun == gun_b else -1)
+
+
+func mag_of(gun: int) -> int:
+	return [0, mag_a, mag_b][slot_of(gun) + 1]
+
+
+func spare_of(gun: int) -> int:
+	return [0, spare_a, spare_b][slot_of(gun) + 1]
+
+
+func is_better(gun: int) -> bool:
+	return better & (1 << maxi(gun, 0)) != 0
+
+
+func mag_full(gun: int) -> int:
+	return Arsenal.mag(gun, is_better(gun))
+
+
+## Server: the rounds of one of the guns.
+func set_rounds(gun: int, mag: int, spare: int) -> void:
+	if slot_of(gun) == 0:
+		mag_a = mag
+		spare_a = spare
+	elif slot_of(gun) == 1:
+		mag_b = mag
+		spare_b = spare
+
+
+func reload_takes() -> float:
+	return float(Arsenal.of(weapon)["reload"]) * (PH.PERK_QUICK_LOAD if Perks.has(perks, Perks.QUICK) else 1.0)
+
+
+## The server has counted a shot of ours, or a shell went into the shotgun.
+func _count_round(gun: int, was: int, now: int) -> void:
+	if gun != weapon:
+		return
+	_unseen = maxi(_unseen - maxi(was - now, 0), 0)
+	if reloading and gun == Arsenal.SHOTGUN and now > was and is_inside_tree():
+		Sfx.play_at(self, "shell_in", global_position + Vector3.UP * 1.2, -3.0)
+
+
+func _show_reload(on: bool) -> void:
+	var ours := on and gunner != null and gunner.began()
+	if hands and not ours:
+		hands.reload(on, mag_of(weapon) <= 0, reload_takes())
+	if _reload_snd and _reload_snd.is_valid():
+		_reload_snd.kill()
+	_reload_snd = null
+	if weapon == Arsenal.SHOTGUN:
+		if not on and alive:
+			Sfx.play_at(self, "pump", global_position + Vector3.UP * 1.2, -5.0)
+		return
+	if not on:
+		return
+	var empty := mag_of(weapon) <= 0
+	var k := reload_takes() / PH.AK_RELOAD_TIME
+	var last := str(["bolt", "", "rifle_bolt", "slide", "smg_rack"][weapon])
+	_reload_snd = create_tween()
+	for step: Array in [[0.22, "mag_out", -2.0], [0.88, "mag_in", -1.0], [0.40, last, -1.0]]:
+		if str(step[1]) == last and not empty:
+			continue
+		_reload_snd.tween_interval(float(step[0]) * k)
+		_reload_snd.tween_callback(func() -> void:
+			Sfx.play_at(self, str(step[1]), global_position + Vector3.UP * 1.2, float(step[2])))
+
+
+## Owner: the keys that do something else in the shooter modes. True = it was one of them.
+func _fight_key(event: InputEvent) -> bool:
+	var fight: Firefight = _game().fight
+	if event.is_action_pressed("use"):
+		fight.use_pressed(self)
+		return true
+	if event.is_action_pressed("scanner"):
+		gunner.other()
+		return true
+	if event.is_action_pressed("clone"):
+		gunner.bash()
+		return true
+	if event.is_action_pressed("taunt") or event.is_action_pressed("throw_voice"):
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		gunner.wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		return true
+	return false
+
+
+## HUD: the scope fills the picture (`fov` = the field of view it is drawn with).
+func scoped_in(fov: float) -> bool:
+	return zoomed and fov < (PH.SNIPER_ZOOM_FOV if armed else Settings.fov * 0.3) + 12.0
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_bash() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().fight.bash(self)
+
+
+## Server -> the owner: these guns are yours now; the first one is in your hands.
+@rpc("any_peer", "call_local", "reliable")
+func take_guns(a: int, b: int, hold: int) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	gun_a = a # (the synced values may be a moment behind)
+	gun_b = b
+	if gunner != null:
+		gunner.armed_with(hold)
 
 
 # ---------------------------------------------------------------- test bot (--bot)

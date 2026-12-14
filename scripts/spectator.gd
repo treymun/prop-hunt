@@ -253,7 +253,9 @@ func _watch(to: Node) -> void:
 	_auto = true
 	_looks.clear()
 	if to != null and not to.is_multiplayer_authority():
-		(to.get_node("InputSync") as MultiplayerSynchronizer).synchronized.connect(_look_came)
+		var its := to.get_node("InputSync") as MultiplayerSynchronizer
+		if not its.synchronized.is_connected(_look_came): # (in the shooter modes one is out more than once)
+			its.synchronized.connect(_look_came)
 
 
 ## Everything of theirs back the way it was.

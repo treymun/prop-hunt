@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 	var me: Node = game.local_player()
 	if me != null and Net.args.has("kit-test") and game.phase == PH.Phase.HUNTING and fmod(game.time_left, 6.0) < delta: # test hook
 		use(me)
-	if me == null or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HIDING or _asked_round == game.round_num:
+	if me == null or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HIDING or _asked_round == game.round_num or game.gunning():
 		return
 	_asked_round = game.round_num
 	if Net.args.has("kit"): # test hook: --kit=N
@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 ## Owner: choose this round's tool (number keys under the blindfold).
 func pick(kind: int, by_hand := true) -> void:
 	var me: Node = game.local_player()
-	if me == null or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HIDING or kind < 0 or kind >= NAMES.size():
+	if me == null or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HIDING or kind < 0 or kind >= NAMES.size() or game.gunning():
 		return
 	if by_hand:
 		if kind == me.kit:
@@ -94,7 +94,7 @@ func _ask(kind: int) -> void:
 	if not multiplayer.is_server():
 		return
 	var p: Node = game.get_player(multiplayer.get_remote_sender_id())
-	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HIDING or kind < 0 or kind >= NAMES.size():
+	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HIDING or kind < 0 or kind >= NAMES.size() or game.gunning():
 		return
 	give(p, kind)
 	print("[PH] %s takes along: %s" % [p.display_name, NAMES[kind]])

@@ -110,7 +110,7 @@ func _dress(_m: Material) -> void:
 
 func _wear(look: String) -> void:
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
-		mi.visible = str(mi.name) in (WEARS[look.trim_suffix(SICK)] as Array)
+		mi.visible = str(mi.name) in (WEARS[bare(look)] as Array)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 3.0
 		var part := str(mi.name)
@@ -123,19 +123,28 @@ func _wear(look: String) -> void:
 			mi.set_surface_override_material(0, _look_material(part, look))
 
 
+## The look without what was added to its name: SICK, or ":rrggbb", a shirt dyed in that colour (the shooter modes' sides).
+static func bare(look: String) -> String:
+	return look.get_slice(":", 0).trim_suffix(SICK)
+
+
 static func _look_material(part: String, look: String) -> Material:
 	var key := part
+	var dyed := look.get_slice(":", 1) if ":" in look else ""
+	look = look.get_slice(":", 0)
 	if part == "Hands" or part == "Forearms":
 		key = "skin_" + look
 	elif part == "Buttons":
 		key = "button"
+	elif part == "Sleeves" and dyed != "":
+		key += ":" + dyed
 	elif part == "Sleeves" and look.ends_with(SICK):
 		key += SICK
 	if _looks.has(key):
 		return _looks[key]
 	var m := StandardMaterial3D.new()
 	var sick := key.ends_with(SICK)
-	match key.trim_suffix(SICK):
+	match bare(key):
 		"skin_tee", "skin_tie", "skin_laststand":
 			m.albedo_texture = load(DIR + key.trim_suffix(SICK) + ".jpg")
 			if sick:
@@ -157,7 +166,7 @@ static func _look_material(part: String, look: String) -> Material:
 			m.rim = 0.12
 			m.rim_tint = 0.7
 		"Sleeves":
-			m.albedo_color = Color(0.20, 0.38, 0.07) if sick else Color(0.175, 0.175, 0.20)
+			m.albedo_color = Color(0.20, 0.38, 0.07) if sick else (Color(0.175, 0.175, 0.20) if dyed == "" else Color.html(dyed) * 1.15)
 			m.albedo_texture = cloth()[0]
 			m.normal_enabled = true
 			m.normal_texture = cloth()[1]

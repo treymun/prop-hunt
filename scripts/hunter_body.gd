@@ -428,6 +428,14 @@ func throw() -> void:
 	_throw = 0.0
 
 
+var _bash := -1.0 # 0..1 through a blow with the gun
+var _dt := 0.016
+
+
+func bash() -> void:
+	_bash = 0.0
+
+
 func wave() -> void:
 	if _wave < 0.0:
 		_wave = 0.0
@@ -454,6 +462,7 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	if _dead >= 0.0:
 		return
 	_t += delta
+	_dt = delta
 	var went := Vector3(vel.x, 0, vel.z) * delta
 	var rate := angle_difference(_yaw_was, yaw) / maxf(delta, 0.001)
 	_yaw_was = yaw
@@ -947,6 +956,13 @@ func _gun_arms(breathe: float, left: float) -> void:
 		rl * 0.45 + low * 0.24 + pm * (0.12 if gun_kind == 2 else 0.05) + swing * 0.14 + _lag * 0.3)
 	var off := Vector3(-low * 0.02 - _low * 0.03 + swing * 0.05, -low * 0.15 - raise * 0.06 - rl * 0.03 + absf(run) * 0.008 - thump * 0.025,
 		_kick * 0.75 - low * 0.05 - _low * 0.03) # (clear of the upper arm)
+	if _bash >= 0.0:
+		_bash += _dt / 0.46
+		var blow := sin(clampf(_bash, 0.0, 1.0) * PI)
+		rot += Vector3(0.12, 1.15, 0.45) * blow
+		off += Vector3(-0.10, 0.05, -0.26) * blow
+		if _bash >= 1.0:
+			_bash = -1.0
 	var rb := Basis.from_euler(rot)
 	var g := Transform3D(rb, at + rb * off) * Transform3D(Basis.IDENTITY, -_sh)
 	mount.transform = g * _mount_rest

@@ -13,6 +13,7 @@ signal changed # on this screen: who runs the match, or what we may change, is d
 ## setting behind it, the kind of value and its range. The welcome message and bots stay with the admin.
 const KEYS := {
 	"map": {"var": "map_id", "saved": "host_map", "type": TYPE_INT, "lo": 0, "hi": 1000}, # (clamped to the maps there are)
+	"mode": {"var": "mode", "saved": "host_mode", "type": TYPE_INT, "lo": 0, "hi": 5},
 	"hide_time": {"var": "hide_time", "saved": "host_hide_time", "type": TYPE_FLOAT, "lo": 5.0, "hi": 900.0},
 	"hunt_time": {"var": "hunt_time", "saved": "host_hunt_time", "type": TYPE_FLOAT, "lo": 30.0, "hi": 900.0},
 	"hunt_auto": {"var": "hunt_auto", "saved": "host_hunt_auto", "type": TYPE_BOOL},
@@ -25,7 +26,7 @@ const KEYS := {
 	"low_gravity": {"var": "low_gravity", "saved": "host_low_gravity", "type": TYPE_BOOL},
 	"weather": {"var": "weather", "saved": "host_weather", "type": TYPE_INT, "lo": 0, "hi": 2},
 }
-const COMMANDS := ["start", "map", "hide", "hunt", "ratio", "rounds", "foundjoin", "infection", "laststand", "night",
+const COMMANDS := ["start", "map", "mode", "hide", "hunt", "ratio", "rounds", "foundjoin", "infection", "laststand", "night",
 	"gravity", "weather", "help"] # chat commands the first player may use
 const REBUILD_WAIT_MS := 2000 # a map or night change rebuilds the map for everybody: at most one in this time
 
