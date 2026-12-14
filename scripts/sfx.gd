@@ -334,12 +334,13 @@ static func bus(bus_name: String) -> StringName:
 	return StringName(bus_name) if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
 
 
-## A given variation of a sound (0 = the file <name>_1), or null when there is none: lines whose words matter.
+## Loads what is heard in the moment a prop is found, while the map loads (Fx.warm).
 static func ready_for_fight() -> void:
 	for kind: String in SUDDEN:
 		stream(kind)
 
 
+## A given variation of a sound (0 = the file <name>_1), or null when there is none: lines whose words matter.
 static func variant(kind: String, i: int) -> AudioStream:
 	stream(kind) # loads all of them
 	var list: Array = _variants.get(kind, [])

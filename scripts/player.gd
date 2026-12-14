@@ -1786,6 +1786,9 @@ func apply_knockback(dir: Vector3) -> void:
 
 ## Local-only health readout above a prop, shown to the hunter who just hit it.
 func show_health_tag(hp: int, max_hp: int) -> void:
+	if hp <= 0: # found: what is left of the prop says it, a red 0 over the one who falls out only hides them
+		_health_tag_left = minf(_health_tag_left, 0.01)
+		return
 	if _health_tag == null:
 		_health_tag = Label3D.new()
 		_health_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED

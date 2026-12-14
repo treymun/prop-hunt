@@ -2099,6 +2099,15 @@ func _cast_shot(shooter: Node, origin: Vector3, to: Vector3, rewound: Array) -> 
 	return hit
 
 
+## Where a shot that hit `who` at `at` sits on them now: it was tested against where the shooter saw them, up to a metre behind a running prop,
+## and the prop breaks where it is.
+func _hit_now(who: Node3D, at: Vector3, rewound: Array) -> Vector3:
+	for r: Array in rewound:
+		if r[0] == who:
+			return at + who.global_position - (r[3] as Transform3D).origin
+	return at
+
+
 ## Server: a hunter asked to fire. Ray(s) cast in the server's world.
 func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> void:
 	if phase != PH.Phase.HUNTING or not shooter.alive:
@@ -2184,7 +2193,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_note_find(shooter.display_name)
 				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
-				_death_fx.rpc(c.global_position, c.peer_id, to - origin, 0.3, to)
+				_death_fx.rpc(c.global_position, c.peer_id, to - origin, 0.3, _hit_now(c, to, moved))
 				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, c.form_name()], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 				play.note_kill(shooter, c, "AK-47")
@@ -2293,7 +2302,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_note_find(shooter.display_name)
 			shooter.finds += 1
 			_notify.rpc_id(shooter.peer_id, "kill")
-			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin, 1.0 if hit_pos.distance_to(origin) < 6.0 else 0.5, hit_pos, "shot")
+			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin, 1.0 if hit_pos.distance_to(origin) < 6.0 else 0.5, _hit_now(p, hit_pos, moved), "shot")
 			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					p.form_name()], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
