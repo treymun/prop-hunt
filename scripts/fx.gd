@@ -658,16 +658,17 @@ static func prepare_break(id: int) -> PropBreak.Kit:
 	return PropBreak.kit(id)
 
 
-static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
+## Every surface of a prop's look: [its corners, where, its material]. `corners` false = leave them out: the graphics card has to hand them over.
+static func _collect(n: Node, xf: Transform3D, out: Array, corners := true) -> void:
 	var here := xf
 	if n is Node3D:
 		here = xf * (n as Node3D).transform
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			out.append([mi.mesh.surface_get_arrays(s), here, mi.get_active_material(s)])
+			out.append([mi.mesh.surface_get_arrays(s) if corners else [], here, mi.get_active_material(s)])
 	for c in n.get_children():
-		_collect(c, here, out)
+		_collect(c, here, out, corners)
 
 
 ## Threads still cutting props must finish before the game goes away.
@@ -803,6 +804,7 @@ static func warm(parent: Node3D, night := false) -> void:
 	if off() or _warmed == Materials.quality():
 		return
 	_warmed = Materials.quality()
+	Sfx.ready_for_fight()
 	for k in ["smoke", "fire", "glow"]:
 		_mesh.erase(k) # quality may have changed the materials
 	for t in ["puff", "glow", "star0", "star1", "star2", "star3", "scorch", "crack", "web"]:
@@ -838,6 +840,10 @@ static func warm(parent: Node3D, night := false) -> void:
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
 	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	for slot in PropLibrary.HUNTER_MODELS.size(): # and whoever falls out of the first prop that is found (a late joiner has seen nobody yet)
+		var who := PropLibrary.make_lobby_visual(slot)
+		holder.add_child(who)
+		who.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_callback(holder.queue_free)

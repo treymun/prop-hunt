@@ -135,6 +135,10 @@ class Kit extends RefCounted:
 	var looks: Array = [] # per surface of the prop: its material
 	var waiting := false # still on its way from the disk
 
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and waiting: # (the loader keeps what nobody fetches)
+			ResourceLoader.load_threaded_get(BreakData.path(id))
+
 
 static var _kits := {} # prop id -> WeakRef of its Kit
 static var _recent: Array = [] # the last few, kept for whoever breaks next
@@ -181,13 +185,14 @@ static func kit(id: int) -> Kit:
 		k = Kit.new()
 		k.id = id
 		_kits[id] = weakref(k)
+		var ours := ResourceLoader.exists(BreakData.path(id))
 		var vis := PropLibrary.make_visual(id)
 		var src: Array = []
-		Fx._collect(vis, Transform3D(), src)
+		Fx._collect(vis, Transform3D(), src, not ours)
 		for part: Array in src:
 			k.looks.append(part[2])
 		vis.free()
-		if ResourceLoader.exists(BreakData.path(id)):
+		if ours:
 			k.waiting = ResourceLoader.load_threaded_request(BreakData.path(id)) == OK
 		else:
 			BreakFallback.start(k, src)
