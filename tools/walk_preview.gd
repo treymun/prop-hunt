@@ -15,8 +15,8 @@ const CHANGES := ["0>f6", "0>r6", "0>l6", "f6>0", "r6>0", "l6>0", "r6>l6", "l6>r
 	"0>t90", "0>t-120", "r3.3c>l3.3c", "0>f3.3c", "f9.5>0", "r3>0"]
 const LIMITS := {
 	"spread": 0.8, # m between the ankles, sideways, at 6 m/s and less
-	"slide": 0.05, # m a foot slides during one step on the floor
-	"sink": 0.03, # m a sole goes into the floor
+	"slide": 0.04, # m a foot slides during one step on the floor
+	"sink": 0.01, # m a sole goes into the floor
 	"knee": 62.0, # degrees between where a bent knee and its foot point
 	"twist": 68.0, # degrees between hips and chest
 	"legs": 0.055, # m between the middle lines of the two legs
@@ -170,10 +170,11 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 			if out.length() > 0.06 and foot.length() > 0.3:
 				m["knee"] = maxf(m["knee"], rad_to_deg(out.angle_to(foot)))
 			# soles: the lower of toe and heel
-			var toe: Vector3 = b._d[f] * b._toe(f)
-			var heel: Vector3 = b._d[f] * Vector3(b._j[f].x, 0.035, b._j[f].z + 0.06)
+			var flat: Basis = b._level[s].inverse()
+			var toe: Vector3 = b._d[f] * (b._j[f] + flat * Vector3(0, -b._high[s], -HunterBody.TOE))
+			var heel: Vector3 = b._d[f] * (b._j[f] + flat * Vector3(0, -b._high[s], HunterBody.HEEL))
 			var low := (toe if toe.y < heel.y else heel)
-			var d := low.y - 0.035
+			var d := low.y
 			m["sink"] = maxf(m["sink"], -d)
 			var spot := w.world() * low
 			if d < 0.012:
@@ -203,6 +204,8 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 		var over: bool = m[k] < LIMITS[k] if k == "legs" else m[k] > LIMITS[k]
 		if k == "spread" and (legs.size() > 1 or (legs[0]["vel"] as Vector3).length() > 6.5): # (sprinting, or caught by a sudden turn)
 			over = m[k] > LIMITS[k] + 0.15
+		if k == "slide" and legs.size() > 1: # (from full speed to the other side in a moment)
+			over = m[k] > LIMITS[k] + 0.02
 		if k == "snap":
 			var most: float = LIMITS[k] + (legs[0]["vel"] as Vector3).length() * 0.012
 			if legs.size() > 1: # (a player's speed changes at once, and the feet on the floor stay behind at once)

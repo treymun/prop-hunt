@@ -42,6 +42,10 @@ const STOP_RATE := 2.6 # strides a second when stopping: the last steps come qui
 const CREEP_UP := 0.12 # metres the hips are higher when walking crouched than when crouching still
 const TOE := 0.155 # the foot rolls over this point, so far before the ankle, and lands on the heel, so far behind it
 const HEEL := 0.07
+## The models do not stand flat: for each foot where the shoe points, how far its toes must come up (radians) and how high
+## the ankle is over the floor then (metres).
+const SOLES := {"hunter_tie": [[0.51, 0.07, 0.077], [-0.21, 0.05, 0.079]], "hunter_tee": [[0.44, 0.115, 0.068], [-0.16, 0.045, 0.077]],
+	"laststand": [[0.51, -0.015, 0.086], [-0.28, 0.005, 0.083]]}
 
 ## The person: their texture, a dyed shirt in the lobby, and a face that moves (1.27.0). The face is painted on the skin,
 ## so tools/bake_faces.py drew a shut-eyed, a grinning and a shocked one; UV2 says where on those pictures a point of
@@ -84,7 +88,7 @@ void fragment() {
 	SPECULAR = mix(0.5, 0.3, dyed);
 }"
 
-static var _mats := {} # texture -> plain material (the vertex colour is only a shirt mask)
+static var _mats := {} # [the model's material, shirt colour or -1] -> ours
 static var _poses := {} # HandPoses.FINGERS, packed
 
 var sk: Skeleton3D
@@ -100,6 +104,9 @@ var _j: PackedVector3Array = [] # rest joint positions
 var _d: Array[Transform3D] = [] # this frame's deltas
 var _mount_rest := Transform3D.IDENTITY
 var _sh := Vector3.ZERO # between the shoulders, at rest
+var _level: Array[Basis] = [] # puts each sole flat on the floor (SOLES)
+var _high: Array[float] = []
+var _floats := 0.0 # metres the model hangs over the floor
 var _f_bone := [PackedInt32Array(), PackedInt32Array()] # finger bones, left and right hand
 var _f_base := [[], []] # each finger's first joint when straight, in the hand
 var _f_now := [PackedFloat32Array(), PackedFloat32Array()] # the angles the fingers have now
@@ -207,6 +214,10 @@ func _bind(m: Node) -> void:
 			_f_base[s].append(r0 * Quaternion(Vector3.RIGHT, deg_to_rad(HandPoses.REST[f * 3])))
 		_f_now[s] = fingers("relax")
 	_sh = (_j[B.UAL] + _j[B.UAR]) * 0.5
+	for s: Array in SOLES[who(mesh)]:
+		_level.append(Basis(Basis(Vector3.UP, s[0]) * Vector3.RIGHT, s[1]))
+		_floats += (_j[B.FR if _high.size() > 0 else B.FL].y - s[2]) * 0.5
+		_high.append(s[2])
 	_stand_still()
 	mesh.extra_cull_margin = 0.6
 	MapWeather.dry(mesh)
@@ -240,6 +251,11 @@ static func fingers(pose: String) -> PackedFloat32Array:
 	return _poses[pose]
 
 
+static func who(mi: MeshInstance3D) -> String:
+	var from := (mi.mesh.resource_path + (mi.owner.scene_file_path if mi.owner else "")).to_lower()
+	return "hunter_tee" if from.contains("tee") else ("laststand" if from.contains("laststand") else "hunter_tie")
+
+
 ## The model's own clothes.
 static func plain_material(mi: MeshInstance3D) -> Material:
 	return _person_material(mi, Color.WHITE, false)
@@ -263,10 +279,10 @@ static func _person_material(mi: MeshInstance3D, c: Color, dyed: bool) -> Materi
 		m.set_shader_parameter("tex", src.albedo_texture)
 		m.set_shader_parameter("dyed", 1.0 if dyed else 0.0)
 		m.set_shader_parameter("shirt", c)
-		var who := (mi.mesh.resource_path + (mi.owner.scene_file_path if mi.owner else "")).to_lower()
-		m.set_shader_parameter("level", 0.29 if who.contains("tee") else 0.1)
-		m.set_shader_parameter("red_shirt", 1.0 if who.contains("tee") else 0.0)
-		m.set_shader_parameter("faces", load("res://assets/hunters/face_%s.png" % ("hunter_tee" if who.contains("tee") else ("laststand" if who.contains("laststand") else "hunter_tie"))))
+		var body := who(mi)
+		m.set_shader_parameter("level", 0.29 if body == "hunter_tee" else 0.1)
+		m.set_shader_parameter("red_shirt", 1.0 if body == "hunter_tee" else 0.0)
+		m.set_shader_parameter("faces", load("res://assets/hunters/face_%s.png" % body))
 		_mats[key] = m
 	return _mats[key]
 
@@ -467,7 +483,7 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	var lean := clampf(-_move.z, -9.5, 9.5) / 9.5 * 0.2 * (1.0 - _crouch * 0.6) + _crouch * 0.5 + creep * 0.2 + _air * 0.1 - _push.z
 	var side := clampf(_move.x, -9.5, 9.5) / 9.5 * 0.1 + _push.x
 	lean += -_dip * 0.9
-	var hips_at := _j[B.HIPS] + Vector3(sway, -drop, _crouch * 0.1) + shift
+	var hips_at := _j[B.HIPS] + Vector3(sway, -drop - _floats, _crouch * 0.1) + shift
 	hips_at.y -= _reach_down(delta, hips_at)
 	# The hips face where the legs go and roll a little with every step; the trunk leans as a whole, whichever way they face.
 	var hips := Basis.from_euler(Vector3(-lean * 0.35 + _flinch.z * 0.12, 0, -side * 0.5 - sway * 0.8 - _flinch.x * 0.1)) \
@@ -733,7 +749,7 @@ func _stand_feet(delta: float) -> void:
 ## Where the ankle is when the foot is tipped by `pitch`: it rolls over the toes or stands on the heel, the sole never sinks in.
 func _ankle(i: int) -> Vector3:
 	var pitch: float = _foot_pitch[i]
-	var a := _j[B.FL if i == 0 else B.FR].y
+	var a := _high[i]
 	var pivot := Vector3(0, -a, -TOE if pitch < 0.0 else HEEL)
 	var off := pivot - Basis(Vector3.RIGHT, pitch) * pivot
 	return (_foot[i] as Vector3) + Vector3(0, a, 0) + Basis(Vector3.UP, _foot_yaw[i]) * off
@@ -768,7 +784,7 @@ func _legs() -> void:
 		pos = pos.lerp(air_pos, _air)
 		fpitch = lerpf(fpitch, -0.55, _air)
 		fyaw = lerp_angle(fyaw, _hip_yaw, _air)
-		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0))
+		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0)) * _level[i]
 		var pole := Basis(Vector3.UP, lerp_angle(_hip_yaw, fyaw, 0.6) - sgn * (0.08 + 0.3 * _crouch * (1.0 - _walk * 0.6))) * Vector3.FORWARD
 		if not _down[i]: # in the air a knee never locks straight: it would snap when it bends again
 			var long := (_j[ul].distance_to(_j[ul + 1]) + _j[ul + 1].distance_to(_j[ul + 2])) * 0.985
