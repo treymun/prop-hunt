@@ -449,10 +449,15 @@ Barrel, Cactus). Keep to it when you add something.
     whatever `shadow_caster_mask` says. Zombies, and people while zombies are played, throw none; a soft `Decal` lies under them instead, the same on every quality level.
   - *Shop things* are put at the walls by the bake (`nav_bake._things`, from `HordePlan.THINGS`): never type their places by hand, name a room (and a point to be near).
     `--horde-look=DIR` photographs every one of them, then closes.
-  - *The dark* (`HordeGloom`) changes exposure, not lamps, so that Low, Medium and High show the same.
+  - *The dark* (`HordeGloom`) changes exposure, a few stuttering lamps and the strongest lamps of small rooms (`LAMP_MOST`), never anything that belongs to
+    one quality level, so that Low, Medium and High show the same. It puts everything back when the mode ends; a new map starts from its own light.
+  - *No safe spots:* whoever stands where no way leads (a rack, a container, a car) gets jumped at (`LEAP`: `_out_of_reach`, `_leap`, `_fly`). A beast off the
+    floor has `perch` > 0 and is left alone by the floor snap and the pushing.
+  - *Never empty-handed:* after each wave and after getting up the pistol has at least `PISTOL_LEAST` rounds.
 - **Springs** that move bodies (`HunterBody._spring`) take long frames in small steps. A plain `v += ...` explodes when a far body is only stepped every few frames.
 - **Test switches:** `--mode=tdm|ffa|room|bomb|zombies`, `--goal=N`, `--fight-time=S`, `--ready-time=S`, `--side=red|blue`, `--spawn-pair=N`, `--wave=N`, `--cash=N`, `--doors=255`,
-  `--horde-trace` (frame times every 4 s), `--open-help=PAGE`, `--ask-practice`.
+  `--horde-trace` (frame times every 4 s; on a server where every zombie and person is), `--gloom-trace`, `--start-at=X,Y,Z` (Zombies: everybody begins there),
+  `--bot-stands` (Zombies bot: shoots but never walks), `--open-help=PAGE`, `--ask-practice`.
 
 ### Rules of the 1.29.0 features
 - **The taunt fuse (`TauntClock`, node `TauntClock` of the game).** The server keeps one moment per quiet prop. They are spread out and in a random order

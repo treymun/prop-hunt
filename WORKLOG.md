@@ -2109,3 +2109,19 @@ The owner decided to publish what was finished. **In it:** the lobby between rou
 short stutters of 50 to 80 ms when you are found. Not measured: whether the taunt fuse makes hunters win more often.
 Checks: the full smoke test on the joined code, two scenarios at a time (DU and O a second time: DU's test sniper had been drawn as a hunter, which `--duel-last` now prevents; O had met a port in use);
 a filmed bot match (House, Playground) and one without a picture, no script errors; props with the old and the new pictures side by side: the same.
+
+## 2026-12-14 - 1.30.0 in the works: five shooter modes (Claude; on the branch `fps-modes`, not released)
+Owner: "i was thinking stuff like team deathmatch, zombies like cod etc, not prop hunt stuff", then "Do all and make sure they are all fun and high quality, you are the decider". Prop hunt
+is one of six modes now and has not changed: its numbers, guns and rules are its own.
+- **Team Deathmatch** (red against blue, 30 to 75 kills by how many play), **Free for All** (15 to 30), **Hold the Room** (a marked room scores for whoever stands in it alone, it moves; to 120),
+  **Bomb** (plant or stop it, 40 s fuse, one life a round, sides change; first to 4) and **Zombies** (waves, a big one every fifth, as long as you last).
+- **Guns:** a pistol and a submachine gun beside the AK-47, shotgun and sniper rifle, all in both hands, each with its own reload. Hits count by head, chest and legs; health comes back; nobody is
+  born in front of an enemy.
+- **Zombies:** points for hits, guns on the walls, ways to open, four drinks, a mystery crate, a bench that makes guns better, presents (full rounds, one shot kills, double points, all gone),
+  getting friends up. Six kinds of bodies; they climb out of the floor, claw, scream, charge. They walk on floors baked for every map and jump at whoever climbs on a rack to be safe.
+  Best with one to four, eight can play.
+- **Where to pick it:** Practice asks "What do you want to play?"; a host picks under Esc > Match or with `/mode`. Two new help pages. The server list shows the mode.
+- **Bots** play every mode: they aim, take cover, hold rooms, plant and defuse, shop, open ways and get friends up.
+- **Sounds and voices** are new ones from ElevenLabs, the zombies, guns and shop things from Tripo. All of it is in the project; nothing is asked for while playing.
+- **Found while testing and fixed:** zombies could not reach racks, containers and cars (cheap safe spots); a second Zombies game in a row had no dark mood; a white corridor of the Warehouse was as
+  bright as day; bots without rounds stood still; the chat lay over the points; moving bodies near lamps halved the frame rate (they throw no shadow in Zombies).
