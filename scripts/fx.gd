@@ -953,6 +953,10 @@ static func warm(parent: Node3D, night := false) -> void:
 		mi.material_overlay = m
 		holder.add_child(mi)
 		mi.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	# the Last Stand sniper comes in the middle of a fight: their model, clothes and rifle are loaded by then
+	var sniper := PropLibrary.make_laststand_visual()
+	holder.add_child(sniper)
+	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_callback(holder.queue_free)

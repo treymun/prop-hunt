@@ -378,6 +378,7 @@ func _ready() -> void:
 		_heartbeat.bus = Sfx.bus("Effects")
 		add_child(_heartbeat)
 	_apply_form()
+	Net.roster_changed.connect(_new_shirt)
 
 
 ## -1 = human (lobby, hunter, the armed Last Stand sniper), otherwise an index into PropLibrary.
@@ -412,7 +413,8 @@ func _apply_form() -> void:
 	var height := _form_height(form)
 	var coll_height := (1.1 if crouching else height) if form < 0 else height
 	var label: int = _game().tin_label(peer_id, form) if form >= 0 else 0
-	var key := "%d/%d/%s/%d/%d" % [form, team, armed, look, label]
+	var slot := _lobby_slot() if form < 0 and not armed and team != PH.Team.HUNTER else 0
+	var key := "%d/%d/%s/%d/%d/%d" % [form, team, armed, look, label, slot]
 	if key != _visual_key:
 		_visual_key = key
 		var morphing := form >= 0 and prop_anim != null and prop_anim.form != form and alive and not Fx.off()
@@ -434,7 +436,7 @@ func _apply_form() -> void:
 			elif team == PH.Team.HUNTER:
 				body = PropLibrary.make_hunter_visual(look, weapon)
 			else:
-				body = PropLibrary.make_lobby_visual(_lobby_slot())
+				body = PropLibrary.make_lobby_visual(slot)
 				_wave_in = randf_range(0.6, 1.6) # hello
 			model.add_child(body)
 			body.dress_up(wear)
@@ -1134,6 +1136,12 @@ func _lobby_slot() -> int:
 	var ids := Net.players.keys()
 	ids.sort()
 	return maxi(ids.find(peer_id), 0)
+
+
+## Somebody came or left. (The list of players often comes after the people themselves, and then all of them wore the first shirt.)
+func _new_shirt() -> void:
+	if body != null and team == PH.Team.NONE and not armed:
+		_apply_form()
 
 
 ## Something else was picked in the locker.
