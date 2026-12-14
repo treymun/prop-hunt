@@ -121,6 +121,12 @@ function Wait-All($runs, [int]$seconds) {
 
 function Read-Log($run) { return ((Get-Content $run.Log, "$($run.Log).err" -Raw) -join "`n") }
 
+# Waits until a run's log says something (a busy PC takes its time), $seconds at most.
+function Wait-Text($run, [string]$pattern, [int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end -and (Read-Log $run) -notmatch $pattern) { Start-Sleep -Milliseconds 300 }
+}
+
 $fail = @()
 function Check([bool]$ok, [string]$what) { if (-not $ok) { $script:fail += $what } }
 
@@ -1251,11 +1257,11 @@ if ($Only -eq "" -or $Only -eq "LB") {
     $port = 32000 + (Get-Random -Maximum 150)
     $s = Start-Godot "LB_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--autostart=3",
         "--lobby-countdown=60", "--hide-time=3", "--hunt-time=6", "--last-stand=0", "--away-after=20", "--slow-build=5",
-        "--admin-password=smokeLB", "--quit-after-rounds=2", "--quit-after=130")
+        "--admin-password=smokeLB", "--quit-after-rounds=2", "--quit-after=145")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect", "--quit-after=126")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect", "--quit-after=140")
     $a = Start-Godot "LB_ann" (@("--name=Ann", "--bot-ready", "--login=smokeLB", "--over-chat=/night_on") + $opts)
-    Start-Sleep -Seconds 3 # (Ann is the first one in: for her a second press would start the round)
+    Wait-Text $s "Ann joined" 40 # (she is the first one in: whoever is starts the round with a second press)
     $x = Start-Godot "LB_dan" (@("--name=Dan", "--away-test") + $opts) # never touches anything
     # Bea is the last one to press, when Dan is away already; takes it back, and presses again.
     $b = Start-Godot "LB_bea" (@("--name=Bea", "--bot-ready=26,28,31", "--bot-vote=6") + $opts)
@@ -1266,10 +1272,10 @@ if ($Only -eq "" -or $Only -eq "LB") {
     Start-Sleep -Seconds 2
     $opts2 = @("--join=127.0.0.1", "--port=$($port + 200)", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=66")
     $h = Start-Godot "LB_hold_eve" (@("--name=Eve", "--open-menu=5", "--menu-closes=9") + $opts2)
-    Start-Sleep -Seconds 1
+    Wait-Text $s2 "Eve joined" 40
     $h2 = Start-Godot "LB_hold_fay" (@("--name=Fay") + $opts2)
     $all = @($s, $x, $a, $b, $c, $s2, $h, $h2)
-    Wait-All $all 140
+    Wait-All $all 150
     Show $all
     $st = Read-Log $s
     $lobby = ($st -split "phase -> Hiding")[0]
