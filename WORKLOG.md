@@ -2061,3 +2061,28 @@ Owner: "Do all" (the ideas after 1.28.0). This part: what it feels like to be th
 - **Hit while frozen:** the speed burst ran out before one had found the freeze key. Now a movement key breaks you out and the burst starts with that step.
 - Found on the way: the winners' picture drove its camera into the winner when the vote went on for long (`_film_winners`).
 New sounds: `fuse_loop`, `fuse_out`, `turn_step` (made in code, no credits).
+
+## 2026-12-14 - 1.29.0 in the works: props that break properly (Claude)
+Owner: "Do all" (the ideas after 1.28.0). This part: what is left of a prop when its player is found.
+- **Real pieces for all 161 props.** Until now a prop fell into lumps of its surface, open at the cuts and paper thin. Now each one is cut beforehand into 4 to 32 closed pieces (3224 in all) with
+  the right stuff inside: wood splits along the grain into boards with raw wood, metal sheet bends and dents and has bare edges, china, clay and glass go to shards, plastic to curved shells, cardboard to
+  flat sheets, cushions and chairs show foam, a teddy stuffing, a watermelon its flesh, pots spill soil, machines a circuit board and wires, bins and fridges what was in them. Bread falls into slices.
+- **How they fly** depends on the shot: a bullet pops the prop round the hole, the shotgun blows it away, a grenade scatters it from its own side. Pieces spin, bounce by what they are made of, tip over and lie
+  still, and are gone after two seconds as before. They slide out of the way of the person who tumbles out, and of the camera that looks at them. The death film, the kill camera and the play of the round use the same ones.
+- **A tool for it:** `python tools/bake_breaks.py "Name"` cuts, packs and checks (Blender, about a minute for all, the same result every time); one line a prop in `tools/blender/break_recipes.py`. `tools/break_preview.gd`
+  draws every prop breaking. A new prop without pieces still breaks, into rougher ones cut while the game runs. `tools/break_check.gd` (smoke HB) sees missing, open, thin, inside-out or misplaced pieces.
+- **Found with it, older than this part:**
+  - The first person who falls out of a prop fades 2.3 s after the shot, and their see-through look was compiled in that moment. In a test scene without a match that froze the picture for 0.8 to 3 s, every time; in
+    matches of the old game the longest frame at that moment was 142 ms, with other programs running. It is ready with the map now.
+  - The sounds of a prop breaking were read from the disk in the moment it broke (80 ms here with other programs running, now under 1 ms), as were the first shots and hits.
+  - The person in the Last Stand clothes who falls out of every third prop was given a rifle first, which was thrown away at once: 36 ms.
+  - Chips and splinters of everything that is hit came out far too pale: their colour was taken for another kind of number.
+Looked at: all 161 props breaking, from two sides, several times over while they were made; with a person inside for the three ways to be shot; Low, Medium and High next to each other; two filmed deaths in bot matches.
+Measured, alone on this PC, 1600x900, High, House: in a match (bots, host) the worst frame when four props break at once went from 123, 62 and 84 ms to 29, 34 and 35 ms, when one breaks from 58 and 51 ms to under
+25 ms. The one who is found: 117, 88 and 84 ms before, 50, 54 and 81 ms now. That frame is the cut of the camera to a place it has not seen (it costs the same with no pieces at all), so it is still above the
+45 ms that were asked for. All 161 props four at a time: worst frame 7.0 ms on High, 3.8 ms on Low (before: 6.6 and 7.2 ms). Program: 24.8 MB more; memory while playing about the same, 50 MB more on the graphics card.
+Checks: import without errors; smoke HB, A, IN, G, FF passed; C failed twice in seven runs because the test hunter was out before he found anybody (luck, as noted for 1.28.0) and passed the other five times. Four watched
+bot matches (School, House by night, Playground, House) without a script error.
+Not checked: real players on real lines, weak graphics cards. Once, with other programs filling the memory of the PC, the test that breaks everything crashed inside the graphics driver; it did not happen again in
+a dozen runs and 9362 breaks in a row.
+Left as it is: decoy clones and fakes still fall over instead of breaking (they never broke).

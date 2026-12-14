@@ -120,9 +120,6 @@ static var _tex := {}
 static var _mesh := {}
 static var _mat := {}
 static var _shader := {}
-static var _chunks := {} # prop id -> Array of [mesh, centre, radius] once split
-static var _chunk_tasks := {} # prop id -> WorkerThreadPool task id
-static var _chunk_out := {} # prop id -> the split arrays, written by the task
 static var _scorches: Array[Node] = []
 static var _ribbon: Mesh = null
 static var _warmed := -1
@@ -306,6 +303,7 @@ static func bit_mesh(style: String) -> Mesh:
 	var out: PrimitiveMesh
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = style != "spark" # (without it every chip came out far too pale, 1.29.0)
 	m.roughness = 0.85
 	match style:
 		"splinter":
@@ -639,190 +637,89 @@ static func _ribbon_node(parent: Node, color: Color, width: float) -> MeshInstan
 # ------------------------------------------------------------------ props
 
 ## Bits of the prop's own material knocked off at a point.
-static func prop_bits(parent: Node, at: Vector3, dir: Vector3, id: int, amount: int, speed := 2.6) -> void:
+static func prop_bits(parent: Node, at: Vector3, dir: Vector3, id: int, amount: int, speed := 2.6, look: Array = [], size := 1.0, dust := 0.4) -> void:
 	if off() or id < 0:
 		return
-	var col := PropFeel.bit_color(id)
+	var col: Color = PropFeel.bit_color(id) if look.is_empty() else look[1]
 	var mat := PropFeel.material(id)
 	var soft := mat == "cloth" or mat == "paper"
 	var back := (Vector3.UP * 0.6 - dir.normalized() * 0.6).normalized()
-	emit(parent, at, bit_mesh(PropFeel.bit_style(id)), {"amount": amount, "life": 0.75, "dir": back,
+	emit(parent, at, bit_mesh(PropFeel.bit_style(id) if look.is_empty() else str(look[0])), {"amount": amount, "life": 0.75, "dir": back,
 		"spread": 60.0, "vel": Vector2(speed * 0.4, speed), "grav": Vector3(0, -2.2 if soft else -9.0, 0),
-		"damp": 2.0 if soft else 0.0, "spin": 500.0, "scale": Vector2(0.6, 1.4),
-		"ramp": [col.lightened(0.15), col, col]})
+		"damp": 2.0 if soft else 0.0, "spin": 500.0, "scale": Vector2(0.6, 1.4) * size,
+		"ramp": [col.lightened(0.1), col, col]})
 	if mat == "metal":
 		emit(parent, at, bit_mesh("spark"), {"amount": amount, "life": 0.3, "dir": back, "spread": 50.0, "vel": Vector2(3, 7),
-			"align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
-	smoke(parent, at, 3, 0.22, Color(col.lerp(Color(0.8, 0.78, 0.74), 0.7), 0.4), 0.7, 0.2, 0.5)
+			"scale": Vector2(0.6, 1.3) * size, "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
+	if dust > 0.0:
+		smoke(parent, at, 3, 0.22 * size, Color(col.lerp(Color(0.8, 0.78, 0.74), 0.7), dust), 0.7, 0.2, 0.5)
 
 
-## Split this prop's model into chunks off the main thread, ready for `break_prop`. Cheap to call again.
-static func prepare_break(id: int) -> void:
-	if off() or id < 0 or _chunks.has(id) or _chunk_tasks.has(id):
-		return
-	var vis := PropLibrary.make_visual(id)
-	var src: Array = []
-	_collect(vis, Transform3D(), src)
-	vis.free()
-	var s := PropLibrary.size(id)
-	_chunk_tasks[id] = WorkerThreadPool.add_task(func() -> void: _split(id, src, s), false, "prop chunks")
+## Loads the pieces prop `id` breaks into (1.29.0: cut beforehand, see PropBreak). Keep what comes back for as long as the prop may break.
+static func prepare_break(id: int) -> PropBreak.Kit:
+	return PropBreak.kit(id)
 
 
-static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
+## Every surface of a prop's look: [its corners, where, its material]. `corners` false = leave them out: the graphics card has to hand them over.
+static func _collect(n: Node, xf: Transform3D, out: Array, corners := true) -> void:
 	var here := xf
 	if n is Node3D:
 		here = xf * (n as Node3D).transform
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			out.append([mi.mesh.surface_get_arrays(s), here, mi.get_active_material(s)])
+			out.append([mi.mesh.surface_get_arrays(s) if corners else [], here, mi.get_active_material(s)])
 	for c in n.get_children():
-		_collect(c, here, out)
+		_collect(c, here, out, corners)
 
 
-## Worker thread: three or four tilted planes cut the prop; everything on the same side of all of them is
-## one chunk.
-static func _split(id: int, src: Array, size: Vector3) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1000 + id
-	var c := Vector3(0, size.y * 0.5, 0)
-	var planes: Array[Plane] = []
-	for n: Vector3 in [Vector3(1, 0.25, 0.3), Vector3(0.2, 0.2, 1), Vector3(0.15, 1, -0.2)]:
-		var jit := Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.25, 0.25), rng.randf_range(-0.35, 0.35))
-		var off_c := Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))
-		planes.append(Plane((n + jit).normalized(), c + size * off_c))
-	if maxf(size.y, maxf(size.x, size.z)) > 1.2: # big props get one more cut across their long side
-		var along := Vector3(0.1, 1, 0.1)
-		if size.y < maxf(size.x, size.z):
-			along = Vector3(1, 0.1, 0.1) if size.x > size.z else Vector3(0.1, 0.1, 1)
-		planes.append(Plane(along.normalized(), c + size * along * 0.27))
-	var out: Array = []
-	for part: Array in src:
-		var a: Array = part[0]
-		var xf: Transform3D = part[1]
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nrm := PackedVector3Array()
-		if a[Mesh.ARRAY_NORMAL] != null:
-			nrm = a[Mesh.ARRAY_NORMAL]
-		var uv := PackedVector2Array()
-		if a[Mesh.ARRAY_TEX_UV] != null:
-			uv = a[Mesh.ARRAY_TEX_UV]
-		var idx := PackedInt32Array()
-		if a[Mesh.ARRAY_INDEX] != null:
-			idx = a[Mesh.ARRAY_INDEX]
-		if idx.is_empty():
-			idx = PackedInt32Array(range(v.size()))
-		v = xf * v
-		var nb := xf.basis.inverse().transposed()
-		var key := PackedInt32Array() # which side of every plane each corner is on
-		key.resize(v.size())
-		for pi in planes.size():
-			var p := planes[pi]
-			var side := 1 << pi
-			for i in v.size():
-				if p.is_point_over(v[i]):
-					key[i] += side
-		var corners: Array[PackedInt32Array] = []
-		corners.resize(1 << planes.size())
-		for t in range(0, idx.size() - 2, 3):
-			var k := key[idx[t]]
-			corners[k].append(idx[t])
-			corners[k].append(idx[t + 1])
-			corners[k].append(idx[t + 2])
-		for list in corners:
-			if list.size() < 24:
-				continue
-			var pts := PackedVector3Array()
-			var pn := PackedVector3Array()
-			var pu := PackedVector2Array()
-			pts.resize(list.size())
-			if not nrm.is_empty():
-				pn.resize(list.size())
-			if not uv.is_empty():
-				pu.resize(list.size())
-			var lo := v[list[0]]
-			var hi := lo
-			for j in list.size():
-				var q := v[list[j]]
-				lo = lo.min(q)
-				hi = hi.max(q)
-			var mid := (lo + hi) * 0.5
-			for j in list.size():
-				var i := list[j]
-				pts[j] = v[i] - mid
-				if not nrm.is_empty():
-					pn[j] = (nb * nrm[i]).normalized()
-				if not uv.is_empty():
-					pu[j] = uv[i]
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = pts
-			if not nrm.is_empty():
-				arr[Mesh.ARRAY_NORMAL] = pn
-			if not uv.is_empty():
-				arr[Mesh.ARRAY_TEX_UV] = pu
-			out.append([arr, part[2], mid, (hi - lo).length() * 0.5])
-	_chunk_out[id] = out
-
-
-static func _ready_chunks(id: int) -> Array:
-	if _chunks.has(id):
-		return _chunks[id]
-	prepare_break(id)
-	WorkerThreadPool.wait_for_task_completion(_chunk_tasks[id])
-	_chunk_tasks.erase(id)
-	var out: Array = []
-	for row: Array in _chunk_out.get(id, []):
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, row[0])
-		var mat: Material = row[1]
-		if mat is BaseMaterial3D: # the pieces are open shells: show their insides too
-			mat = mat.duplicate()
-			(mat as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
-		if mat:
-			m.surface_set_material(0, mat)
-		out.append([m, row[2], row[3]])
-	_chunk_out.erase(id)
-	_chunks[id] = out
-	return out
-
-
-## Threads still splitting props must finish before the game goes away.
+## Threads still cutting props must finish before the game goes away.
 static func shutdown() -> void:
-	for id in _chunk_tasks:
-		WorkerThreadPool.wait_for_task_completion(_chunk_tasks[id])
-	_chunk_tasks.clear()
-	_chunk_out.clear()
+	BreakFallback.shutdown()
+	PropBreak.shutdown()
 
 
-## The prop flies apart: chunks of its own model, bits of its material, dust. All of it is gone within
-## about two seconds, so no piece can be taken for a prop.
-static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, label := 0) -> void:
+## The dust a breaking prop gives off, and how thick: plaster and wood a little, metal, plastic and glass next to none.
+const BREAK_DUST := {
+	"wood": Color(0.7, 0.58, 0.42, 0.2), "ceramic": Color(0.82, 0.8, 0.76, 0.22), "plant": Color(0.4, 0.31, 0.22, 0.22), "paper": Color(0.74, 0.66, 0.54, 0.14),
+	"cloth": Color(0.78, 0.75, 0.7, 0.16), "glass": Color(0.8, 0.82, 0.82, 0.07), "plastic": Color(0.7, 0.69, 0.67, 0.08), "metal": Color(0.55, 0.53, 0.5, 0.09),
+}
+
+
+## The prop flies apart: its pieces (PropBreak), bits of its material, dust. All of it is gone within about two seconds, so no piece can be
+## taken for a prop. `at` = where it was hit (INF = its middle), `dir` = which way the hit went (a blast: from the grenade to the prop),
+## `how` = "bullet", "shot" or "blast", `power` 0..1.
+static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, label := 0, at := Vector3.INF, how := "bullet", power := 0.5) -> PropBreak:
 	if off() or id < 0:
-		return
+		return null
 	var s := PropLibrary.size(id)
 	var c := xf * Vector3(0, s.y * 0.5, 0)
 	var span := clampf(s.length() * 0.5, 0.2, 1.4)
+	var kit := PropBreak.kit(id)
+	var pieces := PropBreak.start(parent, kit, xf, at, dir, how, power, label)
+	print("[PH] %s broke into %d pieces" % [PropLibrary.prop_name(id), pieces.count() if pieces else 0])
+	# crumbs of whatever the pieces are made of, smaller for small things
 	var bits := FxBits.of(parent)
-	var flat := Vector3(dir.x, 0, dir.z).normalized()
-	for row: Array in _ready_chunks(id):
-		var mi := MeshInstance3D.new()
-		mi.mesh = row[0]
-		if label > 0:
-			PropLibrary.set_label(mi, label)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Materials.quality() >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var at: Vector3 = xf * (row[1] as Vector3)
-		var out := (at - c).normalized() if at.distance_to(c) > 0.01 else Vector3.UP
-		var v := out * randf_range(1.4, 2.8) + flat * randf_range(0.6, 1.8) + Vector3.UP * randf_range(1.2, 2.6)
-		bits.add(mi, Transform3D(xf.basis, at), v, randf_range(1.5, 2.1), minf(float(row[2]) * 0.45, 0.2), 0.3, 5.0)
-	var col := PropFeel.bit_color(id)
-	var style := PropFeel.bit_style(id)
-	for i in roundi(lerpf(8, 20, clampf(span, 0, 1)) * density()):
-		var v2 := Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * randf_range(1.5, 3.6) + flat
-		bits.add(bit(style, col.lightened(randf_range(0.0, 0.25)), randf_range(1.0, 2.2)), Transform3D(Basis(), c + v2.normalized() * span * 0.4),
-			v2, randf_range(1.4, 2.0), 0.02, 0.35, 14.0)
-	prop_bits(parent, c, Vector3.DOWN, id, 18, 4.5)
-	smoke(parent, c, 8, span * 1.1, Color(0.82, 0.79, 0.74, 0.5), 0.9, 0.3, span * 1.6)
+	var size := clampf(s.length() / 1.1, 0.35, 1.0)
+	var flat := Vector3(dir.x, 0, dir.z).normalized() * (2.4 if how == "shot" else 1.2)
+	for i in roundi(lerpf(10, 22, clampf(span, 0, 1)) * density()):
+		var row := PropBreak.crumb(kit, randi())
+		var b := bit(row[0], (row[1] as Color).lightened(randf_range(0.0, 0.15)), randf_range(0.5, 1.4) * size)
+		b.scale *= Vector3(randf_range(0.6, 1.3), randf_range(0.6, 1.3), randf_range(0.6, 1.3))
+		var from: Vector3 = xf * (row[2] as Vector3)
+		var v := (from - c) / span * 1.6 + Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * randf_range(0.9, 2.6) + flat
+		bits.add(b, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), from), v, randf_range(1.4, 2.0), 0.02, 0.35, 14.0)
+	var hit := c if at == Vector3.INF else at
+	prop_bits(parent, hit, Vector3.DOWN, id, 18, 4.5, PropBreak.crumb(kit, -1, xf.affine_inverse() * hit), size, 0.0)
+	# a breath of dust along its edges and over the floor, of what it is made of: thin, low and soon gone, or it hides the pieces and the person
+	var dust: Color = BREAK_DUST.get(PropFeel.material(id), BREAK_DUST["metal"])
+	var r := clampf(maxf(s.x, s.z) * 0.5, 0.08, 1.0)
+	for low: bool in [true, false]:
+		var o := {"amount": 7, "life": 0.5, "dir": Vector3.UP, "spread": 88.0 if low else 60.0, "vel": Vector2(r * 1.2, r * 2.6), "damp": 4.0, "grav": Vector3(0, 0.1, 0),
+			"scale": Vector2(r * 0.45, r * 0.8), "grow": Vector2(0.5, 1.5), "spin": 30.0,
+			"ramp": [Color(dust, 0.0), dust, Color(dust, dust.a * 0.5), Color(dust, 0.0)], "box": Vector3(s.x * 0.5, 0.02, s.z * 0.5) if low else s * 0.45}
+		emit(parent, xf.origin + Vector3.UP * 0.06 if low else c + flat * 0.05, quad("smoke"), o)
+	return pieces
 
 
 ## A puff of dust around a prop: the disguise change and a decoy copy splitting off.
@@ -947,9 +844,13 @@ static func warm(parent: Node3D, night := false) -> void:
 	ambient = 0.34 if night else 0.95
 	if _mesh.has("smoke"):
 		((_mesh["smoke"] as QuadMesh).material as StandardMaterial3D).albedo_color = Color(ambient, ambient, ambient * 1.04)
-	if off() or _warmed == Materials.quality():
+	if off():
+		return
+	PropBreak._insides() # (shutdown lets go of it, so every game has to fetch it again)
+	if _warmed == Materials.quality():
 		return
 	_warmed = Materials.quality()
+	Sfx.ready_for_fight()
 	for k in ["smoke", "fire", "glow"]:
 		_mesh.erase(k) # quality may have changed the materials
 	for t in ["puff", "glow", "star0", "star1", "star2", "star3", "scorch", "crack", "web"]:
@@ -980,6 +881,7 @@ static func warm(parent: Node3D, night := false) -> void:
 		mi.material_overlay = m
 		holder.add_child(mi)
 		mi.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	PropBreak.warm(holder, at)
 	# the Last Stand sniper comes in the middle of a fight: their model, clothes and rifle are loaded by then
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
@@ -991,6 +893,17 @@ static func warm(parent: Node3D, night := false) -> void:
 	(glint.material_override as ShaderMaterial).set_shader_parameter("power", 0.02)
 	holder.add_child(glint)
 	glint.global_position = at
+	for slot in PropLibrary.HUNTER_MODELS.size() + 1: # and whoever falls out of the first prop that is found, already fading (compiling that look took a second in a test)
+		var who := PropLibrary.make_lobby_visual(slot)
+		holder.add_child(who)
+		who.mesh.transparency = 0.5
+		Hats.on_person(who, who.sk, who.mesh, 1) # (finding the top of a head takes a while, once)
+		who.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	for id in range(1, Progress.HATS.size()): # some hats take 30 ms to make
+		var hat := Hats.make(id)
+		if hat:
+			holder.add_child(hat)
+			hat.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_callback(holder.queue_free)

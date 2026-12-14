@@ -168,6 +168,10 @@ const CATALOG := {
 	"amb_outdoor_loop": ["Outdoor ambience (breeze, birds, distant traffic)", 2.0, true],
 }
 
+## Heard in the middle of a fight. They are loaded with the map (`ready_for_fight`): their files cost a frame or two when the first prop was found.
+const SUDDEN := ["die", "break_wood", "break_cloth", "break_paper", "break_glass", "break_ceramic", "break_plant", "break_plastic", "break_metal",
+	"hit", "kill", "hurt", "ui_card", "ak", "ak_distant", "shotgun", "shotgun_distant", "pump", "grenade", "grenade_bounce"]
+
 static var _cache := {}
 static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist
 static var _dir := "" # override folder (default SFX_DIR, or --sfx-dir=PATH for tests)
@@ -362,6 +366,12 @@ static func play_ui(parent: Node, kind: String, volume_db := 0.0, bus_name := "E
 ## autoload that makes the Effects / Voice / Music buses).
 static func bus(bus_name: String) -> StringName:
 	return StringName(bus_name) if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
+
+
+## Loads what is heard in the moment a prop is found, while the map loads (Fx.warm).
+static func ready_for_fight() -> void:
+	for kind: String in SUDDEN:
+		stream(kind)
 
 
 ## A given variation of a sound (0 = the file <name>_1), or null when there is none: lines whose words matter.

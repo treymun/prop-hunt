@@ -64,7 +64,8 @@
 #   Scenario HB: bullets against every prop's real shape (tools/hit_shape_check.gd) and the grenade's flight on
 #               every map (tools/grenade_check.gd), shot fakes that fall over (tools/tumble_check.gd)
 #               and limp bodies (tools/ragdoll_check.gd), 1.27.0; how people walk (tools/walk_preview.gd: feet that
-#               slide or stand too far apart, legs through one another, jumps, for every direction and speed), 1.29.0.
+#               slide or stand too far apart, legs through one another, jumps, for every direction and speed), 1.29.0; every prop's
+#               pieces (tools/break_check.gd: closed, the prop when put together, landed and gone in time), 1.29.0.
 #   Scenario RU: the rules of 1.27.0 - a lone hunter who falls comes back once and only once, a side job and a new
 #               hiding place earn points that are paid out at the end, four players get a match with even hunter turns.
 #   Scenario KT: hunter tools (1.27.0) - hunters get the tool they ask for, the nearest prop answers a whistle, a
@@ -1152,7 +1153,7 @@ if ($Only -eq "" -or $Only -eq "IN") {
 if ($Only -eq "" -or $Only -eq "MI") {
     $port = 30600 + (Get-Random -Maximum 150)
     $s = Start-Godot "MI_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=4", "--ratio=4",
-        "--hide-time=3", "--hunt-time=34", "--last-stand=0", "--first-hunter=Hank", "--kill-player=Ghosty", "--kill-after=7",
+        "--hide-time=3", "--hunt-time=34", "--last-stand=0", "--first-hunter=Hank", "--kill-player=Ghosty", "--kill-after=7", "--kill-show",
         "--quit-after-rounds=1", "--quit-after=80")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=78")
@@ -1171,6 +1172,7 @@ if ($Only -eq "" -or $Only -eq "MI") {
     Check (([regex]::Matches($st, "Ghosty threw its voice")).Count -eq 1) "MI: more than one voice was thrown"
     Check ($st -match "ghost Ghosty: lamps") "MI: the ghost could not make the lamps flicker"
     Check ($st -match "ghost Ghosty: rattle \(fake prop\)") "MI: the ghost could not rattle a fake prop"
+    Check ((Read-Log @{ Log = $log }) -match "broke into ([5-9]|[1-3]\d) pieces") "MI: the found prop did not break into its pieces on the screen (see MI_ghost.log)"
     foreach ($c in $cl) {
         $t = Read-Log $c
         Check ($t -match "a voice came from ") "MI: $($c.Name) never heard the thrown voice"
@@ -1208,9 +1210,9 @@ if ($Only -eq "" -or $Only -eq "PK") {
     foreach ($r in @($s, $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "PK: $($r.Name) had script errors" }
 }
 
-# ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0), people walk like people (1.29.0)
+# ---------------- Scenario HB: shots hit what they look like they hit, grenades bounce and stop (1.27.0), people walk like people, props break into good pieces (1.29.0)
 if ($Only -eq "" -or $Only -eq "HB") {
-    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"), @("tumble_check", "tumble check: OK"), @("ragdoll_check", "ragdoll check: OK"), @("walk_preview", "walk check: OK"))) {
+    foreach ($run in @(@("hit_shape_check", "hit shape check: OK"), @("grenade_check", "grenade check: OK"), @("tumble_check", "tumble check: OK"), @("ragdoll_check", "ragdoll check: OK"), @("walk_preview", "walk check: OK"), @("break_check", "break check: OK"))) {
         $log = Join-Path $logs "HB_$($run[0]).log"
         $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/$($run[0]).gd") `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow

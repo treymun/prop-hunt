@@ -1470,8 +1470,7 @@ static func make_lobby_visual(slot: int) -> HunterBody:
 	if pick < HUNTER_MODELS.size():
 		b = make_hunter_visual(pick, -1)
 	else:
-		b = make_laststand_visual()
-		b.set_gun(-1)
+		b = HunterBody.make(character_scene(-1), -1) # (making the rifle too and throwing it away took 36 ms)
 	if DisplayServer.get_name() != "headless":
 		b.tint(SHIRTS[slot % SHIRTS.size()])
 	b.idle_style = slot % 3

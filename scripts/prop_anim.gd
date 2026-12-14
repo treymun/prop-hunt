@@ -35,6 +35,7 @@ var floats := false # a duck: bobs on the pond exactly like the look-alike ducks
 
 
 var label := 0 # which label a tin has
+var pieces: PropBreak.Kit # what it breaks into, kept loaded for as long as it stands here
 
 
 var hat: Hats
@@ -50,7 +51,7 @@ func setup(id: int, game: Node, tin := 0) -> void:
 	floats = PropLibrary.prop_name(id) == "Rubber Duck"
 	vis = PropLibrary.make_visual(id, label)
 	add_child(vis)
-	Fx.prepare_break(id)
+	pieces = Fx.prepare_break(id)
 
 
 ## A hat from the locker on top (or none).

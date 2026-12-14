@@ -494,8 +494,23 @@ static func _dymo_tex(color: Color) -> ImageTexture:
 
 
 ## A whole price tag at a given size (overhead name tags; Sprite3D can't 9-patch). Cached per size.
+## Painting one takes 20 ms, and when you are found every tag gets a new name in the same frame: so one long tag
+## is painted, and the others are its left part with its right edge (only the last columns know how wide it is).
 static func name_tag_tex(w: int, h: int) -> ImageTexture:
-	return _tag_tex(PAPER, w, h, h * 0.36)
+	var long := 768
+	if w >= long or _headless():
+		return _tag_tex(PAPER, w, h, h * 0.36)
+	var key := "name_tag_%dx%d" % [w, h]
+	if not _cache.has(key):
+		var whole := "name_tag_whole_%d" % h
+		if not _cache.has(whole):
+			_cache[whole] = _paint_tag(PAPER, long, h, h * 0.36)
+		var from: Image = _cache[whole]
+		var img := Image.create(w, h + 3, false, Image.FORMAT_RGBA8)
+		img.blit_rect(from, Rect2i(0, 0, w - 4, h + 3), Vector2i.ZERO)
+		img.blit_rect(from, Rect2i(long - 4, 0, 4, h + 3), Vector2i(w - 4, 0))
+		_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
 
 
 static func _tag_tex(color: Color, w := 72, h := 38, notch := 14.0) -> ImageTexture:
@@ -504,6 +519,11 @@ static func _tag_tex(color: Color, w := 72, h := 38, notch := 14.0) -> ImageText
 		return _cache[key]
 	if _headless():
 		return _blank(key, w, h + 3)
+	_cache[key] = ImageTexture.create_from_image(_paint_tag(color, w, h, notch))
+	return _cache[key]
+
+
+static func _paint_tag(color: Color, w: int, h: int, notch: float) -> Image:
 	var img := Image.create(w, h + 3, false, Image.FORMAT_RGBA8)
 	var hole := Vector2(notch + 6.0, h * 0.5)
 	var grain := _noise(51, 0.2)
@@ -522,8 +542,7 @@ static func _tag_tex(color: Color, w := 72, h := 38, notch := 14.0) -> ImageText
 					c = c.lerp(Color(1, 1, 1), 0.55) # reinforcement ring
 				out = Color(c, maxf(sa, a)) if a >= 1.0 else Color(c.lerp(Color(0, 0, 0), (1.0 - a) * 0.5), maxf(sa, a))
 			img.set_pixel(x, y, out)
-	_cache[key] = ImageTexture.create_from_image(img)
-	return _cache[key]
+	return img
 
 
 static func _tag_alpha(px: Vector2, w: int, h: int, notch: float) -> float:

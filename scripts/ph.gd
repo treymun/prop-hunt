@@ -505,6 +505,21 @@ const SCOPE_SWAY_SPEED := 1.1 # how fast the drift wanders
 const SCOPE_STEADY_TIME := 3.0 # seconds of steady aim available per time scoping in
 const SCOPE_STEADY_SCALE := 0.05 # residual drift while steadying (not fully still)
 
+# A found prop coming apart (1.29.0, PropBreak). Speeds in m/s at the moment it breaks; looks only, never synced.
+const BREAK_TIME := 2.0 # s until the last piece is gone: nothing may lie around that could be taken for a prop
+const BREAK_FADE := 0.3 # s a piece takes to shrink away
+const BREAK_BEND := 0.12 # s until metal, cardboard and the like are buckled
+const BREAK_BURST := 1.7 # every piece, away from the middle
+const BREAK_LIFT := 1.9 # ...and up
+const BREAK_HIGH := 3.8 # none much faster upwards than this, so that all have landed before they go
+const BREAK_SPIN := 5.0 # rad/s
+const BREAK_OPEN := 2.8 # rad/s: the sides of a box fall open
+const BREAK_FALL := 9.0 # rad/s each second: a sheet standing on its edge falls over
+const BREAK_ASIDE := 3.2 # at most this fast a piece makes room for the one who falls out
+const BREAK_BULLET := 1.9 # one bullet: the pieces round the hole, along the shot
+const BREAK_SHOT := 4.5 # a load of pellets: everything, along the shot
+const BREAK_BLAST := 5.0 # a grenade: everything, away from it
+
 # Between the rounds (1.29.0, LobbyDesk). The 25 s of LOBBY_COUNTDOWN are only for the first round of a match.
 const LOBBY_READY_COUNTDOWN := 3.0 # s from "everybody is ready" to the round
 const LOBBY_NEXT_COUNTDOWN := 10.0 # s before the other rounds of a match, once everybody's map is there
