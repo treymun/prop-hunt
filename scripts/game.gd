@@ -373,6 +373,7 @@ func _ready() -> void:
 	add_child(map_sounds)
 
 	_apply_weather() # tint the sky and start the local rain/snow view (if the host had it on)
+	MatchWatch.start(self) # (only with its test options)
 
 	if multiplayer.is_server():
 		Net.roster_changed.connect(_sync_players)

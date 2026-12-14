@@ -95,6 +95,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     shoots), `--occlusion-log` (log footsteps/taunts muffled by walls), `--brightness=V` (preview the
     brightness setting; never saves). `tools/spawn_check.gd [--find]` checks every map's spawn pairs
     (or lists candidate spots); it takes several minutes.
+  - 1.29.0: **watch whole matches:** `python tools/watch_match.py OUT --map 5 --players 4 --seconds 300 --windows 1` (practice bots on a
+    dedicated server, a profile of its own; the windows are filmed), then `python tools/watch_report.py OUT` (waits between rounds, finds,
+    Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes`.
   - 1.28.0: `--update-url=http://127.0.0.1:PORT/latest` (the update button asks `tools/release_server.gd` on this PC instead of
     GitHub; any other address is ignored), `--update-exe=FILE` (what gets replaced), `--update-go[=get]` (presses the buttons by
     itself; `get` = only the first one), `--update-then=A|B` (how the new program is started), `--updated=V` (the card after an update).
