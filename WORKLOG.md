@@ -2086,3 +2086,26 @@ bot matches (School, House by night, Playground, House) without a script error.
 Not checked: real players on real lines, weak graphics cards. Once, with other programs filling the memory of the PC, the test that breaks everything crashed inside the graphics driver; it did not happen again in
 a dozen runs and 9362 breaks in a row.
 Left as it is: decoy clones and fakes still fall over instead of breaking (they never broke).
+
+## 2026-12-14 - 1.29.0 in the works: the Last Stand as a duel (Claude)
+Owner: "Do all" (the ideas after 1.28.0), and loves the Last Stand. This part: the last minute of a round.
+- **Head start.** 5 s (7 with two hunters, 9 with more) in which nobody can shoot or be hurt, and the sniper runs to a good spot. Then 60 to 90 s of fight.
+- **No waiting in a corner:** after 20 s without a shot the radio tells the hunters the sniper's room. The sniper sees that coming.
+- **What you see:** a scope that points at you glints, a bullet that misses cracks past, from the hip the rifle mostly misses. Whoever is sniped sees a short film of the shot.
+  Found props watch through the sniper's own eyes. The round ends with one line on how the duel went.
+- **After a review:** the camera key no longer leaves the rifle hanging in the air without its sniper; a found prop who comes back as a hunter in a moment, and a hunter who is out, see hunters only
+  and cannot fly around; the tag over a shot no longer covers the sniper; a lone hunter does not come back in front of the rifle.
+Smoke scenario DU, `tools/duel_check.gd`. Not measured again after the last fixes: how long duels with two hunters take (they were often under 15 s before the longer head start).
+
+## 2026-12-14 - 1.29.0: far less memory (Claude)
+- The prop pictures lay uncompressed on the graphics card: 1.5 GB. They are compressed now (BC7, 44 to 51 dB against the original: no difference to see), and the engine reserves room for 16 reflection pictures, not 64.
+- One window on High that plays all six maps and goes on: 8.1 GB reserved before, 4.7 GB now.
+- The download grows by about 120 MB for it: that format does not pack as small as the pictures did.
+
+## 2026-12-14 - 1.29.0 released (Claude)
+The owner decided to publish what was finished. **In it:** the lobby between rounds, people and clothes, the taunt fuse and careful mode, the Last Stand duel, props that break, memory.
+**Not in it, still open:** rooms that are dark at night with a flashlight worth carrying, the sky that changes by itself, and the polish of the whole game
+(plans: the owner's PC, `C:\PropHuntBoss\specs_1.29.0`, T4.md and POLISH.md). Known: a window can crash while it closes (after the game is over, nothing is lost);
+short stutters of 50 to 80 ms when you are found. Not measured: whether the taunt fuse makes hunters win more often.
+Checks: the full smoke test on the joined code, two scenarios at a time (DU and O a second time: DU's test sniper had been drawn as a hunter, which `--duel-last` now prevents; O had met a port in use);
+a filmed bot match (House, Playground) and one without a picture, no script errors; props with the old and the new pictures side by side: the same.

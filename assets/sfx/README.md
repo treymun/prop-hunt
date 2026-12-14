@@ -57,6 +57,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
+| `fuse_loop` | A quiet prop's own fuse burning down before it is heard (soft fizz, only that player hears it) | loop | **yes** |
+| `fuse_out` | The fuse put out by a taunt of your own | short | no |
 | `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
 | `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
 | `ghost_rattle` | A ghost rattles a fake prop (loose object shaking on the floor) | 0.90 s | no |
@@ -154,6 +156,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `toy_gong` | Shot: bronze gong struck once | 3.20 s | no |
 | `toy_horn` | Shot: tannoy horn hit (clank, feedback) | 0.80 s | no |
 | `toy_phone` | Shot: wall telephone rings and rattles | 1.20 s | no |
+| `turn_step` | Careful mode: a prop turned one small step (dry scrape) | short | no |
 | `ui_card` | Scoreboard/recap/results card slides onto the table | 0.27 s | no |
 | `ui_click` | Menu or button click (tap on a cardboard tag) | 0.12 s | no |
 | `ui_close` | Settings/help card closes (cardboard laid down) | 0.35 s | no |

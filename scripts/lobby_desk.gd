@@ -413,10 +413,11 @@ func pick(here: Array) -> Array:
 	var turns: Dictionary = game.hunter_turns(here)
 	var who := []
 	var first := str(Net.args.get("first-hunter", "")) if game.round_num == 0 else "" # test hook
+	var last := str(Net.args.get("duel-last", "")) if game.round_num == 0 else "" # test hook: to be the last prop one must be a prop
 	for p in here:
 		if not _lots.has(p.peer_id):
 			_lots[p.peer_id] = RoundRules.lot(p.peer_id in _hunted, again)
-		who.append([p.peer_id, -1 if p.display_name == first else int(turns[p.display_name]), _lots[p.peer_id],
+		who.append([p.peer_id, -1 if p.display_name == first else 99 if last != "" and p.display_name == last else int(turns[p.display_name]), _lots[p.peer_id],
 			p.display_name == first or game.rules.touched_since(p.peer_id, game.round_began_ms)])
 	var was := _hunters
 	_hunters = RoundRules.pick_hunters(who, count)

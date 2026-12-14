@@ -546,6 +546,10 @@ Barrel, Cactus). Keep to it when you add something.
   - Nothing may be loaded or compiled for the first time in the moment a prop is found: `Fx.warm` draws every look that moment needs once while the map loads (the pieces, the person, also half see-through:
     compiling that took about a second in a test without a match), `Sfx.SUDDEN` lists the sounds. Put new ones there.
 
+- **Memory of the graphics card.** Prop pictures are imported VRAM compressed as BC7 (`tools/fix_texture_imports.py`, run it and `--import` after adding a picture): uncompressed, the 162 of them took
+  1.5 GB. `reflections/reflection_atlas/reflection_count` in `project.godot` is 16 (a map has at most `MapLight.PROBE_MAX` = 14 probes and the pond): the engine's 64 reserve 370 MB for nothing. Raise both together.
+  `--mem-report` prints the video, picture and mesh memory after every map.
+
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
   10 minutes back in it, or when the server turns out to be newer; without any answer up to eight times, 12 s apart). Test runs (`--name`), headless runs and the editor never ask.
