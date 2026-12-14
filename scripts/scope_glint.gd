@@ -8,29 +8,6 @@ const LENS := Vector3(0.0, 0.125, -0.24) # on the rifle
 const FLASH := 0.55 # s one flash lasts
 const AGAIN := 1.5 # s from one to the next while the scope stays on you
 const PIXELS := 118.0 # how high the star is at least, on a picture 1080 high
-const SHADER := "shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
-uniform float power = 0.0;
-uniform float least = 0.085; // of the picture's height
-void vertex() {
-	vec4 at = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
-	float tall = max(0.30, -at.z * least / abs(PROJECTION_MATRIX[1][1]));
-	at.xy += VERTEX.xy * tall * (0.55 + 0.45 * power);
-	POSITION = PROJECTION_MATRIX * at;
-}
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float edge = 1.0 - smoothstep(0.75, 1.0, r);
-	float core = exp(-r * r * 60.0);
-	float rays = exp(-abs(p.y) * 34.0 - abs(p.x) * 3.0) + 0.8 * exp(-abs(p.x) * 34.0 - abs(p.y) * 3.6);
-	vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
-	rays += 0.35 * (exp(-abs(q.y) * 40.0 - abs(q.x) * 7.0) + exp(-abs(q.x) * 40.0 - abs(q.y) * 7.0));
-	float halo = exp(-r * r * 9.0) * 0.6;
-	float bright = clamp(core * 1.6 + rays, 0.0, 1.0);
-	ALBEDO = mix(vec3(0.25, 0.62, 1.0), vec3(1.0), bright) * (1.0 + bright);
-	ALPHA = clamp(bright + halo, 0.0, 1.0) * edge * power;
-}"
 
 var game: Node
 var flashes := 0 # this round
@@ -44,7 +21,7 @@ func _init(g: Node = null) -> void:
 	mesh = QuadMesh.new()
 	(mesh as QuadMesh).size = Vector2(1, 1)
 	_mat = ShaderMaterial.new()
-	_mat.shader = Fx.shader("scope_glint", SHADER)
+	_mat.shader = Fx.shader("scope_glint", Fx.GLINT_SHADER)
 	_mat.set_shader_parameter("least", 2.0 * PIXELS / 1080.0)
 	_mat.render_priority = 10
 	material_override = _mat
@@ -57,15 +34,21 @@ func _init(g: Node = null) -> void:
 static func points_at(sniper: Node, who: Node) -> bool:
 	if sniper == null or not sniper.alive or not sniper.armed or not sniper.zoomed or who == null or not who.alive:
 		return false
-	var from: Vector3 = sniper.global_position + Vector3.UP * (1.05 if sniper.crouching else 1.55)
-	var to: Vector3 = who.global_position + Vector3.UP * (1.0 if who.crouching else 1.45)
-	var d := to - from
+	var d := _eye_of(who) - _eye_of(sniper)
 	if d.length() < 1.0:
 		return false
 	var way := Basis.from_euler(Vector3(sniper.sync_look.x, sniper.sync_look.y, 0.0)) * Vector3.FORWARD
 	if way.angle_to(d) > maxf(deg_to_rad(2.5), atan(1.1 / d.length())):
 		return false
-	var q := PhysicsRayQueryParameters3D.create(from, to, PH.LAYER_WORLD)
+	return _clear(sniper, who)
+
+
+static func _eye_of(p: Node) -> Vector3:
+	return p.global_position + Vector3.UP * (1.05 if p.crouching else 1.5)
+
+
+static func _clear(sniper: Node, who: Node) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(_eye_of(sniper), _eye_of(who), PH.LAYER_WORLD)
 	return sniper.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -80,7 +63,7 @@ func _process(delta: float) -> void:
 		_t = 0.0
 		flashes += 1
 		print("[PH] %s: the scope glints at me (%d m)" % [Net.local_name, roundi(me.global_position.distance_to(sniper.global_position))])
-	visible = _t < FLASH and sniper.alive
+	visible = _t < FLASH and sniper.alive and me != null and _clear(sniper, me) # (gone when somebody steps in between)
 	if not visible:
 		return
 	var gun: Node3D = sniper.body.gun if sniper.body != null else null

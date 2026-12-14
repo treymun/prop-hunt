@@ -237,6 +237,7 @@ var _bot_freeze_pos := Vector3.ZERO
 var _armed_walk_t := 0.0
 var _armed_walk_from := Vector3.ZERO
 var _armed_walk_dir := Vector3.FORWARD
+var _armed_walk_top := 0.0
 var _bot_freecam_state := 0 # --bot-freecam test hook: 0 waiting, 1 flying, 2 done
 var _bot_freecam_left := 0.0
 var _bot_freecam_time := 0.0
@@ -2695,7 +2696,8 @@ func _bot_think(delta: float, game: Node) -> void:
 		var far := _far_form(game)
 		print("[PH] %s: disguise hack -> %s" % [Net.local_name, PropLibrary.prop_name(far)])
 		prop_id = far
-	if Net.args.has("armed-walk-test") and alive and armed: # test hook (smoke LS): can the new sniper walk away?
+	if Net.args.has("armed-walk-test") and alive and armed \
+			and not (Net.args.has("bot-zoom") and game.duel.holding()): # test hook (smoke LS, DU): can the new sniper walk away?
 		if _armed_walk_t <= 0.0:
 			_armed_walk_from = global_position
 			var room := -1.0 # the way with the most room: the bot faces the hunter, whatever stands in between
@@ -2707,12 +2709,14 @@ func _bot_think(delta: float, game: Node) -> void:
 					room = far
 					_armed_walk_dir = way
 		_armed_walk_t += delta
+		_armed_walk_top = maxf(_armed_walk_top, Vector2(velocity.x, velocity.z).length())
 		var ahead := Basis(Vector3.UP, -head.rotation.y) * _armed_walk_dir
 		_bot_move = Vector2(ahead.x, ahead.z)
 		if _armed_walk_t > 3.0:
 			Net.args.erase("armed-walk-test")
-			print("[PH] %s: armed walk test: %.1f m in 3 s, freeze %s" % [Net.local_name,
-				Vector2(global_position.x - _armed_walk_from.x, global_position.z - _armed_walk_from.z).length(), "on" if freezing else "off"])
+			print("[PH] %s: armed walk test: %.1f m in 3 s, freeze %s, %.1f m/s at most%s" % [Net.local_name,
+				Vector2(global_position.x - _armed_walk_from.x, global_position.z - _armed_walk_from.z).length(), "on" if freezing else "off",
+				_armed_walk_top, " through the scope" if zoomed else ""])
 	if Net.args.has("armed-hack") and alive and armed and game.phase == PH.Phase.HUNTING:
 		Net.args.erase("armed-hack") # test hook (smoke S): the armed sniper tries a disguise and a clone
 		print("[PH] %s: armed hack: disguise + clone" % Net.local_name)
@@ -2725,6 +2729,12 @@ func _bot_think(delta: float, game: Node) -> void:
 		print("[PH] %s: fire hack: 20 shots at once" % Net.local_name)
 		for i in 20:
 			_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, 0)
+	if Net.args.has("early-hack") and alive and team == PH.Team.HUNTER and game.duel.holding(): # test hook (smoke DU)
+		Net.args.erase("early-hack")
+		print("[PH] %s: early hack: shots and a grenade in the head start" % Net.local_name)
+		for w in 2:
+			_server_shoot.rpc_id(1, camera.global_position, -camera.global_transform.basis.z, w)
+		_server_grenade.rpc_id(1)
 	if Net.args.has("reload-swap") and alive and team == PH.Team.HUNTER and reloading \
 			and game.phase == PH.Phase.HUNTING:
 		Net.args.erase("reload-swap") # test hook (smoke C): shotgun shot in the middle of an AK reload
@@ -2953,6 +2963,8 @@ func _bot_freecam_tick(delta: float) -> void:
 			head.rotation.x = 0.0
 			_bot_move = Vector2.ZERO
 			_toggle_free_cam()
+			if not free_cam: # (it looked through the sniper's eyes: behind comes before free)
+				_toggle_free_cam()
 		1:
 			_bot_freecam_left = maxf(_bot_freecam_left - delta, 0.0)
 			_bot_freecam_time += delta

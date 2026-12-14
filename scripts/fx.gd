@@ -914,6 +914,32 @@ static func outline_material() -> Array:
 
 # ------------------------------------------------------------------ warm-up
 
+## The flash of the Last Stand scope (scope_glint.gd): a star that always faces the camera, `least` of its height or more.
+const GLINT_SHADER := "shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
+uniform float power = 0.0;
+uniform float least = 0.085; // of the picture's height
+void vertex() {
+	vec4 at = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+	float tall = max(0.30, -at.z * least / abs(PROJECTION_MATRIX[1][1]));
+	at.xy += VERTEX.xy * tall * (0.55 + 0.45 * power);
+	POSITION = PROJECTION_MATRIX * at;
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float edge = 1.0 - smoothstep(0.75, 1.0, r);
+	float core = exp(-r * r * 60.0);
+	float rays = exp(-abs(p.y) * 34.0 - abs(p.x) * 3.0) + 0.8 * exp(-abs(p.x) * 34.0 - abs(p.y) * 3.6);
+	vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
+	rays += 0.35 * (exp(-abs(q.y) * 40.0 - abs(q.x) * 7.0) + exp(-abs(q.x) * 40.0 - abs(q.y) * 7.0));
+	float halo = exp(-r * r * 9.0) * 0.6;
+	float bright = clamp(core * 1.6 + rays, 0.0, 1.0);
+	ALBEDO = mix(vec3(0.25, 0.62, 1.0), vec3(1.0), bright) * (1.0 + bright);
+	ALPHA = clamp(bright + halo, 0.0, 1.0) * edge * power;
+}"
+
+
 ## Make everything above before anybody needs it, and draw one of each (tiny) in front of the camera for a
 ## few frames while the map loads, so the first shot or blast of a round does not stutter.
 static func warm(parent: Node3D, night := false) -> void:
@@ -960,7 +986,7 @@ static func warm(parent: Node3D, night := false) -> void:
 	var glint := MeshInstance3D.new() # (and the flash of its scope)
 	glint.mesh = QuadMesh.new()
 	glint.material_override = ShaderMaterial.new()
-	(glint.material_override as ShaderMaterial).shader = shader("scope_glint", ScopeGlint.SHADER)
+	(glint.material_override as ShaderMaterial).shader = shader("scope_glint", GLINT_SHADER)
 	(glint.material_override as ShaderMaterial).set_shader_parameter("power", 0.02)
 	holder.add_child(glint)
 	glint.global_position = at

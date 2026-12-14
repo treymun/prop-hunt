@@ -10,6 +10,9 @@ extends Node
 ##   gives the place away by itself, so it starts the wait again. No calls with an empty rifle, in an infection or
 ##   once found props hunt too (they know where everybody hid).
 
+## What is heard at its start and in it: read while the props hide, so that moment does not stutter.
+const SOUNDS := ["laststand", "vo_laststand", "tick", "duel_go", "radio_call", "sniper", "rifle_bolt", "bullet_crack", "scope"]
+
 var game: Node
 var hold := 0.0 # synced: s left of the head start, 0 = the fight is on
 var spare := 0 # synced: second lives the hunters still have
@@ -31,6 +34,7 @@ var _rounds: Array = [] # server: the rifle's shots, true = it took somebody dow
 var _last := {} # server: who got the sniper, from how far
 var _longest := 0 # server: m of the rifle's longest hit
 var _result_ms := 0
+var _read := false # SOUNDS are on their way
 var _cut_at := -1.0 # --duel: s into the hunt at which it begins
 var _cut_round := 0
 
@@ -42,6 +46,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _read and game.phase == PH.Phase.HIDING and not Fx.off():
+		_read = true
+		Sfx.soon(SOUNDS)
+	if _read:
+		Sfx.soon_step()
 	# The clients count along; that it is over is for the server to say, so no shot of theirs comes too early.
 	if hold > 0.0 and not multiplayer.is_server():
 		hold = maxf(hold - delta, 0.01)
@@ -347,7 +356,7 @@ func announced() -> void:
 ## ("laststand_late"); everybody else gets them now.
 func after_film(kind: String) -> bool:
 	var me: Node = game.local_player()
-	if kind == "laststand_late" or me == null or me.alive or not me.kill_cam_active():
+	if kind == "laststand_late" or me == null or not me.kill_cam_active(): # (`alive` may come later than this)
 		return false
 	_late = kind
 	return true

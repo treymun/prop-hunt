@@ -1,7 +1,7 @@
 class_name MatchWatch
 extends Node
 ## For watching whole matches (tools/watch_match.py starts them). Only with the options: --observe=FILE.jsonl (server: everybody, 4 times a second),
-## --film=DIR[,seconds] (this window: a picture every S seconds, named by phase and clock), --spikes (frame hitches).
+## --film=DIR[,seconds] (this window: a picture every S seconds, named by phase and clock), --spikes[=MS] (pictures that took longer than 45 ms, or MS).
 
 var game: Node
 var _f: FileAccess
@@ -13,6 +13,7 @@ var _n := 0
 var _last_phase := -1
 var _phase_t := 0.0
 var _shot_seen := {}
+var _tick := 0 # usec: the real clock, because the engine never reports more than 133 ms for a picture
 
 
 static func start(g: Node) -> void:
@@ -40,8 +41,11 @@ func _process(delta: float) -> void:
 	if game.phase != _last_phase:
 		_last_phase = game.phase
 		_phase_t = 0.0
-	if Net.args.has("spikes") and delta > 0.045:
-		print("[PH] hitch %d ms, %s %.1f s in, round %d" % [roundi(delta * 1000.0), PH.phase_name(game.phase), _phase_t, game.round_num])
+	var now := Time.get_ticks_usec()
+	var took := float(now - _tick) / 1000.0 if _tick > 0 else 0.0
+	_tick = now
+	if Net.args.has("spikes") and took > (45.0 if str(Net.args["spikes"]).to_float() <= 1.0 else str(Net.args["spikes"]).to_float()):
+		print("[PH] hitch %d ms, %s %.1f s in, round %d" % [roundi(took), PH.phase_name(game.phase), _phase_t, game.round_num])
 	if _film_dir != "":
 		_film_t -= delta
 		if _film_t <= 0.0:

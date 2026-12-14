@@ -252,6 +252,34 @@ static func clear_cache() -> void:
 	_variants.clear()
 
 
+static var _soon: Array = [] # [sound, its files]: read in the background, see `soon`
+
+
+## Read these sounds in the background: the first time one plays, reading its files takes 5 to 60 ms of a picture.
+## `soon_step` has to be called every picture until it says false.
+static func soon(kinds: Array) -> void:
+	for kind: String in kinds:
+		var files := override_files(kind)
+		if _cache.has(kind) or _variants.has(kind) or files.is_empty() or not files[0].begins_with("res://"):
+			continue
+		for f in files:
+			ResourceLoader.load_threaded_request(f)
+		_soon.append([kind, files])
+
+
+static func soon_step() -> bool:
+	if _soon.is_empty() or _quitting:
+		return false
+	for f: String in _soon[0][1]:
+		if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return true
+	var read: Array = []
+	for f: String in _soon[0][1]: # (kept until `stream` has them)
+		read.append(ResourceLoader.load_threaded_get(f))
+	stream(_soon.pop_front()[0])
+	return true
+
+
 ## Quit the game cleanly: stop every player, drop the cache, then quit a moment later so the
 ## audio thread can release the .ogg playbacks (quitting mid-playback leaks them at exit).
 static func quit_clean(tree: SceneTree, code := 0) -> void:

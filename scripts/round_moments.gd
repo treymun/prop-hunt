@@ -133,10 +133,7 @@ func begin(spots: Array) -> void:
 ## The round ended with somebody going down: that fall, the pieces and the smoke run slowly for a moment.
 ## Looks only, on this screen; nothing in the game itself slows down.
 func _last_fall() -> void:
-	var slowed := []
-	for kind in ["GPUParticles3D", "CPUParticles3D"]:
-		for p in game.find_children("*", kind, true, false):
-			slowed.append([weakref(p), p.speed_scale])
+	var slowed := _particles()
 	if _slow:
 		_slow.kill()
 	_slow = create_tween()
@@ -651,10 +648,7 @@ static func _point(at: Vector3) -> PhysicsPointQueryParameters3D:
 ## The last prop picks up the rifle. The moment is for the eyes only: everyone keeps moving, aiming
 ## and shooting at full speed; what hangs in the air is rain, snow, dust and smoke.
 func last_stand() -> void:
-	var slowed := []
-	for kind in ["GPUParticles3D", "CPUParticles3D"]:
-		for p in game.find_children("*", kind, true, false):
-			slowed.append([weakref(p), p.speed_scale])
+	var slowed := _particles()
 	_hang(slowed, 0.12)
 	var tw := create_tween()
 	tw.tween_interval(0.75)
@@ -662,6 +656,15 @@ func last_stand() -> void:
 	var me: Node = game.local_player()
 	if me:
 		me.breath_in()
+
+
+## Everything that falls or drifts right now: [it, its speed].
+func _particles() -> Array:
+	var out := []
+	for kind in ["GPUParticles3D", "CPUParticles3D"]:
+		for p in game.find_children("*", kind, true, false):
+			out.append([weakref(p), p.speed_scale])
+	return out
 
 
 static func _hang(slowed: Array, k: float) -> void:

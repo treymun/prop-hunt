@@ -123,6 +123,7 @@ const SNIPER_REACT := [1.1, 0.7, 0.45] # s a bot sniper needs to react to a hunt
 var _ls_ready := false # the sniper: has picked its place in the head start
 var _ls_calls := 0 # room calls this side has acted on
 var _ls_face := Vector3.INF # the sniper looks down this lane from its place
+var _ls_health := 0.0
 var _glint_t := 0.0 # hunter: how long the scope has pointed at us
 var _glint_next := 0.0
 var _dodge := Vector3.INF # hunter: cover from it
@@ -164,6 +165,7 @@ var _investigate_why := ""
 var _tests_here := 0 # test shots in the current room
 var _burst := 0
 var _burst_rest := 0.0
+var _strafed := false
 var _grenade_cd := 0.0
 var _trace_t := 0.0
 var _stats := {"tests": 0, "found_tests": 0, "rooms": 0, "heard": 0, "noticed": 0, "scans": 0, "grenades": 0}
@@ -273,6 +275,7 @@ func _reset_round_state() -> void:
 	_ls_known = Vector3.INF
 	_ls_h_last = Vector3.INF
 	_ls_ready = false
+	_ls_health = 0.0
 	_ls_calls = 0
 	_ls_face = Vector3.INF
 	_glint_t = 0.0
@@ -969,6 +972,7 @@ func _fight_back(delta: float, game: Node) -> void:
 				print("[PH] %s: bot sniper moves on (%.0f m)" % [Net.local_name, away.distance_to(p.global_position)])
 	var h := _sniper_mark(game)
 	if h == null:
+		_elsewhere(delta, game)
 		return
 	if h != _ls_mark: # a different hunter: react to it anew
 		_ls_mark = h
@@ -985,6 +989,11 @@ func _fight_back(delta: float, game: Node) -> void:
 	if sees or heard:
 		_ls_known = hp_now
 	_ls_peek_t -= delta
+	if float(p.health) < _ls_health and not sees and _ls_peek_t <= 0.0: # shot from where it does not look (the red arc says from where)
+		_ls_known = hp_now
+		_ls_peek_t = 1.2
+		_ls_cover = _cover_from(h)
+	_ls_health = float(p.health)
 	_ls_seen_t = _ls_seen_t + delta if sees else 0.0
 	_ls_unseen_t = 0.0 if sees else _ls_unseen_t + delta
 	if _ls_peek_t > 0.0 and _ls_cover != Vector3.INF: # just fired: back into cover while the bolt cycles
@@ -1029,6 +1038,27 @@ func _fight_back(delta: float, game: Node) -> void:
 		_ls_unseen_t = 0.0
 	if _goal != Vector3.INF:
 		_follow(delta, game, true)
+
+
+## No hunter stands right now. One who comes back knows where the last shot came from: be somewhere else by then.
+func _elsewhere(delta: float, game: Node) -> void:
+	if _ls_mark != null:
+		_ls_mark = null
+		_ls_known = Vector3.INF
+		_ls_cover = Vector3.INF
+		_ls_seen_t = 0.0
+		_ls_unseen_t = 0.0
+		_goal = Vector3.INF
+		var at := _sniper_place(26.0, [] as Array[Vector3], 8.0)
+		if at != Vector3.INF:
+			_set_goal(at)
+			print("[PH] %s: bot sniper goes elsewhere (%.0f m)" % [Net.local_name, at.distance_to(p.global_position)])
+	if _goal != Vector3.INF:
+		sprint = true
+		if not _follow(delta, game):
+			return
+	if _ls_face != Vector3.INF:
+		_look_toward(_ls_face, delta)
 
 
 const SNIPER_SCOPE := 4.5 # m: a bot sniper shoots from the hip only at a hunter this close
@@ -1083,7 +1113,7 @@ func _sniper_place(reach: float, foes: Array[Vector3], least := 0.0) -> Vector3:
 			if f.distance_to(at) < 10.0:
 				score -= 14.0
 			if _clear(f + Vector3.UP * 1.5, eye, [p.get_rid()]):
-				score -= 8.0
+				score -= 16.0 # (outdoors nearly every place has a long view; one they do not see is rare)
 		if score > most:
 			var l := _path_length(at)
 			if l >= 0.0 and l < reach * 1.25:
@@ -1908,6 +1938,10 @@ func _engage(delta: float, game: Node) -> void:
 		if sniper: # strafe, stop, burst, strafe: never a still target for long, steady when firing
 			tol = clampf(0.3 / maxf(dist, 1.0), 0.012, 0.12) if p.weapon == 0 else maxf(0.3 / maxf(dist, 1.0), 0.07)
 			strafing = _target_t > 0.9 and fmod(_target_t - 0.9, 1.2) < 0.55 # the first burst at once
+			if strafing and not _strafed: # after the side steps the aim has to settle again, as a person's does
+				var off := float(PH.BOT_AIM_SPREAD[skill]) * 0.4
+				_aim_off = Vector2(_rng.randf_range(-off, off), _rng.randf_range(-off, off) * 0.6)
+			_strafed = strafing
 			aim = not strafing and dist > 5.0 and p.weapon == 0
 		var ready: bool = not p.reloading and (p.ak_ammo > 0 if p.weapon == 0 else true) and _burst_rest <= 0.0 and not strafing
 		shoot = err < tol and ready and (_target_confirmed or sniper or _target_shots < 2)
