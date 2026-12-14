@@ -129,6 +129,8 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 	var lean := PackedVector3Array() # per piece: the sum of its faces, each as long as it is big: 0 = closed
 	var area := PackedFloat32Array()
 	var volume := PackedFloat32Array()
+	var skin := PackedFloat32Array() # how much of its area the prop itself shows
+	skin.resize(n)
 	lean.resize(n)
 	area.resize(n)
 	volume.resize(n)
@@ -155,6 +157,7 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 			area[p] += big.length()
 			volume[p] += u.dot(w.cross(v)) / 6.0
 			if color[i].a < 0.002:
+				skin[p] += big.length()
 				for j in 3:
 					all.append(at[index[t + j]] + d.centre[p])
 					all_uv.append(uv[index[t + j]])
@@ -167,6 +170,8 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 			out.append("piece %d is open (%d%%)" % [i, roundi(lean[i].length() / area[i] * 100.0)])
 		elif volume[i] < area[i] * 0.00007 and not rough:
 			out.append("piece %d is as thin as a picture, or inside out" % i)
+		elif volume[i] < area[i] * 0.0005 and skin[i] < area[i] * 0.02 and not rough:
+			out.append("piece %d is only a hairline of an inner wall" % i)
 	var whole := AABB(old[0], Vector3.ZERO)
 	for p in old:
 		whole = whole.expand(p)

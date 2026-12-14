@@ -17,6 +17,7 @@ import zlib
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True # (no __pycache__ in the project)
 import break_geo as geo
 from break_geo import Body, Cut, unit
 import break_recipes as book
@@ -372,6 +373,7 @@ class Prop:
 
     def gather(self):
         """Crumbs ride along on the nearest real piece; at most MOST pieces."""
+        self.pieces = [p for p in self.pieces if not geo.wisp(p[0])]
         size = [float(np.linalg.norm(np.ptp(p[0].V, axis=0))) for p in self.pieces]
         big = max(size)
         order = sorted(range(len(size)), key=lambda i: -size[i])
@@ -657,15 +659,18 @@ def weigh(b, heavy):
     return c, max(vol, float(area.sum()) * 0.0004) * 1000.0 * heavy, gyr
 
 
+_k = np.arange(96)
+_y = 1.0 - (2.0 * _k + 1.0) / 96.0
+WAYS = np.stack([np.cos(_k * 2.4) * np.sqrt(1.0 - _y ** 2), _y, np.sin(_k * 2.4) * np.sqrt(1.0 - _y ** 2)], 1) # all round
+
+
 def corners(v, c):
-    """Eight corners far apart: what a piece stands and lands on."""
+    """The eight corners a piece stands and lands on: those without which it would sink into the floor the deepest, whichever way it lies."""
     q = v - c
+    far = q @ WAYS.T
     got = [int((q ** 2).sum(1).argmax())]
-    d = ((q - q[got[0]]) ** 2).sum(1)
     while len(got) < POINTS:
-        i = int(d.argmax())
-        got.append(i)
-        d = np.minimum(d, ((q - q[i]) ** 2).sum(1))
+        got.append(int(far[:, (far.max(0) - far[got].max(0)).argmax()].argmax()))
     return q[got]
 
 

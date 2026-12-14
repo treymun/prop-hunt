@@ -40,7 +40,7 @@ for n in o.names or ids: # (so that nothing old gets packed)
         os.remove(f"{work}/{ids[n]}.brk")
 cut = [BLENDER, "-b", "--python-exit-code", "1", "--python", os.path.join(ROOT, "tools", "blender", "break_props.py"), "--", work]
 jobs = [cut + o.names] if o.names else [cut + [f"--share={i + 1}/{SHARES}"] for i in range(SHARES)]
-running = [subprocess.Popen(j, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}) for j in jobs]
+running = [subprocess.Popen(j, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace") for j in jobs]
 failed = False
 for p in running:
     out = p.communicate()[0]

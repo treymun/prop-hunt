@@ -412,6 +412,12 @@ def flat(b):
     return abs(b.volume()) < b.area().sum() * 0.0002
 
 
+def wisp(b):
+    """A hairline of inner wall, left where the sides of a box came off: nobody sees it in the whole prop, and flying it looks like a wire."""
+    a = b.area()
+    return a[b.K == 0].sum() < a.sum() * 0.02 and 2.0 * b.volume() < a.sum() * 0.0025
+
+
 def thicken(b, h):
     """One open sheet becomes a thin board: the sheet `h` further out, the same turned round `h` further in, a rim between them."""
     _, first = np.unique(np.sort(b.T, axis=1), axis=0, return_index=True) # (two sheets back to back: one of them)
