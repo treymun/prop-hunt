@@ -12,6 +12,7 @@ var on := false # the aim itself (hits are drawn either way: through the scope t
 var color := Color.WHITE
 var big := 1.0 # the player's size setting
 var player: Node = null
+var wide := -1.0 # degrees: how far the player's shots go now, if it is somebody we look through (-1 = ask the player)
 var demo := -1 # the settings page: 0 shows the AK's, 1 the shotgun's, firing now and then
 
 var _gap := 12.0 # pixels, eased
@@ -50,7 +51,7 @@ func _process(delta: float) -> void:
 		return
 	var p := player
 	if on and p != null and is_instance_valid(p) and p.camera != null:
-		var want := 5.0 * big + _px(p.spread_deg() if p.weapon == 0 or p.armed else PH.SHOTGUN_SPREAD_DEG, p.camera.fov)
+		var want := 5.0 * big + _px(wide if wide >= 0.0 else p.spread_deg() if p.weapon == 0 or p.armed else PH.SHOTGUN_SPREAD_DEG, p.camera.fov)
 		_gap = lerpf(_gap, want, 1.0 - exp(-delta * 30.0))
 		var fast: bool = Vector2(p.velocity.x, p.velocity.z).length() > 7.0 and p._since_shot > 0.45
 		_solid = lerpf(_solid, 0.0 if p.reloading else (0.35 if fast else 1.0), 1.0 - exp(-delta * 12.0))

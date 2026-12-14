@@ -672,7 +672,7 @@ func _process(delta: float) -> void:
 			_over_t += delta
 			time_left = _over_len - _over_t
 			var early := false
-			if lobby.everybody_ready() and _over_t >= _over_film + RoundMoments.HEADLINE - 0.3: # nobody wants to wait: a last look and on
+			if lobby.everybody_ready() and _over_t >= _over_film + _head_time() - 0.3: # nobody wants to wait: a last look and on
 				var least := maxf(_seen_enough() - _over_t, 0.0)
 				if least < time_left - 0.1:
 					early = true
@@ -1318,7 +1318,7 @@ func hunter_turns(players: Array) -> Dictionary:
 func _seen_enough() -> float:
 	if phase == PH.Phase.MATCH_OVER:
 		return _over_film + RoundMoments.BEST_UNTIL + PH.MATCH_RESULTS_LEAST
-	return _over_film + (RoundMoments.VOTE_AT if _over_film <= 0.0 else RoundMoments.HEADLINE) + PH.ROUND_VOTE_LEAST
+	return _over_film + (maxf(RoundMoments.VOTE_AT, _head_time()) if _over_film <= 0.0 else _head_time()) + PH.ROUND_VOTE_LEAST
 
 
 func start_round() -> void:
@@ -1450,6 +1450,11 @@ func _quit_after_rounds() -> void:
 	Sfx.quit_clean(get_tree())
 
 
+## Server: how long the headline of this round's end stands (longer after a duel).
+func _head_time() -> float:
+	return RoundMoments.HEADLINE if duel.result.is_empty() else RoundMoments.DUEL_HEADLINE
+
+
 func _end_round(winner: int, text: String) -> void:
 	if phase != PH.Phase.HIDING and phase != PH.Phase.HUNTING:
 		return
@@ -1552,7 +1557,7 @@ func _end_round(winner: int, text: String) -> void:
 		vote_counts = {}
 		_over_t = 0.0
 		_over_film = film
-		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME + film)
+		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME + film + _head_time() - RoundMoments.HEADLINE)
 		for line in summary:
 			print("[PH] %s" % line)
 		_feed.rpc("Match over! %s" % (summary[1] if summary.size() > 1 else ""))
@@ -1564,7 +1569,7 @@ func _end_round(winner: int, text: String) -> void:
 	vote_counts = {}
 	_over_t = 0.0
 	_over_film = film
-	_set_phase(PH.Phase.ROUND_OVER, film + (PH.ROUND_OVER_TIME if film <= 0.0 else PH.ROUND_OVER_AFTER_FILM))
+	_set_phase(PH.Phase.ROUND_OVER, film + _head_time() - RoundMoments.HEADLINE + (PH.ROUND_OVER_TIME if film <= 0.0 else PH.ROUND_OVER_AFTER_FILM))
 	_feed.rpc(text)
 	_round_jingle.rpc(winner)
 	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
@@ -2214,6 +2219,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_notify.rpc_id(c.peer_id, "hurt")
 				_hit_knockback.rpc_id(c.peer_id, to - origin) # (hunters just get the direction marker)
 				if c.server_damage(PH.SNIPER_DAMAGE):
+					_sniped.rpc_id(c.peer_id, shooter.peer_id, origin, to, c.global_position) # (before the fall: the film shows it)
 					shooter.score += PH.SCORE_SNIPE
 					_snipes += 1
 					_notify.rpc_id(shooter.peer_id, "kill")
@@ -2421,6 +2427,14 @@ func _kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	var me := local_player()
 	if me:
 		me.start_kill_cam(killer_id, target, weapon)
+
+
+## Server -> a hunter shot with the rifle: from where, what it hit, and where they stood.
+@rpc("authority", "call_local", "reliable")
+func _sniped(killer_id: int, from: Vector3, to: Vector3, feet: Vector3) -> void:
+	var me := local_player()
+	if me:
+		me.start_sniped_film(killer_id, from, to, feet)
 
 
 func note_taunt(pname: String) -> void:
@@ -2995,6 +3009,9 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("The hunter is back for one more try!")
 		"found_join":
+			var found: Node = local_player()
+			if found != null and not found.alive:
+				found.watcher().comes_back = true
 			if hud:
 				hud.notice("You'll be back in a moment - as a hunter!")
 		"infected":
@@ -3238,14 +3255,7 @@ func own_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var muzzle: Vector3 = shooter.muzzle_position()
 	_gun_sound("sniper" if shooter.armed else ("shotgun" if shotgun else "ak"), origin, 0.0 if shooter.armed else (-3.0 if shotgun else -6.0))
 	var aimed: float = shooter.ads_amount()
-	var big: bool = shooter.armed or shotgun
-	Fx.light(self, muzzle, Color(1.0, 0.76, 0.42), (5.0 if big else 2.6) * lerpf(1.0, 0.6, aimed), 7.5 if big else 5.0, 0.06)
-	if big:
-		Fx.emit(self, muzzle, Fx.bit_mesh("spark"), {"amount": 9, "life": 0.16, "dir": dir, "spread": 16.0,
-			"vel": Vector2(6, 15), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
-		Fx.smoke(self, muzzle + dir * 0.25, 5, 0.22, Color(0.8, 0.8, 0.78, 0.16), 1.1, 0.4, 0.7)
-	else:
-		Fx.smoke(self, muzzle + dir * 0.15, 1, 0.09, Color(0.8, 0.8, 0.78, 0.10), 0.5, 0.5, 0.5)
+	_flash_close(muzzle, dir, shooter.armed or shotgun, aimed)
 	var shown := false
 	if not shotgun:
 		var hit := HitShape.cast(get_world_3d().direct_space_state, origin, origin + dir * PH.SHOT_RANGE,
@@ -3257,6 +3267,17 @@ func own_shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			shown = true
 			GunFx.impact(self, to, hit["normal"], _impact_group(hit["collider"], to))
 	_own_shots.append([Time.get_ticks_msec(), shown])
+
+
+## A gun going off right in front of the eye: light, sparks and smoke that do not fill the picture.
+func _flash_close(muzzle: Vector3, dir: Vector3, big: bool, aimed := 0.0) -> void:
+	Fx.light(self, muzzle, Color(1.0, 0.76, 0.42), (5.0 if big else 2.6) * lerpf(1.0, 0.6, aimed), 7.5 if big else 5.0, 0.06)
+	if big:
+		Fx.emit(self, muzzle, Fx.bit_mesh("spark"), {"amount": 9, "life": 0.16, "dir": dir, "spread": 16.0,
+			"vel": Vector2(6, 15), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
+		Fx.smoke(self, muzzle + dir * 0.25, 5, 0.22, Color(0.8, 0.8, 0.78, 0.16), 1.1, 0.4, 0.7)
+	else:
+		Fx.smoke(self, muzzle + dir * 0.15, 1, 0.09, Color(0.8, 0.8, 0.78, 0.10), 0.5, 0.5, 0.5)
 
 
 ## The server reports a shot of ours: null if it was not shown yet, else whether its hit was.
@@ -3295,9 +3316,19 @@ func _shot_fx(shooter_id: int, from: Vector3, to: Vector3, hit_prop: bool, impac
 			GunFx.impact(self, to, normal, impact)
 		return
 	_gun_sound("sniper" if sniper else "ak", from, 0.0 if sniper else -6.0)
+	if sniper:
+		duel.went_past(from, to)
 	if hit_prop:
 		Sfx.play_at(self, "hit", to)
-	if shooter:
+	var me: Node = local_player()
+	if shooter and me != null and me.eyes_of() == shooter: # we look through its eyes: its gun is in front of them
+		shooter.gun_fired()
+		if DisplayServer.get_name() != "headless":
+			me.watch.fired()
+			from = me.watch.muzzle()
+			_flash_close(from, (to - from).normalized(), true)
+		shooter.work_sound()
+	elif shooter:
 		from = shooter.muzzle_position() # draw from the gun, not the eye
 		shooter.gun_fired()
 		_muzzle_flash(shooter, from, sniper)

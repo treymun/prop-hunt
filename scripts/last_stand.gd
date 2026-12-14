@@ -19,6 +19,7 @@ var call := {} # this peer: the last call: "where", "at", "area" (a place near t
 var calls := 0 # this peer: how many this round
 var pressed_ms := -100000 # this peer: last tried to shoot during the head start
 var fight_ms := -100000 # this peer: when the fight began
+var result := {} # this peer: how the duel ended, for the headline of this round's end (see `over`)
 
 var _quiet := 0.0 # server: s until the next call
 var _told := false # server: the others know when it comes...
@@ -26,12 +27,18 @@ var _none := true # ...or that none is coming
 var _rng := RandomNumberGenerator.new()
 var _late := "" # this peer: the start of it waits until our own death film is over
 var _tally := {} # server: what happened in this duel, for the log
+var _rounds: Array = [] # server: the rifle's shots, true = it took somebody down
+var _last := {} # server: who got the sniper, from how far
+var _longest := 0 # server: m of the rifle's longest hit
+var _result_ms := 0
 var _cut_at := -1.0 # --duel: s into the hunt at which it begins
 var _cut_round := 0
 
 
 func _ready() -> void:
 	_rng.randomize()
+	var glint := ScopeGlint.new(game)
+	add_child(glint)
 
 
 func _process(delta: float) -> void:
@@ -43,6 +50,9 @@ func _process(delta: float) -> void:
 		if game.phase == PH.Phase.HUNTING and game.last_stand_id != 0:
 			print("[PH] %s: the Last Stand title waited for my film" % Net.local_name)
 			game._notify("laststand_late")
+	if not result.is_empty() and game.phase != PH.Phase.ROUND_OVER and game.phase != PH.Phase.MATCH_OVER \
+			and Time.get_ticks_msec() - _result_ms > 2000: # (it can be here just before the phase is)
+		result = {}
 
 
 ## Nobody can shoot or be hurt right now.
@@ -91,6 +101,9 @@ func begin(p: Node, hunters: int) -> void:
 	_told = false
 	_none = true
 	_count()
+	_rounds = []
+	_last = {}
+	_longest = 0
 	_tally = {"ms": Time.get_ticks_msec(), "clock": game.time_left, "hunters": hunters, "rifle": 0, "at": 0, "all": 0, "lone": spare > 0, "calls": 0}
 	print("[PH] last stand: %.0f s head start for %s, then %.0f s on the clock" % [hold, p.display_name, game.time_left])
 
@@ -98,13 +111,18 @@ func begin(p: Node, hunters: int) -> void:
 ## Every frame of the hunt.
 func tick(delta: float) -> void:
 	_test_cut(delta)
+	var was := coming
 	_count()
+	if was > coming and Net.args.has("duel-face"):
+		_test_face.call_deferred(float(Net.args["duel-face"]))
 	if hold > 0.0:
 		hold = maxf(hold - delta, 0.0)
 		if hold <= 0.0:
 			_tally["ms"] = Time.get_ticks_msec()
 			print("[PH] last stand: the head start is over")
 			_fight.rpc()
+			if Net.args.has("duel-face"):
+				_test_face(float(Net.args["duel-face"]))
 		return
 	if game.last_stand_id == 0:
 		return
@@ -141,6 +159,7 @@ func shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 		_quiet = quiet_time()
 		_told = false
 		_tally["rifle"] += 1
+		_rounds.append(false)
 		return
 	_tally["all"] += 1
 	var p := sniper()
@@ -149,6 +168,20 @@ func shot(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	var to: Vector3 = p.global_position + Vector3.UP - origin
 	if to.length() < 1.5 or dir.angle_to(to) < maxf(deg_to_rad(7.0), 1.2 / to.length()):
 		_tally["at"] += 1
+
+
+## Somebody went down in the duel (called before it counts: PlayOfRound.note_kill).
+func note_kill(by: Node, who: Node) -> void:
+	if game.last_stand_id == 0:
+		return
+	var far := roundi(by.global_position.distance_to(who.global_position))
+	if who.armed:
+		_last = {"by": str(by.display_name), "by_id": by.peer_id, "m": far}
+	elif by.armed and not _rounds.is_empty():
+		_rounds[-1] = true
+		_longest = maxi(_longest, far)
+		_last["victim"] = str(who.display_name)
+		_last["victim_id"] = who.peer_id
 
 
 ## The round is over. One line about the duel: tools/duel_report.py adds them up.
@@ -160,7 +193,18 @@ func over(winner: int, text: String) -> void:
 		(Time.get_ticks_msec() - int(_tally["ms"])) / 1000.0, game.map_id, _tally["clock"], _tally["hunters"], _tally["rifle"], game._snipes,
 		_tally["at"], _tally["all"], "used" if _tally["lone"] and not game._lone_hunter else "no",
 		"empty" if int(_tally["rifle"]) >= PH.SNIPER_AMMO else "loaded", PH.team_name(winner), text])
+	var p := sniper()
+	if winner != PH.Team.NONE and p != null:
+		_last.merge({"won": winner, "who": str(p.display_name), "id": p.peer_id, "rounds": _rounds, "longest": _longest,
+			"secs": ceili((Time.get_ticks_msec() - int(_tally["ms"])) / 1000.0),
+			"left": _hunters_up() == 0, "twice": int(_tally["hunters"]) == 1}, true)
+		_ended.rpc(_last)
 	_tally = {}
+
+
+## Hunters who are still on their feet.
+func _hunters_up() -> int:
+	return game.all_players().filter(func(q: Node) -> bool: return q.alive and q.team == PH.Team.HUNTER).size()
 
 
 ## Who may still come into the round: the lone hunter's second life, and found props on their way to the hunters.
@@ -241,11 +285,51 @@ func _test_cut(delta: float) -> void:
 	game._check_win()
 
 
+## --duel-face=M: once the fight is on (and when a hunter comes back), the sniper and a hunter stand M metres apart, face to face.
+func _test_face(far: float) -> void:
+	var p := sniper()
+	var h: Node = game.nearest_living(p.global_position, PH.Team.HUNTER) if p != null else null
+	if h == null:
+		return
+	var space: PhysicsDirectSpaceState3D = h.get_world_3d().direct_space_state
+	var eye: Vector3 = h.global_position + Vector3.UP * 1.5
+	var feet := func(at: Vector3) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 1.8, PH.LAYER_WORLD))
+	for step in 4: # nearer if there is no such place
+		for i in 48:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 48.0)
+			var at := eye + way * (far - step * far * 0.2)
+			var clear := PhysicsRayQueryParameters3D.create(eye, at + way * 0.7, PH.LAYER_WORLD)
+			var low := PhysicsRayQueryParameters3D.create(eye + Vector3.DOWN * 0.7, at + Vector3.DOWN * 0.7, PH.LAYER_WORLD)
+			var floor_at: Dictionary = feet.call(at)
+			if not space.intersect_ray(clear).is_empty() or not space.intersect_ray(low).is_empty() or floor_at.is_empty() or absf(floor_at["position"].y - h.global_position.y) > 0.3:
+				continue
+			print("[PH] test: %s stands %.0f m in front of %s" % [p.display_name, at.distance_to(eye), h.display_name])
+			p.reset_to.rpc_id(p.peer_id, floor_at["position"] + Vector3.UP * 0.1, atan2(way.x, way.z))
+			h.reset_to.rpc_id(h.peer_id, h.global_position, atan2(-way.x, -way.z))
+			return
+
+
 static func _wanted(p: Node, keep: String) -> bool:
 	return keep != "" and (str(p.display_name) != keep.substr(1) if keep.begins_with("!") else str(p.display_name) == keep)
 
 
 # ------------------------------------------------------------------ what everybody sees and hears
+
+## A rifle bullet flew `from` there `to` there: whoever of the hunters it just missed hears it go past, on that side.
+func went_past(from: Vector3, to: Vector3) -> void:
+	var me: Node = game.local_player()
+	if me == null or not me.alive or me.team != PH.Team.HUNTER:
+		return
+	var ear: Vector3 = me.global_position + Vector3.UP * (1.1 if me.crouching else 1.6)
+	var at := Geometry3D.get_closest_point_to_segment(ear, from, to)
+	var off := at.distance_to(ear)
+	if off > PH.BULLET_CRACK or at.distance_to(from) < 4.0 or at.distance_to(to) < 0.3: # (still at the rifle; stopped before us)
+		return
+	print("[PH] %s: a bullet went past (%.1f m)" % [Net.local_name, off])
+	Sfx.play_at(game, "bullet_crack", ear + (at - ear).normalized() * maxf(off, 0.6), lerpf(3.0, -7.0, off / PH.BULLET_CRACK), 9.0)
+	me.add_camera_shake(0.5 * (1.0 - off / PH.BULLET_CRACK), 0.16)
+
 
 ## The message that a Last Stand begins: it gets here before the synced head start does.
 func announced() -> void:
@@ -282,6 +366,35 @@ func _fight() -> void:
 	fight_ms = Time.get_ticks_msec()
 	print("[PH] %s: the duel is on" % Net.local_name)
 	Sfx.play_ui(self, "duel_go", -4.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ended(r: Dictionary) -> void:
+	result = r
+	_result_ms = Time.get_ticks_msec()
+	var says := headline(r, game.local_player())
+	print("[PH] %s: the duel ends: %s %s" % [Net.local_name, says[0], says[1]])
+
+
+## The duel in two lines for the round's headline, told to `me`.
+static func headline(r: Dictionary, me: Node) -> PackedStringArray:
+	var id: int = me.peer_id if me != null else 0
+	var mine: bool = id == int(r["id"])
+	var who := "You" if mine else str(r["who"])
+	var n := (r["rounds"] as Array).count(true)
+	var took := ""
+	if n > 0:
+		var victim := "you" if id == int(r["victim_id"]) else str(r["victim"])
+		took = "%s sniped %s" % [who, victim if n == 1 else (victim + " twice" if bool(r["twice"]) else PH.plural(n, "hunter"))]
+	if int(r["won"]) == PH.Team.HUNTER:
+		if not r.has("by"):
+			return ["Sniper down!", "%s held out for %s." % [who, PH.plural(int(r["secs"]), "second")]]
+		var by := "You" if id == int(r["by_id"]) else str(r["by"])
+		var say := "%s got %s from %d m after %s." % [by, "you" if mine else r["who"], r["m"], PH.plural(int(r["secs"]), "second")]
+		return ["Sniper down!", say + (" %s first." % took if took != "" else "")]
+	if bool(r["left"]) and took != "":
+		return ["Last one standing!", "%s. %s %d m." % [took, "Longest shot:" if n > 1 else "From", r["longest"]]]
+	return ["The sniper got away!", "%s held out for %s%s." % [who, PH.plural(int(r["secs"]), "second"), " and sniped %s" % took.get_slice(" sniped ", 1) if n > 0 else ""]]
 
 
 @rpc("authority", "call_local", "reliable")

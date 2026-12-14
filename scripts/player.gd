@@ -21,7 +21,7 @@ var brain: BotBrain = null # --practice-bot: the smarter bot brain (owner side o
 
 # --- InputSync (owner) ---
 var sync_pos := Vector3.ZERO
-var sync_look := Vector2.ZERO # (pitch, yaw) of the head
+var sync_look := Vector3.ZERO # (pitch, yaw) of the head, and the owner's clock when it looked there
 var sync_model_yaw := 0.0
 var prop_id := -1:
 	set(v):
@@ -51,6 +51,8 @@ var alive := true:
 		if alive and not v:
 			_drop_view()
 		alive = v
+		if alive and watch != null:
+			watch.rest()
 		if alive and free_cam: # next round: always respawn in follow-cam
 			free_cam = false
 			free_cam_fast = false
@@ -124,6 +126,7 @@ var _kill_cam_left := 0.0 # owner, when dead: seconds of killer-view camera left
 var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
 var _kill_cam_weapon := ""
+var _film: SnipedFilm = null # owner: shot with the rifle, this runs in the place of the kill cam
 var _gun_away := false # round over: no gun in the view
 var _stand_left := 0.0
 var _stand_phase := -1
@@ -178,6 +181,7 @@ var _shot_index := 0 # owner: position in the AK recoil pattern
 var _recoil_back := Vector2.ZERO # owner: recoil (radians) still to pull back after a burst
 var _climb := Vector2.ZERO # owner: recoil (radians) the view has still to rise by: a shot pushes, it does not jump
 var _sway_t := 0.0 # scope sway noise phase
+var _sway := Vector3.ZERO # owner: how far the scope has drifted off the head's look right now
 var _sway_scale := 1.0 # 1 = normal drift, ~0 = steadied
 var _steady_left := PH.SCOPE_STEADY_TIME # remaining steady aim this scope session
 var _steadying := false
@@ -224,6 +228,7 @@ var _refuse_sent_ms := -100000 # server: last disguise refusal sent to the owner
 var last_taunt_ms := -100000 # server: last taunt (rate limit + auto-taunt)
 var spectate_id := 0 # owner, when out: the player we're watching (0 = pick one)
 var free_cam := false # owner, when out: fly around instead of following someone
+var watch: Spectator = null # owner: the view of who is out (made the first time)
 var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x faster
 var _bot_jump := Vector3(0, -1, 0) # --bot-jump hook: height it left the floor at, highest point since (-1 = not yet), 1 = done
 var _bot_freeze_state := 0 # --bot-freeze-toggle hook: 0 waiting, 1 frozen, 2 done
@@ -572,9 +577,15 @@ func _update_flashlight_battery(delta: float) -> void:
 func _process(_delta: float) -> void:
 	_draw_between()
 	if is_multiplayer_authority():
-		_frame_view(_delta)
-		if not alive and spring.spring_length > 1.0:
-			_watch_from_this_side()
+		if _film == null:
+			_frame_view(_delta)
+		if _film != null:
+			if hands: # (it may begin a moment before we hear that we are dead)
+				hands.shown = false
+				hands.frame(_delta)
+			_film.frame(_delta)
+		elif watch != null and not alive and _kill_cam_left <= 0.0:
+			watch.frame(_delta)
 	_update_flashlight()
 	_update_flashlight_battery(_delta)
 	_update_heartbeat()
@@ -612,6 +623,8 @@ func _process(_delta: float) -> void:
 		name_label.visible = false # an out hunter sees no prop labels
 	if name_label.visible and _game().moments != null and _game().moments.filming():
 		name_label.visible = false
+	if name_label.visible and not me.alive and (me.eyes_of() != null or (me.watch != null and me.watch.watched() == self)):
+		name_label.visible = false # none through the sniper's eyes (the scope blows them up); who we stand behind is on the tag
 	if not name_label.visible:
 		return
 	# Spectators see hunters' player names and props' disguise names; living teammates keep names.
@@ -680,6 +693,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Settings.invert_y:
 			dy = -dy
 		head.rotation.x = clampf(head.rotation.x - dy, -1.45, 1.45)
+		if watch != null:
+			watch.moved()
 	elif not alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _kill_cam_left <= 0.0 and (
 			event.is_action_pressed("shoot") or event.is_action_pressed("spectate_prev")):
 		_cycle_spectate(-1 if event.is_action_pressed("spectate_prev") else 1)
@@ -780,17 +795,10 @@ func _draw_between() -> void:
 	name_label.position = _tag_at + model.position
 
 
-## Watching somebody: the arm is measured once a tick, the picture is drawn in between, up to a step further on. Next to
-## a wall that was enough to look out of it from behind for a moment, so every picture checks its own line (1.27.0).
-func _watch_from_this_side() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var from := spring.global_position
-	var back := spring.global_basis.z.normalized()
-	var far := spring.get_hit_length()
-	var q := PhysicsRayQueryParameters3D.create(from, from + back * (far + spring.margin), PH.LAYER_WORLD, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	camera.position.z = far if hit.is_empty() else clampf(from.distance_to(hit["position"]) - spring.margin, 0.05, far)
+## Where the body is drawn in this picture (its feet).
+func drawn_at() -> Vector3:
+	var at := _seen_was.lerp(_seen_now, Engine.get_physics_interpolation_fraction())
+	return at if not is_multiplayer_authority() else at - _head_at
 
 
 ## The eye of a person is `h` above the floor from now on; ours glides there.
@@ -984,7 +992,8 @@ func _publish() -> void:
 		_teleport_started = true
 		if int(Time.get_ticks_msec() / 120) % 2 == 0:
 			sync_pos = position + Vector3(30, 0, 0) # test hook: impossible jump
-	sync_look = Vector2(head.rotation.x, head.rotation.y)
+	# (who watches through our eyes sees the scope drift too, and needs to know when it was: these come in unevenly)
+	sync_look = Vector3(head.rotation.x + _sway.x, head.rotation.y + _sway.y, fmod(Engine.get_physics_frames() / float(Engine.physics_ticks_per_second), 2048.0))
 	sync_model_yaw = model.rotation.y
 
 
@@ -1237,7 +1246,7 @@ func death_show(pos: Vector3, dir: Vector3, power := 0.0) -> void:
 		who.fall_copy(game, dir, 2.3, power)
 		who.queue_free()
 		who.visible = false
-	elif body != null:
+	elif body != null and _film == null: # (the film has its own, when the bullet gets there)
 		body.fall_copy(game, dir, 3.6, power)
 
 
@@ -1325,6 +1334,8 @@ func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 	_kill_cam_weapon = weapon
 	_kill_cam_left = PH.KILL_CAM_TIME
 	free_cam = false
+	if watch != null:
+		watch.rest()
 	camera.fov = Settings.fov
 	camera.rotation = Vector3.ZERO
 	var tall := 1.6 if team == PH.Team.HUNTER or armed else PropLibrary.size(current_form()).y
@@ -1337,8 +1348,31 @@ func start_kill_cam(killer_id: int, target: Vector3, weapon := "") -> void:
 		Net.local_name, killer.display_name, weapon if weapon != "" else "unknown weapon"])
 
 
+## A hunter shot with the Last Stand rifle: the bullet's way, see SnipedFilm. Same length, same card.
+func start_sniped_film(killer_id: int, from: Vector3, to: Vector3, feet: Vector3) -> void:
+	var killer := _game().get_player(killer_id) as Node3D
+	if killer == null:
+		return
+	start_kill_cam(killer_id, feet, "sniper rifle")
+	if _film != null:
+		_film.queue_free()
+	_film = SnipedFilm.new(self, killer, from, to, feet)
+	_game().add_child(_film)
+	print("[PH] %s: sniped film (by %s, %d m)" % [Net.local_name, killer.display_name, _film.metres])
+
+
+## HUD: from how far the rifle hit us (0 = it was not the rifle).
+func sniped_from() -> int:
+	return maxi(_film.metres, 1) if _film != null else 0
+
+
 func _kill_cam_update(delta: float) -> void:
 	_kill_cam_left = maxf(_kill_cam_left - delta, 0.0)
+	if _film != null:
+		velocity = Vector3.ZERO
+		if _kill_cam_left <= 0.0:
+			end_kill_cam()
+		return
 	if _kill_cam_left <= 0.0 or _kill_cam_killer == null or not is_instance_valid(_kill_cam_killer):
 		_kill_cam_left = 0.0
 		end_kill_cam()
@@ -1358,6 +1392,15 @@ func _kill_cam_update(delta: float) -> void:
 
 
 func end_kill_cam() -> void:
+	if _film != null: # the view stays where the film ended
+		if DisplayServer.get_name() != "headless" and not alive:
+			position = _film.eye - Vector3.UP * 1.6
+			head.position = Vector3(0, 1.6, 0)
+			head.rotation = Vector3(asin(clampf(_film.look.y, -1.0, 1.0)), atan2(-_film.look.x, -_film.look.z), 0.0)
+		camera.transform = Transform3D.IDENTITY
+		camera.fov = Settings.fov
+		_film.queue_free()
+		_film = null
 	_kill_cam_killer = null
 	_kill_cam_weapon = ""
 	_kill_cam_left = 0.0
@@ -1431,12 +1474,8 @@ func kill_cam_weapon() -> String:
 
 func _spectate(delta: float) -> void:
 	velocity = Vector3.ZERO
-	var target := spectate_target()
-	if target:
-		# Ride along with the watched player (we're invisible and have no collision).
-		position = target.global_position
-		head.position.y = target.head.position.y
-		spring.spring_length = 4.0
+	watcher().tick(delta)
+	if spectate_target() != null: # riding along with them (we're invisible and have no collision)
 		free_cam_fast = false
 		return
 	spring.spring_length = 0.0
@@ -1459,7 +1498,7 @@ func _spectate(delta: float) -> void:
 		position += dir.normalized() * speed * delta
 
 
-## Owner, when out: switch between following a player and flying the camera yourself.
+## Owner, when out: the next view (the sniper's eyes in a Last Stand, behind somebody, flying the camera yourself).
 func _toggle_free_cam() -> void:
 	if alive:
 		return
@@ -1467,14 +1506,21 @@ func _toggle_free_cam() -> void:
 		_game().notice("Out hunters can only watch the other hunters")
 		print("[PH] %s: free cam refused (out hunter)" % Net.local_name)
 		return
-	free_cam = not free_cam
 	free_cam_fast = false
-	if free_cam:
-		head.position.y = 1.6
-		spring.spring_length = 0.0
-		camera.fov = Settings.fov
-		camera.rotation = Vector3.ZERO
-	print("[PH] %s: free cam %s" % [Net.local_name, "on" if free_cam else "off"])
+	if watch != null:
+		watch.next_view()
+
+
+func watcher() -> Spectator:
+	if watch == null:
+		watch = Spectator.new(self, _game())
+		add_child(watch)
+	return watch
+
+
+## Owner, when out: the Last Stand sniper whose eyes we see through right now, or null.
+func eyes_of() -> Node:
+	return watch.looks_through() if watch != null and not alive else null
 
 
 ## HUD: the free camera's fly speed (Shift triples it).
@@ -1508,13 +1554,15 @@ var _watch_logged := -1
 func spectate_target() -> Node:
 	if (free_cam and not restricted_view()) or alive:
 		return null
+	if watch != null and watch.lingers_on() != null:
+		return watch.lingers_on()
 	var living: Array = _watchable()
 	if restricted_view() and is_multiplayer_authority():
 		if not _restricted_logged:
 			_restricted_logged = true
 			print("[PH] %s: out hunter - watching hunters only (%d to watch)" % [Net.local_name, living.size()])
 		if not living.is_empty() and spectate_id != _watch_logged:
-			var t: Node = living[0]
+			var t: Node = Spectator.best(_game(), self, living)
 			for q in living:
 				if q.peer_id == spectate_id:
 					t = q
@@ -1527,8 +1575,9 @@ func spectate_target() -> Node:
 	for p in living:
 		if p.peer_id == spectate_id:
 			return p
-	spectate_id = living[0].peer_id
-	return living[0]
+	var first := Spectator.best(_game(), self, living)
+	spectate_id = first.peer_id
+	return first
 
 
 func _cycle_spectate(step: int) -> void:
@@ -1541,6 +1590,8 @@ func _cycle_spectate(step: int) -> void:
 		if living[k].peer_id == spectate_id:
 			i = k
 	spectate_id = living[posmod(i + step, living.size())].peer_id
+	if watch != null:
+		watch.chosen()
 
 
 ## Step sounds from how far the body moved (works for remote players too).
@@ -1594,6 +1645,7 @@ func _surface_under() -> String:
 func _frame_view(delta: float) -> void:
 	_update_recoil(delta)
 	if not alive:
+		_sway = Vector3.ZERO
 		if hands:
 			hands.shown = false
 			hands.frame(delta)
@@ -1753,6 +1805,7 @@ func _update_scope_sway(delta: float) -> void:
 		var sy := sin(_sway_t * 0.73 + 0.9) * 0.6 + sin(_sway_t * 0.29 + 3.1) * 0.4
 		base.x = amp * sy
 		base.y = amp * sx
+	_sway = base
 	_shake_left = maxf(_shake_left - delta, 0.0)
 	if _shake_left > 0.0:
 		_shake_t += delta * 70.0

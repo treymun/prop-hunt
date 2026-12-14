@@ -102,6 +102,7 @@ var _chat_box: VBoxContainer
 var _chat_edit: LineEdit
 var _chat_lines: Array = [] # [Label, expire_msec]
 var chat_open := false
+var _watching: WatchTag # out: whom you watch, and the keys for it
 var _duel: DuelHud # Last Stand: head start, room calls, hunters left
 var _sniper_marker: Label # red warning for hunters after a sniper shot
 var _sniper_pos := Vector3.ZERO
@@ -262,6 +263,10 @@ func _ready() -> void:
 	add_child(_picks)
 	_cross = Reticle.new()
 	add_child(_cross)
+	_watching = WatchTag.new()
+	_watching.game = game
+	_watching.name = "WatchTag"
+	add_child(_watching)
 	_duel = DuelHud.new()
 	_duel.game = game
 	_duel.name = "DuelHud"
@@ -1330,7 +1335,7 @@ func _update_watched(me: Node, phase: int) -> void:
 			var dist := to.length()
 			if dist > PH.WATCHED_RANGE or dist < 0.5:
 				continue
-			var look: Vector2 = h.sync_look
+			var look: Vector3 = h.sync_look
 			var fwd := Basis.from_euler(Vector3(look.x, look.y, 0.0)) * Vector3.FORWARD
 			if fwd.angle_to(to) > atan(radius / dist) + deg_to_rad(2.0):
 				continue
@@ -1369,7 +1374,8 @@ func covered() -> bool:
 
 
 func _update_sniper_marker(me: Node) -> void:
-	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING:
+	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING \
+			or me.kill_cam_active(): # (the film of the shot has the same place in it)
 		_sniper_marker.visible = false
 		return
 	var vp := get_viewport().get_visible_rect().size
@@ -1489,6 +1495,7 @@ func _process(_delta: float) -> void:
 		_battery_box.visible = false
 		_battery_label.visible = false
 		_duel.visible = false
+		_watching.visible = false
 		_center.text = ""
 		if not game.map_is_built() and not game.waits_for_map(): # (the card of the map that is being set up stays)
 			return
@@ -1659,7 +1666,7 @@ func _process(_delta: float) -> void:
 	_fold_keys(me, phase, _delta)
 	_info.text = _status(me, phase)
 	_update_status_panel(me, phase)
-	_update_ammo_panel(me, phase)
+	_update_ammo_panel(me.eyes_of() if me.eyes_of() != null else me, phase)
 	_lobby.visible = phase == PH.Phase.LOBBY and not show_board
 	_strip.visible = not show_board and (phase == PH.Phase.LOBBY or _results_root.visible)
 	if _strip.visible:
@@ -1686,9 +1693,12 @@ func _process(_delta: float) -> void:
 	if _blind.visible and not visible and _blind_logged_round != game.round_num:
 		_blind_logged_round = game.round_num
 		print("[PH] %s: blindfold stays up with the HUD hidden" % Net.local_name)
-	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
-	_cross.player = me
-	_cross.on = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible \
+	var eyes: Node = me.eyes_of() # out, and looking through the sniper's
+	var seen: Node = eyes if eyes != null else me
+	_scope.visible = seen.alive and seen.armed and seen.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
+	_cross.player = seen
+	_cross.wide = me.watch.spread() if eyes != null else -1.0
+	_cross.on = seen.alive and (me.team == PH.Team.HUNTER or seen.armed) and not _blind.visible and not _scope.visible \
 		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed)) and not game.duel.holding()
 	_picks.player = me
 	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
@@ -1702,7 +1712,7 @@ func _process(_delta: float) -> void:
 		dying = true
 		_cards.set_found("Hunter", "AK-47")
 	elif dying:
-		_cards.set_found(me.kill_cam_killer_name(), me.kill_cam_weapon())
+		_cards.set_found(me.kill_cam_killer_name(), me.kill_cam_weapon(), me.sniped_from())
 	if dying:
 		_center.text = ""
 		_recap.text = ""
@@ -1723,6 +1733,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
+	_watching.update(_delta, me, not me.alive and not staged and not show_board and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING))
 	_duel.update(_delta, me, _top_panel.position.y + _top_panel.size.y, staged or show_board or _cards.stand_up() and me.team != PH.Team.HUNTER and not me.armed)
 	_place_texts(phase == PH.Phase.LOBBY)
 	_recap_panel.visible = not _recap.text.is_empty()
@@ -1783,7 +1794,7 @@ func _place_texts(lobby: bool) -> void:
 	_chat_edit.offset_right = _chat_box.offset_right
 	_newest_only(_chat_box, chat_room, 4.0)
 	# the loudspeaker, and notices over it
-	_caption.offset_bottom = -10.0 if low else -30.0
+	_caption.offset_bottom = -10.0 if low else (-30.0 if not _watching.visible else -34.0 - _watching.size.y)
 	_caption.offset_top = _caption.offset_bottom - _caption.get_combined_minimum_size().y
 	if low: # (always above the two lines the loudspeaker may need, so it does not jump)
 		_notice.offset_bottom = minf(-76.0, _caption.offset_top - 4.0)
@@ -2005,7 +2016,7 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		_ammo_max.text = "/ %d" % PH.SNIPER_AMMO
 		_ammo_big.label_settings.font_color = UiTheme.RED if me.ammo <= 0 else UiTheme.INK
 		_ammo_name.text = "SNIPER RIFLE" + ("  ·  EMPTY" if me.ammo <= 0 else "")
-		_ammo_extra.text = "Steady aim %.1f s (hold %s while scoped)" % [me.steady_time_left(), _k("sprint")]
+		_ammo_extra.text = "" if me != game.local_player() else "Steady aim %.1f s (hold %s while scoped)" % [me.steady_time_left(), _k("sprint")]
 		return
 	var pips := func(n: int, total: int) -> String:
 		return "●".repeat(maxi(n, 0)) + "○".repeat(maxi(total - n, 0))

@@ -47,6 +47,7 @@ var _head: PanelContainer
 var _head_text: Label
 var _head_sub: Label
 var _head_line: TextureRect
+var _head_rounds: Control
 var _strip: PanelContainer
 var _strip_tag: Label
 var _strip_name: Label
@@ -93,6 +94,12 @@ func _ready() -> void:
 	_head_line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hc.add_child(_head_line)
 	_head_sub = _body(hc, 26, UiTheme.INK)
+	_head_rounds = Control.new() # after a Last Stand: the rifle's five rounds
+	_head_rounds.custom_minimum_size = Vector2(PH.SNIPER_AMMO * 26.0 + 4.0, 46)
+	_head_rounds.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_head_rounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head_rounds.draw.connect(_draw_rounds)
+	hc.add_child(_head_rounds)
 
 	_strip = _card("paper_tape", 44, 14)
 	_place(_strip, 0.5, 1.0, -46.0)
@@ -302,6 +309,51 @@ func _headline(result: String) -> void:
 	elif low.contains("void"):
 		_head_text.text = "Round void"
 	_head_sub.text = result.replace(" - hunters win!", ".").replace(" - props win!", ".").replace("Round void - ", "")
+	var duel: Dictionary = game.duel.result
+	_head_rounds.visible = not duel.is_empty()
+	_place(_head, 0.5, 0.3 if duel.is_empty() else 0.19) # (the one who fell last is in the middle of the picture)
+	if duel.is_empty():
+		return
+	var says := LastStand.headline(duel, game.local_player())
+	_head_text.text = says[0]
+	_head_sub.text = says[1]
+	_head_rounds.queue_redraw()
+	var me: Node = game.local_player()
+	var won: bool = me != null and me.team == int(duel["won"])
+	_wave = -0.2 # gold runs over the winners' screens, the colour drains out of the others'
+	_gold = 0.9 if won else 0.0
+	_grey = 0.0 if won else 0.85
+	if _stand_tween:
+		_stand_tween.kill()
+	_stand.visible = false
+	_stand_tween = create_tween()
+	if won:
+		_stand_tween.tween_property(self, "_wave", 1.25, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_stand_tween.parallel().tween_property(self, "_gold", 0.0, 0.5).set_delay(0.5)
+	else:
+		_stand_tween.tween_interval(0.9)
+		_stand_tween.tween_property(self, "_wave", 1.25, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_stand_tween.tween_property(self, "_grey", 0.0, 0.05)
+
+
+## The five rounds of the rifle: brass = never fired, an empty case = missed, a red one = took a hunter down.
+func _draw_rounds() -> void:
+	var fired: Array = game.duel.result.get("rounds", [])
+	var c := _head_rounds
+	for i in PH.SNIPER_AMMO:
+		var x := 15.0 + i * 26.0
+		var hit: bool = i < fired.size() and fired[i]
+		var spent: bool = i < fired.size() and not hit
+		var ink := Color(UiTheme.INK, 0.45 if spent else 1.0)
+		var shape := PackedVector2Array([Vector2(x - 6, 42), Vector2(x - 6, 20), Vector2(x - 4, 16)])
+		if not spent: # (the bullet is gone from a case that was fired for nothing)
+			shape.append_array([Vector2(x - 4, 11), Vector2(x, 3), Vector2(x + 4, 11)])
+		shape.append_array([Vector2(x + 4, 16), Vector2(x + 6, 20), Vector2(x + 6, 42)])
+		if not spent:
+			c.draw_colored_polygon(shape, UiTheme.RED if hit else Color(0.86, 0.62, 0.2))
+		shape.append(shape[0])
+		c.draw_polyline(shape, ink, 2.0, true)
+		c.draw_line(Vector2(x - 8, 42), Vector2(x + 8, 42), ink, 3.0, true)
 
 
 func _name_place(s: Array, best: bool) -> void:
@@ -329,9 +381,10 @@ func _name_winners(who: PackedStringArray, result: String) -> void:
 	_strip_line.text = who[0] if who.size() == 1 else "%s and %s" % [", ".join(who.slice(0, -1)), who[-1]]
 
 
-func set_found(killer: String, weapon: String) -> void:
-	_found_name.text = "Found by %s" % killer
-	_found_with.text = ("with the %s" % weapon).to_upper()
+## `metres` > 0: a hunter the Last Stand rifle hit from there.
+func set_found(killer: String, weapon: String, metres := 0) -> void:
+	_found_name.text = ("Sniped by %s" if metres > 0 else "Found by %s") % killer
+	_found_with.text = ("from %d m" % metres if metres > 0 else "with the %s" % weapon).to_upper()
 
 
 # ------------------------------------------------------------------ LAST STAND

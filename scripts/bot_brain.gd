@@ -30,7 +30,10 @@ extends RefCounted
 ##    room the hunters already searched, zigzagging and hopping while in their sight, leaving a clone
 ##    once round the corner;
 ##  - taunt for points when it is safe (the bigger taunt the further the hunters are);
-##  - in the Last Stand, fight from cover: peek, scope, shoot, duck back.
+##  - in the Last Stand, run to a place with a long view during the head start, then fight from cover: peek,
+##    scope, shoot, duck back; leave the place once the hunters were told the room.
+## Hunters in a Last Stand keep their guns down and get out of the sniper's sight during the head start, go where
+## a room call, a shot or a glint says, and do not stand still while the scope points at them.
 ## Everybody between rounds: stroll about the lobby, walk up to people, hop, duck hello (_loiter).
 ## Skill (--bot-skill 0 Easy, 1 Normal, 2 Hard) scales attention, aim and nerve (PH.BOT_*). On top of
 ## it every bot has its own character (_nerve, _chatty, _pace, _trigger), the same one in every game.
@@ -117,6 +120,12 @@ var _ls_mark: Node3D = null # the hunter the sniper is dealing with
 var _ls_known := Vector3.INF # where the sniper last saw or heard the hunter
 var _ls_h_vel := Vector3.ZERO
 const SNIPER_REACT := [1.1, 0.7, 0.45] # s a bot sniper needs to react to a hunter in view, by skill
+var _ls_ready := false # the sniper: has picked its place in the head start
+var _ls_calls := 0 # room calls this side has acted on
+var _ls_face := Vector3.INF # the sniper looks down this lane from its place
+var _glint_t := 0.0 # hunter: how long the scope has pointed at us
+var _glint_next := 0.0
+var _dodge := Vector3.INF # hunter: cover from it
 var _sniper_ammo := -1 # hunter: the sniper's rounds last seen (a shot shows where it came from)
 
 # hunter state
@@ -263,6 +272,11 @@ func _reset_round_state() -> void:
 	_ls_seen_t = 0.0
 	_ls_known = Vector3.INF
 	_ls_h_last = Vector3.INF
+	_ls_ready = false
+	_ls_calls = 0
+	_ls_face = Vector3.INF
+	_glint_t = 0.0
+	_dodge = Vector3.INF
 	_sniper_ammo = -1
 	_stuck_total = 0
 	for k in _stats:
@@ -937,6 +951,22 @@ func _maybe_taunt(delta: float, game: Node) -> void:
 ## range (back off when it gets close); if it stays out of view, move to a spot that looks over
 ## where it is heading (it can be heard).
 func _fight_back(delta: float, game: Node) -> void:
+	_know_t -= delta
+	if _know_t <= 0.0: # what it sees and hears of the hunters
+		_know_t = 0.2
+		_note_hunters(game)
+	if game.duel.holding():
+		_head_start(delta, game)
+		return
+	if game.duel.calls > _ls_calls: # they know the room now: time to leave it
+		_ls_calls = game.duel.calls
+		if _ls_unseen_t > 1.0:
+			var away := _sniper_place(14.0, _hunters_known(8000), 7.0)
+			if away != Vector3.INF:
+				_set_goal(away)
+				_ls_cover = Vector3.INF
+				_ls_unseen_t = 0.0
+				print("[PH] %s: bot sniper moves on (%.0f m)" % [Net.local_name, away.distance_to(p.global_position)])
 	var h := _sniper_mark(game)
 	if h == null:
 		return
@@ -945,7 +975,7 @@ func _fight_back(delta: float, game: Node) -> void:
 		_ls_seen_t = 0.0
 	var hp_now: Vector3 = h.global_position
 	_ls_h_vel = _remote_vel(h)
-	var aim_at: Vector3 = hp_now + Vector3.UP * 1.25 + _ls_h_vel * (0.1 * skill) # better players lead a little
+	var aim_at: Vector3 = _shows(h) + _ls_h_vel * (0.1 * skill) # better players lead a little
 	var dist: float = hp_now.distance_to(p.global_position)
 	# eyes look forward: a hunter off to the side or behind is only seen once the bot turns to it
 	var fwd: Vector3 = -p.camera.global_transform.basis.z
@@ -966,25 +996,28 @@ func _fight_back(delta: float, game: Node) -> void:
 		return
 	if sees:
 		_goal = Vector3.INF
-		zoom = dist > 9.0
+		zoom = dist > SNIPER_SCOPE # from the hip the bullet goes anywhere in a wide cone
 		_aim(aim_at, delta, float(PH.BOT_AIM_SPEED[skill]) * (0.8 if zoom else 1.0))
 		_aim_off = _aim_off.lerp(Vector2.ZERO, 1.0 - exp(-delta * 2.0))
 		var err := _aim_error(aim_at)
 		var tol := 0.012 + 0.008 * (2 - skill)
 		sprint = zoom and skill >= 1 and err < tol * 3.0 # hold breath once nearly lined up
-		shoot = _ls_seen_t > float(SNIPER_REACT[skill]) and err < tol and p.ammo > 0 and p._fire_cd <= 0.0
+		shoot = _ls_seen_t > float(SNIPER_REACT[skill]) and err < tol and p.ammo > 0 and p._fire_cd <= 0.0 \
+			and (not zoom or p.camera.fov < PH.SNIPER_ZOOM_FOV + 3.0) # (the scope is up)
 		if shoot:
 			_ls_peek_t = 1.2
 			_ls_cover = _cover_from(h)
 			var spread := float(PH.BOT_AIM_SPREAD[skill]) * 0.5
 			_aim_off = Vector2(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread) * 0.6)
-		elif dist < 8.0: # too close for a rifle: back off while lining up
+		elif not zoom and p._fire_cd > 0.3: # too close for a rifle: back off while the bolt cycles, stand still to aim
 			var away: Vector3 = (p.global_position - hp_now)
 			var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * Vector3(away.x, 0, away.z).normalized()
 			p._bot_move = Vector2(local.x, local.z).normalized()
 		return
 	if heard: # footsteps: turn to them
 		_look_toward(hp_now, delta)
+	elif _ls_known == Vector3.INF and _goal == Vector3.INF and _ls_face != Vector3.INF: # the lane it picked this place for
+		_look_toward(_ls_face + Vector3(sin(_ls_unseen_t * 0.6) * 2.5, 0, cos(_ls_unseen_t * 0.45) * 2.5), delta)
 	elif _ls_known != Vector3.INF: # watch where it was last seen or heard, with small glances
 		_look_toward(_ls_known + Vector3(sin(_ls_unseen_t * 0.7) * 4.0, 0, cos(_ls_unseen_t * 0.5) * 4.0), delta)
 	else:
@@ -998,6 +1031,68 @@ func _fight_back(delta: float, game: Node) -> void:
 		_follow(delta, game, true)
 
 
+const SNIPER_SCOPE := 4.5 # m: a bot sniper shoots from the hip only at a hunter this close
+
+
+## Nobody can shoot yet: run to a place worth fighting from.
+func _head_start(delta: float, game: Node) -> void:
+	if not _ls_ready:
+		_ls_ready = true
+		_ls_calls = game.duel.calls
+		_hide_spot = Vector3.INF
+		var at := _sniper_place(float(p.SPRINT_SPEED) * game.duel.hold, _hunters_known(15000))
+		if at != Vector3.INF:
+			_goal = Vector3.INF
+			_set_goal(at)
+			print("[PH] %s: bot sniper runs to a place %.0f m away" % [Net.local_name, at.distance_to(p.global_position)])
+	if _goal != Vector3.INF:
+		sprint = true
+		if not _follow(delta, game):
+			return
+	var foes := _hunters_known(15000)
+	_look_toward(foes[0] if not foes.is_empty() else (_ls_face if _ls_face != Vector3.INF else p.global_position + Vector3.FORWARD), delta)
+
+
+## A place a sniper wants: a long view, something close by to duck behind, out of the sight of the hunters it knows
+## of and not near them. `reach` = m it can walk there, `least` = how far from here it is at least.
+func _sniper_place(reach: float, foes: Array[Vector3], least := 0.0) -> Vector3:
+	var spots: Array[Vector3] = []
+	for rn: String in _rooms:
+		for at: Vector3 in _rooms[rn]["pts"]:
+			var d := at.distance_to(p.global_position)
+			if d >= least and d < reach:
+				spots.append(at)
+	spots.shuffle()
+	var best := Vector3.INF
+	var most := -INF
+	for at: Vector3 in spots.slice(0, 18):
+		var eye := at + Vector3.UP * 1.5
+		var lane := 0.0
+		var lane_to := Vector3.INF
+		var cover := 0
+		for i in 12:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
+			var hit: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + way * 26.0, PH.LAYER_WORLD, [p.get_rid()]))
+			var far := 26.0 if hit.is_empty() else eye.distance_to(hit["position"])
+			if far > lane:
+				lane = far
+				lane_to = eye + way * far
+			cover += 1 if far < 2.5 else 0
+		var score := lane + minf(cover, 6) * 1.6
+		for f: Vector3 in foes:
+			if f.distance_to(at) < 10.0:
+				score -= 14.0
+			if _clear(f + Vector3.UP * 1.5, eye, [p.get_rid()]):
+				score -= 8.0
+		if score > most:
+			var l := _path_length(at)
+			if l >= 0.0 and l < reach * 1.25:
+				most = score
+				best = at
+				_ls_face = lane_to
+	return best
+
+
 ## The hunter the sniper deals with: the nearest one in its view, else simply the nearest.
 func _sniper_mark(game: Node) -> Node3D:
 	var best: Node3D = null
@@ -1007,12 +1102,20 @@ func _sniper_mark(game: Node) -> Node3D:
 	for q in game.all_players():
 		if q.team != PH.Team.HUNTER or not q.alive:
 			continue
-		var at: Vector3 = q.global_position + Vector3.UP * 1.25
+		var at: Vector3 = _shows(q)
 		var d: float = eye.distance_to(at)
 		if d < best_d and (d < 3.0 or fwd.dot((at - eye).normalized()) > 0.57) and _can_see(at, q):
 			best_d = d
 			best = q
 	return best if best else _closest_hunter(game)
+
+
+## Where to aim at a person: the chest, or the head if only that looks over something.
+func _shows(q: Node3D) -> Vector3:
+	var low: bool = q.crouching
+	var chest: Vector3 = q.global_position + Vector3.UP * (0.8 if low else 1.22)
+	var head: Vector3 = q.global_position + Vector3.UP * (1.08 if low else 1.6)
+	return chest if _can_see(chest, q) or not _can_see(head, q) else head
 
 
 func _look_toward(at: Vector3, delta: float) -> void:
@@ -1062,6 +1165,8 @@ func _think_hunter(delta: float, game: Node) -> void:
 		return
 	_grenade_cd = maxf(_grenade_cd - delta, 0.0)
 	_burst_rest = maxf(_burst_rest - delta, 0.0)
+	if game.last_stand_id != 0 and _last_stand(delta, game):
+		return
 	if not p.reloading and p.ak_ammo <= 0 and p.weapon == 0:
 		p._request_reload()
 	_think_t -= delta
@@ -1125,6 +1230,70 @@ func _think_hunter(delta: float, game: Node) -> void:
 	if _room != "":
 		_finish_room(game)
 	_pick_room(game)
+
+
+## The sniper is about. True while that decides what this hunter does: nobody can shoot yet, or it gets out of the scope.
+func _last_stand(delta: float, game: Node) -> bool:
+	var sn: Node3D = game.duel.sniper()
+	if sn == null or not sn.alive or not sn.armed:
+		_dodge = Vector3.INF
+		return false
+	if game.duel.holding():
+		_target = null
+		_inspect = null
+		_sweep_t = 0.0
+		_ls_calls = game.duel.calls
+		if p.ak_ammo < PH.AK_MAG and not p.reloading and p.weapon == 0:
+			p._request_reload()
+		_think_t -= delta
+		if _think_t <= 0.0:
+			_think_t = 0.25
+			var at := sn.global_position + Vector3.UP * 1.2
+			if at.distance_to(p.global_position) < 40.0 and _can_see(at, sn): # out of its sight; we know which way it went
+				_investigate = sn.global_position
+				_investigate_why = "saw the sniper"
+				if _dodge == Vector3.INF:
+					_dodge = _cover_from(sn)
+		if _dodge != Vector3.INF:
+			_set_goal(_dodge)
+			sprint = true
+			if _follow(delta, game, true):
+				_dodge = Vector3.INF
+		elif _goal == Vector3.INF and _room == "":
+			_pick_room(game)
+		elif _investigate == Vector3.INF and not _follow(delta, game):
+			return true
+		if _investigate != Vector3.INF:
+			_look_at(_investigate + Vector3.UP * 1.3, delta)
+		return true
+	if game.duel.calls > _ls_calls and not game.duel.call.is_empty(): # "The sniper is in the Library"
+		_ls_calls = game.duel.calls
+		if _target != sn:
+			_investigate = game.duel.call["at"]
+			_investigate.y = NavigationServer3D.map_get_closest_point(_nav_map(), _investigate).y
+			_investigate_why = "room call"
+			_sweep_t = 0.0
+			_inspect = null
+			_set_goal(NavigationServer3D.map_get_closest_point(_nav_map(), _investigate))
+			print("[PH] %s: bot goes to the %s (room call, %.0f m)" % [Net.local_name, game.duel.call["where"], _investigate.distance_to(p.global_position)])
+	# the glint and the heartbeat: the scope is on us
+	_glint_next -= delta
+	if _glint_next <= 0.0:
+		_glint_next = 0.1
+		_glint_t = _glint_t + 0.1 if ScopeGlint.points_at(sn, p) else 0.0
+		if _glint_t > 0.55 - 0.15 * skill and _dodge == Vector3.INF and (_target != sn or p.reloading):
+			_dodge = _cover_from(sn)
+			if _dodge != Vector3.INF:
+				_investigate = sn.global_position # (it saw where the flash was)
+				_investigate_why = "glint"
+	if _dodge == Vector3.INF:
+		return false
+	_set_goal(_dodge)
+	sprint = true
+	if _follow(delta, game):
+		_dodge = Vector3.INF
+		_goal = Vector3.INF
+	return true
 
 
 func _start_sweep(t: float) -> void:
@@ -1446,7 +1615,7 @@ func _perceive(game: Node, dt: float) -> void:
 				_investigate_why = "sniper shot"
 				_set_goal(_investigate)
 			_sniper_ammo = int(sn.ammo)
-			var to_sn: Vector3 = sn.global_position + Vector3.UP * 1.2 - eye
+			var to_sn: Vector3 = _shows(sn) - eye
 			var in_view: bool = to_sn.length() < 3.0 or flat_fwd.dot(Vector3(to_sn.x, 0, to_sn.z).normalized()) > 0.5
 			if _target != sn and in_view and to_sn.length() < 45.0 and _can_see(eye + to_sn, sn):
 				_start_target(sn, "sniper")
@@ -1710,7 +1879,7 @@ func _engage(delta: float, game: Node) -> void:
 			_target_confirmed = true
 		_target_hp = float(_target.health)
 	var sniper: bool = is_prop and _target.armed
-	var aim_at := base + Vector3.UP * 1.2 if sniper else HitShape.aim_at(_target) # (the middle of a chair is air)
+	var aim_at := _shows(_target) if sniper else HitShape.aim_at(_target) # (the middle of a chair is air)
 	var visible := _can_see(aim_at, _target)
 	var dist: float = p.global_position.distance_to(base)
 	if visible:

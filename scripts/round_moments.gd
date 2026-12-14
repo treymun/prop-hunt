@@ -9,7 +9,8 @@ extends Node3D
 ##   Last Stand: the colour drains out of the world for a moment while falling rain, dust and smoke
 ##   hang in the air, then it floods back behind a golden ring.
 
-const HEADLINE := 1.35 # s before the camera leaves for the best hiding place
+const HEADLINE := 1.35 # s before the camera leaves for the best hiding place...
+const DUEL_HEADLINE := 2.7 # ...and after a Last Stand: how it ended stands there to be read
 const VOTE_AT := 2.6
 const BEST_UNTIL := 4.3 # awards and recap (or the match results) from here; then the other places
 const STOP_MIN := 1.3 # shortest look at each of the other places
@@ -47,6 +48,10 @@ func running() -> bool:
 	return _t >= 0.0
 
 
+func head_time() -> float:
+	return HEADLINE if game.duel.result.is_empty() else DUEL_HEADLINE
+
+
 ## A camera of ours has the screen (the tour, the winners, the play of the round): it puts up its own names.
 func filming() -> bool:
 	return (_cam != null and _cam.current) or playing()
@@ -57,7 +62,7 @@ func _has_tour() -> bool:
 
 
 func show_headline() -> bool:
-	return running() and _t < HEADLINE + 0.25 and not playing() and not _played
+	return running() and _t < head_time() + 0.25 and not playing() and not _played
 
 
 ## The play of the round is on (the clock of the round end stands still meanwhile).
@@ -88,13 +93,13 @@ func caption_is_best() -> bool:
 
 
 func show_vote() -> bool:
-	return not running() or not playing() and _t >= (VOTE_AT if _has_tour() and not _played else HEADLINE)
+	return not running() or not playing() and _t >= (VOTE_AT if _has_tour() and not _played else head_time())
 
 
 func show_awards() -> bool:
 	if _played and game.phase == PH.Phase.ROUND_OVER: # (the film showed the best of it: no long look at one place first)
-		return not playing() and _t >= HEADLINE + 0.8
-	return not running() or not playing() and _t >= (BEST_UNTIL if _has_tour() else HEADLINE + 0.4)
+		return not playing() and _t >= head_time() + 0.8
+	return not running() or not playing() and _t >= (BEST_UNTIL if _has_tour() else head_time() + 0.4)
 
 
 func dark() -> float:
@@ -200,9 +205,9 @@ func _process(delta: float) -> void:
 				(m[0] as Node3D).visible = true
 		return
 	_t += delta
-	if _t >= HEADLINE and not _played and game.play.waiting():
+	if _t >= head_time() and not _played and game.play.waiting():
 		_played = true
-		_t = HEADLINE
+		_t = head_time()
 		for m: Array in _marks:
 			(m[0] as Node3D).visible = false
 		game.play.start()
@@ -211,7 +216,7 @@ func _process(delta: float) -> void:
 		var arrow: Node3D = _marks[i][1]
 		arrow.position.y = float(arrow.get_meta("y")) + sin(_t * 4.0 + i) * 0.06
 		arrow.rotation.y += delta * 1.6
-	if _has_tour() and _t >= HEADLINE:
+	if _has_tour() and _t >= head_time():
 		_tour(delta)
 
 
@@ -224,7 +229,7 @@ func _tour(delta: float) -> void:
 		_film_winners(delta)
 		return
 	if _stop < 0:
-		_go_to(0, BEST_UNTIL - HEADLINE)
+		_go_to(0, BEST_UNTIL - head_time())
 	elif _stop_t >= _stop_len and _spots.size() > 1 and game.phase == PH.Phase.ROUND_OVER:
 		var left := maxf(float(game.time_left), 0.0)
 		var others := _spots.size() - 1

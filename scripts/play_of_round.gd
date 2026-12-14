@@ -89,11 +89,15 @@ func _pick(worth: float, kind: String, star: Node, foe: int, place: Vector3, lin
 func note_kill(star: Node, victim: Node, how: String) -> void:
 	if star == null or star == victim:
 		return
+	game.duel.note_kill(star, victim)
 	var now := Time.get_ticks_msec()
 	var at: Vector3 = victim.global_position
 	var far := at.distance_to(star.global_position)
 	if how == "rifle":
 		_pick(62.0 + minf(far, 40.0) * 0.5, "snipe", star, victim.peer_id, at, "sniped %s from %d m" % [victim.display_name, roundi(far)])
+		return
+	if victim.armed: # the end of a duel beats any other find
+		_pick(64.0 + minf(far, 40.0) * 0.5, "find", star, victim.peer_id, at, "got the sniper from %d m" % roundi(far))
 		return
 	var mine := _finds.filter(func(f: Array) -> bool: return f[1] == star.peer_id and now - int(f[0]) < 7000)
 	_finds.append([now, star.peer_id, str(victim.display_name)])
@@ -162,7 +166,7 @@ func choose(time_left: float) -> float:
 			p[0] += 10.0
 			if p[1] == "snipe":
 				p[6] += " - the last hunter"
-			elif p[1] == "find":
+			elif p[1] == "find" and game.last_stand_id == 0:
 				p[6] += ", the last one"
 			if time_left < 9.0 and time_left > 0.0:
 				p[0] += 22.0

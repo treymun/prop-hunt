@@ -512,4 +512,5 @@ const SNIPER_HIP_MOVING := 2.5 # more at sprint speed...
 const SNIPER_HIP_AIR := 2.5 # ...or in the air
 const SNIPER_HIP_MOST := 5.5
 const SNIPER_SCOPE_IN := 60.0 # (field of view) while the scope comes up the cone closes, from here on
+const BULLET_CRACK := 3.0 # m: a hunter hears the rifle bullet that goes past this close
 const SCOPED_MOVE := 0.5 # walking speed with the eye at the scope

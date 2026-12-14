@@ -957,6 +957,13 @@ static func warm(parent: Node3D, night := false) -> void:
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
 	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	var glint := MeshInstance3D.new() # (and the flash of its scope)
+	glint.mesh = QuadMesh.new()
+	glint.material_override = ShaderMaterial.new()
+	(glint.material_override as ShaderMaterial).shader = shader("scope_glint", ScopeGlint.SHADER)
+	(glint.material_override as ShaderMaterial).set_shader_parameter("power", 0.02)
+	holder.add_child(glint)
+	glint.global_position = at
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_callback(holder.queue_free)
