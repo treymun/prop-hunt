@@ -40,7 +40,12 @@ const SWING_OUT := 0.6 # how fast a foot sets off and arrives, against its avera
 const SWING_IN := 0.2
 const FAR := 2.0 # metres in one frame: they were put somewhere else
 const STOP_RATE := 2.6 # strides a second when stopping: the last steps come quickly
-const CREEP_UP := 0.12 # metres the hips are higher when walking crouched than when crouching still
+const CREEP_UP := 0.095 # metres the hips are higher when walking crouched than when crouching still
+const CREEP_LEAN := 0.43 # ... and how far the back comes down for it: the head stays inside the crouched shape that shots are tested against
+const CLIMBING := 1.6 # m/s up or down: faster than that somebody jumps, falls or is on the stairs
+const NEAR_FLOOR := 0.35 # m: a floor so close under the feet means stairs, a ramp or a kerb
+const GUN_DOWN := 8.0 # m/s: sprinting the gun comes down ...
+const GUN_UP := 6.6 # ... and up again (apart, or it would twitch when the net makes a walk uneven)
 const TOE := 0.155 # the foot rolls over this point, so far before the ankle, and lands on the heel, so far behind it
 const HEEL := 0.07
 ## The models do not stand flat: for each foot where the shoe points, how far its toes must come up (radians) and how high
@@ -166,11 +171,16 @@ var _hip_to := 0.0 # where they are turning to
 var _backing := false # the hips face away from where the legs go
 var _push := Vector3.ZERO # leaning into a start, against a stop
 var _sunk := 0.0 # the hips come down for a foot that is far away
+var _grade := Vector3.ZERO # how steep it goes up (stairs): metres up for each metre to the right and back
+var _rise := 0.0 # smoothed speed up, for the legs in a jump
+var floor_over := 0.0 # metres the floor one sees lies over the one people walk on (MapBuilder.floor_over): the drawn person comes up with it
+var _over := 0.0
 # the feet, left and right, in the body's own axes (they are carried along as the world goes by)
 var _foot := [Vector3.ZERO, Vector3.ZERO] # on the floor: under the ankle
 var _foot_yaw := [0.0, 0.0]
 var _foot_pitch := [0.0, 0.0]
 var _down := [true, true]
+var _loose := [0.0, 0.0] # 1 = this leg is in the air and stays a little bent
 var _from := [Vector3.ZERO, Vector3.ZERO] # where the step through the air began
 var _from_v := [Vector3.INF, Vector3.INF] # ... and how fast, when it had to think again on the way (INF = it left the floor)
 var _to := [Vector3.ZERO, Vector3.ZERO] # where it will end
@@ -190,6 +200,7 @@ var _plan := Vector3.ZERO # ... and were planned for
 var _going := false # walking; otherwise standing, with a small step now and then
 var _pitch := 0.0
 var _low := 0.0 # gun carried low while sprinting
+var _sprinting := false
 var _lag := 0.0 # the chest comes after a turn (radians); the head and an aimed gun do not
 var _yaw_was := 0.0
 var _shrug := [0.0, 0.0] # each shoulder, metres up
@@ -397,6 +408,14 @@ func flinch(dir: Vector3) -> void:
 
 # ------------------------------------------------------------------ the pose
 
+## Is a person drawn from the outside (over the net, in a replay) in the air? Going up or down alone does not say so: people on
+## stairs do that too, and their legs twitched between walking and jumping.
+static func flying(w: World3D, at: Vector3, climb: float) -> bool:
+	if absf(climb) < CLIMBING:
+		return false
+	return w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * NEAR_FLOOR, PH.LAYER_WORLD)).is_empty()
+
+
 ## Once per physics frame. `vel` in the model's own axes; `pitch` = look up/down; `yaw` = world heading.
 func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouch: bool) -> void:
 	if _dead >= 0.0:
@@ -438,9 +457,18 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_throw = _advance(_throw, delta / THROW_TIME)
 	_wave = _advance(_wave, delta / 2.2)
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
-	var want_low := 1.0 if gun and speed > 7.2 and not air and _since_fire > 0.7 and _reload < 0.0 and _throw < 0.0 else 0.0
+	_sprinting = speed > (GUN_UP if _sprinting else GUN_DOWN)
+	var want_low := 1.0 if gun and _sprinting and not air and _since_fire > 0.7 and _reload < 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
 	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
+	_rise = lerpf(_rise, vel.y, 1.0 - exp(-delta * 20.0))
+	var fast := flat.length()
+	if fast > 1.0 or air: # (who stops on the stairs stays with one foot higher than the other)
+		var uphill := flat / fast * clampf(vel.y / fast, -0.6, 0.6) if not air and absf(vel.y) < fast * 0.7 else Vector3.ZERO
+		_grade = _grade.lerp(uphill, 1.0 - exp(-delta * 9.0))
+	if _over != floor_over:
+		_over = move_toward(_over, floor_over, delta * 0.3)
+		position.y = _over
 	if gun == null:
 		_idle_look(delta, speed)
 	_carry_feet(went, flat * delta, rate * delta)
@@ -531,15 +559,16 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	var breathe := sin(_t * 1.7)
 	var drop := 0.012 + _crouch * CROUCH_DROP + _walk * (lerpf(0.045, 0.09, _run) + 0.03 * _side) * (1.0 - _crouch * 0.8) - _dip
 	var creep := _crouch * _walk * (1.0 - _air) # crouched and moving: hips a little higher, back lower, or the knees would scrape the floor
-	drop -= creep * CREEP_UP
+	drop -= creep * maxf(-_grade.dot(_move.normalized()), 0.0) * 0.14 # (down the stairs the foot behind stands high: there must be room for it)
+	drop += _over * _crouch - creep * CREEP_UP # (crouched only the feet come up onto a coloured floor, the head stays where shots are tested)
 	drop += sink * lerpf(-0.008, 0.03, running) * (1.0 - _crouch * 0.5)
 	drop += stand * (breathe * 0.003 + (0.01 if gun == null else 0.0))
 	drop += _cheer * stand * (0.05 + sin(_t * 9.0) * 0.045) # bouncing at the knees
 	var sway := stand * sin(_t * 0.55) * 0.012
 	var hip_side := Basis(Vector3.UP, _hip_yaw) * Vector3.RIGHT
 	var shift := hip_side * (-over * 0.016) # the weight goes over the foot it stands on
-	var lean := clampf(-_move.z, -9.5, 9.5) / 9.5 * 0.2 * (1.0 - _crouch * 0.6) + _crouch * 0.5 + creep * 0.2 + _air * 0.1 - _push.z
-	var side := clampf(_move.x, -9.5, 9.5) / 9.5 * 0.1 + _push.x
+	var lean := clampf(-_move.z, -9.5, 9.5) / 9.5 * 0.2 * (1.0 - _crouch * 0.6) + _crouch * 0.5 + creep * CREEP_LEAN + _air * 0.1 - _push.z
+	var side := clampf(_move.x, -7.0, 7.0) / 7.0 * 0.11 + _push.x
 	lean += -_dip * 0.9
 	var hips_at := _j[B.HIPS] + Vector3(sway, -drop - _floats, _crouch * 0.1) + shift
 	hips_at.y -= _reach_down(delta, hips_at)
@@ -566,7 +595,7 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 		_shrug[i] = ((sink * 0.5 + 0.5) * gait + fore * 0.4) * lerpf(0.004, 0.02, _run) + breathe * 0.0025 + absf(_lag) * 0.02
 	if gun:
 		_shrug[1] += clampf(_kick, 0.0, 0.1) * 0.16 + (1.0 - _low) * 0.008 # into the stock
-	_legs()
+	_legs(delta)
 	if gun:
 		_gun_arms(breathe, left)
 	else:
@@ -602,6 +631,7 @@ func _turn_hips(delta: float, dirv: Vector3, speed: float) -> void:
 func _carry_feet(went: Vector3, evenly: Vector3, turned: float) -> void:
 	var r := Basis(Vector3.UP, -turned)
 	var jerk := went - evenly
+	_grade = r * _grade
 	for i in 2:
 		_foot[i] = r * _foot[i] - (went if _down[i] else jerk)
 		_from[i] = r * _from[i] - jerk
@@ -613,6 +643,7 @@ func _carry_feet(went: Vector3, evenly: Vector3, turned: float) -> void:
 func _stand_still() -> void:
 	_going = false
 	_phase = 0.0
+	_grade = Vector3.ZERO
 	for i in 2:
 		_foot[i] = _stand_at(i)
 		_foot_yaw[i] = 0.0
@@ -645,10 +676,10 @@ func _stride(delta: float, now: Vector3) -> void:
 	var walking := speed > 0.35
 	_side = smoothstep(0.7, 1.0, absf(dirv.x))
 	var across := maxf(_side, 0.75 if _backing else 0.0) * lerpf(1.0, 0.65, _run)
-	_rate = (STEP_RATE[0] + STEP_RATE[1] * speed) * (1.0 + SIDE_QUICK * across) * (1.0 + 0.4 * _crouch)
-	var reach := lerpf(STEP_REACH[0], STEP_REACH[1], smoothstep(0.5, 6.0, speed)) * (1.0 - SIDE_SHORT * across) * (1.0 - 0.2 * _crouch)
+	_rate = (STEP_RATE[0] + STEP_RATE[1] * speed) * (1.0 + SIDE_QUICK * across) * (1.0 + 0.5 * _crouch)
+	var reach := lerpf(STEP_REACH[0], STEP_REACH[1], smoothstep(0.5, 6.0, speed)) * (1.0 - SIDE_SHORT * across) * (1.0 - 0.3 * _crouch)
 	_duty = clampf(reach * _rate / maxf(speed, 0.01), 0.22, 0.66)
-	if _air > 0.3: # in the air: on landing the left foot is in front and the right one comes after
+	if _air > 0.95: # in the air, and the jump has the legs: on landing the left foot is in front and the right one comes after
 		_going = walking
 		_plan = vel
 		_phase = 0.0
@@ -805,13 +836,14 @@ func _stand_feet(delta: float) -> void:
 				_down[i] = true
 
 
-## Where the ankle is when the foot is tipped by `pitch`: it rolls over the toes or stands on the heel, the sole never sinks in.
+## Where the ankle is when the foot is tipped by `pitch`: it rolls over the toes or stands on the heel and stays on top of the floor (on stairs: the slope under that foot).
 func _ankle(i: int) -> Vector3:
 	var pitch: float = _foot_pitch[i]
 	var a := _high[i]
 	var pivot := Vector3(0, -a, -TOE if pitch < 0.0 else HEEL)
 	var off := pivot - Basis(Vector3.RIGHT, pitch) * pivot
-	return (_foot[i] as Vector3) + Vector3(0, a, 0) + Basis(Vector3.UP, _foot_yaw[i]) * off
+	var up := clampf(_grade.dot(_foot[i]), -0.22, lerpf(0.22, 0.13, _crouch)) # (on stairs one foot is higher than the other; crouched there is no room for much of it)
+	return (_foot[i] as Vector3) + Vector3(0, a + up, 0) + Basis(Vector3.UP, _foot_yaw[i]) * off
 
 
 ## How much lower the hips must come so that the feet on the floor can stay there.
@@ -830,27 +862,32 @@ func _reach_down(delta: float, hips_at: Vector3) -> float:
 	return _sunk
 
 
-func _legs() -> void:
+func _legs(delta: float) -> void:
 	for i in 2:
 		var ul := B.ULL if i == 0 else B.ULR
 		var sgn := -1.0 if i == 0 else 1.0
 		var pos := _ankle(i)
 		var fpitch: float = _foot_pitch[i]
 		var fyaw: float = _foot_yaw[i]
-		# In the air: one knee up, the other leg trailing.
+		# In the air: one knee up, the other leg trails. Both draw up at the top and reach for the floor on the way down.
 		var hip := _d[B.HIPS] * _j[ul]
-		var air_pos := hip + Basis(Vector3.UP, _hip_yaw) * (Vector3(0, -0.56, -0.2) if i == 0 else Vector3(0, -0.7, 0.2))
-		pos = pos.lerp(air_pos, _air)
-		fpitch = lerpf(fpitch, -0.55, _air)
+		var top := 1.0 - clampf(absf(_rise) / 3.2, 0.0, 1.0)
+		var reach := smoothstep(0.6, 4.0, -_rise)
+		var wide := lerpf(0.55, 1.2, _run) # (from standing the legs stay together)
+		var hang := Vector3(0, lerpf(-0.6, -0.72, reach), -0.2 * wide) if i == 0 else Vector3(0, lerpf(-0.74, -0.78, reach), lerpf(0.24, 0.08, reach) * wide)
+		hang.y += 0.1 * top
+		pos = pos.lerp(hip + Basis(Vector3.UP, _hip_yaw) * hang, _air)
+		fpitch = lerpf(fpitch, lerpf(-0.6, -0.1, reach), _air)
 		fyaw = lerp_angle(fyaw, _hip_yaw, _air)
 		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0)) * _level[i]
 		var pole := Basis(Vector3.UP, lerp_angle(_hip_yaw, fyaw, 0.6) - sgn * (0.08 + 0.3 * _crouch * (1.0 - _walk * 0.6))) * Vector3.FORWARD
-		if not _down[i]: # in the air a knee never locks straight: it would snap when it bends again
+		_loose[i] = move_toward(_loose[i], 0.0, delta * 15.0) if _down[i] else 1.0
+		if _loose[i] > 0.0: # a knee in the air never locks straight, and only by and by after landing: it would snap
 			var long := (_j[ul].distance_to(_j[ul + 1]) + _j[ul + 1].distance_to(_j[ul + 2])) * 0.985
 			var far := pos - hip
 			var d := far.length()
 			if d > long * 0.93:
-				pos = hip + far / d * (long * (1.0 - 0.07 * exp(-(d / long - 0.93) / 0.07)))
+				pos = pos.lerp(hip + far / d * (long * (1.0 - 0.07 * exp(-(d / long - 0.93) / 0.07))), _loose[i])
 		_limb(ul, pos, Vector3.FORWARD, pole)
 		var end := _d[ul + 1] * _j[ul + 2]
 		_d[ul + 2] = Transform3D(fb, end) * Transform3D(Basis.IDENTITY, -_j[ul + 2])

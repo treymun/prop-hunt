@@ -6,12 +6,14 @@ extends SceneTree
 ##       [--strips="r6>l6,0>f6"]    30 pictures a second through a change (world floor marks show any sliding)
 ##       [--view=front|side|back|top] [--cols=12] [--tile=170x290] [--gun=0|1|2|-1]
 ## A case is a direction (f, b, l, r or two of them, 0 = standing), a speed in m/s and c for crouched; "t120" turns on the spot by 120 degrees.
+## Right after the speed: u, d = up and down the stairs (of the House), k = over low things on the floor (a quarter of a metre high).
 ## More letters at the end: o = looking round all the while, w = a wobbly speed, j = a jump half a second later, n = as the others
 ## see them (Player._follow_remote: 30 places a second over the net, a little late, glided between), s = that on a PC with 20 pictures a second.
 
 const TICK := 1.0 / 60.0
 const CASES := ["f1.4", "l1.4", "r1.6c", "f3", "f6", "f9.5", "b3", "b6", "b9.5", "l3", "l6", "l9.5", "r3", "r6", "r9.5", "fl6", "fr6", "bl6", "br6", "fl9.5", "fr9.5", "bl9.5", "br9.5",
 	"f3.3c", "b3.3c", "l3.3c", "r3.3c", "fr3.3c", "bl3.3c", "f6o", "r6o", "l3o", "f6w", "l6w",
+	"f3.3u", "f3.6u", "f6u", "f9.5u", "f3.6d", "f6d", "f3.3uc", "b3.6d", "f3.6un", "f6un", "f9.5un", "f3.3ucn", "f3.6dn", "f6dn", "f9.5dn", "f3.3dcn", "r3.6un", "f6us", "f3.6ds", "f3.6kn", "f6kn", "f9.5kn",
 	"f3n", "f6n", "f9.5n", "r6n", "l9.5n", "b6n", "f3.3cn", "f6on", "f6s", "f9.5s", "r6s", "r3.3cs"]
 const CHANGES := ["0>f6", "0>r6", "0>l6", "f6>0", "r6>0", "l6>0", "r6>l6", "l6>r6", "f6>b6", "b6>f6", "f6>r6", "r6>b6", "b6>l6", "l6>f6", "fr6>bl6", "fl9.5>br9.5",
 	"0>t90", "0>t-120", "r3.3c>l3.3c", "0>f3.3c", "f9.5>0", "r3>0", "f9.5>0c", "f9.5>f3.3c", "0n>f6n", "f9.5n>0cn", "f9.5n>b6n", "r6n>l6n", "f9.5s>0cs", "r6s>0s"]
@@ -22,10 +24,14 @@ const LIMITS := {
 	"knee": 62.0, # degrees between where a bent knee and its foot point
 	"twist": 68.0, # degrees between hips and chest
 	"legs": 0.055, # m between the middle lines of the two legs
+	"head": 1.135, # m up to the middle of a crouched head: shots at it are tested against a shape of 1.1 m (PropLibrary.human_crouch_shape)
+	"gun": 0.0, # times the gun comes down as for sprinting while somebody only walks
 	"snap": 0.085, # m a joint's way changes from one 60th of a second to the next, and 0.012 more for each m/s
 }
 
-const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j"} # (read from the end, so "f6wcs")
+const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j", "up": "u", "down": "d", "kerb": "k"} # (read from the end, so "f6ucs")
+const STAIRS := 0.42 # metres up for each metre on
+const KERB := 0.25
 
 var _opt := {}
 
@@ -88,8 +94,11 @@ class Walker:
 	var got := Vector3.ZERO
 	var got_at := 0.0
 	var got_v := Vector3.ZERO
+	var gap := PH.REMOTE_GAP
 	var went := Vector3.ZERO
 	var jerk := 0.0 # the most it changed from one 60th to the next
+	var slope := Vector3.ZERO # of the stairs, in the world
+	var kerbs := Vector3.ZERO # the way they go over low things
 
 	func tick(c: Dictionary) -> void:
 		var by := clampf(turn_left, -TICK * 7.0, TICK * 7.0) # (a quick look round: 400 degrees a second)
@@ -99,14 +108,28 @@ class Walker:
 		var vel: Vector3 = c["vel"]
 		if c["wobbly"]:
 			vel = vel.rotated(Vector3.UP, sin(t * 1.7) * 0.08) * (1.0 + 0.12 * sin(t * 2.3))
-		real += Basis(Vector3.UP, yaw) * vel * TICK
+		var moved := Basis(Vector3.UP, yaw) * vel * TICK
+		if c["up"] or c["down"]:
+			slope = moved.normalized() * (STAIRS if c["up"] else -STAIRS)
+		if c["kerb"]:
+			kerbs = moved.normalized()
+		real += Vector3(moved.x, 0, moved.z)
+		var before := at
+		real.y = floor_at(real)
 		if c["net"] or c["slow"]:
 			vel = Basis(Vector3.UP, -yaw) * _over_the_net(c["slow"])
-		else:
-			at = real
+			b.step(TICK, vel, absf(vel.y) > HunterBody.CLIMBING and at.y - floor_at(at) > HunterBody.NEAR_FLOOR, 0.0, yaw, c["crouch"]) # (HunterBody.flying)
+			return
+		at = real
+		vel.y = (at.y - before.y) / TICK if slope != Vector3.ZERO else 0.0
 		var up := (t % 60) / 28.0 if c["jump"] else 1.0
-		at.y = 1.1 * (1.0 - (2.0 * up - 1.0) * (2.0 * up - 1.0)) if up < 1.0 else 0.0
-		b.step(TICK, vel + Vector3.UP * ((0.5 - up) * 9.4 if up < 1.0 else 0.0), up < 1.0, 0.0, yaw, c["crouch"])
+		if up < 1.0:
+			at.y = 1.1 * (1.0 - (2.0 * up - 1.0) * (2.0 * up - 1.0))
+			vel.y = (0.5 - up) * 18.8
+		b.step(TICK, vel, up < 1.0, 0.0, yaw, c["crouch"])
+
+	func floor_at(p: Vector3) -> float:
+		return slope.dot(p) if kerbs == Vector3.ZERO else (KERB if fposmod(kerbs.dot(p), 3.0) < 0.6 else 0.0)
 
 	## What Player._follow_remote makes of it. A slow PC does the sums of three ticks at once, all with the same clock and the same news.
 	func _over_the_net(slow: bool) -> Vector3:
@@ -122,13 +145,15 @@ class Walker:
 			if step != Vector3.ZERO:
 				var dt := now - got_at
 				got_v = got_v.lerp(step / maxf(dt, 1.0 / PH.REMOTE_MAX_UPDATE_HZ), 0.6) if dt > 0.0 and dt < 0.25 else Vector3.ZERO
+				if dt > 0.0 and dt < 0.25:
+					gap = PH.remote_gap(gap, dt)
 				got = post[0][1]
 				got_at = now
 			post.pop_front()
 		if now - got_at > 0.25:
 			got_v = Vector3.ZERO
 		var was := at
-		at = at.lerp(got + got_v * PH.remote_glide(now - got_at), 1.0 - exp(-PH.REMOTE_SMOOTHING * TICK))
+		at = at.lerp(got + got_v * PH.remote_glide(now - got_at, gap), 1.0 - exp(-PH.REMOTE_SMOOTHING * TICK))
 		jerk = maxf(jerk, (at - was - went).length()) if t > 30 else 0.0
 		went = at - was
 		return went / TICK
@@ -168,7 +193,8 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 	b.step(TICK, Vector3(0, 0, 999), false, 0.0, 0.0, false) # (put somewhere else: starts afresh)
 	for i in 90:
 		w.tick(legs[0])
-	var m := {"spread": 0.0, "slide": 0.0, "sink": 0.0, "knee": 0.0, "twist": 0.0, "legs": 9.0, "snap": 0.0}
+	var m := {"spread": 0.0, "slide": 0.0, "sink": 0.0, "knee": 0.0, "twist": 0.0, "legs": 9.0, "snap": 0.0, "head": 0.0, "gun": 0.0}
+	var low_was := false
 	var fore := 0.0
 	var steps := 0
 	var touching := 0
@@ -184,6 +210,11 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 		var pts := PackedVector3Array()
 		for j: int in [HunterBody.B.HIPS, HunterBody.B.LLL, HunterBody.B.LLR, HunterBody.B.FL, HunterBody.B.FR, HunterBody.B.HEAD, HunterBody.B.HAL, HunterBody.B.HAR]:
 			pts.append(w.joint(j))
+		if now["crouch"] and legs.size() == 1:
+			m["head"] = maxf(m["head"], (b._d[HunterBody.B.HEAD] * (b._j[HunterBody.B.NECK] + Vector3(0, 0.17, 0))).y)
+		if legs.size() == 1 and (now["vel"] as Vector3).length() < 6.5:
+			m["gun"] += 1.0 if b._low > 0.12 and not low_was else 0.0
+			low_was = b._low > 0.12
 		# the ankles, apart in the person's own axes
 		var gap := pts[4] - pts[3]
 		m["spread"] = maxf(m["spread"], absf(gap.x))
@@ -218,9 +249,9 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 			var toe: Vector3 = b._d[f] * (b._j[f] + flat * Vector3(0, -b._high[s], -HunterBody.TOE))
 			var heel: Vector3 = b._d[f] * (b._j[f] + flat * Vector3(0, -b._high[s], HunterBody.HEEL))
 			var low := (toe if toe.y < heel.y else heel)
-			var d := low.y
-			m["sink"] = maxf(m["sink"], -d)
 			var spot := w.world() * low
+			var d := low.y if w.slope == Vector3.ZERO else spot.y - w.floor_at(w.world() * (b._foot[s] as Vector3)) # (a shoe lies level on a step)
+			m["sink"] = maxf(m["sink"], -d)
 			if d < 0.012:
 				if held[s] == null:
 					held[s] = [spot, toe.y < heel.y]
@@ -244,17 +275,23 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 			was.pop_front()
 		was.append(pts)
 	var net: bool = legs[0]["net"] or legs[0]["slow"]
+	var stairs := w.slope + w.kerbs != Vector3.ZERO
+	var fast := (legs[0]["vel"] as Vector3).length()
 	var bad := []
 	for k: String in m:
 		var over: bool = m[k] < LIMITS[k] if k == "legs" else m[k] > LIMITS[k]
 		if k == "spread" and (legs.size() > 1 or (legs[0]["vel"] as Vector3).length() > 6.5): # (sprinting, or caught by a sudden turn)
 			over = m[k] > LIMITS[k] + 0.15
-		if k == "slide" and (legs.size() > 1 or net): # (from full speed to the other side in a moment)
+		if stairs and k in ["sink", "slide"]: # (a step up is felt a moment late, and a foot may brush it on its way)
+			over = m[k] > LIMITS[k] + (0.03 + fast * 0.006 if k == "sink" else 0.06 + fast * 0.015) + (0.03 if legs[0]["crouch"] else 0.0) + (0.02 if net else 0.0)
+		elif stairs and k == "head": # (crouched down the stairs they come up a little, or the leg behind would have no room)
+			over = m[k] > LIMITS[k] + 0.065
+		elif k == "slide" and (legs.size() > 1 or net): # (from full speed to the other side in a moment)
 			over = m[k] > LIMITS[k] + 0.02
 		if k == "knee" and net and legs[-1]["crouch"]: # (down on one knee, the other one gives a little)
 			over = m[k] > LIMITS[k] + 20.0
 		if k == "snap":
-			var most: float = LIMITS[k] + (legs[0]["vel"] as Vector3).length() * 0.012
+			var most: float = LIMITS[k] + fast * 0.012 + (0.035 if stairs else 0.0) # (on stairs the feet have further to go)
 			if net:
 				most += w.jerk # (the body itself is drawn in jerks)
 			if legs.size() > 1: # (a player's speed changes at once, and the feet on the floor stay behind at once)
@@ -262,8 +299,9 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 			over = m[k] > most
 		if over:
 			bad.append(k)
-	print("[PH] %-12s spread %.2f (fore-aft %.2f)  slide %.3f  sink %.3f  knee %2.0f  twist %2.0f  legs %.3f  snap %.3f (%s)  steps %d %s" % [label, m["spread"], fore, m["slide"],
-		m["sink"], m["knee"], m["twist"], m["legs"], m["snap"], where, steps, "" if bad.is_empty() else "  <-- " + ", ".join(bad)])
+	print("[PH] %-12s spread %.2f (fore-aft %.2f)  slide %.3f  sink %.3f  knee %2.0f  twist %2.0f  legs %.3f  snap %.3f (%s)  steps %d%s %s" % [label, m["spread"], fore, m["slide"],
+		m["sink"], m["knee"], m["twist"], m["legs"], m["snap"], where, steps, ("  head %.2f" % m["head"] if m["head"] > 0.0 else "") + ("  gun %d" % m["gun"] if m["gun"] > 0.0 else ""),
+		"" if bad.is_empty() else "  <-- " + ", ".join(bad)])
 	return bad.is_empty()
 
 
@@ -363,10 +401,11 @@ func _stage(cols: int, rows: int) -> SubViewport:
 
 ## The walker as they are now, in column `col`, once for each view (from row `row` on), with marks on the floor of their world.
 func _place(stage: SubViewport, w: Walker, who: String, col: int, views: Array, row: int) -> void:
+	var even := w.slope == Vector3.ZERO and w.kerbs == Vector3.ZERO
 	for k in views.size():
 		var holder := Node3D.new()
 		stage.add_child(holder)
-		holder.position = Vector3(WIDE * (col + 0.5), -_high() * (row + k + 1) + 0.16 + w.at.y * 0.4, 0)
+		holder.position = Vector3(WIDE * (col + 0.5), -_high() * (row + k + 1) + 0.16 + (w.at.y * 0.4 if even else 0.1), 0)
 		holder.rotation = {"front": Vector3(0, PI, 0), "side": Vector3(0, PI * 0.5, 0), "back": Vector3.ZERO, "top": Vector3(PI * 0.5, 0, 0)}[views[k]]
 		if views[k] == "top":
 			holder.position.y += _high() * 0.42
@@ -381,6 +420,8 @@ func _place(stage: SubViewport, w: Walker, who: String, col: int, views: Array, 
 		for x in range(-3, 4):
 			for z in range(-3, 4):
 				var spot := Vector3(snappedf(w.at.x, 0.5) + x * 0.5, w.at.y * 0.6, snappedf(w.at.z, 0.5) + z * 0.5)
+				if not even:
+					spot.y = w.floor_at(spot)
 				var here := inv * spot
 				if Vector2(here.x, here.z).length() > 0.72:
 					continue

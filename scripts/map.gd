@@ -9131,6 +9131,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	var zg := MapDetail.zguard
 	print("[PH] z-fighting guard: %d boxes, %d relaxed, %d unresolved" % [zg.boxes.size(), zg.relaxed, zg.unresolved])
 	MapDetail.zguard = null
+	_find_floors(map)
 	_lap("detail + z-fighting guard")
 	MapLight.finish(map, d, map_id)
 	MapLife.finish(map, d, map_id)
@@ -10054,6 +10055,35 @@ static func surface_kind(map_id: int, collider: Object, hit: Vector3) -> String:
 	return kind
 
 
+static var _floors: Array = [] # [rect, its upper side] of every sheet that lies on the floor of the map that stands
+
+
+## Coloured floors, tiles and rugs are thin sheets on top of the floor people walk on. Looked up when the map stands: the z-fighting
+## guard moves them by millimetres.
+static func _find_floors(map: Node3D) -> void:
+	_floors = []
+	for c in map.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.name.begins_with("Water") or not mi.basis.is_equal_approx(Basis.IDENTITY):
+			continue
+		var m := mi.material_override as BaseMaterial3D
+		var box := mi.transform * mi.mesh.get_aabb()
+		if box.size.y < 0.1 and minf(box.size.x, box.size.z) > 0.9 and (m == null or m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED): # (no painted lines)
+			_floors.append([Rect2(box.position.x, box.position.z, box.size.x, box.size.z), box.end.y])
+
+
+## How far (m) the floor one sees at `at` lies over the one people walk on there: shoes drawn at the walked height would stand in it
+## (1.29.0).
+static func floor_over(at: Vector3) -> float:
+	var best := 0.0
+	var spot := Vector2(at.x, at.z)
+	for f: Array in _floors:
+		var over: float = float(f[1]) - at.y
+		if over > best and over < 0.06 and (f[0] as Rect2).has_point(spot):
+			best = over
+	return best
+
+
 static func _surface_material(color: Color, kind := "") -> Material:
 	var k := kind
 	if k == "":
@@ -10269,6 +10299,8 @@ static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thick
 		k = Materials.guess_floor(color)
 	mi.material_override = Materials.surface(k, color)
 	mi.position = Vector3(rect.get_center().x, y, rect.get_center().y)
+	if k == "water":
+		mi.name = "Water"
 	map.add_child(mi)
 
 

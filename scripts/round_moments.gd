@@ -354,6 +354,8 @@ func _show_winners() -> void:
 				who.add_child(hat)
 		who.position = Vector3(x, 0, 0)
 		who.rotation.y = PI
+		if who is HunterBody:
+			(who as HunterBody).floor_over = MapBuilder.floor_over(who.global_position)
 		_winners.append([who, 0.0, _winners.size() * 0.9, int(w[0]) >= 0])
 		var label := Label3D.new()
 		label.text = str(w[1])

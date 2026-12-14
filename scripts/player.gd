@@ -1037,6 +1037,7 @@ func _server_check_movement() -> void:
 var _rs_pos := Vector3.ZERO # remote smoothing: the last sync_pos seen, when it came and its velocity
 var _rs_t := 0.0
 var _rs_vel := Vector3.ZERO
+var _rs_gap := PH.REMOTE_GAP # seconds between two of their places, evened out
 
 
 func _follow_remote(delta: float) -> void:
@@ -1050,13 +1051,14 @@ func _follow_remote(delta: float) -> void:
 		var step := sync_pos - _rs_pos
 		if dt > 0.0 and dt < 0.25 and step.length() < PH.REMOTE_SNAP_DISTANCE:
 			_rs_vel = _rs_vel.lerp(step / maxf(dt, 1.0 / PH.REMOTE_MAX_UPDATE_HZ), 0.6)
+			_rs_gap = PH.remote_gap(_rs_gap, dt)
 		else:
 			_rs_vel = Vector3.ZERO
 		_rs_pos = sync_pos
 		_rs_t = now
 	elif now - _rs_t > 0.25:
 		_rs_vel = Vector3.ZERO # stopped (or the updates stopped): no drifting
-	var target := sync_pos + _rs_vel * PH.remote_glide(now - _rs_t)
+	var target := sync_pos + _rs_vel * PH.remote_glide(now - _rs_t, _rs_gap)
 	if position.distance_to(sync_pos) > PH.REMOTE_SNAP_DISTANCE:
 		position = sync_pos
 		_rs_vel = Vector3.ZERO
@@ -1108,6 +1110,9 @@ func _animate_walk(delta: float) -> void:
 		_animate_body(delta, moved / maxf(delta, 0.0001))
 
 
+var _look_down := 0.0 # seconds to the next look at which floor is drawn under the feet
+
+
 func _animate_body(delta: float, vel: Vector3) -> void:
 	if DisplayServer.get_name() == "headless" or not alive or not model.visible:
 		return
@@ -1122,9 +1127,13 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 		if _wave_in <= 0.0:
 			body.wave()
 			_wave_in = randf_range(14.0, 40.0)
-	var air := not is_on_floor() if is_multiplayer_authority() else absf(vel.y) > 1.6
+	var air := not is_on_floor() if is_multiplayer_authority() else HunterBody.flying(get_world_3d(), global_position, vel.y)
 	var yaw := model.rotation.y
 	var g := _game()
+	_look_down -= delta
+	if _look_down <= 0.0 and not air:
+		_look_down = 0.1
+		body.floor_over = MapBuilder.floor_over(global_position)
 	body.grin = g.won_side == team and team != PH.Team.NONE and (g.phase == PH.Phase.ROUND_OVER or g.phase == PH.Phase.MATCH_OVER)
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 	if is_instance_valid(_scan_glow) and _scan_glow is HunterBody:

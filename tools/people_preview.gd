@@ -81,7 +81,7 @@ func _first_person() -> void:
 
 func _pose(holder: Node3D, s: PackedStringArray, m: int) -> void:
 	for b in _people:
-		b.free()
+		b.get_parent().free()
 	_people.clear()
 	var dye := s[6] if s.size() > 6 else ""
 	var gun := int(_opt.get("gun", 0))
@@ -92,10 +92,13 @@ func _pose(holder: Node3D, s: PackedStringArray, m: int) -> void:
 		var b := PropLibrary.make_laststand_visual() if who[k] == 2 else PropLibrary.make_hunter_visual(who[k], gun)
 		if who[k] == 2 and gun < 0:
 			b.set_gun(-1)
-		holder.add_child(b)
+		var stand := Node3D.new() # (as in the game: the body itself moves up onto a coloured floor)
+		holder.add_child(stand)
+		stand.global_transform = xf * Transform3D(Basis(), Vector3((float(k) - (who.size() - 1) * 0.5) * -0.9, 0, 0))
+		stand.rotate_y(deg_to_rad(float(s[2])))
+		stand.add_child(b)
 		b.set_process(false)
-		b.global_transform = xf * Transform3D(Basis(), Vector3((float(k) - (who.size() - 1) * 0.5) * -0.9, 0, 0))
-		b.rotate_y(deg_to_rad(float(s[2])))
+		b.floor_over = MapBuilder.floor_over(stand.global_position)
 		if dye == "i":
 			b.tint(PropLibrary.INFECTED_SHIRT)
 		elif dye != "":
