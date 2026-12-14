@@ -1203,20 +1203,22 @@ func show_damage() -> void:
 
 
 ## Everyone: this player just went down at `pos`. The server has already marked them dead.
-func death_show(pos: Vector3, dir: Vector3, power := 0.0) -> void:
+func death_show(pos: Vector3, dir: Vector3, power := 0.0, at := Vector3.INF, how := "bullet") -> void:
 	if Fx.off():
 		return
 	var game := _game()
 	var yaw := Basis(Vector3.UP, model.rotation.y)
 	if team == PH.Team.PROP and not armed:
-		Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir, game.tin_label(peer_id, current_form()))
+		var pieces := Fx.break_prop(game, current_form(), Transform3D(yaw, pos), dir, game.tin_label(peer_id, current_form()), at, how, power)
 		# ...and the person who was hiding tumbles out of it.
 		var who := PropLibrary.make_lobby_visual(_lobby_slot())
 		who.dress_up(wear)
 		game.add_child(who)
 		who.global_transform = Transform3D(yaw, pos)
 		who.step(0.016, Vector3.ZERO, false, 0.0, model.rotation.y, false)
-		who.fall_copy(game, dir, 2.3, power)
+		var fallen := who.fall_copy(game, dir, 2.3, power)
+		if pieces:
+			pieces.keep_off(fallen)
 		who.queue_free()
 		who.visible = false
 	elif body != null:

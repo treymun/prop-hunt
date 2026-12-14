@@ -242,7 +242,7 @@ func _forget() -> void:
 	_film = {}
 
 
-## game.gd tells what was seen: "shot" [shooter, to, ends], "hit" [victim, at, dir], "death" [victim, at, dir, power], "blast" [at].
+## game.gd tells what was seen: "shot" [shooter, to, ends], "hit" [victim, at, dir], "death" [victim, at, dir, power, where it hit, how], "blast" [at].
 func saw(what: String, data: Array) -> void:
 	if _times.is_empty() or playing():
 		return
@@ -293,6 +293,7 @@ func start() -> void:
 		if c is HunterBody:
 			c.queue_free()
 	FxBits.of(game).clear()
+	PropBreak.clear(game)
 	var me: Node = game.local_player()
 	_cam = Camera3D.new()
 	_cam.fov = 58.0
@@ -486,13 +487,15 @@ func _act(e: Array) -> void:
 			var yaw := Basis(Vector3.UP, v.yaw)
 			if v.anim != null:
 				Sfx.play_at(game, "break_" + PropFeel.material(v.anim.form), (e[3] as Vector3) + Vector3.UP * 0.5, -1.0)
-				Fx.break_prop(game, v.anim.form, Transform3D(yaw, e[3]), e[4], v.anim.label)
+				var pieces := Fx.break_prop(game, v.anim.form, Transform3D(yaw, e[3]), e[4], v.anim.label, e[6], e[7], float(e[5]))
 				var who := PropLibrary.make_lobby_visual(absi(int(e[2])) % 10)
 				who.dress_up(_wear(int(e[2])))
 				game.add_child(who)
 				who.global_transform = Transform3D(yaw, e[3])
 				who.step(0.016, Vector3.ZERO, false, 0.0, v.yaw, false)
-				who.fall_copy(game, e[4], 2.3, float(e[5]))
+				var fallen := who.fall_copy(game, e[4], 2.3, float(e[5]))
+				if pieces:
+					pieces.keep_off(fallen)
 				who.queue_free()
 				who.visible = false
 			elif v.body != null:

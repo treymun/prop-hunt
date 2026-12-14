@@ -491,6 +491,8 @@ func _build_map() -> void:
 		freed = PropLibrary.begin_model_usage(map_id)
 	elif not Fx.off():
 		FxBits.of(self).clear() # splinters of the old map's last prop
+		PropBreak.clear(self)
+		PropBreak.forget()
 	var t0 := Time.get_ticks_msec()
 	Net.map_loading() # everybody builds it now, and nobody can answer meanwhile
 	_map = MapBuilder.build(self, map_id, night)
@@ -2182,7 +2184,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				_note_find(shooter.display_name)
 				shooter.finds += 1
 				_notify.rpc_id(shooter.peer_id, "kill")
-				_death_fx.rpc(c.global_position, c.peer_id, to - origin, 0.3)
+				_death_fx.rpc(c.global_position, c.peer_id, to - origin, 0.3, to)
 				_feed.rpc("[AK] %s found %s (a %s)!" % [shooter.display_name, c.display_name, c.form_name()], "find")
 				_send_kill_cam(c, shooter.peer_id, c.global_position, "AK-47")
 				play.note_kill(shooter, c, "AK-47")
@@ -2291,7 +2293,7 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			_note_find(shooter.display_name)
 			shooter.finds += 1
 			_notify.rpc_id(shooter.peer_id, "kill")
-			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin, 1.0 if hit_pos.distance_to(origin) < 6.0 else 0.5)
+			_death_fx.rpc(p.global_position, p.peer_id, hit_pos - origin, 1.0 if hit_pos.distance_to(origin) < 6.0 else 0.5, hit_pos, "shot")
 			_feed.rpc("[shotgun] %s found %s (a %s)!" % [shooter.display_name, p.display_name,
 					p.form_name()], "find")
 			_send_kill_cam(p, shooter.peer_id, p.global_position, "shotgun")
@@ -2517,7 +2519,7 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 				_note_find(thrower.display_name)
 				thrower.finds += 1
 				_notify.rpc_id(thrower.peer_id, "kill")
-			_death_fx.rpc(p.global_position, p.peer_id, p.global_position - pos, 1.0)
+			_death_fx.rpc(p.global_position, p.peer_id, p.global_position - pos, 1.0, Vector3.INF, "blast")
 			_feed.rpc("[grenade] %s's grenade blew up %s (a %s)!" % [who, p.display_name,
 					p.form_name()], "find")
 			_send_kill_cam(p, thrower_id, p.global_position, "grenade")
@@ -3133,15 +3135,16 @@ func _hit_puff(pos: Vector3, victim_id := 0, dir := Vector3.ZERO) -> void:
 
 ## A player went down at `pos`. Props fly apart into pieces of what they were; people fall over.
 ## `dir` = which way the shot was going (zero when unknown), `power` = how hard it hit (see HunterBody.fall_copy).
+## `at` = where it hit (INF = nowhere special), `how` = "bullet", "shot" (pellets) or "blast": a prop's pieces fly accordingly (PropBreak).
 @rpc("authority", "call_local", "reliable")
-func _death_fx(pos: Vector3, victim_id := 0, dir := Vector3.ZERO, power := 0.0) -> void:
+func _death_fx(pos: Vector3, victim_id := 0, dir := Vector3.ZERO, power := 0.0, at := Vector3.INF, how := "bullet") -> void:
 	Sfx.play_at(self, "die", pos + Vector3.UP * 0.5)
-	play.saw("death", [victim_id, pos, dir, power])
+	play.saw("death", [victim_id, pos, dir, power, at, how])
 	var victim := get_player(victim_id)
 	if victim:
 		if victim.team == PH.Team.PROP and not victim.armed and victim.current_form() >= 0:
 			Sfx.play_at(self, "break_" + PropFeel.material(victim.current_form()), pos + Vector3.UP * 0.5, -1.0)
-		victim.death_show(pos, dir, power)
+		victim.death_show(pos, dir, power, at, how)
 
 
 func _muzzle_flash(shooter: Node, at: Vector3, big: bool) -> void:
