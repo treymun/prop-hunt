@@ -1510,8 +1510,7 @@ func _toggle_free_cam() -> void:
 		print("[PH] %s: free cam refused (out hunter)" % Net.local_name)
 		return
 	free_cam_fast = false
-	if watch != null:
-		watch.next_view()
+	watcher().next_view()
 
 
 func watcher() -> Spectator:
@@ -2950,7 +2949,7 @@ func _lag_test_tick(delta: float, game: Node) -> void:
 
 ## --bot-freecam test hook: a dead prop toggles the free camera and climbs at the fast speed.
 func _bot_freecam_tick(delta: float) -> void:
-	if not Net.args.has("bot-freecam") or _kill_cam_left > 0.0:
+	if not Net.args.has("bot-freecam") or _kill_cam_left > 0.0 or watch == null:
 		return
 	if team == PH.Team.HUNTER: # an out hunter tries it once: refused, it may only watch hunters
 		if restricted_view():
