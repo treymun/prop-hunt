@@ -63,7 +63,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | 1 / 2 | hunter: switch AK-47 / shotgun - round over: vote for the next map |
 | 1-4 | hunter, while the props hide: pick your extra tool |
 | 3-6 | round over: vote for that map (up to six maps) |
-| Right click (hold) | raise the gun and aim - with the sniper rifle: look through the scope |
+| Right click (hold) | raise the gun and aim - with the sniper rifle: look through the scope - as a prop: careful mode |
 | Q | hunter scanner - nearby real props glow faintly through walls (2 per round) |
 | G | throw a grenade (hunters, 1 per round) |
 | Ctrl | hunter: crouch - slower, quieter and a smaller target |
@@ -123,10 +123,14 @@ the clients go back to the main menu with a "Lost connection" message.
   `--weather=rain|snow` server flag). Rain streaks (with a quiet rain loop) or snowflakes fall around
   each player's camera, the sky closes over, the ground gets wet with puddles or white with snow, and it stays
   dry indoors. Weather changes apply immediately, even mid-round.
-- Props that stay quiet for 45 s taunt automatically, and hunters see a "?" where taunts come from.
+- Props that stay quiet for about 45 s taunt automatically, one after the other. Ten seconds before that a fuse burns at the bottom of that
+  prop's screen: a taunt of your own puts it out and pays points. In the last minute quiet props are heard every 30 s. Hunters see a "?" where
+  taunts come from, and an arrow at the edge of the screen for one close by.
+- **Careful mode:** hold the aim key as a prop for a closer look at yourself. You creep, and the mouse wheel turns you in small steps that line
+  up with the walls, also while you are frozen.
 - Each prop can drop one frozen copy of its disguise per round (F). It is a fake prop: shooting it
   costs the hunter health like any other decoy, and it vanishes at the end of the round.
-- A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s.
+- A prop that survives a hit gets a 1 s speed burst (1.6x) to escape, at most once every 10 s. If you were frozen, the first step breaks you out and starts it.
 - When you're out, your chat goes only to other spectators and is tagged `[DEAD]`; the living can't see it.
 - A found prop gets a 2.5 s kill cam: it watches itself break apart, then sees who found it. When the round
   ends, the camera visits the best hiding place first, then the others, while everyone votes.

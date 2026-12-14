@@ -104,6 +104,11 @@ var _chat_lines: Array = [] # [Label, expire_msec]
 var chat_open := false
 var _watching: WatchTag # out: whom you watch, and the keys for it
 var _duel: DuelHud # Last Stand: head start, room calls, hunters left
+var _fuse: FuseStrip # a quiet prop's own: how long until it is heard
+var _care: PanelContainer # a prop in careful mode: what the wheel and the keys do
+var _care_text: Label
+var _tips: Control # the first-time tips
+var _heard: HeardMarks # hunters: which way a taunt out of sight came from
 var _sniper_marker: Label # red warning for hunters after a sniper shot
 var _sniper_pos := Vector3.ZERO
 var _sniper_until_ms := 0
@@ -271,6 +276,24 @@ func _ready() -> void:
 	_duel.game = game
 	_duel.name = "DuelHud"
 	add_child(_duel)
+	_heard = HeardMarks.new()
+	_heard.game = game
+	_heard.name = "HeardMarks"
+	add_child(_heard)
+	_fuse = FuseStrip.new()
+	_fuse.game = game
+	_fuse.name = "FuseStrip"
+	add_child(_fuse)
+	_care = PanelContainer.new()
+	_care.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_care.add_theme_stylebox_override("panel", UiTheme.tape_box(18, 3))
+	_care_text = Label.new()
+	_care_text.add_theme_font_size_override("font_size", 18)
+	_care_text.add_theme_color_override("font_color", UiTheme.INK)
+	_care_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_care.add_child(_care_text)
+	_care.modulate.a = 0.0
+	add_child(_care)
 	_dmg_view = Control.new()
 	_dmg_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dmg_view)
@@ -296,6 +319,7 @@ func _ready() -> void:
 	tips.name = "Tips"
 	tips.game = game
 	add_child(tips)
+	_tips = tips
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ballot = BallotCard.new()
 	_ballot.name = "BallotCard"
@@ -1368,6 +1392,22 @@ func show_sniper_reveal(pos: Vector3) -> void:
 	print("[PH] %s: sniper revealed by the shot" % Net.local_name)
 
 
+## Hunters heard something at this place (Mischief.mark): an arrow when it is out of the picture.
+func heard(at: Vector3, time: float, big: bool) -> void:
+	_heard.heard(at, time, big)
+
+
+## The last minute: quiet props are called out more often (TauntClock). The loudspeaker says "one minute" with it.
+func last_call() -> void:
+	var me: Node = game.local_player()
+	if me == null or _cards.stand_up():
+		return
+	_intro_left = 3.0
+	_intro.text = "LAST CALL\n" + ("Stay quiet for %d seconds and you are heard" if me.alive and me.team == PH.Team.PROP
+		else "Quiet props are heard every %d seconds now") % roundi(PH.LAST_CALL_INTERVAL)
+	_intro.label_settings.font_color = UiTheme.ORANGE
+
+
 ## Something big is written across the picture: small labels in the world wait.
 func covered() -> bool:
 	return _cards != null and _cards.stand_up()
@@ -1735,6 +1775,11 @@ func _process(_delta: float) -> void:
 	_feed.visible = not (moments.running() or _cards.stand_up())
 	_watching.update(_delta, me, not me.alive and not staged and not show_board and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING))
 	_duel.update(_delta, me, _top_panel.position.y + _top_panel.size.y, staged or show_board or _cards.stand_up() and me.team != PH.Team.HUNTER and not me.armed)
+	_fuse.update(_delta, me, staged or show_board or _cards.stand_up())
+	_care.modulate.a = move_toward(_care.modulate.a, 1.0 if me.careful and not show_board else 0.0, _delta * 7.0)
+	_care.visible = _care.modulate.a > 0.0
+	if me.careful:
+		_care_text.text = "Mouse wheel: turn a step" + ("  ·  %s: turn with the view again" % _k("lock_rotation") if me.rotation_locked and not me.freezing else "")
 	_place_texts(phase == PH.Phase.LOBBY)
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
@@ -1796,6 +1841,16 @@ func _place_texts(lobby: bool) -> void:
 	# the loudspeaker, and notices over it
 	_caption.offset_bottom = -10.0 if low else (-30.0 if not _watching.visible else -34.0 - _watching.size.y)
 	_caption.offset_top = _caption.offset_bottom - _caption.get_combined_minimum_size().y
+	# a prop's own lines, from the bottom up: the fuse, careful mode, the first-time tips
+	var up := _blind.size.y - 96.0
+	_fuse.position = Vector2((_blind.size.x - FuseStrip.WIDTH) * 0.5, up - FuseStrip.TALL)
+	if _fuse.visible:
+		up -= FuseStrip.TALL + 4.0
+	if _care.visible:
+		_care.size = _care.get_combined_minimum_size()
+		_care.position = Vector2((_blind.size.x - _care.size.x) * 0.5, up - _care.size.y)
+		up -= _care.size.y + 8.0
+	_tips.lift = maxf(_blind.size.y - 150.0 - up, 0.0)
 	if low: # (always above the two lines the loudspeaker may need, so it does not jump)
 		_notice.offset_bottom = minf(-76.0, _caption.offset_top - 4.0)
 		_notice.offset_top = _notice.offset_bottom - _notice.get_combined_minimum_size().y
@@ -1941,8 +1996,8 @@ func _help(me: Node, phase: int) -> String:
 		return "LAST STAND  ·  %s shoot  ·  %s zoom  ·  %s steady aim  ·  %s crouch  ·  Esc menu" % [
 			_k("shoot"), _k("spectate_prev"), _k("sprint"), _k("crouch")]
 	if me.team == PH.Team.PROP:
-		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s throw your voice  ·  %s talk  ·  %s freeze  ·  %s unstuck  ·  Esc menu" % [
-			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("throw_voice"), _k("voice"), _k("freeze"), _k("unstuck")]
+		return "%s disguise  ·  %s decoy clone  ·  %s lock facing  ·  hold %s taunt (+1 to +3)  ·  %s throw your voice  ·  %s talk  ·  %s freeze  ·  hold %s careful  ·  %s unstuck  ·  Esc menu" % [
+			_k("use"), _k("clone"), _k("lock_rotation"), _k("taunt"), _k("throw_voice"), _k("voice"), _k("freeze"), _k("spectate_prev"), _k("unstuck")]
 	return ""
 
 

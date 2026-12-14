@@ -408,7 +408,7 @@ static func _row_width(list: Array) -> float:
 
 
 func _film_winners(delta: float) -> void:
-	var f := _stop_t / WINNERS_LAST
+	var f := minf(_stop_t / WINNERS_LAST, 1.0) # (then it stands still: it must not drive into them)
 	var d := Basis(Vector3.UP, lerpf(0.1, -0.06, f)) * _dir
 	_cam.global_position = _look + d * _dist * lerpf(1.0, 0.95 if _cam.fov > 60.0 else 0.9, f)
 	_cam.look_at(_look, Vector3.UP)

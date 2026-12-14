@@ -103,12 +103,15 @@ func _fill() -> void:
 	_row(page, "Mouse wheel", "Things close together? Go through them with the wheel.")
 	_row(page, _k("freeze"), "Freeze. Hunters look for things that move.")
 	_row(page, _k("lock_rotation"), "Lock the way you face, so you can look around without turning.")
+	_row(page, "Hold " + _k("spectate_prev"), "Careful mode: a closer look at yourself, you creep, and the mouse wheel turns you in small steps that line up with the walls. Works frozen too.")
 	_row(page, _k("clone"), "Leave a copy of yourself as a decoy, %s a round." % _times(PH.CLONE_USES))
-	_row(page, "Hold " + _k("taunt"), "The taunt wheel: small +%d, medium +%d, big +%d. Bigger is louder. Stay quiet for %d seconds and you taunt anyway, for nothing." % [
-		tiers[0].points, tiers[1].points, tiers[2].points, roundi(PH.AUTO_TAUNT_INTERVAL)])
+	_row(page, "Hold " + _k("taunt"), "The taunt wheel: small +%d, medium +%d, big +%d. Bigger is louder." % [
+		tiers[0].points, tiers[1].points, tiers[2].points])
+	_row(page, "The fuse", "Quiet for about %d seconds? A fuse burns for %d, then you taunt anyway, for nothing. A taunt of your own puts it out. In the last minute it comes every %d seconds." % [
+		roundi(PH.AUTO_TAUNT_INTERVAL), roundi(PH.FUSE_TIME), roundi(PH.LAST_CALL_INTERVAL)], UiTheme.RED)
 	_row(page, _k("throw_voice"), "Throw your voice: the taunt comes from where you look, %s a round. +%d if a hunter shoots a fake there." % [_times(PH.THROW_USES), PH.SCORE_LURE])
 	_row(page, _k("unstuck"), "Stuck between things? This gets you out.")
-	_row(page, "Hit?", "You run faster for a second. Use it.", UiTheme.RED)
+	_row(page, "Hit?", "You run faster for a second. If you were frozen, the first step breaks you out.", UiTheme.RED)
 	_row(page, "Found?", "Haunt them as a ghost: %s flickers the lamps, %s rattles what you look at." % [_k("grenade"), _k("use")], UiTheme.BLUE)
 
 	page = _page("Hunters")
@@ -122,7 +125,7 @@ func _fill() -> void:
 	_row(page, _k("crouch"), "Crouch: harder to spot over a shelf, and you can look under tables.")
 	_row(page, _k("flashlight"), "Flashlight, when the host picked night.")
 	_row(page, "Last Stand", "A glint or a heartbeat? The sniper aims at you. One hit and you're out.", AMBER)
-	_row(page, "Listen", "Taunts get louder as you come closer. And watch for the thing that was not there a moment ago.", AMBER)
+	_row(page, "Listen", "Taunts get louder as you come closer, and an arrow shows the way to one close by. And watch for the thing that was not there a moment ago.", AMBER)
 
 	page = _page("Points")
 	_row(page, "+%d" % PH.SCORE_FIND, "Hunter: you found a prop.", UiTheme.RED)

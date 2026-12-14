@@ -166,6 +166,13 @@ const CRACK_TIME := 4.0 # cracks show on a hit prop this long, then fade (it may
 const SPEED_BURST_TIME := 1.0
 const SPEED_BURST_COOLDOWN := 10.0
 const SPEED_BURST_MULT := 1.6
+const BURST_WAIT := 1.5 # s: hit while frozen, the burst waits this long for the first step
+# Careful mode (1.29.0): a prop holds the aim key.
+const CAREFUL_SPEED := 1.2 # m/s
+const CAREFUL_TURN := 15.0 # degrees a notch of the wheel
+const CAREFUL_VIEW := Vector2(1.75, 0.25) # the camera's distance: this much times the prop's diagonal, and this much more
+const CAREFUL_ABOVE := 0.2 # the view turns round a point this much of that distance above the prop's middle
+const CAREFUL_HUSH := 9.0 # dB quieter than walking
 const KILL_CAM_TIME := 2.5 # a found prop watches itself break apart, then whoever found it
 const INFECTION_PLAYERS := 8 # infection mode starts with one hunter for every this many players
 # A lone hunter (a round that started with one) comes back once (1.27.0): in three-player games the Last Stand
@@ -179,6 +186,16 @@ const FREE_CAM_SPEED := 12.0
 const FREE_CAM_FAST_MULT := 3.0
 const FREE_CAM_BOT_FLIGHT := 0.8 # --bot-freecam test hook: seconds of fast climbing
 const AUTO_TAUNT_INTERVAL := 45.0 # during the hunt, a prop that hasn't taunted this long taunts automatically
+# When exactly (1.29.0, TauntClock): one prop after the other, and the prop it is about sees a fuse burn first.
+const FIRST_TAUNT := 15.0 # s into the hunt before the first one
+const TAUNT_GAP := 8.0 # s between two of them, where the number of quiet props allows it
+const FUSE_TIME := 10.0 # s a prop is warned
+const FUSE_DB := -21.0 # how loud its own fuse fizzes for it
+const LAST_CALL_TIME := 60.0 # the last minute of a hunt...
+const LAST_CALL_INTERVAL := 30.0 # ...they come this often...
+const LAST_CALL_GAP := 6.0
+const LAST_CALL_LEAST := 100.0 # ...but not in a hunt that is shorter than this from the start
+const EAR_RANGE := 25.0 # m: a "?" outside the picture gets an arrow at its edge
 const TAUNT_KINDS := 6 # taunt sounds everybody has (Sfx "taunt0".."taunt5")
 const TAUNT_ALL := 10 # and the ones from the locker (Progress.TAUNTS)
 # The taunt wheel (1.17.0): hold the taunt key, pick a size, release. Bigger taunts are louder and

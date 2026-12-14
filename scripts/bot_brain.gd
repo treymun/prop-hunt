@@ -99,6 +99,7 @@ var _last_health := -1.0
 var _last_max := -1.0
 var _mischief_t := 8.0
 var _taunt_t := 0.0
+var _fuse_at := -1.0 # s left on the own fuse at which it taunts by itself, 0 = it lets it burn down
 var _panic_t := 0.0
 var _watch_t := 0.0
 var _hunter_rooms := {} # room name -> msec a hunter was last seen in it (props: "searched" rooms)
@@ -928,9 +929,17 @@ func _mischief(delta: float, game: Node) -> void:
 
 func _maybe_taunt(delta: float, game: Node) -> void:
 	_taunt_t -= delta
-	if _taunt_t > 0.0 or p.taunt_cooldown_left() > 0.0:
+	var fuse: float = game.clock.fuse_left()
+	if fuse < 0.0:
+		_fuse_at = -1.0
+	elif _fuse_at < 0.0: # the fuse burns: be heard for points, or let it go and hope they are far
+		var pay := _rng.randf() < float(PH.BOT_TAUNT_CHANCE[skill]) * lerpf(0.5, 1.1, _chatty)
+		_fuse_at = _rng.randf_range(0.8, 6.0) if pay else 0.0
+	var due := fuse >= 0.0 and fuse <= _fuse_at
+	if (_taunt_t > 0.0 and not due) or p.taunt_cooldown_left() > 0.0:
 		return
-	_taunt_t = _rng.randf_range(4.0, 8.0)
+	if not due:
+		_taunt_t = _rng.randf_range(4.0, 8.0)
 	var nearest := INF
 	var seen := false
 	for hp: Vector3 in _hunters_known(15000):
@@ -939,9 +948,9 @@ func _maybe_taunt(delta: float, game: Node) -> void:
 		if q.team == PH.Team.HUNTER and q.alive:
 			if _clear(q.camera.global_position, p.global_position + Vector3.UP * 0.4, [q.get_rid(), p.get_rid()]):
 				seen = true
-	if seen or nearest < 11.0 or game.time_left < 10.0:
+	if seen or nearest < (5.0 if due else 11.0) or game.time_left < 10.0:
 		return
-	if _rng.randf() > float(PH.BOT_TAUNT_CHANCE[skill]) * lerpf(0.35, 0.95, _chatty):
+	if not due and _rng.randf() > float(PH.BOT_TAUNT_CHANCE[skill]) * lerpf(0.35, 0.95, _chatty):
 		return
 	# no idea where they are: the middle one, not the loudest
 	var tier := 1 if nearest == INF else (2 if nearest > 28.0 else (1 if nearest > 18.0 else 0))
@@ -1803,7 +1812,7 @@ func _listen(game: Node) -> void:
 			continue
 		var d: float = q.global_position.distance_to(p.global_position)
 		var walls := 0 if _clear(p.camera.global_position, q.global_position + Vector3.UP * 0.4, [p.get_rid(), q.get_rid()]) else 1
-		if d < 11.0 / (1.0 + walls * 1.2) * (0.8 + 0.2 * skill):
+		if d < 11.0 / (1.0 + walls * 1.2) * (0.8 + 0.2 * skill) * clampf(Vector2(v.x, v.z).length() / 3.0, 0.4, 1.0): # (creeping hardly scrapes)
 			var err := d * 0.25
 			_investigate = q.global_position + Vector3(_rng.randf_range(-err, err), 0, _rng.randf_range(-err, err))
 			_investigate_why = "footsteps"

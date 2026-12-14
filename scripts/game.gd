@@ -98,6 +98,7 @@ var mischief: Mischief # thrown voices and ghosts
 var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
 var duel: LastStand # the last prop's rifle against the hunters: head start, room calls
+var clock: TauntClock # when a quiet prop has to make itself heard
 var tumble: Tumble # shot fakes that fall over
 var rules: HouseRules # votes to kick, players who are away
 var lobby: LobbyDesk # who is ready, when the next round starts and who hunts in it
@@ -189,7 +190,6 @@ var _match_taunts := {} # display name -> player-triggered taunts
 var _match_finds := {} # display name -> props found
 var _match_survival := {} # display name -> seconds alive during hunts
 var _match_decoys := {} # display name -> fake props shot
-var _auto_taunt_timer := 0.0
 var _auto_taunt_interval := PH.AUTO_TAUNT_INTERVAL # --auto-taunt=S shortens it for tests (smoke L)
 var _allow_solo := false # --allow-solo: a 1-player round with no hunters (smoke T's calm hunt)
 var _solo_warned := false
@@ -299,6 +299,10 @@ func _ready() -> void:
 	duel.name = "Duel"
 	duel.game = self
 	add_child(duel)
+	clock = TauntClock.new()
+	clock.name = "TauntClock"
+	clock.game = self
+	add_child(clock)
 	rules = HouseRules.new()
 	rules.name = "HouseRules"
 	rules.game = self
@@ -639,13 +643,18 @@ func _process(delta: float) -> void:
 			jobs.tick(delta)
 			kit.tick(delta)
 			duel.tick(delta)
-			_auto_taunt_timer -= delta
-			if _auto_taunt_timer <= 0.0:
-				_auto_taunt_timer = 1.0
-				_auto_taunt()
+			clock.tick()
 			if _round_props_start == 1 and _round_had_hunters and last_stand_id == 0 \
 					and time_left <= PH.LAST_STAND_SOLO_TIME:
 				_start_last_stand(true) # 2-3 player games: the lone prop gets a fighting chance
+			if Net.args.has("hurt-player"): # test hook (smoke FU): NAME,S - a bullet grazes that player S s into the hunt
+				var v := str(Net.args["hurt-player"]).split(",")
+				for p in all_players():
+					if p.display_name == v[0] and p.alive and _round_hunt - time_left >= float(v[1]):
+						Net.args.erase("hurt-player")
+						_hit_knockback.rpc_id(p.peer_id, Vector3.FORWARD)
+						p.server_damage(5)
+						_maybe_boost(p)
 			if _kill_player_name != "" and not _kill_done: # test hook for dead-chat checks
 				_kill_timer -= delta
 				if _kill_timer <= 0.0:
@@ -1368,7 +1377,7 @@ func start_round() -> void:
 	jobs.reset()
 	play.reset()
 	_last_boost_ms.clear()
-	_auto_taunt_timer = 1.0
+	clock.reset()
 	var now := Time.get_ticks_msec()
 	var look_offset := randi() % PropLibrary.HUNTER_MODELS.size() # random, but two hunters never match
 	# Spawns: one of the map's pairs (not the last round's), with free spots found around each centre.
@@ -2056,14 +2065,6 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 		PropLibrary.prop_name(p.current_form()), p.health, p.max_health])
 	_notify.rpc_id(p.peer_id, "sniper_empty")
 	_feed.rpc("[sniper] %s is out of rounds and went back into hiding!" % p.display_name)
-
-
-## Server: props that stay quiet too long taunt automatically (no points), so rounds can't stall.
-func _auto_taunt() -> void:
-	var now := Time.get_ticks_msec()
-	for p in all_players():
-		if p.alive and p.is_prop_now() and now - p.last_taunt_ms > int(_auto_taunt_interval * 1000.0):
-			p.server_taunt(false) # frozen props too: freezing must not let a prop sit silent forever
 
 
 ## Server: record where every living player is, each physics tick (lag compensation).
@@ -2960,7 +2961,7 @@ func _notify(kind: String) -> void:
 			if me:
 				me.start_speed_burst()
 			if hud:
-				hud.notice("Hit! Speed burst - run!")
+				hud.notice("Hit! Speed burst - run!" if me == null or not me.freezing else "Hit! Frozen - press %s to break out and run!" % Net.move_keys())
 			Sfx.play_ui(self, "boost", -4.0)
 		"sprayed":
 			var me: Node = local_player()

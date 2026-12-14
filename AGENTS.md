@@ -108,6 +108,9 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (bots, whole Last Stands): `python tools/watch_match.py OUT --map 4 --players 3 --seconds 1200 --countdown 3 --server "--duel=12,25,20,110 --hide-time=10
     --hunt-time=150 --ratio=3 --rounds=20"` (6 players: two hunters, four props), then `python tools/duel_report.py OUT/server.log [--list]`:
     who wins, how long, how many shots.
+  - 1.29.0, props: `--bot-careful[=small|big]` (prop bot: creeps, freezes, turns three steps, says which way it stands, runs once it is hit; `small` / `big`
+    first becomes the smallest / biggest thing in reach), `--watch-turn=NAME` (say which way that player stands here), `--bot-answer` (taunt when the own
+    fuse burns), `--hurt-player=NAME,S` (server: a bullet grazes that player S s into the hunt). `--auto-taunt=S` scales the fuse and the gaps as well.
   - 1.29.0, lobby: `--bot-ready` (this client presses the ready key as soon as it counts; `=2,5,8` presses it 2, 5 and 8 s after its first map is
     there, then goes on like the plain one once a round is over; `=map` presses it once in every lobby, 1 s after its map is there; test
     clients never press it otherwise), `--over-chat=TEXT` (like `--bot-chat`,
@@ -250,6 +253,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    build that the players finish before a slow server, the game's own countdowns (25 s, then 10 s), which hold while the Match menu is open,
    and a press while the server still builds its map.
    Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist.
+   FU the taunt fuse (one prop after the other, only the one concerned knows, a taunt puts it out, the last call) and careful mode (speed, steps that others
+   see, breaking out of a freeze).
    DU the Last Stand: the rules (`tools/duel_check.gd`: clock, rifle cone, when and where a room call comes), nobody can shoot in the head start, the hunters
    are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
@@ -313,6 +318,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `map_tour.gd` (`MapTour`) | `--tour`: photographs or times every room of a map |
 | `round_moments.gd` (`RoundMoments`), `moment_cards.gd` (`MomentCards`), `map_photos.gd` (`MapPhotos`), `menu_scene.gd` (`MenuScene`) | Round-end camera tour, kill camera spot, Last Stand pause; their cards plus the waiting board, vote board, loading card and winner photo; three photos per map (`assets/maps`); the menu's scene |
 | `match_host.gd` (`MatchHost`) | Who may change the match settings on a dedicated server: the first player in, then whoever has been there longest; `KEYS` lists what they may change |
+| `taunt_clock.gd` (`TauntClock`), `fuse_strip.gd` (`FuseStrip`), `heard_marks.gd` (`HeardMarks`) | When a quiet prop has to make itself heard (1.29.0); the burning fuse on its own screen; the arrow that shows a hunter the way to a "?" out of sight |
 | `mischief.gd` (`Mischief`) | Thrown voices (X) and ghosts (G lamps, E rattle); the server remembers the spot and pays +1 when a hunter falls for it |
 | `voice_chat.gd` (`VoiceChat`), `voice_hud.gd` | Voice chat by distance (hold B): microphone, ADPCM packets, who hears whom, the talker list on the HUD |
 | `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
@@ -413,6 +419,17 @@ Barrel, Cactus). Keep to it when you add something.
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
 
 ### Rules of the 1.29.0 features
+- **The taunt fuse (`TauntClock`, node `TauntClock` of the game).** The server keeps one moment per quiet prop. They are spread out and in a random order
+  (never the order of the player list: hunters would learn it) and at least `TAUNT_GAP` apart where there is room.
+  - *Only the prop concerned is told* (`_burns`, `_out` go to one peer). Nothing about a fuse may reach anybody else, not as a sound, a light or a log line.
+  - *Whatever makes a prop heard puts the fuse out*, because it changes `last_taunt_ms`: own taunts, thrown voices, whistles, talking near a hunter. New noises
+    have to set it too.
+  - *Last call:* `LAST_CALL_TIME` before the end the interval is `LAST_CALL_INTERVAL`, only in hunts of `LAST_CALL_LEAST` and more, never in a Last Stand.
+  - *The arrow* (`HeardMarks`) belongs to every "?" that goes through `Mischief.mark`, for living hunters within `EAR_RANGE`. It points to the mark, never to the prop.
+- **Careful mode (`player._be_careful`).** The aim key (`spectate_prev`) held by a living prop. Own screen only, but for the facing, which goes out with
+  `sync_model_yaw` as always. The steps count from the walls (world axes), not from where the prop stood. The close view goes through `PropView`
+  (`careful_distance`, `careful_drop`): a new camera rule for props belongs there. No sticking to walls and no snapping to places: that was decided against.
+- **Hit while frozen:** the hit never ends the freeze by itself. `CRACK_TIME` long a movement key does, and a burst that was given waits `BURST_WAIT` for that step.
 - **The lobby (`LobbyDesk`, node `Lobby` of the game).** The server counts in `tick()`; `board` is synced with the phase and is all the screens know.
   - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and from the end of a round on; again = not yet (during the play of the round,
     when no tick is on the screen, it can only say yes). Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or without

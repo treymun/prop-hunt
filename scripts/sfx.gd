@@ -44,6 +44,9 @@ const CATALOG := {
 	"laststand": ["Last Stand start alarm", 0.66, false],
 	"duel_go": ["Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum)", 1.15, false],
 	"radio_call": ["Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch)", 0.98, false],
+	"fuse_loop": ["Taunt fuse: your own cord burns (soft fizz with crackles; only you hear it)", 3.0, true],
+	"fuse_out": ["Taunt fuse: put out in time (short falling hiss)", 0.5, false],
+	"turn_step": ["Careful mode: the prop turns one step (light thing set down)", 0.11, false],
 	"bullet_crack": ["A rifle bullet goes past your head (sharp crack, then the whizz)", 0.42, false],
 	"ghost_lamp": ["A ghost makes a lamp flicker (electric buzz, crackle, relay clicks)", 2.6, false],
 	"ghost_rattle": ["A ghost rattles a fake prop (loose object shaking on the floor)", 0.9, false],
@@ -532,6 +535,12 @@ static func stream(kind: String) -> AudioStream:
 			samples.append_array(_tone(1180.0, 0.1, 0.35, false))
 			samples.append_array(_tone(1560.0, 0.15, 0.35, false))
 			samples.append_array(_noise(0.2, 0.2))
+		"fuse_loop":
+			samples = _noise(1.5, 0.12)
+		"fuse_out":
+			samples = _noise(0.2, 0.2)
+		"turn_step":
+			samples = _mix([_sweep(420.0, 260.0, 0.04, 0.4, "sine", 0.0), _noise(0.02, 0.15)])
 		"bullet_crack":
 			samples = _mix([_noise(0.02, 0.9), _sweep(5200.0, 1100.0, 0.24, 0.25, "sine", 0.0)])
 		"casing":

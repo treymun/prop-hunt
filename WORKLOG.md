@@ -2047,3 +2047,17 @@ mirror, lobby with four players, winners' photo, play of the round, the sniper; 
 FF and C failed once each and then passed three times running: luck of the bots, not people (C: the test hunter shot too many fakes and was out before he found anybody; FF: the four fakes of
 that round all came to rest upright). Left: sleeves with ragged ends and a small spike in one armpit, as in 1.28.0; the moment of the Last Stand still loads its music and voices (45 to 125 ms).
 Not checked: real players on real lines.
+
+## 2026-12-14 - 1.29.0 in the works: the taunt fuse and careful mode (Claude)
+Owner: "Do all" (the ideas after 1.28.0). This part: what it feels like to be the prop.
+- **Nobody is called out at the same second any more.** All quiet props used to taunt together at 45 s, which told the hunters everything at once. Now every prop has its own
+  moment, in a random order.
+- **You see it coming.** For the last ten seconds a fuse burns at the bottom of your screen, with a soft fizz only you hear. Your own taunt puts it out and pays +1 to +3;
+  let it burn down and you are heard for nothing.
+- **The last minute is tighter:** quiet props are heard every 30 s, and everybody is told.
+- **Hunters get an arrow** at the edge of the screen to a "?" within 25 m that is behind or beside them. The "?" was there before, but only who looked the right way saw it.
+- **Careful mode:** hold the aim key. The view comes close (a mug used to be 30 pixels high), you creep at 1.2 m/s and scrape quietly, the wheel turns you in steps of 15 degrees that
+  line up with the walls, also while frozen. In a corner the view looks down from above.
+- **Hit while frozen:** the speed burst ran out before one had found the freeze key. Now a movement key breaks you out and the burst starts with that step.
+- Found on the way: the winners' picture drove its camera into the winner when the vote went on for long (`_film_winners`).
+New sounds: `fuse_loop`, `fuse_out`, `turn_step` (made in code, no credits).

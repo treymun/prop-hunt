@@ -73,6 +73,9 @@
 #               for somebody who joins later, and stand where they belong in the next round.
 #   Scenario KV: votes and absent players (1.27.0) - more than half of the others kick a player, who is told why and
 #               not let in again; a hunter who does nothing is sent to sit out, the round is void, the next one starts without them.
+#   Scenario FU: the taunt fuse and careful mode (1.29.0) - quiet props are called out one after the other, not together;
+#               only the prop concerned hears of its fuse; a taunt of its own puts it out; everybody hears the last call;
+#               a careful prop creeps, turns in steps that everybody sees, and a key breaks a frozen one out after a hit.
 #   Scenario LB: the lobby (1.29.0) - everybody ready starts the round early, taking it back stops that, somebody away does not
 #               block it; who hunts next is told before the round and then does hunt, not the same player twice; pressed on the
 #               round-over screen it ends that early; another map and night at once are one build, which the players finish
@@ -908,10 +911,11 @@ if ($Only -eq "" -or $Only -eq "X") {
         -and $ht -match "Taunter taunted \(small, 1 sound\)") "X: the hunter did not hear the three taunt sizes"
     Check ($st -match "Loudmouth: Taunter \(3 taunts\)") "X: the round awards did not count the three taunts"
     foreach ($i in 1..3) {
-        Check ($tt -match "Taunter: tip \(prop $i/4\)") "X: the prop never got tip $i of 4"
+        Check ($tt -match "Taunter: tip \(prop $i/5\)") "X: the prop never got tip $i of 5"
         Check ($ht -match "Watcher: tip \(hunter $i/3\)") "X: the hunter never got tip $i of 3"
     }
-    Check ($tt -match "Taunter: tip \(prop 4/4\)") "X: the prop never got tip 4 of 4"
+    Check ($tt -match "Taunter: tip \(prop 4/5\)") "X: the prop never got tip 4 of 5"
+    Check ($tt -match "Taunter: tip \(prop 5/5\)") "X: the prop never got tip 5 of 5"
     Check ($tt -match "tips done \(prop\)") "X: the prop's tips never finished"
     # 1.18.0 sound: the hunt track is muffled while props hide and opens up for the hunt; the last 30 s
     # add the intensity layer; footsteps/taunts through walls are quieter (props hide in the main hall,
@@ -1516,6 +1520,42 @@ if ($Only -eq "" -or $Only -eq "UP") {
     Check ((Get-Content (Join-Path $dir "bad\PropHunt.exe") -Raw) -match "the old program") "UP: a damaged download replaced the program"
     Check (@(Get-ChildItem (Join-Path $dir "bad")).Count -eq 1) "UP: a damaged download was left lying about"
     Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# ---------------- Scenario FU: the taunt fuse, the last call, careful mode, breaking out of a freeze
+if ($Only -eq "" -or $Only -eq "FU") {
+    $port = 30600 + (Get-Random -Maximum 200)
+    $s = Start-Godot "FU_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=4", "--ratio=4", "--map=0",
+        "--hide-time=3", "--hunt-time=102", "--auto-taunt=20", "--last-stand=0", "--first-hunter=Hank",
+        "--hurt-player=Care,9", "--quit-after=92")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--quit-on-disconnect", "--quit-after=95")
+    $h = Start-Godot "FU_hunter" (@("--name=Hank", "--bot-hold-fire", "--watch-turn=Care") + $opts)
+    $c = Start-Godot "FU_careful" (@("--name=Care", "--bot-careful", "--no-taunt") + $opts)
+    $q = Start-Godot "FU_quiet" (@("--name=Sue", "--bot-freeze", "--no-taunt") + $opts)
+    $t = Start-Godot "FU_taunter" (@("--name=Tom", "--bot-answer", "--no-taunt") + $opts)
+    Wait-All @($s, $h, $c, $q, $t) 105
+    Show @($s, $h, $c, $q, $t)
+    $st = Read-Log $s
+    $ht = Read-Log $h
+    $ct = Read-Log $c
+    $first = [regex]::Match($st, "quiet props must taunt in \(s\): (.+)").Groups[1].Value
+    $at = @([regex]::Matches($first, " (\d+)") | ForEach-Object { [int]$_.Groups[1].Value })
+    Check ($at.Count -eq 3) "FU: not every prop got its moment ($first)"
+    for ($i = 1; $i -lt $at.Count; $i++) { Check ($at[$i] - $at[$i - 1] -ge 2) "FU: two quiet props are called out together ($first)" }
+    Check ($st -match "Sue auto-taunted \(frozen\)") "FU: a frozen quiet prop was never called out"
+    Check ((Read-Log $q) -match "(?s)Sue: my fuse burns.*Sue: my fuse went off") "FU: the quiet prop was not warned first"
+    Check ((Read-Log $t) -match "(?s)Tom: my fuse burns.*Tom: my fuse is out") "FU: a taunt of its own did not put the fuse out"
+    Check ($ht -notmatch "my fuse") "FU: the hunter was told of a fuse"
+    Check (([regex]::Matches($ht, "auto-taunted")).Count -ge 1) "FU: the hunter heard no called-out prop"
+    foreach ($r in @($h, $c, $q, $t)) { Check ((Read-Log $r) -match "last call - quiet props") "FU: $($r.Name) was not told of the last call" }
+    Check ($ct -match "Care: crept ([\d.]+) m in 3 s") "FU: the careful prop never crept"
+    Check ([double][regex]::Match($ct, "Care: crept ([\d.]+) m in 3 s").Groups[1].Value -le 4.0) "FU: a careful prop does not creep"
+    $deg = [regex]::Match($ct, "Care: stands at (-?\d+) degrees, frozen true").Groups[1].Value
+    Check ($deg -ne "" -and [int]$deg % 15 -eq 0) "FU: the careful prop did not turn in steps while frozen ($deg)"
+    Check ($deg -ne "" -and $ht -match "Care stands at $deg degrees") "FU: the hunter sees the careful prop stand another way than $deg degrees"
+    Check ($ct -match "(?s)Care: broke out of the freeze with a burst.*Care: speed burst!") "FU: a key did not break the frozen prop out after a hit"
+    foreach ($r in @($s, $h, $c, $q, $t)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "FU: $($r.Name) log has errors" }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

@@ -364,6 +364,8 @@ static func mark(parent: Node, at: Vector3, time: float, big := false) -> void:
 	l.modulate = Color(1.0, 0.85, 0.2)
 	parent.add_child(l)
 	l.global_position = at
+	if "hud" in parent and parent.hud:
+		parent.hud.heard(at, time, big) # (outside the picture: an arrow points there)
 	var tw := l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "position:y", l.position.y + 1.0, time)

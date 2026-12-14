@@ -13,6 +13,7 @@ const LIFTS := [0.0, 0.3, 0.6, 0.9]
 const EYE_MAX := 1.95 # m above the feet the camera's pivot may rise to (unless the prop is taller itself)
 const LOOK_DOWN := 0.46 # rad under the crosshair the prop may sit before the view tips down to it
 const TILT_MAX := 0.42
+const TILT_CLOSE := 1.15 # ...in careful mode: in a corner the view looks down on the prop from above
 const GLASS := 0.74 # how see-through a thing in the way gets
 const LOOK_EVERY := 0.1
 
@@ -66,7 +67,7 @@ var _glass := {} # body -> [its meshes, how glassy it is now, whether it is in t
 
 func _physics_process(delta: float) -> void:
 	var arm: SpringArm3D = _p.spring
-	if not _p.alive or not _p.is_prop_now() or arm.spring_length < 1.0:
+	if not _p.alive or not _p.is_prop_now() or arm.spring_length < 0.3:
 		_rest(arm)
 		return
 	_next -= delta
@@ -76,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	_hold = maxf(_hold - delta, 0.0)
 	_lift = lerpf(_lift, _want, 1.0 - exp(-delta * (5.0 if _want > _lift else 2.5)))
 	_tilt = lerpf(_tilt, _tilt_for(_lift, arm.get_hit_length()), 1.0 - exp(-delta * 6.0))
-	arm.position = _p.head.basis.inverse() * Vector3(0, _lift, 0)
+	arm.position = _p.head.basis.inverse() * Vector3(0, _lift - _p.careful_drop(), 0)
 	arm.rotation.x = -_tilt
 	for b: Node3D in _glass.keys():
 		var g: Array = _glass[b]
@@ -108,7 +109,7 @@ func _physics_process(delta: float) -> void:
 
 ## Not a prop any more (or dead, or armed): everything back the way it was, at once.
 func _rest(arm: SpringArm3D) -> void:
-	if _lift != 0.0 or _tilt != 0.0 or _want != 0.0:
+	if _lift != 0.0 or _tilt != 0.0 or _want != 0.0 or arm.position != Vector3.ZERO:
 		arm.position = Vector3.ZERO
 		arm.rotation.x = 0.0
 		_lift = 0.0
@@ -134,9 +135,9 @@ func _exit_tree() -> void:
 ## A player who looks up means to look up: the tip fades out with it.
 func _tilt_for(lift: float, d: float) -> float:
 	var look: float = _p.head.rotation.x
-	var drop: float = _p._head_at.y + lift - PropLibrary.size(_p.current_form()).y * 0.5
+	var drop: float = _p._head_at.y + lift - _p.careful_drop() - PropLibrary.size(_p.current_form()).y * 0.5
 	var below := atan2(drop - d * sin(look), maxf(d * cos(look), 0.05)) + look
-	return clampf(below - LOOK_DOWN, 0.0, TILT_MAX) * clampf(1.0 - look / 0.35, 0.0, 1.0)
+	return clampf(below - LOOK_DOWN, 0.0, TILT_CLOSE if _p.careful else TILT_MAX) * clampf(1.0 - look / 0.35, 0.0, 1.0)
 
 
 ## Try the view from a few heights and take the lowest one that shows the prop well.
@@ -149,7 +150,7 @@ func _look() -> void:
 	# [point on the prop, how much it matters]
 	var marks := [[feet + Vector3.UP * s.y * 0.9, 1.0], [feet + Vector3.UP * s.y * 0.55 + side, 0.7],
 		[feet + Vector3.UP * s.y * 0.55 - side, 0.7], [feet + Vector3.UP * s.y * 0.2, 0.4]]
-	var head: Vector3 = _p.head.global_position
+	var head: Vector3 = _p.head.global_position + Vector3.DOWN * _p.careful_drop()
 	var top := maxf(EYE_MAX - _p._head_at.y, 0.0)
 	var best := -9.0
 	var want := 0.0
@@ -168,12 +169,14 @@ func _look() -> void:
 			sum += float(m[1]) * _clear(space, own, eye, m[0])
 		sum /= 2.8
 		var worth := sum - lift * 0.22 + (0.06 if absf(lift - _want) < 0.05 else 0.0)
+		if _p.careful: # squeezed against the prop one sees nothing of where it stands
+			worth -= 0.6 * clampf(1.0 - eye.distance_to(feet + Vector3.UP * s.y * 0.5) / (_p.careful_distance() * 0.7), 0.0, 1.0)
 		if worth > best + 0.02:
 			best = worth
 			want = lift
 			cam = eye
 			seen = sum
-		if sum > 0.97 and l == 0.0:
+		if sum > 0.97 and l == 0.0 and worth > 0.9:
 			break
 	if want >= _want:
 		_hold = 0.8

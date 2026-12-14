@@ -122,6 +122,13 @@ var sprayed_ack := false # local: the server confirmed a decoy shot (bot-spray t
 var _dry_notified := false
 var _ak_dry_notified := false
 var _speed_burst_left := 0.0 # owner: seconds of escape burst left
+var _burst_waits := 0.0 # owner: hit while frozen - s in which the first step still starts the burst
+var _shaken := 0.0 # owner: hit while frozen - s in which a movement key ends the freeze
+var _let_go := false # owner, hold-to-freeze: broken out, the key has to be pressed again
+var careful := false # owner: aim key held as a prop - closer view, creeping, the wheel turns in steps
+var _care := 0.0 # ...how far the view has glided in, 0..1
+var _turn_to := NAN # ...the way it is turning to (model yaw)
+var _step_pace := 0.0 # how fast this prop has been going lately, m/s (for how loud it scrapes)
 var _kill_cam_left := 0.0 # owner, when dead: seconds of killer-view camera left
 var _kill_cam_killer: Node3D
 var _kill_cam_target := Vector3.ZERO
@@ -231,6 +238,10 @@ var free_cam := false # owner, when out: fly around instead of following someone
 var watch: Spectator = null # owner: the view of who is out (made the first time)
 var free_cam_fast := false # owner, when out: Shift held, free camera flies 3x faster
 var _bot_jump := Vector3(0, -1, 0) # --bot-jump hook: height it left the floor at, highest point since (-1 = not yet), 1 = done
+var _seen_yaw := 0.0 # --watch-turn test hook
+var _seen_yaw_t := 0.0
+var _bot_careful := 0.0 # --bot-careful test hook: s of careful mode left
+var _bot_careful_at := Vector3.ZERO
 var _bot_freeze_state := 0 # --bot-freeze-toggle hook: 0 waiting, 1 frozen, 2 done
 var _bot_freeze_left := 0.0
 var _bot_freeze_pos := Vector3.ZERO
@@ -376,7 +387,7 @@ func _ready() -> void:
 		if Net.args.has("practice-bot"):
 			brain = BotBrain.new(self)
 		Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
-		if not is_bot and DisplayServer.get_name() != "headless":
+		if (not is_bot or Net.args.has("bot-careful")) and DisplayServer.get_name() != "headless":
 			add_child(PropView.new())
 		if not is_bot and (DisplayServer.get_name() != "headless" or Net.args.has("pick-test")):
 			pick = PropPick.new()
@@ -757,6 +768,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_taunt_wheel()
 	elif event.is_action_pressed("unstuck"):
 		_try_unstuck()
+	elif careful and event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		turn_step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 	elif pick != null and event is InputEventMouseButton and event.pressed \
 			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		pick.step(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
@@ -842,11 +856,14 @@ func _tick(delta: float) -> void:
 	_unstuck_cd = maxf(_unstuck_cd - delta, 0.0)
 	_disguise_cd = maxf(_disguise_cd - delta, 0.0)
 	_speed_burst_left = maxf(_speed_burst_left - delta, 0.0)
+	_burst_waits = maxf(_burst_waits - delta, 0.0)
+	_shaken = maxf(_shaken - delta, 0.0)
 	var game := _game()
 	if is_bot:
 		_bot_think(delta, game)
 	if not alive:
 		freezing = false
+		careful = false
 		if _kill_cam_left > 0.0:
 			_kill_cam_update(delta)
 		else:
@@ -858,16 +875,20 @@ func _tick(delta: float) -> void:
 	if not is_prop_now() or (is_bot and Net.args.has("bot-freeze")):
 		freezing = is_prop_now()
 	elif not Settings.freeze_toggle and not is_bot:
-		freezing = _wants("freeze") # classic hold-to-freeze mode
+		_let_go = _let_go and _wants("freeze")
+		freezing = _wants("freeze") and not _let_go # classic hold-to-freeze mode
+	if freezing and _shaken > 0.0 and brain == null and not (is_bot and Net.args.has("bot-freeze")):
+		_break_out()
 	if freezing:
 		_knockback = Vector3.ZERO # a frozen prop does not get shoved around
 	crouching = (team == PH.Team.HUNTER or armed) and is_on_floor() \
 		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")))
 	var frozen: bool = game.is_frozen(self)
+	_be_careful(delta, game, frozen)
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
-	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed
+	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed and not careful
 	var sprinting := want_sprint
 	var running_start: bool = game.duel.runs(self) # the sniper's head start: nothing holds it back
 	if not running_start and (team == PH.Team.HUNTER or team == PH.Team.PROP): # props too: no endless sprint across the map
@@ -895,6 +916,8 @@ func _tick(delta: float) -> void:
 		var prop_size := PropLibrary.size(current_form())
 		var bulk := clampf((maxf(prop_size.x, prop_size.z) - 0.6) / 1.4, 0.0, 1.0)
 		speed *= lerpf(1.0, PH.BIG_PROP_SPRINT, bulk)
+	if careful:
+		speed = PH.CAREFUL_SPEED
 	if crouching:
 		speed *= 0.55
 	if aiming:
@@ -930,6 +953,12 @@ func _tick(delta: float) -> void:
 
 	if not is_prop_now() or not (rotation_locked or freezing): # frozen props keep their facing while you look around
 		model.rotation.y = yaw
+		_turn_to = NAN
+	elif not is_nan(_turn_to): # a step of careful mode, frozen or not: everybody sees it
+		model.rotation.y = lerp_angle(model.rotation.y, _turn_to, 1.0 - exp(-delta * 16.0))
+		if absf(angle_difference(model.rotation.y, _turn_to)) < 0.002:
+			model.rotation.y = _turn_to
+			_turn_to = NAN
 	collision.rotation.y = model.rotation.y
 	if position.y < -20.0:
 		position = Vector3(0, 2, 0)
@@ -1095,6 +1124,13 @@ func _follow_remote(delta: float) -> void:
 	head.rotation.y = lerp_angle(head.rotation.y, sync_look.y, w)
 	model.rotation.y = lerp_angle(model.rotation.y, sync_model_yaw, w)
 	collision.rotation.y = model.rotation.y
+	if str(Net.args.get("watch-turn", "")) == display_name: # test hook (smoke FU): which way somebody else stands, once it is still
+		if absf(angle_difference(_seen_yaw, sync_model_yaw)) > 0.001:
+			_seen_yaw = sync_model_yaw
+			_seen_yaw_t = now + 1.0
+		elif _seen_yaw_t > 0.0 and now > _seen_yaw_t:
+			_seen_yaw_t = 0.0
+			print("[PH] %s: %s stands at %d degrees" % [Net.local_name, display_name, roundi(rad_to_deg(model.rotation.y))])
 	if Net.args.has("smooth-log") and not multiplayer.is_server():
 		_smooth_sample(delta)
 
@@ -1603,6 +1639,8 @@ func _footsteps(is_self: bool) -> void:
 	var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
 	var heading := p - _last_step_pos
 	_last_step_pos = p
+	if moved < 1.0:
+		_step_pace = lerpf(_step_pace, moved / get_physics_process_delta_time(), 0.15)
 	if not alive or moved > 1.0 or moved < 0.001:
 		return
 	_step_dist += moved
@@ -1613,6 +1651,8 @@ func _footsteps(is_self: bool) -> void:
 	var vol := -16.0 if is_self else (-10.0 if is_prop else -4.0)
 	if crouching:
 		vol -= 5.0
+	if is_prop and _step_pace < PH.CAREFUL_SPEED * 1.6: # creeping (careful mode) hardly scrapes
+		vol -= PH.CAREFUL_HUSH
 	if not is_prop: # papers on the walls lift as a hunter runs by (never for a prop)
 		MapRooms.passing(p, heading.length() / get_physics_process_delta_time())
 	var under := _surface_under()
@@ -1864,6 +1904,8 @@ func apply_knockback(dir: Vector3) -> void:
 		return
 	_knockback = flat.normalized() * PH.HIT_KNOCKBACK * _by_weight(PH.PROP_KICKED)
 	add_camera_shake(PH.HIT_SHAKE_DEG, 0.18)
+	if freezing:
+		_shaken = PH.CRACK_TIME
 	print("[PH] %s: hit knockback" % Net.local_name)
 
 
@@ -2065,8 +2107,71 @@ func server_heal(amount: int) -> void:
 func start_speed_burst() -> void:
 	if not is_prop_now() or not alive:
 		return
+	if freezing and brain == null and not (is_bot and Net.args.has("bot-freeze")): # it would run out before the first step: it starts with that (_break_out)
+		_burst_waits = PH.BURST_WAIT
+		_shaken = PH.CRACK_TIME
+		return
 	_speed_burst_left = PH.SPEED_BURST_TIME
 	print("[PH] %s: speed burst!" % Net.local_name)
+
+
+## Owner, hit while frozen: a movement key ends the freeze. Never the hit itself - some want to sit a stray bullet out.
+func _break_out() -> void:
+	freezing = false # (_move_input says nothing while we are)
+	if _move_input().length() < 0.2:
+		freezing = true
+		return
+	_let_go = true
+	_shaken = 0.0
+	print("[PH] %s: broke out of the freeze%s" % [Net.local_name, " with a burst" if _burst_waits > 0.0 else ""])
+	if _burst_waits > 0.0:
+		_burst_waits = 0.0
+		start_speed_burst()
+
+
+# ---------------------------------------------------------------- careful mode (props)
+
+## Owner: while the aim key is held the view glides close to the prop, it creeps, and the wheel turns it in steps.
+func _be_careful(delta: float, game: Node, frozen: bool) -> void:
+	var on: bool = is_prop_now() and not frozen and _speed_burst_left <= 0.0 \
+		and (game.phase == PH.Phase.HIDING or game.phase == PH.Phase.HUNTING) \
+		and (_bot_careful > 0.0 if is_bot else _wants("spectate_prev"))
+	if on != careful:
+		careful = on
+		print("[PH] %s: careful mode %s" % [Net.local_name, "on" if on else "off"])
+	_care = lerpf(_care, 1.0 if careful else 0.0, 1.0 - exp(-delta * 9.0))
+	if _care < 0.002:
+		_care = 0.0
+	if is_prop_now() and spring.spring_length > 0.0:
+		spring.spring_length = lerpf(PROP_CAMERA_DISTANCE, careful_distance(), _care)
+
+
+## How near the careful view comes: a mug fills a good part of the picture, a couch is not cut off.
+func careful_distance() -> float:
+	var s := PropLibrary.size(current_form())
+	return clampf(s.length() * PH.CAREFUL_VIEW.x + PH.CAREFUL_VIEW.y, 0.5, PROP_CAMERA_DISTANCE)
+
+
+## The view turns round a point above the prop: close up that point comes down with it, so the prop stands a little
+## under the middle of the picture, clear of the lines at the bottom.
+func careful_drop() -> float:
+	if _care == 0.0:
+		return 0.0
+	return _care * maxf(_head_at.y - PropLibrary.size(current_form()).y * 0.5 - careful_distance() * PH.CAREFUL_ABOVE, 0.0)
+
+
+## Owner: one notch of the wheel. The steps count from the walls, so the first one makes a crooked prop square to them
+## (or to a twelfth of a full turn). From then on it keeps that facing until the lock key lets go.
+func turn_step(way: int) -> void:
+	if not careful:
+		return
+	var step := deg_to_rad(PH.CAREFUL_TURN)
+	var from: float = model.rotation.y if is_nan(_turn_to) else _turn_to
+	var n := from / step
+	_turn_to = wrapf((floorf(n + 0.02) + 1.0 if way > 0 else ceilf(n - 0.02) - 1.0) * step, -PI, PI)
+	rotation_locked = true
+	Sfx.play_ui(self, "turn_step", -13.0)
+	print("[PH] %s: turned a step to %d degrees" % [Net.local_name, roundi(rad_to_deg(_turn_to))])
 
 
 func speed_burst_left() -> float:
@@ -2165,6 +2270,7 @@ func _try_disguise() -> void:
 func become(id: int, yaw: float) -> bool:
 	if armed: # the Last Stand sniper has dropped its disguise for the rifle
 		return false
+	_turn_to = NAN
 	if id == current_form():
 		model.rotation.y = yaw
 		rotation_locked = true
@@ -2498,8 +2604,8 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0, why: String = "") -> void
 	if me and me.team == PH.Team.HUNTER and me.alive:
 		Mischief.mark(game, global_position + Vector3.UP * (_form_height(current_form()) + 0.6), float(t["marker"]),
 			tier == PH.TAUNT_TIERS.size() - 1)
-	if forced and is_multiplayer_authority():
-		game.notice("A hunter blew a whistle and you had to answer!" if why == "whistle" else "You were quiet too long - auto-taunt!")
+	if forced and why == "whistle" and is_multiplayer_authority(): # (a forced one: FuseStrip says so)
+		game.notice("A hunter blew a whistle and you had to answer!")
 
 
 ## Server: this prop talked where a hunter could hear it (VoiceChat): worth a small taunt.
@@ -2584,6 +2690,11 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_shot_index = 0
 	_recoil_back = Vector2.ZERO
 	rotation_locked = false
+	_turn_to = NAN
+	_burst_waits = 0.0
+	_shaken = 0.0
+	_let_go = false
+	_step_pace = 0.0
 	prop_id = -1
 	_publish()
 
@@ -2684,6 +2795,43 @@ func _bot_freeze_tick(delta: float, game: Node) -> void:
 			_toggle_freeze()
 
 
+## --bot-careful test hook: in the hunt a prop bot creeps for 3 s, freezes, turns three steps and says which way it
+## stands. Then it stays frozen until it is hit, and runs. (--bot-careful=small / big: as the smallest / biggest thing near)
+func _bot_careful_tick(delta: float, game: Node) -> void:
+	if not is_prop_now() or not alive or game.phase != PH.Phase.HUNTING:
+		return
+	_bot_move = Vector2.ZERO
+	if _bot_careful == 0.0 and not freezing and _bot_freeze_state == 0: # the first time
+		_bot_careful = 4.5
+		_bot_careful_at = global_position
+		var like := str(Net.args["bot-careful"])
+		if like in ["small", "big"]:
+			var best: Node3D = null
+			for d: Node3D in get_tree().get_nodes_in_group("decoy"):
+				var bulk := PropLibrary.size(int(d.get_meta("prop_id", 0))).length()
+				if d.global_position.distance_to(global_position) < 9.0 and _decoy_in_reach(int(d.get_meta("prop_id", 0))) and (best == null \
+						or (bulk < PropLibrary.size(int(best.get_meta("prop_id", 0))).length()) == (like == "small")):
+					best = d
+			if best:
+				become(int(best.get_meta("prop_id", 0)), best.global_rotation.y)
+				print("[PH] %s: careful as %s" % [Net.local_name, PropLibrary.prop_name(current_form())])
+		_bot_freeze_state = 1
+	_bot_careful = maxf(_bot_careful - delta, 0.0)
+	if _bot_careful > 1.5:
+		_bot_move = Vector2(0, -1)
+	elif _bot_freeze_state == 1:
+		_bot_freeze_state = 2
+		print("[PH] %s: crept %.1f m in 3 s" % [Net.local_name, global_position.distance_to(_bot_careful_at)])
+		_toggle_freeze()
+		for i in 3:
+			turn_step(1)
+	elif _bot_freeze_state == 2 and _bot_careful == 0.0:
+		_bot_freeze_state = 3
+		print("[PH] %s: stands at %d degrees, frozen %s" % [Net.local_name, roundi(rad_to_deg(model.rotation.y)), freezing])
+	elif _bot_freeze_state == 3 and health < max_health:
+		_bot_move = Vector2(0, -1)
+
+
 func _bot_think(delta: float, game: Node) -> void:
 	if brain:
 		brain.think(delta, game)
@@ -2693,6 +2841,8 @@ func _bot_think(delta: float, game: Node) -> void:
 		return
 	if Net.args.has("bot-freeze-toggle"):
 		_bot_freeze_tick(delta, game)
+	if Net.args.has("bot-careful"):
+		_bot_careful_tick(delta, game)
 	if Net.args.has("disguise-hack") and alive and team == PH.Team.PROP and not armed \
 			and game.phase == PH.Phase.HUNTING and _disguise_cd <= 0.0:
 		Net.args.erase("disguise-hack") # test hook (smoke Q/C): skip become(), claim a form from afar
@@ -2763,6 +2913,9 @@ func _bot_think(delta: float, game: Node) -> void:
 			_try_taunt(tier)
 			if order.is_empty():
 				_request_taunt.rpc_id(1, 2) # straight away: the server must refuse it (cooldown)
+	if Net.args.has("bot-answer") and alive and game.clock.fuse_left() > 0.0 and game.clock.fuse_left() < 6.0 \
+			and _taunt_cd <= 0.0: # test hook (smoke FU): taunt when the own fuse burns
+		_try_taunt(0)
 	if Net.args.has("bot-chat"): # test hook: say something once (underscores become spaces, | splits lines)
 		for line in str(Net.args["bot-chat"]).split("|", false):
 			game.send_chat(line.replace("_", " "))

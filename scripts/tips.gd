@@ -10,6 +10,7 @@ const GAP := 1.2 # s between two tips
 const FADE := 0.35
 
 var game: Node
+var lift := 0.0 # px: other lines of the Hud stand where it would be
 var _card: PanelContainer
 var _text: Label
 var _queue: Array = [] # tips still to show this session for the current team
@@ -76,6 +77,8 @@ func _tips_for(role: String) -> Array:
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 9.0, "done": "disguised"},
 			{"text": "%s freezes you in place - hunters look for things that move" % k.call("freeze"),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "froze"},
+			{"text": "Hold %s for a closer look - the mouse wheel turns you in small steps" % k.call("spectate_prev"),
+				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "careful"},
 			{"text": "Hold %s for the taunt wheel - bigger taunts score more (+1, +2, +3)" % k.call("taunt"),
 				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "taunted"},
 			{"text": "Look at a spot and press %s: a taunt comes from there, not from you" % k.call("throw_voice"),
@@ -166,6 +169,8 @@ func _done(kind: String, me: Node) -> bool:
 			return me.zoomed
 		"disguised":
 			return me.prop_id != _start["prop_id"] and me.prop_id > 0 # the spawn crate (0) is not a choice
+		"careful":
+			return me.careful
 		"froze":
 			return me.freezing != _start["freezing"]
 		"taunted":
@@ -202,4 +207,4 @@ func _layout() -> void:
 	var vp := get_viewport_rect().size
 	var sz := _card.get_combined_minimum_size()
 	_card.size = sz
-	_card.position = Vector2((vp.x - sz.x) * 0.5, vp.y - 150.0 - sz.y)
+	_card.position = Vector2((vp.x - sz.x) * 0.5, vp.y - 150.0 - lift - sz.y)

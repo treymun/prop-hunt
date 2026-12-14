@@ -68,7 +68,7 @@ const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right",
 const ACTION_LABELS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
 	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint",
-	"shoot": "Shoot / next spectator", "spectate_prev": "Aim, zoom / previous spectator",
+	"shoot": "Shoot / next spectator", "spectate_prev": "Aim, zoom / careful mode (prop)",
 	"weapon_1": "Weapon 1 (AK) / tool 1 / map 1", "weapon_2": "Weapon 2 (shotgun) / tool 2 / map 2",
 	"weapon_3": "Tool 3 / vote map 3", "weapon_4": "Tool 4 / vote map 4", "weapon_5": "Vote map 5", "weapon_6": "Vote map 6",
 	"use": "Disguise / rattle (ghost)",
@@ -726,6 +726,11 @@ func key_text(action: String) -> String:
 		if ev is InputEventMouseButton:
 			return mouse_text((ev as InputEventMouseButton).button_index)
 	return "-"
+
+
+## The four keys one walks with, for a message.
+func move_keys() -> String:
+	return "/".join(["move_forward", "move_left", "move_back", "move_right"].map(key_text))
 
 
 ## Short names for mouse buttons, matching the wording used in the help ("Right click").

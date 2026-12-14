@@ -56,7 +56,7 @@ var _last_dir := Vector3.ZERO
 
 ## May this player choose a disguise right now?
 func can_pick() -> bool:
-	if not _p.alive or not _p.is_prop_now():
+	if not _p.alive or not _p.is_prop_now() or _p.careful: # (the wheel turns the prop then)
 		return false
 	var g: Node = _p._game()
 	return g != null and (g.phase == PH.Phase.HIDING or g.phase == PH.Phase.HUNTING)
