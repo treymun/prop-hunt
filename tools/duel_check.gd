@@ -66,8 +66,46 @@ func _run() -> void:
 	_rooms()
 	_head_start()
 	_calls()
+	_words()
 	print("[PH] duel check: %s" % ("OK" if _bad == 0 else "%d PROBLEM(S)" % _bad))
 	quit(0 if _bad == 0 else 1)
+
+
+## What the end of the duel says, to the sniper, to the hunter and to somebody who watched. S = the sniper hits, m = misses,
+## H = the hunter gets the sniper.
+func _words() -> void:
+	var says := {
+		"SmSp": ["You sniped Bo twice. Longest shot: 5 m.", "Ada sniped you twice. Longest shot: 5 m.", "Ada sniped Bo twice. Longest shot: 5 m."],
+		"mSH": ["Bo got you from 5 m after 8 seconds. You sniped Bo first.", "You got Ada from 5 m after 8 seconds. Ada sniped you first.", ""],
+		"mmH": ["Bo got you from 5 m after 8 seconds.", "You got Ada from 5 m after 8 seconds.", "Bo got Ada from 5 m after 8 seconds."],
+		"mp": ["You held out for 8 seconds.", "Ada held out for 8 seconds.", "Ada held out for 8 seconds."],
+		"Sp": ["", "", ""], "h": ["You held out for 8 seconds.", "", ""], "Sh": ["", "", ""], # (the hunters win without a shot: left, fell)
+	}
+	for how: String in says:
+		var duel := _start(false)
+		duel._tally["ms"] = int(duel._tally["ms"]) - 7500
+		var bo: Someone = _game.who[1]
+		bo.display_name = "Bo"
+		bo.position = Vector3(3, 0, 4)
+		var watcher := Someone.new()
+		watcher.peer_id = 3
+		_game.add_child(watcher)
+		for c in how:
+			if c == "S" or c == "m":
+				duel.shot(_sniper, Vector3.ZERO, Vector3.FORWARD)
+			if c == "S":
+				duel.note_kill(_sniper, bo)
+			if c == "H":
+				duel.note_kill(bo, _sniper)
+			if c == "p":
+				bo.alive = how != "SmSp"
+				duel.over(PH.Team.PROP, "props win")
+			elif c == "H" or c == "h":
+				duel.over(PH.Team.HUNTER, "hunters win")
+		_want(not duel.result.is_empty(), "%s: no result" % how)
+		for i in 3:
+			var line: PackedStringArray = LastStandScript.headline(duel.result, [_sniper, bo, watcher][i])
+			_want(line.size() == 2 and (says[how][i] == "" or line[1] == says[how][i]), "%s is told as: %s" % [how, " / ".join(line)])
 
 
 func _want(ok: bool, what: String) -> void:

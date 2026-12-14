@@ -61,11 +61,16 @@ func update(delta: float, me: Node, on: bool) -> void:
 		_how.text = "WATCHING" if not to.armed else "THE SNIPER"
 		_name.text = to.display_name if hunter or to.armed or me.restricted_view() else "%s (%s)" % [to.display_name, to.form_name()]
 		_keys.text = "" if me.restricted_view() else "%s: free camera" % key
+	elif me.restricted_view(): # (an out hunter does not fly around: the picture stands still)
+		kind = "waits"
+		_how.text = "BACK IN A MOMENT" if me.watch != null and me.watch.comes_back else "YOU'RE OUT"
+		_name.text = ""
+		_keys.text = ""
 	else:
 		_how.text = "FREE CAMERA"
 		_name.text = ""
 		_keys.text = "%s: %s" % [key, "the sniper's eyes" if may else "watch somebody"]
-	if kind != "free":
+	if kind == "eyes" or kind == "behind":
 		_keys.text += "%s%s / %s: somebody else" % ["    " if _keys.text != "" else "", Net.key_text("shoot"), Net.key_text("spectate_prev")]
 	_name.visible = _name.text != ""
 	var now := "%s %d %s" % [kind, to.peer_id if to != null else 0, may]
@@ -73,7 +78,7 @@ func update(delta: float, me: Node, on: bool) -> void:
 		_for = now
 		_since = 0.0
 	_since += delta
-	_keys.visible = _since < KEYS_SHOWN or kind == "free"
+	_keys.visible = _keys.text != "" and (_since < KEYS_SHOWN or kind == "free")
 	_health.visible = to != null and to.alive and to.team != PH.Team.NONE
 	if _health.visible:
 		var share := clampf(float(to.health) / maxf(float(to.max_health), 1.0), 0.0, 1.0)

@@ -2709,7 +2709,8 @@ func _bot_think(delta: float, game: Node) -> void:
 					room = far
 					_armed_walk_dir = way
 		_armed_walk_t += delta
-		_armed_walk_top = maxf(_armed_walk_top, Vector2(velocity.x, velocity.z).length())
+		if _armed_walk_t > 0.8: # (the scope is up by then)
+			_armed_walk_top = maxf(_armed_walk_top, Vector2(velocity.x, velocity.z).length())
 		var ahead := Basis(Vector3.UP, -head.rotation.y) * _armed_walk_dir
 		_bot_move = Vector2(ahead.x, ahead.z)
 		if _armed_walk_t > 3.0:

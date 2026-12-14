@@ -19,7 +19,7 @@ const LATE := 0.075 # s the sniper's eyes are behind what arrived: two looks of 
 const LATE_MOST := 0.17
 
 var eyes := false # the sniper's eyes; otherwise behind somebody, or free (me.free_cam)
-var comes_back := false # found, but a hunter in a moment
+var comes_back := false # out, but back in a moment: found props as hunters, a lone hunter once
 var gun: ViewGun = null
 
 var me: CharacterBody3D

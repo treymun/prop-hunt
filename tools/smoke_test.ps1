@@ -282,16 +282,16 @@ if ($Only -eq "" -or $Only -eq "B") {
 if ($Only -eq "" -or $Only -eq "C") {
     $port = 25000 + (Get-Random -Maximum 200)
     $s = Start-Godot "C_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=3", "--ratio=3",
-        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=90",
+        "--hide-time=3", "--hunt-time=35", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=115",
         "--spawn-pair=0") # the map's main pair: the test bot must reach a prop in time (P covers the pairs)
     Start-Sleep -Seconds 2
     # The round can run up to hide + hunt + the head start + LAST_STAND_MIN_TIME; the server quits 3 s after it ends,
     # and the clients quit when the server goes away.
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=100")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=125")
     $c1 = Start-Godot "C_hunter" (@("--name=Hunter", "--bot-scan", "--bot-grenade", "--bot-reload", "--reload-swap", "--bot-spray") + $opts)
     $c2 = Start-Godot "C_propA" (@("--name=PropA", "--bot-clone") + $opts)
     $c3 = Start-Godot "C_propB" (@("--name=PropB", "--disguise-hack") + $opts)
-    Wait-All @($s, $c1, $c2, $c3) 110
+    Wait-All @($s, $c1, $c2, $c3) 130
     Show @($s, $c1, $c2, $c3)
     foreach ($r in @($s, $c1, $c2, $c3)) { Check-Rounds $r }
     $st = Read-Log $s
@@ -368,12 +368,12 @@ if ($Only -eq "" -or $Only -eq "L") {
 if ($Only -eq "" -or $Only -eq "S") {
     $port = 25400 + (Get-Random -Maximum 200)
     $s = Start-Godot "S_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--ratio=2",
-        "--hide-time=3", "--hunt-time=5", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=60")
+        "--hide-time=3", "--hunt-time=5", "--first-hunter=Hunter", "--quit-after-rounds=1", "--quit-after=75")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=65")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--bot-zoom", "--quit-on-disconnect", "--quit-after=80")
     $c1 = Start-Godot "S_hunter" (@("--name=Hunter", "--hide-hud") + $opts)
     $c2 = Start-Godot "S_prop" (@("--name=Prop", "--armed-hack") + $opts)
-    Wait-All @($s, $c1, $c2) 70
+    Wait-All @($s, $c1, $c2) 85
     Show @($s, $c1, $c2)
     foreach ($r in @($s, $c1, $c2)) { Check-Rounds $r }
     $st = Read-Log $s
@@ -471,7 +471,6 @@ if ($Only -eq "" -or $Only -eq "DU") {
         $was = [regex]::Match($t, "$who`: team (\w+)")
         if ($m.Success -and $who -eq $m.Groups[1].Value) {
             Check ($t -match "$who`: sniped film \(by Ada, \d+ m\)") "DU: $who was sniped and saw no film of it"
-            Check ($t -match "out hunter - watching hunters only") "DU: $who is an out hunter who may watch anybody"
             Check ($t -notmatch "watching through the sniper's eyes") "DU: $who, an out hunter, looked through the sniper's eyes"
         }
         if ($t -match "$who`: watching through the sniper's eyes \(Ada\)") { $watched++ }

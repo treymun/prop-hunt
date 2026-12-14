@@ -1916,11 +1916,13 @@ func _help(me: Node, phase: int) -> String:
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
 		if game.mischief.is_ghost(me):
-			return "You are a ghost: %s flicker the lamps  ·  %s rattle what you look at  ·  %s / %s watch players  ·  %s %s camera" % [
-				_k("grenade"), _k("use"), _k("shoot"), _k("spectate_prev"), _k("free_cam"), "free" if target else "follow"]
+			return "You are a ghost: %s flicker the lamps  ·  %s rattle what you look at  ·  %s / %s watch players  ·  %s camera" % [
+				_k("grenade"), _k("use"), _k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		if target and me.restricted_view(): # out hunters only watch their team (no free camera)
 			return "Watching %s (hunter)  ·  %s / %s: next / previous hunter" % [
 				target.display_name, _k("shoot"), _k("spectate_prev")]
+		if me.restricted_view():
+			return "You're out - nobody else to watch"
 		if target:
 			return "Watching %s (%s)  ·  %s / %s: next / previous  ·  %s camera" % [
 				target.display_name, PH.team_name(target.team), _k("shoot"), _k("spectate_prev"), Net.key_text("free_cam")]
@@ -1952,7 +1954,7 @@ func _status(me: Node, phase: int) -> String:
 		return "%s\nRoom: %s" % [Net.player_name(me.peer_id), me.room_name]
 	if not me.alive:
 		var mode := "Spectating"
-		if me.free_cam or me.spectate_target() == null:
+		if not me.restricted_view() and (me.free_cam or me.spectate_target() == null):
 			mode = "Free cam - %d m/s (Shift: fast)" % roundi(me.free_cam_speed())
 		var out := "Room: %s\n%s" % [me.room_name, mode]
 		if game.mischief.is_ghost(me):

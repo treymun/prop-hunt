@@ -185,7 +185,7 @@ func note_kill(by: Node, who: Node) -> void:
 		return
 	var far := roundi(by.global_position.distance_to(who.global_position))
 	if who.armed:
-		_last = {"by": str(by.display_name), "by_id": by.peer_id, "m": far}
+		_last.merge({"by": str(by.display_name), "by_id": by.peer_id, "m": far}, true) # (it may have hit somebody before)
 	elif by.armed and not _rounds.is_empty():
 		_rounds[-1] = true
 		_longest = maxi(_longest, far)

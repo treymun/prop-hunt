@@ -2998,6 +2998,8 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("The sensor sticks to floors, walls and ceilings, not to things.")
 		"second_wait":
+			if local_player() != null:
+				local_player().watcher().comes_back = true
 			if hud:
 				hud.notice("You're the only hunter: you get one more life. Back in a moment!")
 		"second_life":
