@@ -1973,4 +1973,5 @@ Checked: the finished program updated itself from a pretend GitHub (808 MB, the 
 the newest; every state of the card on a picture; two rounds with bots, no script errors. Frame rate at 1920x1080, High, the same spots of every
 room: 2-4 % below 1.26.0 in the Office, the House and the School (226-318 fps), the same on Low. The full smoke test on the code before the fix for slow
 PCs: H, RL and KT failed once and passed nine of nine alone (H = the dropped players; RL and KT were luck).
+The full smoke test on the final code passed, every scenario.
 Not checked: the new sounds by ear, real players, a real update from GitHub (only possible once a version after this one is out).
