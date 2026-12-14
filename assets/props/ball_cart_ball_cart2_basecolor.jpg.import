@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6gmvtpkwr5l0"
-path="res://.godot/imported/ball_cart_ball_cart2_basecolor.jpg-125b26604c5d0868675b51ec7e69aa86.ctex"
+path.bptc="res://.godot/imported/ball_cart_ball_cart2_basecolor.jpg-125b26604c5d0868675b51ec7e69aa86.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4400359eec14e1129f430b7577b61c23"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/ball_cart_ball_cart2_basecolor.jpg"
-dest_files=["res://.godot/imported/ball_cart_ball_cart2_basecolor.jpg-125b26604c5d0868675b51ec7e69aa86.ctex"]
+dest_files=["res://.godot/imported/ball_cart_ball_cart2_basecolor.jpg-125b26604c5d0868675b51ec7e69aa86.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
