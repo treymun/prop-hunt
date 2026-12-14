@@ -674,7 +674,7 @@ static func _collect(n: Node, xf: Transform3D, out: Array, corners := true) -> v
 ## Threads still cutting props must finish before the game goes away.
 static func shutdown() -> void:
 	BreakFallback.shutdown()
-	PropBreak.forget()
+	PropBreak.shutdown()
 
 
 ## The prop flies apart: its pieces (PropBreak), bits of its material, dust. All of it is gone within about two seconds, so no piece can be
@@ -840,11 +840,17 @@ static func warm(parent: Node3D, night := false) -> void:
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
 	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
-	for slot in PropLibrary.HUNTER_MODELS.size(): # and whoever falls out of the first prop that is found, fading: that froze the picture for a second
+	for slot in PropLibrary.HUNTER_MODELS.size() + 1: # and whoever falls out of the first prop that is found, fading: that froze the picture for a second
 		var who := PropLibrary.make_lobby_visual(slot)
 		holder.add_child(who)
 		who.mesh.transparency = 0.5
+		Hats.on_person(who, who.sk, who.mesh, 1) # (finding the top of a head takes a while, once)
 		who.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
+	for id in range(1, Progress.HATS.size()): # some hats take 30 ms to make
+		var hat := Hats.make(id)
+		if hat:
+			holder.add_child(hat)
+			hat.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_callback(holder.queue_free)

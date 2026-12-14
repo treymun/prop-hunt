@@ -143,6 +143,7 @@ class Kit extends RefCounted:
 static var _kits := {} # prop id -> WeakRef of its Kit
 static var _recent: Array = [] # the last few, kept for whoever breaks next
 static var _shader_: Shader
+static var _insides_: TextureLayered
 
 const KEEP := 10
 
@@ -232,6 +233,11 @@ static func forget() -> void:
 	_recent.clear()
 
 
+static func shutdown() -> void:
+	forget()
+	_insides_ = null
+
+
 static func _code() -> Shader:
 	if _shader_ == null:
 		_shader_ = Shader.new()
@@ -240,7 +246,9 @@ static func _code() -> Shader:
 
 
 static func _insides() -> TextureLayered:
-	return load(BreakData.DIR + "insides.png") as TextureLayered
+	if _insides_ == null:
+		_insides_ = load(BreakData.DIR + "insides.png")
+	return _insides_
 
 
 ## The shader with the look of one surface of the prop.
@@ -304,7 +312,6 @@ static func start(parent: Node, k: Kit, xf: Transform3D, at: Vector3, dir: Vecto
 	n._data = d
 	n._n = mini(d.centre.size(), MOST)
 	n.extra_cull_margin = 0.0
-	n.custom_aabb = AABB(Vector3(-7, -6, -7), Vector3(14, 12, 14))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Materials.quality() >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for s in d.mesh.get_surface_count():
 		var of := int(d.mesh.surface_get_name(s))
@@ -315,6 +322,7 @@ static func start(parent: Node, k: Kit, xf: Transform3D, at: Vector3, dir: Vecto
 	parent.add_child(n)
 	n.global_position = xf.origin
 	n._ask_walls()
+	n._fit()
 	n._show(1.0)
 	return n
 
@@ -465,6 +473,7 @@ func _physics_process(delta: float) -> void:
 			_fly(i, dt)
 		if eye != Vector3.INF:
 			_step_aside(i, eye, dt)
+	_fit()
 
 
 func _fly(i: int, dt: float) -> void:
@@ -584,6 +593,17 @@ func _slide(i: int, off: Vector3, room: float, flank: Vector3, dt: float) -> voi
 		side = (side + left * (1.0 if off.dot(left) >= 0.0 else -1.0)).normalized()
 	_pos[i] += side * minf((room - d) * 9.0, 5.0) * dt
 	_still[i] = 0
+
+
+## The box round all pieces, no bigger than it must be: every lamp with a shadow that it touches has to draw its shadows again.
+func _fit() -> void:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in _n:
+		var r := Vector3.ONE * (_data.reach[i] * 1.1)
+		lo = lo.min(_pos[i].min(_was[i]) - r)
+		hi = hi.max(_pos[i].max(_was[i]) + r)
+	custom_aabb = AABB(lo, hi - lo)
 
 
 func _process(_delta: float) -> void:
