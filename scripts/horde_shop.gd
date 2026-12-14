@@ -59,7 +59,7 @@ func is_open(i: int) -> bool:
 # ------------------------------------------------------------------ server
 
 func begin() -> void:
-	open = int(Net.args.get("doors", 255 if bool(horde.fight.game.rule("doors")) else 0)) # test hook: --doors=255 starts with the ways free
+	open = int(Net.args.get("doors", (1 << _plan().size()) - 1 if bool(horde.fight.game.rule("doors")) else 0)) # test hook: --doors=255 starts with the ways free
 	insta = 0
 	twice = 0
 	_insta_t = 0.0
