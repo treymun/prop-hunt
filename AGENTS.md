@@ -84,8 +84,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Taunts and tips (1.17.0): `--bot-taunt=3,2,1` (prop bot taunts those sizes in turn, then once too
     early; smoke X), `--taunt-wheel=N` (hold the taunt wheel open on size N, for screenshots), `--tips`
     (show the first-time tips even if already seen; bots never get them otherwise).
-  - Lobby, network, rounds (1.18.0): `--lobby-countdown=S` (dedicated lobby countdown, default 25 s, cut to
-    5 s once full; the smoke script passes 2 to every dedicated server that sets none), `--net-stats`
+  - Lobby, network, rounds (1.18.0): `--lobby-countdown=S` (dedicated lobby countdown before every round; without it 25 s before the first
+    round of a match and 10 s between rounds, cut to 5 s once full; the smoke script passes 2 to every dedicated server that sets none), `--net-stats`
     (server: log KB/s sent/received every 5 s while hunting), `--input-sync-hz=N` (input/position sync
     rate, default 30; 0 = every frame), `--smooth-log` (log how smoothly remote players move),
     `--spawn-pair=N` (force round spawn pair N), `--found-join=1` (found props join the hunters),
@@ -98,6 +98,11 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - 1.29.0: **watch whole matches:** `python tools/watch_match.py OUT --map 5 --players 4 --seconds 300 --windows 1` (practice bots on a
     dedicated server, a profile of its own; the windows are filmed), then `python tools/watch_report.py OUT` (waits between rounds, finds,
     Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes`.
+    Its `--countdown -1` uses the game's own countdowns, `--ready` lets every player press the ready key.
+  - 1.29.0, lobby: `--bot-ready` (this client presses the ready key as soon as it counts; `=2,5,8` presses it 2, 5 and 8 s after its first map is
+    there, then goes on like the plain one once a round is over; test clients never press it otherwise), `--over-chat=TEXT` (like `--bot-chat`,
+    on the first round-over screen), `--open-menu=5 --menu-closes=S` (shut the menu again after S seconds), `--hold-lobby=N` (sample names up
+    to N players in the lobby's list), `--hold-ballot` (a sample vote to kick).
   - 1.28.0: `--update-url=http://127.0.0.1:PORT/latest` (the update button asks `tools/release_server.gd` on this PC instead of
     GitHub; any other address is ignored), `--update-exe=FILE` (what gets replaced), `--update-go[=get]` (presses the buttons by
     itself; `get` = only the first one), `--update-then=A|B` (how the new program is started), `--updated=V` (the card after an update).
@@ -231,11 +236,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    stands again next round; KV vote to kick, the closed door, a hunter who is away.
    Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places;
    SB a player's PC, then the server, says nothing for 9 s over every map it loads, and nobody is dropped.
+   Since 1.29.0: LB the lobby: ready, taken back, somebody away, who was shown as the next hunter hunts, map and night together are one
+   build that the players finish before a slow server, the countdown holds while the Match menu is open.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -266,7 +273,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `main.gd` | Main menu (a card on the left, a little scene with a hunter and a sneaking prop on the right - `menu_scene.gd` on the Playground, `MENU_MAP` - and a version label from `application/config/version`; How to play and key bindings open as centred cards via `_card_overlay`, name/address/port, **Games on your network** list from the LAN beacons, How to play panel), Esc menu = SETTINGS (also the main menu's Settings button: same panel, Back instead of Resume/Leave, Match tab hidden) with tabs Controls / Video / Audio / HUD / Match (host only; hidden for clients) plus Locker, built by `_tab`, `_header`, `_slider`, `_check`, `_option` (each saves itself), plus the key rebinding panel; `--open-menu=N` opens tab N for screenshots, debug camera/screenshots; creates/destroys the `Game` node at `/root/Main/Game` |
 | `game.gd` | Map + players + round state machine (LOBBY -> HIDING -> HUNTING -> ROUND_OVER -> LOBBY), match settings, fair hunter rotation, shooting (+ sanity checks), Last Stand (`_start_last_stand`, sniper hits in `handle_shot`), scoring, recap, auto-taunts, chat + commands, MOTD sync + welcome chat, kill feed, effects, phase music (`_update_music`), local rain/snow particles + rain loop |
 | `player.gd` | CharacterBody3D player: movement, smoothing of remote players, camera (1st person hunter + view gun / 3rd person prop), hunter flashlight at night, disguise with room check, unstuck, taunts + hunter "?" marker, spectator follow/free-cam, footsteps, test bot |
-| `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it (under the tools while the hunters' waiting board is up: `_place_feed`), bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar (the blindfold is on its own CanvasLayer under the HUD, so F1 never lifts it), "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
+| `hud.gd` | All on-screen UI, recomputed every frame from game state. Layout (2026-12 polish pass): top-centre bar panel (round/phase/clock + key help built from the live bindings via `_k(action)`), kill feed as dark chips top-right under it (under the tools while the hunters' waiting board is up, like chat and notices: `_place_texts`), bottom-left status panel (team/score header, health bar, room and ability lines), bottom-right weapon panel (AK ammo / shotgun / sniper rounds, scanner and grenade pips), centred recap and map-vote panels, award cards, low-health red vignette (`PH.HUD_LOW_HEALTH`), blindfold countdown bar (the blindfold is on its own CanvasLayer under the HUD, so F1 never lifts it), "THE HUNT IS ON" / "HUNTERS RELEASED" banner (`[PH] hunt banner`), winner-coloured round result, death band; hit marker, damage flash, notices, chat box, lobby MOTD + new-player hint. Every Label/LabelSettings node must be in the tree (an orphan leaks at exit and smoke fails on engine errors) |
 | `ui_theme.gd` (`UiTheme`) | The "garage sale" UI (1.11.0): a theme built in code (price-tag buttons, paper fields, ruler sliders, label-maker tabs) that `main.gd` merges into the default theme once at startup, plus a kit used by the menus and HUD: `card(kind)` (kraft / paper / paper_tape / sticker 9-patch cards with tape and shadow), `tape_box`, `dymo_box`/`dymo_label`, `marker_settings`, `scribble`, `sticker_dot`, `tag_box`, `cardboard_tile`, and the palette (KRAFT, PAPER, INK, RED, GREEN, FLUORO...). Fonts in `assets/fonts` |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); real window openings (`_wall_openings`/`_glass_row`) with double-sided frames and collision, invisible `barriers`; `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
 | `map.gd` (`MapBuilder`) | Maps as data (`_def_warehouse`, `_def_office`, `_def_house`, `_def_supermarket`, `_def_playground`, `_def_school`): walls, furniture blocks, platforms/ramps, decoy rooms/surfaces/fixed placements, spawns, sky/sun, `desc`, painted walls/windows/doors/hoops/trees/bushes; optional `floor_mat`/`wall_mat` and per-entry `mat` surface kinds (auto-guessed when missing); `build(root, map_id, night)` builds materials, an ACES `WorldEnvironment` (SSAO, glow, colour grading, soft shadows) and lights lamps at night; `apply_weather` re-tints the sky/sun/fog live without a rebuild; built in code with a fixed seed per map |
@@ -299,6 +306,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `round_rules.gd` (`RoundRules`), `prop_jobs.gd` (`PropJobs`), `job_card.gd` (`JobCard`) | Fair match length and the lone hunter's way back; points for daring and side jobs with their slip on the HUD (1.27.0) |
 | `hunter_kit.gd` (`HunterKit`), `kit_board.gd` (`KitBoard`) | The one extra tool of each hunter and the row it is picked from (1.27.0) |
 | `house_rules.gd` (`HouseRules`) | Vote to kick, removing somebody, players who are away (1.27.0) |
+| `lobby_desk.gd` (`LobbyDesk`), `lobby_board.gd` (`LobbyBoard`) | Between the rounds (1.29.0): who is ready, whose map is still loading, the countdowns, who hunts next; the list and the tape that show it |
 | `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
 | `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
 | `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
@@ -386,6 +394,28 @@ Barrel, Cactus). Keep to it when you add something.
   hunters must never be shown a hiding prop's hat (`player._show_hat`).
 - Scripts that `PropLibrary` or `HunterBody` reach must not name the autoloads `Net` or `Settings`: the tools run with
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
+
+### Rules of the 1.29.0 features
+- **The lobby (`LobbyDesk`, node `Lobby` of the game).** The server counts in `tick()`; `board` is synced with the phase and is all the screens know.
+  - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and on the round-over screen once the votes are up; again = not yet.
+    Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or without `--autostart`. For whoever runs the match the second
+    press starts at once. Somebody away never blocks it; somebody still loading does for `LOBBY_READY_WAIT`. Practice bots are always ready,
+    dumb `--bot` clients never (unless `--bot-ready`), and bots alone start nothing. Pressed by everybody on the round-over screen it ends early, but
+    never before the play of the round is over and the votes were up for `ROUND_VOTE_LEAST` (`game._seen_enough`).
+  - *Countdown:* 25 s before a match (starts over when somebody joins), `LOBBY_NEXT_COUNTDOWN` between rounds, counted from when the maps
+    are there. It waits for slow PCs up to `LOBBY_LOAD_WAIT` after the server is done; who is later plays when their map is there. It holds while
+    whoever runs the match has Esc > Match open (`menu_open`), `LOBBY_HOLD` seconds per lobby at most.
+  - *Who hunts* is chosen by `pick()` when the lobby opens (`RoundRules.pick_hunters`: fewest turns first, then the lot - whoever just hunted draws after the others, so nobody hunts twice in a row - and whoever touched
+    nothing since the last round began only when there are not enough others), again only when somebody joins, leaves or goes away. A
+    newcomer draws after the others, so a join hardly ever changes what was shown. `start_round()` uses exactly this list: never choose hunters anywhere else.
+- **Everybody builds the map at the same time.** A new `map_id` or `night` only sets `_rebuild_pending`; `game._rebuild_tick` builds once, two
+  frames later, with whatever both are by then. The server first waits until every client has answered `_heard` (`word_is_out`, at most
+  `LOBBY_WORD_WAIT`), because it cannot send anything while it builds. Never call `_build_map()` for a map change, and never assume
+  that the map of `map_id` is there: ask `map_is_built()`. Client and server may finish in either order; each client says `_built`. The player
+  stands still until its own map is there. A joining client builds nothing until it has heard which map is on (`waits_for_map`).
+- **Words on the hunters' waiting board** have their own places under the tools (`Hud._place_texts`): chat left, loudspeaker and notices in the
+  middle, messages (or a vote to kick) right, each the newest lines that fit; who talks goes into the top left corner. Anything new that
+  can come up while the props hide needs a place there too: the board itself fills the rest of the screen.
 
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after

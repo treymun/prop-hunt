@@ -40,6 +40,7 @@ var _held := false
 var _fresh := false # our map has just been built
 var _start_now := false
 var _hunters: Array = [] # peers: who hunts in the next round
+var _hunted: Array = [] # ...and who did in the last one
 var _lots := {} # peer -> the lot drawn for this lobby
 var _picked_for: Array = []
 
@@ -209,6 +210,7 @@ func close() -> void:
 	_left = -1.0
 	_ready_left = -1.0
 	_start_now = false
+	_hunted = _hunters
 	_hunters = []
 	_tell(Why.WAIT)
 
@@ -369,8 +371,8 @@ func pick(here: Array) -> Array:
 	var who := []
 	var first := str(Net.args.get("first-hunter", "")) if game.round_num == 0 else "" # test hook
 	for p in here:
-		if not _lots.has(p.peer_id): # (a newcomer draws after the others: who was told "you hunt next" still does)
-			_lots[p.peer_id] = randf() + (1.0 if again else 0.0)
+		if not _lots.has(p.peer_id):
+			_lots[p.peer_id] = RoundRules.lot(p.peer_id in _hunted, again)
 		who.append([p.peer_id, -1 if p.display_name == first else int(turns[p.display_name]), _lots[p.peer_id],
 			p.display_name == first or game.rules.touched_since(p.peer_id, game.round_began_ms)])
 	var was := _hunters

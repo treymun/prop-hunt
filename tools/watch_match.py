@@ -52,7 +52,8 @@ if o.countdown >= 0 and not any(x.startswith("--lobby-countdown") for x in extra
 go("server", server + extra, ["--headless"])
 time.sleep(7)
 for i in range(o.players):
-    args = ["--join=127.0.0.1", f"--port={port}", f"--name=Bot_{NAMES[i]}", "--practice-bot", "--quit-on-disconnect",
+    who = NAMES[i] if o.ready else "Bot_" + NAMES[i]  # (bots alone never start a round early, so these are no "Bots")
+    args = ["--join=127.0.0.1", f"--port={port}", f"--name={who}", "--practice-bot", "--quit-on-disconnect",
             f"--bot-skill={o.skill}", "--bot-trace"]
     if o.ready:
         args.append("--bot-ready")

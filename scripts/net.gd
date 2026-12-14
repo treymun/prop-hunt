@@ -62,7 +62,7 @@ var joining_official := false # the join in progress (or the game we are in) is 
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
 	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
-	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "vote_yes", "vote_no", "leave"]
+	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "start_round", "vote_yes", "vote_no", "leave"]
 ## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
 ## shoot, aim and any other action can sit on a mouse button (Mouse 4/5, wheel...).
 const ACTION_LABELS := {
@@ -75,7 +75,7 @@ const ACTION_LABELS := {
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
 	"clone": "Decoy clone (prop) / tool (hunter)", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
-	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
+	"scoreboard": "Scoreboard", "free_cam": "Free camera (spectator)", "toggle_hud": "Toggle HUD", "start_round": "Ready for the round", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
 	"leave": "Leave game",
 }
 

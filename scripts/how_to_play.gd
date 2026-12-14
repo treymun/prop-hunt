@@ -140,7 +140,7 @@ func _fill() -> void:
 	_row(page, _k("voice"), "Hold to talk. Only players near you hear it, and walls muffle it. If a hunter hears a hiding prop, it counts as a taunt.")
 	_row(page, _k("chat"), "Type in the chat.")
 	_row(page, _k("scoreboard"), "Hold for the scores.")
-	_row(page, _k("start_round"), "Ready for the next round. Once everybody is, it starts early. Do you run the match? Press it twice to start at once. On the official server that's whoever was there first.")
+	_row(page, _k("start_round"), "Ready for the next round: once everybody is, it starts early. Whoever runs the match (online: who was there first) presses it twice to start at once.")
 	_row(page, "Out?", "%s and %s watch the next and previous player, %s flies freely." % [_k("shoot"), _k("spectate_prev"), _k("free_cam")], UiTheme.BLUE)
 	_row(page, _k("toggle_hud"), "Hide everything on the screen, for a nice picture.")
 	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them (%s yes, %s no). Whoever walks away from the game sits out until they're back." % [

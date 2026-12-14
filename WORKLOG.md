@@ -1981,3 +1981,25 @@ Owner: "on the hunters' waiting screen, the messages in the top right corner cov
 - While the waiting board is up the messages lie in the strip under the four tools: the newest that fit (two at 16:9, more on a
   taller screen). Everywhere else they hang where they did (`Hud._place_feed`).
 Checked: pictures of the running game at 1600x900, 2560x1080 and 1200x900; import without script errors; smoke A and E.
+
+## 2026-12-13 - 1.29.0 in the works: the lobby between rounds (Claude)
+Owner: "Do all" (the list of ideas after 1.28.0). This is the part about the waiting: shorter, and you see what everybody is waiting for.
+- **Ready:** Enter says you are ready, in the lobby or already after a round; again takes it back. Once everybody is, the round starts after 3 s and the
+  screens after a round end early (never before the play of the round is over and the map cards were up for 3 s). Whoever runs the match presses
+  it twice to start at once; alone with bots once. Somebody who is away does not hold anybody up. The key can be changed under Esc > Controls now.
+- **Shorter waits:** 25 s only before a match, 10 s between its rounds, counted from when the maps are there. A slow PC gets 20 s; later it plays as soon as
+  its map is there. While whoever runs the match has Esc > Match open, the countdown waits (30 s at most).
+- **Everybody builds the map at the same time.** Until now the server built first and told the others afterwards. Map and night changed together used to be
+  two builds on the server; now one. Who joins builds the right map at once (it used to build the first map of the list first, for nothing).
+- **The lobby shows who is here:** ticks, who is loading or away, who runs the match and who hunts next ("You hunt next! With X."), also on the card while
+  the map is set up. Nobody hunts twice in a row while somebody else is due.
+- **The hunters' waiting screen:** chat, loudspeaker, notices, messages and a vote to kick each have their place under the tools, who talks in the corner;
+  nothing lies over the title, the photo, the clock or the cards any more.
+- How it works and what may not be broken: AGENTS.md "Rules of the 1.29.0 features". New smoke scenario LB.
+- Found on the way: a hunter's flashlight bar showed while waiting in the box (gone); the notice for a new "runs the match" promised Enter in the middle of
+  a round (not any more); the end of the match said "next match in" although the lobby comes first.
+Measured (4 bots, 12 s hiding, 30 s hunting, one window; from the end of a round until the props move, middle): before 37.3 s (32.9 to 40.1); now
+23.9 s when nobody presses anything (23.4 to 25.0), 15.8 s when everybody is ready (12.6 to 17.2).
+Checked: a PC that needs 28 s longer for every map, players who come and go, a listen host with a friend, a host alone with bots, the Match menu left
+open; pictures at 1280x720, 1600x900, 2560x1080 and 1200x900, with up to 16 names; no script errors.
+Not checked: real players, a real slow PC, the official server.

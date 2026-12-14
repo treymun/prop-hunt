@@ -14,15 +14,15 @@ real, innocent object hurts the hunter.
    - Over the internet: see [Playing over the internet](#playing-over-the-internet) below.
    - LAN discovery uses UDP port **24566** (the game itself uses **24565**). Allow the game through the
      Windows firewall on the host PC if the list stays empty.
-3. When everyone is in, the host presses **Enter** to start a round. The **How to play** button on the
-   main menu (and in the **Esc** menu) shows the rules and every control, with your own keys.
+3. When everyone is in, press **Enter**: it says you are ready, and the round starts as soon as everybody is.
+   The host presses it twice to start at once. The **How to play** button on the main menu (and in the **Esc** menu) shows the rules and every control, with your own keys.
 4. The host picks the map (Warehouse Block, Office, the two-storey House, the Supermarket, the
    Playground park or the School), hiding/hunting time, match length, team split, night mode, rain or
    snow weather, and low gravity in the **Esc** menu.
 
 **Dedicated server** (a spare PC runs the game without playing):
 `PropHunt.exe --headless -- --dedicated` - it broadcasts the same LAN beacon, so players on the network
-see it in the list. Then any player can press Enter or type `/start` in chat.
+see it in the list. Everybody presses Enter when they are ready.
 On a dedicated server (the Official server too) the **first player in runs the match**: they get the Match tab in
 the Esc menu and can start rounds. When they leave, whoever has been there longest takes over. When everybody has
 left, the server goes back to its own settings.
@@ -51,7 +51,7 @@ works when the ISP uses CGNAT, where port forwarding cannot work.
 - **Radmin VPN**: create/join a network and use the host's Radmin IP.
 
 A dedicated server works the same way: start it with `--dedicated`, share the address (and `--port=N` if
-you changed it), and players press **Enter** or type `/start` when everyone is in. If the host leaves,
+you changed it), and players press **Enter** when they are ready. If the host leaves,
 the clients go back to the main menu with a "Lost connection" message.
 
 ## Controls
@@ -84,7 +84,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | F2 / F3 | vote yes / no when somebody started a vote to kick |
 | Click / Right click | when you're out: watch next / previous player |
 | V | when you're out: toggle follow-cam / free-cam (WASD/Space/Ctrl fly, hold Shift: 3x faster) |
-| Enter | start round (host) |
+| Enter | in the lobby and after a round: ready for the next one (again: not yet) - the host, or who runs the match: press twice to start at once |
 | Esc | the game menu: **Back to main menu**, **Quit to desktop**, change keys and the settings (Controls, Video, Audio, HUD, and Match for the host) |
 | F10 | leave to menu |
 
