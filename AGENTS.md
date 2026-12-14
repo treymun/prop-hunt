@@ -232,7 +232,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places;
    SB a player's PC, then the server, says nothing for 9 s over every map it loads, and nobody is dropped.
    Since 1.29.0: HB also runs `tools/walk_preview.gd`: how the three people walk, in numbers (feet apart, sliding, sinking, knees, jumps), and that their clothes' maps exist,
-   and `tools/break_check.gd`: every prop has good pieces to break into, they land and are gone in time.
+   and `tools/break_check.gd`: every prop has good pieces to break into, none of them still looks like the prop, they stay this side of walls, calm down and are gone in time. MI (the only window) sees one break for real.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
@@ -425,14 +425,21 @@ Barrel, Cactus). Keep to it when you add something.
     `godot --path . -s tools/people_preview.gd -- --out=DIR --shots=a:tie:20:0.95:3.4:Rec_room --map=0 [--night] --measure` prints both for every shot
     (a shot is name:who:side:height:metres:room), then run `tools/fair_check.gd`.
 - **Props that break (`PropBreak`, `tools/bake_breaks.py`).** Every prop was cut beforehand into 4 to 32 closed pieces with the right stuff inside (splinters and raw wood, bent sheet with
-  bare edges, shards, foam, soil, a circuit board ...): `assets/breaks/<name>.res`, 24 MB. What a prop is made of and how it parts is one line in `tools/blender/break_recipes.py`.
+  bare edges, shards, foam, soil, a circuit board ...): `assets/breaks/<name>.res`, 25 MB (`break_check` stops at 25.5). What a prop is made of and how it parts is one line in `tools/blender/break_recipes.py`.
   - **New or changed prop** (model, size, picture): give it a recipe, then `python tools/bake_breaks.py "Its Name"` (needs Blender; no name = all 161, about a minute; ends with "break check: OK"), then LOOK:
     `godot --path . --fixed-fps 60 --resolution 480x400 -s tools/break_preview.gd -- --out=DIR --only="Its Name"` (0.0, 0.1, 0.3 and 0.7 s from the side; `--how=shot|blast`, `--person`, `--whole`).
     Without any of that it still breaks, into rougher pieces cut in the background when somebody turns into it (`--fallback` shows them). `break_check` (HB) fails when pieces are missing or no longer fit their prop.
+    Hollow things of sheet or card are cut twice: the walls fall off as panels (`at=HALF` halves them), and `core=[...]` cuts the box that is left inside, or a smaller fridge stands there. Sheet metal inside is the prop's own paint, darker (`coat`), with bare edges.
   - All pieces of a prop are one mesh and one draw call per material: the shader moves them, `PropBreak._fly` is a small simulation of our own, because films run at `HunterBody.pace`.
     Pieces touch nobody and are gone after `PH.BREAK_TIME`: nothing may lie about that could be taken for a prop. Where the shot hit (`at`) and what it was (`bullet`, `shot`, `blast`) decides how they fly.
-  - The one who tumbles out stays in sight: `keep_off(body)` lets pieces slide off them and out of the line from the camera to them. Call it wherever a prop breaks with somebody in it.
+    The server tests a shot where the shooter saw the prop, so it sends the hole moved to where the prop is now (`game._hit_now`); without that a running prop breaks from the wrong side.
+  - **They stay in the room.** Every piece asks for the floor under its middle, ends and sides and for walls in its way and beside the prop (`_ask_floors`, `_ask_walls`): all once at the start, then two or three rays a piece and step. Boxes fall open
+    (`PH.BREAK_OPEN`) and nothing may stay upright (`PH.BREAK_FALL`), against a wall neither: a board that stands there looks like a prop and hides the person.
+  - The one who tumbles out stays in sight: `keep_off(body)` pushes pieces sideways out of the picture of their head and body (`_make_room`, at most `PH.BREAK_ASIDE`). Call it wherever a prop breaks with somebody in it.
+    For the same reason the dust is thin, low and gone in half a second (`Fx.BREAK_DUST`, one colour a material), and the health number goes when it reaches 0.
   - The same pieces on Low, Medium and High; only crumbs and shadows depend on the setting. `PropAnim` holds the pieces of its prop from the moment somebody turns into it, so nothing loads when it breaks.
+  - Nothing may be loaded or compiled for the first time in the moment a prop is found: `Fx.warm` draws every look that moment needs once while the map loads (the pieces, the person, also half see-through:
+    compiling that took about a second in a test without a match), `Sfx.SUDDEN` lists the sounds. Put new ones there.
 
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
