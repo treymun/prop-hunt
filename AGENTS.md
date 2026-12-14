@@ -394,24 +394,32 @@ Barrel, Cactus). Keep to it when you add something.
   a sideways way only changes how long and how quick the steps are. Going sideways the hips turn into the way they go and the chest
   stays on the aim (people did the splits before: 1.24 m between the ankles at 6 m/s, now 0.75); backwards the legs walk backwards.
   Looks only: hit boxes and speed know nothing of it.
-  - After any change to it: `godot --headless --path . -s tools/walk_preview.gd` (46 ways to go and 30 sudden changes for each person; ends with
+  - After any change to it: `godot --headless --path . -s tools/walk_preview.gd` (68 ways to go, stairs and kerbs among them, and 30 sudden changes for each person; ends with
     "walk check: OK", also part of HB), then look at sheets and film strips (`--out=DIR --sheets=r6,fr9 --strips="r6>l6"`). Fix the steps, not the `LIMITS`.
   - **Other players come over the net in jerks** (a steady 9.5 m/s reads 5, 18, 14, 10 on a slow PC): `_evened` takes them out before the steps are planned.
     Always look at the cases ending in `n` (as the others see them) and `s` (on a slow PC) too: what is right for our own body alone fell apart there.
-    `PH.remote_glide`: a remote player who stops no longer runs on for half a metre and slides back.
+    `PH.remote_glide`: a remote player who stops no longer runs on for half a metre and slides back; it goes by how far apart that player's
+    places really come (`PH.remote_gap`), so a slow sender is not pulled back between two of them.
+  - **Stairs are not a jump.** Somebody else's speed up or down does not say whether they fly: ask `HunterBody.flying` (is there a floor close below?).
+    The feet follow the slope (`_grade`). Cases with `u`, `d`, `k` in the walk check; its limits are a little wider there.
+  - **The floor one sees lies 2-5 cm over the one people walk on** (coloured floors and rugs are sheets on top). `MapBuilder.floor_over(at)` knows by how much, read from
+    the sheets of the map that stands, and `body.floor_over` lifts the drawn person. Whoever draws a person standing somewhere sets it. Crouched only the feet come up.
+  - A creeping person's head stays where the crouched shape is that shots are tested against (`CREEP_UP`, `CREEP_LEAN`; `LIMITS["head"]`).
   - The models do not stand flat: `SOLES` says for each foot how to lay its sole on the floor. A changed or new model needs its own row.
 - **Clothes (`tools/bake_cloth.py`).** Every person has two maps made by us: `assets/hunters/cloth_<who>_n.png` (folds, seams, stitches, creases)
-  and `cloth_<who>.png` (red: roughness; green: how open the spot is to the light; blue: what it is, shirt 1.0, trousers 0.85, tie 0.5, canvas shoes 0.4,
-  nothing 0; alpha: how much weave shows). `cloth_weave.png` is the thread pattern for all. The folds are not painted: the tool takes the model's own cloth, makes it a
+  and `cloth_<who>.png` (red: roughness; green: how open the spot is to the light; blue: what it is, `KIND`: shirt 1.0, trousers 0.45, tie 0.26, canvas shoes 0.21,
+  nothing 0; only the shirt is over 0.5; alpha: how much weave shows). `cloth_weave.png` is the thread pattern for all. The folds are not painted: the tool takes the model's own cloth, makes it a
   little longer than the body under it and lets it buckle, so they lie where elbows, waist, knees and ankles push them.
   - Faces, skin, hair colour, logos and the colour pictures are not touched, apart from the hips, which had no place of their own on the picture
-    (`tools/paint_hips.py`). These are the owner's friends: keep it that way.
+    (`tools/paint_hips.py`; it stops when a texel of face, hands, shoes or tie changed). These are the owner's friends: keep it that way.
   - Order after a change to a body's GLB: `rig_hunters.py` ... `mend_shoulders.py`, `bake_faces.py`, `paint_hips.py`, then
     `godot --headless --path . -s tools/people_mesh.gd -- --out=WORK`, `python tools/bake_cloth.py WORK [who...] [--again]` (some minutes a person),
     `--import`, `python tools/fix_texture_imports.py`, `--import`.
-  - A dyed shirt (team colours, infected) is the cloth map's blue channel, not the model's corner colours: clean hems.
-  - The same on Low, Medium and High; a headless game does not load the maps. Near-black cloth is lifted a little and lit a little from above, or folds would be
-    black on black indoors; how bright people are and how far they stand out from the room was held to 1.28.0. After a change to `PERSON_SHADER` measure it again:
+  - A dyed shirt (lobby, infected) is the cloth map's blue channel, not the model's corner colours: clean hems. From afar the GPU averages that map: every empty texel carries on
+    the nearest patch (`carry_on`), the shader never reads the mask coarser than a quarter, and `tools/fix_texture_imports.py` turns Godot's `fix_alpha_border` off for these
+    maps (it overwrote the channels wherever alpha is 0). Leave one out and dyed shirts get black holes from 6 m on: look at 3, 6, 10 and 20 m after any change.
+  - The same on Low, Medium and High; a headless game does not load the maps. Only the folds and edges of near-black cloth get lighter, or a person in black is a
+    flat cut-out indoors; how far people stand out from the room was held to 1.28.0 within 3 % (they are 8 % brighter, nearly all of it those folds). After a change to `PERSON_SHADER` measure it again:
     `godot --path . -s tools/people_preview.gd -- --out=DIR --shots=a:tie:20:0.95:3.4:Rec_room --map=0 [--night] --measure` prints both for every shot
     (a shot is name:who:side:height:metres:room), then run `tools/fair_check.gd`.
 
