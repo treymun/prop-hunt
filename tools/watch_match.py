@@ -2,6 +2,7 @@
 
   python tools/watch_match.py OUT_DIR --map 5 --players 4 --seconds 300 [--windows 1] [--film 1.0]
       [--server "--night=1 --lobby-countdown=25"] [--client "--graphics=high"] [--size 1280x720] [--skill 1]
+      [--countdown -1] [--ready]
 
 Writes OUT_DIR/server.log, OUT_DIR/<name>.log, OUT_DIR/observe.jsonl (everybody, 4 times a second) and, for the windows,
 a picture every --film seconds in OUT_DIR/<name>/ plus a "[PH] hitch" line for every frame over 45 ms.
@@ -25,6 +26,8 @@ a.add_argument("--server", default="")
 a.add_argument("--client", default="--graphics=high")
 a.add_argument("--size", default="1280x720")
 a.add_argument("--skill", type=int, default=1)
+a.add_argument("--countdown", type=int, default=4, help="s in the lobby before every round; -1 = the game's own (25, then 10)")
+a.add_argument("--ready", action="store_true", help="every player presses the start key as soon as it counts")
 o = a.parse_args()
 out = os.path.abspath(o.out)
 os.makedirs(out, exist_ok=True)
@@ -44,13 +47,16 @@ def go(tag, args, engine):
 extra = shlex.split(o.server)
 server = ["--dedicated", f"--port={port}", f"--map={o.map}", "--no-lan", f"--autostart={o.players}",
           "--observe=" + os.path.join(out, "observe.jsonl").replace("\\", "/"), f"--quit-after={o.seconds}"]
-if not any(x.startswith("--lobby-countdown") for x in extra):
-    server.append("--lobby-countdown=4")
+if o.countdown >= 0 and not any(x.startswith("--lobby-countdown") for x in extra):
+    server.append(f"--lobby-countdown={o.countdown}")
 go("server", server + extra, ["--headless"])
 time.sleep(7)
 for i in range(o.players):
-    args = ["--join=127.0.0.1", f"--port={port}", f"--name=Bot_{NAMES[i]}", "--practice-bot", "--quit-on-disconnect",
+    who = NAMES[i] if o.ready else "Bot_" + NAMES[i]  # (bots alone never start a round early, so these are no "Bots")
+    args = ["--join=127.0.0.1", f"--port={port}", f"--name={who}", "--practice-bot", "--quit-on-disconnect",
             f"--bot-skill={o.skill}", "--bot-trace"]
+    if o.ready:
+        args.append("--bot-ready")
     engine = ["--headless"]
     if i < o.windows:
         args += ["--spikes"] + shlex.split(o.client)

@@ -19,8 +19,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	offset_left = -690
 	offset_right = 690
-	offset_top = 218
-	offset_bottom = 390
+	offset_top = 128
+	offset_bottom = 290
 	add_child(UiTheme.dymo_label("Pick one extra tool for this round", 19, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

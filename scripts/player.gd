@@ -309,7 +309,11 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	name_label.font_size = PH.NAME_TAG_FONT
 	name_label.outline_size = 0
 	name_label.modulate = UiTheme.INK
-	name_label.render_priority = 2 # over its tag (both are transparent)
+	# Over its tag, by a hair and not by priority: window glass writes depth, and a name drawn after the glass in front of
+	# it was gone from its tag.
+	name_label.render_priority = 0
+	name_label.sorting_use_aabb_center = false
+	name_label.sorting_offset = 0.05
 	if DisplayServer.get_name() != "headless":
 		name_label.font = UiTheme.marker()
 		_tag_bg = Sprite3D.new()
@@ -320,6 +324,7 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 		_tag_bg.shaded = false
 		_tag_bg.double_sided = false
 		_tag_bg.render_priority = 0
+		_tag_bg.sorting_use_aabb_center = false
 		name_label.add_child(_tag_bg)
 	add_child(name_label)
 	_set_tag_text(display_name)
@@ -802,6 +807,9 @@ func _tick(delta: float) -> void:
 		_follow_remote(delta)
 		_animate_walk(delta)
 		_footsteps(false)
+		return
+	if not _game().map_is_built(): # nothing to stand on yet
+		velocity = Vector3.ZERO
 		return
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	if Net.args.has("take-shotgun") and not is_bot and weapon == 0 and _game().phase == PH.Phase.HUNTING: # screenshot hook
@@ -2674,6 +2682,9 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
 		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
 		Net.args.erase("dead-chat")
+	if Net.args.has("over-chat") and game.phase == PH.Phase.ROUND_OVER: # test hook: like --bot-chat, once a round is over
+		game.send_chat(str(Net.args["over-chat"]).replace("_", " "))
+		Net.args.erase("over-chat")
 	if Net.args.has("bot-vote") and game.phase == PH.Phase.ROUND_OVER:
 		var v := int(Net.args["bot-vote"]) - 1 # 1-based map number
 		Net.args.erase("bot-vote")

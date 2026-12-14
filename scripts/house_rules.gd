@@ -18,6 +18,8 @@ var _warned := {} # server: peers that were told
 var _t := 0.0
 var _active := false # this client: something was pressed or moved since the last word to the server
 var _quiet := 100.0 # this client: s since the last word
+var _touched_ms := 0 # this client: when that was
+var _seen := {} # server: peer -> msec of the last sign of life
 var _auto := false # bots and test clients are always there
 
 
@@ -37,6 +39,7 @@ func _input(event: InputEvent) -> void:
 	elif not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 		return
 	_active = true
+	_touched_ms = Time.get_ticks_msec()
 	if event.is_action_pressed("vote_yes"):
 		cast(true)
 	elif event.is_action_pressed("vote_no"):
@@ -49,7 +52,7 @@ func _process(delta: float) -> void:
 	if me != null and (_active or _auto) and (_quiet >= 5.0 or (me.away and _quiet >= 0.5)):
 		_quiet = 0.0
 		_active = false
-		_here.rpc_id(1)
+		_here.rpc_id(1, 0.0 if _auto else (Time.get_ticks_msec() - _touched_ms) / 1000.0)
 	if me != null and Net.args.has("votekick"): # test hook: --votekick=NAME, as soon as they are here
 		for p in game.all_players():
 			if p.display_name == str(Net.args["votekick"]) and _voters().size() >= 5:
@@ -71,13 +74,18 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ who is there
 
+## `ago`: the word goes out every 5 s at most, so it says how long ago it really was.
 @rpc("any_peer", "call_local", "unreliable")
-func _here() -> void:
-	if not multiplayer.is_server():
-		return
-	var id := multiplayer.get_remote_sender_id()
+func _here(ago: float) -> void:
+	if multiplayer.is_server():
+		sign_of_life(multiplayer.get_remote_sender_id(), clampf(ago, 0.0, 60.0) if is_finite(ago) else 0.0)
+
+
+## Server: this player did something just now (or `ago` s ago).
+func sign_of_life(id: int, ago := 0.0) -> void:
 	_idle[id] = 0.0
 	_warned.erase(id)
+	_seen[id] = maxi(Time.get_ticks_msec() - int(ago * 1000.0), int(_seen.get(id, 0)))
 	var p: Node = game.get_player(id)
 	if p == null or not p.away:
 		return
@@ -87,10 +95,18 @@ func _here() -> void:
 	game._notify.rpc_id(id, "back_lobby" if game.phase == PH.Phase.LOBBY else "back")
 
 
+## Server: has this player touched anything since `ms`? (Not asked more strictly than 10 s ago: test clients only say
+## so every 5 s.)
+func touched_since(id: int, ms: int) -> bool:
+	return int(_seen.get(id, Time.get_ticks_msec())) >= mini(ms, Time.get_ticks_msec() - 10000)
+
+
 func _watch(dt: float) -> void:
 	var after := float(Net.args.get("away-after", PH.AWAY_AFTER))
 	for p in game.all_players():
 		var id: int = p.peer_id
+		if not _seen.has(id): # (just came in)
+			_seen[id] = Time.get_ticks_msec()
 		var pace := 1.0
 		if not p.away and game.phase == PH.Phase.HUNTING and (not p.alive or p.team == PH.Team.PROP):
 			pace = PH.AWAY_SLOW
@@ -109,6 +125,7 @@ func _watch(dt: float) -> void:
 		if game.get_player(id) == null:
 			_idle.erase(id)
 			_warned.erase(id)
+			_seen.erase(id)
 
 
 func _goes_away(p: Node) -> void:
@@ -117,6 +134,7 @@ func _goes_away(p: Node) -> void:
 	game._feed_others(p.peer_id, "%s is away and sits out" % p.display_name)
 	game._notify.rpc_id(p.peer_id, "away")
 	game.sit_out(p)
+	game.lobby.went_away(p.peer_id)
 	game.match_host.roster_changed()
 	if not _vote.is_empty():
 		_count(false)

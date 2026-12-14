@@ -70,6 +70,11 @@
 #               for somebody who joins later, and stand where they belong in the next round.
 #   Scenario KV: votes and absent players (1.27.0) - more than half of the others kick a player, who is told why and
 #               not let in again; a hunter who does nothing is sent to sit out, the round is void, the next one starts without them.
+#   Scenario LB: the lobby (1.29.0) - everybody ready starts the round early, taking it back stops that, somebody away does not
+#               block it; who hunts next is told before the round and then does hunt, not the same player twice; pressed on the
+#               round-over screen it ends that early; another map and night at once are one build, which the players finish
+#               before the server; the countdowns are 25 s before a match and 10 s between rounds and hold while the Match menu is
+#               open; a press while the server still builds its map stands, and the screen says who is still loading.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
@@ -79,7 +84,7 @@
 #   Scenario SB: a player's PC, then the server, freezes for 9 s over every map it loads; nobody is dropped (1.28.0).
 #   Scenario UP: the menu's update button (1.28.0) against a pretend GitHub on this PC: a download that breaks off twice goes on
 #      where it was and the two programs change places; a damaged one is thrown away and the old program stays.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|VO|SK|SF|SB|UP|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|LB|VO|SK|SF|SB|UP|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -118,6 +123,12 @@ function Wait-All($runs, [int]$seconds) {
 }
 
 function Read-Log($run) { return ((Get-Content $run.Log, "$($run.Log).err" -Raw) -join "`n") }
+
+# Waits until a run's log says something (a busy PC takes its time), $seconds at most.
+function Wait-Text($run, [string]$pattern, [int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end -and (Read-Log $run) -notmatch $pattern) { Start-Sleep -Milliseconds 300 }
+}
 
 $fail = @()
 function Check([bool]$ok, [string]$what) { if (-not $ok) { $script:fail += $what } }
@@ -1051,7 +1062,7 @@ if ($Only -eq "" -or $Only -eq "IN") {
 if ($Only -eq "" -or $Only -eq "MI") {
     $port = 30600 + (Get-Random -Maximum 150)
     $s = Start-Godot "MI_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=2", "--autostart=4", "--ratio=4",
-        "--hide-time=3", "--hunt-time=34", "--last-stand=0", "--first-hunter=Hank", "--kill-player=Ghosty", "--kill-after=7",
+        "--hide-time=3", "--hunt-time=34", "--last-stand=0", "--first-hunter=Hank", "--kill-player=Ghosty", "--kill-after=7", "--kill-show",
         "--quit-after-rounds=1", "--quit-after=80")
     Start-Sleep -Seconds 2
     $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=78")
@@ -1243,6 +1254,75 @@ if ($Only -eq "" -or $Only -eq "KV") {
     $second = ($st -split "round 1 over")[-1]
     Check ($second -match "hunter look: (Alice|Bob|Carl)" -and $second -notmatch "hunter look: Absent") "KV: the second round picked an absent hunter (or never came)"
     foreach ($r in @($s, $a, $b, $c, $x, $d, $e)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "KV: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario LB: who is ready, who hunts next, and everybody builds the map at the same time
+if ($Only -eq "" -or $Only -eq "LB") {
+    $port = 32000 + (Get-Random -Maximum 150)
+    $s = Start-Godot "LB_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--autostart=3",
+        "--lobby-countdown=60", "--hide-time=3", "--hunt-time=6", "--last-stand=0", "--away-after=20", "--slow-build=5",
+        "--admin-password=smokeLB", "--quit-after-rounds=2", "--quit-after=145")
+    Start-Sleep -Seconds 2
+    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--bot-hold-fire", "--quit-on-disconnect", "--quit-after=140")
+    $a = Start-Godot "LB_ann" (@("--name=Ann", "--bot-ready", "--login=smokeLB", "--over-chat=/night_on") + $opts)
+    Wait-Text $s "Ann joined" 40 # (she is the first one in: whoever is starts the round with a second press)
+    $x = Start-Godot "LB_dan" (@("--name=Dan", "--away-test") + $opts) # never touches anything
+    # Bea is the last one to press, when Dan is away already; takes it back, and presses again.
+    $b = Start-Godot "LB_bea" (@("--name=Bea", "--bot-ready=26,28,31", "--bot-vote=6") + $opts)
+    $c = Start-Godot "LB_cid" (@("--name=Cid", "--bot-ready") + $opts)
+    # meanwhile a second server with the game's own countdowns (-1): who runs the match opens its settings while the round
+    # counts down, and presses the key as soon as her map is there; the server is slower than her PC, Fay's is slower still.
+    $s2 = Start-Godot "LB_hold_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$($port + 200)", "--map=4", "--autostart=2",
+        "--lobby-countdown=-1", "--hide-time=3", "--hunt-time=5", "--last-stand=0", "--slow-build=5", "--quit-after-rounds=2", "--quit-after=140")
+    Wait-Text $s2 "built map" 40
+    $opts2 = @("--join=127.0.0.1", "--port=$($port + 200)", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=135")
+    $h = Start-Godot "LB_hold_eve" (@("--name=Eve", "--bot-ready=map", "--open-menu=5", "--menu-closes=12") + $opts2)
+    Wait-Text $s2 "Eve joined" 40
+    $h2 = Start-Godot "LB_hold_fay" (@("--name=Fay", "--slow-build=14") + $opts2)
+    $all = @($s, $x, $a, $b, $c, $s2, $h, $h2)
+    Wait-All $all 150
+    Show $all
+    $st = Read-Log $s
+    $lobby = ($st -split "phase -> Hiding")[0]
+    Check ($lobby -match "Dan is away \(phase Lobby\)") "LB: the player who does nothing was not away yet"
+    Check ($lobby -match "(?s)Dan is away.*everybody is ready \(3 players\).*Bea is not ready any more.*the short countdown stopped.*everybody is ready \(3 players\)") "LB: ready, taken back, ready again did not start, stop and start the short countdown (or an absent player blocked it)"
+    Check ($lobby -match "lobby countdown: 60 s") "LB: the long countdown was not there"
+    Check ([regex]::Matches($st, "phase -> Round over").Count -eq 2) "LB: not both rounds were played (the second one needs the presses from the round-over screen)"
+    Check ($st -match "everybody is ready: the round-over screen ends early") "LB: the round-over screen did not end early"
+    # who was shown as the next hunter is who hunts, on every screen, and it is somebody else the second time
+    $hunted = @()
+    foreach ($part in @(($st -split "phase -> Hiding")[0..1])) {
+        $told = [regex]::Matches($part, "next hunters: (\w+)")
+        $did = [regex]::Matches($part, "hunter look: (\w+)")
+        Check ($told.Count -ge 1 -and $did.Count -eq 1) "LB: no hunter was chosen in the lobby"
+        if ($told.Count -ge 1 -and $did.Count -ge 1) {
+            Check ($told[$told.Count - 1].Groups[1].Value -eq $did[0].Groups[1].Value) "LB: $($told[$told.Count - 1].Groups[1].Value) was to hunt, but $($did[0].Groups[1].Value) did"
+            $hunted += $did[0].Groups[1].Value
+        }
+    }
+    Check ($hunted.Count -eq 2 -and $hunted[0] -ne $hunted[1] -and $hunted -notcontains "Dan") "LB: the hunters were $($hunted -join ', ')"
+    foreach ($r in @($a, $b, $c)) {
+        $parts = (Read-Log $r) -split "phase -> Hiding"
+        for ($i = 0; $i -lt $hunted.Count; $i++) {
+            $seen = [regex]::Matches($parts[$i], "next hunters on screen: (.+)")
+            Check ($seen.Count -ge 1 -and $seen[$seen.Count - 1].Groups[1].Value.Trim() -eq $hunted[$i]) "LB: $($r.Name) was not shown that $($hunted[$i]) hunts in round $($i + 1)"
+        }
+    }
+    foreach ($r in @($s, $x, $a, $b, $c)) {
+        $built = [regex]::Matches((Read-Log $r), "built map (.+?) \(")
+        Check ($built.Count -eq 2 -and (Read-Log $r) -match "built map School \(\d+ decoys, night\)") "LB: $($r.Name) built $($built.Count) maps for the first map and then School at night (want 2)"
+    }
+    Check ($st -match "(?s)Map vote: School wins.*our map is there, 3 of 3 players had theirs before us") "LB: the players did not build the map while the server did"
+    $ht = Read-Log $s2
+    $hl = $ht -split "phase -> Hiding"
+    Check ($hl[0] -match "(?s)lobby countdown: 25 s \(2 players\).*Match menu is open: the countdown holds.*Match menu is closed") "LB: before a match the countdown was not 25 s, or did not hold while the Match menu was open"
+    Check ($hl.Count -eq 3 -and $hl[1] -match "lobby countdown: 10 s \(2 players\)") "LB: between two rounds the countdown was not 10 s"
+    Check ($hl[1] -notmatch "everybody is ready") "LB: one who is ready and one who still loads were taken for everybody"
+    # Eve's press in the new map stands while the server still builds its own (1.5 s used to be all it got), and she is told who is behind
+    $el = ((Read-Log $h) -split "phase -> Lobby")[-1]
+    Check ($el -match "(?s)Waiting for the server to load \| \S+ start now, for everybody.*Waiting for Fay to load \| \S+ start now, for everybody") "LB: Eve was not told that the server, then Fay, is still loading"
+    Check ($el -notmatch "(?s)start now, for everybody.*I'm ready") "LB: Eve's press was forgotten while the server built its map"
+    foreach ($r in $all) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "LB: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario VO: voice chat by distance

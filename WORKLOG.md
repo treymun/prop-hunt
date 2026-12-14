@@ -1982,6 +1982,35 @@ Owner: "on the hunters' waiting screen, the messages in the top right corner cov
   taller screen). Everywhere else they hang where they did (`Hud._place_feed`).
 Checked: pictures of the running game at 1600x900, 2560x1080 and 1200x900; import without script errors; smoke A and E.
 
+## 2026-12-13 - 1.29.0 in the works: the lobby between rounds (Claude)
+Owner: "Do all" (the list of ideas after 1.28.0). This is the part about the waiting: shorter, and you see what everybody is waiting for.
+- **Ready:** Enter says you are ready, in the lobby or already after a round; again takes it back. Once everybody is, the round starts after 3 s and the
+  screens after a round end early (never before the play of the round is over and the map cards were up for 3 s). Whoever runs the match presses
+  it twice to start at once; alone with bots once. Somebody who is away does not hold anybody up. The key can be changed under Esc > Controls now.
+- **Shorter waits:** 25 s only before a match, 10 s between its rounds, counted from when the maps are there. A slow PC gets 20 s; later it plays as soon as
+  its map is there. While whoever runs the match has Esc > Match open, the countdown waits (30 s at most).
+- **Everybody builds the map at the same time.** Until now the server built first and told the others afterwards. Map and night changed together used to be
+  two builds on the server; now one. Who joins builds the right map at once (it used to build the first map of the list first, for nothing).
+- **The lobby shows who is here:** ticks, who is loading or away, who runs the match and who hunts next ("You hunt next! With X."), also on the card while
+  the map is set up. Nobody hunts twice in a row while somebody else is due.
+- **The hunters' waiting screen:** chat, loudspeaker, notices, messages and a vote to kick each have their place under the tools, who talks in the corner;
+  nothing lies over the title, the photo, the clock or the cards any more.
+- How it works and what may not be broken: AGENTS.md "Rules of the 1.29.0 features". New smoke scenario LB.
+- Found on the way: a hunter's flashlight bar showed while waiting in the box (gone); the notice for a new "runs the match" promised Enter in the middle of
+  a round (not any more); the end of the match said "next match in" although the lobby comes first.
+- **The first time you were a hunter the picture stood still for about 4 s** (Medium and High, 1.28.0 too), right when you pick your tool. A skin
+  effect on the arms made the engine compile every material of the map again. It is off: side by side the arms look the same.
+- After two reviews: your tick stays while the server still builds its map (it went out after 1.5 s and looked lost); Enter during the play of the round
+  counts (it was ignored without a sound); the tape names who is missing and tells the host how to start; "Waiting for the server to load" when only the
+  server is behind; the Match menu no longer uses up its 30 s while nothing counts down, and holds for somebody alone with bots too; whoever takes "ready"
+  back on the round-over screen gives it its time back; a vote's winner is told once, not twice; the photos of a night round are moonlit; names on
+  tags do not vanish behind window glass any more. One player who is ready and one who still loads are not "everybody".
+Measured (4 bots, 12 s hiding, 30 s hunting, one window; from the end of a round until the props move, middle): before 37.3 s (32.9 to 40.1); now
+24.2 s when nobody presses anything (23.4 to 24.8), 14.6 s when everybody is ready (13.0 to 15.6), four rounds each.
+Checked: a PC that needs 28 s longer for every map, players who come and go, a listen host with a friend, a host alone with bots, the Match menu left
+open; pictures at 1280x720, 1600x900, 2560x1080 and 1200x900, with up to 16 names; no script errors.
+Not checked: real players, a real slow PC, the official server.
+
 ## 2026-12-13 - 1.29.0 in the works: people as good as the guns (Claude)
 Owner: "Do all" (the ideas after 1.28.0). This part: how hunters and the Last Stand sniper walk, and what they wear.
 - **Steps.** Going sideways they did the splits: 1.24 m between the ankles at 6 m/s, and feet slid up to 1 m a step. Now a foot that is down stays
