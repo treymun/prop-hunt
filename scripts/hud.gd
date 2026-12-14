@@ -93,6 +93,7 @@ var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
 var _notice: Label
+var _notice_phase := 0 # when it was said
 var _tips: Control # first-time tips (tips.gd)
 var _notice_tween: Tween
 var _caption: RichTextLabel # what the voice of the map is saying
@@ -1477,6 +1478,7 @@ func caption(who: String, text: String, seconds: float) -> void:
 func notice(text: String) -> void:
 	_notice.text = text
 	_notice.modulate.a = 1.0
+	_notice_phase = game.phase
 	if _notice_tween:
 		_notice_tween.kill()
 	_notice_tween = _notice.create_tween()
@@ -1613,6 +1615,10 @@ func _process(_delta: float) -> void:
 	var show_board := (Input.is_action_pressed("scoreboard") or Net.args.has("hold-scoreboard")) and not chat_open
 	var board_was_visible := _board_root.visible
 	var fighting: bool = game.gunning()
+	if fighting and _notice_phase == PH.Phase.LOBBY and phase != PH.Phase.LOBBY and _notice.modulate.a > 0.0: # (not across the countdown)
+		if _notice_tween:
+			_notice_tween.kill()
+		_notice.modulate.a = 0.0
 	_board_root.visible = show_board and not fighting
 	if _fight_board.get_parent() == null:
 		add_child(_fight_board)
@@ -1844,6 +1850,8 @@ func _place_texts(lobby: bool) -> void:
 	_newest_only(_feed, room if not (low and _ballot.visible) else -1.0, 4.0)
 	# chat
 	_chat_edit.offset_bottom = -10.0 if low else -150.0 if lobby else -90.0 # (the lobby's tape is down there)
+	if not low and not lobby and game.gunning() and game.fight.mode == PH.Mode.ZOMBIES:
+		_chat_edit.offset_bottom = -HordeHud.corner(game.fight.horde, game) # (points, and how the others are)
 	_chat_edit.offset_top = _chat_edit.offset_bottom - 34.0
 	var chat_room := room - (40.0 if chat_open else 0.0) if low else 250.0
 	_chat_box.offset_bottom = -10.0 if low and not chat_open else _chat_edit.offset_top - 6.0

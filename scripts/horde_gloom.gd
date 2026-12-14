@@ -9,13 +9,15 @@ const DAY := 0.66 # (somebody plays them by day)
 const COLOUR := 0.80
 const TORCH := 1.4
 const STUTTER := 5 # one lamp in so many
+const LAMP_MOST := 0.95 # no lamp of a small room is stronger than this (the warehouse has some three times as strong, in white corridors)...
+const LAMP_SMALL := 10.0 # ...m it reaches
 
 var k := 0.0 # 0 = the map's own light, 1 = the gloom
 var _env: Environment
 var _base := Vector3.ONE # exposure, saturation, ambient light
 var _made := -1.0 # the exposure we set last
 var _map: Node
-var _lamps: Array = [] # [lamp, its strength, own number]
+var _lamps: Array = [] # [lamp, its strength, own number, what is left of it, does it stutter]
 var _t := 0.0
 var _look_t := 0.0
 
@@ -24,10 +26,17 @@ func step(delta: float, game: Node, on: bool) -> void:
 	if not on and k <= 0.0:
 		return
 	if game._map != _map:
+		if not on: # the map it darkened is gone, and its light with it (the next one may be half built)
+			_drop(game)
+			return
 		_take(game._map)
 	_t += delta
 	k = move_toward(k, 1.0 if on else 0.0, delta / (1.6 if on else 0.4))
-	if _env == null:
+	if _env == null: # (a map that has no sky yet: look again)
+		_look_t -= delta
+		if _look_t <= 0.0:
+			_look_t = 0.5
+			_map = null
 		return
 	if not is_equal_approx(_env.tonemap_exposure, _made): # (the weather changed: the map has set its own values again)
 		_base = Vector3(_env.tonemap_exposure, _base.y if _made >= 0.0 else _env.adjustment_saturation, _env.ambient_light_energy)
@@ -41,13 +50,19 @@ func step(delta: float, game: Node, on: bool) -> void:
 	for l: Array in _lamps:
 		if not is_instance_valid(l[0]):
 			continue
+		var rest := lerpf(1.0, l[3], s)
+		if not l[4]:
+			(l[0] as Light3D).light_energy = float(l[1]) * rest
+			continue
 		var n: float = l[2]
 		var f := sin(_t * 1.7 + n) + sin(_t * 0.61 + n * 3.1) # (its mood)
 		var dip := 1.0
 		if f > 0.9:
 			var q := sin(_t * 37.0 + n) * sin(_t * 23.0 + n * 2.0)
 			dip = 0.12 if q > 0.15 else 0.8
-		(l[0] as Light3D).light_energy = float(l[1]) * lerpf(1.0, dip, s)
+		(l[0] as Light3D).light_energy = float(l[1]) * rest * lerpf(1.0, dip, s)
+	if Net.args.has("gloom-trace") and Engine.get_process_frames() % 60 == 0:
+		print("[PH] gloom: map %d, on %s, k %.2f, base %s, made %.3f, env now %.3f, night %s" % [game.map_id, on, k, _base, _made, _env.tonemap_exposure, game.night])
 	_look_t -= delta
 	if _look_t <= 0.0 and on:
 		_look_t = 0.5
@@ -60,12 +75,19 @@ func step(delta: float, game: Node, on: bool) -> void:
 		_env.tonemap_exposure = _base.x
 		_env.adjustment_saturation = _base.y
 		_env.ambient_light_energy = _base.z
-		for p in game.all_players():
-			_shade(p, false)
-		_map = null
-		_env = null
-		_made = -1.0
-		_lamps.clear()
+		_drop(game)
+
+
+func _drop(game: Node) -> void:
+	for p in game.all_players():
+		_shade(p, false)
+		if p.flashlight != null:
+			p.flashlight.light_energy = PH.FLASHLIGHT_ENERGY
+	k = 0.0
+	_map = null
+	_env = null
+	_made = -1.0
+	_lamps.clear()
 
 
 ## Whoever moves near a lamp has its shadows drawn anew, and with four people and a crowd in one room that was every lamp in every
@@ -125,5 +147,6 @@ func _take(map: Node) -> void:
 		_env = w.environment
 	for l: OmniLight3D in map.find_children("*", "OmniLight3D", true, false):
 		var n: int = absi(hash(l.global_position.snapped(Vector3.ONE * 0.1)))
-		if l.visible and n % STUTTER == 0 and not l.has_meta("fill"):
-			_lamps.append([l, l.light_energy, float(n % 1000) * 0.0063])
+		var left := LAMP_MOST / l.light_energy if l.light_energy > LAMP_MOST and l.omni_range < LAMP_SMALL else 1.0
+		if l.visible and (n % STUTTER == 0 or left < 1.0):
+			_lamps.append([l, l.light_energy, float(n % 1000) * 0.0063, left, n % STUTTER == 0])

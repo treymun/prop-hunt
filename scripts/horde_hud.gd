@@ -132,13 +132,18 @@ static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 				h.draw_rect(Rect2(c + Vector2(k - 4, 0), Vector2(8, 7)), ink)
 
 
+## How much of the lower left is taken (the chat goes above it).
+static func corner(z: Horde, game: Node) -> float:
+	return FightHud.PAD + 56.0 + (90.0 if not game.night else 110.0) + maxi(z._folks().size() - 1, 0) * 34.0 + 14.0
+
+
 ## The others: how they are and what they have.
 static func _others(z: Horde, h: FightHud, me: Node) -> void:
 	var list: Array = z._folks().filter(func(p: Node) -> bool: return p != me)
 	if list.is_empty():
 		return
 	list.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
-	var y: float = h.size.y - h.PAD - 56.0 - (90.0 if not h.game.night else 110.0) - list.size() * 34.0
+	var y: float = h.size.y - corner(z, h.game) + 14.0
 	for p: Node in list:
 		var r := Rect2(h.PAD, y, 250, 29)
 		h.draw_rect(r, Color(0.07, 0.06, 0.05, 0.55))
