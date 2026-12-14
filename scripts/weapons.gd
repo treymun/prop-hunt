@@ -191,6 +191,34 @@ const SHOTGUN := [
 ]
 const SHOTGUN_MUZZLE := Vector3(0, 0.03, -0.76)
 
+const PISTOL := [
+	["box", Vector3(0.036, 0.042, 0.252), Vector3(0, 0.017, -0.044), Vector3.ZERO, "steel"], # slide
+	["cyl", Vector3(0.018, 0.02, 0.018), Vector3(0, 0.020, -0.168), R90X, "blued"],
+	["box", Vector3(0.034, 0.028, 0.21), Vector3(0, -0.018, -0.03), Vector3.ZERO, "blued"],
+	["box", Vector3(0.034, 0.13, 0.062), Vector3(0, -0.085, 0.066), Vector3(-14, 0, 0), "wood_dark"],
+	["box", Vector3(0.028, 0.012, 0.062), Vector3(0, -0.155, 0.086), Vector3.ZERO, "mag"],
+	["box", Vector3(0.008, 0.006, 0.07), Vector3(0, -0.062, -0.02), Vector3.ZERO, "blued"],
+	["box", Vector3(0.006, 0.026, 0.008), Vector3(0, -0.044, -0.006), Vector3.ZERO, "steel"],
+	["box", Vector3(0.006, 0.01, 0.014), Vector3(0, 0.042, -0.15), Vector3.ZERO, "blued"],
+	["box", Vector3(0.026, 0.01, 0.016), Vector3(0, 0.042, 0.064), Vector3.ZERO, "blued"],
+]
+const PISTOL_MUZZLE := Vector3(0, 0.020, -0.176)
+
+const SMG := [
+	["box", Vector3(0.05, 0.07, 0.36), Vector3(0, 0.0, -0.06), Vector3.ZERO, "poly"], # receiver
+	["box", Vector3(0.058, 0.058, 0.24), Vector3(0, -0.01, -0.32), Vector3.ZERO, "poly_dark"], # handguard
+	["cyl", Vector3(0.024, 0.12, 0.024), Vector3(0, 0.016, -0.47), R90X, "blued"],
+	["cyl", Vector3(0.03, 0.28, 0.03), Vector3(0, 0.038, -0.32), R90X, "blued"],
+	["box", Vector3(0.03, 0.2, 0.06), Vector3(0, -0.13, -0.12), Vector3(8, 0, 0), "mag"],
+	["box", Vector3(0.036, 0.12, 0.052), Vector3(0, -0.09, 0.062), Vector3(-14, 0, 0), "poly"],
+	["box", Vector3(0.008, 0.006, 0.08), Vector3(0, -0.085, -0.01), Vector3.ZERO, "poly"],
+	["box", Vector3(0.03, 0.05, 0.27), Vector3(0, -0.01, 0.28), Vector3.ZERO, "poly"],
+	["box", Vector3(0.036, 0.13, 0.03), Vector3(0, -0.04, 0.425), Vector3.ZERO, "rubber"],
+	["cyl", Vector3(0.036, 0.016, 0.036), Vector3(0, 0.072, -0.45), R90X, "blued"],
+	["cyl", Vector3(0.036, 0.02, 0.036), Vector3(0, 0.072, 0.09), R90X, "blued"],
+]
+const SMG_MUZZLE := Vector3(0, 0.016, -0.53)
+
 static var _materials := {}
 
 
@@ -202,6 +230,10 @@ const BOLT_AXIS := Vector3(0, 0.045, 0) # the bolt turns about the middle of the
 const BOLT_KNOB := Vector3(0.065, 0.0095, 0.034) # the middle of the knob, bolt closed
 const AK_HANDLE := Vector3(0.057, 0.0256, -0.125) # the middle of the AK's charging handle
 const AK_RACK := 0.07 # how far it comes back
+const SMG_HANDLE := Vector3(-0.036, 0.052, -0.408) # the submachine gun's, up front on the left
+const SMG_RACK := 0.062
+const SLIDE_TRAVEL := 0.046 # the pistol's slide
+const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG"] # by gun number (Arsenal)
 
 
 ## Slide the pump, the bolt or the charging handle: `k` 0 = closed, 1 = all the way back.
@@ -214,7 +246,10 @@ static func work(gun: Node3D, k: float) -> void:
 		bolt.transform = bolt_at(k)
 	var handle := gun.get_node_or_null("Handle") as Node3D
 	if handle:
-		handle.position.z = AK_RACK * k
+		handle.position.z = (SMG_RACK if gun.name.begins_with("SMG") else AK_RACK) * k
+	var slide := gun.get_node_or_null("Slide") as Node3D
+	if slide:
+		slide.position.z = SLIDE_TRAVEL * k
 
 
 static func bolt_at(k: float) -> Transform3D:
@@ -224,9 +259,13 @@ static func bolt_at(k: float) -> Transform3D:
 
 ## A loose AK magazine for the first-person reload animation: the gun model's own one when there is one.
 static func make_ak_mag() -> Node3D:
+	return make_mag(0)
+
+
+static func make_mag(kind: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "ReloadMag"
-	var gun := make_ak47(false)
+	var gun := make(kind, false)
 	var real := gun.get_node_or_null("Mag")
 	if real is MeshInstance3D:
 		gun.remove_child(real)
@@ -234,7 +273,7 @@ static func make_ak_mag() -> Node3D:
 		gun.free()
 		return root
 	gun.free()
-	for p: Array in AK47:
+	for p: Array in [AK47, SHOTGUN, SNIPER, PISTOL, SMG][kind]:
 		if p[4] != "mag":
 			continue
 		var mi := MeshInstance3D.new()
@@ -245,6 +284,42 @@ static func make_ak_mag() -> Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	return root
+
+
+## A shotgun shell as the loading hand holds it: standing on its brass head, its middle at the origin.
+static func make_shell() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Shell"
+	for part: Array in [[0.0105, 0.0105, 0.050, 0.010, "shell"], [0.0094, 0.0105, 0.005, 0.0375, "shell"], [0.0108, 0.0108, 0.016, -0.023, "brass"], [0.0122, 0.0122, 0.003, -0.0325, "brass"]]:
+		var c := CylinderMesh.new()
+		c.top_radius = part[0]
+		c.bottom_radius = part[1]
+		c.height = part[2]
+		c.radial_segments = 20
+		c.rings = 1
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.position.y = part[3]
+		mi.material_override = material(part[4])
+		root.add_child(mi)
+	return root
+
+
+static func make(kind: int, world: bool) -> Node3D:
+	match kind:
+		1: return make_shotgun(world)
+		2: return make_sniper(world)
+		3: return make_pistol(world)
+		4: return make_smg(world)
+	return make_ak47(world)
+
+
+static func make_pistol(world: bool) -> Node3D:
+	return _build("Pistol", PISTOL, PISTOL_MUZZLE, world)
+
+
+static func make_smg(world: bool) -> Node3D:
+	return _build("SMG", SMG, SMG_MUZZLE, world)
 
 
 static func make_ak47(world: bool) -> Node3D:
@@ -294,7 +369,7 @@ static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool)
 		if not world:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var parent: Node3D = root
-		if gun_name == "AK47" and p[4] == "mag": # the reload animation drops this group
+		if p[4] == "mag": # the reload animation drops this group
 			var mag := root.get_node_or_null("Mag") as Node3D
 			if mag == null:
 				mag = Node3D.new()

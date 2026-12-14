@@ -1,5 +1,5 @@
 # Turns a Tripo gun (a million triangles, made from the pictures gun_refs.py draws) into the game's gun (1.23.0).
-#   blender -b --python tools/blender/fit_tripo_gun.py -- raw.glb ref.blend ak47|shotgun|sniper OUTDIR
+#   blender -b --python tools/blender/fit_tripo_gun.py -- raw.glb ref.blend ak47|shotgun|sniper|pistol|smg OUTDIR
 #       [tris=42000] [size=4096] [mirror=1] [align]
 #   align = only line it up and write OUTDIR/<gun>_align*.png. mirror = Tripo built it left-handed (look where the
 #   port and the bolt are): swap the sides.
@@ -21,12 +21,15 @@ RAW, REF, GUN, OUT = args[:4]
 OPT = dict(a.split("=") for a in args[4:] if "=" in a)
 TRIS, SIZE = int(OPT.get("tris", 42000)), int(OPT.get("size", 4096))
 OUT = OUT.rstrip("/\\") + "/"
-SCALE, BORE = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045)}[GUN]
+SCALE, BORE = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045), "pistol": (1.30, 0.020), "smg": (1.32, 0.016)}[GUN]
 # node in the game: (its parts in the drawing, the smallest share of the model that is not just a crumb)
-MOVING = {"ak47": {"Mag": ("Mag_", 0.01), "Handle": ("Receiver_handle", 0.001)}, "shotgun": {"Pump": ("Pump", 0.01)}, "sniper": {"Bolt": ("Bolt_", 0.002)}}[GUN]
+MOVING = {"ak47": {"Mag": ("Mag_", 0.01), "Handle": ("Receiver_handle", 0.001)}, "shotgun": {"Pump": ("Pump", 0.01)}, "sniper": {"Bolt": ("Bolt_", 0.002)},
+	"pistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "smg": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0008)}}[GUN]
 # hidden parts of the drawing to add: (name, colour, metal, shine)
 FILL = {"ak47": [], "shotgun": [("Tube", (0.085, 0.089, 0.098), 0.85, 0.36), ("Barrel", (0.085, 0.089, 0.098), 0.85, 0.36)],
-	"sniper": []}[GUN]
+	"sniper": [],
+	"pistol": [("Barrel", (0.34, 0.35, 0.37), 1.0, 0.32), ("Barrel_hood", (0.34, 0.35, 0.37), 1.0, 0.32), ("Frame", (0.05, 0.052, 0.058), 0.8, 0.5)],
+	"smg": [("Barrel_tube", (0.05, 0.052, 0.058), 0.8, 0.45)]}[GUN]
 if GUN == "ak47": # seen when the handle slides away
 	FILL = [("Receiver_carrier", (0.30, 0.31, 0.33), 1.0, 0.32)]
 
@@ -349,6 +352,12 @@ for n, y0, y1, col, metal, rough in SWAP:
 	fills.append(flat("Fill_collar", V, T, col, metal, rough))
 if GUN == "ak47": # dark well where the magazine goes in, and a lid on the magazine
 	fills.append(flat("Fill_well", np.array([(x, y, -0.0405) for x in (-0.0135, 0.0135) for y in (0.024, 0.097)]), [(0, 1, 3), (0, 3, 2)], (0.01, 0.01, 0.011), 0.3, 0.8))
+WELL = {"smg": (0.0115, 0.055, 0.101, -0.050), "pistol": (0.0075, -0.086, -0.050, -0.1175)} # half width, from, to, how high
+if GUN in WELL:
+	w, y0, y1, z = WELL[GUN]
+	fills.append(flat("Fill_well", np.array([(x, y, z) for x in (-w, w) for y in (y0, y1)]), [(0, 1, 3), (0, 3, 2)], (0.01, 0.01, 0.011), 0.3, 0.8))
+if GUN == "pistol": # the magazine above its floor plate sits inside the grip: only the drawing has it
+	highs["Mag"].append(flat("Fill_mag", *ref["Mag_body"], (0.10, 0.105, 0.115), 1.0, 0.36))
 if GUN == "sniper":
 	V, T = ref["Receiver_boltbody"]
 	bb = flat("Fill_bolt", V * [0.94, 1, 0.94], T, (0.34, 0.35, 0.37), 1.0, 0.3)
@@ -364,7 +373,7 @@ for p in pieces:
 	q.data = p.data.copy()
 	bpy.context.scene.collection.objects.link(q)
 	share = len(p.data.polygons) / total
-	want = max(int(TRIS * share), {"Mag": 5200, "Pump": 6500, "Bolt": 2200, "Handle": 900}.get(p.name, 0))
+	want = max(int(TRIS * share), {"Mag": 5200, "Pump": 6500, "Bolt": 2200, "Handle": 900, "Slide": 7000}.get(p.name, 0))
 	md = q.modifiers.new("d", "DECIMATE")
 	md.ratio = min(1.0, want / len(p.data.polygons))
 	md.use_collapse_triangulate = True
@@ -542,10 +551,10 @@ sat = full[..., :3].max(-1, keepdims=True) - full[..., :3].min(-1, keepdims=True
 cold = np.clip((full[..., 2:3] - full[..., 1:2]) * 25, 0, 1) # bluer than green: never wood or olive paint
 grey = np.clip(np.maximum(m2 * (sat < 0.12), cold), 0, 1) * 0.85
 col = full[..., :3] * (1 - grey) + lum * np.array([0.985, 1.0, 1.03], np.float32) * grey
-dark = {"ak47": 1.1, "shotgun": 1.15, "sniper": 0.68}[GUN] # on the sRGB values (the game has little to reflect: a true black goes flat)
+dark = {"ak47": 1.1, "shotgun": 1.15, "sniper": 0.68, "pistol": 1.0, "smg": 1.0}[GUN] # on the sRGB values (the game has little to reflect: a true black goes flat)
 steel = np.clip(m2 * 1.4 - 0.2, 0, 1)
 # wood and paint come out too bright and too colourful: (value, saturation)
-val, vivid = {"ak47": (0.80, 0.88), "shotgun": (0.88, 0.95), "sniper": (0.78, 0.78)}[GUN]
+val, vivid = {"ak47": (0.80, 0.88), "shotgun": (0.88, 0.95), "sniper": (0.78, 0.78), "pistol": (0.86, 0.9), "smg": (0.95, 0.95)}[GUN]
 soft = (lum + (col - lum) * vivid) * val
 soft = col * steel + soft * (1 - steel)
 tint = np.clip((sat - 0.02) / 0.06, 0, 1) # greys stay as they are

@@ -21,7 +21,10 @@ const COUNT := 21
 const FINGER_NAMES := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const CROUCH_DROP := 0.5
 ## Where each gun hangs on the GunMount (which was made for the AK).
-const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0)]
+const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(0, -0.012, 0.045)]
+const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg"] # the hands on each gun (HandPoses)
+const MAG_HOLD := ["mag_left", "shell_left", "pistolmag_left", "pistolmag_left", "smgmag_left"] # and on its magazine
+const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8]
 const RAISE_TIME := 0.3 # a new gun comes up from the hip
 const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05
@@ -358,7 +361,7 @@ func set_gun(kind: int) -> void:
 		gun.queue_free()
 		gun = null
 	if kind >= 0:
-		gun = Weapons.make_sniper(true) if kind == 2 else (Weapons.make_shotgun(true) if kind == 1 else Weapons.make_ak47(true))
+		gun = Weapons.make(kind, true)
 		gun.position = HELD_AT[kind]
 		Weapons.paint(gun, gun_paint)
 		mount.add_child(gun)
@@ -366,7 +369,11 @@ func set_gun(kind: int) -> void:
 	_raise = 0.0
 	_pump = -1.0
 	_reload = -1.0
-	_carry_mag(false)
+	_shells = 0.0
+	_loading = false
+	if _loose_mag:
+		_loose_mag.queue_free()
+		_loose_mag = null
 
 
 func muzzle() -> Vector3:
@@ -378,18 +385,43 @@ func muzzle() -> Vector3:
 
 func fired() -> void:
 	_since_fire = 0.0
-	_kick_v += 3.4 if gun_kind == 2 else (3.0 if gun_kind == 1 else 1.1)
-	if gun_kind >= 1:
+	_kick_v += float(SHOT_KICK[maxi(gun_kind, 0)])
+	if gun_kind == 1 or gun_kind == 2:
 		_pump = 0.0
 
 
-func reload() -> void:
-	_reload = 0.0
+## `takes`: seconds for a magazine, or for one shell of the shotgun.
+func reload(takes := PH.AK_RELOAD_TIME) -> void:
+	_reload_time = takes
+	_loading = gun_kind == 1
+	_reload = -1.0 if _loading else 0.0
+	_shell_t = 0.0
 
 
 func stop_reload() -> void:
 	_reload = -1.0
+	_loading = false
 	_carry_mag(false)
+
+
+var _reload_time := PH.AK_RELOAD_TIME
+var _loading := false # shells go into the shotgun one by one
+var _shells := 0.0 # 0..1: the gun is turned over for that
+var _shell_t := 0.0
+
+
+## The hand on the magazine of gun `kind`, in the gun's own space.
+static func mag_grip(kind: int) -> Transform3D:
+	var t: Transform3D = HandPoses.GRIP[MAG_HOLD[kind]]
+	return t if kind != 2 else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.072, -0.195)) * t # (the rifle's short magazine sits up front)
+
+
+## The LEFT hand on the submachine gun's charging handle, `back` 0..1 pulled: the right hand's grip on a bolt, mirrored.
+static func smg_handle(back: float) -> Transform3D:
+	var g: Transform3D = HandPoses.GRIP["bolt_right"]
+	var k := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+	var flip := Basis.from_scale(Vector3(-1, 1, 1))
+	return Transform3D(flip * g.basis * flip, Weapons.SMG_HANDLE + flip * (g.origin - k) + Vector3(0, 0, Weapons.SMG_RACK * back))
 
 
 func throw() -> void:
@@ -453,13 +485,15 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_since_fire += delta
 	_raise = minf(_raise + delta / RAISE_TIME, 1.0)
 	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-delta * 9.0))
-	_reload = _advance(_reload, delta / PH.AK_RELOAD_TIME)
+	_reload = _advance(_reload, delta / _reload_time)
+	_shell_t += delta
+	_shells = move_toward(_shells, 1.0 if _loading else 0.0, delta / 0.24)
 	_pump = _advance(_pump, delta / (BOLT_TIME if gun_kind == 2 else PUMP_TIME))
 	_throw = _advance(_throw, delta / THROW_TIME)
 	_wave = _advance(_wave, delta / 2.2)
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
 	_sprinting = speed > (GUN_UP if _sprinting else GUN_DOWN)
-	var want_low := 1.0 if gun and (rest or _sprinting and not air and _since_fire > 0.7) and _reload < 0.0 and _throw < 0.0 else 0.0
+	var want_low := 1.0 if gun and (rest or _sprinting and not air and _since_fire > 0.7) and _reload < 0.0 and _shells <= 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
 	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
 	_rise = lerpf(_rise, vel.y, 1.0 - exp(-delta * 20.0))
@@ -900,7 +934,7 @@ func _gun_arms(breathe: float, left: float) -> void:
 	var at := _d[B.CHEST] * _sh
 	var raise := 1.0 - ease(_raise, 0.4)
 	var low := maxf(_low, raise)
-	var rl := smoothstep(0.0, 0.12, _reload) * (1.0 - smoothstep(0.86, 1.0, _reload)) if _reload >= 0.0 else 0.0
+	var rl := smoothstep(0.0, 0.12, _reload) * (1.0 - smoothstep(0.86, 1.0, _reload)) if _reload >= 0.0 else _shells
 	var th := smoothstep(0.0, 0.2, _throw) * (1.0 - smoothstep(0.75, 1.0, _throw)) if _throw >= 0.0 else 0.0
 	var pm := work_curve(_pump)
 	var run := left
@@ -916,13 +950,24 @@ func _gun_arms(breathe: float, left: float) -> void:
 	var rb := Basis.from_euler(rot)
 	var g := Transform3D(rb, at + rb * off) * Transform3D(Basis.IDENTITY, -_sh)
 	mount.transform = g * _mount_rest
-	Weapons.work(gun, pm if gun_kind > 0 else ak_slide(_reload * PH.AK_RELOAD_TIME if _reload >= 0.0 else -1.0, _since_fire))
+	var rs := _reload * PH.AK_RELOAD_TIME if _reload >= 0.0 else -1.0 # (every reload runs on the AK's clock)
+	match gun_kind:
+		1, 2:
+			Weapons.work(gun, pm)
+		3:
+			Weapons.work(gun, ak_slide(-1.0, _since_fire))
+		4:
+			Weapons.work(gun, rack(rs))
+		_:
+			Weapons.work(gun, ak_slide(rs, _since_fire))
 	# Hands: each in its own grip on the gun, unless it is busy.
 	var at_gun := mount.transform * gun.transform
-	if _reload >= 0.0:
-		_reload_hands(at_gun, _reload * PH.AK_RELOAD_TIME)
+	if rs >= 0.0:
+		_reload_hands(at_gun, rs)
 	else:
 		gun_hands(at_gun, gun_kind, pm, _pump, 1.0 - smoothstep(0.05, 0.16, _since_fire))
+		if _shells > 0.0:
+			_load_shells(at_gun)
 	if _throw >= 0.0: # the left hand throws: back past the ear, then forward
 		var go := smoothstep(0.2, THROW_RELEASE + 0.08, _throw)
 		var p := Vector3(-0.36, 1.66, 0.14).lerp(Vector3(-0.14, 1.6, -0.56), go)
@@ -940,7 +985,7 @@ var _hand_r := Transform3D.IDENTITY
 ## Both hands on gun `kind` at `g`. `work` = how far back the pump or bolt is, `p` = 0..1 through that move
 ## (-1 = not moving), `pull` = 0..1 the trigger finger's squeeze.
 func gun_hands(g: Transform3D, kind: int, work: float, p: float, pull: float) -> void:
-	var n: String = ["ak", "shotgun", "sniper"][kind]
+	var n: String = HOLD[kind]
 	_hand_l = g * HandPoses.GRIP[n + "_left"]
 	_hand_r = g * HandPoses.GRIP[n + "_right"]
 	_f_now[0] = fingers(n + "_left").duplicate()
@@ -1004,7 +1049,7 @@ func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
 	if own:
 		own.visible = not on
 	if on and _loose_mag == null:
-		_loose_mag = Weapons.make_ak_mag()
+		_loose_mag = Weapons.make_shell() if gun_kind == 1 else Weapons.make_mag(maxi(gun_kind, 0))
 		add_child(_loose_mag)
 		MapWeather.dry(_loose_mag)
 	if _loose_mag:
@@ -1014,7 +1059,7 @@ func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
 
 ## The AK reload, timed like the first-person one: magazine out 0.22 s, in 1.10 s, charging handle 1.55 s.
 func _reload_hands(g: Transform3D, s: float) -> void:
-	var grip: Transform3D = HandPoses.GRIP["mag_left"]
+	var grip := mag_grip(gun_kind)
 	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
 	var down := g * Transform3D(Basis.from_euler(Vector3(0.35, 0, 0)), Vector3(-0.02, -0.22, 0.06)) * grip
 	var t := g * grip
@@ -1025,6 +1070,16 @@ func _reload_hands(g: Transform3D, s: float) -> void:
 	reload_hands(g, s, t)
 	var has_mag := s > 0.22 and s < 1.1 and not (s > 0.55 and s < 0.66)
 	_carry_mag(has_mag, _hand_l * grip.affine_inverse())
+
+
+## Third person: shells out of the pocket and into the gun, one after the other.
+func _load_shells(g: Transform3D) -> void:
+	var grip: Transform3D = HandPoses.GRIP["shell_left"]
+	var u := fposmod(_shell_t, _reload_time) / _reload_time
+	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
+	var port := g * Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.85), ViewGun.SHELL_PORT + Vector3(0, -0.028, 0.012)) * grip
+	_to_hand(0, belt.interpolate_with(port, smoothstep(0.05, 0.5, u) * (1.0 - smoothstep(0.74, 1.0, u))), fingers("shell_left"), smoothstep(0.0, 0.8, _shells))
+	_carry_mag(_loading and u > 0.08 and u < 0.66, _hand_l * grip.affine_inverse())
 
 
 ## How far back the AK's charging handle is pulled, `s` seconds into the reload.
@@ -1039,9 +1094,14 @@ static func ak_slide(s: float, since_shot: float) -> float:
 
 ## Shared with the first-person arms: `t` = the left hand while it has the magazine. The right hand racks it.
 func reload_hands(g: Transform3D, s: float, t: Transform3D) -> void:
-	gun_hands(g, 0, 0.0, -1.0, 0.0)
-	_to_hand(0, t, fingers("mag_left"), smoothstep(0.0, 0.17, s) * (1.0 - smoothstep(1.16, 1.4, s)))
+	var kind := maxi(gun_kind, 0)
+	gun_hands(g, kind, 0.0, -1.0, 0.0)
+	_to_hand(0, t, fingers(MAG_HOLD[kind]), smoothstep(0.0, 0.17, s) * (1.0 - smoothstep(1.16, 1.4, s)))
 	var pull := rack(s)
+	if kind == 4:
+		_to_hand(0, g * smg_handle(pull), fingers("bolt_right"), smoothstep(1.18, 1.42, s) * (1.0 - smoothstep(1.58, 1.78, s)))
+	if kind != 0:
+		return
 	var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
 	var rack := g * Transform3D(Basis.IDENTITY, Weapons.AK_HANDLE - k0 + Vector3(0, 0, Weapons.AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
 	_to_hand(1, rack, fingers("bolt_right"), smoothstep(1.16, 1.4, s) * (1.0 - smoothstep(1.6, 1.78, s)))
@@ -1277,7 +1337,7 @@ func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6, power := 0.0) -> Hunt
 	b._apply()
 	last_fall = Time.get_ticks_msec()
 	if gun:
-		var g := Weapons.make_sniper(true) if gun_kind == 2 else (Weapons.make_shotgun(true) if gun_kind == 1 else Weapons.make_ak47(true))
+		var g := Weapons.make(gun_kind, true)
 		Weapons.paint(g, gun_paint)
 		FxBits.of(game).add(g, gun.global_transform.orthonormalized(), dir.normalized() * (0.5 + power) + dir.normalized().cross(Vector3.UP) * (1.1 if randf() < 0.5 else -1.1) + Vector3.UP * 0.5,
 			5.0, 0.035, 0.22, 3.0, true)

@@ -69,7 +69,7 @@ static func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 		stage.add_child(hat)
 		hat.position = Vector3(signf(which - 2) * 0.3, 1.7, 0.5)
 	for which in 2:
-		for g: Node3D in [Weapons.make_ak47(true), Weapons.make_shotgun(true), Weapons.make_sniper(true)]:
+		for g: Node3D in range(Arsenal.COUNT).map(func(k: int) -> Node3D: return Weapons.make(k, true)):
 			stage.add_child(g)
 			g.position = Vector3(which - 0.5, 0.9, 0.5)
 			Weapons.paint(g, which)

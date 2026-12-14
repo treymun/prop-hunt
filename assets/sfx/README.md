@@ -35,12 +35,15 @@ override file exists (also in an external `--sfx-dir` folder).
 
 | Sound name | Used for | Rough length | Loops? |
 |---|---|---|---|
+| `action_loop` | Music of the shooter modes (Team Deathmatch, Free for All, Hold the Room, Bomb) | 45.71 s | **yes** |
 | `ads` | Raising a rifle to the shoulder (cloth and gear rustle) | 0.25 s | no |
 | `ak` | AK-47 shot (each hunter bullet) | 0.11 s | no |
 | `ak_distant` | AK-47 shot heard from far away (thin crack and boom) | 0.90 s | no |
 | `amb_indoor_loop` | Indoor room tone (soft air conditioning hum) | 2.00 s | **yes** |
 | `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
+| `blast` | The planted bomb goes off | 3.79 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
+| `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
 | `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
 | `break_cloth` | Prop breaking: cloth (rip, soft thump) | 0.40 s | no |
@@ -51,14 +54,20 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
+| `buy` | Something bought (cash register) | 1.43 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
+| `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
+| `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
+| `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
+| `drink` | Drinking a can from the machine | 2.48 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
+| `flesh` | A bullet hits a body close by (wet thump) | 0.38 s | no |
+| `fuse_loop` | Taunt fuse: your own cord burns (soft fizz with crackles; only you hear it) | 3.00 s | **yes** |
+| `fuse_out` | Taunt fuse: put out in time (short falling hiss) | 0.50 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
-| `fuse_loop` | A quiet prop's own fuse burning down before it is heard (soft fizz, only that player hears it) | loop | **yes** |
-| `fuse_out` | The fuse put out by a taunt of your own | short | no |
 | `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
 | `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
 | `ghost_rattle` | A ghost rattles a fake prop (loose object shaking on the floor) | 0.90 s | no |
@@ -67,6 +76,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
+| `headshot` | Your bullet hit a head (short bright ping) | 0.30 s | no |
+| `headshot_kill` | Your bullet killed with a headshot | 1.16 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
 | `hide_loop` | Optional hiding-phase music (without it the hunt track plays muffled) | 8.00 s | **yes** |
 | `hit` | Bullet or pellet hit confirm | 0.07 s | no |
@@ -90,6 +101,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `infected` | Infection mode: a found prop turns into a hunter (sick gurgle, rising sting) | 0.90 s | no |
+| `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
@@ -102,6 +114,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
+| `objective` | Your team took the room / planted / defused | 1.30 s | no |
+| `objective_moved` | The room that counts has moved, or the other team scored | 1.30 s | no |
 | `pa_0` | Warehouse tannoy (a bored worker, seven lines) | 8.80 s | no |
 | `pa_1` | Office front desk (calm, pleasant, seven lines) | 8.10 s | no |
 | `pa_2` | House smart speaker (polite, deadpan, seven lines) | 6.10 s | no |
@@ -109,6 +123,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
+| `pistol` | Pistol shot | 0.42 s | no |
+| `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
+| `planks` | Barricade planks torn away | 2.72 s | no |
+| `powerup` | A power-up was picked up | 0.80 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
@@ -121,9 +139,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `scrape_soft` | Prop shuffling over grass or carpet | 0.16 s | no |
 | `sensor_beep` | A motion sensor notices a prop (two quick electronic chirps) | 0.45 s | no |
 | `sensor_place` | A motion sensor is stuck to a surface (small plastic puck, adhesive pat, switch click) | 0.35 s | no |
+| `shell_in` | One shell pushed into the shotgun | 0.40 s | no |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
+| `slide` | Pistol slide snapping forward | 0.26 s | no |
+| `smg` | SMG shot (13 a second) | 0.27 s | no |
+| `smg_distant` | SMG shot far away (low, through walls) | 0.95 s | no |
+| `smg_rack` | SMG handle pulled back and let go | 0.26 s | no |
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
@@ -156,24 +179,61 @@ override file exists (also in an external `--sfx-dir` folder).
 | `toy_gong` | Shot: bronze gong struck once | 3.20 s | no |
 | `toy_horn` | Shot: tannoy horn hit (clank, feedback) | 0.80 s | no |
 | `toy_phone` | Shot: wall telephone rings and rattles | 1.20 s | no |
-| `turn_step` | Careful mode: a prop turned one small step (dry scrape) | short | no |
+| `turn_step` | Careful mode: the prop turns one step (light thing set down) | 0.11 s | no |
 | `ui_card` | Scoreboard/recap/results card slides onto the table | 0.27 s | no |
 | `ui_click` | Menu or button click (tap on a cardboard tag) | 0.12 s | no |
 | `ui_close` | Settings/help card closes (cardboard laid down) | 0.35 s | no |
 | `ui_hover` | Pointer moves onto a menu button (paper brush) | 0.14 s | no |
 | `ui_open` | Settings/help card opens (masking tape rip) | 0.44 s | no |
 | `ui_tab` | Settings tab change (paper flick) | 0.25 s | no |
+| `upgrade` | Workbench improving a gun | 3.67 s | no |
+| `vo_alone` | Announcer: "You alone are left. Do try to make it interesting." | 3.72 s | no |
+| `vo_attackers` | Announcer: "Attackers win the round." | 1.55 s | no |
+| `vo_blue_wins` | Announcer: "Blue takes it!" | 1.04 s | no |
+| `vo_boom` | Announcer: "Boom!" | 0.82 s | no |
+| `vo_contested` | Announcer: "Contested!" | 0.77 s | no |
+| `vo_defenders` | Announcer: "Defenders win the round." | 1.54 s | no |
+| `vo_defused` | Announcer: "The bomb is dead. Shame." | 2.17 s | no |
+| `vo_draw` | Announcer: "A draw. How very dull." | 2.64 s | no |
+| `vo_ffa` | Announcer: "No friends in here. Everyone for themselves!" | 3.11 s | no |
 | `vo_hide` | Announcer, hiding starts: "Props... go hide!" | 2.90 s | no |
 | `vo_hunt` | Announcer, hunters released: "The hunt is on!" | 2.50 s | no |
 | `vo_hunters_win` | Announcer: "Hunters win!" | 2.90 s | no |
 | `vo_laststand` | Announcer: "Last stand!" | 3.50 s | no |
+| `vo_moved` | Announcer: "The room has moved. Run!" | 1.53 s | no |
+| `vo_nearly` | Announcer: "Nearly there. Finish it." | 1.67 s | no |
 | `vo_one_minute` | Announcer: "One minute left!" | 2.10 s | no |
+| `vo_planted` | Announcer: "The bomb is down. Tick, tock." | 3.02 s | no |
 | `vo_props_win` | Announcer: "Props win!" | 2.80 s | no |
+| `vo_red_wins` | Announcer: "Red takes it!" | 1.13 s | no |
+| `vo_switch` | Announcer: "Switch sides!" | 0.93 s | no |
+| `vo_tdm` | Announcer: "Two teams. One room full of bullets. Begin!" | 3.90 s | no |
 | `vo_thirty` | Announcer: "Thirty seconds!" | 2.20 s | no |
+| `vo_z_alive` | Announcer, wave survived: "Still alive? Remarkable." | 2.12 s | no |
+| `vo_z_ammo` | Announcer, power-up: "Full pockets!" | 1.33 s | no |
+| `vo_z_boss` | Announcer: "Something big is coming." | 2.48 s | no |
+| `vo_z_down` | Announcer: "One of you is down!" | 1.47 s | no |
+| `vo_z_fix` | Announcer, power-up: "Good as new!" | 1.10 s | no |
+| `vo_z_kill` | Announcer, power-up: "One shot, one corpse!" | 1.91 s | no |
+| `vo_z_nuke` | Announcer, power-up: "Lights out!" | 1.04 s | no |
+| `vo_z_over` | Announcer: "And then, there was silence." | 2.45 s | no |
+| `vo_z_points` | Announcer, power-up: "Double pay!" | 1.22 s | no |
+| `vo_z_start` | Announcer: "They are waking up. Stay together." | 2.68 s | no |
+| `vo_z_wave` | Announcer, a new wave: "Here they come." / "Another wave. Another helping." | 1.16 s | no |
 | `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
+| `wave_end` | Zombies: the wave was survived | 4.20 s | no |
+| `wave_start` | Zombies: a new wave begins | 4.60 s | no |
 | `weapon_switch` | Hunter swaps weapon (sling rattle, gun handling clack) | 0.30 s | no |
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
+| `z_claw` | Zombie claws swing through the air | 0.36 s | no |
+| `z_die` | Zombie dying | 3.17 s | no |
+| `z_groan` | Zombie wandering: groans and moans | 3.80 s | no |
+| `z_roar` | The brute roars when it arrives | 4.78 s | no |
+| `z_scream` | Runner screaming as it starts to sprint | 2.85 s | no |
+| `z_snarl` | Zombie attacking | 1.72 s | no |
+| `z_stomp` | The brute's footsteps | 1.40 s | no |
+| `zombies_loop` | Music of Zombies while a wave is on | 50.00 s | **yes** |
 
 Notes:
 - `taunt` is a compatibility alias of `taunt0`; `taunt0` .. `taunt5` are the six taunt keys.

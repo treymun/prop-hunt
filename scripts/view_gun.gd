@@ -13,21 +13,24 @@ extends Node3D
 const AK := 0
 const SHOTGUN := 1
 const SNIPER := 2
+const PISTOL := 3 # (the shooter modes, 1.30.0)
+const SMG := 4
 const FOV := 54.0 # degrees, upright
 const LAYER := 1 << 11 # drawn on its own layer: the torch in our hand does not shine on the hand that holds it
 const CLIP := 0.45 # the gun is drawn this much nearer in depth, so it does not sink into a wall
 ## Where each gun is held, and where it sits with the eye behind its sights.
-const HIP := [Vector3(0.146, -0.155, -0.375), Vector3(0.146, -0.182, -0.40), Vector3(0.148, -0.200, -0.45)]
-const HIP_ROT := [Vector3(0.6, 3.4, -2.0), Vector3(1.9, 3.4, -3.0), Vector3(0.6, 3.0, -2.0)]
-const AIM := [Vector3(0.0, -0.0885, -0.33), Vector3(0.010, -0.112, -0.265), Vector3(0.0, -0.125, -0.30)]
-const AIM_ROT := [Vector3.ZERO, Vector3(2.6, 1.2, -1.5), Vector3.ZERO] # (the shotgun is only brought up to the shoulder)
-const LOW := [Vector3(-0.030, -0.052, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.02, -0.045, 0.04)] # sprinting
+const HIP := [Vector3(0.146, -0.155, -0.375), Vector3(0.146, -0.182, -0.40), Vector3(0.148, -0.200, -0.45), Vector3(0.102, -0.122, -0.47), Vector3(0.138, -0.158, -0.37)]
+const HIP_ROT := [Vector3(0.6, 3.4, -2.0), Vector3(1.9, 3.4, -3.0), Vector3(0.6, 3.0, -2.0), Vector3(1.2, 4.2, -3.0), Vector3(0.6, 3.6, -2.5)]
+const AIM := [Vector3(0.0, -0.0885, -0.33), Vector3(0.010, -0.112, -0.265), Vector3(0.0, -0.125, -0.30), Vector3(0.0, -0.0448, -0.40), Vector3(0.0, -0.109, -0.31)]
+const AIM_ROT := [Vector3.ZERO, Vector3(2.6, 1.2, -1.5), Vector3.ZERO, Vector3.ZERO, Vector3(2.1, 0.35, 0)] # (the shotgun is only brought up to the shoulder)
+const LOW := [Vector3(-0.030, -0.052, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.02, -0.045, 0.04), Vector3(-0.020, -0.040, 0.06), Vector3(-0.028, -0.050, 0.035)] # sprinting
 const LOW_ROT := Vector3(-11.0, 31.0, 13.0)
-const PORT := [Vector3(0.026, 0.024, -0.045), Vector3(0.031, 0.013, -0.055), Vector3(0.030, 0.048, 0.0)] # cases come out here
+const PORT := [Vector3(0.026, 0.024, -0.045), Vector3(0.031, 0.013, -0.055), Vector3(0.030, 0.048, 0.0), Vector3(0.014, 0.036, -0.03), Vector3(0.030, 0.045, -0.10)] # cases come out here
 ## The kick of one shot: metres back and up, degrees up / to the side / about the barrel (the last two to either side).
-const KICK := [[0.021, 0.0015, 1.5, 0.5, 1.5], [0.060, 0.010, 8.5, 1.2, 3.2], [0.075, 0.014, 10.0, 1.2, 3.6]]
-const KICK_HZ := [6.4, 3.3, 2.9] # how quickly the arms take it up again
-const KICK_DAMP := [0.62, 0.60, 0.66]
+const KICK := [[0.021, 0.0015, 1.5, 0.5, 1.5], [0.060, 0.010, 8.5, 1.2, 3.2], [0.075, 0.014, 10.0, 1.2, 3.6], [0.030, 0.005, 5.2, 0.9, 2.2], [0.013, 0.001, 0.95, 0.45, 1.2]]
+const KICK_HZ := [6.4, 3.3, 2.9, 5.4, 7.6] # how quickly the arms take it up again
+const KICK_DAMP := [0.62, 0.60, 0.66, 0.62, 0.62]
+const PUNCH := [[0.16, 0.10, 0.22], [0.9, 0.35, 0.7], [1.15, 0.4, 0.8], [0.34, 0.14, 0.3], [0.10, 0.07, 0.14]] # what a shot does to the camera
 const FINGER_TIME := 2.2 # s after a shot the finger goes back to lie along the gun
 
 const SWAP_DOWN := 0.14
@@ -60,9 +63,16 @@ const INSPECT := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.34, Vector3(-0.060, 0.04
 	[2.36, Vector3(-0.048, 0.042, -0.03), Vector3(16, -25, 44)], [2.78, Vector3(-0.006, -0.008, 0.002), Vector3(-2, 0, -2)], [INSPECT_TIME, Vector3.ZERO, Vector3.ZERO]]
 const WATCH := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.38, Vector3(0.026, -0.045, 0.02), Vector3(-8, 6, 10)], [1.0, Vector3(0.028, -0.048, 0.02), Vector3(-9, 6, 11)],
 	[1.9, Vector3(0.027, -0.046, 0.02), Vector3(-8, 6, 10)], [2.4, Vector3(0.002, 0.004, 0), Vector3(1, 0, -1)], [WATCH_TIME, Vector3.ZERO, Vector3.ZERO]]
-## The magazine turns out of the gun about its front lip.
-const MAG_LIP := Vector3(0, -0.036, -0.118)
-const MAG_TILT := 0.50 # radians
+## The shotgun is loaded a shell at a time: rolled over so the port faces the hand, a nudge for every shell.
+const SHELLS := [Vector3(-0.060, 0.095, -0.015), Vector3(12.0, 18.0, -80.0)]
+const SHELL_PORT := Vector3(0.0, -0.030, -0.035)
+## The magazine turns out of the gun about its front lip, then drops away along `MAG_FALL`.
+const MAG_LIP := [Vector3(0, -0.036, -0.118), Vector3.ZERO, Vector3(0, -0.020, -0.165), Vector3(0, -0.020, 0.030), Vector3(0, -0.045, -0.165)]
+const MAG_TILT := [0.50, 0.0, 0.28, 0.0, 0.10] # radians
+const MAG_FALL := [Vector3(-0.004, -0.085, 0.012), Vector3.ZERO, Vector3(-0.004, -0.085, 0.0), Vector3(-0.002, -0.170, 0.052), Vector3(-0.004, -0.215, 0.022)]
+## A little more than the AK's moves: the pistol comes up in front of the eye, the rifle stays low.
+const RELOAD_MORE := [[Vector3.ZERO, Vector3.ZERO], [Vector3.ZERO, Vector3.ZERO], [Vector3(-0.01, 0.03, 0.03), Vector3(2, 4, -4)],
+	[Vector3(-0.028, 0.030, 0.075), Vector3(9, 5, 2)], [Vector3(-0.006, 0.022, 0.0), Vector3(1, 2, -3)]]
 
 static var _lenses := {} # material -> the same seen through the gun's lens
 static var _seen: Array = [] # all of those, to change their lens together
@@ -116,6 +126,7 @@ var away := false # round over: lower it
 var rest := false # the head start of a Last Stand: held low, nobody shoots
 var clock := 0.0 # seconds left, for the watch
 var paint := 0
+var empty := false # nothing left in it: a pistol's slide stays back
 var lamp := false # the torch is on: some of its light comes back from the room
 var day := true # a soft light from the upper left gives the hands their shape: rooms are lit evenly from all round
 
@@ -125,7 +136,13 @@ var cases: Array = [] # [seconds until it comes out, kind]: player.gd draws them
 var _out := -1 # the gun that is really in the hands now
 var _swap := -1.0 # seconds into changing guns
 var _swap_from := -1
-var _mags: Node3D = null # the magazine in the hand
+var _mags: Array[Node3D] = [] # the magazine in the hand, one for each gun (the shotgun: a shell)
+var _pace := 1.0 # how much quicker than the AK's this reload runs
+var _shells := 0.0 # 0..1 the shotgun is turned over to be loaded
+var _shell_t := 0.0
+var _shell_time := 0.5 # s for one shell
+var _pump_in := -1.0
+var _closed := 0.0 # a full magazine is in, the count just has not come back yet
 var _act := ""
 var _act_t := 0.0
 var _rack := false # this reload ends with the charging handle
@@ -162,13 +179,12 @@ var _punch := Spring.new(5.2, 0.55)
 
 func _init() -> void:
 	name = "ViewGun"
-	guns = [Weapons.make_ak47(false), Weapons.make_shotgun(false), Weapons.make_sniper(false)]
-	for g in guns:
-		g.visible = false
-		add_child(g)
-	_mags = Weapons.make_ak_mag()
-	_mags.visible = false
-	add_child(_mags)
+	for i in Arsenal.COUNT:
+		guns.append(Weapons.make(i, false))
+		_mags.append(Weapons.make_shell() if i == SHOTGUN else Weapons.make_mag(i))
+		for n: Node3D in [guns[i], _mags[i]]:
+			n.visible = false
+			add_child(n)
 	dress(0)
 	_make_flash()
 	_own_layer(self)
@@ -204,7 +220,7 @@ func wear(look_name: String) -> void:
 
 func dress(which: int) -> void:
 	paint = which
-	for g: Node3D in guns + [_mags]:
+	for g: Node3D in guns + _mags:
 		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 			mi.material_override = null if mi.mesh != null and mi.mesh.surface_get_material(0) != null else mi.material_override
 		Weapons.paint(g, which)
@@ -296,21 +312,31 @@ func fired() -> void:
 	var w := TAU * float(KICK_HZ[i]) * 1.65 # (an impulse of this size swings out by about one)
 	_kick_p.v += Vector3(wild * 0.003 * a, float(k[1]) * a, float(k[0]) * lerpf(1.0, 0.85, aim)) * w
 	_kick_r.v += Vector3(float(k[2]) * a * lerpf(1.0, 0.30, aim), wild * float(k[3]) * a, randf_range(-1.0, 1.0) * float(k[4]) * a) * w
-	_punch.v += Vector3([0.16, 0.9, 1.15][i], randf_range(-1.0, 1.0) * [0.10, 0.35, 0.4][i], randf_range(-1.0, 1.0) * [0.22, 0.7, 0.8][i]) * (1.0 - aim * 0.35) * 40.0
+	var hit: Array = PUNCH[i]
+	_punch.v += Vector3(hit[0], randf_range(-1.0, 1.0) * float(hit[1]), randf_range(-1.0, 1.0) * float(hit[2])) * (1.0 - aim * 0.35) * 40.0
 	_since = 0.0
-	_heat += [1.0, 4.0, 5.0][i]
-	if i > 0:
+	_closed = 0.0
+	_heat += [1.0, 4.0, 5.0, 1.2, 0.8][i]
+	if i == SHOTGUN or i == SNIPER:
 		_work = 0.0
-	cases.append([0.015 if i == AK else (0.22 if i == SHOTGUN else 0.46), i])
+	cases.append([[0.015, 0.22, 0.46, 0.012, 0.010][i], i])
 	_light_flash(i)
 
 
-func reload(on: bool, empty := false) -> void:
+## `takes`: seconds for a magazine, or for one shell of the shotgun.
+func reload(on: bool, from_empty := false, takes := PH.AK_RELOAD_TIME) -> void:
 	if on:
 		_finish_swap()
-		_act = "reload"
+		_act = "shells" if kind == SHOTGUN else "reload"
 		_act_t = 0.0
-		_rack = empty
+		_rack = from_empty
+		_pace = PH.AK_RELOAD_TIME / takes
+		_shell_time = takes
+		_shell_t = 0.0
+	elif _act == "shells":
+		_stop_act()
+		if _rack:
+			_pump_in = 0.12
 	elif _act == "reload" and _act_t < 1.5:
 		_stop_act()
 
@@ -319,6 +345,9 @@ func change(to: int) -> void:
 	if to == kind and _out == to:
 		return
 	_stop_act()
+	_shells = 0.0
+	_pump_in = -1.0
+	_closed = 0.0
 	_work = -1.0
 	_swap_from = _out
 	kind = to
@@ -365,9 +394,10 @@ func fresh() -> void:
 
 
 func _stop_act() -> void:
-	if _act == "reload" and _mags:
-		_mags.visible = false
+	if _act == "reload":
 		_own_mag(true)
+	for m in _mags:
+		m.visible = false
 	_act = ""
 	_act_t = 0.0
 
@@ -378,9 +408,10 @@ func _finish_swap() -> void:
 
 
 func _own_mag(on: bool) -> void:
-	var m := guns[AK].get_node_or_null("Mag") as Node3D
-	if m:
-		m.visible = on
+	for i in guns.size():
+		var m := guns[i].get_node_or_null("Mag") as Node3D
+		if m:
+			m.visible = on or i != _out
 
 
 # ------------------------------------------------------------------ every drawn frame
@@ -425,7 +456,6 @@ func frame(delta: float) -> void:
 			g.visible = false
 		if arms:
 			arms.visible = false
-		_mags.visible = false
 		_out = -1
 		_stop_act()
 		_flash_left = 0.0
@@ -453,7 +483,7 @@ func frame(delta: float) -> void:
 				_swap = -1.0
 				drop = 0.0
 	var g := guns[_out]
-	for i in 3:
+	for i in guns.size():
 		guns[i].visible = i == _out
 	_steps(delta)
 	_advance(delta)
@@ -513,7 +543,7 @@ func frame(delta: float) -> void:
 
 func _steps(delta: float) -> void:
 	_move = lerpf(_move, clampf(speed / 6.0, 0.0, 1.25) if on_floor else 0.12, 1.0 - exp(-delta * 9.0))
-	var racing := (rest or sprint and on_floor and speed > 7.0 and _since > 0.45 and aim < 0.1) and _act != "reload" and _throw < 0.0
+	var racing := (rest or sprint and on_floor and speed > 7.0 and _since > 0.45 and aim < 0.1) and _act != "reload" and _shells < 0.1 and _throw < 0.0
 	_low = lerpf(_low, 1.0 if racing else 0.0, 1.0 - exp(-delta * (8.0 if racing else 13.0)))
 	_phase = fposmod(_phase + delta * speed * lerpf(1.55, 1.42, _low), TAU) if speed > 0.2 else lerp_angle(_phase, 0.0, 1.0 - exp(-delta * 4.0))
 	_crouched = lerpf(_crouched, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 9.0))
@@ -541,12 +571,22 @@ func _steps(delta: float) -> void:
 
 func _advance(delta: float) -> void:
 	if _act != "":
-		_act_t += delta
-		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME}[_act]
-		if _act != "reload" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
+		_act_t += delta * (_pace if _act == "reload" else 1.0)
+		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME, "shells": 60.0}[_act]
+		if _act != "reload" and _act != "shells" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
 			_act_t = maxf(_act_t, ends - 0.35) # something better to do
 		if _act_t >= ends:
+			if _act == "reload":
+				_closed = 0.5
 			_stop_act()
+	_closed = maxf(_closed - delta, 0.0)
+	_shells = move_toward(_shells, 1.0 if _act == "shells" else 0.0, delta / 0.24)
+	if _shells > 0.0:
+		_shell_t += delta
+	if _pump_in >= 0.0:
+		_pump_in -= delta
+		if _pump_in < 0.0:
+			_work = 0.0
 	if _work >= 0.0:
 		_work += delta / (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)
 		if _work >= 1.35:
@@ -566,12 +606,22 @@ func _action() -> Array:
 	var moves: Array = []
 	match _act:
 		"reload":
-			moves.append(_key(RELOAD + (RELOAD_RACK if _rack else RELOAD_END), _act_t))
+			moves.append(_key(RELOAD + (RELOAD_RACK if _rack and (_out == AK or _out == SMG) else RELOAD_END), _act_t))
+			var more := smoothstep(0.0, 0.3, _act_t) * (1.0 - smoothstep(1.2, 1.7, _act_t))
+			moves.append([(RELOAD_MORE[_out][0] as Vector3) * more, (RELOAD_MORE[_out][1] as Vector3) * more])
+			if _rack and _out == PISTOL: # the slide snaps forward
+				moves.append([Vector3(0, -0.004, -0.006) * _bump(_act_t, 1.50, 0.14), Vector3(-3.5, 0, 1.0) * _bump(_act_t, 1.50, 0.14)])
+			elif _rack and _out == SNIPER:
+				moves.append(_key(BOLT, (_act_t - 1.16) / 0.62 * HunterBody.BOLT_TIME))
 		"inspect":
 			moves.append(_key(INSPECT, _act_t))
 		"watch":
 			moves.append(_key(WATCH, _act_t))
-	if _work >= 0.0 and _out > 0:
+	if _shells > 0.0:
+		var sh := smoothstep(0.0, 1.0, _shells)
+		var push := _bump(fposmod(_shell_t, _shell_time) / _shell_time, 0.66, 0.20) * float(_act == "shells")
+		moves.append([(SHELLS[0] as Vector3) * sh + Vector3(0.004, 0.011, -0.004) * push, (SHELLS[1] as Vector3) * sh + Vector3(2.6, -1.0, 3.0) * push])
+	if _work >= 0.0 and (_out == SHOTGUN or _out == SNIPER):
 		moves.append(_key(BOLT if _out == SNIPER else PUMP, _work * (HunterBody.BOLT_TIME if _out == SNIPER else HunterBody.PUMP_TIME)))
 	if _throw >= 0.0:
 		moves.append(_key(THROW, _throw * HunterBody.THROW_TIME))
@@ -582,6 +632,11 @@ func _action() -> Array:
 	return sum
 
 
+## Up and down again around `at`, `wide` across.
+static func _bump(t: float, at: float, wide: float) -> float:
+	return smoothstep(at - wide * 0.4, at, t) * (1.0 - smoothstep(at, at + wide * 0.6, t))
+
+
 func _hands(g: Node3D) -> void:
 	if arms == null:
 		return
@@ -589,16 +644,29 @@ func _hands(g: Node3D) -> void:
 	if not g.visible:
 		return
 	var wt := _work if _work >= 0.0 and _work < 1.0 else -1.0
-	var w := HunterBody.work_curve(wt) if _out > 0 else 0.0
 	var s := _act_t if _act == "reload" else -1.0
+	if _rack and _out == SNIPER and s > 1.16: # the first round goes in by hand
+		wt = clampf((s - 1.16) / 0.62, 0.0, 0.999)
+	var w := HunterBody.work_curve(wt) if _out == SHOTGUN or _out == SNIPER else 0.0
 	var racked := HunterBody.rack(s) if _rack else 0.0
-	Weapons.work(g, w if _out > 0 else maxf(racked, HunterBody.ak_slide(-1.0, _since)))
+	match _out:
+		SHOTGUN, SNIPER:
+			Weapons.work(g, w)
+		PISTOL:
+			var back := empty and _closed <= 0.0 if s < 0.0 else _rack
+			Weapons.work(g, 1.0 - smoothstep(1.49, 1.53, s) if back else HunterBody.ak_slide(-1.0, _since))
+		SMG:
+			Weapons.work(g, racked) # (its handle stands still when it fires)
+		_:
+			Weapons.work(g, maxf(racked, HunterBody.ak_slide(-1.0, _since)))
 	var at := g.transform
-	arms.gun_hands(at, _out, w, wt, 1.0 - smoothstep(0.04, 0.15, _since) if _out == AK else 1.0 - smoothstep(0.08, 0.3, _since))
+	arms.gun_hands(at, _out, w, wt, 1.0 - smoothstep(0.04, 0.15, _since) if _out != SHOTGUN and _out != SNIPER else 1.0 - smoothstep(0.08, 0.3, _since))
 	arms.pose_fingers(1, _off_trigger(), 1.0 - _ready)
 	var bend_l := 0.62
 	if s >= 0.0:
 		bend_l = _reload_hands(at, s)
+	elif _shells > 0.0:
+		bend_l = _shell_hand(at)
 	elif _act == "watch":
 		bend_l = _watch_hand()
 	if _throw >= 0.0:
@@ -610,10 +678,10 @@ func _hands(g: Node3D) -> void:
 
 ## The right hand's fingers with the first one straight along the gun, off the trigger.
 func _off_trigger() -> PackedFloat32Array:
-	var f := HunterBody.fingers(["ak_right", "shotgun_right", "sniper_right"][_out]).duplicate()
-	f[5] = [-9.0, -7.0, -9.0][_out]
+	var f := HunterBody.fingers(str(HunterBody.HOLD[_out]) + "_right").duplicate()
+	f[5] = [-9.0, -7.0, -9.0, -9.0, -9.0][_out]
 	f[6] = 2.0
-	f[7] = [-7.0, -6.0, -4.0][_out]
+	f[7] = [-7.0, -6.0, -4.0, -6.0, -7.0][_out]
 	f[8] = 9.0
 	f[9] = 5.0
 	return f
@@ -622,9 +690,10 @@ func _off_trigger() -> PackedFloat32Array:
 ## The left hand takes the magazine out, carries it down out of sight and comes back with a full one; the
 ## right hand pulls the handle if the gun was shot empty. Returns how the left elbow hangs.
 func _reload_hands(at: Transform3D, s: float) -> float:
-	var grip: Transform3D = HandPoses.GRIP["mag_left"]
-	var tilted := Transform3D(Basis.IDENTITY, MAG_LIP) * Transform3D(Basis(Vector3.RIGHT, MAG_TILT), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -MAG_LIP)
-	var below := Transform3D(Basis.IDENTITY, Vector3(-0.004, -0.085, 0.012)) * tilted
+	var grip := HunterBody.mag_grip(_out)
+	var lip: Vector3 = MAG_LIP[_out]
+	var tilted := Transform3D(Basis.IDENTITY, lip) * Transform3D(Basis(Vector3.RIGHT, float(MAG_TILT[_out])), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -lip)
+	var below := Transform3D(Basis.IDENTITY, MAG_FALL[_out]) * tilted
 	var pouch := Transform3D(HunterBody.hand_basis(Vector3(0.45, 0.75, -0.5), Vector3(-0.7, 0.1, 0.7)), Vector3(-0.20, -0.50, -0.26)) * grip.affine_inverse()
 	var seat := Transform3D.IDENTITY.interpolate_with(tilted, smoothstep(MAG_OUT - 0.04, MAG_OUT + 0.05, s))
 	seat = seat.interpolate_with(below, smoothstep(MAG_OUT + 0.03, MAG_OUT + 0.15, s))
@@ -636,16 +705,36 @@ func _reload_hands(at: Transform3D, s: float) -> float:
 		m = m.interpolate_with(at * tilted, smoothstep(0.88, 1.0, s))
 		m = m.interpolate_with(at, smoothstep(MAG_IN - 0.08, MAG_IN, s))
 	var held := s > MAG_OUT - 0.03 and s < MAG_IN
-	_mags.visible = held
-	_mags.transform = m
+	_mags[_out].visible = held
+	_mags[_out].transform = m
 	_own_mag(not held)
-	arms.move_hand(0, m * grip, HunterBody.fingers("mag_left"), smoothstep(0.0, 0.16, s) * (1.0 - smoothstep(1.15, 1.40, s)))
-	if _rack:
+	arms.move_hand(0, m * grip, HunterBody.fingers(HunterBody.MAG_HOLD[_out]), smoothstep(0.0, 0.16, s) * (1.0 - smoothstep(1.15, 1.40, s)))
+	if _rack and _out == AK:
 		var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
 		var pull := HunterBody.rack(s)
 		var h := at * Transform3D(Basis.IDENTITY, Weapons.AK_HANDLE - k0 + Vector3(0, 0, Weapons.AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
 		arms.move_hand(1, h, HunterBody.fingers("bolt_right"), smoothstep(1.16, 1.40, s) * (1.0 - smoothstep(1.60, 1.78, s)))
+	elif _rack and _out == SMG: # its handle is on the left
+		arms.move_hand(0, at * HunterBody.smg_handle(HunterBody.rack(s)), HunterBody.fingers("bolt_right"), smoothstep(1.18, 1.42, s) * (1.0 - smoothstep(1.58, 1.78, s)))
 	return lerpf(0.62, 0.8, smoothstep(0.3, 0.5, s) * (1.0 - smoothstep(0.7, 0.95, s)))
+
+
+## The left hand pushes shells into the shotgun, one after the other.
+func _shell_hand(at: Transform3D) -> float:
+	var grip: Transform3D = HandPoses.GRIP["shell_left"]
+	var u := fposmod(_shell_t, _shell_time) / _shell_time
+	var lies := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.85), SHELL_PORT + Vector3(0, -0.028, 0.012)) # nose first, the brass still below
+	var under := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 1.0), SHELL_PORT + Vector3(-0.020, -0.125, -0.010))
+	var pouch := Transform3D(HunterBody.hand_basis(Vector3(0.45, 0.75, -0.5), Vector3(-0.7, 0.1, 0.7)), Vector3(-0.17, -0.40, -0.27)) * grip.affine_inverse()
+	var m := pouch.interpolate_with(at * under, smoothstep(0.04, 0.46, u))
+	m = m.interpolate_with(at * lies, smoothstep(0.44, 0.58, u))
+	m = m.interpolate_with(at * Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.92), SHELL_PORT + Vector3(0, -0.012, 0.000)), smoothstep(0.56, 0.68, u))
+	m = m.interpolate_with(pouch, smoothstep(0.72, 1.0, u))
+	var on := smoothstep(0.0, 0.8, _shells)
+	_mags[SHOTGUN].visible = _act == "shells" and u > 0.06 and u < 0.66
+	_mags[SHOTGUN].transform = m
+	arms.move_hand(0, m * grip, HunterBody.fingers("shell_left"), on)
+	return lerpf(0.62, 0.75, on)
 
 
 ## The left wrist comes up in front of the eyes.
@@ -689,10 +778,10 @@ func _show_flash(on: bool) -> void:
 func _light_flash(i: int) -> void:
 	if Fx.off():
 		return
-	_flash_left = [0.034, 0.050, 0.055][i]
+	_flash_left = [0.034, 0.050, 0.055, 0.036, 0.028][i]
 	for f in _flash:
 		(f.material_override as StandardMaterial3D).albedo_texture = Fx.tex("star%d" % (randi() % 4))
-	var big: float = [0.24, 0.46, 0.44][i] * randf_range(0.8, 1.2) * lerpf(1.0, 0.55, aim)
+	var big: float = [0.24, 0.46, 0.44, 0.22, 0.19][i] * randf_range(0.8, 1.2) * lerpf(1.0, 0.55, aim)
 	_flash[0].set_meta("size", Vector3(big, big, 1))
 	_flash[1].set_meta("size", Vector3(big * 0.6, big * 0.6, 1))
 	_flash[2].set_meta("size", Vector3(big * 1.5, big * 0.42, 1))

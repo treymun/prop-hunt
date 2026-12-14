@@ -53,6 +53,7 @@ def ball(r, c=(0, 0, 0), n=20):
 	return np.array(V), T
 
 
+TAU = 2.0 * math.pi
 KNOB = (0.065, -0.034, 0.0095) # weapons.gd BOLT_KNOB
 THINGS = {
 	"ak": lambda: load(ROOT + "/assets/guns/ak47.glb"),
@@ -61,7 +62,35 @@ THINGS = {
 	"sniper": lambda: load(ROOT + "/assets/guns/sniper.glb"),
 	"knob": lambda: ball(0.0128, KNOB), # the end of the rifle's bolt handle
 	"ball": lambda: ball(0.040),
+	"pistol": lambda: load(ROOT + "/assets/guns/pistol.glb"),
+	"pistolmag": lambda: load(ROOT + "/assets/guns/pistol.glb", "Mag"),
+	"pistolhand": lambda: with_hand(load(ROOT + "/assets/guns/pistol.glb"), "pistol_right"), # the left hand closes round the right one
+	"smg": lambda: load(ROOT + "/assets/guns/smg.glb"),
+	"smgmag": lambda: load(ROOT + "/assets/guns/smg.glb", "Mag"),
+	"shell": lambda: rod(0.0125, 0.075),
 }
+
+
+def rod(r, length, n=24):
+	"""A cartridge lying along the barrel."""
+	V = [(r * math.cos(a * TAU / n), y, r * math.sin(a * TAU / n)) for y in (-length / 2, length / 2) for a in range(n)]
+	T = [t for a in range(n) for t in ((a, (a + 1) % n, a + n), ((a + 1) % n, (a + 1) % n + n, a + n))]
+	for k in (0, n):
+		T += [(k, k + i, k + i + 1) for i in range(1, n - 1)]
+	return np.array(V), T
+
+
+def with_hand(thing, name):
+	"""The thing with a hand already on it (its grip must have been fitted before)."""
+	V, T = thing
+	d = json.load(open(OUT + "grips.json"))[name]
+	h = Hand(d["at"], d["axes"])
+	h.pose = d["pose"]
+	data = np.load(OUT + "hand.npz")
+	S = skin(h, data)
+	arm = data["W"][:, list(data["names"]).index("Arm")] > 0.5 # (the sleeve is not in the way)
+	T = list(T) + [tuple(int(i) + len(V) for i in t) for t in data["T"] if not any(arm[int(i)] for i in t)]
+	return np.concatenate([V, S]), T
 
 
 class Solid:
@@ -297,6 +326,80 @@ def ball_left(g):
 	for f, s in (("Index", -4), ("Middle", -1), ("Ring", 2), ("Little", 6)):
 		wrap(h, g, f, s)
 	reach(h, g, "Thumb", (-0.041, 0.006, -0.016), TH_LO, TH_HI, (0, 20, 10, 15, 15), (1, 0, 0.3))
+	return h
+
+
+@grip("pistol_right", "pistol")
+def pistol_right(g):
+	h = Hand((0.080, -0.155, -0.062), R(10, -10, 90))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.006, 0.012, -0.025), IN_LO, IN_HI, (0, 0, 14, 45, 30), None, tries=6000)
+	reach(h, g, "Thumb", (-0.022, 0.020, -0.012), TH_LO, TH_HI, (5, 20, 5, 10, 10), (1, 0, 0), tries=6000, hug=0.05)
+	return h
+
+
+@grip("pistol_left", "pistolhand", True)
+def pistol_left(g):
+	h = Hand((0.110, -0.105, -0.066), R(30, -24, 92))
+	seat(h, g, (-1, 0, 0), 0.001)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.022, 0.040, -0.016), TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+@grip("pistolmag_left", "pistolmag", True)
+def pistolmag_left(g):
+	h = Hand((0.070, -0.018, -0.128), H.rot((1, 0, 0), -14) @ R(88, 8, 96))
+	seat(h, g, (-0.6, -0.75, 0.0), 0.001)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.013, -0.085, -0.095), TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+@grip("smg_right", "smg")
+def smg_right(g):
+	h = Hand((0.085, -0.165, -0.098), R(12, -9, 91))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.008, 0.012, -0.058), IN_LO, IN_HI, (0, 0, 14, 45, 30), None, tries=6000)
+	reach(h, g, "Thumb", (-0.030, -0.045, -0.052), TH_LO, TH_HI, (25, 35, 10, 20, 15), (1, 0, 0), tries=6000, hug=0.05)
+	return h
+
+
+@grip("smg_left", "smg", True)
+def smg_left(g):
+	h = across((0.084, 0.215, -0.095), 42, 6, 148, ACROSS)
+	seat(h, g, (-0.45, 0, 0.9), 0.002)
+	under(h, g)
+	reach(h, g, "Thumb", (0.036, 0.350, 0.000), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
+@grip("smgmag_left", "smgmag", True)
+def smgmag_left(g):
+	h = Hand((0.070, 0.158, -0.190), H.rot((1, 0, 0), 8) @ R(93, -4, 96))
+	seat(h, g, (-0.6, -0.7, 0.0), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", (0.018, 0.085, -0.150), TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+@grip("shell_left", "shell", True)
+def shell_left(g):
+	"""A shotgun shell between the thumb and two fingers, going up into the loading port."""
+	Q = R(20, 30, 170)
+	h = Hand(-Q @ (np.array((-0.020, 0.100, -0.040)) * SCALE), Q)
+	reach(h, g, "Index", (-0.006, 0.014, -0.012), IN_LO, IN_HI, (0, 0, 35, 45, 25), None, hug=0)
+	reach(h, g, "Middle", (-0.006, -0.010, -0.012), IN_LO, IN_HI, (0, 0, 38, 48, 25), None, hug=0)
+	reach(h, g, "Thumb", (0.004, 0.002, 0.0125), TH_LO, TH_HI, (0, 10, 0, 15, 15), None, hug=0)
+	for f, b in (("Ring", (52, 64, 36)), ("Little", (58, 70, 40))):
+		h.pose[f] = [0, 0, *b]
 	return h
 
 
