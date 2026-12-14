@@ -45,6 +45,7 @@ var _box_guns: Array = []
 var _box_t_here := 0.0
 var _box_light: OmniLight3D
 var _t := 0.0
+var _looked := false
 
 
 func _plan() -> Array:
@@ -399,24 +400,26 @@ func _left_behind(id: int, kind: int, at: Vector3) -> void:
 			mi.material_overlay = _glow_skin()
 	var l := OmniLight3D.new()
 	l.light_color = Color(0.55, 1.0, 0.35)
-	l.light_energy = 1.6
-	l.omni_range = 3.2
+	l.light_energy = 1.1
+	l.omni_range = 2.8
 	n.add_child(l)
 	_shown[id] = [n, kind, at, 0.0]
 	Sfx.play_at(horde.fight.game, "objective", at + Vector3.UP, -2.0, 8.0)
 
 
-static var _glow_mat: StandardMaterial3D
+static var _glow_mat: ShaderMaterial
 
 
-static func _glow_skin() -> StandardMaterial3D:
+## Presents shine green round the edges.
+static func _glow_skin() -> ShaderMaterial:
 	if _glow_mat == null:
-		_glow_mat = StandardMaterial3D.new()
-		_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_glow_mat.albedo_color = Color(0.30, 0.55, 0.16, 0.5)
-		_glow_mat.rim_enabled = false
+		_glow_mat = ShaderMaterial.new()
+		_glow_mat.shader = Fx.shader("present", """shader_type spatial;
+render_mode unshaded, blend_add, shadows_disabled;
+void fragment() {
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	ALBEDO = vec3(0.42, 1.0, 0.22) * (edge * (1.0 + 0.35 * sin(TIME * 4.0)) + 0.03);
+}""")
 	return _glow_mat
 
 
@@ -528,6 +531,9 @@ func _process(delta: float) -> void:
 			_link(i)
 	if Fx.off():
 		return
+	if not _looked and Net.args.has("horde-look"):
+		_looked = true
+		_look_at_all(str(Net.args["horde-look"]))
 	for f: Array in _flying.duplicate():
 		var n: Node3D = f[0]
 		f[3] = float(f[3]) + delta
@@ -789,16 +795,16 @@ func _hang_gun(n: Node3D, gun: int) -> void:
 	var long := b.size.z
 	var board := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(maxf(long + 0.26, 0.62), b.size.y + 0.20, 0.026)
+	bm.size = Vector3(maxf(long + 0.26, 0.62), b.size.y + 0.20, 0.11) # (as deep as the picture frames it is nailed over)
 	board.mesh = bm
 	board.material_override = Materials.surface("wood", Color(0.30, 0.22, 0.15), false)
-	board.position = Vector3(0, 0, 0.075)
+	board.position = Vector3(0, 0, 0.033)
 	n.add_child(board)
 	var hold := Node3D.new()
 	hold.add_child(g)
 	g.position = -b.get_center()
 	hold.rotation.y = PI * 0.5
-	hold.position = Vector3(0, 0, 0.055 - b.size.x * 0.5)
+	hold.position = Vector3(0, 0, -0.030 - b.size.x * 0.5)
 	n.add_child(hold)
 	var chalk := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -806,16 +812,17 @@ func _hang_gun(n: Node3D, gun: int) -> void:
 	chalk.mesh = q
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load("res://assets/art/gun_%d_w.png" % gun)
-	m.albedo_color = Color(0.92, 0.95, 1.0, 0.85)
+	m.uv1_scale = Vector3(-1, 1, 1) # (the drawing looks the other way)
+	m.albedo_color = Color(0.92, 0.95, 1.0, 0.7)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.emission_enabled = true
 	m.emission = Color(0.6, 0.75, 1.0)
 	m.emission_energy_multiplier = 0.35
 	chalk.material_override = m
 	chalk.rotation.y = PI
-	chalk.position = Vector3(0, 0, 0.058)
+	chalk.position = Vector3(0, 0, -0.026)
 	n.add_child(chalk)
-	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, 0.05), Vector3(0.0, -bm.size.y * 0.5 - 0.14, 0.07)), str(HordePlan.PRICES[gun]), Arsenal.gun_name(gun), 0.40))
+	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, 0.05), Vector3(0.0, -bm.size.y * 0.5 - 0.14, -0.004)), str(HordePlan.PRICES[gun]), Arsenal.gun_name(gun), 0.40))
 	n.add_child(_lamp(Vector3(0, 0.35, -0.7), Color(0.85, 0.92, 1.0), 0.7, 2.2))
 
 
@@ -823,7 +830,7 @@ func _set_crate(n: Node3D) -> void:
 	var m := _model("crate")
 	n.add_child(m)
 	_lid = m.find_child("Lid*", true, false) as Node3D
-	_box_light = _lamp(Vector3(0, 0.8, 0), Color(0.45, 0.8, 1.0), 0.5, 4.0)
+	_box_light = _lamp(Vector3(0, 1.05, -0.55), Color(0.45, 0.8, 1.0), 1.1, 4.0)
 	n.add_child(_box_light)
 	for g: int in Arsenal.PRIMARY:
 		var hold := Node3D.new()
@@ -845,7 +852,7 @@ func _run_box(delta: float) -> void:
 	_box_t_here = _box_t_here + delta if on else 0.0
 	_lid_angle = move_toward(_lid_angle, 1.85 if on else 0.0, delta * (4.2 if on else 5.5))
 	_lid.rotation.x = -_lid_angle * _lid_way()
-	_box_light.light_energy = lerpf(0.5, 3.0, clampf(_lid_angle / 1.8, 0.0, 1.0))
+	_box_light.light_energy = lerpf(1.9, 3.4, clampf(_lid_angle / 1.8, 0.0, 1.0))
 	var show := -1
 	if on:
 		show = box[1]
@@ -900,3 +907,44 @@ func _set_machine(n: Node3D, which: int) -> void:
 
 func signs() -> Array:
 	return []
+
+
+# ------------------------------------------------------------------ pictures
+
+## --horde-look=DIR: a close picture of everything in the shop, the ways and the presents, then quits (a window, joined or hosting).
+func _look_at_all(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().create_timer(4.0).timeout
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	add_child(cam)
+	var game: Node = horde.fight.game
+	if game.hud:
+		game.hud.visible = false
+	var spots: Array = []
+	for i in _things.size():
+		var t: Array = _things[i]
+		var out := Basis(Vector3.UP, float(t[2])) * Vector3(0.45, 0.0, -1.0)
+		spots.append(["%d_thing%d" % [i, t[0]], (t[1] as Vector3) + out * (1.5 if int(t[0]) < HordePlan.CRATE else 2.5) + Vector3.UP * (0.15 if int(t[0]) < HordePlan.CRATE else 1.65), (t[1] as Vector3) + Vector3.UP * (0.0 if int(t[0]) < HordePlan.CRATE else 0.9)])
+	for i in _doors.size():
+		if not (_doors[i] as Dictionary).is_empty():
+			var x: Transform3D = ((_doors[i]["planks"] as Array)[0] as Array)[0]
+			for s: float in [1.0]:
+				spots.append(["door%d" % i, x.origin * Vector3(1, 0, 1) + Vector3.UP * (x.origin.y - 0.2 if x.origin.y > 1.0 else 1.3) + x.basis.z.normalized() * 2.4 * s, x.origin])
+	for q: Array in spots:
+		cam.look_at_from_position(q[1], q[2])
+		cam.make_current()
+		for k in 12:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [dir, q[0]], 0.9)
+	var at: Vector3 = game.local_player().global_position
+	for k in GIFTS.size():
+		_left_behind(900 + k, k, at + Vector3(k * 0.9 - 1.8, 0, 0))
+	for k in 2:
+		cam.look_at_from_position(at + Vector3(0, 1.5, 3.4), at + Vector3(0, 0.8, 0))
+		cam.make_current()
+		await get_tree().create_timer(0.7).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/z_gifts%d.jpg" % [dir, k], 0.9)
+	get_tree().quit()

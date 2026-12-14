@@ -32,6 +32,11 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[navigation]
+
+3d/default_cell_size=0.2
+3d/default_cell_height=0.1
+
 [physics]
 
 common/physics_ticks_per_second=60

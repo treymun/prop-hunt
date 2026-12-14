@@ -225,7 +225,7 @@ func _things(m: int) -> Array:
 			var low := float(r[2]) if r.size() > 2 else 0.0
 			for c: Array in _wall_places(m, r[0], 3.2 if low > 2.0 else 0.0, int(want[0])):
 				var at: Vector3 = c[0]
-				var w := (-at.distance_to(want[2]) if want.size() > 2 else float(c[2])) - order * 40.0
+				var w := (-at.distance_to(want[2]) if want.size() > 2 else float(c[2])) - order * 40.0 - float(c[3])
 				for t: Vector3 in taken:
 					w -= maxf(5.0 - t.distance_to(at), 0.0) * 4.0
 				if w > worth:
@@ -236,6 +236,32 @@ func _things(m: int) -> Array:
 			continue
 		taken.append(best[0])
 		out.append([int(want[0]), best[0], best[1]])
+	return out
+
+
+## What speaks against a place that would do: no wall but a window or a truck behind the gun, something close in front or at the side.
+func _bother(space: PhysicsDirectSpaceState3D, at: Vector3, y: float, b: Basis, s: Vector3, on_wall: bool) -> float:
+	var front := b * Vector3.FORWARD
+	var right := b * Vector3.RIGHT
+	var out := 0.0
+	var ray := func(from: Vector3, to: Vector3) -> Dictionary: return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF))
+	if on_wall:
+		for h: Array in [[0.7, 9.0], [2.3, 14.0]]:
+			var p := Vector3(at.x, y + float(h[0]), at.z) + front * 0.3
+			var hit: Dictionary = ray.call(p, p - front * 2.0)
+			if hit.is_empty() or absf((hit["position"] as Vector3).distance_to(p) - (s.z * 0.5 + 0.3)) > 0.035:
+				out += float(h[1])
+	else:
+		for e: float in [-1.0, 1.0]:
+			for h: float in [0.3, 1.2]:
+				var p := Vector3(at.x, y + h, at.z) + right * (e * s.x * 0.5)
+				if not (ray.call(p, p + right * (e * 0.45)) as Dictionary).is_empty():
+					out += 3.0
+	for e: float in [-0.5, 0.0, 0.5]:
+		for h: float in [0.4, 1.0, 1.5]:
+			var p := Vector3(at.x, y + h, at.z) + front * (s.z * 0.5 + 0.1) + right * e
+			if not (ray.call(p, p + front * 2.4 + right * e) as Dictionary).is_empty():
+				out += 3.0
 	return out
 
 
@@ -303,7 +329,7 @@ func _wall_places(m: int, rect: Rect2, level: float, what: int) -> Array:
 						clear = false
 						break
 				if clear:
-					out.append([at, yaw, 0.0])
+					out.append([at, yaw, 0.0, _bother(space, at, y, b, s, on_wall)])
 			x += 0.3
 	var mid := rect.get_center()
 	for c: Array in out: # (well seen from the middle of the room, not in its corner)
