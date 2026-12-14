@@ -1,14 +1,17 @@
 extends SceneTree
 ## Is every prop ready to break (PropBreak, 1.29.0)? For each one: its pieces are there, closed and neither too few nor too many; put together
-## they are the prop (same box, same skin in the same place with the same picture on it, nothing missing); shot, they land, lie still and are gone
-## in time. Then the pieces a new prop gets without baking (BreakFallback), the size of assets/breaks/, and whether this check still sees a fault.
+## they are the prop (same box, same skin in the same place with the same picture on it, nothing missing), and none of them is nearly a prop by itself;
+## shot against a wall with somebody to make room for, they land, calm down, stay this side of the wall and are gone in time. Then the pieces a new prop gets without baking (BreakFallback), the size of assets/breaks/, and whether this check still sees a fault.
 ##   godot --headless --path . -s tools/break_check.gd [-- --only=Crate,Mug] [--all]    (--all = a line for every prop)
 ## Ends with "[PH] break check: OK" or FAIL.
 
 const FEWEST := 4
 const MOST_MB := 25.5
 const NEAR := 0.004 # m a skin may be off (and a 200th of the prop: places are stored with 12 bits)
-const RAYS := 200
+const RAYS := 2000
+const LOST := 0.02 # of its skin may be missing; thin rods and wires lose a little more where they are closed:
+const LOSE_MORE := {"Bicycle": 0.075, "Cable Spool": 0.075, "Music Stand": 0.06, "Guitar Stand": 0.05, "Floor Mirror": 0.045, "Floor Lamp": 0.04, "Ironing Board": 0.04, "Traffic Sign": 0.035}
+const BOX := 0.7 # no piece may be more than this of the prop along all three ways: it would still look like a prop
 const FALLBACKS := ["Crate", "Mug", "Sofa", "Potted Plant", "Cone", "Wardrobe", "Can Stack", "Bicycle"]
 
 var _space: PhysicsDirectSpaceState3D
@@ -56,6 +59,7 @@ func _run() -> void:
 			if args.has("all"):
 				print("[PH] %s: %d pieces, fine" % [what, d.centre.size()])
 	bad += await _fly(world, ready)
+	bad += await _corner(world, ready)
 	for what: String in FALLBACKS:
 		var id := _id(what)
 		var faults: PackedStringArray = await _faults(id, _fallback(id), true)
@@ -130,6 +134,12 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 	var area := PackedFloat32Array()
 	var volume := PackedFloat32Array()
 	var skin := PackedFloat32Array() # how much of its area the prop itself shows
+	var low := PackedVector3Array()
+	var high := PackedVector3Array()
+	low.resize(n)
+	high.resize(n)
+	low.fill(Vector3.INF)
+	high.fill(-Vector3.INF)
 	skin.resize(n)
 	lean.resize(n)
 	area.resize(n)
@@ -153,6 +163,8 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 			var v := at[index[t + 1]]
 			var w := at[index[t + 2]]
 			var big := (w - u).cross(v - u) * 0.5
+			low[p] = low[p].min(u).min(v).min(w)
+			high[p] = high[p].max(u).max(v).max(w)
 			lean[p] += big
 			area[p] += big.length()
 			volume[p] += u.dot(w.cross(v)) / 6.0
@@ -175,6 +187,10 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 	var whole := AABB(old[0], Vector3.ZERO)
 	for p in old:
 		whole = whole.expand(p)
+	for i in n:
+		var share := (high[i] - low[i]) / whole.size
+		if minf(share.x, minf(share.y, share.z)) > BOX and not rough:
+			out.append("piece %d is nearly as big as the prop" % i)
 	var off := maxf((box.position - whole.position).length(), (box.end - whole.end).length())
 	if off > 0.01 + whole.size.length() * 0.01:
 		out.append("its pieces make a box %.0f mm off" % (off * 1000.0))
@@ -189,7 +205,7 @@ func _faults(id: int, d: BreakData, rough := false) -> PackedStringArray:
 	await physics_frame
 	await physics_frame
 	var lost := _missing(old, old_uv, old_of, all, all_uv, all_of, near)
-	if lost > 0.08:
+	if lost > (0.08 if rough else float(LOSE_MORE.get(PropLibrary.prop_name(id), LOST))):
 		out.append("%d%% of its skin is missing or looks different" % roundi(lost * 100.0))
 	return out
 
@@ -280,6 +296,9 @@ func _fly(world: Node3D, ids: Array[int]) -> int:
 	world.add_child(ground)
 	await physics_frame
 	var bad := 0
+	var all := 0
+	var fast := 0
+	var restless := {}
 	for from in range(0, ids.size(), 24):
 		var flying := {}
 		for j in range(from, mini(from + 24, ids.size())):
@@ -296,6 +315,11 @@ func _fly(world: Node3D, ids: Array[int]) -> int:
 			var b: PropBreak = flying[id]
 			var up := 0
 			for i in b._n:
+				all += 1
+				if b._still[i] == 0 and b._vel[i].length() > 0.6:
+					fast += 1
+					var what := PropLibrary.prop_name(id)
+					restless[what] = int(restless.get(what, 0)) + 1
 				var low := INF
 				for p in b._pts[i]:
 					low = minf(low, (b._rot[i] * p + b._pos[i]).y)
@@ -315,21 +339,108 @@ func _fly(world: Node3D, ids: Array[int]) -> int:
 				bad += 1
 				print("[PH] break check: %s: its pieces are still there after %.1f s" % [PropLibrary.prop_name(id), PH.BREAK_TIME])
 	ground.free()
+	if fast > all * 0.05:
+		bad += 1
+		print("[PH] break check: %d of %d pieces still move about when they should go: %s" % [fast, all, restless])
+	return bad
+
+
+## The biggest props with their back to a wall, a camera in front and somebody inside to make room for: no piece may get behind the wall, and
+## none may stand about in front of them.
+func _corner(world: Node3D, ids: Array[int]) -> int:
+	var big := ids.duplicate()
+	big.sort_custom(func(a: int, b: int) -> bool: return PropLibrary.size(a).length() > PropLibrary.size(b).length())
+	big = big.filter(func(id: int) -> bool: return PropLibrary.size(id).length() < 3.0).slice(0, 12) # (not the car: it does not stand at walls)
+	var ground := StaticBody3D.new()
+	ground.collision_layer = PH.LAYER_WORLD
+	var flat := CollisionShape3D.new()
+	flat.shape = WorldBoundaryShape3D.new()
+	ground.add_child(flat)
+	world.add_child(ground)
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	cam.position = Vector3(0, 1.6, 0)
+	cam.make_current()
+	var bad := 0
+	for from in range(0, big.size(), 6):
+		var stage := Node3D.new()
+		world.add_child(stage)
+		var flying: Array = [] # [id, its pieces, the wall]
+		for j in range(from, mini(from + 6, big.size())):
+			var id: int = big[j]
+			var s := PropLibrary.size(id)
+			var way := Vector3(sin(j * TAU / 6.0), 0, cos(j * TAU / 6.0))
+			var xf := Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), way * 4.0)
+			var wall := StaticBody3D.new()
+			wall.collision_layer = PH.LAYER_WORLD
+			var block := CollisionShape3D.new()
+			block.shape = BoxShape3D.new()
+			(block.shape as BoxShape3D).size = Vector3(5, 5, 0.2)
+			wall.add_child(block)
+			stage.add_child(wall)
+			wall.global_transform = Transform3D(xf.basis, xf.origin + way * (s.z * 0.5 + 0.18) + Vector3.UP * 2.0)
+			var who := PropLibrary.make_lobby_visual(j % 8)
+			stage.add_child(who)
+			who.global_transform = xf
+			flying.append([id, xf, Plane(-way, xf.origin + way * (s.z * 0.5 + 0.08)), who, null])
+		await physics_frame
+		await physics_frame
+		for f: Array in flying:
+			var k := PropBreak.Kit.new()
+			k.id = f[0]
+			k.data = load(BreakData.path(f[0]))
+			var xf: Transform3D = f[1]
+			var way := -(f[2] as Plane).normal
+			f[4] = PropBreak.start(world, k, xf, xf.origin - way * 0.2 + Vector3.UP, way, "shot", 1.0)
+			(f[4] as PropBreak).keep_off(f[3])
+		var lost := {}
+		for t in roundi(PH.BREAK_TIME * 0.8 * 60.0):
+			await physics_frame
+			for f: Array in flying:
+				var b: PropBreak = f[4]
+				for i in b._n:
+					if (f[2] as Plane).distance_to(b.global_position + b._pos[i]) < -0.05 and (b._pos[i]).length() < 2.4:
+						lost[[f[0], i]] = true
+		for id_piece: Array in lost:
+			bad += 1
+			print("[PH] break check: %s: piece %d went through a wall" % [PropLibrary.prop_name(id_piece[0]), id_piece[1]])
+		for f: Array in flying:
+			var b: PropBreak = f[4]
+			var hide := 0
+			for i in b._n:
+				var top := 0.0
+				for p in b._pts[i]:
+					top = maxf(top, (b._rot[i] * p + b._pos[i]).y)
+				hide += 1 if top > 1.0 and b._pos[i].dot((f[2] as Plane).normal) > 0.0 and Vector2(b._pos[i].x, b._pos[i].z).length() < 0.6 else 0
+			if hide > 1:
+				bad += 1
+				print("[PH] break check: %s: %d pieces still stand in front of whoever fell out" % [PropLibrary.prop_name(f[0]), hide])
+			b.free()
+		stage.free()
+		await physics_frame
+	cam.free()
+	ground.free()
 	return bad
 
 
 # ------------------------------------------------------------------ does this check still see anything?
 
 func _self_test() -> int:
-	var id := _id("Crate")
-	var good := load(BreakData.path(id)) as BreakData
 	var bad := 0
-	for fault: String in ["an open piece", "a piece missing", "the wrong picture", "a piece out of place"]:
+	for row: Array in [["Crate", "an open piece"], ["Crate", "the wrong picture"], ["Crate", "a piece out of place"], ["Crate", "a piece missing"], ["TV", "a piece missing"], ["Scooter", "a piece missing"], ["Couch", "a piece missing"]]:
+		var id := _id(row[0])
+		var fault: String = row[1]
+		var good := load(BreakData.path(id)) as BreakData
 		var d := good.duplicate(true) as BreakData
 		var m := ArrayMesh.new()
 		var victim := 0
 		for i in d.mass.size():
 			victim = i if d.mass[i] > d.mass[victim] else victim
+		if fault == "a piece missing": # not the biggest: the middle one of those that show
+			var shown := _skins(good)
+			var by_size := range(shown.size()).filter(func(i: int) -> bool: return shown[i] > 0.0)
+			by_size.sort_custom(func(a: int, b: int) -> bool: return shown[a] > shown[b])
+			victim = by_size[by_size.size() / 2]
 		for s in good.mesh.get_surface_count():
 			var a := good.mesh.surface_get_arrays(s)
 			var color: PackedColorArray = a[Mesh.ARRAY_COLOR]
@@ -353,7 +464,23 @@ func _self_test() -> int:
 		if fault == "a piece out of place":
 			d.centre[victim] += (d.centre[victim] - Vector3(0, 0.4, 0)).normalized() * 0.1
 		var found: PackedStringArray = await _faults(id, d)
-		if found.is_empty():
+		if found.is_empty() or fault == "a piece missing" and not ", ".join(found).contains("of its skin is missing"): # (its tables are still there, a real loss has none)
 			bad += 1
-			print("[PH] break check: does not see %s any more" % fault)
+			print("[PH] break check: does not see %s of the %s any more" % [fault, row[0]])
 	return bad
+
+
+## How much of the prop's own skin each piece of `d` shows.
+func _skins(d: BreakData) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(d.centre.size())
+	for s in d.mesh.get_surface_count():
+		var a := d.mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var color: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var c0: PackedByteArray = a[Mesh.ARRAY_CUSTOM0]
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for t in range(0, index.size(), 3):
+			if color[index[t]].a < 0.002:
+				out[c0[index[t] * 4]] += (at[index[t + 2]] - at[index[t]]).cross(at[index[t + 1]] - at[index[t]]).length() * 0.5
+	return out

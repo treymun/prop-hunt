@@ -1070,6 +1070,7 @@ if ($Only -eq "" -or $Only -eq "MI") {
     Check (([regex]::Matches($st, "Ghosty threw its voice")).Count -eq 1) "MI: more than one voice was thrown"
     Check ($st -match "ghost Ghosty: lamps") "MI: the ghost could not make the lamps flicker"
     Check ($st -match "ghost Ghosty: rattle \(fake prop\)") "MI: the ghost could not rattle a fake prop"
+    Check ((Read-Log @{ Log = $log }) -match "broke into ([5-9]|[1-3]\d) pieces") "MI: the found prop did not break into its pieces on the screen (see MI_ghost.log)"
     foreach ($c in $cl) {
         $t = Read-Log $c
         Check ($t -match "a voice came from ") "MI: $($c.Name) never heard the thrown voice"
