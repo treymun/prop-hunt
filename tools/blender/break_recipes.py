@@ -4,7 +4,7 @@ run tools/bake_breaks.py, look at it with tools/break_preview.gd.
 RECIPES[name] = one of
   wood(n=14, ...)                 a leaf: what this region is made of (STUFF in break_props.py) and into how many pieces it goes. Options:
        grain="x|y|z|auto"         along which way wood splits, slabs lie (auto = along each piece)     board=0.2   how wide the boards are (m)
-       panels="lrfbtd"            a box: these sides come off first (left right front back top down; front = +z)      lip=0.02  how deep they go
+       panels="lrfbtd"            a box: these sides come off first (left right front back top down; front = +z)      lip=0.02  how deep they go      core=[("x", 0.5)]  the box that is left inside is cut here too
        staves=5                   a drum: comes apart round its upright middle        at=[("y", 0.5)]  cuts at these places first
        crumbs=0.1   parts smaller than this share of the prop stay on their neighbour (knobs)
        mix=[(colour, None), (colour, cloth())]   one body, several stuffs: where the skin has the second colour the inside is cloth      each=True   panels of every part
@@ -65,6 +65,11 @@ def middle(axis, a, b_):
     return lambda b, p: a <= (span(b, p)[0][i] + span(b, p)[1][i]) * 0.5 <= b_
 
 
+def tall(share):
+    """Parts taller than this share of the prop."""
+    return lambda b, p: span(b, p)[1][1] - span(b, p)[0][1] > share
+
+
 def rounded(b, p):
     """Balls."""
     return 113.0 * abs(b.volume()) ** 2 > 0.72 * b.area().sum() ** 3 and b.area().sum() > 0.004
@@ -94,6 +99,7 @@ FRUIT = [((0.8, 0.58, 0.36), wood()), ((0.75, 0.14, 0.1), pulp(tint=(1.0, 0.92, 
 WHITE_FOAM = (0.98, 1.12, 1.6) # (over the yellow picture of foam: white)
 SCREEN = lambda n: glass(n, inner=PLASTIC, tint=(0.35, 0.42, 0.45)) # dark glass, not a white sheet
 GRILL = cut("y", 0.42, bar(7), sheet(9, bend=0.6))
+HALF = [("y", 0.5)] # tall boxes: no side so long that it hides whoever falls out
 GNOME = H(0.014, clay(13, through=0, tint=(1.0, 0.96, 0.9)))
 FLOWERS = cut("y", 0.40, H(0.013, clay(9), fill=soil(7)), leaves(13))
 
@@ -109,13 +115,13 @@ RECIPES = {
     "Coffee Table": wood(16, board=0.16),
     "Picnic Basket": H(0.012, wood(13, cut="tear", bend=0.5, tint=(0.95, 0.8, 0.6))),
     "Planter Box": cut("y", 0.48, H(0.02, wood(9, panels="lrfb", lip=0.04, grain="x"), fill=soil(7)), leaves(13)),
-    "Trophy Cabinet": H(0.018, cut("z", 0.80, wood(10, panels="lrtdb", lip=0.04), wood(8, grain="y"))),
+    "Trophy Cabinet": H(0.018, cut("z", 0.42, wood(9, panels="lrtdb", lip=0.03, board=0.35), cut("z", 0.80, wood(9, board=0.3), wood(8, grain="y")))),
     "Art Easel": wood(13, board=0.16),
     "Upright Piano": H(0.02, wood(15, panels="tlrbfd", lip=0.04, board=0.3)),
     "Dining Table": wood(16, board=0.22),
-    "Wardrobe": H(0.02, wood(16, panels="flrbtd", lip=0.04, board=0.3)),
+    "Wardrobe": H(0.02, wood(23, panels="flrbtd", lip=0.04, board=0.3)),
     "Nightstand": H(0.016, wood(12, panels="flrbtd", lip=0.035, board=0.22)),
-    "Produce Crate": cut("y", 0.52, H(0.011, wood(11, panels="lrfb", lip=0.022, grain="auto", board=0.1, mix=[((0.8, 0.58, 0.36), None), FRUIT[1], FRUIT[2]])), pulp(10, mix=FRUIT)),
+    "Produce Crate": cut("y", 0.52, H(0.011, wood(14, panels="lrfbd", lip=0.022, grain="auto", board=0.1, mix=[((0.8, 0.58, 0.36), None), FRUIT[1], FRUIT[2]])), pulp(7, through=0.95)),
     "Workbench": cut("y", 0.50, iron(6), wood(13, grain="x", board=0.16)),
     "Coat Rack": wood(14, board=0.1, mix=[((0.3, 0.13, 0.1), None), ((0.33, 0.3, 0.27), cloth()), ((0.12, 0.11, 0.11), cloth())]),
     "Toy Chest": sort(big(0.2), H(0.014, wood(12, panels="lrfb", lip=0.03, through=0)), plastic(5)),
@@ -124,34 +130,34 @@ RECIPES = {
     "Cable Spool": sort(big(0.5), wood(17, board=0.16), rubber(10)),
     "Dresser": wood(27, board=0.2, crumbs=0.1),
     # metal
-    "Barrel": H(0.008, cut("y", 0.06, sheet(1), cut("y", 0.94, sheet(8, staves=4), sheet(1)))),
-    "Fridge": sort(big(0.5), H(0.02, sheet(8, panels="lfbtd", lip=0.045), inner=PLASTIC), sheet(6, edge=FOAM)),
+    "Barrel": H(0.008, cut("y", 0.06, sheet(1), cut("y", 0.94, sheet(12, staves=5), sheet(1)))),
+    "Fridge": sort(big(0.5), H(0.02, sheet(18, at=HALF, panels="lfbtd", lip=0.045, edge=FOAM, core=[("z", 0.5), ("x", 0.45)]), inner=PLASTIC), sheet(6, edge=FOAM)),
     "Trash Can": sort(big(0.5), H(0.007, cut("y", 0.78, sheet(7, staves=4), sheet(3))), bar(12)),
-    "Cabinet": H(0.009, sheet(12, panels="flrbtd")),
+    "Cabinet": H(0.009, sheet(16, at=[("x", 0.5)], panels="flrbtd")),
     "Floor Lamp": sort(big(0.5), cloth(7), cut("y", 0.05, iron(2), bar(5))),
     "Microwave": H(0.008, cut("z", 0.85, sheet(7, panels="lrtbd"), glass(7, edge=GLASS))),
     "Paint Bucket": H(0.006, cut("y", 0.80, sheet(6, staves=4), sheet(2)), fill=pulp(6, tint=(1.0, 0.8, 0.04))),
-    "Filing Cabinet": H(0.008, cut("z", 0.93, sheet(8, panels="lrbtd"), sheet(5, at=[("y", 0.27), ("y", 0.5), ("y", 0.73)], straight=0.1))),
+    "Filing Cabinet": H(0.008, cut("z", 0.93, sheet(13, at=HALF, panels="lrbtd"), sheet(5, at=[("y", 0.27), ("y", 0.5), ("y", 0.73)], straight=0.1))),
     "Stool": cut("y", 0.80, bar(8), foam(4)),
     "Washing Machine": H(0.009, cut("z", 0.93, sheet(8, panels="lrbtd"), sheet(4))),
-    "Server Rack": sheet(11, panels="lrfbtd", lip=0.05),
+    "Server Rack": sheet(17, at=HALF, panels="lrfbtd", lip=0.05),
     "Shopping Cart": bar(13, cut="tear"),
     "Can Stack": H(0.003, sheet(15, bend=0.6), cells=18),
-    "Freezer": H(0.015, cut("z", 0.88, sheet(9, panels="lrbtd", lip=0.04), glass(10))),
+    "Freezer": H(0.015, cut("z", 0.88, sheet(16, at=HALF, panels="lrbtd", lip=0.04, edge=FOAM, core=[("x", 0.35), ("x", 0.5)]), glass(9))),
     "Cash Register": H(0.006, plastic(13)),
     "Traffic Sign": cut("y", 0.70, bar(4), sheet(5)),
     "Hydrant": H(0.02, iron(12)),
-    "Locker": H(0.008, sheet(12, panels="flrbtd")),
+    "Locker": H(0.008, sheet(18, at=HALF, panels="flrbtd")),
     "Metal Crate": H(0.010, sheet(12, panels="lrfbtd", lip=0.05)),
     "Toolbox": H(0.006, cut("y", 0.62, sheet(6, panels="lrfbd"), sheet(4))),
     "Folding Chair": cut("y", 0.40, bar(6), cut("y", 0.56, plastic(4), cut("y", 0.64, bar(2), plastic(4)))),
     "Coffee Maker": sort(big(0.5), H(0.005, cut("y", 0.5, plastic(6), plastic(6))), plastic(1)),
     "Fire Extinguisher": H(0.006, cut("y", 0.80, sheet(8), bar(2))),
-    "Vending Machine": sort(big(0.5), H(0.012, cut("z", 0.86, sheet(8, panels="lrbtd", lip=0.05), sheet(5))), plastic(12)),
-    "Copier": H(0.007, plastic(14, panels="tlrfb", lip=0.03)),
+    "Vending Machine": sort(big(0.5), H(0.012, cut("z", 0.86, sheet(14, at=HALF, panels="lrbtd", lip=0.05), sheet(6, at=HALF))), plastic(12)),
+    "Copier": H(0.007, plastic(16, panels="tlrfb", lip=0.03)),
     "Park Grill": GRILL,
     "Barbecue": GRILL,
-    "Dumpster": H(0.012, sheet(13, panels="lrfbt", lip=0.05)),
+    "Dumpster": H(0.012, sheet(19, at=[("x", 0.5)], panels="lrfbt", lip=0.05)),
     "Park Lamp": cut("y", 0.83, iron(6), glass(9, edge=BARE)),
     "Wheelbarrow": cut("y", 0.42, bar(6), sheet(8)),
     "Hurdle": cut("y", 0.76, bar(6), plastic(5)),
@@ -159,7 +165,7 @@ RECIPES = {
     "Bike Rack": bar(11),
     "Stove": H(0.010, sheet(13, panels="flrbtd", lip=0.04)),
     "Kitchen Sink": cut("y", 0.55, sheet(9), bar(2)),
-    "Car": sort(big(0.5), sheet(20, bend=0.7), rubber(4)),
+    "Car": sort(big(0.5), H(0.035, sheet(21, bend=0.7)), rubber(4)),
     "Bakery Rack": cut("x", 0.10, bar(4), cut("x", 0.90, crumb(16, deep=[(0, (0.75, 0.46, 0.18)), (0.02, (1, 0.94, 0.8))]), bar(4))),
     "Produce Scale": cut("y", 0.42, H(0.006, plastic(8)), cut("y", 0.80, bar(1), sheet(4))),
     "Hand Truck": bar(11, cut="tear"),
@@ -167,18 +173,18 @@ RECIPES = {
     "Gas Cylinder": H(0.009, sheet(9)),
     "Pallet Jack": bar(12, cut="tear"),
     "Desk Fan": sheet(11, bend=0.7),
-    "Shredder": sort(big(0.5), plastic(11), plastic(3)),
+    "Shredder": sort(big(0.5), H(0.005, plastic(10, one=True)), H(0.004, plastic(10, one=True))),
     "Tricycle": bar(19),
     "Scooter": bar(15),
     "Tool Cart": sort(big(0.5), H(0.008, sheet(8, panels="flrbd")), sort(big(0.1), sheet(3), bar(17))),
     "Projector Cart": sort(middle("y", 0.8, 1), H(0.006, plastic(10)), sort(big(0.1), sheet(6), bar(14))),
     "Ball Cart": sort(rounded, H(0.012, rubber(9, bend=0.8)), bar(21)),
     "Forklift": sort(big(0.2), H(0.012, sheet(9)), iron(22)),
-    "Mini Fridge": sort(big(0.5), H(0.010, sheet(9, panels="lfbtd"), inner=PLASTIC), sheet(20)),
+    "Mini Fridge": sort(big(0.5), H(0.010, sheet(16, at=HALF, panels="lfbtd", edge=FOAM, core=[("z", 0.5), ("x", 0.5)]), inner=PLASTIC), sort(tall(0.5), glass(8, at=[("y", 0.355), ("y", 0.63)], straight=0.05), sort(big(0.02), sheet(3), sheet(1, crumbs=0.9)))),
     "Microscope": sort(big(0.3), H(0.004, plastic(5)), bar(20)),
     "Bicycle": bar(31),
     "Music Stand": cut("y", 0.72, bar(6), sheet(6)),
-    "Snare Drum": sort(big(0.5), H(0.006, wood(11, staves=4, cut="shard")), wood(4)),
+    "Snare Drum": sort(big(0.5), H(0.004, wood(11, staves=4, cut="shard")), wood(4)),
     "Toaster": H(0.004, sheet(9, panels="flrbt", lip=0.012)),
     "Kettle": sort(big(0.5), H(0.004, sheet(9)), plastic(1)),
     "Cooking Pot": sort(big(0.5), sheet(7), sheet(3)),
@@ -190,7 +196,7 @@ RECIPES = {
     "Printer": H(0.006, plastic(13, panels="tlrfb", lip=0.03)),
     "Basketball": H(0.012, rubber(9, bend=0.8)),
     "Lunch Tray": cut("y", 0.28, plastic(6), pulp(10, through=0.95)),
-    "Arcade Cabinet": H(0.016, wood(15, panels="lrbftd", lip=0.04, cut="grain", board=0.4)),
+    "Arcade Cabinet": H(0.016, wood(19, panels="lrbftd", lip=0.04, cut="grain", board=0.4)),
     "Spring Rider": cut("y", 0.34, bar(4), H(0.010, plastic(11))),
     "Sand Pail": cut("y", 0.60, H(0.006, plastic(8), fill=crumb(7, tint=(0.95, 0.8, 0.52))), plastic(4)),
     "Cooler": H(0.020, cut("y", 0.70, plastic(8, panels="lrfb", lip=0.04, edge=FOAM, through=0, tint=WHITE_FOAM, inner=PLASTIC), plastic(4, edge=FOAM, through=0, tint=WHITE_FOAM)), inner=PLASTIC),
@@ -202,7 +208,7 @@ RECIPES = {
     "Shopping Basket": plastic(12),
     "Mop Bucket": sort(big(0.5), H(0.006, plastic(13)), plastic(2)),
     "Recycle Bin": H(0.006, cut("y", 0.78, plastic(8), plastic(5))),
-    "Laundry Basket": cut("y", 0.58, H(0.008, plastic(9)), cloth(9, cut="lump", bend=0)),
+    "Laundry Basket": cut("y", 0.58, H(0.008, plastic(9, one=True)), cloth(9, cut="lump", bend=0)),
     "Vacuum": sort(big(0.5), H(0.006, plastic(10)), sort(big(0.15), bar(6), rubber(4))),
     "Milk Crates": sort(big(0.2), plastic(16), glass(10)),
     "Road Barrier": sort(big(0.5), H(0.008, plastic(9)), plastic(10)),
@@ -233,7 +239,7 @@ RECIPES = {
     "Small Box": BOX,
     "Cardboard Box": BOX,
     "Archive Box": BOX,
-    "Cereal Box": card(10, panels="lrfbt", lip=0.012),
+    "Cereal Box": card(12, panels="lrfbt", lip=0.012, core=[("y", 0.45), ("x", 0.5)]),
     "Flipchart": cut("y", 0.36, bar(6), paper(8)),
     "Textbook Stack": sort(big(0.5), paper(9, at=[("y", 0.22), ("y", 0.42), ("y", 0.62), ("y", 0.8)], straight=0.05), paper(5)),
     "Book Pile": paper(10, at=[("y", 0.16), ("y", 0.33), ("y", 0.5), ("y", 0.66), ("y", 0.82)], straight=0.05),
@@ -273,11 +279,12 @@ RECIPES = {
 WHITE_PAPER = dict(tint=(1, 1, 1))
 INSIDE = {
     "Archive Box": [("papers", 9)],
+    "Car": [("engine", 1), ("wire", 3)],
     "Cardboard Box": [("crumpled", 6)],
     "Small Box": [("crumpled", 5)],
     "Fridge": [("can", 4), ("bottle", 3), ("carton", 2), ("cheese", 1)],
     "Mini Fridge": [("can", 3)],
-    "Freezer": [("carton", 5), ("ice", 5)],
+    "Freezer": [("carton", 5), ("ice", 3)],
     "Trash Can": [("papers", 2), ("can", 3), ("crumpled", 4), ("bottle", 1)],
     "Recycle Bin": [("papers", 3), ("can", 3), ("crumpled", 3), ("bottle", 2)],
     "Dumpster": [("sack", 4), ("can", 3), ("crumpled", 3), ("carton", 2)],
@@ -295,7 +302,7 @@ INSIDE = {
     "TV": [("board", 2), ("wire", 3, dict(flat=True))],
     "Server Rack": [("board", 5), ("wire", 6)],
     "Arcade Cabinet": [("board", 2), ("wire", 4), ("coin", 6)],
-    "Vending Machine": [("can", 6), ("board", 1), ("wire", 2), ("coin", 5)],
+    "Vending Machine": [("can", 6), ("board", 1), ("wire", 1), ("coin", 4)],
     "Washing Machine": [("drum", 4), ("motor", 1), ("wire", 2), ("clothes", 3), ("board", 1)],
     "Stove": [("wire", 3), ("board", 1), ("coil", 2)],
     "Coffee Maker": [("board", 1), ("wire", 2, dict(flat=True)), ("coil", 1)],
@@ -303,7 +310,7 @@ INSIDE = {
     "Vacuum": [("motor", 1), ("wire", 2), ("dust", 5)],
     "Produce Scale": [("board", 1), ("wire", 2), ("coil", 1)],
     "Projector Cart": [("board", 1), ("wire", 2)],
-    "Shredder": [("strip", 14)],
+    "Shredder": [("strip", 12)],
     "Toolbox": [("spanner", 4), ("driver", 4), ("coin", 3)],
     "Tool Cart": [("spanner", 3), ("driver", 3)],
     "Metal Crate": [("can", 5), ("straw", 8)],
@@ -328,9 +335,9 @@ INSIDE = {
     "Fire Extinguisher": [("powder", 6)],
     "Upright Piano": [("string", 8), ("key", 10)],
     "Water Fountain": [("rod", 3)],
-    "Produce Crate": [("orange", 5), ("apple", 4)],
+    "Produce Crate": [("orange", 6), ("apple", 5)],
     "Kettle": [("coil", 1)],
-    "Trophy Cabinet": [("trophy", 3, dict(size=0.75))],
+    "Trophy Cabinet": [("trophy", 5, dict(size=0.75))],
     "Laundry Basket": [("clothes", 5)],
 }
 
@@ -513,7 +520,10 @@ def thing(what, rng, i, **k):
     if what == "rod":
         return dict(stuff="bar", grain="x", of=[(*tube([(0, 0, 0), (0.1, 0, 0), (0.28, 0, 0)], 0.011, 8), BARE, (1, 1, 1)), (*tube([(0.04, 0, 0), (0.14, 0, 0), (0.24, 0, 0)], 0.016, 8), RUBBER, (1, 1, 1))], opt=dict(bend=0))
     if what == "motor":
-        return dict(stuff="iron", of=[(*lathe([(0.045, 0), (0.05, 0.008), (0.05, 0.085), (0.04, 0.1)], 12), DULL, (1, 1, 1)), (*lathe([(0.008, 0.1), (0.008, 0.14)], 8), BARE, (1, 1, 1)), (*lathe([(0.052, 0.03), (0.052, 0.06)], 12), BARE, (1.0, 0.6, 0.32))])
+        return dict(stuff="iron", of=[(*lathe([(0.045, 0), (0.05, 0.008), (0.05, 0.085), (0.04, 0.1)], 12), DULL, (0.5, 0.51, 0.53)), (*lathe([(0.008, 0.1), (0.008, 0.14)], 8), BARE, (1, 1, 1)), (*lathe([(0.052, 0.03), (0.052, 0.06)], 12), BARE, (1.0, 0.6, 0.32))])
+    if what == "engine":
+        return dict(stuff="iron", where=(0.2, 0.8, 0.2, 0.6, 0.6, 1.0), of=[(*block(0.5, 0.3, 0.42), DULL, (0.4, 0.41, 0.43)), (*block(0.34, 0.1, 0.4, (0, 0.2, 0)), PLASTIC, (0.5, 0.1, 0.08)), (*lathe([(0.09, 0), (0.09, 0.05)], 12, (0.12, -0.02, 0.22)), BARE, (1, 1, 1)),
+            (*tube([(-0.2, 0.22, -0.15), (-0.3, 0.26, 0), (-0.24, 0.2, 0.2)], 0.03, 8), RUBBER, (1, 1, 1))], opt=dict(bend=0))
     if what == "drum": # a quarter of the drum of a washing machine
         n = 9
         a = np.linspace(0, 1.5, n)

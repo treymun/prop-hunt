@@ -56,15 +56,14 @@ def mixpic(c, d, t):
 
 def bare():
     s = soft(2, 90) * 0.6 + soft(1, 40) * 0.4
-    v = 0.80 + 0.11 * s + 0.05 * soft(5)
-    return np.stack([v * 0.99, v, v * 1.02], -1), 0.34 + 0.08 * s
+    v = 0.88 + 0.035 * s + 0.01 * soft(3) # (whole faces show it, not only edges: more than a faint brushing looks like stone)
+    return np.stack([v * 0.99, v, v * 1.02], -1), 0.36 + 0.03 * s
 
 
 def dull():
-    v = 0.47 + 0.045 * soft(6) + 0.03 * soft(40) + 0.02 * soft(2, 60)
-    c = np.stack([v, v * 1.0, v * 1.02], -1)
-    rust = np.clip(soft(5) * 0.7 + soft(22) * 0.4 - 0.75, 0, 1) * 0.8
-    return mixpic(c, [0.42, 0.26, 0.15], rust), np.full((N, N), 0.62)
+    """The inner side of sheet metal; its colour comes from the paint outside."""
+    v = 0.93 + 0.018 * soft(2, 70) + 0.008 * soft(3)
+    return np.stack([v, v, v * 1.01], -1), np.full((N, N), 0.46)
 
 
 def foam():

@@ -28,10 +28,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SKIN, WOOD, BARE, DULL, FOAM, FLUFF, CHINA, PLASTIC, CARD, PAGES, SOIL, PULP, CRUMB, BOARD, RUBBER, GLASS = range(16)
 
 # stuff -> edge: what a cut shows | wall: what the inner side of a hollow thing shows | through: coloured all through like its skin (how bright) |
-#          cut: how it parts | bend: how far pieces buckle | heavy: kg per litre of the solid part (looks only) | tint: colour over the inside's picture
+#          coat: the inner side is painted like the outside, darker | cut: how it parts | bend: how far pieces buckle | heavy: kg per litre of the solid part (looks only) | tint: colour over the inside's picture
 STUFF = {
     "wood": dict(edge=WOOD, wall=WOOD, cut="grain", heavy=0.6),
-    "sheet": dict(edge=BARE, wall=DULL, cut="tear", bend=1.0, heavy=2.5, tint=(0.82, 0.83, 0.86)),
+    "sheet": dict(edge=BARE, wall=DULL, coat=True, cut="tear", bend=1.0, heavy=2.5, tint=(0.82, 0.83, 0.86)),
     "bar": dict(edge=BARE, wall=DULL, cut="snap", bend=0.5, heavy=3.0, tint=(0.6, 0.61, 0.64)), # (a whole face of it: bright, not white)
     "iron": dict(edge=BARE, wall=DULL, cut="shard", heavy=4.0, tint=(0.6, 0.61, 0.64)),
     "plastic": dict(edge=PLASTIC, wall=PLASTIC, through=1.0, cut="shard", bend=0.22, heavy=0.8),
@@ -242,6 +242,11 @@ class Prop:
             at[ax] = hi[ax] - lip if up else lo[ax] + lip
             rest, side_ = self.cut_all(rest, self.rough(part, at, n, float((hi - lo).max()), 0.35), part.rule["edge"])
             out += side_
+        for axis, share in opt.get("core", []): # what is left is a box in the box
+            if rest:
+                at, n = self.plane(axis, share, (0.12, 0.12, 0.12), rest)
+                back, front = self.cut_all(rest, self.rough(part, at, n, self.reach(rest), 0.5), part.rule["edge"])
+                rest = back + front
         return out + rest
 
     @staticmethod
@@ -371,13 +376,21 @@ class Prop:
 
     # ------------------------------------------------------------ the finish
 
+    def sliver(self, piece):
+        """A strip along an edge, thinner than 8 mm, of something that has no rods: flying about it looks like a wire."""
+        b, part = piece
+        long_ = float(np.linalg.norm(np.ptp(b.V, axis=0)))
+        if abs(b.volume()) < b.area().sum() * 0.0001 and b.area().sum() < self.skin * 0.01:
+            return True
+        return part.stuff in ("rubber", "plastic", "sheet", "pulp", "foam", "fluff", "cloth", "china") and long_ > 0.2 * float(self.size.max()) and long_ > 0.15 and abs(b.volume()) < long_ * 6e-5
+
     def gather(self):
         """Crumbs ride along on the nearest real piece; at most MOST pieces."""
-        self.pieces = [p for p in self.pieces if not geo.wisp(p[0])]
+        self.pieces = [p for p in self.pieces if not geo.wisp(p[0]) and not (self.sliver(p) and p[0].area()[p[0].K == 0].sum() < self.skin * 0.0015)]
         size = [float(np.linalg.norm(np.ptp(p[0].V, axis=0))) for p in self.pieces]
         big = max(size)
         order = sorted(range(len(size)), key=lambda i: -size[i])
-        keep = [i for i in order if size[i] > big * 0.03 and size[i] > 0.006 and not (geo.flat(self.pieces[i][0]) and size[i] < big * 0.3) and size[i] > self.pieces[i][1].opt.get("crumbs", 0.0) * float(self.size.max())][:MOST - len(self.hidden)]
+        keep = [i for i in order if size[i] > big * 0.03 and size[i] > 0.006 and not self.sliver(self.pieces[i]) and not (geo.flat(self.pieces[i][0]) and size[i] < big * 0.3) and size[i] > self.pieces[i][1].opt.get("crumbs", 0.0) * float(self.size.max())][:MOST - len(self.hidden)]
         out = [[[self.pieces[i][0]], self.pieces[i][1]] for i in keep]
         kept = set(keep)
         for i in order:
@@ -396,7 +409,7 @@ class Prop:
         for what, count, *opt in book.INSIDE.get(self.name, []):
             for i in range(count):
                 made = book.thing(what, self.rng, i, **(opt[0] if opt else {}))
-                where = made.get("in", (0, 1, 0, 1, 0, 1)) # shares of the prop it may lie between
+                where = made.get("where", (0, 1, 0, 1, 0, 1)) # shares of the prop it may lie between
                 if not any(self.put(made, b, t, where) for b, t in rooms):
                     print("[break]     no room for a %s in the %s" % (what, self.name))
 
@@ -473,6 +486,8 @@ class Prop:
             if not len(here):
                 continue
             col = np.tile(part.tint, (len(here), 3, 1))
+            if STUFF[part.stuff].get("coat") and (b.K[here] == DULL).any():
+                col[b.K[here] == DULL] = self.coat(r) * 0.55 + (0.13, 0.133, 0.14)
             deep = part.opt.get("deep")
             if deep: # the colour changes with how deep under the skin it lies: crust and crumb, rind and flesh
                 vid, inv = np.unique(b.T[here], return_inverse=True)
@@ -490,6 +505,14 @@ class Prop:
                 col = col * np.clip(near * thr, 0, 1)[inv.reshape(-1, 3)]
             out[here] = col
         return out
+
+    def coat(self, r):
+        """The paint on the inner side of metal: what most of the outside of part `r` looks like."""
+        if not hasattr(self.parts[r], "paint"):
+            at = [b.V[b.T[(b.R == r) & (b.K == 0)]].mean(1) for b, _ in self.pieces]
+            at = np.concatenate(at)
+            self.parts[r].paint = np.median(self.skin_colour(at[:: max(len(at) // 300, 1)]), 0) if len(at) else np.full(3, 0.6)
+        return self.parts[r].paint
 
     def deepen(self, b, deep):
         """Corners where the colour changes with the depth."""
