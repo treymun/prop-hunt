@@ -106,6 +106,18 @@ func _words() -> void:
 		for i in 3:
 			var line: PackedStringArray = LastStandScript.headline(duel.result, [_sniper, bo, watcher][i])
 			_want(line.size() == 2 and (says[how][i] == "" or line[1] == says[how][i]), "%s is told as: %s" % [how, " / ".join(line)])
+			if how == "mp":
+				_want(line[0] == ("You got away!" if i == 0 else "The sniper got away!"), "who got away: %s" % line[0])
+	# a vest takes a round: that is a hit on the card, not a miss, and nobody was sniped
+	var duel := _start(false)
+	for i in 3:
+		duel.shot(_sniper, Vector3.ZERO, Vector3.FORWARD)
+		if i == 1:
+			duel.note_hit()
+		elif i == 2:
+			duel.note_kill(_sniper, _game.who[1])
+	duel.over(PH.Team.PROP, "props win")
+	_want(duel.result.get("rounds", []) == [LastStandScript.MISS, LastStandScript.HIT, LastStandScript.DOWN], "miss, vest, down is told as %s" % str(duel.result.get("rounds", [])))
 
 
 func _want(ok: bool, what: String) -> void:
@@ -196,6 +208,8 @@ func _head_start() -> void:
 	_wait(duel, 0.4)
 	_want(not duel.holding() and not duel.runs(_sniper), "the head start does not end")
 	_want(_wait(duel, PH.CALL_QUIET - 1.0) == 0 and _wait(duel, 1.2) == 1, "the first call does not come %.0f s after the head start" % PH.CALL_QUIET)
+	for row: Array in [[0, 5.0], [1, 5.0], [2, 7.0], [3, 9.0], [4, 9.0], [7, 9.0]]:
+		_want(is_equal_approx(LastStandScript.head_start(row[0]), row[1]), "%d hunters: a head start of %.1f s" % [row[0], LastStandScript.head_start(row[0])])
 
 
 func _calls() -> void:

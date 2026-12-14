@@ -125,9 +125,17 @@ var _ls_ready := false # the sniper: has picked its place in the head start
 var _ls_calls := 0 # room calls this side has acted on
 var _ls_face := Vector3.INF # the sniper looks down this lane from its place
 var _ls_health := 0.0
+var _ls_spots: Array[Vector3] = [] # the sniper's last places: it does not go straight back to one
+var _ls_still := 0.0 # s in this place without a hunter in sight
+var _ls_wait := 7.0 # ...and how long it stays there
+var _ls_shot := false # it fired from here: they know the place
+var _ls_lane := Vector3.INF # what it watches: see _lane_to
+var _ls_lane_ms := 0
 var _glint_t := 0.0 # hunter: how long the scope has pointed at us
 var _glint_next := 0.0
 var _dodge := Vector3.INF # hunter: cover from it
+var _wary := 0.0 # hunter: s it stays where it is and listens before it goes after a rifle
+var _mates := 0 # ...as it does again when one of its team goes down
 var _sniper_ammo := -1 # hunter: the sniper's rounds last seen (a shot shows where it came from)
 
 # hunter state
@@ -277,10 +285,16 @@ func _reset_round_state() -> void:
 	_ls_h_last = Vector3.INF
 	_ls_ready = false
 	_ls_health = 0.0
+	_ls_spots.clear()
+	_ls_still = 0.0
+	_ls_shot = false
+	_ls_lane_ms = 0
 	_ls_calls = 0
 	_ls_face = Vector3.INF
 	_glint_t = 0.0
 	_dodge = Vector3.INF
+	_wary = 0.0
+	_mates = 0
 	_sniper_ammo = -1
 	_stuck_total = 0
 	for k in _stats:
@@ -790,7 +804,8 @@ func _note_hunters(game: Node) -> void:
 			continue
 		var d: float = q.global_position.distance_to(me)
 		var heard: bool = d < 11.0 and _remote_vel(q).length() > 1.0
-		if heard or (d < 40.0 and _clear(me, q.global_position + Vector3.UP * 1.2, [q.get_rid(), p.get_rid()])):
+		var looks: bool = not p.armed or _in_view(q.global_position + Vector3.UP * 1.2) # (with the rifle it sees like a person)
+		if heard or (d < 40.0 and looks and _clear(me, q.global_position + Vector3.UP * 1.2, [q.get_rid(), p.get_rid()])):
 			_known_hunters[q.get_instance_id()] = [q.global_position, now]
 			_hunter_rooms[_room_of(q.global_position)] = now
 	for e: Array in _new_shots(game): # a shot is heard far off, and so is what it hits close by
@@ -978,6 +993,7 @@ func _fight_back(delta: float, game: Node) -> void:
 				_set_goal(away)
 				_ls_cover = Vector3.INF
 				_ls_unseen_t = 0.0
+				_ls_still = 0.0
 				print("[PH] %s: bot sniper moves on (%.0f m)" % [Net.local_name, away.distance_to(p.global_position)])
 	var h := _sniper_mark(game)
 	if h == null:
@@ -1022,7 +1038,9 @@ func _fight_back(delta: float, game: Node) -> void:
 		sprint = zoom and skill >= 1 and err < tol * 3.0 # hold breath once nearly lined up
 		shoot = _ls_seen_t > float(SNIPER_REACT[skill]) and err < tol and p.ammo > 0 and p._fire_cd <= 0.0 \
 			and (not zoom or p.camera.fov < PH.SNIPER_ZOOM_FOV + 3.0) # (the scope is up)
+		_ls_still = 0.0
 		if shoot:
+			_ls_shot = true
 			_ls_peek_t = 1.2
 			_ls_cover = _cover_from(h)
 			var spread := float(PH.BOT_AIM_SPREAD[skill]) * 0.5
@@ -1034,19 +1052,78 @@ func _fight_back(delta: float, game: Node) -> void:
 		return
 	if heard: # footsteps: turn to them
 		_look_toward(hp_now, delta)
-	elif _ls_known == Vector3.INF and _goal == Vector3.INF and _ls_face != Vector3.INF: # the lane it picked this place for
-		_look_toward(_ls_face + Vector3(sin(_ls_unseen_t * 0.6) * 2.5, 0, cos(_ls_unseen_t * 0.45) * 2.5), delta)
-	elif _ls_known != Vector3.INF: # watch where it was last seen or heard, with small glances
-		_look_toward(_ls_known + Vector3(sin(_ls_unseen_t * 0.7) * 4.0, 0, cos(_ls_unseen_t * 0.5) * 4.0), delta)
-	else:
-		p.head.rotation.y += delta * 0.6
-	if _ls_unseen_t > 4.0 and _goal == Vector3.INF and _ls_known != Vector3.INF:
-		var spot := _overwatch(_ls_known)
-		if spot != Vector3.INF:
-			_set_goal(spot)
-		_ls_unseen_t = 0.0
+	else: # the way somebody has to come from there, or the lane it picked this place for, slowly from side to side
+		var lane: bool = _ls_known == Vector3.INF and _ls_face != Vector3.INF and _ls_face.distance_to(p.global_position) > 4.0
+		var to := _ls_face if lane else _lane_to(_ls_known)
+		var off: Vector3 = to - p.global_position
+		_look_toward(p.global_position + off.rotated(Vector3.UP, sin(_ls_unseen_t * 0.9) * 0.3), delta)
 	if _goal != Vector3.INF:
 		_follow(delta, game, true)
+		return
+	_ls_still += delta
+	if _ls_still > _ls_wait or (_ls_shot and _ls_unseen_t > 0.6):
+		_move_on()
+
+
+## Never long in one place, and never in the one the last shot came from.
+func _move_on() -> void:
+	_ls_still = 0.0
+	_ls_wait = _rng.randf_range(6.0, 9.0)
+	_ls_spots.append(p.global_position)
+	if _ls_spots.size() > 3:
+		_ls_spots.pop_front()
+	var at := Vector3.INF
+	if _ls_known != Vector3.INF and not _ls_shot:
+		at = _overwatch(_ls_known)
+		if at != Vector3.INF and _been_at(at):
+			at = Vector3.INF
+	if at == Vector3.INF:
+		at = _sniper_place(15.0, _hunters_known(8000), 4.5)
+	_ls_shot = false
+	if at != Vector3.INF:
+		_set_goal(at)
+		print("[PH] %s: bot sniper changes its place (%.0f m)" % [Net.local_name, at.distance_to(p.global_position)])
+
+
+func _been_at(at: Vector3) -> bool:
+	return _ls_spots.any(func(s: Vector3) -> bool: return s.distance_to(at) < 3.5)
+
+
+## Where to look when nobody is in sight and the last one was at `to`: with a wall in between that would be all there is
+## to see. So it watches the corner or the door somebody from there has to come through, or else down the longest lane.
+func _lane_to(to: Vector3) -> Vector3:
+	if Time.get_ticks_msec() < _ls_lane_ms and _ls_lane != Vector3.INF:
+		return _ls_lane
+	_ls_lane_ms = Time.get_ticks_msec() + 400
+	var eye: Vector3 = p.camera.global_position
+	var me: Array = [p.get_rid()]
+	if to != Vector3.INF:
+		_ls_lane = to
+		if _clear(eye, Vector3(to.x, to.y + 1.3, to.z), me):
+			return _ls_lane
+		var path := _plan(to)
+		for i in range(path.size() - 1, 0, -1):
+			if path[i].distance_to(p.global_position) > 2.5 and _clear(eye, path[i] + Vector3.UP * 1.3, me):
+				_ls_lane = path[i]
+				return _ls_lane
+	var most := 0.0
+	for i in 16:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0)
+		var hit: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + way * 26.0, PH.LAYER_WORLD, [p.get_rid()]))
+		var far := 26.0 if hit.is_empty() else eye.distance_to(hit["position"])
+		if to != Vector3.INF:
+			far *= 1.0 + 0.5 * way.dot((to - eye).normalized())
+		if far > most:
+			most = far
+			_ls_lane = p.global_position + way * far
+	return _ls_lane
+
+
+## In front of these eyes, not behind them or far off to the side.
+func _in_view(at: Vector3) -> bool:
+	var to: Vector3 = at - p.camera.global_position
+	var fwd: Vector3 = -p.camera.global_basis.z
+	return to.length() < 2.5 or Vector3(fwd.x, 0, fwd.z).normalized().dot(Vector3(to.x, 0, to.z).normalized()) > 0.5
 
 
 ## No hunter stands right now. One who comes back knows where the last shot came from: be somewhere else by then.
@@ -1118,6 +1195,8 @@ func _sniper_place(reach: float, foes: Array[Vector3], least := 0.0) -> Vector3:
 				lane_to = eye + way * far
 			cover += 1 if far < 2.5 else 0
 		var score := lane + minf(cover, 6) * 1.6
+		if _been_at(at):
+			score -= 20.0
 		for f: Vector3 in foes:
 			if f.distance_to(at) < 10.0:
 				score -= 14.0
@@ -1183,12 +1262,15 @@ func _overwatch(hunter_pos: Vector3) -> Vector3:
 
 ## A nearby navmesh point the hunter cannot see.
 func _cover_from(h: Node3D) -> Vector3:
-	var eye: Vector3 = h.camera.global_position
+	return _cover_from_eye(h.camera.global_position, [h.get_rid()])
+
+
+func _cover_from_eye(eye: Vector3, but: Array = []) -> Vector3:
 	for i in 10:
 		var a := _rng.randf() * TAU
 		var c: Vector3 = p.global_position + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(1.5, 4.0)
 		c = NavigationServer3D.map_get_closest_point(_nav_map(), c)
-		if not _clear(eye, c + Vector3.UP * 1.0, [h.get_rid(), p.get_rid()]):
+		if not _clear(eye, c + Vector3.UP * 1.0, but + [p.get_rid()]):
 			return c
 	return Vector3.INF
 
@@ -1282,13 +1364,16 @@ func _last_stand(delta: float, game: Node) -> bool:
 		_inspect = null
 		_sweep_t = 0.0
 		_ls_calls = game.duel.calls
+		_mates = game.duel.hunters_up()
+		if _wary <= 0.0:
+			_wary = _rng.randf_range(1.5, 5.5)
 		if p.ak_ammo < PH.AK_MAG and not p.reloading and p.weapon == 0:
 			p._request_reload()
 		_think_t -= delta
 		if _think_t <= 0.0:
 			_think_t = 0.25
 			var at := sn.global_position + Vector3.UP * 1.2
-			if at.distance_to(p.global_position) < 40.0 and _can_see(at, sn): # out of its sight; we know which way it went
+			if at.distance_to(p.global_position) < 40.0 and _in_view(at) and _can_see(at, sn): # out of its sight; we know which way it went
 				_investigate = sn.global_position
 				_investigate_why = "saw the sniper"
 				if _dodge == Vector3.INF:
@@ -1315,18 +1400,42 @@ func _last_stand(delta: float, game: Node) -> bool:
 			_inspect = null
 			_set_goal(NavigationServer3D.map_get_closest_point(_nav_map(), _investigate))
 			print("[PH] %s: bot goes to the %s (room call, %.0f m)" % [Net.local_name, game.duel.call["where"], _investigate.distance_to(p.global_position)])
+	# one hit is enough: nobody runs straight at a rifle that just took a friend
+	var up: int = game.duel.hunters_up()
+	if up < _mates and _target != sn:
+		_wary = _rng.randf_range(2.5, 5.0)
+		if _investigate != Vector3.INF: # (the shot showed where it came from)
+			_dodge = _cover_from_eye(_investigate + Vector3.UP * 1.5)
+	_mates = up
 	# the glint and the heartbeat: the scope is on us
 	_glint_next -= delta
 	if _glint_next <= 0.0:
 		_glint_next = 0.1
-		_glint_t = _glint_t + 0.1 if ScopeGlint.points_at(sn, p) else 0.0
+		_glint_t = _glint_t + 0.1 if _in_view(sn.global_position + Vector3.UP * 1.4) and ScopeGlint.points_at(sn, p) else 0.0
 		if _glint_t > 0.55 - 0.15 * skill and _dodge == Vector3.INF and (_target != sn or p.reloading):
 			_dodge = _cover_from(sn)
 			if _dodge != Vector3.INF:
 				_investigate = sn.global_position # (it saw where the flash was)
 				_investigate_why = "glint"
 	if _dodge == Vector3.INF:
-		return false
+		if _wary <= 0.0 or _target == sn:
+			_wary = 0.0
+			return false
+		_wary -= delta
+		_think_t -= delta
+		if _think_t <= 0.0: # (it sees and hears meanwhile)
+			_think_t = 0.15
+			_perceive(game, 0.15)
+			_listen(game)
+		_inspect = null
+		_sweep_t = 0.0
+		if p.ak_ammo < PH.AK_MAG / 2 and not p.reloading and p.weapon == 0:
+			p._request_reload()
+		crouch = skill >= 1
+		var to := _lane_to(_investigate)
+		var off: Vector3 = to - p.global_position
+		_look_at(p.global_position + off.rotated(Vector3.UP, sin(_wary * 1.4) * 0.5) + Vector3.UP * 1.3, delta)
+		return true
 	_set_goal(_dodge)
 	sprint = true
 	if _follow(delta, game):

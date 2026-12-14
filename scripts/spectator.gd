@@ -6,7 +6,8 @@ extends Node
 ##   Eyes:   the Last Stand through the sniper's own eyes: rifle, scope, zoom. Found props (and who waits to join)
 ##           get it by itself once. Never a hunter who is out, and never a found prop who hunts later in the round.
 ##   Behind: over the shoulder of who is watched. It starts behind their look and follows it lazily until the mouse
-##           moves the view. It never goes through a wall and does not hide behind a post.
+##           moves the view. It never goes through a wall and does not hide behind a post. Pushed right up against them it
+##           does not look through their insides: they step out of the picture (_aside).
 ##   Free:   the camera flies (player.free_cam).
 
 const LINGER := 1.3 # s the picture stays when the one we watch goes down
@@ -16,11 +17,14 @@ const TURN_MOST := 2.4 # rad/s: somebody who flicks round does not swing the who
 const SHOULDER := 0.38
 const ROUND := 0.17 # radius of the ball that has to fit between them and the camera
 const TIPS := [0.0, 0.3, 0.6, 0.9] # how much steeper to look down when things stand close behind them
+const ASIDE := 0.45 # m between the camera and somebody's skin: closer, and they are out of the picture...
+const ASIDE_BACK := 0.7 # ...until there is this much again
 const LATE := 0.075 # s the sniper's eyes are behind what arrived: two looks of 30 a second, so one is always known ahead
 const LATE_MOST := 0.17
 
 var eyes := false # the sniper's eyes; otherwise behind somebody, or free (me.free_cam)
-var comes_back := false # out, but back in a moment: found props as hunters, a lone hunter once
+var comes_back := false # out, but back in a moment: found props as hunters, a lone hunter once (they watch hunters only)
+var back_ms := 0 # ...and when
 var gun: ViewGun = null
 
 var me: CharacterBody3D
@@ -43,7 +47,7 @@ var _tip := 0.0
 var _tip_want := 0.0
 var _tip_next := 0.0
 var _wait := 0.0 # s before the camera may move out again
-var _faded := 0.0
+var _aside := [] # the parts of a body that is out of the picture: [the part, how it casts its shadow]
 # eyes
 var _looks: Array = [] # what came in: [the sender's clock, place, yaw (unwound), pitch, speed of those three or null]
 var _now := 0.0
@@ -56,6 +60,7 @@ var _foot := 0.0
 var _was := Vector2.ZERO # the look of the picture before
 var _hp := 0
 var _jolt := 0.0
+var _test := 0.0 # --bot-view
 var _log := [0, 0.0, 0.0, 0.0, 0.0, 0.0] # --smooth-log
 
 
@@ -118,8 +123,7 @@ func lingers_on() -> Node:
 ## The key: the sniper's eyes, behind somebody, free.
 func next_view() -> void:
 	if eyes:
-		eyes = false
-		_cut = true
+		_leave_eyes()
 		_say("behind")
 	elif not me.free_cam:
 		var at: Transform3D = me.camera.global_transform
@@ -145,10 +149,34 @@ func next_view() -> void:
 			_say("eyes")
 
 
+## Out of the sniper's head: its body is there again, the rifle in front of our eyes is gone.
+func _leave_eyes() -> void:
+	eyes = false
+	_cut = true
+	_give_back()
+
+
 ## Somebody else was chosen: the sniper through its eyes, everybody else from behind.
 func chosen() -> void:
 	_linger = 0.0
-	eyes = eyes_allowed() and me.spectate_id == game.last_stand_id
+	if eyes_allowed() and me.spectate_id == game.last_stand_id:
+		eyes = true
+	elif eyes:
+		_leave_eyes()
+
+
+## The server said: out, but back in `s` seconds. It may get here before `alive` does.
+func returns_in(s: float) -> void:
+	comes_back = true
+	back_ms = Time.get_ticks_msec() + int(s * 1000.0)
+
+
+## Back in the game (or a new round): whom we watched last time says nothing about the next time.
+func back() -> void:
+	comes_back = false
+	_duel_seen = 0
+	me.spectate_id = 0
+	rest()
 
 
 func moved() -> void:
@@ -172,6 +200,8 @@ func tick(delta: float) -> void:
 		_linger = 0.0
 		eyes = not Net.args.has("watch-behind") # (screenshot hook)
 		_say("eyes" if eyes else "behind")
+	if Net.args.has("bot-view") and _t != null and (eyes or _test > 1.5):
+		_test_key(delta)
 	if _linger > 0.0:
 		_linger -= delta
 		if _linger <= 0.0 or me.free_cam or not is_instance_valid(_t):
@@ -183,16 +213,13 @@ func tick(delta: float) -> void:
 	if _t != null and to != _t and not me.free_cam and is_instance_valid(_t) and not _t.alive and _t.is_inside_tree():
 		_linger = LINGER_LAST if _t.peer_id == game.last_stand_id or game.phase == PH.Phase.ROUND_OVER else LINGER
 		if eyes: # out of the body that falls: a step behind where it stood, looking down at it
-			eyes = false
 			_auto = false
-			_cut = true
 			_pivot = Vector3(me.camera.global_position.x, _foot, me.camera.global_position.z)
 			me.head.rotation = Vector3(-0.4, me.head.rotation.y, 0.0)
-			_give_back()
+			_leave_eyes()
 		return
 	if eyes and (to == null or to.peer_id != game.last_stand_id or not eyes_allowed()):
-		eyes = false
-		_cut = true
+		_leave_eyes()
 	if to != _t:
 		_watch(to)
 	if to == null:
@@ -201,6 +228,18 @@ func tick(delta: float) -> void:
 	me.position = to.global_position
 	me.head.position.y = to.head.position.y
 	me.spring.spring_length = 0.0
+
+
+## --bot-view (smoke DU): 1.5 s into the sniper's eyes the camera key is pressed once; half a second later: what is there to see?
+func _test_key(delta: float) -> void:
+	var was := _test
+	_test += delta
+	if was <= 1.5 and _test > 1.5:
+		print("[PH] %s: in the sniper's eyes: its body in the picture %s, its rifle in front of us %s" % [Net.local_name, _t.model.visible, gun != null and gun.shown])
+		me._toggle_free_cam()
+	elif _test > 2.0:
+		Net.args.erase("bot-view")
+		print("[PH] %s: after the camera key: its body in the picture %s, its rifle in front of us %s" % [Net.local_name, _t.model.visible, gun != null and gun.shown])
 
 
 func _watch(to: Node) -> void:
@@ -225,7 +264,7 @@ func _give_back() -> void:
 	if gun != null:
 		gun.shown = false
 		gun.frame(0.0)
-	_fade(0.0)
+	_step_aside(false)
 
 
 ## We are back in the game, or a film has the screen.
@@ -234,9 +273,6 @@ func rest() -> void:
 		_watch(null)
 	eyes = false
 	_linger = 0.0
-	if me.alive:
-		comes_back = false
-		_duel_seen = 0
 	me.camera.position = Vector3.ZERO
 
 
@@ -322,9 +358,13 @@ func _frame_behind(delta: float) -> void:
 			_dist = lerpf(_dist, want, 1.0 - exp(-delta * 2.2))
 	if beside < 2: # a wall: never behind it, not for one picture
 		_dist = minf(_dist, safe)
-	me.camera.global_transform = Transform3D(look, from + look.z * maxf(_dist, 0.06))
+	var eye := from + look.z * maxf(_dist, 0.06)
+	me.camera.global_transform = Transform3D(look, eye)
 	me.camera.fov = lerpf(me.camera.fov, Settings.fov, 1.0 - exp(-delta * 12.0))
-	_fade(clampf(1.0 - (_dist - 0.45) / 0.65, 0.0, 0.85) if there else 0.0)
+	var skin := Vector2(eye.x - _pivot.x, eye.z - _pivot.z).length() - (0.35 if form < 0 else maxf(size.x, size.z) * 0.5)
+	if eye.y > _pivot.y + size.y: # (it looks down on them)
+		skin = maxf(skin, eye.y - _pivot.y - size.y)
+	_step_aside(there and skin < (ASIDE if _aside.is_empty() else ASIDE_BACK))
 	_cut = false
 
 
@@ -371,15 +411,19 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3, reach: 
 	return reach if hit.is_empty() else from.distance_to(hit["position"])
 
 
-## The camera stands close behind them: they go glassy.
-func _fade(k: float) -> void:
-	if absf(k - _faded) < 0.01 and (k > 0.0 or _faded == 0.0):
+## The camera is pushed right up against them: their shadow stays, they do not fill the picture.
+func _step_aside(on: bool) -> void:
+	if on == not _aside.is_empty():
 		return
-	_faded = k
-	if _t == null or not is_instance_valid(_t):
+	if not on:
+		for part: Array in _aside:
+			if is_instance_valid(part[0]):
+				part[0].cast_shadow = part[1]
+		_aside.clear()
 		return
 	for n: GeometryInstance3D in _t.model.find_children("*", "GeometryInstance3D", true, false):
-		n.transparency = k
+		_aside.append([n, n.cast_shadow])
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## A soft spring towards `to`: [where it is now, how fast].
@@ -460,7 +504,7 @@ func _frame_eyes(delta: float) -> void:
 	var cam: Camera3D = me.camera
 	if _shown != _t:
 		_shown = _t
-		_fade(0.0)
+		_step_aside(false)
 		_eye = 1.6
 		_hp = _t.health
 		_take_gun()

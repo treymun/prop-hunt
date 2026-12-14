@@ -517,7 +517,9 @@ const ROUND_VOTE_LEAST := 3.0 # everybody ready on the round-over screen: the vo
 const MATCH_RESULTS_LEAST := 6.0 # ...and the match results this long
 
 # The duel (1.29.0, LastStand, DuelHud)
-const LAST_STAND_HEAD_START := 5.0 # s at its start: nobody can shoot or be hurt, the clock stands still
+const LAST_STAND_HEAD_START := 5.0 # s at its start: nobody can shoot or be hurt, the clock stands still...
+const LAST_STAND_HEAD_MORE := 2.0 # ...longer for every hunter after the first...
+const LAST_STAND_HEAD_MOST := 9.0 # ...up to this
 const HEAD_START_SPEED := 1.15 # the sniper runs this much faster in that time, and does not get tired
 const CALL_QUIET := 20.0 # s without a shot from the sniper before the hunters are told the room
 const CALL_SHOWN := 5.0 # s the mark on that room stays

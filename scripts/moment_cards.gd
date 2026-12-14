@@ -318,6 +318,8 @@ func _headline(result: String) -> void:
 		return
 	var says := LastStand.headline(duel, game.local_player())
 	_head_text.text = says[0]
+	if game.local_player() != null and int(duel["id"]) == game.local_player().peer_id and int(duel["won"]) == PH.Team.PROP:
+		_head_text.label_settings.font_color = UiTheme.GREEN
 	_head_sub.text = says[1]
 	_head_rounds.queue_redraw()
 	var me: Node = game.local_player()
@@ -338,13 +340,13 @@ func _headline(result: String) -> void:
 		_stand_tween.tween_property(self, "_grey", 0.0, 0.05)
 
 
-## The five rounds of the rifle: brass = never fired, an empty case = missed, a red one = took a hunter down.
+## The five rounds of the rifle: brass = never fired, an empty case = missed, a red one = hit a hunter.
 func _draw_rounds() -> void:
 	var fired: Array = game.duel.result.get("rounds", [])
 	var c := _head_rounds
 	for i in PH.SNIPER_AMMO:
 		var x := 15.0 + i * 26.0
-		var hit: bool = i < fired.size() and fired[i]
+		var hit: bool = i < fired.size() and int(fired[i]) != LastStand.MISS
 		var spent: bool = i < fired.size() and not hit
 		var ink := Color(UiTheme.INK, 0.45 if spent else 1.0)
 		var shape := PackedVector2Array([Vector2(x - 6, 42), Vector2(x - 6, 20), Vector2(x - 4, 16)])

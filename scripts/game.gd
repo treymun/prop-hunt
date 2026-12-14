@@ -883,6 +883,7 @@ func _sync_players() -> void:
 				print("[PH] late join: %s spectates until the next round" % pname)
 				if id != 1:
 					_send_clones_to(id, pname)
+					duel.joined()
 					tumble.tell(id)
 			p.score = int(_saved_scores.get(pname, 0))
 			if multiplayer.is_server() and id != 1:
@@ -1518,6 +1519,8 @@ func _end_round(winner: int, text: String) -> void:
 		if sniper:
 			sniper_name = str(sniper.display_name)
 		var line := "Last Stand: %s sniped %s" % [sniper_name, PH.plural(_snipes, "hunter")]
+		if _snipes == 0 and duel.lasted > 0:
+			line = "Last Stand: %s held out for %s" % [sniper_name, PH.plural(duel.lasted, "second")]
 		lines.append(line)
 		print("[PH] %s" % line)
 	# Round MVP: the most points scored this round (not the match total, or the match leader would
@@ -1967,7 +1970,7 @@ func _rise_again(peer_id: int, for_round: int, sniped: bool) -> void:
 	p.reloading = false
 	p.alive = true
 	var space := get_world_3d().direct_space_state
-	var at: Vector3 = MapBuilder.spawn_spots(space, RoundRules.far_spawn(MapBuilder.spawn_pairs(map_id), foe), 1, true)[0]
+	var at := _far_from(space, foe)
 	p.reset_to.rpc_id(peer_id, at, MapBuilder.open_yaw(space, at))
 	if Net.args.has("kill-twice"): # test hook (smoke RU): and down it goes again
 		_kill_done = false
@@ -1977,6 +1980,19 @@ func _rise_again(peer_id: int, for_round: int, sniped: bool) -> void:
 	for q in all_players():
 		if q.team == PH.Team.PROP:
 			_notify.rpc_id(q.peer_id, "second_foe")
+
+
+## Where a lone hunter comes back: as far from the last prop as it goes, but not where the rifle looks already.
+func _far_from(space: PhysicsDirectSpaceState3D, foe: Vector3) -> Vector3:
+	var out := Vector3.INF
+	for c: Vector3 in RoundRules.far_spawns(MapBuilder.spawn_pairs(map_id), foe):
+		var at: Vector3 = MapBuilder.spawn_spots(space, c, 1, true)[0]
+		if out == Vector3.INF:
+			out = at
+		var seen := PhysicsRayQueryParameters3D.create(foe + Vector3.UP * 1.5, at + Vector3.UP * 1.3, PH.LAYER_WORLD)
+		if at.distance_to(foe) > 12.0 and not space.intersect_ray(seen).is_empty():
+			return at
+	return out
 
 
 ## Server, before a round: how long this match is, so that everyone gets the same number of hunter turns
@@ -2229,6 +2245,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					_death_fx.rpc(c.global_position, c.peer_id, to - origin, 1.0)
 					_feed.rpc("[sniper] %s sniped %s!" % [shooter.display_name, c.display_name], "snipe")
 					play.note_kill(shooter, c, "rifle")
+				else:
+					duel.note_hit() # (the vest took it)
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			_hit_puff.rpc(to, c.peer_id, to - origin)
@@ -2939,7 +2957,8 @@ func _round_awards(items: Array) -> void:
 @rpc("authority", "call_local", "reliable")
 func _notify(kind: String) -> void:
 	if kind.begins_with("laststand"):
-		duel.announced()
+		if kind != "laststand_late": # (that is the same one again, for whoever saw a film first)
+			duel.announced()
 		if duel.after_film(kind):
 			return
 	if hud:
@@ -3001,10 +3020,8 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("The sensor sticks to floors, walls and ceilings, not to things.")
 		"second_wait":
-			if local_player() != null:
-				local_player().watcher().comes_back = true
-			if hud:
-				hud.notice("You're the only hunter: you get one more life. Back in a moment!")
+			if local_player() != null: # (the tag at the bottom counts down)
+				local_player().watcher().returns_in(PH.SECOND_LIFE_DELAY)
 		"second_life":
 			print("[PH] %s: second life" % Net.local_name)
 			if hud:
@@ -3014,11 +3031,8 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("The hunter is back for one more try!")
 		"found_join":
-			var found: Node = local_player()
-			if found != null and not found.alive:
-				found.watcher().comes_back = true
-			if hud:
-				hud.notice("You'll be back in a moment - as a hunter!")
+			if local_player() != null: # (whether `alive` got here yet or not: it must not see where the sniper is)
+				local_player().watcher().returns_in(PH.FOUND_JOIN_DELAY)
 		"infected":
 			print("[PH] %s: infected" % Net.local_name)
 			if hud:

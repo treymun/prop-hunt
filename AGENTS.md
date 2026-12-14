@@ -103,7 +103,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - 1.29.0, the Last Stand: `--duel=A,B,C,D` (server: the Last Stand begins by itself A to B s into the hunt, whoever else hides is found then,
     and C to D s are left on the clock), `--duel-last=NAME` (who is left; `!NAME` = anybody else), `--duel-face=M` (sniper and nearest hunter
     stand face to face M metres apart when the fight begins, and again after the second life), `--head-start=S`, `--call-quiet=S` (both for this
-    run), `--early-hack` (a `--bot` hunter asks the server for shots and a grenade in the head start; smoke DU), `--watch-behind` (found props start behind the
+    run), `--bot-view` (whoever looks through the sniper's eyes presses the camera key once and says what is in the picture then; needs a window; smoke DU),
+    `--early-hack` (a `--bot` hunter asks the server for shots and a grenade in the head start; smoke DU), `--watch-behind` (found props start behind the
     sniper, not in their eyes). `--smooth-log` also says how much the sniper's view trembles for whoever looks through it. **Measure the balance**
     (bots, whole Last Stands): `python tools/watch_match.py OUT --map 4 --players 3 --seconds 1200 --countdown 3 --server "--duel=12,25,20,110 --hide-time=10
     --hunt-time=150 --ratio=3 --rounds=20"` (6 players: two hunters, four props), then `python tools/duel_report.py OUT/server.log [--list]`:
@@ -256,7 +257,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    FU the taunt fuse (one prop after the other, only the one concerned knows, a taunt puts it out, the last call) and careful mode (speed, steps that others
    see, breaking out of a freeze).
    DU the Last Stand: the rules (`tools/duel_check.gd`: clock, rifle cone, when and where a room call comes), nobody can shoot in the head start, the hunters
-   are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not.
+   are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not,
+   the picture after the camera key (Pat has a small window), how the duel ends for everybody. IN also checks that a found prop who hunts in a moment sees hunters only.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
@@ -457,7 +459,7 @@ Barrel, Cactus). Keep to it when you add something.
   can come up while the props hide needs a place there too: the board itself fills the rest of the screen. Its photos, and the one on the
   loading card, are day pictures: `MapPhotos.at_night` turns them into moonlight for a night round.
 - **The duel (`LastStand`, node of the game on every peer, `game.duel`).** The server runs it; `hold` (s left of the head start), `spare` and `coming` are synced.
-  - *Head start* (`LAST_STAND_HEAD_START`): whatever arms the last prop goes through `game._start_last_stand`, and that starts it. `duel.holding()` is true meanwhile:
+  - *Head start* (`LAST_STAND_HEAD_START` 5 s, `_MORE` 2 s for every hunter after the first, `_MOST` 9 s): whatever arms the last prop goes through `game._start_last_stand`, and that starts it. `duel.holding()` is true meanwhile:
     `server_damage`, shots, grenades and the kit refuse, the hunt clock stands still. Anything new that can hurt somebody must ask it too. A
     hunter coming back for the second life is not a new Last Stand, so there is no new head start.
   - *Clock:* 60 to 90 s; a round that began with one prop keeps its 45 (`LAST_STAND_SOLO_MIN`) and is never cut.
@@ -466,9 +468,17 @@ Barrel, Cactus). Keep to it when you add something.
   - *The rifle's cone* is one sum for everybody (`player.rifle_spread`): the shot, the crosshair, the bots, whoever looks through the sniper's eyes. Through the scope it is 0.
   - *The glint* is only drawn for whoever the scope points at, in clear sight, and is equally big on Low, Medium and High, by day and by night
     (`PIXELS`, no light of its own). The bots ask the same function (`ScopeGlint.points_at`).
-  - *For bots too:* they go to the called room like a player would; they are told nothing a player is not.
+  - *For bots too:* they go to the called room like a player would; they are told nothing a player is not. Whatever they see has to be in front of their eyes
+    (`BotBrain._in_view`), not only in a clear line; the sniper bot too, once it has the rifle. A bot sniper never stays in one place for more than 9 s, leaves it after a shot,
+    does not go straight back, and looks at the corner or door somebody has to come through, not at the wall in between (`_lane_to`): found props look through its eyes.
+    Hunter bots hold still and listen for 1.5 to 5.5 s when the fight begins and when a team mate goes down (`_wary`).
+  - *On the screen (`DuelHud`):* where a rifle shot came from is a paper tag over that spot (`shot()`), gone while the sniper stands near the crosshair; out of the picture it is
+    at the edge with an arrow, clear of the panels (`_place_of`, the room pin uses it too). It stays where the shot was fired: it must not follow the sniper. **While a duel is on
+    no text stands round the crosshair:** notices go down over the tips (`Hud._place_texts`).
+  - *Second life:* `game._far_from` takes the furthest starting place the sniper cannot see.
 - **Watching (`Spectator`).** V goes round: the sniper's eyes, behind them, free camera. **The eyes are for found props only:** `eyes_allowed()` is false for
-  hunters who are out (`restricted_view`) and wherever found props come back as hunters. A found prop who hunts in a moment (`comes_back`) sees
+  hunters who are out (`restricted_view`) and wherever found props come back as hunters. A found prop who hunts in a moment (`comes_back`, set by the server's
+  message, `returns_in`) sees
   the hunters only, like an out hunter. What the sniper sees is put together from what is synced (look, zoom,
   rounds, crouch), smoothed a little behind the newest look (`--smooth-log`: below 0.02 degrees of trembling).
 - **What a film of a kill may show:** `SnipedFilm` gives a hunter with a second life no more than the marker of the shot did, and is over before they are back.

@@ -61,14 +61,16 @@ func _tips_for(role: String) -> Array:
 				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
 		]
 		if not game.infection and not game.found_join: # (nobody calls the room there)
-			out.append({"text": "Stay quiet for %d s and they hear which room you are in" % roundi(PH.CALL_QUIET),
+			out.append({"text": "Wait %d s without a shot and the radio gives your room away" % roundi(PH.CALL_QUIET),
 				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""})
 		return out
 	if role == "duel":
+		var vest: bool = game.local_player().max_health > PH.SNIPER_DAMAGE
 		return [
-			{"text": "One hit from the sniper and you're out - stay behind cover, never stand still",
+			{"text": "Your vest takes one hit from the sniper, the next one gets you - stay behind cover" if vest
+				else "One hit from the sniper and you're out - stay behind cover, never stand still",
 				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
-			{"text": "A glint or a heartbeat: the sniper is aiming at you",
+			{"text": "A glint: the sniper is aiming at you. A heartbeat: the scope is up",
 				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
 		]
 	if role == "prop":
@@ -200,6 +202,11 @@ func _hide_now() -> void:
 	if not _current.is_empty():
 		_current = {}
 		_card.visible = false
+
+
+## How far up from the bottom the sticker reaches, 0 = there is none (the HUD puts its notices over it).
+func taken() -> float:
+	return size.y - _card.position.y + 8.0 if _card.visible and _card.modulate.a > 0.0 else 0.0
 
 
 ## Bottom centre, above the controls line.

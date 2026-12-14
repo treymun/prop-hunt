@@ -97,10 +97,15 @@ the clients go back to the main menu with a "Lost connection" message.
   at 1:00 and 0:30 left and every second for the last 10 s, turning red.
 - Hunters win if every prop is found; props win if the time runs out or all hunters die.
 - **Last Stand:** when only one prop is left, it gets a sniper rifle (5 rounds, one shot downs a
-  hunter, hold right click to look through the scope) and can fight back. In small games that start with
+  hunter, hold right click to look through the scope; from the hip it mostly misses) and can fight back. First comes a head
+  start: for 5 s (7 with two hunters, 9 with more) nobody can shoot or be hurt while the sniper runs to a good spot. Then the
+  duel has 60 to 90 s. If the sniper does not shoot for 20 s, the radio tells the hunters which room they are in. A scope that
+  points at you glints. In small games that start with
   a single prop, it is armed when 30 s are left. Through the scope the view
   sways gently; hold Shift to steady it for up to 3 s. The HUD shows the rounds left. Every shot
-  reveals the sniper's position to the hunters for 2 s (red "SNIPER!" warning), so make them count.
+  reveals the sniper's position to the hunters for 2 s (a red "SNIPER!" tag), so make them count.
+  Found props watch the duel through the sniper's own eyes (V changes the camera); a hunter who is hit sees a short film
+  of the shot.
   A tense synth loop plays for everyone during the Last Stand and stops when the round ends; the
   round recap credits how many hunters the sniper took out. If it takes out every hunter, the props win.
   The host can turn Last Stand off for a more classic round in the Esc menu or with `/laststand off`.

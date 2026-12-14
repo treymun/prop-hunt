@@ -34,7 +34,7 @@ func _initialize() -> void:
 		bad += 1
 	if RoundRules.even_rounds([0, 0, 0], 1, 5, 2) < 6: # never shorter than what was played
 		bad += 1
-	var far := RoundRules.far_spawn([[Vector3(0, 0, 0), Vector3(9, 0, 0)], [Vector3(-20, 0, 0), Vector3(4, 0, 0)]], Vector3(8, 0, 0))
+	var far := RoundRules.far_spawns([[Vector3(0, 0, 0), Vector3(9, 0, 0)], [Vector3(-20, 0, 0), Vector3(4, 0, 0)]], Vector3(8, 0, 0))[0]
 	if far != Vector3(-20, 0, 0):
 		bad += 1
 	bad += _hunters_check()
