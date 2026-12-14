@@ -11,6 +11,7 @@ enum Why { WAIT, COUNT, READY, HOLD, MAPS, FEW, BUILD } # what the countdown is 
 enum Press { READY, BACK, START }
 
 const READY_HOLD_AT := 1.5 # everybody is ready: the 3 s run on while maps load and wait here for the last one
+const ECHO := 1.5
 
 var game: Node
 var board := {"why": Why.WAIT, "ready": [], "loading": [], "hunters": []}: # (a new one each time, or it is not sent)
@@ -21,7 +22,7 @@ var board := {"why": Why.WAIT, "ready": [], "loading": [], "hunters": []}: # (a 
 
 # --- this screen
 var _echo := -1 # our own press, until the server's word comes back: 1 = ready, 0 = not
-var _echo_ms := 0
+var _echo_left := 0.0 # ...or until the server has had this long to answer
 var _menu_said := false
 var _test_t := 0.0 # --bot-ready
 var _test_n := 0
@@ -36,6 +37,7 @@ var _left := -1.0 # s of the countdown, -1 = it does not run
 var _ready_left := -1.0 # s of the short one, while everybody is ready
 var _counted := 0 # players in when the countdown last ticked
 var _hold_left := 0.0
+var _wait_left := 0.0 # s that this countdown may still stand still for PCs that load, however many join
 var _held := false
 var _fresh := false # our map has just been built
 var _start_now := false
@@ -49,23 +51,28 @@ var _picked_for: Array = []
 
 ## The start key: ready, not ready after all, or (who runs the match, once ready) start at once.
 func press() -> void:
+	if not _asks():
+		return
 	var lobby: bool = game.phase == PH.Phase.LOBBY
-	if not lobby and not (game.phase == PH.Phase.ROUND_OVER or game.phase == PH.Phase.MATCH_OVER):
-		return
-	if not lobby and game.moments != null and not game.moments.show_vote(): # (the play of the round comes first)
-		return
 	var what := Press.READY
 	if is_ready(multiplayer.get_unique_id()):
+		if not lobby and game.moments != null and not game.moments.show_vote():
+			return # (during the play of the round the tick is not on the screen yet: nobody takes back what they cannot see)
 		what = Press.START if lobby and game.match_host.mine() else Press.BACK
 	if what != Press.START:
 		_echo = 1 if what == Press.READY else 0
-		_echo_ms = Time.get_ticks_msec()
+		_echo_left = ECHO
 	Sfx.play_ui(self, "vote", -6.0)
 	_press.rpc_id(1, what)
 
 
+## Is "ready" a question right now? (Not while a round is played.)
+func _asks() -> bool:
+	return game.phase == PH.Phase.LOBBY or game.phase == PH.Phase.ROUND_OVER or game.phase == PH.Phase.MATCH_OVER
+
+
 func is_ready(id: int) -> bool:
-	if id == multiplayer.get_unique_id() and _echo >= 0 and Time.get_ticks_msec() - _echo_ms < 1500:
+	if id == multiplayer.get_unique_id() and _echo >= 0:
 		return _echo == 1
 	return id in (board["ready"] as Array)
 
@@ -73,7 +80,15 @@ func is_ready(id: int) -> bool:
 func is_loading(id: int) -> bool:
 	if id == multiplayer.get_unique_id():
 		return not game.map_is_built()
+	if board["why"] == Why.BUILD: # the server says nothing while it builds: it is all we know not to be done
+		return id == 1
 	return id in (board["loading"] as Array)
+
+
+## Players who are here and not ready, without ourselves.
+func missing() -> Array:
+	return game.all_players().filter(func(p: Node) -> bool:
+		return not p.away and p.peer_id != multiplayer.get_unique_id() and not is_ready(p.peer_id))
 
 
 func hunts_next(id: int) -> bool:
@@ -101,13 +116,24 @@ func menu_open(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _echo >= 0:
+		if board["why"] != Why.BUILD: # (a server that builds its map cannot answer: our word stands until it can)
+			_echo_left -= delta
+		if _echo_left <= 0.0 or not _asks():
+			_echo = -1
 	if Net.args.has("bot-ready") and game.local_player() != null:
 		_test_press(delta)
 
 
 ## Test hook: --bot-ready presses the key whenever we are not ready yet; --bot-ready=1,4 presses it 1 s and 4 s after
-## our first map is there, whatever it does then, and goes on like --bot-ready once the first round is over.
+## our first map is there, whatever it does then, and goes on like --bot-ready once the first round is over;
+## --bot-ready=map presses it once in every lobby, 1 s after our map is there.
 func _test_press(delta: float) -> void:
+	if str(Net.args["bot-ready"]) == "map":
+		_test_t = _test_t + delta if game.phase == PH.Phase.LOBBY and game.map_is_built() else 0.0
+		if _test_t >= 1.0 and _test_t - delta < 1.0:
+			press()
+		return
 	var over: bool = game.phase == PH.Phase.ROUND_OVER or game.phase == PH.Phase.MATCH_OVER
 	if not over and (game.phase != PH.Phase.LOBBY or not game.map_is_built()):
 		return
@@ -140,6 +166,12 @@ func built() -> void:
 func heard() -> void:
 	if not multiplayer.is_server() and Net.is_online():
 		_heard.rpc_id(1, game.map_id, game.night)
+
+
+## Server, in the lobby: another map. Told along with the map, or the screens would not know that we fall silent.
+func building() -> void:
+	if multiplayer.is_server() and game.phase == PH.Phase.LOBBY:
+		_tell(Why.BUILD)
 
 
 @rpc("any_peer", "reliable")
@@ -197,6 +229,7 @@ func open() -> void:
 	_left = -1.0
 	_ready_left = -1.0
 	_hold_left = PH.LOBBY_HOLD
+	_wait_left = PH.LOBBY_LOAD_WAIT
 	_start_now = false
 	_lots.clear()
 	_hunters = []
@@ -254,18 +287,22 @@ func tick(delta: float) -> void:
 			loading += 1
 			load = t if load < 0.0 else minf(load, t)
 	var held := _hold_left > 0.0 and _menus.keys().any(func(id: int) -> bool: return game.match_host.runs(id))
+	if _fresh:
+		_fresh = false
+		print("[PH] our map is there, %d of %d players had theirs before us" % [here.size() - loading, here.size()])
+	var waits := loading > 0 and load < PH.LOBBY_LOAD_WAIT and _wait_left > 0.0
+	var counts := _tick_count(here.size(), held, waits, delta)
+	var slow := loading > 0 and load < PH.LOBBY_READY_WAIT and _wait_left > 0.0
+	var short := _tick_ready(here, enough, held, slow, delta)
+	held = held and (counts or short) # (nothing counts down: nothing to hold, and the time for it is not used up)
 	if held:
 		_hold_left -= delta
 	if held != _held:
 		_held = held
-		print("[PH] the Match menu is %s" % ("open: the countdown holds" if held else "closed (or open for too long): the countdown goes on"))
-	if _fresh:
-		_fresh = false
-		print("[PH] our map is there, %d of %d players had theirs before us" % [here.size() - loading, here.size()])
-	var waits := loading > 0 and load < PH.LOBBY_LOAD_WAIT
-	var counts := _tick_count(here.size(), held, waits, delta)
-	var slow := loading > 0 and load < PH.LOBBY_READY_WAIT
-	var short := _tick_ready(here, enough, held, slow, delta)
+		if held:
+			print("[PH] the Match menu is open: the countdown holds")
+		elif counts or short:
+			print("[PH] the Match menu is closed (or open for too long): the countdown goes on")
 	var left := INF # what the screens show
 	if counts and _length() >= 3.0:
 		left = _left
@@ -276,14 +313,16 @@ func tick(delta: float) -> void:
 	var why := Why.WAIT
 	if not enough:
 		why = Why.FEW
-	elif held and (counts or short):
+	elif held:
 		why = Why.HOLD
 	elif short and (not counts or _ready_left <= _left):
 		why = Why.MAPS if slow and _ready_left <= READY_HOLD_AT else Why.READY
 	elif counts:
 		why = Why.MAPS if waits and _left <= _waits_at() else Why.COUNT
+	if why == Why.MAPS:
+		_wait_left -= delta
 	_tell(why)
-	if _start_now or (counts and _left <= 0.0) or (short and _ready_left <= 0.0):
+	if _start_now or (not held and ((counts and _left <= 0.0) or (short and _ready_left <= 0.0))):
 		_start_now = false
 		game.time_left = 0.0
 		game.start_round()
@@ -315,6 +354,9 @@ func _tick_count(n: int, held: bool, waits: bool, delta: float) -> bool:
 		_counted = n
 		return false
 	var length := _length()
+	if _left < 0.0:
+		_hold_left = PH.LOBBY_HOLD
+		_wait_left = PH.LOBBY_LOAD_WAIT
 	if _left < 0.0 or n > _counted:
 		_left = length
 		if length >= 3.0:
@@ -408,7 +450,7 @@ func _press(what: int) -> void:
 		return
 	game.rules.sign_of_life(id)
 	var lobby: bool = game.phase == PH.Phase.LOBBY
-	if not lobby and not game.ready_counts():
+	if not _asks(): # (it was on its way when the round began)
 		return
 	if what == Press.START and lobby and game.match_host.runs(id):
 		print("[PH] %s starts the round" % p.display_name)

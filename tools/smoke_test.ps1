@@ -71,7 +71,8 @@
 #   Scenario LB: the lobby (1.29.0) - everybody ready starts the round early, taking it back stops that, somebody away does not
 #               block it; who hunts next is told before the round and then does hunt, not the same player twice; pressed on the
 #               round-over screen it ends that early; another map and night at once are one build, which the players finish
-#               before the server; the countdown holds while the Match menu is open.
+#               before the server; the countdowns are 25 s before a match and 10 s between rounds and hold while the Match menu is
+#               open; a press while the server still builds its map stands, and the screen says who is still loading.
 #   Scenario VO: voice chat (1.24.0) - a talking prop (--voice-test=FILE is its microphone) is heard by the players
 #               near it, from its place, and the sound that arrives is more than silence.
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
@@ -1266,14 +1267,15 @@ if ($Only -eq "" -or $Only -eq "LB") {
     # Bea is the last one to press, when Dan is away already; takes it back, and presses again.
     $b = Start-Godot "LB_bea" (@("--name=Bea", "--bot-ready=26,28,31", "--bot-vote=6") + $opts)
     $c = Start-Godot "LB_cid" (@("--name=Cid", "--bot-ready") + $opts)
-    # meanwhile a second server: who runs the match opens its settings while the round counts down
+    # meanwhile a second server with the game's own countdowns (-1): who runs the match opens its settings while the round
+    # counts down, and presses the key as soon as her map is there; the server is slower than her PC, Fay's is slower still.
     $s2 = Start-Godot "LB_hold_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$($port + 200)", "--map=4", "--autostart=2",
-        "--lobby-countdown=14", "--hide-time=3", "--hunt-time=5", "--last-stand=0", "--quit-after-rounds=1", "--quit-after=70")
-    Start-Sleep -Seconds 2
-    $opts2 = @("--join=127.0.0.1", "--port=$($port + 200)", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=66")
-    $h = Start-Godot "LB_hold_eve" (@("--name=Eve", "--open-menu=5", "--menu-closes=9") + $opts2)
+        "--lobby-countdown=-1", "--hide-time=3", "--hunt-time=5", "--last-stand=0", "--slow-build=5", "--quit-after-rounds=2", "--quit-after=140")
+    Wait-Text $s2 "built map" 40
+    $opts2 = @("--join=127.0.0.1", "--port=$($port + 200)", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=135")
+    $h = Start-Godot "LB_hold_eve" (@("--name=Eve", "--bot-ready=map", "--open-menu=5", "--menu-closes=12") + $opts2)
     Wait-Text $s2 "Eve joined" 40
-    $h2 = Start-Godot "LB_hold_fay" (@("--name=Fay") + $opts2)
+    $h2 = Start-Godot "LB_hold_fay" (@("--name=Fay", "--slow-build=14") + $opts2)
     $all = @($s, $x, $a, $b, $c, $s2, $h, $h2)
     Wait-All $all 150
     Show $all
@@ -1309,7 +1311,13 @@ if ($Only -eq "" -or $Only -eq "LB") {
     }
     Check ($st -match "(?s)Map vote: School wins.*our map is there, 3 of 3 players had theirs before us") "LB: the players did not build the map while the server did"
     $ht = Read-Log $s2
-    Check ($ht -match "(?s)lobby countdown: 14 s \(2 players\).*Match menu is open: the countdown holds.*Match menu is closed.*phase -> Hiding") "LB: the countdown did not hold while the Match menu was open"
+    $hl = $ht -split "phase -> Hiding"
+    Check ($hl[0] -match "(?s)lobby countdown: 25 s \(2 players\).*Match menu is open: the countdown holds.*Match menu is closed") "LB: before a match the countdown was not 25 s, or did not hold while the Match menu was open"
+    Check ($hl.Count -eq 3 -and $hl[1] -match "lobby countdown: 10 s \(2 players\)") "LB: between two rounds the countdown was not 10 s"
+    # Eve's press in the new map stands while the server still builds its own (1.5 s used to be all it got), and she is told who is behind
+    $el = ((Read-Log $h) -split "phase -> Lobby")[-1]
+    Check ($el -match "(?s)Waiting for the server to load \| \S+ start now, for everybody.*Waiting for Fay to load \| \S+ start now, for everybody") "LB: Eve was not told that the server, then Fay, is still loading"
+    Check ($el -notmatch "(?s)start now, for everybody.*I'm ready") "LB: Eve's press was forgotten while the server built its map"
     foreach ($r in $all) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "LB: $($r.Name) had script errors" }
 }
 

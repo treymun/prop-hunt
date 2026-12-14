@@ -143,7 +143,9 @@ var _autostart := 0 # start automatically once this many players are in (0 = off
 var lobby_countdown := -1.0 # server: countdown length for every round, -1 = the normal ones (LobbyDesk._length)
 var round_began_ms := 0 # server: when the last round began
 var _over_t := 0.0 # server: s since the round (or the match) ended...
-var _over_film := 0.0 # ...and how long the play of the round runs in that time
+var _over_film := 0.0 # ...how long the play of the round runs in that time...
+var _over_len := 0.0 # ...and the whole time, when not everybody is ready before
+var _over_early := false
 var _reload_seq := {} # server: peer id -> number of the AK reload in progress (a cancelled one is ignored)
 var _last_spawn_pair := -1 # server: the spawn pair the last round used (the next one picks another)
 var infection := false # host option (synced): found props turn into hunters, the last survivor gets the rifle
@@ -471,6 +473,7 @@ func _rebuild_soon() -> void:
 		_rebuild_t = 0.0
 		_rebuild_frames = 0
 	_rebuild_pending = true
+	lobby.building()
 	lobby.heard.call_deferred() # (map and night come together: say what both are)
 
 
@@ -659,14 +662,18 @@ func _process(delta: float) -> void:
 			if time_left <= 0.0:
 				_end_round(PH.Team.PROP, "Time's up - the props survived%s!" % (" the infection" if _infected_round else ""))
 		PH.Phase.ROUND_OVER, PH.Phase.MATCH_OVER:
-			time_left -= delta
 			_over_t += delta
-			if lobby.everybody_ready() and ready_counts(): # nobody wants to wait: a last look and on
+			time_left = _over_len - _over_t
+			var early := false
+			if lobby.everybody_ready() and _over_t >= _over_film + RoundMoments.HEADLINE - 0.3: # nobody wants to wait: a last look and on
 				var least := maxf(_seen_enough() - _over_t, 0.0)
 				if least < time_left - 0.1:
-					print("[PH] everybody is ready: the %s screen ends early (in %.1f s, not %.1f s)" % [
-						PH.phase_name(phase).to_lower().replace("round over", "round-over"), least, time_left])
+					early = true
+					if not _over_early:
+						print("[PH] everybody is ready: the %s screen ends early (in %.1f s, not %.1f s)" % [
+							PH.phase_name(phase).to_lower().replace("round over", "round-over"), least, time_left])
 					time_left = least
+			_over_early = early
 			if time_left <= 0.0:
 				_return_to_lobby()
 
@@ -1097,11 +1104,13 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 		Settings.save()
 
 
-func _change_map(id: int) -> void:
+## `said`: the players have just been told which one (the vote).
+func _change_map(id: int, said := false) -> void:
 	if id == map_id:
 		return
 	map_id = id
-	_feed.rpc("Map: %s" % MapBuilder.map_name(id))
+	if not said:
+		_feed.rpc("Map: %s" % MapBuilder.map_name(id))
 	var i := 0
 	for p in all_players():
 		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
@@ -1304,11 +1313,6 @@ func _seen_enough() -> float:
 	return _over_film + (RoundMoments.VOTE_AT if _over_film <= 0.0 else RoundMoments.HEADLINE) + PH.ROUND_VOTE_LEAST
 
 
-## Server: may players say already that they are ready for the next round? (Once the play of the round is over.)
-func ready_counts() -> bool:
-	return _over_t >= _over_film + RoundMoments.HEADLINE - 0.3
-
-
 func start_round() -> void:
 	if not multiplayer.is_server() or phase != PH.Phase.LOBBY:
 		return
@@ -1428,6 +1432,8 @@ func start_round() -> void:
 func _set_phase(p: int, duration: float) -> void:
 	phase = p
 	time_left = duration
+	_over_len = duration
+	_over_early = false
 
 
 func _quit_after_rounds() -> void:
@@ -1735,11 +1741,11 @@ func _return_to_lobby() -> void:
 		if winner >= 0:
 			_feed.rpc("Map vote: %s wins!" % MapBuilder.map_name(winner))
 			if winner != map_id:
-				_change_map(winner)
+				_change_map(winner, true)
 	elif MapBuilder.count() > 1: # nobody voted: rotate to a different random map
 		var next := (map_id + randi_range(1, MapBuilder.count() - 1)) % MapBuilder.count()
 		_feed.rpc("No map votes - next map: %s" % MapBuilder.map_name(next))
-		_change_map(next)
+		_change_map(next, true)
 	if _pending_night >= 0: # night was toggled mid-round; rebuild now that the round is over
 		var want_night := _pending_night == 1
 		_pending_night = -1

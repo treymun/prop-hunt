@@ -14,9 +14,7 @@ var _all_ready := false
 var _grid: HBoxContainer
 var _cols: Array[VBoxContainer] = []
 var _rows: Array[Row] = []
-var _hunt: HBoxContainer
-var _hunt_tag: Label
-var _hunt_names: Label
+var _hunt: Label # "You hunt next!" (the others have their tag in the list)
 var _facts: Label
 var _shown: Array = []
 
@@ -47,18 +45,9 @@ func _ready() -> void:
 		_grid.add_child(c)
 		_cols.append(c)
 	col.add_child(UiTheme.scribble(250, Color(UiTheme.INK, 0.35), 10))
-	_hunt = HBoxContainer.new()
-	_hunt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hunt.add_theme_constant_override("separation", 10)
-	col.add_child(_hunt)
-	_hunt_tag = UiTheme.dymo_label("Next hunters", 15, UiTheme.RED)
-	_hunt_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_hunt.add_child(_hunt_tag)
-	_hunt_names = MomentCards._marker(_hunt, 21, UiTheme.INK)
-	_hunt_names.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_hunt_names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hunt_names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hunt_names.custom_minimum_size.x = 120.0
+	_hunt = MomentCards._marker(col, 21, UiTheme.RED)
+	_hunt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_hunt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts = MomentCards._body(col, 18, UiTheme.INK_SOFT)
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -103,11 +92,8 @@ func update(facts: String, talking: Dictionary) -> void:
 		_all_ready = all
 		_count.add_theme_stylebox_override("normal", UiTheme.dymo_box(10, 2, UiTheme.GREEN if all else UiTheme.DYMO))
 	var hunt := next_hunters(game)
-	_hunt.visible = hunt[1] != ""
-	_hunt_tag.visible = hunt[0] != ""
-	_hunt_tag.text = str(hunt[0]).to_upper()
-	_hunt_names.text = hunt[1]
-	_hunt_names.label_settings.font_color = UiTheme.RED if hunt[0] == "" else UiTheme.INK
+	_hunt.visible = hunt[0] == "" and hunt[1] != ""
+	_hunt.text = hunt[1]
 	_facts.text = facts
 	var fits := get_combined_minimum_size() # (a panel grows with its text by itself, but never gets smaller again)
 	if size != fits:
@@ -176,10 +162,10 @@ class Row extends PanelContainer:
 		_name.text = who
 		_name.modulate.a = 0.5 if state == AWAY else 1.0
 		_state.text = "away" if state == AWAY else "loading..." if loading else ""
-		_state.visible = _state.text != ""
+		_state.visible = _state.text != "" and not hunts # (there is room for one thing)
 		_tag.text = tag
-		_tag.visible = tag != "" and not hunts and not _state.visible # (there is room for one thing)
-		_hunts.visible = hunts and not _state.visible
+		_tag.visible = tag != "" and not hunts and not _state.visible
+		_hunts.visible = hunts
 		_tick.mine = mine
 		_tick.set_state(state, ticked)
 
@@ -302,10 +288,12 @@ class Strip extends PanelContainer:
 			return ["A round needs %d players" % PH.MIN_ROUND_PLAYERS, "",
 				"Esc > Match adds practice bots, or wait for friends" if g.match_host.mine_all() else "Wait for somebody to join"]
 		var sec := ceili(g.time_left)
+		var missing := desk.missing()
 		var head := ""
 		match why:
 			LobbyDesk.Why.BUILD:
-				head = "The map is being set up..."
+				head = "Waiting for %s to load" % (Net.player_name(1) if Net.players.has(1) else "the server") \
+					if g.map_is_built() and not g.multiplayer.is_server() else "The map is being set up..."
 			LobbyDesk.Why.COUNT:
 				head = "Round starts in %d" % sec if sec > 0 else "The round is about to start"
 			LobbyDesk.Why.READY:
@@ -316,8 +304,20 @@ class Strip extends PanelContainer:
 				var slow: Array = (desk.board["loading"] as Array).filter(func(id: int) -> bool: return id != me)
 				head = "Waiting for %s to load" % (Net.player_name(slow[0]) if slow.size() == 1 else "%d players" % slow.size() if slow.size() > 1 else "everybody")
 			_:
-				head = "Start when you like" if runs else "Waiting for everybody to be ready"
+				var who := missing.map(func(p: Node) -> String: return p.display_name)
+				if not ready:
+					who.append("you")
+				var last: String = who.pop_back() if not who.is_empty() else ""
+				head = "Waiting for " + (last if who.is_empty() else "%s and %s" % [", ".join(who), last])
+				if runs and not ready:
+					head = "Start when you like"
+				elif last == "":
+					head = "Everybody is ready"
+				elif who.size() > 2 or head.length() > 46:
+					head = "Waiting for %d players to be ready" % (who.size() + 1)
 		var alone: bool = g.all_players().all(func(p: Node) -> bool: return p.peer_id == me or BotLauncher.is_bot_name(p.display_name))
 		if runs and (ready or alone):
-			return [head, key, "start now" if alone or not ready else "press again to start now, for everybody"]
+			return [head, key, "start now" if alone else "start now, for everybody"]
+		if runs:
+			return [head, key, "I'm ready  ·  twice: start for everybody"]
 		return [head, key, "you're ready  ·  press again to take it back" if ready else "I'm ready"]
