@@ -371,11 +371,12 @@ func _tick_count(n: int, held: bool, waits: bool, delta: float) -> bool:
 
 
 ## The short countdown: runs while everybody who is here is ready. Somebody away never stops it. Somebody whose map is
-## still being built is given PH.LOBBY_READY_WAIT (`slow`) and then joins a round that has begun.
+## still being built is given PH.LOBBY_READY_WAIT (`slow`) and then joins a round that has begun, if there are enough others.
 func _tick_ready(here: Array, enough: bool, held: bool, slow: bool, delta: float) -> bool:
 	var all := enough and here.any(func(p: Node) -> bool: return _pressed.has(p.peer_id))
 	if all:
-		all = here.all(func(p: Node) -> bool: return _is_set(p) or _loads(p) >= PH.LOBBY_READY_WAIT)
+		all = here.all(func(p: Node) -> bool: return _is_set(p) or _loads(p) >= PH.LOBBY_READY_WAIT) \
+			and here.filter(_is_set).size() >= mini(here.size(), PH.MIN_ROUND_PLAYERS) # (no round for one and somebody who still loads)
 	if not all:
 		if _ready_left >= 0.0:
 			print("[PH] not everybody is ready any more: the short countdown stopped")

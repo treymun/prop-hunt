@@ -399,12 +399,13 @@ Barrel, Cactus). Keep to it when you add something.
 
 ### Rules of the 1.29.0 features
 - **The lobby (`LobbyDesk`, node `Lobby` of the game).** The server counts in `tick()`; `board` is synced with the phase and is all the screens know.
-  - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and from the end of a round on; again = not yet (during the play of
-    the round, when no tick is on the screen, it can only say yes). Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or
-    without `--autostart`. For whoever runs the match the second press in the lobby starts at once. Somebody away never blocks it; somebody still
-    loading does for `LOBBY_READY_WAIT` (5 s after the server has its map). Practice bots are always ready, dumb `--bot` clients never (unless
-    `--bot-ready`), and bots alone start nothing. Pressed by everybody on the round-over screen it ends early (and gets its time back when somebody
-    takes it back), but never before the play of the round is over and the votes were up for `ROUND_VOTE_LEAST` (`game._seen_enough`).
+  - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and from the end of a round on; again = not yet (during the play of the round,
+    when no tick is on the screen, it can only say yes). Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or without
+    `--autostart`. For whoever runs the match the second press in the lobby starts at once. Somebody away never blocks it; somebody still loading does
+    for `LOBBY_READY_WAIT` (5 s after the server has its map), or until they are there if only one other is ready. Practice bots are always ready,
+    dumb `--bot` clients never (unless `--bot-ready`), and bots alone start nothing. Pressed by everybody on the round-over screen it ends early (and
+    gets its time back when somebody takes it back), but never before the play of the round is over and the votes were up for `ROUND_VOTE_LEAST`
+    (`game._seen_enough`).
   - *A press shows at once* (`_echo`) and stands until the server has answered. While it builds its map it cannot: `board.why` is `BUILD` then, and
     what the board says about others is old. Players usually finish first, so every line must be true for somebody who already walks around.
   - *Countdown:* 25 s before a match (starts over when somebody joins), `LOBBY_NEXT_COUNTDOWN` between rounds, counted from when the maps

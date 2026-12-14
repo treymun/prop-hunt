@@ -1314,6 +1314,7 @@ if ($Only -eq "" -or $Only -eq "LB") {
     $hl = $ht -split "phase -> Hiding"
     Check ($hl[0] -match "(?s)lobby countdown: 25 s \(2 players\).*Match menu is open: the countdown holds.*Match menu is closed") "LB: before a match the countdown was not 25 s, or did not hold while the Match menu was open"
     Check ($hl.Count -eq 3 -and $hl[1] -match "lobby countdown: 10 s \(2 players\)") "LB: between two rounds the countdown was not 10 s"
+    Check ($hl[1] -notmatch "everybody is ready") "LB: one who is ready and one who still loads were taken for everybody"
     # Eve's press in the new map stands while the server still builds its own (1.5 s used to be all it got), and she is told who is behind
     $el = ((Read-Log $h) -split "phase -> Lobby")[-1]
     Check ($el -match "(?s)Waiting for the server to load \| \S+ start now, for everybody.*Waiting for Fay to load \| \S+ start now, for everybody") "LB: Eve was not told that the server, then Fay, is still loading"
