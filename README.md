@@ -8,7 +8,7 @@ A multiplayer game made with Godot 4.7, for a group of friends or on your own wi
 - **Free for All** - everyone for themselves.
 - **Hold the Room** - one room counts at a time. Keep the others out of it; after 45 seconds it is another room's turn.
 - **Bomb** - one life a round. One side plants the bomb at A or B, the other stops them or makes it safe.
-- **Zombies** - one to four people against wave after wave. Earn points, buy guns, open ways, drink something strange.
+- **Zombies** - you and your friends against wave after wave (best with one to four). Earn points, buy guns, open ways, drink something strange.
 
 The host picks the mode under **Esc > Match** (or types `/mode zombies`). **Practice vs bots** asks what you want to play.
 

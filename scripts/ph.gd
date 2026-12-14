@@ -23,9 +23,9 @@ static func mode_from_name(t: String) -> int:
 
 const MODE_KEYS := ["prophunt", "tdm", "ffa", "room", "bomb", "zombies"]
 const MODE_LINES := ["Hide as a thing, or find who did", "Red against Blue, first team to the kill limit", "Everyone for themselves",
-	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the waves together, 1 to 4 players"]
+	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the waves together. Best with 1 to 4 players"]
 const MODE_LEAST := [2, 2, 2, 2, 2, 1] # players a round needs
-const MODE_MOST := [16, 12, 12, 12, 12, 4] # ...and how many can play
+const MODE_MOST := [16, 12, 12, 12, 12, 4] # ...and how many it is made for (practice bots stop there; friends are never turned away)
 const RED := 1
 const BLUE := 2
 const SIDE_NAMES := ["", "Red", "Blue"]
