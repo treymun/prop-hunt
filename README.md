@@ -12,6 +12,9 @@ A multiplayer game made with Godot 4.7, for a group of friends or on your own wi
 
 The host picks the mode under **Esc > Match** (or types `/mode zombies`). **Practice vs bots** asks what you want to play.
 
+**Make your own rules:** every mode has its own settings on that page: health, speed, healing, guns, ammo, only headshots, friendly fire, how long and how far to play, the bomb's times,
+how many zombies and how strong, and more. Changed ones turn red, one button brings the standard rules back. In the chat: `/rules` shows them, `/rule health 150` changes one.
+
 ## Playing with friends
 1. One person hosts: open the game, type a name, click **Host game**.
 2. Friends on the same network see the game under **Games on your network** on the main menu (the host's

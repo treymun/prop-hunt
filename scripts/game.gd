@@ -1115,7 +1115,8 @@ func rules_chosen() -> void:
 func _take_rules(what: int) -> void:
 	now_rules = MatchRules.only(own_rules, what)
 	var told := MatchRules.told(what, now_rules)
-	if not told.is_empty():
+	print("[PH] rules: %s" % ("the standard ones" if told.is_empty() else ", ".join(told)))
+	if not told.is_empty() and what == 0: # (a fight shows them during its countdown)
 		_feed.rpc("Own rules: %s%s" % [", ".join(told.slice(0, 4)), " and %d more (/rules in chat)" % (told.size() - 4) if told.size() > 4 else ""])
 
 
@@ -2946,6 +2947,13 @@ func _chat_command(sender: int, text: String) -> void:
 	if cmd == "login" or cmd == "admin":
 		_admin_login(sender, arg)
 		return
+	if cmd == "rules": # everybody may know them
+		var now := phase != PH.Phase.LOBBY
+		var told := MatchRules.told(fight.mode if now else mode, now_rules if now else MatchRules.only(own_rules, mode))
+		_chat_reply(sender, "%s: %s." % [PH.MODE_NAMES[fight.mode if now else mode], "the standard rules" if told.is_empty() else ", ".join(told)])
+		if match_host.runs(sender):
+			_chat_reply(sender, "Change one with /rule <name> <value>: " + ", ".join(MatchRules.of(mode).map(func(r: Dictionary) -> String: return r["key"])) + ". /rule standard puts all of them back.")
+		return
 	if not match_host.runs(sender):
 		_chat_reply(sender, "Only %s or an admin can use commands%s." % ["the host" if lobby_host == 0 else Net.player_name(lobby_host),
 			" (/login <password>)" if dedicated else ""])
@@ -2988,10 +2996,6 @@ func _chat_command(sender: int, text: String) -> void:
 				_chat_reply(sender, "Use /mode " + ", ".join(PH.MODE_KEYS) + ".")
 			else:
 				match_host.change(sender, "mode", m)
-		"rules":
-			var told := MatchRules.told(mode, MatchRules.only(own_rules, mode))
-			_chat_reply(sender, "%s: %s." % [PH.MODE_NAMES[mode], "the standard rules" if told.is_empty() else ", ".join(told)])
-			_chat_reply(sender, "Change one with /rule <name> <value>: " + ", ".join(MatchRules.of(mode).map(func(r: Dictionary) -> String: return r["key"])) + ". /rule standard puts all of them back.")
 		"rule":
 			var at := arg.rfind(" ")
 			var r := MatchRules.meant(mode, arg.substr(0, at) if at > 0 else arg)

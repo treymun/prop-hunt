@@ -1590,6 +1590,12 @@ if ($Only -eq "" -or $Only -eq "GN") {
     $p.WaitForExit(240000) | Out-Null
     if (-not $p.HasExited) { $p.Kill() }
     Check ((Read-Log @{ Log = $log }) -match "nav check: OK") "GN: a map changed after its floor was baked: run tools/nav_bake.gd (see GN_nav.log)"
+    $log = Join-Path $logs "GN_perch.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/perch_check.gd", "--") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(240000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    Check ((Read-Log @{ Log = $log }) -match "perch check: OK") "GN: there is a place where no zombie can get at you (see GN_perch.log)"
 }
 
 # One fight with practice bots on a dedicated server: the server first, then the bots.
@@ -1641,6 +1647,35 @@ if ($Only -eq "" -or $Only -eq "GM") {
     Check ($t -match "bomb: (Red|Blue) wins round 2 ") "GM: no second round of Bomb"
     Check ($t -match "fight over: (Red|Blue) wins 2 to [01]") "GM: the Bomb fight had no winner"
     foreach ($r in ($a + $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "GM: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario MR: rules of their own for every mode (MatchRules)
+if ($Only -eq "" -or $Only -eq "MR") {
+    $a = Start-Fight "MR_tdm" "tdm" 0 4 90 @("--quit-after-rounds=1", "--rules=tdm/goal=5,tdm/health=200,tdm/friendly=1,tdm/guns=5,tdm/speed=9999")
+    Wait-All $a 100
+    $b = Start-Fight "MR_zombies" "zombies" 5 2 120 @("--quit-after-rounds=1", "--rules=zombies/start=2,zombies/last=1,zombies/level=0,zombies/cash=5000,zombies/doors=1")
+    Wait-All $b 130
+    # the first one in may change them, with sense; the second one may not
+    $port = 33000 + (Get-Random -Maximum 1900)
+    $c = @(Start-Godot "MR_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=0", "--mode=tdm", "--autostart=9", "--quit-after=32"))
+    Start-Sleep -Seconds 2
+    $c += Start-Godot "MR_first" @("--join=127.0.0.1", "--port=$port", "--name=First", "--bot", "--bot-chat=/rule_health_9999|/rule_respawn_5|/rules", "--quit-on-disconnect", "--quit-after=20")
+    Start-Sleep -Seconds 4
+    $c += Start-Godot "MR_second" @("--join=127.0.0.1", "--port=$port", "--name=Second", "--bot", "--bot-chat=/rule_health_150|/rules", "--quit-on-disconnect", "--quit-after=20")
+    Wait-All $c 50
+    Show @($a[0], $b[0], $c[0])
+    $t = Read-Log $a[0]
+    Check ($t -match "rules: .*Health: 200") "MR: the Team Deathmatch did not take its own rules"
+    Check ($t -notmatch "9999") "MR: a speed of 9999 % was let through"
+    Check ($t -match "fight over: (Red|Blue) wins 5 to \d") "MR: the first team to 5 did not win"
+    $t = Read-Log $b[0]
+    Check ($t -match "horde: wave 2, ") "MR: the Zombies did not start with wave 2"
+    Check ($t -match "fight over: ") "MR: a game of one wave never ended"
+    $t = Read-Log $c[0]
+    Check ($t -match "First set tdm/health to 300") "MR: the first player could not change a rule, or 9999 was not cut to 300"
+    Check ($t -notmatch "Second set ") "MR: the second player could change a rule"
+    Check ((Read-Log $c[2]) -match "Team Deathmatch: .*Health: 300") "MR: the second player was not told the rules"
+    foreach ($r in ($a + $b + $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error|no rule ") "MR: $($r.Name) had script errors or asked for a rule that does not exist" }
 }
 
 # ---------------- Scenario ZO: Zombies

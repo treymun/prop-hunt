@@ -263,12 +263,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not,
    the picture after the camera key (Pat has a small window), how the duel ends for everybody. IN also checks that a found prop who hunts in a moment sees hunters only.
    Since 1.30.0: GN the baked floors still fit the maps; GM the shooter modes, bots against bots (even sides, no shots at the own side, a result, back to prop
-   hunt, the room moves on, the bomb is planted); ZO Zombies (waves, shopping, joining late, the big one, going down, the end). Z also checks `LagComp.ray_person`.
+   hunt, the room moves on, the bomb is planted); ZO Zombies (waves, shopping, joining late, the big one, going down, the end); MR rules of their own for a mode, who may change them;
+   GN also walks every map for places where no zombie can get at you (`tools/perch_check.gd`). Z also checks `LagComp.ray_person`.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` / `-Only DU` / `-Only GN` / `-Only GM` / `-Only ZO` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` / `-Only DU` / `-Only GN` / `-Only GM` / `-Only ZO` / `-Only MR` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -432,6 +433,12 @@ Barrel, Cactus). Keep to it when you add something.
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
 
 ### Rules of the 1.30.0 features
+- **Match rules** (`MatchRules`, `scripts/match_rules.gd`): one table of everything the host can change about each mode. The Match page, `/rule`, `/rules`, what the server
+  accepts, what is saved and the modes themselves all read it. A new rule = one line there (key, text, kind, standard value, limits) and `game.rule("key")` where it counts;
+  it must be asked for only in modes that have it ("no rule X in MODE" in the log otherwise; a rule of several modes needs a line in each).
+  The standard values ARE the game's balance: they come from `PH`, so prop hunt without changes is what it always was. `own_rules` is the host's choice (only what differs),
+  `now_rules` the copy the running round keeps until it ends. With own rules a Zombies game sets no record. Not to be mixed up with `game.rules` (`HouseRules`: kicks, votes).
+  Test: `--rules=tdm/health=200,zombies/start=5`.
 - **Two ways to ask for the mode.** `game.mode` is what the host picked (synced, what the *next* round plays); `fight.mode` is what runs *now* (0 = none).
   Ask `game.gunning()` in anything that belongs to a round. A new `PH.Mode` needs a name, key, line, least and most in `PH.MODE_*`, an icon is not needed.
 - **Prop hunt must not change.** Guns there read `PH.AK_*` and the like, go through `game.handle_shot` and never through `Arsenal`, `Gunner` or `Firefight`. In a
@@ -451,8 +458,10 @@ Barrel, Cactus). Keep to it when you add something.
     `--horde-look=DIR` photographs every one of them, then closes.
   - *The dark* (`HordeGloom`) changes exposure, a few stuttering lamps and the strongest lamps of small rooms (`LAMP_MOST`), never anything that belongs to
     one quality level, so that Low, Medium and High show the same. It puts everything back when the mode ends; a new map starts from its own light.
-  - *No safe spots:* whoever stands where no way leads (a rack, a container, a car) gets jumped at (`LEAP`: `_out_of_reach`, `_leap`, `_fly`). A beast off the
-    floor has `perch` > 0 and is left alone by the floor snap and the pushing.
+  - *No safe spots:* whoever stands where no way leads (a rack, a container, a car) gets jumped at (`LEAP`: `_out_of_reach`, `_leap`, `_fly`; which jumps work says
+    `HordePlan.way_up`). Where no jump leads either, they dig in and climb out behind you (`DIG`, after `DIG_WAIT` s; `HordePlan.beside`). Gaps between furniture a person
+    fits through and the baked floor does not are links in `HordePlan.GAPS`. `godot --headless --path . -s tools/perch_check.gd -- [--maps=0,5] [--list] [--ways]` finds every
+    place left over. Run it after a change to a map. A beast off the floor has `perch` > 0 and is left alone by the floor snap and the pushing.
   - *Never empty-handed:* after each wave and after getting up the pistol has at least `PISTOL_LEAST` rounds.
 - **Springs** that move bodies (`HunterBody._spring`) take long frames in small steps. A plain `v += ...` explodes when a far body is only stepped every few frames.
 - **Test switches:** `--mode=tdm|ffa|room|bomb|zombies`, `--goal=N`, `--fight-time=S`, `--ready-time=S`, `--side=red|blue`, `--spawn-pair=N`, `--wave=N`, `--cash=N`, `--doors=255`,

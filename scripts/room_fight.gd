@@ -160,6 +160,7 @@ func _move() -> void:
 		_order.append(spot)
 	next = -1
 	_clock = float(fight.game.rule("stay"))
+	left = ceili(_clock)
 	holder = 0
 	fought = false
 	_said = 0

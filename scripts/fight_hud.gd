@@ -484,7 +484,7 @@ func _draw_round() -> void:
 		return
 	var come := 1.0 - pow(1.0 - clampf(t / 0.3, 0.0, 1.0), 3.0)
 	var a := clampf((4.8 - t) / 0.4, 0.0, 1.0)
-	var at := Vector2(size.x * 0.5, size.y * 0.30)
+	var at := Vector2(size.x * 0.5, size.y * (0.30 if _dead_t <= 0.0 else 0.335)) # (below who got you)
 	var w := maxf(_wide(_round[0], 60, true) + 110.0, 420.0)
 	draw_set_transform(at, deg_to_rad(-1.5), Vector2.ONE * lerpf(1.25, 1.0, come))
 	if a >= 1.0:
@@ -514,9 +514,27 @@ func _draw_count(me: Node, f: Firefight) -> void:
 	var left: float = game.time_left
 	var n := ceili(left)
 	var fr := n - left
-	_text(c + Vector2(0, -86), PH.MODE_NAMES[f.mode], 52, UiTheme.PAPER, 10, true, 1)
+	if _banner[0] == "" or float(_banner[2]) > 3.2: # (news takes the place of the title)
+		_text(c + Vector2(0, -86), PH.MODE_NAMES[f.mode], 52, UiTheme.PAPER, 10, true, 1)
 	var who := f.start_line(me)
-	_text(c + Vector2(0, -46), who[0], 27, who[1], 8, true, 1)
+	if f.teams() and me.side > 0: # on a patch of their side's colour (blue letters got lost on the walls and between the names)
+		var w := _wide(who[0], 27, true) + 44.0
+		_patch(Rect2(c.x - w * 0.5, c.y - 72, w, 40), PH.SIDE_COLORS[me.side].darkened(0.1), me.side)
+		_text(c + Vector2(0, -43), who[0], 27, Color.WHITE, 0, true, 1)
+	else:
+		_text(c + Vector2(0, -46), who[0], 27, who[1], 8, true, 1)
+	if not game.now_rules.is_empty():
+		var told := MatchRules.told(f.mode, game.now_rules)
+		if told.size() > 5:
+			var more := told.size() - 4
+			told = told.slice(0, 4)
+			told.append("and %d more (/rules in chat)" % more)
+		var wide := 0.0
+		for line in told:
+			wide = maxf(wide, _wide(line, 19))
+		draw_style_box(_paper, Rect2(c.x - wide * 0.5 - 22, c.y + 84, wide + 44, told.size() * 25 + 18))
+		for i in told.size():
+			_text(c + Vector2(0, 112 + i * 25), told[i], 19, UiTheme.INK, 0, false, 1)
 	if n >= 1 and n <= 9:
 		_text(c + Vector2(0, 62), str(n), roundi(lerpf(128.0, 92.0, clampf(fr * 3.0, 0.0, 1.0))), UiTheme.FLUORO if n <= 3 else UiTheme.PAPER, 14, true, 1)
 

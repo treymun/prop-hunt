@@ -2125,3 +2125,13 @@ is one of six modes now and has not changed: its numbers, guns and rules are its
 - **Sounds and voices** are new ones from ElevenLabs, the zombies, guns and shop things from Tripo. All of it is in the project; nothing is asked for while playing.
 - **Found while testing and fixed:** zombies could not reach racks, containers and cars (cheap safe spots); a second Zombies game in a row had no dark mood; a white corridor of the Warehouse was as
   bright as day; bots without rounds stood still; the chat lay over the points; moving bodies near lamps halved the frame rate (they throw no shadow in Zombies).
+
+## 2026-12-14 - 1.30.0: rules of your own, and nowhere to hide from the dead (Claude; `fps-modes`)
+Owner: "can you give more options for the person changing match settings? like more options and more control over each mode".
+- **Match page:** every mode has its own box of settings (11 to 14 for a shooter mode, 17 for Zombies, 10 for prop hunt): health, healing, speed, guns, ammo, heads only, friendly fire, goal, time, respawn,
+  the bomb's times, how many zombies, how strong and how fast, first and last wave, points, presents. Changed ones are red, one button goes back, choices are remembered.
+  The lobby card and the countdown show them, `/rules` tells everybody, `/rule health 150` changes one. The round that is running keeps the rules it began with.
+- **Zombies reach every place:** `tools/perch_check.gd` walks all six maps. They squeeze through narrow gaps, jump further, and dig themselves out behind whoever stands where nothing leads.
+- **Found while looking at films of the modes:** the line with your side got lost on bright walls (it has its colour behind it now), "Hold the ..." lay over the name of the mode, "Red wins" over who shot you.
+Checked: each mode with changed rules in bot games, a server with two people in the chat (the first may, the second may not, values are kept in their limits, all back when everybody left), films of all five modes.
+Not checked: real people.
