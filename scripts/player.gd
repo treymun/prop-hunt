@@ -1506,8 +1506,8 @@ func _toggle_free_cam() -> void:
 	if alive:
 		return
 	if restricted_view():
-		_game().notice("Out hunters can only watch the other hunters")
-		print("[PH] %s: free cam refused (out hunter)" % Net.local_name)
+		_game().notice("Out hunters can only watch the other hunters" if team == PH.Team.HUNTER else "You hunt in a moment: only the hunters to watch")
+		print("[PH] %s: free cam refused (%s)" % [Net.local_name, "out hunter" if team == PH.Team.HUNTER else "a hunter soon"])
 		return
 	free_cam_fast = false
 	watcher().next_view()
@@ -1532,9 +1532,10 @@ func free_cam_speed() -> float:
 
 ## Owner, when out: who we're following, or null for the free camera.
 ## A hunter who is out during a round watches only the other hunters (no free camera, no prop
-## labels), so they cannot call out hiding props to their team. Found props keep the full view.
+## labels), so they cannot call out hiding props to their team. Found props keep the full view, unless they hunt
+## themselves in a moment.
 func restricted_view() -> bool:
-	if alive or team != PH.Team.HUNTER:
+	if alive or not (team == PH.Team.HUNTER or (team == PH.Team.PROP and watch != null and watch.comes_back)):
 		return false
 	var ph: int = _game().phase
 	return ph == PH.Phase.HIDING or ph == PH.Phase.HUNTING
@@ -1562,7 +1563,7 @@ func spectate_target() -> Node:
 	if restricted_view() and is_multiplayer_authority():
 		if not _restricted_logged:
 			_restricted_logged = true
-			print("[PH] %s: out hunter - watching hunters only (%d to watch)" % [Net.local_name, living.size()])
+			print("[PH] %s: %s - watching hunters only (%d to watch)" % [Net.local_name, "out hunter" if team == PH.Team.HUNTER else "a hunter soon", living.size()])
 		if not living.is_empty() and spectate_id != _watch_logged:
 			var t: Node = Spectator.best(_game(), self, living)
 			for q in living:

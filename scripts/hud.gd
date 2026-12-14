@@ -1915,6 +1915,8 @@ func _help(me: Node, phase: int) -> String:
 			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s camera" % [
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
+		if me.team == PH.Team.PROP and me.restricted_view():
+			return "You'll be a hunter in a moment"
 		if game.mischief.is_ghost(me):
 			return "You are a ghost: %s flicker the lamps  ·  %s rattle what you look at  ·  %s / %s watch players  ·  %s camera" % [
 				_k("grenade"), _k("use"), _k("shoot"), _k("spectate_prev"), _k("free_cam")]
