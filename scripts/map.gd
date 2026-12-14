@@ -116,6 +116,14 @@ static func room_at(map_id: int, pos: Vector3) -> String:
 	return str(_def(map_id).get("outside_name", "Outside"))
 
 
+## The floor plan of that room: {"rect": Rect2}; {} outside of every room.
+static func room_rect(map_id: int, pos: Vector3) -> Dictionary:
+	for r in _def(map_id).get("room_names", []):
+		if pos.y >= float(r[2]) and pos.y <= float(r[3]) and (r[0] as Rect2).has_point(Vector2(pos.x, pos.z)):
+			return {"rect": r[0]}
+	return {}
+
+
 static func _def(id: int) -> Dictionary:
 	return defs()[clampi(id, 0, count() - 1)]
 

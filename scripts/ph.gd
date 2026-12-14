@@ -419,7 +419,9 @@ const DISGUISE_SERVER_SLACK := 2.5 # m the server allows over DISGUISE_RANGE + t
 const ADMIN_LOGIN_TRIES := 5 # wrong /login attempts per player before the server stops listening
 
 # Last Stand: when one prop is left (in a round that started with 2+), it gets a sniper rifle.
-const LAST_STAND_MIN_TIME := 45.0 # hunt clock is topped up to at least this, so the fight can happen
+const LAST_STAND_MIN_TIME := 60.0 # the hunt clock is topped up to at least this, so the fight can happen...
+const LAST_STAND_MAX_TIME := 90.0 # ...and cut to this, so it does not drag
+const LAST_STAND_SOLO_MIN := 45.0 # a round that began with one prop: topped up to this, never cut
 const LAST_STAND_SOLO_TIME := 30.0 # in a round that started with 1 prop, arm it when this much hunt time is left
 const SNIPER_DAMAGE := 100 # one shot takes down a full-health hunter
 const SNIPER_COOLDOWN := 1.5
@@ -496,3 +498,18 @@ const LOBBY_WORD_WAIT := 0.6 # the server builds its map once every PC has heard
 const ROUND_OVER_AFTER_FILM := 6.4 # the round-over screen next to the play of the round (ROUND_OVER_TIME without one)
 const ROUND_VOTE_LEAST := 3.0 # everybody ready on the round-over screen: the vote cards stay up this long all the same
 const MATCH_RESULTS_LEAST := 6.0 # ...and the match results this long
+
+# The duel (1.29.0, LastStand, DuelHud)
+const LAST_STAND_HEAD_START := 5.0 # s at its start: nobody can shoot or be hurt, the clock stands still
+const HEAD_START_SPEED := 1.15 # the sniper runs this much faster in that time, and does not get tired
+const CALL_QUIET := 20.0 # s without a shot from the sniper before the hunters are told the room
+const CALL_SHOWN := 5.0 # s the mark on that room stays
+const CALL_BIG_ROOM := 120.0 # m2: in a bigger one (and outdoors) they are told a place near the sniper instead...
+const CALL_LONG_ROOM := 16.0 # ...the same in long corridors...
+const CALL_AREA := 8.0 # ...not further away from the sniper than this
+const SNIPER_HIP_SPREAD := 3.0 # degrees without the scope, standing still (through the scope: none)
+const SNIPER_HIP_MOVING := 2.5 # more at sprint speed...
+const SNIPER_HIP_AIR := 2.5 # ...or in the air
+const SNIPER_HIP_MOST := 5.5
+const SNIPER_SCOPE_IN := 60.0 # (field of view) while the scope comes up the cone closes, from here on
+const SCOPED_MOVE := 0.5 # walking speed with the eye at the scope

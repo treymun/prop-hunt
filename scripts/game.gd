@@ -97,6 +97,7 @@ var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
 var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
+var duel: LastStand # the last prop's rifle against the hunters: head start, room calls
 var tumble: Tumble # shot fakes that fall over
 var rules: HouseRules # votes to kick, players who are away
 var lobby: LobbyDesk # who is ready, when the next round starts and who hunts in it
@@ -294,6 +295,10 @@ func _ready() -> void:
 	kit.name = "HunterKit"
 	kit.game = self
 	add_child(kit)
+	duel = LastStand.new()
+	duel.name = "Duel"
+	duel.game = self
+	add_child(duel)
 	rules = HouseRules.new()
 	rules.name = "HouseRules"
 	rules.game = self
@@ -574,7 +579,7 @@ func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
 			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
-			"motd", "Lobby:board"]:
+			"motd", "Lobby:board", "Duel:hold", "Duel:spare", "Duel:coming"]:
 		var np := NodePath(prop if ":" in prop else ".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -598,7 +603,7 @@ func _process(delta: float) -> void:
 	_layout_name_tags()
 	if not multiplayer.is_server():
 		# Smooth the clock between syncs; the server value overwrites this.
-		if phase != PH.Phase.LOBBY:
+		if phase != PH.Phase.LOBBY and not duel.holding():
 			time_left = maxf(time_left - delta, 0.0)
 		return
 	if _perf_log:
@@ -622,7 +627,8 @@ func _process(delta: float) -> void:
 					var who: Node3D = all_players()[0]
 					get_tree().create_timer(2.0).timeout.connect(func() -> void: tumble.test(who.global_position))
 		PH.Phase.HUNTING:
-			time_left -= delta
+			if not duel.holding(): # (the clock waits for the duel's head start)
+				time_left -= delta
 			for p in all_players():
 				if p.alive and p.team == PH.Team.PROP:
 					_match_survival[p.display_name] = float(_match_survival.get(p.display_name, 0.0)) + delta
@@ -631,6 +637,7 @@ func _process(delta: float) -> void:
 			_note_close_calls(delta)
 			jobs.tick(delta)
 			kit.tick(delta)
+			duel.tick(delta)
 			_auto_taunt_timer -= delta
 			if _auto_taunt_timer <= 0.0:
 				_auto_taunt_timer = 1.0
@@ -687,7 +694,7 @@ func _update_music() -> void:
 		kind = "hunt_loop"
 	if phase == PH.Phase.HIDING and _hide_file:
 		kind = "hide_loop" # a recorded hiding cue, when one is in assets/sfx
-	if last_stand_id != 0 and phase == PH.Phase.HUNTING:
+	if last_stand_id != 0 and phase == PH.Phase.HUNTING and not duel.waits():
 		kind = "" # the Last Stand loop takes the mix
 	_update_music_layers(kind)
 	if kind == _music_kind:
@@ -784,7 +791,7 @@ func _update_music_layers(kind: String) -> void:
 func _update_last_stand_music() -> void:
 	if phase != PH.Phase.HUNTING or not last_stand_on:
 		_stop_last_stand_music()
-	elif last_stand_id != 0:
+	elif last_stand_id != 0 and not duel.waits():
 		# last_stand_id == 0 while hunting can just mean the sync hasn't arrived yet; the
 		# reliable laststand notification may already have started the loop - don't stop it.
 		_play_last_stand_music()
@@ -1059,6 +1066,7 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 					armed_prop.armed = false
 					armed_prop.ammo = 0
 				last_stand_id = 0
+				duel.reset()
 		"found_join":
 			found_join = bool(value)
 			Settings.host_found_join = found_join
@@ -1416,6 +1424,7 @@ func start_round() -> void:
 	_round_had_props = n - hunters > 0
 	_round_props_start = n - hunters
 	last_stand_id = 0
+	duel.reset()
 	_snipes = 0
 	status_text = ""
 	_set_phase(PH.Phase.HIDING, hide_time)
@@ -1446,6 +1455,7 @@ func _end_round(winner: int, text: String) -> void:
 		return
 	if Net.args.has("quit-after-rounds") and round_num >= int(Net.args["quit-after-rounds"]): # test hook
 		get_tree().create_timer(3.0).timeout.connect(_quit_after_rounds) # a method: dropped if Game is freed
+	duel.over(winner, text)
 	var survivors := PackedStringArray()
 	for p in all_players():
 		if winner != PH.Team.NONE: # (a void round is worth nothing)
@@ -1772,6 +1782,7 @@ func _return_to_lobby() -> void:
 		i += 1
 	status_text = ""
 	last_stand_id = 0
+	duel.reset()
 	_last_boost_ms.clear()
 	_set_phase(PH.Phase.LOBBY, 0.0)
 	lobby.open()
@@ -2012,10 +2023,11 @@ func _start_last_stand(solo := false) -> void:
 			p.armed = true
 			p.ammo = PH.SNIPER_AMMO
 			p.server_set_max_health(PH.PLAYER_HEALTH, true) # a full-size fighter, whatever it was hiding as
-			time_left = maxf(time_left, PH.LAST_STAND_MIN_TIME)
+			time_left = LastStand.clock(time_left, solo)
 			var tag := "SOLO LAST STAND" if solo else "LAST STAND"
 			print("[PH] %s: %s is armed (rifle %d/%d), %d/%d hp" % [tag, p.display_name, PH.SNIPER_AMMO,
 				PH.SNIPER_AMMO, p.health, p.max_health])
+			duel.begin(p, all_players().filter(func(q: Node) -> bool: return q.alive and q.team == PH.Team.HUNTER).size())
 			_feed.rpc("LAST STAND! %s is the last %s and got a sniper rifle!" % [p.display_name,
 				"survivor" if _infected_round else "prop"])
 			for q in all_players(): # own message per player (the armed flag may not have synced yet)
@@ -2139,6 +2151,9 @@ func _cast_shot(shooter: Node, origin: Vector3, to: Vector3, rewound: Array) -> 
 func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> void:
 	if phase != PH.Phase.HUNTING or not shooter.alive:
 		return
+	if duel.holding():
+		print("[PH] %s: shot refused (head start)" % shooter.display_name)
+		return
 	var sniper: bool = shooter.armed
 	var shotgun: bool = not sniper and weapon == 1
 	if shooter.team != PH.Team.HUNTER and not sniper:
@@ -2165,6 +2180,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 			print("[PH] fire-rate check: %s sent shots too fast (%d refused)" % [shooter.display_name, _shots_refused[shooter.peer_id]])
 		return
 	_next_shot_ms[shooter.peer_id] = maxi(next_ms, now) + int(cooldown * 1000.0)
+	duel.shot(shooter, origin, dir)
 	if not sniper and not shotgun:
 		shooter.ak_ammo -= 1
 	if sniper:
@@ -2461,7 +2477,7 @@ func _maybe_boost(p: Node) -> void:
 func handle_scanner(hunter: Node) -> void:
 	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
 		return
-	if hunter.scanner_uses <= 0:
+	if hunter.scanner_uses <= 0 or duel.holding():
 		return
 	hunter.scanner_uses -= 1
 	var ids: Array = []
@@ -2497,7 +2513,7 @@ func use_clone(p: Node) -> void:
 func throw_grenade(hunter: Node) -> void:
 	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
 		return
-	if hunter.grenades_left <= 0:
+	if hunter.grenades_left <= 0 or duel.holding():
 		return
 	hunter.grenades_left -= 1
 	var dir: Vector3 = -hunter.camera.global_transform.basis.z
@@ -2516,6 +2532,10 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 		return
 	var pos := g.global_position
 	g.queue_free()
+	if duel.holding(): # a Last Stand began while it was in the air
+		_grenade_fizzle.rpc(pos)
+		print("[PH] grenade fizzled (head start)")
+		return
 	_grenade_fx.rpc(pos)
 	if phase == PH.Phase.HUNTING:
 		tumble.blast(pos)
@@ -2901,6 +2921,10 @@ func _round_awards(items: Array) -> void:
 ## Server -> one player: personal feedback ("hitmarker", "kill", "hurt").
 @rpc("authority", "call_local", "reliable")
 func _notify(kind: String) -> void:
+	if kind.begins_with("laststand"):
+		duel.announced()
+		if duel.after_film(kind):
+			return
 	if hud:
 		hud.flash(kind)
 	match kind:
@@ -2984,6 +3008,9 @@ func _notify(kind: String) -> void:
 		"sniper_empty":
 			if hud:
 				hud.notice("Out of rounds - the rifle is gone. You're a prop again: hide!")
+		"laststand_late": # whoever was found last saw the own film first: the short version
+			Sfx.play_ui(self, "laststand", -8.0)
+			_play_last_stand_music()
 		"laststand", "laststand_you":
 			Sfx.play_ui(self, "laststand", -2.0)
 			Sfx.play_voice(self, "vo_laststand", 0.6)
@@ -3103,6 +3130,17 @@ func _grenade_fx(pos: Vector3) -> void:
 		var k := 1.0 - smoothstep(2.0, PH.GRENADE_SHAKE_RANGE, d)
 		if k > 0.02:
 			me.add_camera_shake(PH.GRENADE_SHAKE_DEG * k, 0.5)
+
+
+## A grenade that was in the air when the Last Stand began: a pop, a hiss and some smoke.
+@rpc("authority", "call_local", "reliable")
+func _grenade_fizzle(pos: Vector3) -> void:
+	Sfx.play_at(self, "grenade_pin", pos, -4.0)
+	if DisplayServer.get_name() == "headless":
+		return
+	Fx.smoke(self, pos + Vector3.UP * 0.1, 7, 0.2, Color(0.85, 0.85, 0.82, 0.3), 1.6, 0.5, 0.8)
+	Fx.emit(self, pos + Vector3.UP * 0.1, Fx.bit_mesh("spark"), {"amount": 8, "life": 0.35, "dir": Vector3.UP, "spread": 60.0,
+		"vel": Vector2(1, 3), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
 
 
 ## The blast rocks everything loose around it for a moment. Looks only, and every prop near it rocks the

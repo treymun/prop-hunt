@@ -102,6 +102,7 @@ var _chat_box: VBoxContainer
 var _chat_edit: LineEdit
 var _chat_lines: Array = [] # [Label, expire_msec]
 var chat_open := false
+var _duel: DuelHud # Last Stand: head start, room calls, hunters left
 var _sniper_marker: Label # red warning for hunters after a sniper shot
 var _sniper_pos := Vector3.ZERO
 var _sniper_until_ms := 0
@@ -261,6 +262,10 @@ func _ready() -> void:
 	add_child(_picks)
 	_cross = Reticle.new()
 	add_child(_cross)
+	_duel = DuelHud.new()
+	_duel.game = game
+	_duel.name = "DuelHud"
+	add_child(_duel)
 	_dmg_view = Control.new()
 	_dmg_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dmg_view)
@@ -1248,7 +1253,7 @@ func flash(kind: String) -> void:
 	match kind:
 		"hitmarker", "kill":
 			_cross.hit("kill" if kind == "kill" else "hit")
-		"laststand", "laststand_you":
+		"laststand", "laststand_you", "laststand_late":
 			var me: Node = game.local_player()
 			# The centrepiece gets a centre-screen banner and a gold edge flare for everyone
 			# (before: a notice line and a feed entry, easy to miss mid-fight; polish 1.15.0).
@@ -1261,7 +1266,7 @@ func flash(kind: String) -> void:
 			print("[PH] %s: LAST STAND banner (%s)" % [Net.local_name, sub])
 			_intro_left = 0.0
 			_intro.visible = false
-			_cards.last_stand(sub)
+			_cards.last_stand(sub, kind == "laststand_late")
 		"hurt":
 			_pulse_damage(1.0, 0.45)
 		_ when kind.begins_with("penalty:"):
@@ -1483,6 +1488,7 @@ func _process(_delta: float) -> void:
 		_awards_root.visible = false
 		_battery_box.visible = false
 		_battery_label.visible = false
+		_duel.visible = false
 		_center.text = ""
 		if not game.map_is_built() and not game.waits_for_map(): # (the card of the map that is being set up stays)
 			return
@@ -1500,6 +1506,7 @@ func _process(_delta: float) -> void:
 
 	_top_panel.visible = true
 	_status_panel.visible = true
+	_duel.visible = true
 	var phase: int = game.phase
 	var t := ceili(maxf(game.time_left, 0.0))
 	var clock := "%d:%02d" % [floori(t / 60.0), t % 60]
@@ -1682,7 +1689,7 @@ func _process(_delta: float) -> void:
 	_scope.visible = me.alive and me.armed and me.zoomed and me.camera.fov < PH.SNIPER_ZOOM_FOV + 12.0
 	_cross.player = me
 	_cross.on = me.alive and (me.team == PH.Team.HUNTER or me.armed) and not _blind.visible and not _scope.visible \
-		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed))
+		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed)) and not game.duel.holding()
 	_picks.player = me
 	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
@@ -1716,6 +1723,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
+	_duel.update(_delta, me, _top_panel.position.y + _top_panel.size.y, staged or show_board or _cards.stand_up() and me.team != PH.Team.HUNTER and not me.armed)
 	_place_texts(phase == PH.Phase.LOBBY)
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:

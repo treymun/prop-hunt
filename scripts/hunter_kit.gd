@@ -114,7 +114,7 @@ func _use() -> void:
 	if not multiplayer.is_server():
 		return
 	var p: Node = game.get_player(multiplayer.get_remote_sender_id())
-	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HUNTING or p.kit_uses <= 0:
+	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HUNTING or p.kit_uses <= 0 or game.duel.holding():
 		return
 	var now := Time.get_ticks_msec()
 	if now < int(_next_ms.get(p.peer_id, 0)):

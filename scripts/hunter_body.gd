@@ -200,6 +200,7 @@ var _plan := Vector3.ZERO # ... and were planned for
 var _going := false # walking; otherwise standing, with a small step now and then
 var _pitch := 0.0
 var _low := 0.0 # gun carried low while sprinting
+var rest := false # ...and during the head start of a Last Stand
 var _sprinting := false
 var _lag := 0.0 # the chest comes after a turn (radians); the head and an aimed gun do not
 var _yaw_was := 0.0
@@ -458,7 +459,7 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_wave = _advance(_wave, delta / 2.2)
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
 	_sprinting = speed > (GUN_UP if _sprinting else GUN_DOWN)
-	var want_low := 1.0 if gun and _sprinting and not air and _since_fire > 0.7 and _reload < 0.0 and _throw < 0.0 else 0.0
+	var want_low := 1.0 if gun and (rest or _sprinting and not air and _since_fire > 0.7) and _reload < 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
 	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
 	_rise = lerpf(_rise, vel.y, 1.0 - exp(-delta * 20.0))

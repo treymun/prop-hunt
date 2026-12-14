@@ -336,7 +336,8 @@ func set_found(killer: String, weapon: String) -> void:
 
 # ------------------------------------------------------------------ LAST STAND
 
-func last_stand(sub: String) -> void:
+## `short` = for whoever was found last and has just seen that: only the words.
+func last_stand(sub: String, short := false) -> void:
 	_stand_sub.text = sub.to_upper()
 	_stand.visible = true
 	_stand.modulate.a = 1.0
@@ -344,7 +345,7 @@ func last_stand(sub: String) -> void:
 	_stand_text.rotation = deg_to_rad(-5.0)
 	_stand_text.modulate.a = 0.0
 	_stand_sub.modulate.a = 0.0
-	_grey = 1.0
+	_grey = 0.0 if short else 1.0
 	_wave = -0.2
 	_gold = 0.0
 	if _stand_tween:
@@ -357,12 +358,15 @@ func last_stand(sub: String) -> void:
 	t.tween_property(_stand_text, "scale", Vector2(1.06, 1.06), 0.05)
 	t.tween_property(_stand_text, "scale", Vector2.ONE, 0.1)
 	t.tween_callback(func() -> void: UiTheme.slap_in(_stand_sub))
-	t.tween_interval(0.45)
-	t.tween_property(self, "_gold", 0.9, 0.08) # the colours flood back
-	t.parallel().tween_property(self, "_wave", 1.25, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(self, "_gold", 0.0, 0.5).set_delay(0.4)
-	t.tween_property(self, "_grey", 0.0, 0.05)
-	t.tween_interval(0.75)
+	if short:
+		t.tween_interval(1.0)
+	else:
+		t.tween_interval(0.45)
+		t.tween_property(self, "_gold", 0.9, 0.08) # the colours flood back
+		t.parallel().tween_property(self, "_wave", 1.25, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.parallel().tween_property(self, "_gold", 0.0, 0.5).set_delay(0.4)
+		t.tween_property(self, "_grey", 0.0, 0.05)
+		t.tween_interval(0.75)
 	t.tween_property(_stand, "modulate:a", 0.0, 0.4)
 	t.tween_callback(func() -> void: _stand.visible = false)
 

@@ -42,6 +42,9 @@ const CATALOG := {
 	"weapon_switch": ["Hunter swaps weapon (sling rattle, gun handling clack)", 0.3, false],
 	"grenade_pin": ["Grenade pin pulled before the throw (metal ping)", 0.3, false],
 	"laststand": ["Last Stand start alarm", 0.66, false],
+	"duel_go": ["Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum)", 1.15, false],
+	"radio_call": ["Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch)", 0.98, false],
+	"bullet_crack": ["A rifle bullet goes past your head (sharp crack, then the whizz)", 0.42, false],
 	"ghost_lamp": ["A ghost makes a lamp flicker (electric buzz, crackle, relay clicks)", 2.6, false],
 	"ghost_rattle": ["A ghost rattles a fake prop (loose object shaking on the floor)", 0.9, false],
 	"ghost_door": ["A ghost rattles a door (handle and latch shaken hard)", 1.2, false],
@@ -494,6 +497,15 @@ static func stream(kind: String) -> AudioStream:
 			samples = _tone(2350.0, 0.09, 0.4, false)
 			samples.append_array(_silence(0.06))
 			samples.append_array(_tone(2350.0, 0.12, 0.4, false))
+		"duel_go":
+			samples = _mix([_sweep(120.0, 46.0, 0.8, 0.9, "sine", 0.0), _noise(0.03, 0.4)])
+		"radio_call":
+			samples = _noise(0.1, 0.12)
+			samples.append_array(_tone(1180.0, 0.1, 0.35, false))
+			samples.append_array(_tone(1560.0, 0.15, 0.35, false))
+			samples.append_array(_noise(0.2, 0.2))
+		"bullet_crack":
+			samples = _mix([_noise(0.02, 0.9), _sweep(5200.0, 1100.0, 0.24, 0.25, "sine", 0.0)])
 		"casing":
 			samples = _mix([_tone(4200.0, 0.12, 0.25, true), _tone(5600.0, 0.08, 0.15, true)])
 		"ak_distant":

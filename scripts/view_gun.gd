@@ -113,6 +113,7 @@ var look := Vector2.ZERO # pitch and yaw, radians
 var wall := 0.0 # 0 free .. 1 something right in front
 var alert := false # the hunt is on: a finger may go to the trigger
 var away := false # round over: lower it
+var rest := false # the head start of a Last Stand: held low, nobody shoots
 var clock := 0.0 # seconds left, for the watch
 var paint := 0
 var lamp := false # the torch is on: some of its light comes back from the room
@@ -512,7 +513,7 @@ func frame(delta: float) -> void:
 
 func _steps(delta: float) -> void:
 	_move = lerpf(_move, clampf(speed / 6.0, 0.0, 1.25) if on_floor else 0.12, 1.0 - exp(-delta * 9.0))
-	var racing := sprint and on_floor and speed > 7.0 and _since > 0.45 and aim < 0.1 and _act != "reload" and _throw < 0.0
+	var racing := (rest or sprint and on_floor and speed > 7.0 and _since > 0.45 and aim < 0.1) and _act != "reload" and _throw < 0.0
 	_low = lerpf(_low, 1.0 if racing else 0.0, 1.0 - exp(-delta * (8.0 if racing else 13.0)))
 	_phase = fposmod(_phase + delta * speed * lerpf(1.55, 1.42, _low), TAU) if speed > 0.2 else lerp_angle(_phase, 0.0, 1.0 - exp(-delta * 4.0))
 	_crouched = lerpf(_crouched, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 9.0))

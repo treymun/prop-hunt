@@ -50,9 +50,11 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_plant` | Prop breaking: plant or fruit (wet crunch) | 0.55 s | no |
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
+| `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
+| `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
 | `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
@@ -106,6 +108,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
+| `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |

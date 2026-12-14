@@ -1,6 +1,6 @@
 extends Control
-## First-time tips (1.17.0): the first time a player is a prop, and the first time a hunter, a few
-## short prompts appear one after another on a sticker above the controls line. Each goes away by
+## First-time tips (1.17.0): the first time a player is a prop, a hunter, the Last Stand sniper or up against
+## one, a few short prompts appear one after another on a sticker above the controls line. Each goes away by
 ## itself after a few seconds, or as soon as the player does what it says. Once a team's tips have
 ## all been shown they are saved as done (Settings.tips_done) and never come back, unless the player
 ## turns "First-time tips" off and on again in Settings > HUD.
@@ -48,10 +48,27 @@ func _enabled() -> bool:
 	return Settings.tips_enabled
 
 
-## The tips for a team. Each: text, when it may show (phase), and how it is done early.
-func _tips_for(team: int) -> Array:
+## The tips for a role ("prop", "hunter", "sniper", "duel" = a hunter against the sniper). Each: text, when it may
+## show (phase), and how it is done early.
+func _tips_for(role: String) -> Array:
 	var k := Net.key_text
-	if team == PH.Team.PROP:
+	if role == "sniper":
+		return [
+			{"text": "From the hip the rifle mostly misses - hold %s for the scope" % k.call("spectate_prev"),
+				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": "scoped"},
+			{"text": "Every shot shows them where you are - shoot, then move",
+				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
+			{"text": "Stay quiet for %d s and they hear which room you are in" % roundi(PH.CALL_QUIET),
+				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
+		]
+	if role == "duel":
+		return [
+			{"text": "One hit from the sniper and you're out - stay behind cover, never stand still",
+				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
+			{"text": "A glint or a heartbeat: the sniper is aiming at you",
+				"phases": [PH.Phase.HUNTING], "time": 6.0, "done": ""},
+		]
+	if role == "prop":
 		return [
 			{"text": "Dots mark what you can become. Look at one and press %s - the mouse wheel goes through the others" % k.call("use"),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 9.0, "done": "disguised"},
@@ -62,7 +79,7 @@ func _tips_for(team: int) -> Array:
 			{"text": "Look at a spot and press %s: a taunt comes from there, not from you" % k.call("throw_voice"),
 				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "threw"},
 		]
-	if team == PH.Team.HUNTER:
+	if role == "hunter":
 		return [
 			{"text": "Fake props cost %d HP a shot - real props heal you" % PH.DECOY_PENALTY,
 				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
@@ -81,18 +98,27 @@ func _process(delta: float) -> void:
 		return
 	var phase: int = game.phase
 	var key := "prop" if me.team == PH.Team.PROP else ("hunter" if me.team == PH.Team.HUNTER else "")
+	if phase == PH.Phase.HUNTING and game.last_stand_id != 0:
+		if game.duel.holding(): # the countdown stands there
+			_hide_now()
+			return
+		var foe: Node = game.duel.sniper()
+		if me.armed:
+			key = "sniper"
+		elif key == "hunter" and foe != null and foe.armed:
+			key = "duel"
 	# A new team (first time this session, not done before): queue its tips.
-	if key != "" and key != _team_key and me.alive and not me.armed and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING):
+	if key != "" and key != _team_key and me.alive and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING):
 		if not _team_shown.has(key) and (Net.args.has("tips") or not Settings.tips_done.has(key)):
 			_team_shown[key] = true
 			_team_key = key
-			_queue = _tips_for(me.team)
+			_queue = _tips_for(key)
 			_total = _queue.size()
 			_index = 0
 			_current = {}
 			_gap = 0.5
 	if _current.is_empty():
-		if _queue.is_empty() or key != _team_key or not me.alive or me.armed:
+		if _queue.is_empty() or key != _team_key or not me.alive:
 			_hide_now()
 			if _queue.is_empty() and _team_key != "" and _index >= _total and _total > 0:
 				_finish_team()
@@ -108,7 +134,7 @@ func _process(delta: float) -> void:
 	# A tip is up: it goes when its time runs out, when the player does what it says, or when the
 	# moment has passed (died, armed for the Last Stand, round over, another team).
 	_left -= delta
-	var gone: bool = not me.alive or me.armed or key != _team_key or not (_current["phases"] as Array).has(phase)
+	var gone: bool = not me.alive or key != _team_key or not (_current["phases"] as Array).has(phase)
 	if _left <= 0.0 or gone or _done(str(_current["done"]), me):
 		_current = {}
 		_gap = GAP
@@ -134,6 +160,8 @@ func _show(tip: Dictionary, me: Node) -> void:
 
 func _done(kind: String, me: Node) -> bool:
 	match kind:
+		"scoped":
+			return me.zoomed
 		"disguised":
 			return me.prop_id != _start["prop_id"] and me.prop_id > 0 # the spawn crate (0) is not a choice
 		"froze":

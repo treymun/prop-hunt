@@ -858,9 +858,10 @@ func _tick(delta: float) -> void:
 	var input := Vector2.ZERO if frozen else _move_input()
 	var yaw := head.rotation.y
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)).normalized()
-	var want_sprint := _wants("sprint") and not frozen and not aiming
+	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed
 	var sprinting := want_sprint
-	if team == PH.Team.HUNTER or team == PH.Team.PROP: # props too: no endless sprint across the map
+	var running_start: bool = game.duel.runs(self) # the sniper's head start: nothing holds it back
+	if not running_start and (team == PH.Team.HUNTER or team == PH.Team.PROP): # props too: no endless sprint across the map
 		if _stamina_exhausted and stamina >= PH.STAMINA_MAX * PH.STAMINA_RECOVER_AT:
 			_stamina_exhausted = false
 		if want_sprint and not _stamina_exhausted and stamina > 0.0:
@@ -889,6 +890,10 @@ func _tick(delta: float) -> void:
 		speed *= 0.55
 	if aiming:
 		speed *= PH.AK_ADS_MOVE
+	if zoomed:
+		speed *= PH.SCOPED_MOVE
+	if running_start:
+		speed *= PH.HEAD_START_SPEED
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
@@ -929,7 +934,11 @@ func _tick(delta: float) -> void:
 	if _since_shot > 1.0:
 		_unseen = 0 # (a shot the server never counted)
 	var can_fire := (team == PH.Team.HUNTER or armed) and ak_ready and (not armed or ammo > 0) and rounds_left() != 0
-	if can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
+	var guns_down: bool = game.duel.holding()
+	if guns_down:
+		if (armed or team == PH.Team.HUNTER) and _wants("shoot"):
+			game.duel.pressed()
+	elif can_fire and game.phase == PH.Phase.HUNTING and _fire_cd <= 0.0 and _wants("shoot"):
 		_shoot()
 	elif armed and alive and ammo <= 0 and game.phase == PH.Phase.HUNTING and not _dry_notified and _wants("shoot"):
 		_dry_notified = true
@@ -947,13 +956,13 @@ func _tick(delta: float) -> void:
 		_request_reload()
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and ((Net.args.has("bot-zoom") or (brain != null and brain.zoom)) if is_bot else (
-			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev")))
+			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev"))) and not guns_down
 	if want_zoom != zoomed:
 		zoomed = want_zoom
 		Sfx.play_ui(self, "scope", -8.0)
 	# Hunters raise the gun to the eye with right click (--ads forces it for screenshots). The shotgun's pellets
 	# spread just as wide from there: it is only a closer look.
-	var want_ads := team == PH.Team.HUNTER and (weapon == 0 or brain == null) and alive and not reloading and not armed \
+	var want_ads := team == PH.Team.HUNTER and not guns_down and (weapon == 0 or brain == null) and alive and not reloading and not armed \
 		and (brain.aim if brain != null else (not is_bot and (Net.args.has("ads") or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 			and Input.is_action_pressed("spectate_prev")))))
 	if want_ads != aiming:
@@ -1138,6 +1147,7 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 	var air := not is_on_floor() if is_multiplayer_authority() else HunterBody.flying(get_world_3d(), global_position, vel.y)
 	var yaw := model.rotation.y
 	var g := _game()
+	body.rest = g.duel.holding()
 	_look_down -= delta
 	if _look_down <= 0.0 and not air:
 		_look_down = 0.1
@@ -1629,7 +1639,8 @@ func _frame_gun(delta: float) -> void:
 	h.aim = ads_amount()
 	h.look = Vector2(head.rotation.x, head.rotation.y)
 	h.wall = _wall_near
-	h.alert = game.phase == PH.Phase.HUNTING
+	h.rest = game.duel.holding()
+	h.alert = game.phase == PH.Phase.HUNTING and not h.rest
 	h.clock = game.time_left
 	h.lamp = flashlight.visible
 	h.day = not game.night
@@ -1651,9 +1662,18 @@ func ads_amount() -> float:
 	return ease(_ads_t, -2.0)
 
 
-## Owner/HUD: the AK's current spread cone (degrees); 0 for the shotgun and the sniper.
+## The rifle's spread cone (degrees): wide from the hip, none once the eye is at the scope (1.29.0).
+static func rifle_spread(speed: float, air: bool, fov: float) -> float:
+	var hip := PH.SNIPER_HIP_SPREAD + PH.SNIPER_HIP_MOVING * clampf(speed / SPRINT_SPEED, 0.0, 1.0) + (PH.SNIPER_HIP_AIR if air else 0.0)
+	var scope := PH.SNIPER_ZOOM_FOV + 2.5
+	return minf(hip, PH.SNIPER_HIP_MOST) * clampf((fov - scope) / (PH.SNIPER_SCOPE_IN - scope), 0.0, 1.0)
+
+
+## Owner/HUD: the current spread cone of the AK or the Last Stand rifle (degrees); 0 for the shotgun.
 func spread_deg() -> float:
-	if team != PH.Team.HUNTER or weapon != 0 or armed:
+	if armed:
+		return rifle_spread(Vector2(velocity.x, velocity.z).length(), not is_on_floor(), camera.fov)
+	if team != PH.Team.HUNTER or weapon != 0:
 		return 0.0
 	var s := PH.AK_SPREAD_BASE + _bloom
 	s += PH.AK_SPREAD_MOVING * clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
@@ -1888,13 +1908,17 @@ func _shoot() -> void:
 	var ads := ads_amount()
 	var origin := camera.global_position
 	var dir := -camera.global_transform.basis.z
+	if armed or (ak and not is_bot): # spread is rolled before this shot's bloom: the first shot goes where you point
+		var wide := spread_deg()
+		var cone := tan(deg_to_rad(wide))
+		var b := camera.global_transform.basis
+		var ang := randf() * TAU
+		var r := sqrt(randf()) * cone
+		dir = (dir + b.x * cos(ang) * r + b.y * sin(ang) * r).normalized()
+		if armed:
+			print("[PH] %s: rifle shot %s, spread %.1f deg" % [Net.local_name, "through the scope" if zoomed else "from the hip", wide])
 	if not is_bot:
-		if ak: # spread is rolled before this shot's bloom: the first shot goes where you point
-			var cone := tan(deg_to_rad(spread_deg()))
-			var b := camera.global_transform.basis
-			var ang := randf() * TAU
-			var r := sqrt(randf()) * cone
-			dir = (dir + b.x * cos(ang) * r + b.y * sin(ang) * r).normalized()
+		if ak:
 			var up: float = PH.AK_RECOIL_UP[mini(_shot_index, PH.AK_RECOIL_UP.size() - 1)]
 			var side := sin(float(_shot_index) * 0.55 + 0.6) * PH.AK_RECOIL_SIDE \
 				* clampf(float(_shot_index - 3) / 4.0, 0.0, 1.0)
@@ -1963,6 +1987,8 @@ func server_set_max_health(new_max: int, full := false) -> void:
 
 ## Server only. Returns true if this hit killed the player.
 func server_damage(amount: int) -> bool:
+	if _game().duel.holding(): # the head start of the Last Stand: nobody gets hurt
+		return false
 	health = maxi(health - amount, 0)
 	if health == 0 and alive:
 		if team == PH.Team.PROP:
