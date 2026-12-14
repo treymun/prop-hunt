@@ -3047,7 +3047,18 @@ func _bot_careful_tick(delta: float, game: Node) -> void:
 		_bot_move = Vector2(0, -1)
 
 
+func _bot_says(game: Node) -> void:
+	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
+		game.send_chat("/login " + str(Net.args["login"]))
+		Net.args.erase("login")
+	if Net.args.has("over-chat") and game.voting(): # test hook: like --bot-chat, once a round (or a fight) is over
+		game.send_chat(str(Net.args["over-chat"]).replace("_", " "))
+		Net.args.erase("over-chat")
+
+
 func _bot_think(delta: float, game: Node) -> void:
+	if Net.args.has("login") or Net.args.has("over-chat"):
+		_bot_says(game)
 	if brain:
 		brain.think(delta, game)
 		return
@@ -3112,9 +3123,6 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("unstuck-wall-test") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HIDING:
 		Net.args.erase("unstuck-wall-test")
 		_unstuck_wall_test()
-	if Net.args.has("login"): # test hook: /login <password> before any --bot-chat command
-		game.send_chat("/login " + str(Net.args["login"]))
-		Net.args.erase("login")
 	if Net.args.has("bot-taunt") and alive and team == PH.Team.PROP and game.phase == PH.Phase.HUNTING \
 			and _taunt_cd <= 0.0: # test hook: taunt these sizes in turn (1 small .. 3 big), then once too early
 		var order := str(Net.args["bot-taunt"]).split(",", false)
@@ -3138,9 +3146,6 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
 		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
 		Net.args.erase("dead-chat")
-	if Net.args.has("over-chat") and game.phase == PH.Phase.ROUND_OVER: # test hook: like --bot-chat, once a round is over
-		game.send_chat(str(Net.args["over-chat"]).replace("_", " "))
-		Net.args.erase("over-chat")
 	if Net.args.has("bot-vote") and game.phase == PH.Phase.ROUND_OVER:
 		var v := int(Net.args["bot-vote"]) - 1 # 1-based map number
 		Net.args.erase("bot-vote")

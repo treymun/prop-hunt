@@ -164,6 +164,10 @@ func _ready() -> void:
 				get_tree().create_timer(6.0 + float(Net.args["menu-closes"])).timeout.connect(_set_pause.bind(false))
 	elif Net.args.has("open-menu"): # debug: the main menu's Settings (no game running)
 		_debug_menu.call_deferred()
+	if Net.args.has("open-help"): # debug: ...a page of How to play
+		_help.show_card.call_deferred(true, int(Net.args["open-help"]))
+	if Net.args.has("ask-practice"): # debug: ...what "Practice vs bots" asks
+		_ask_practice.call_deferred()
 	if Net.args.has("open-controls"): # debug: screenshot the key rebinding panel
 		_set_pause.call_deferred(true)
 		_show_controls.call_deferred(true)
@@ -222,6 +226,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if game == null:
+		if _practice_ask != null and _practice_ask.visible and event.is_action_pressed("ui_cancel"):
+			_practice_ask.hide()
+			get_viewport().set_input_as_handled()
+			return
 		if _pause.visible and event.is_action_pressed("ui_cancel"):
 			_set_pause(false)
 			get_viewport().set_input_as_handled()
@@ -264,7 +272,64 @@ func _with_card(start: Callable) -> void:
 func _practice() -> void:
 	_host()
 	if game:
-		game.start_practice.call_deferred(Settings.practice_bots)
+		game.start_practice.call_deferred(mini(Settings.practice_bots, PH.MODE_MOST[game.mode] - 1))
+
+
+## "Practice vs bots" asks what to play first; the pick stays for the next time (and for hosting).
+func _build_practice_ask() -> void:
+	_practice_ask = _card_overlay(_menu, Vector2(760, 0))
+	var col: VBoxContainer = _practice_ask.get_meta("column")
+	col.add_child(_marker_title("What do you want to play?", 40, -2.0))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	col.add_child(grid)
+	for i in PH.MODE_NAMES.size():
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 2)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
+		var b := Button.new()
+		b.text = PH.MODE_NAMES[i]
+		b.custom_minimum_size = Vector2(330, 48)
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(func() -> void:
+			Settings.host_mode = i
+			Settings.save()
+			_show_mode(i)
+			_practice_ask.hide()
+			_with_card(_practice))
+		cell.add_child(b)
+		_click(b)
+		var line := Label.new()
+		line.text = PH.MODE_LINES[i]
+		line.custom_minimum_size.x = 330
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.add_theme_font_size_override("font_size", 15)
+		line.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+		cell.add_child(line)
+	var tip := Label.new()
+	tip.text = "The map, the number of bots and how good they are: Esc > Match."
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", 15)
+	tip.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	col.add_child(tip)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(160, 40)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func() -> void: _practice_ask.hide())
+	col.add_child(back)
+	_click(back)
+
+
+func _ask_practice() -> void:
+	if _practice_ask == null:
+		_build_practice_ask()
+	_practice_ask.show()
+	UiTheme.slap_in(_overlay_card(_practice_ask))
 
 
 func _host() -> void:
@@ -757,6 +822,7 @@ func _build_pause_menu() -> void:
 
 
 var _mode_pick: OptionButton
+var _practice_ask: PanelContainer
 var _mode_line: Label
 
 
@@ -1326,12 +1392,12 @@ func _build_menu() -> void:
 
 	var practice_btn := Button.new()
 	practice_btn.text = "Practice vs bots"
-	practice_btn.tooltip_text = "Host a private game with computer players (count and difficulty: Esc > Match)"
+	practice_btn.tooltip_text = "Play any mode on your own with computer players"
 	practice_btn.custom_minimum_size.y = 40
 	practice_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	practice_btn.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO)) # a sale sticker
 	practice_btn.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
-	practice_btn.pressed.connect(_with_card.bind(_practice))
+	practice_btn.pressed.connect(_ask_practice)
 	var fun_row := HBoxContainer.new()
 	fun_row.add_theme_constant_override("separation", 10)
 	box.add_child(fun_row)
@@ -1581,8 +1647,8 @@ func _refresh_lan_list() -> void:
 	var entries := Net.lan_entry_list()
 	var sig := ""
 	for e: Dictionary in entries:
-		sig += "%s|%s|%s|%d|%d|%s|%s|%d\n" % [e["id"], e["name"], e["map"], e["players"],
-			e["max"], e["phase"], e["ip"], e["port"]]
+		sig += "%s|%s|%s|%d|%d|%s|%s|%d|%s\n" % [e["id"], e["name"], e["map"], e["players"],
+			e["max"], e["phase"], e["ip"], e["port"], e["mode"]]
 	if sig == _lan_sig:
 		return
 	_lan_sig = sig
@@ -1615,7 +1681,7 @@ func _lan_row(entry: Dictionary) -> Control:
 	name_label.add_theme_color_override("font_color", UiTheme.INK)
 	col.add_child(name_label)
 	var info := Label.new()
-	info.text = "%s  -  %d/%d  -  %s" % [str(entry.get("map", "Unknown")),
+	info.text = "%s  -  %s  -  %d/%d  -  %s" % [str(entry.get("mode", PH.MODE_NAMES[0])), str(entry.get("map", "Unknown")),
 		int(entry.get("players", 0)), int(entry.get("max", PH.MAX_PLAYERS)),
 		str(entry.get("phase", "Lobby"))]
 	info.add_theme_font_size_override("font_size", 15)
@@ -1687,7 +1753,7 @@ func _refresh_official() -> void:
 				color = UiTheme.ORANGE
 			else:
 				var ms := int(o.get("ms", -1))
-				text = "Online  -  %s  -  %d/%d players  -  %s%s" % [o.get("map", "?"), o.get("players", 0),
+				text = "Online  -  %s  -  %s  -  %d/%d players  -  %s%s" % [o.get("mode", PH.MODE_NAMES[0]), o.get("map", "?"), o.get("players", 0),
 					o.get("max", PH.MAX_PLAYERS), o.get("phase", ""), ("  -  %d ms" % ms) if ms >= 0 else ""]
 				color = Color(0.2, 0.75, 0.3)
 		"offline":

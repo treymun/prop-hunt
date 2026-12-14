@@ -169,7 +169,8 @@ func on_changed() -> void:
 	changed.emit()
 	if not multiplayer.is_server() and game.lobby_host == multiplayer.get_unique_id():
 		print("[PH] %s: we run the match now" % Net.local_name)
-		game.notice("You run this match: Esc > Match changes the map, times and modes." + (
-			" %s when you are ready, once more to start at once." % Net.key_text("start_round") if game.phase == PH.Phase.LOBBY else ""))
+		if not game.gunning(): # (it would lie across the countdown of a fight; the chat line below says the same)
+			game.notice("You run this match: Esc > Match changes the map, times and modes." + (
+				" %s when you are ready, once more to start at once." % Net.key_text("start_round") if game.phase == PH.Phase.LOBBY else ""))
 		if game.hud:
 			game.hud.add_chat("server", "You can change the match settings: Esc > Match, or /help in chat.")

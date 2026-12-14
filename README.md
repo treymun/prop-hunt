@@ -1,8 +1,16 @@
 # Prop Hunt
 
-A multiplayer prop hunt game made with Godot 4.7. Props disguise themselves as
-objects on the map; hunters have a few minutes to find and shoot them. Shooting a
-real, innocent object hurts the hunter.
+A multiplayer game made with Godot 4.7, for a group of friends or on your own with bots. Six ways to play on six maps:
+
+- **Prop Hunt** - props disguise themselves as objects on the map; hunters have a few minutes to find and shoot them.
+  Shooting a real, innocent object hurts the hunter.
+- **Team Deathmatch** - Red against Blue, first team to the kill limit.
+- **Free for All** - everyone for themselves.
+- **Hold the Room** - one room counts at a time. Keep the others out of it; after 45 seconds it is another room's turn.
+- **Bomb** - one life a round. One side plants the bomb at A or B, the other stops them or makes it safe.
+- **Zombies** - one to four people against wave after wave. Earn points, buy guns, open ways, drink something strange.
+
+The host picks the mode under **Esc > Match** (or types `/mode zombies`). **Practice vs bots** asks what you want to play.
 
 ## Playing with friends
 1. One person hosts: open the game, type a name, click **Host game**.
@@ -26,7 +34,7 @@ see it in the list. Everybody presses Enter when they are ready.
 On a dedicated server (the Official server too) the **first player in runs the match**: they get the Match tab in
 the Esc menu and can start rounds. When they leave, whoever has been there longest takes over. When everybody has
 left, the server goes back to its own settings.
-Chat commands for the host or that player: `/start`, `/map 2`, `/hide 45`, `/hunt 240`, `/ratio 4`, `/rounds 6`,
+Chat commands for the host or that player: `/start`, `/mode tdm|ffa|room|bomb|zombies|prophunt`, `/map 2`, `/hide 45`, `/hunt 240`, `/ratio 4`, `/rounds 6`,
 `/infection on|off`, `/foundjoin on|off`, `/laststand on|off`, `/night on|off`, `/weather off|rain|snow`.
 
 **New versions:** everybody needs the same one. Since 1.28.0 the main menu tells you when a new version is out: press **Update now**, and
@@ -88,7 +96,37 @@ the clients go back to the main menu with a "Lost connection" message.
 | Esc | the game menu: **Back to main menu**, **Quit to desktop**, change keys and the settings (Controls, Video, Audio, HUD, and Match for the host) |
 | F10 | leave to menu |
 
-## Rules
+### In the shooter modes and Zombies
+| | |
+|---|---|
+| Left / right click | shoot / aim |
+| 1-4 | before a fight and while you are out: your gun for the next life (AK-47, SMG, shotgun, sniper rifle) - in the fight: 1 / 2 your guns |
+| Q / mouse wheel | the other gun |
+| R | reload |
+| F | hit with the gun - from behind one blow is enough |
+| G | grenade |
+| Ctrl | crouch - while you run: slide |
+| E | plant the bomb or make it safe, buy, open a way, help somebody up (hold) |
+| Tab | scores |
+
+## The shooter modes
+- Everybody has 100 health. It comes back when nobody has hit you for a few seconds. Heads count more, legs less.
+- You come back after 3.5 seconds, out of sight of the others, and cannot be hurt for a moment or until you shoot. In **Bomb** you have one life a round.
+- Standing still, crouching, aiming and short bursts make your shots go where you point.
+- **Bomb:** first side to four rounds wins; after three rounds the sides swap. Whoever carries the bomb drops it when they go down. Once it is planted, its fuse burns 40 seconds.
+
+## Zombies
+- You start with a pistol and 500 points. Every hit and every kill pays, heads and blows with the gun most of all.
+- **Boards** block the ways to other rooms. Pay once and everybody can go through.
+- **Guns** hang on the walls (800 to 1600 points); at the same place you buy rounds for half of that (more once the gun is improved). The **crate** (950) gives you any gun, sometimes a
+  better one. The **workbench** (4000) makes the gun in your hands twice as strong.
+- **Drinks:** Tough Tea (twice the health), Quick Cola (faster reloads and shots), Runner's Fizz (faster legs), Buddy Juice (quick revives, and one for yourself
+  when you are alone). They last until you go down.
+- **Green presents** that the dead leave behind: full ammo, one shot kills, double points, boom, all well again. Run through them.
+- Down? You can still shoot with the pistol. A friend holds E next to you to get you up. After 35 seconds you are out until the wave is beaten.
+- Watch out for the runners, for the nurse whose scream drives the others wild, and for what comes every fifth wave.
+
+## Rules (Prop Hunt)
 - About 1 in 3 players are hunters (at least 1).
 - Hunters can sprint for about 5 seconds before stamina runs out; it refills after a short pause. Heavy
   props also sprint slower than small ones.

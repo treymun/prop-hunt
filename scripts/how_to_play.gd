@@ -74,6 +74,8 @@ func _own_page() -> int:
 	var me: Node = game.local_player() if is_instance_valid(game) else null
 	if me == null:
 		return 0
+	if game.gunning() or (game.mode != PH.Mode.PROP_HUNT and game.phase == PH.Phase.LOBBY):
+		return 4 if game.mode == PH.Mode.ZOMBIES else 3
 	return 2 if me.team == PH.Team.HUNTER else (1 if me.team == PH.Team.PROP else 0)
 
 
@@ -96,6 +98,7 @@ func _fill() -> void:
 	_row(page, "The sniper", "Use the scope (%s): hip shots mostly miss. After %d seconds without a shot the radio tells the hunters your room." % [_k("spectate_prev"), roundi(PH.CALL_QUIET)], AMBER)
 	_row(page, "One hunter", "In a small game with a single hunter, that hunter comes back once.", UiTheme.RED)
 	_row(page, "Infection", "A mode the host can pick: whoever is found hunts too. Be the last one standing.", AMBER)
+	_row(page, "More modes", "The host picks what is played under Esc > Match: Prop Hunt, four shooter modes or Zombies. See the pages Shooting and Zombies.", AMBER)
 	_row(page, "Bots", "Nobody to play with? Choose Practice vs bots in the main menu, or add bots under Esc > Match when you host.", UiTheme.BLUE)
 
 	page = _page("Props")
@@ -126,6 +129,33 @@ func _fill() -> void:
 	_row(page, _k("flashlight"), "Flashlight, when the host picked night.")
 	_row(page, "Last Stand", "A glint? The sniper aims at you. A heartbeat? The scope is up. One hit and you're out, two with the vest.", AMBER)
 	_row(page, "Listen", "Taunts get louder as you come closer, and an arrow shows the way to one close by. And watch for the thing that was not there a moment ago.", AMBER)
+
+	page = _page("Shooting")
+	var people: int = maxi(game.all_players().size(), 2) if is_instance_valid(game) else 6
+	_row(page, "Team Deathmatch", "Red against Blue. First team to %d kills (more with more people)." % PH.tdm_goal(people), UiTheme.RED)
+	_row(page, "Free for All", "Everyone for themselves. First to %d kills (more with more people)." % PH.ffa_goal(people), UiTheme.RED)
+	_row(page, "Hold the Room", "One room counts at a time. Be in it and keep the others out: a point a second, first to %d. After %d seconds it moves, and the next room is named before." % [RoomFight.GOAL, roundi(RoomFight.STAY)], AMBER)
+	_row(page, "Bomb", "One life a round. Attackers plant at A or B (hold %s), defenders make it safe again. The fuse burns %d seconds. First to %d rounds; the sides swap." % [_k("use"), roundi(BombFight.FUSE), BombFight.GOAL], AMBER)
+	_row(page, "%s to %s" % [_k("weapon_1"), _k("weapon_4")], "Before a fight and while you are out: pick your gun for the next life. Everybody has the pistol too.")
+	_row(page, "%s, wheel" % _k("scanner"), "The other gun in your hands. %s and %s pick one straight away." % [_k("weapon_1"), _k("weapon_2")])
+	_row(page, _k("spectate_prev"), "Aim. Standing still, crouching and short bursts hit best.")
+	_row(page, _k("clone"), "Hit with the gun: one blow from behind is enough.")
+	_row(page, _k("grenade"), "Grenade. It bounces; do not stand next to it yourself.")
+	_row(page, _k("crouch"), "While you run: slide.")
+	_row(page, "Health", "It comes back when nobody has hit you for a few seconds.", UiTheme.GREEN)
+
+	page = _page("Zombies")
+	_text(page, "One to four people against the dead. Every wave is bigger than the last, and every fifth one brings something big.")
+	_row(page, "Points", "Every hit and every kill pays, a head shot or a blow more. Spend them on guns, ways and drinks (%s)." % _k("use"), AMBER)
+	_row(page, "Boards", "Nailed-up doors cost points and stay open for everyone. Two ways out are better than one.")
+	_row(page, "Guns", "They hang on the walls. At the same place you buy rounds for a gun you already have.")
+	_row(page, "The crate", "Gives you any gun, sometimes a better one. Nobody knows which before.")
+	_row(page, "The workbench", "Makes the gun in your hands much stronger.")
+	for d: Array in Perks.LIST:
+		_row(page, str(d[0]), "%s. %d points, until you go down." % [d[1], d[2]], d[3])
+	_row(page, "Down?", "You can still shoot with the pistol. A friend holds %s next to you to get you up; after %d seconds you are out until the wave is beaten." % [_k("use"), roundi(Horde.BLEED)], UiTheme.RED)
+	_row(page, "Presents", "The green ones the dead leave behind: full ammo, one shot kills, double points, health, or boom. Run through them.", UiTheme.GREEN)
+	_row(page, "The nurse", "Her scream drives the others wild. Her first.", UiTheme.RED)
 
 	page = _page("Points")
 	_row(page, "+%d" % PH.SCORE_FIND, "Hunter: you found a prop.", UiTheme.RED)

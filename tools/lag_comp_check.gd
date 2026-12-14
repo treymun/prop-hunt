@@ -52,6 +52,19 @@ func _initialize() -> void:
 	_miss("capsule, beside it", Vector3(cap.radius + 0.05, 1.0, 0), Vector3.FORWARD, hat, cap)
 	_hit("ray starting inside a capsule", Vector3(0, 1.0, -10), Vector3.FORWARD, hat, cap, 0.0)
 
+	# The shooter modes (1.30.0): a person is a head, a chest and legs, not the fat shape the world bumps into.
+	var feet := Vector3(0, 0, -10)
+	_person("the head", Vector3(0, 1.63, 0), feet, false, 1, 9.835)
+	_person("the chest", Vector3(0, 1.2, 0), feet, false, 0, 9.725)
+	_person("the legs", Vector3(0, 0.4, 0), feet, false, 0, 9.775)
+	_person("the edge of the chest", Vector3(0.26, 1.2, 0), feet, false, 0, -1.0)
+	_person("just beside the chest", Vector3(0.30, 1.2, 0), feet, false, -1, 0.0)
+	_person("just beside the head", Vector3(0.19, 1.66, 0), feet, false, -1, 0.0)
+	_person("just over the head", Vector3(0, 1.83, 0), feet, false, -1, 0.0)
+	_person("over somebody who crouches", Vector3(0, 1.3, 0), feet, true, -1, 0.0)
+	_person("the head of somebody who crouches", Vector3(0, 1.0, 0), feet, true, 1, -1.0)
+	_person("a big one's head", Vector3(0, 1.63 * 1.5, 0), feet, false, 1, -1.0, 1.5)
+
 	if _fails == 0:
 		print("[PH] lag comp check: OK (%d cases)" % _cases)
 	quit(1 if _fails > 0 else 0)
@@ -66,6 +79,13 @@ func _hit(what: String, origin: Vector3, dir: Vector3, xf: Transform3D, shape: S
 func _miss(what: String, origin: Vector3, dir: Vector3, xf: Transform3D, shape: Shape3D) -> void:
 	var d := LagComp.ray_shape(origin, dir, xf, shape)
 	_expect(d < 0.0, "%s: want a miss, got a hit at %.3f m" % [what, d])
+
+
+## `want`: -1 a miss, 0 a hit, 1 a hit on the head; `at` < 0: no matter how far.
+func _person(what: String, origin: Vector3, feet: Vector3, crouch: bool, want: int, at: float, size := 1.0) -> void:
+	var r := LagComp.ray_person(origin, Vector3.FORWARD, feet, crouch, size)
+	var got := -1 if r.is_empty() else int(r[1])
+	_expect(got == want and (want < 0 or at < 0.0 or absf(float(r[0]) - at) < 0.02), "%s: want %d at %.2f m, got %d %s" % [what, want, at, got, r])
 
 
 func _expect_int(what: String, got: int, want: int) -> void:

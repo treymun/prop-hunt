@@ -432,8 +432,8 @@ func _lan_beacon_info() -> Dictionary:
 		"map": MapBuilder.map_name(map_id),
 		"players": Net.players.size(),
 		"max": PH.MAX_PLAYERS,
-		"phase": PH.phase_name(phase),
-		"mode": PH.MODE_NAMES[mode],
+		"phase": PH.phase_name(phase) if not gunning() or phase == PH.Phase.LOBBY else ("Fighting" if phase <= PH.Phase.HUNTING else "Results"),
+		"mode": PH.MODE_NAMES[fight.mode if gunning() else mode],
 		"dedicated": dedicated,
 	}
 

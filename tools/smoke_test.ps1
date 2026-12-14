@@ -87,11 +87,17 @@
 #   Scenario SK: a dedicated server whose network socket fails opens again on the same port (1.24.0); a listen
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
+#   Scenario GN: where people can walk on every map (tools/nav_bake.gd --check, 1.30.0): what assets/nav holds still fits the maps.
+#   Scenario GM: the shooter modes (1.30.0), bots against bots. Team Deathmatch and Free for All: kills with the guns people chose, they come
+#               back, no shots at the own side count, a result; then the host goes back to prop hunt and a normal round runs. Hold the
+#               Room: points, the room moves on. Bomb: a bomb is planted, rounds are won, the fight has a winner.
+#   Scenario ZO: Zombies (1.30.0) - waves are beaten, points are spent, a way is opened; somebody who goes down is picked up or bleeds out,
+#               the big one comes in wave 5 and the game ends when everybody is down; another player joins in the middle.
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
 #   Scenario SB: a player's PC, then the server, freezes for 9 s over every map it loads; nobody is dropped (1.28.0).
 #   Scenario UP: the menu's update button (1.28.0) against a pretend GitHub on this PC: a download that breaks off twice goes on
 #      where it was and the two programs change places; a damaged one is thrown away and the old program stays.
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|DU|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|LB|VO|SK|SF|SB|UP|D]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1 [-Godot path\to\godot_console.exe] [-Only A|B|C|E|L|S|LS|DU|T|G|M|H|I|J|W|V|K|Q|R|Y|U|N|F|Z|X|P|RL|O|MC|MN|IN|MI|PK|HB|RU|KT|FF|KV|LB|VO|SK|SF|SB|UP|GN|GM|ZO|D]
 # Exit code 0 = pass. Logs: tools/smoke_logs/.
 param(
     [string]$Godot = $env:GODOT,
@@ -1574,6 +1580,89 @@ if ($Only -eq "" -or $Only -eq "FU") {
     Check ($deg -ne "" -and $ht -match "Care stands at $deg degrees") "FU: the hunter sees the careful prop stand another way than $deg degrees"
     Check ($ct -match "(?s)Care: broke out of the freeze with a burst.*Care: speed burst!") "FU: a key did not break the frozen prop out after a hit"
     foreach ($r in @($s, $h, $c, $q, $t)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "FU: $($r.Name) log has errors" }
+}
+
+# ---------------- Scenario GN: the baked floors still fit the maps
+if ($Only -eq "" -or $Only -eq "GN") {
+    $log = Join-Path $logs "GN_nav.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/nav_bake.gd", "--", "--check") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $p.WaitForExit(240000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    Check ((Read-Log @{ Log = $log }) -match "nav check: OK") "GN: a map changed after its floor was baked: run tools/nav_bake.gd (see GN_nav.log)"
+}
+
+# One fight with practice bots on a dedicated server: the server first, then the bots.
+function Start-Fight([string]$name, [string]$mode, [int]$map, [int]$bots, [int]$quit, [string[]]$more, [string[]]$firstBot = @()) {
+    $port = 33000 + (Get-Random -Maximum 1900)
+    $runs = @(Start-Godot "${name}_server" (@("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=$map", "--mode=$mode",
+        "--autostart=$bots", "--ready-time=2", "--quit-after=$quit") + $more))
+    Start-Sleep -Seconds 2
+    for ($i = 1; $i -le $bots; $i++) {
+        $runs += Start-Godot "${name}_bot$i" (@("--join=127.0.0.1", "--port=$port", "--name=Bot_$i", "--practice-bot", "--bot-skill=2",
+            "--quit-on-disconnect", "--quit-after=$($quit + 5)") + $(if ($i -eq 1) { $firstBot } else { @() }))
+    }
+    return $runs
+}
+
+# ---------------- Scenario GM: the shooter modes
+if ($Only -eq "" -or $Only -eq "GM") {
+    $a = Start-Fight "GM_tdm" "tdm" 0 4 110 @("--fight-time=45", "--hide-time=4", "--hunt-time=8", "--last-stand=0", "--quit-after-rounds=2", "--admin-password=smokeGM") `
+        @("--login=smokeGM", "--over-chat=/mode_prophunt")
+    $b = Start-Fight "GM_ffa" "ffa" 5 4 80 @("--fight-time=45", "--quit-after-rounds=1")
+    Wait-All ($a + $b) 120
+    Show @($a[0], $b[0])
+    $t = Read-Log $a[0]
+    $m = [regex]::Match($t, "fight: Team Deathmatch on .+, 4 players \((.+) against (.+)\)")
+    Check $m.Success "GM: the Team Deathmatch never started with two sides"
+    $red = $m.Groups[1].Value -split ", "
+    $blue = $m.Groups[2].Value -split ", "
+    Check ($red.Count -eq 2 -and $blue.Count -eq 2) "GM: the sides are not even ($($m.Value))"
+    $kills = [regex]::Matches($t, "\[PH\] (Bot \d) shot (Bot \d) \(")
+    Check ($kills.Count -ge 3) "GM: only $($kills.Count) kills in 45 s of Team Deathmatch"
+    foreach ($k in $kills) {
+        Check (($red -contains $k.Groups[1].Value) -ne ($red -contains $k.Groups[2].Value)) "GM: somebody was shot by the own side ($($k.Value))"
+    }
+    Check ($t -match "fight over: (Red|Blue) wins \d+ to \d+|fight over: .*(draw|even|Nobody)") "GM: the Team Deathmatch had no result"
+    Check ($t -match "(?s)fight over: .*Round \d+ on .*phase -> Hunting") "GM: no round of prop hunt after /mode prophunt"
+    $f = Read-Log $b[0]
+    Check ([regex]::Matches($f, "\[PH\] Bot \d shot Bot \d \(").Count -ge 4) "GM: hardly any kills in 45 s of Free for All"
+    Check ($f -match "fight over: .+") "GM: the Free for All had no result"
+    foreach ($r in ($a + $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "GM: $($r.Name) had script errors" }
+    $a = Start-Fight "GM_room" "room" 3 4 100 @("--fight-time=70", "--quit-after-rounds=1")
+    $b = Start-Fight "GM_bomb" "bomb" 0 4 330 @("--fight-time=45", "--goal=2", "--quit-after-rounds=1")
+    Wait-All ($a + $b) 340
+    Show @($a[0], $b[0])
+    $t = Read-Log $a[0]
+    Check ([regex]::Matches($t, "hold the room: ").Count -ge 2) "GM: the room never moved on"
+    Check ($t -match "fight over: (Red|Blue) wins [1-9]\d* to \d+") "GM: nobody scored in Hold the Room"
+    $t = Read-Log $b[0]
+    Check ($t -match "bomb: Bot \d plants it in the ") "GM: nobody ever planted the bomb"
+    Check ($t -match "bomb: (Red|Blue) wins round 2 ") "GM: no second round of Bomb"
+    Check ($t -match "fight over: (Red|Blue) wins 2 to [01]") "GM: the Bomb fight had no winner"
+    foreach ($r in ($a + $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "GM: $($r.Name) had script errors" }
+}
+
+# ---------------- Scenario ZO: Zombies
+if ($Only -eq "" -or $Only -eq "ZO") {
+    $a = Start-Fight "ZO_first" "zombies" 5 2 150 @("--cash=3000")
+    Start-Sleep -Seconds 30
+    $port = [regex]::Match((Read-Log $a[0]), "port (\d+)").Groups[1].Value
+    $late = Start-Godot "ZO_late" @("--join=127.0.0.1", "--port=$port", "--name=Late", "--practice-bot", "--bot-skill=1", "--quit-on-disconnect", "--quit-after=115")
+    $b = Start-Fight "ZO_boss" "zombies" 2 2 130 @("--wave=5", "--quit-after-rounds=1")
+    Wait-All ($a + $b + @($late)) 160
+    Show @($a[0], $b[0])
+    $t = Read-Log $a[0]
+    Check ($t -match "horde: wave 1 is over") "ZO: wave 1 was never beaten"
+    Check ($t -match "horde: wave 2, \d+ of them, 135 health") "ZO: wave 2 never came, or not stronger"
+    Check ($t -match "horde: Bot \d buys |opens the way to") "ZO: 3000 points and nobody bought a thing"
+    Check ($t -match "horde: Late comes in") "ZO: nobody could join in the middle"
+    $t = Read-Log $b[0]
+    Check ($t -match "horde: wave 5, \d+ of them and a big one") "ZO: the big one did not come in wave 5"
+    Check ($t -match "goes down in wave 5") "ZO: two bots with pistols survived wave 5 unhurt"
+    Check ($t -match "is up again|has bled out") "ZO: somebody who was down neither got up nor bled out"
+    Check ($t -match "fight over: ") "ZO: the game did not end with everybody down"
+    foreach ($r in ($a + $b + @($late))) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ZO: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

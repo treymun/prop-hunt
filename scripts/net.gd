@@ -334,6 +334,7 @@ func _poll_lan_beacon() -> void:
 			"players": clampi(int(d.get("players", 0)), 0, 999),
 			"max": clampi(int(d.get("max", PH.MAX_PLAYERS)), 1, 999),
 			"phase": str(d.get("phase", "Lobby")).substr(0, 24),
+			"mode": str(d.get("mode", PH.MODE_NAMES[0])).substr(0, 24),
 			"port": game_port,
 			"version": str(d.get("version", "")).substr(0, 24),
 			"ip": ip,
@@ -452,6 +453,7 @@ func _poll_official(delta: float) -> void:
 			"players": clampi(int(d.get("players", 0)), 0, 999),
 			"max": clampi(int(d.get("max", PH.MAX_PLAYERS)), 1, 999),
 			"phase": str(d.get("phase", "")).substr(0, 24),
+			"mode": str(d.get("mode", PH.MODE_NAMES[0])).substr(0, 24),
 			"version": str(d.get("version", "")).substr(0, 24),
 			"ms": (now - _official_sent_ms) if int(d.get("nonce", -1)) == _official_nonce \
 				else int(official.get("ms", -1)),

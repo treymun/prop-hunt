@@ -7,6 +7,8 @@ how things work (it is the project's memory between sessions).
 A small multiplayer **prop hunt** game in **Godot 4.7** (GDScript, no C#), played
 by a group of friends: one player hosts, the others join by IP. Hunters must find
 and shoot props; props disguise themselves as objects on the map and hide.
+Since 1.30.0 the host can also pick a **shooter mode** (Team Deathmatch, Free for All, Hold the Room, Bomb) or **Zombies**
+on the same maps. Prop hunt stays as it is: its numbers and its way of shooting are its own (see "Rules of the 1.30.0 features").
 
 ## Run it
 - Godot binary on the owner's PC: `C:\Users\treym\OneDrive\Desktop\Tools\Godot_v4.7.2-stable_win64_console.exe`
@@ -260,11 +262,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    DU the Last Stand: the rules (`tools/duel_check.gd`: clock, rifle cone, when and where a room call comes), nobody can shoot in the head start, the hunters
    are told the room of a quiet sniper, no running with the eye at the scope, the film for a sniped hunter, who looks through the sniper's eyes and who may not,
    the picture after the camera key (Pat has a small window), how the duel ends for everybody. IN also checks that a found prop who hunts in a moment sees hunters only.
+   Since 1.30.0: GN the baked floors still fit the maps; GM the shooter modes, bots against bots (even sides, no shots at the own side, a result, back to prop
+   hunt, the room moves on, the bomb is planted); ZO Zombies (waves, shopping, joining late, the big one, going down, the end). Z also checks `LagComp.ray_person`.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
    `-Only X` / `-Only P` / `-Only RL` / `-Only O` / `-Only MC` / `-Only MN` / `-Only IN` / `-Only MI` /
-   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` / `-Only DU` while iterating. Add checks for new features.
+   `-Only PK` / `-Only VO` / `-Only SK` / `-Only HB` / `-Only RU` / `-Only KT` / `-Only FF` / `-Only KV` / `-Only UP` / `-Only SB` / `-Only LB` / `-Only DU` / `-Only GN` / `-Only GM` / `-Only ZO` while iterating. Add checks for new features.
    Optional scenario D: `-Only D` starts a 12-bot dedicated server for two rounds with `--perf-log` and
    fails if the worst server process frame time is over 16 ms. It is not part of the normal run.
    Before the scenarios it runs `godot --headless -s tools/sfx_list.gd -- --check` and fails when a
@@ -336,6 +340,11 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `spectator.gd` (`Spectator`), `watch_tag.gd` (`WatchTag`), `sniped_film.gd` (`SnipedFilm`) | Watching when out (1.29.0): the sniper's eyes, the camera behind people, who is watched first; the tag with the name and the keys; the film of a rifle hit |
 | `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
 | `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
+| `firefight.gd` (`Firefight`, `game.fight`) | The shooter modes (1.30.0): sides, damage, health that comes back, spawns, points, results. Team Deathmatch and Free for All; its children `room_fight.gd`, `bomb_fight.gd` and `horde.gd` add their own rules |
+| `gunner.gd` (`Gunner`), `arsenal.gd` (`Arsenal`) | A shooter at their own screen (trigger, recoil, spread, aiming, gun changes, reload, run and slide) while `game.gunning()`; what the five guns do there |
+| `fight_hud.gd` (`FightHud`), `horde_hud.gd` (`HordeHud`) | What one sees in those modes, drawn in one go: score, kill feed, health and gun, praise, gun choice, signs, results; the zombie extras |
+| `fight_brain.gd` (`FightBrain`), `horde_bot.gd` (`HordeBot`), `nav_book.gd` (`NavBook`) | The practice bots there; the floors baked by `tools/nav_bake.gd` |
+| `horde_shop.gd`, `horde_plan.gd`, `horde_gloom.gd`, `perks.gd`, `zombie_body.gd` | Zombies: boards, wall guns, crate, workbench, drinks, presents; where they go on each map; the dark; the drinks; the bodies |
 | `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
@@ -421,6 +430,29 @@ Barrel, Cactus). Keep to it when you add something.
   hunters must never be shown a hiding prop's hat (`player._show_hat`).
 - Scripts that `PropLibrary` or `HunterBody` reach must not name the autoloads `Net` or `Settings`: the tools run with
   `-s` compile them without autoloads and fail ("Identifier not found: Net"; `tools/tuning_check.gd` shows it).
+
+### Rules of the 1.30.0 features
+- **Two ways to ask for the mode.** `game.mode` is what the host picked (synced, what the *next* round plays); `fight.mode` is what runs *now* (0 = none).
+  Ask `game.gunning()` in anything that belongs to a round. A new `PH.Mode` needs a name, key, line, least and most in `PH.MODE_*`, an icon is not needed.
+- **Prop hunt must not change.** Guns there read `PH.AK_*` and the like, go through `game.handle_shot` and never through `Arsenal`, `Gunner` or `Firefight`. In a
+  shooter mode everybody is `Team.HUNTER` with a `side` (1 red, 2 blue, 0 nobody's), so everything that tests for hunters has to say whether it means both.
+  The phases are used again: HIDING = countdown, HUNTING = the fight, MATCH_OVER = the results with the map vote. `finds` = kills, `taunts` = assists.
+- **What is synced of a mode** is listed in `Firefight.synced()` (paths from the game, all in `PhaseSync`). The children of `Fight` are always there, on every peer, also
+  in prop hunt, or the paths would not be found. Only add at the end.
+- **Damage** goes through `Firefight.hurt()`, and whoever shoots at people asks `LagComp.ray_person` (head, chest, legs; `tools/lag_comp_check.gd`), not the fat
+  collision capsule. Coming back: `spawn_spot()` picks a place nobody on the other side sees. Nobody can be hurt for `FIGHT_SHIELD` s or until they shoot.
+- **The walking floors (`assets/nav/`)** are baked: `godot --headless --path . -s tools/nav_bake.gd [-- --maps=0,5]`. Run it **after any change to a map's walls, doors or
+  furniture** and after a change to `HordePlan`; smoke GN fails otherwise. The project's `navigation/3d/default_cell_*` are the bake's (0.2 / 0.1).
+- **Zombies are not physics bodies.** The server moves them along the floor (`Horde.Beast`), sends small snapshots 15 times a second, and screens draw them `DELAY` ms late
+  (`Horde.Seen`). Shots are checked against where the shooter saw them (`Horde.rewind`). At most `MOST` at once.
+  - *Shadows:* a thing that moves and throws a shadow makes every lamp near it draw its whole shadow again, each frame. With 20 of them that cost half the frame rate,
+    whatever `shadow_caster_mask` says. Zombies, and people while zombies are played, throw none; a soft `Decal` lies under them instead, the same on every quality level.
+  - *Shop things* are put at the walls by the bake (`nav_bake._things`, from `HordePlan.THINGS`): never type their places by hand, name a room (and a point to be near).
+    `--horde-look=DIR` photographs every one of them, then closes.
+  - *The dark* (`HordeGloom`) changes exposure, not lamps, so that Low, Medium and High show the same.
+- **Springs** that move bodies (`HunterBody._spring`) take long frames in small steps. A plain `v += ...` explodes when a far body is only stepped every few frames.
+- **Test switches:** `--mode=tdm|ffa|room|bomb|zombies`, `--goal=N`, `--fight-time=S`, `--ready-time=S`, `--side=red|blue`, `--spawn-pair=N`, `--wave=N`, `--cash=N`, `--doors=255`,
+  `--horde-trace` (frame times every 4 s), `--open-help=PAGE`, `--ask-practice`.
 
 ### Rules of the 1.29.0 features
 - **The taunt fuse (`TauntClock`, node `TauntClock` of the game).** The server keeps one moment per quiet prop. They are spread out and in a random order
