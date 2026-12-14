@@ -151,9 +151,8 @@ static func _look_material(part: String, look: String) -> Material:
 			m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 			m.ao_light_affect = 0.35
 			m.metallic_specular = 0.42
-			m.subsurf_scatter_enabled = MapBuilder._gfx_quality() > 0 # (a pass over the whole picture: not on Low)
-			m.subsurf_scatter_strength = 0.16
-			m.subsurf_scatter_skin_mode = true
+			# (No subsurface scattering: side by side nobody could tell, but the first picture with it makes the engine
+			# compile every material of the map again. That was a frozen screen of 4 s the first time you hunted.)
 			m.rim_enabled = true # the soft light skin catches at its edge
 			m.rim = 0.12
 			m.rim_tint = 0.7
