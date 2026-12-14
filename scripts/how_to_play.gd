@@ -130,8 +130,8 @@ func _fill() -> void:
 	_row(page, "+%d" % PH.SCORE_JOB, "Prop: a side job, up to %d a round. They're optional. These points and the daring ones show on the scoreboard once you're found or the round is over." % PH.JOBS_MOST, UiTheme.GREEN)
 	_row(page, "+%d to +%d" % [tiers[0].points, tiers[2].points], "Prop: a taunt during the hunt. The braver, the better paid.", UiTheme.GREEN)
 	_row(page, "+%d" % PH.SCORE_SNIPE, "Last Stand: a hunter taken out with the rifle.", AMBER)
-	_row(page, "The match", "%d rounds, then the best player is named and the scores start again. After each round you vote for the next map with %s to %s." % [
-		rounds, _k("weapon_1"), _k("weapon_6")], UiTheme.BLUE)
+	_row(page, "The match", "%d rounds, then the best player is named and the scores start again. After each round you vote for the next map with %s to %s, and %s says you're ready to go on." % [
+		rounds, _k("weapon_1"), _k("weapon_6"), _k("start_round")], UiTheme.BLUE)
 	_row(page, "Levels", "Every round gives experience. New levels open hats, gun paints and taunts: put them on in the Locker. Hunters never see a hiding prop's hat.", UiTheme.BLUE)
 
 	page = _page("Other keys")
@@ -140,7 +140,7 @@ func _fill() -> void:
 	_row(page, _k("voice"), "Hold to talk. Only players near you hear it, and walls muffle it. If a hunter hears a hiding prop, it counts as a taunt.")
 	_row(page, _k("chat"), "Type in the chat.")
 	_row(page, _k("scoreboard"), "Hold for the scores.")
-	_row(page, "Enter", "Start the round, if you run the match. On the official server that is whoever was there first.")
+	_row(page, _k("start_round"), "Ready for the next round. Once everybody is, it starts early. Do you run the match? Press it twice to start at once. On the official server that's whoever was there first.")
 	_row(page, "Out?", "%s and %s watch the next and previous player, %s flies freely." % [_k("shoot"), _k("spectate_prev"), _k("free_cam")], UiTheme.BLUE)
 	_row(page, _k("toggle_hud"), "Hide everything on the screen, for a nice picture.")
 	_row(page, "Trouble?", "Esc > Players: mute somebody, or start a vote to kick them (%s yes, %s no). Whoever walks away from the game sits out until they're back." % [

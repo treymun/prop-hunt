@@ -801,6 +801,9 @@ func _tick(delta: float) -> void:
 		_animate_walk(delta)
 		_footsteps(false)
 		return
+	if not _game().map_is_built(): # nothing to stand on yet
+		velocity = Vector3.ZERO
+		return
 	_fire_cd = maxf(_fire_cd - delta, 0.0)
 	if Net.args.has("take-shotgun") and not is_bot and weapon == 0 and _game().phase == PH.Phase.HUNTING: # screenshot hook
 		_select_weapon(1)
@@ -2652,6 +2655,9 @@ func _bot_think(delta: float, game: Node) -> void:
 	if Net.args.has("dead-chat") and not alive and team != PH.Team.NONE and game.phase != PH.Phase.LOBBY:
 		game.send_chat(str(Net.args["dead-chat"]).replace("_", " ")) # test hook: dead chat
 		Net.args.erase("dead-chat")
+	if Net.args.has("over-chat") and game.phase == PH.Phase.ROUND_OVER: # test hook: like --bot-chat, once a round is over
+		game.send_chat(str(Net.args["over-chat"]).replace("_", " "))
+		Net.args.erase("over-chat")
 	if Net.args.has("bot-vote") and game.phase == PH.Phase.ROUND_OVER:
 		var v := int(Net.args["bot-vote"]) - 1 # 1-based map number
 		Net.args.erase("bot-vote")

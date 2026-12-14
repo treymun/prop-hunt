@@ -1,5 +1,6 @@
 extends SceneTree
-## The sums behind the 1.27.0 rules (RoundRules): does everybody really hunt equally often, for 2 to 16 players?
+## The sums behind the rules of RoundRules: does everybody really hunt equally often, for 2 to 16 players, and is
+## somebody who walked away the last one to be chosen (1.29.0)?
 ##   godot --headless --path . -s tools/rules_check.gd
 
 func _initialize() -> void:
@@ -36,5 +37,35 @@ func _initialize() -> void:
 	var far := RoundRules.far_spawn([[Vector3(0, 0, 0), Vector3(9, 0, 0)], [Vector3(-20, 0, 0), Vector3(4, 0, 0)]], Vector3(8, 0, 0))
 	if far != Vector3(-20, 0, 0):
 		bad += 1
+	bad += _hunters_check()
 	print("[PH] rules check: %s" % ("OK" if bad == 0 else "FAIL (%d)" % bad))
 	quit(0 if bad == 0 else 1)
+
+
+## Who hunts next: nobody is ever two turns ahead of anybody else, and who touched nothing is only taken when there are
+## not enough others.
+func _hunters_check() -> int:
+	var bad := 0
+	for n in range(2, 17):
+		var per := clampi(roundi(n / 3.0), 1, n - 1)
+		var turns: Array = []
+		turns.resize(n)
+		turns.fill(0)
+		for r in 40:
+			var who := []
+			for i in n:
+				who.append([i + 1, turns[i], randf(), true])
+			var got := RoundRules.pick_hunters(who, per)
+			if got.size() != per:
+				bad += 1
+			for id: int in got:
+				turns[id - 1] += 1
+			if turns.max() - turns.min() > 1:
+				bad += 1
+	if RoundRules.pick_hunters([[7, 0, 0.1, false], [8, 3, 0.9, true], [9, 3, 0.2, true]], 1) != [9]: # (7 has hunted least, but is not there)
+		bad += 1
+	if RoundRules.pick_hunters([[7, 0, 0.1, false], [8, 3, 0.9, true], [9, 3, 0.2, true]], 3) != [9, 8, 7]:
+		bad += 1
+	if bad > 0:
+		print("[PH] who hunts next: %d mistakes" % bad)
+	return bad

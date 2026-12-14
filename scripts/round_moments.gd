@@ -88,10 +88,12 @@ func caption_is_best() -> bool:
 
 
 func show_vote() -> bool:
-	return not running() or not playing() and _t >= (VOTE_AT if _has_tour() else HEADLINE)
+	return not running() or not playing() and _t >= (VOTE_AT if _has_tour() and not _played else HEADLINE)
 
 
 func show_awards() -> bool:
+	if _played and game.phase == PH.Phase.ROUND_OVER: # (the film showed the best of it: no long look at one place first)
+		return not playing() and _t >= HEADLINE + 0.8
 	return not running() or not playing() and _t >= (BEST_UNTIL if _has_tour() else HEADLINE + 0.4)
 
 

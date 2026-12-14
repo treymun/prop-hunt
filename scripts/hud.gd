@@ -15,7 +15,10 @@ var _hint_logged := false
 var _center: Label
 var _new_hint: Label # "New here?" lobby hint for a player's first two rounds
 var _info: Label
-var _roster: Label
+var _lobby: LobbyBoard # the lobby: who is here and ready, who hunts next
+var _strip: LobbyBoard.Strip # ...and what happens next, which key does what
+var _voices: Control
+var _ballot: BallotCard
 var _board_root: CenterContainer
 var _board_rows: VBoxContainer
 var _board_row_nodes := {} # peer id -> PanelContainer
@@ -84,12 +87,13 @@ var _blind_layer: CanvasLayer # own layer under the HUD: F1 (hide HUD) must neve
 var _blind_logged_round := -1
 var _blind_board: MomentCards.WaitBoard
 var _kit_board: KitBoard
-var _feed_low := false # the messages lie under the waiting board's tools
+var _texts_low := false # messages, chat and the loudspeaker's words lie under the waiting board's tools
 var _feed: VBoxContainer
 var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
 var _notice: Label
+var _notice_tween: Tween
 var _caption: RichTextLabel # what the voice of the map is saying
 var _caption_tween: Tween
 var _recap: Label
@@ -105,7 +109,6 @@ var _timer_phase := -1 # round timer warning state
 var _timer_prev_sec := -1
 var _timer_final := false
 var _top_panel: PanelContainer # round/phase/clock + key help, top centre
-var _roster_panel: PanelContainer
 var _status_panel: PanelContainer # bottom-left: team, health bar, room and ability lines
 var _status_head: Label
 var _hp_row: HBoxContainer
@@ -177,10 +180,10 @@ func _ready() -> void:
 	_cards.name = "MomentCards"
 	add_child(_cards) # first: its grey-out veil must not cover the other panels
 
-	var voices: Control = preload("res://scripts/voice_hud.gd").new()
-	voices.game = game
-	voices.name = "Voices"
-	add_child(voices)
+	_voices = preload("res://scripts/voice_hud.gd").new()
+	_voices.game = game
+	_voices.name = "Voices"
+	add_child(_voices)
 	_level_card = LevelCard.new()
 	_level_card.name = "LevelCard"
 	add_child(_level_card)
@@ -283,10 +286,11 @@ func _ready() -> void:
 	tips.name = "Tips"
 	tips.game = game
 	add_child(tips)
-	var ballot := BallotCard.new()
-	ballot.name = "BallotCard"
-	ballot.game = game
-	add_child(ballot)
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ballot = BallotCard.new()
+	_ballot.name = "BallotCard"
+	_ballot.game = game
+	add_child(_ballot)
 	var slip := JobCard.new()
 	slip.name = "JobCard"
 	slip.game = game
@@ -304,7 +308,7 @@ func _ready() -> void:
 	add_child(_new_hint)
 	_new_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_new_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_new_hint.offset_bottom = -34
+	_new_hint.offset_bottom = -12
 
 	_build_scoreboard()
 
@@ -383,6 +387,7 @@ func _ready() -> void:
 	_chat_box.offset_right = 560
 	_chat_box.offset_top = -360
 	_chat_box.offset_bottom = -130
+	_chat_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_chat_edit = LineEdit.new()
 	_chat_edit.placeholder_text = "Say something...  (Enter to send, Esc to cancel)"
 	_chat_edit.max_length = PH.CHAT_MAX_LENGTH
@@ -519,11 +524,15 @@ func _ready() -> void:
 	_battery_label.offset_right = -18
 	_battery_label.offset_bottom = -186
 
-	_roster_panel = _hud_panel("paper")
-	add_child(_roster_panel)
-	_roster_panel.position = Vector2(24, 24)
-	_roster = _ink_label(19, HORIZONTAL_ALIGNMENT_LEFT)
-	_roster_panel.add_child(_roster)
+	_lobby = LobbyBoard.new()
+	_lobby.game = game
+	_lobby.visible = false
+	add_child(_lobby)
+	_lobby.position = Vector2(24, 24)
+	_strip = LobbyBoard.Strip.new()
+	_strip.game = game
+	_strip.visible = false
+	add_child(_strip)
 
 	_sniper_marker = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_sniper_marker.modulate = Color(1.0, 0.12, 0.08, 0.0)
@@ -563,7 +572,7 @@ func _ready() -> void:
 		visible = false
 
 
-## "Setting up the House..." card shown while a windowed peer rebuilds the map (game._rebuild_with_card).
+## "Setting up the House..." card shown while a windowed peer rebuilds the map (game._rebuild_soon).
 func _build_loading_card() -> void:
 	_loading = MomentCards.LoadingCard.new()
 	_loading.visible = false
@@ -1429,9 +1438,14 @@ func caption(who: String, text: String, seconds: float) -> void:
 func notice(text: String) -> void:
 	_notice.text = text
 	_notice.modulate.a = 1.0
-	var tw := _notice.create_tween()
-	tw.tween_interval(2.0)
-	tw.tween_property(_notice, "modulate:a", 0.0, 0.6)
+	if _notice_tween:
+		_notice_tween.kill()
+	_notice_tween = _notice.create_tween()
+	_notice_tween.tween_interval(clampf(text.length() * 0.05, 2.0, 5.0)) # (long enough to read it)
+	_notice_tween.tween_property(_notice, "modulate:a", 0.0, 0.6)
+
+
+const TEXT_MID := 274.0 # half the width of the middle column under the waiting board
 
 
 func _process(_delta: float) -> void:
@@ -1450,9 +1464,9 @@ func _process(_delta: float) -> void:
 		_motd.visible = false
 		_new_hint.visible = false
 		_info.text = ""
-		_roster.text = ""
 		_top_panel.visible = false
-		_roster_panel.visible = false
+		_lobby.visible = false
+		_strip.visible = false
 		_status_panel.visible = false
 		_ammo_panel.visible = false
 		_recap_panel.visible = false
@@ -1470,15 +1484,19 @@ func _process(_delta: float) -> void:
 		_battery_box.visible = false
 		_battery_label.visible = false
 		_center.text = ""
+		if not game.map_is_built() and not game.waits_for_map(): # (the card of the map that is being set up stays)
+			return
 		_loading.show_join("Official server" if Net.joining_official else Net.join_target, int(maxf(Net.join_elapsed, 0.0)),
 			_wait_tip(_join_tip))
 		_loading.modulate.a = 1.0
 		_loading.visible = true
 		_joining = true
 		return
-	if _joining: # in: the card goes, unless the map is being set up behind it (show_loading)
+	if _joining and not game.waits_for_map(): # in: the card goes, unless the map is being set up behind it (show_loading)
 		_joining = false
 		hide_loading()
+	if _loading.visible and not _joining and game.phase == PH.Phase.LOBBY:
+		_loading.show_hunters(LobbyBoard.next_hunters(game))
 
 	_top_panel.visible = true
 	_status_panel.visible = true
@@ -1501,10 +1519,7 @@ func _process(_delta: float) -> void:
 	if phase == PH.Phase.LOBBY:
 		_top.text = "LOBBY  ·  %s  ·  %d player%s" % [MapBuilder.map_name(game.map_id),
 			Net.players.size(), "" if Net.players.size() == 1 else "s"]
-		var lines := PackedStringArray(["Players:"])
-		for id in Net.players:
-			lines.append("  " + Net.player_name(id) + (" (host)" if id == 1 else (" (runs the match)" if id == game.lobby_host else "")))
-		lines.append("")
+		var lines := PackedStringArray()
 		var hunt_s: float = MapBuilder.hunt_time(game.map_id) if game.hunt_auto else float(game.hunt_time)
 		lines.append("Hide %ds  ·  Hunt %d:%02d%s  ·  1 hunter per %d" % [roundi(game.hide_time), floori(hunt_s / 60.0),
 			roundi(hunt_s) % 60, " (+10 s a prop above 4)" if game.hunt_auto else "", game.players_per_hunter])
@@ -1525,11 +1540,10 @@ func _process(_delta: float) -> void:
 		if not modes.is_empty():
 			lines.append("Next round: " + ", ".join(modes))
 		if game.match_host.mine():
-			lines.append("(change map, times and modes: Esc > Match)")
-		_roster.text = "\n".join(lines)
+			lines.append("Esc > Match: change the map, times and modes")
+		_lobby.update("\n".join(lines), _voices.by_name())
 	elif phase == PH.Phase.MATCH_OVER:
-		_top.text = "MATCH OVER  ·  next match in %s" % clock
-		_roster.text = ""
+		_top.text = "MATCH OVER  ·  lobby in %s" % clock
 	else:
 		if _known_round != game.round_num: # (the option can change during a round, for the next one)
 			_known_round = game.round_num
@@ -1546,7 +1560,6 @@ func _process(_delta: float) -> void:
 			if left != _props_left_logged and phase == PH.Phase.HUNTING:
 				_props_left_logged = left
 				print("[PH] %s: HUD props left: %d" % [Net.local_name, left])
-		_roster.text = ""
 
 	var moments: RoundMoments = game.moments
 	var result := ""
@@ -1568,20 +1581,11 @@ func _process(_delta: float) -> void:
 		_center.text = "" # the top line already says MATCH OVER; keep the summary uncluttered
 		result = str(_results.get("result", str(game.status_text).get_slice("\n", 0)))
 		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
-	elif phase == PH.Phase.LOBBY: # at the bottom: people stand in the middle, with their names over them
-		_center.label_settings.font_color = UiTheme.PAPER
-		var can_start: bool = game.match_host.mine()
-		if float(game.time_left) > 0.0: # the dedicated server's lobby countdown
-			_center.text = "Round starts in %d s\nmore players can still join" % ceili(float(game.time_left))
-		else:
-			_center.text = "Press ENTER to start the round" if can_start else "Waiting for %s to start..." % (
-				"the host" if game.lobby_host == 0 else Net.player_name(game.lobby_host))
 	else:
 		_center.text = ""
-	_center.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if phase == PH.Phase.LOBBY else VERTICAL_ALIGNMENT_CENTER
-	_center.offset_bottom = -66.0 if phase == PH.Phase.LOBBY else 0.0
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and not show_board:
-		_center.text += "\n\n(click to play  -  F10 to leave)"
+	var loose := "Click to play  ·  F10 to leave" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" else ""
+	if loose != "" and not show_board and phase != PH.Phase.LOBBY and phase != PH.Phase.MATCH_OVER:
+		_center.text += "\n\n(%s)" % loose
 	_new_hint.visible = phase == PH.Phase.LOBBY and _rounds_seen < 2 and not show_board
 	if _new_hint.visible and not _hint_logged:
 		_hint_logged = true # first two rounds: point new players at the rules
@@ -1626,6 +1630,7 @@ func _process(_delta: float) -> void:
 			vote_lines.append(line)
 		_vote.text = "\n".join(vote_lines)
 		_vote_board.update(game.vote_counts, me.my_vote)
+		_vote_board.ready_line(_k("start_round"), game.lobby.is_ready(me.peer_id), game.lobby.count())
 	_vote_panel.visible = _vote.visible
 	if phase == PH.Phase.LOBBY and not _results.is_empty() and not Net.args.has("hold-results"):
 		set_match_results({})
@@ -1648,7 +1653,10 @@ func _process(_delta: float) -> void:
 	_info.text = _status(me, phase)
 	_update_status_panel(me, phase)
 	_update_ammo_panel(me, phase)
-	_roster_panel.visible = not _roster.text.is_empty()
+	_lobby.visible = phase == PH.Phase.LOBBY and not show_board
+	_strip.visible = not show_board and (phase == PH.Phase.LOBBY or _results_root.visible)
+	if _strip.visible:
+		_strip.update(loose, phase == PH.Phase.MATCH_OVER)
 	_notice.visible = phase != PH.Phase.ROUND_OVER and phase != PH.Phase.MATCH_OVER and not show_board
 	var hp_frac := float(me.health) / maxf(float(me.max_health), 1.0)
 	_low_hp.visible = me.alive and hp_frac < PH.HUD_LOW_HEALTH \
@@ -1658,7 +1666,7 @@ func _process(_delta: float) -> void:
 		(_low_hp.material as ShaderMaterial).set_shader_parameter("strength",
 			clampf(1.0 - hp_frac / PH.HUD_LOW_HEALTH, 0.25, 1.0) * pulse)
 	var show_battery: bool = game.night and me.team == PH.Team.HUNTER and me.alive \
-		and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
+		and phase == PH.Phase.HUNTING # (the light is off in the box and its battery full)
 	_battery_box.visible = show_battery
 	_battery_label.visible = show_battery
 	if show_battery:
@@ -1708,7 +1716,7 @@ func _process(_delta: float) -> void:
 		_battery_label.visible = false
 		_top_panel.visible = not dying and moments.show_vote()
 	_feed.visible = not (moments.running() or _cards.stand_up())
-	_place_feed()
+	_place_texts(phase == PH.Phase.LOBBY)
 	_recap_panel.visible = not _recap.text.is_empty()
 	if _blind.visible:
 		var left := 0
@@ -1723,26 +1731,69 @@ func _process(_delta: float) -> void:
 	_slap_edges()
 
 
-## The messages hang under the top bar on the right. The hunters' waiting board has its title there, so
-## while it is up they lie in the strip under the tools: the newest ones that fit, the rest wait.
-func _place_feed() -> void:
+## Where the words go: messages, chat, what the loudspeaker says, short notices. Usually the messages hang under the top
+## bar and the rest has its place round the middle. The hunters' waiting board fills the whole screen, so while it is up
+## they share the strip under its tools: chat on the left, loudspeaker and notices in the middle, messages on the right,
+## each the newest lines that fit.
+func _place_texts(lobby: bool) -> void:
 	var low := _blind.visible
-	if low != _feed_low:
-		_feed_low = low
-		_feed.anchor_top = 1.0 if low else 0.0
-		_feed.anchor_bottom = _feed.anchor_top
-		_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN if low else Control.GROW_DIRECTION_END
+	if low != _texts_low:
+		_texts_low = low
+		for c: Control in [_feed, _notice]:
+			c.anchor_top = 1.0 if low else 0.0
+			c.anchor_bottom = 1.0 if low or c == _notice else 0.0
+			c.grow_vertical = Control.GROW_DIRECTION_BEGIN if low else Control.GROW_DIRECTION_END
+		for c: Control in [_notice, _caption]:
+			c.anchor_left = 0.5 if low or c == _caption else 0.0
+			c.anchor_right = 0.5 if low or c == _caption else 1.0
+			c.offset_left = -TEXT_MID if low else (-330.0 if c == _caption else 0.0)
+			c.offset_right = TEXT_MID if low else (330.0 if c == _caption else 0.0)
+		_notice.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if low else VERTICAL_ALIGNMENT_CENTER
+		_notice.offset_bottom = 0.0
+	var half := _blind.size.x * 0.5
+	var room := _blind.size.y - _kit_board.position.y - _kit_board.get_combined_minimum_size().y - 14.0 if low else INF
+	# messages
 	var at := -5.0
 	if not low:
 		at = 104.0 if not _level_card.visible else maxf(104.0, _level_card.offset_top + _level_card.size.y + 12.0) # same corner
 	_feed.offset_top = at
 	_feed.offset_bottom = at
-	var room: float = _blind.size.y + at - _kit_board.position.y - _kit_board.get_combined_minimum_size().y if low else INF
-	for i in range(_feed.get_child_count() - 1, -1, -1):
-		var line := _feed.get_child(i) as Control
-		room -= line.get_combined_minimum_size().y
-		line.visible = room >= 0.0 or i == _feed.get_child_count() - 1 # (the newest always shows)
-		room -= 4.0
+	for l: RichTextLabel in _feed.get_children():
+		var wrap := low and (l.autowrap_mode != TextServer.AUTOWRAP_OFF or l.get_combined_minimum_size().x > half - TEXT_MID - 40.0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = half - TEXT_MID - 40.0 if wrap else 0.0
+	_newest_only(_feed, room if not (low and _ballot.visible) else -1.0, 4.0)
+	# chat
+	_chat_edit.offset_bottom = -10.0 if low else -150.0 if lobby else -90.0 # (the lobby's tape is down there)
+	_chat_edit.offset_top = _chat_edit.offset_bottom - 34.0
+	var chat_room := room - (40.0 if chat_open else 0.0) if low else 250.0
+	_chat_box.offset_bottom = -10.0 if low and not chat_open else _chat_edit.offset_top - 6.0
+	_chat_box.offset_top = _chat_box.offset_bottom - chat_room
+	_chat_box.offset_right = half - TEXT_MID - 16.0 if low else 560.0
+	_chat_edit.offset_right = _chat_box.offset_right
+	_newest_only(_chat_box, chat_room, 4.0)
+	# the loudspeaker, and notices over it
+	_caption.offset_bottom = -10.0 if low else -30.0
+	_caption.offset_top = _caption.offset_bottom - _caption.get_combined_minimum_size().y
+	if low: # (always above the two lines the loudspeaker may need, so it does not jump)
+		_notice.offset_bottom = minf(-76.0, _caption.offset_top - 4.0)
+		_notice.offset_top = _notice.offset_bottom - _notice.get_combined_minimum_size().y
+	else:
+		_notice.offset_top = 140.0
+	_voices.low = low or _awards_root.visible or _results_root.visible # (the award cards hang where they would be)
+	# the lobby's list, under the top bar when it is too wide to stand next to it
+	_lobby.position.y = 24.0 if _lobby.position.x + _lobby.size.x < _top_panel.position.x - 12.0 else _top_panel.position.y + _top_panel.size.y + 14.0
+	# the vote to kick somebody
+	_ballot.place(low, _lobby.position.x + _lobby.size.x + 16.0 if lobby else 22.0)
+
+
+## Shows the last children of `box` that fit into `room`, the newest in any case (unless there is no room at all).
+func _newest_only(box: VBoxContainer, room: float, gap: float) -> void:
+	for i in range(box.get_child_count() - 1, -1, -1):
+		var line := box.get_child(i) as Control
+		var h := line.get_combined_minimum_size().y
+		line.visible = h <= room or (room > 0.0 and i == box.get_child_count() - 1)
+		room -= h + gap
 
 
 ## Cards that just appeared slap onto the table (with a cardboard swish); award cards one by one.

@@ -160,6 +160,8 @@ func _ready() -> void:
 		_join()
 		if Net.args.has("open-menu"):
 			get_tree().create_timer(6.0).timeout.connect(_debug_menu)
+			if Net.args.has("menu-closes"): # test hook (smoke LB): and close it after so many seconds
+				get_tree().create_timer(6.0 + float(Net.args["menu-closes"])).timeout.connect(_set_pause.bind(false))
 	elif Net.args.has("open-menu"): # debug: the main menu's Settings (no game running)
 		_debug_menu.call_deferred()
 	if Net.args.has("open-controls"): # debug: screenshot the key rebinding panel
@@ -276,7 +278,7 @@ func _host() -> void:
 
 
 ## `--dedicated`: run a server with no local player (e.g. headless on a spare PC).
-## Any player can start rounds with Enter or by typing /start in chat.
+## Everybody says "ready" with Enter; who runs the match starts a round with it, or by typing /start in chat.
 func _host_dedicated() -> void:
 	var err := Net.host(int(_port_edit.text), true)
 	if err != OK:
@@ -471,6 +473,13 @@ func _set_pause(on: bool) -> void:
 	if game.hud:
 		game.hud.visible = not on
 	_set_captured(not on)
+	_tell_lobby()
+
+
+## Whoever runs the match is looking at its settings: the countdown to the next round holds (LobbyDesk).
+func _tell_lobby() -> void:
+	if game != null and game.lobby != null:
+		game.lobby.menu_open(_pause.visible and _host_box.visible and _tabs.get_current_tab_control() == _host_tab)
 
 
 ## Esc menu: the game keeps running (it's multiplayer), the mouse is just freed.
@@ -507,6 +516,7 @@ func _build_pause_menu() -> void:
 	_tabs.custom_minimum_size = Vector2(600, 470)
 	box.add_child(_tabs)
 	_tabs.tab_clicked.connect(func(_i: int) -> void: Sfx.play_ui(self, "ui_tab", -4.0)) # clicks only, not code
+	_tabs.tab_changed.connect(func(_i: int) -> void: _tell_lobby())
 
 	var controls := _tab("Controls")
 	_header(controls, "Mouse")

@@ -471,3 +471,14 @@ const SCOPE_SWAY_DEG := 0.9 # maximum drift amplitude at the scope edge
 const SCOPE_SWAY_SPEED := 1.1 # how fast the drift wanders
 const SCOPE_STEADY_TIME := 3.0 # seconds of steady aim available per time scoping in
 const SCOPE_STEADY_SCALE := 0.05 # residual drift while steadying (not fully still)
+
+# Between the rounds (1.29.0, LobbyDesk). The 25 s of LOBBY_COUNTDOWN are only for the first round of a match.
+const LOBBY_READY_COUNTDOWN := 3.0 # s from "everybody is ready" to the round
+const LOBBY_NEXT_COUNTDOWN := 10.0 # s before the other rounds of a match, once everybody's map is there
+const LOBBY_LOAD_WAIT := 20.0 # a slow PC that still builds its map holds the countdown this long, not longer
+const LOBBY_READY_WAIT := 5.0 # ...and this long when everybody else is ready
+const LOBBY_HOLD := 30.0 # the one who runs the match has the Match menu open: the countdown waits this long at most
+const LOBBY_WORD_WAIT := 0.6 # the server builds its map once every PC has heard which one it is, or after this long
+const ROUND_OVER_AFTER_FILM := 6.4 # the round-over screen next to the play of the round (ROUND_OVER_TIME without one)
+const ROUND_VOTE_LEAST := 3.0 # everybody ready on the round-over screen: the vote cards stay up this long all the same
+const MATCH_RESULTS_LEAST := 6.0 # ...and the match results this long

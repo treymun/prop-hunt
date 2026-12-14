@@ -399,25 +399,26 @@ class WaitBoard extends Control:
 		mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(mid)
 		mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		mid.position.y -= 88.0 # room for the tools below (KitBoard)
+		mid.position.y -= 116.0 # room for the tools below (KitBoard), and for chat and messages under those
 		for i in PILE: # a small pile: the one on top is the photo of the moment
-			var p := MapPhotos.snapshot(Vector2(760, 428), [-2.2, 1.4, -0.8, 2.1, -1.5][i], 30)
+			var p := MapPhotos.snapshot(Vector2(676, 380), [-1.8, 1.2, -0.7, 1.7, -1.3][i], 28)
 			mid.add_child(p)
-			p.position = Vector2(-690, -236) + Vector2([0, 10, -6, 5, -11][i], [0, -8, 6, 9, -4][i])
-			p.pivot_offset = Vector2(392, 245)
+			p.position = Vector2(-680, -226) + Vector2([0, 9, -6, 5, -10][i], [0, -6, 5, 7, -3][i])
+			p.pivot_offset = Vector2(350, 222)
 			_photos.append(p)
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_theme_constant_override("separation", 10)
+		col.add_theme_constant_override("separation", 7)
 		mid.add_child(col)
-		col.position = Vector2(170, -240)
-		col.size = Vector2(470, 480)
+		col.position = Vector2(140, -240)
+		col.size = Vector2(500, 460)
 		var title := MomentCards._marker(col, 46, UiTheme.PAPER)
 		title.text = "Hunters, get ready"
-		_count = MomentCards._marker(col, 170, UiTheme.FLUORO)
+		_count = MomentCards._marker(col, 150, UiTheme.FLUORO)
 		_count.label_settings.outline_size = 18
 		_count.label_settings.outline_color = UiTheme.INK
-		_count.label_settings.line_spacing = -20
+		_count.custom_minimum_size.y = 176
+		_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var back := ColorRect.new()
 		back.color = Color(UiTheme.INK, 0.55)
 		back.custom_minimum_size = Vector2(400, 10)
@@ -476,6 +477,9 @@ class LoadingCard extends ColorRect:
 	var _title: Label
 	var _name: Label
 	var _desc: Label
+	var _hunt: HBoxContainer # who hunts on this map
+	var _hunt_tag: Label
+	var _hunt_names: Label
 
 	func _init() -> void:
 		color = Color(0.09, 0.06, 0.03)
@@ -507,10 +511,33 @@ class LoadingCard extends ColorRect:
 		col.add_child(_name)
 		_desc = MomentCards._body(col, 20, UiTheme.INK_SOFT)
 		_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hunt = HBoxContainer.new()
+		_hunt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hunt.alignment = BoxContainer.ALIGNMENT_CENTER
+		_hunt.add_theme_constant_override("separation", 12)
+		_hunt.visible = false
+		col.add_child(_hunt)
+		_hunt_tag = UiTheme.dymo_label("Next hunters", 18, UiTheme.RED)
+		_hunt_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_hunt.add_child(_hunt_tag)
+		_hunt_names = MomentCards._marker(_hunt, 28, UiTheme.INK)
+
+	## `hunt` = LobbyBoard.next_hunters().
+	func show_hunters(hunt: Array) -> void:
+		_hunt.visible = hunt[1] != ""
+		_hunt_tag.visible = hunt[0] != ""
+		_hunt_tag.text = str(hunt[0]).to_upper()
+		var long := str(hunt[1]).length() > 44 # (six hunters: the names share two lines)
+		_hunt_names.text = hunt[1]
+		_hunt_names.label_settings.font_size = 22 if long else 28
+		_hunt_names.label_settings.font_color = UiTheme.RED if hunt[0] == "" else UiTheme.INK
+		_hunt_names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+		_hunt_names.custom_minimum_size.x = 460.0 if long else 0.0
 
 	## While a client waits for the server's answer: any map's photo, where it is going and for how long already.
 	func show_join(where: String, seconds: int, tip: String) -> void:
 		_title.text = "Joining" + ".".repeat(1 + seconds % 3)
+		_hunt.visible = false
 		if not visible:
 			var any := randi() % MapBuilder.count()
 			MapPhotos.fill(_photo, any, 0)
@@ -533,6 +560,9 @@ class VoteBoard extends VBoxContainer:
 	const CELL := Vector2(138, 78)
 	var _cells: Array = [] # [panel style, votes label, "your vote" label, name label]
 	var _sig := ""
+	var _ready_key: Label # the line under the pictures: ready for the next round
+	var _ready_text: Label
+	var _ready_count: Label
 
 	func build(keys: String, key_of: Callable) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -587,6 +617,25 @@ class VoteBoard extends VBoxContainer:
 			nm.clip_text = true
 			var votes := MomentCards._body(row, 17, UiTheme.GREEN)
 			_cells.append([st, votes, mine, nm])
+		add_child(UiTheme.scribble(286, Color(UiTheme.INK, 0.35), 8))
+		var foot := HBoxContainer.new()
+		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		foot.add_theme_constant_override("separation", 8)
+		add_child(foot)
+		_ready_key = UiTheme.dymo_label("Enter", 17, UiTheme.RED)
+		_ready_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		foot.add_child(_ready_key)
+		_ready_text = MomentCards._body(foot, 19, UiTheme.INK)
+		_ready_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_ready_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_ready_count = MomentCards._body(foot, 19, UiTheme.INK_SOFT)
+
+	## `n` = [players who are ready for the next round, all].
+	func ready_line(key: String, ready: bool, n: Array) -> void:
+		_ready_key.text = key.to_upper()
+		_ready_text.text = "ready!  (again: not yet)" if ready else "ready for the next round"
+		_ready_text.add_theme_color_override("font_color", UiTheme.GREEN if ready else UiTheme.INK)
+		_ready_count.text = "%d of %d" % n
 
 	func update(counts: Dictionary, my_vote: int) -> void:
 		var sig := "%s/%d" % [str(counts), my_vote]

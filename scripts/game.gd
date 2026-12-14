@@ -67,13 +67,13 @@ var map_id := 0:
 		var changed := v != map_id
 		map_id = v
 		if changed and is_inside_tree() and _ready_to_build:
-			_rebuild_with_card()
+			_rebuild_soon()
 var night := false: # host setting: dark map, lamps lit, hunter flashlights
 	set(v):
 		var changed := v != night
 		night = v
 		if changed and is_inside_tree() and _ready_to_build:
-			_rebuild_with_card()
+			_rebuild_soon()
 var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow each camera)
 	set(v):
 		var w := clampi(int(v), 0, PH.WEATHER_NAMES.size() - 1)
@@ -99,6 +99,7 @@ var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
 var tumble: Tumble # shot fakes that fall over
 var rules: HouseRules # votes to kick, players who are away
+var lobby: LobbyDesk # who is ready, when the next round starts and who hunts in it
 var match_host: MatchHost # who may change the match settings on a dedicated server
 var lobby_host := 0: # dedicated server (synced): the player who may change them, next to the admins
 	set(v):
@@ -139,10 +140,10 @@ var _grenade_seq := 0
 
 # --- Server-only bookkeeping ---
 var _autostart := 0 # start automatically once this many players are in (0 = off)
-var _lobby_timer := 0.0 # server: lobby countdown left (s) once enough players are in
-var _lobby_counting := false
-var _lobby_count_players := 0 # players in when the countdown last (re)started or ticked
-var _lobby_countdown := PH.LOBBY_AUTOSTART_DELAY # server: countdown length (dedicated: PH.LOBBY_COUNTDOWN)
+var lobby_countdown := -1.0 # server: countdown length for every round, -1 = the normal ones (LobbyDesk._length)
+var round_began_ms := 0 # server: when the last round began
+var _over_t := 0.0 # server: s since the round (or the match) ended...
+var _over_film := 0.0 # ...and how long the play of the round runs in that time
 var _reload_seq := {} # server: peer id -> number of the AK reload in progress (a cancelled one is ignored)
 var _last_spawn_pair := -1 # server: the spawn pair the last round used (the next one picks another)
 var infection := false # host option (synced): found props turn into hunters, the last survivor gets the rifle
@@ -173,7 +174,11 @@ var _allow_bots_cmd := false # --allow-bots: /bots works on a dedicated server
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
 var _pending_night := -1 # night change requested mid-round (-1 = none), applied back in the lobby
-var _rebuild_pending := false # a windowed map rebuild is waiting for its loading card to draw
+var _rebuild_pending := false # another map is wanted, see _rebuild_soon
+var _rebuild_t := 0.0 # s since then...
+var _rebuild_frames := 0 # ...and frames
+var _first_word := false # a client that just came in: it does not know yet which map to build
+var _built_tick := 0 # physics tick of the last build
 var _ready_to_build := false # guard: don't rebuild the map twice while _ready is still applying settings
 var _votes := {} # peer id -> map id, server-only, reset every ROUND_OVER
 var _match_done := false
@@ -199,9 +204,9 @@ func _ready() -> void:
 	dedicated = Net.dedicated
 	if multiplayer.is_server():
 		_autostart = int(Net.args.get("autostart", 0))
-		# The official/dedicated lobby counts down so friends can join before the round (each join
-		# restarts the count; a full server goes soon). A listen host's own autostart stays quick.
-		_lobby_countdown = float(Net.args.get("lobby-countdown", PH.LOBBY_COUNTDOWN if dedicated else PH.LOBBY_AUTOSTART_DELAY))
+		# The official/dedicated lobby counts down so friends can join before the round. A listen host's own
+		# autostart (practice bots) stays quick.
+		lobby_countdown = float(Net.args.get("lobby-countdown", -1.0 if dedicated else PH.LOBBY_AUTOSTART_DELAY))
 		map_id = clampi(int(Net.args.get("map", Settings.host_map)), 0, MapBuilder.count() - 1)
 		hide_time = float(Net.args.get("hide-time", Settings.host_hide_time))
 		hunt_time = float(Net.args.get("hunt-time", Settings.host_hunt_time))
@@ -295,14 +300,20 @@ func _ready() -> void:
 	tumble.name = "Tumble"
 	tumble.game = self
 	add_child(tumble)
+	lobby = LobbyDesk.new()
+	lobby.name = "Lobby"
+	lobby.game = self
+	add_child(lobby)
 	if DisplayServer.get_name() != "headless":
 		var mirrors := Mirrors.new()
 		mirrors.name = "Mirrors"
 		mirrors.game = self
 		add_child(mirrors)
 	_ready_to_build = true
-	if _map == null: # the map_id setter above may already have built it
+	if multiplayer.is_server():
 		_build_map()
+	else: # it is told which one in a moment; until then the "Joining" card is up (_rebuild_tick)
+		_first_word = true
 
 	players_root = Node3D.new()
 	players_root.name = "Players"
@@ -376,6 +387,7 @@ func _ready() -> void:
 	MatchWatch.start(self) # (only with its test options)
 
 	if multiplayer.is_server():
+		lobby.open()
 		Net.roster_changed.connect(_sync_players)
 		_sync_players()
 		Net.lan_info_provider = Callable(self, "_lan_beacon_info") # fields for the LAN game list
@@ -446,32 +458,63 @@ func _exit_tree() -> void:
 	Fx.shutdown() # worker threads splitting props must be done before the engine goes
 
 
-## A map/night change mid-session: windowed peers drop the old map, show the "Setting up..." card for
-## two frames so it is on screen during the build's freeze, then build. Headless peers build at once.
-func _rebuild_with_card() -> void:
-	if DisplayServer.get_name() == "headless" or hud == null:
-		_build_map()
+## Another map, or day and night changed: every peer builds it once, with the final values, however many of them changed
+## together. All do it at the same time (1.29.0): the server tells the clients first and starts when they have heard it
+## (LobbyDesk.word_is_out); a client puts up its "Setting up..." card and starts two frames later, when that is on screen.
+func _rebuild_soon() -> void:
+	if _first_word: # (_rebuild_tick is on it)
 		return
-	if _rebuild_pending: # map and night changed together: one build with the final values
-		return
+	Net.map_loading() # nobody can answer while it builds
+	if hud and DisplayServer.get_name() != "headless":
+		hud.show_loading(map_id, night)
+	if multiplayer.is_server() or not _rebuild_pending:
+		_rebuild_t = 0.0
+		_rebuild_frames = 0
 	_rebuild_pending = true
-	if _map:
+	lobby.heard.call_deferred() # (map and night come together: say what both are)
+
+
+func _rebuild_tick(delta: float) -> void:
+	_rebuild_t += delta
+	_rebuild_frames += 1
+	if _first_word:
+		if _rebuild_t > 30.0 and Net.is_online(): # (should not happen)
+			_on_first_word()
+		return
+	if _rebuild_frames == 1 and _map and hud: # (gone for good before the next one comes: two do not fit everywhere)
 		remove_child(_map)
 		_map.queue_free()
 		_map = null
-	hud.show_loading(map_id, night)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_rebuild_pending = false
-	if not is_inside_tree():
+	if _rebuild_frames <= 2 or (multiplayer.is_server() and not lobby.word_is_out(_rebuild_t)):
 		return
+	_rebuild_pending = false
 	_build_map()
-	hud.hide_loading()
+	if hud and DisplayServer.get_name() != "headless":
+		hud.hide_loading()
+
+
+## A client that just came in has its first news from the server, so it knows which map is on. (Until 1.28.0 it built
+## the first map of the list before it even connected, only to throw it away.)
+func _on_first_word() -> void:
+	if not _first_word:
+		return
+	_first_word = false
+	_rebuild_soon()
+
+
+## Is this a client that has not heard yet which map is on?
+func waits_for_map() -> bool:
+	return _first_word
 
 
 ## Is the map of `map_id` there (and not about to be built)?
 func map_is_built() -> bool:
 	return not _rebuild_pending and _map != null and _map.is_inside_tree()
+
+
+## ...and has the physics world had a moment to take it in? (Server: before it looks for free spots on it.)
+func map_settled() -> bool:
+	return Engine.get_physics_frames() > _built_tick + 2
 
 
 func _build_map() -> void:
@@ -505,6 +548,8 @@ func _build_map() -> void:
 	print("[PH] %s: built map %s (%d decoys%s) in %d ms" % [Net.local_name, MapBuilder.map_name(map_id),
 		get_tree().get_nodes_in_group("decoy").size(), ", night" if night else "", Time.get_ticks_msec() - t0])
 	Net.map_loading()
+	_built_tick = Engine.get_physics_frames()
+	lobby.built()
 	Fx.warm(self, night)
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 	Settings.apply_brightness()
@@ -526,8 +571,8 @@ func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
 	for prop in ["last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
 			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
-			"motd"]:
-		var np := NodePath(".:" + prop)
+			"motd", "Lobby:board"]:
+		var np := NodePath(prop if ":" in prop else ".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var sync := MultiplayerSynchronizer.new()
@@ -535,9 +580,14 @@ func _add_phase_sync() -> void:
 	sync.replication_config = cfg
 	sync.delta_interval = 0.1
 	add_child(sync)
+	if not multiplayer.is_server():
+		sync.delta_synchronized.connect(_on_first_word, CONNECT_ONE_SHOT)
+		sync.synchronized.connect(_on_first_word, CONNECT_ONE_SHOT)
 
 
 func _process(delta: float) -> void:
+	if _rebuild_pending or _first_word:
+		_rebuild_tick(delta)
 	_update_music()
 	_update_last_stand_music()
 	_update_weather_fx()
@@ -559,7 +609,7 @@ func _process(delta: float) -> void:
 			_change_map((map_id + 1) % MapBuilder.count())
 	match phase:
 		PH.Phase.LOBBY:
-			_lobby_tick(delta)
+			lobby.tick(delta)
 		PH.Phase.HIDING:
 			time_left -= delta
 			if time_left <= 0.0:
@@ -608,12 +658,15 @@ func _process(delta: float) -> void:
 								break
 			if time_left <= 0.0:
 				_end_round(PH.Team.PROP, "Time's up - the props survived%s!" % (" the infection" if _infected_round else ""))
-		PH.Phase.ROUND_OVER:
+		PH.Phase.ROUND_OVER, PH.Phase.MATCH_OVER:
 			time_left -= delta
-			if time_left <= 0.0:
-				_return_to_lobby()
-		PH.Phase.MATCH_OVER:
-			time_left -= delta
+			_over_t += delta
+			if lobby.everybody_ready() and ready_counts(): # nobody wants to wait: a last look and on
+				var least := maxf(_seen_enough() - _over_t, 0.0)
+				if least < time_left - 0.1:
+					print("[PH] everybody is ready: the %s screen ends early (in %.1f s, not %.1f s)" % [
+						PH.phase_name(phase).to_lower().replace("round over", "round-over"), least, time_left])
+					time_left = least
 			if time_left <= 0.0:
 				_return_to_lobby()
 
@@ -746,11 +799,7 @@ func _stop_last_stand_music() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("start_round") and not input_blocked():
-		if multiplayer.is_server():
-			start_round()
-		elif dedicated:
-			if phase == PH.Phase.LOBBY:
-				_request_start.rpc_id(1)
+		lobby.press()
 
 
 ## True while the local player is typing (chat), so game keys are ignored.
@@ -821,6 +870,7 @@ func _sync_players() -> void:
 	for p in players_root.get_children():
 		if not Net.players.has(p.peer_id) and not p.is_queued_for_deletion():
 			_saved_scores[p.display_name] = p.score
+			lobby.forget(p.peer_id)
 			if multiplayer.is_server():
 				_feed_others.call_deferred(p.peer_id, "%s left" % p.display_name) # (two may leave at once)
 			p.queue_free()
@@ -1184,19 +1234,6 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 	return fx
 
 
-@rpc("any_peer", "call_local", "reliable")
-func _request_start() -> void:
-	var sender := multiplayer.get_remote_sender_id()
-	if not multiplayer.is_server():
-		return
-	if match_host.runs(sender):
-		start_round()
-	elif lobby_host != 0:
-		_chat_reply(sender, "%s starts the rounds here." % Net.player_name(lobby_host))
-	else:
-		_chat_reply(sender, "Only the host or an admin can start rounds (/login <password>).")
-
-
 # ---------------------------------------------------------------- rounds (server)
 
 ## Server: remember where a prop hid (found = where it died, survived = where the round ended).
@@ -1237,34 +1274,39 @@ func _reveal_spots(spots: Array) -> void:
 	print("[PH] %s: hiding spots revealed (%d)" % [Net.local_name, spots.size()])
 
 
-## Server, in the lobby: the autostart countdown. It starts once enough players are in, starts over
-## whenever someone joins (so a friend joining at the last second is not left out), drops to
-## PH.LOBBY_FULL_COUNTDOWN when the server is full, and stops if players leave below the minimum.
-## time_left carries it to the clients' HUD ("Round starts in N s").
-func _lobby_tick(delta: float) -> void:
-	var n := Net.players.size() - all_players().filter(func(p: Node) -> bool: return p.away).size()
-	if _autostart <= 0 or n < _autostart:
-		if _lobby_counting:
-			print("[PH] lobby countdown stopped (%d of %d players)" % [n, _autostart])
-		_lobby_counting = false
-		time_left = 0.0
-		return
-	if not _lobby_counting or n > _lobby_count_players:
-		_lobby_timer = _lobby_countdown
-		if _lobby_countdown >= 3.0:
-			print("[PH] lobby countdown: %d s (%d players)" % [roundi(_lobby_timer), n])
-	_lobby_counting = true
-	_lobby_count_players = n
-	if n >= PH.MAX_PLAYERS and _lobby_timer > PH.LOBBY_FULL_COUNTDOWN:
-		_lobby_timer = PH.LOBBY_FULL_COUNTDOWN
-		print("[PH] lobby full: round starts in %d s" % roundi(_lobby_timer))
-	_lobby_timer -= delta
-	time_left = maxf(_lobby_timer, 0.0) if _lobby_countdown >= 3.0 else 0.0
-	if _lobby_timer <= 0.0:
-		time_left = 0.0
-		start_round()
-		if phase == PH.Phase.LOBBY: # refused (too few players): try again after a fresh count
-			_lobby_counting = false
+## Server: how many of `n` players hunt.
+func hunters_for(n: int) -> int:
+	if n <= 1:
+		return 0
+	if infection: # it starts with one (two in a big game) and spreads
+		return clampi(ceili(n / float(PH.INFECTION_PLAYERS)), 1, n - 1)
+	return clampi(roundi(float(n) / players_per_hunter), 1, n - 1)
+
+
+## Server: display name -> rounds played as hunter. Someone new starts level with the fewest turns among the players
+## here, not at 0, so a late joiner is not made hunter round after round to "catch up".
+func hunter_turns(players: Array) -> Dictionary:
+	var least := -1
+	for p in players:
+		if _times_hunter.has(p.display_name):
+			var t := int(_times_hunter[p.display_name])
+			least = t if least < 0 else mini(least, t)
+	var out := {}
+	for p in players:
+		out[p.display_name] = int(_times_hunter.get(p.display_name, maxi(least, 0)))
+	return out
+
+
+## Server: s from the end of a round (or match) that everybody gets to see even when all are ready for the next one.
+func _seen_enough() -> float:
+	if phase == PH.Phase.MATCH_OVER:
+		return _over_film + RoundMoments.BEST_UNTIL + PH.MATCH_RESULTS_LEAST
+	return _over_film + (RoundMoments.VOTE_AT if _over_film <= 0.0 else RoundMoments.HEADLINE) + PH.ROUND_VOTE_LEAST
+
+
+## Server: may players say already that they are ready for the next round? (Once the play of the round is over.)
+func ready_counts() -> bool:
+	return _over_t >= _over_film + RoundMoments.HEADLINE - 0.3
 
 
 func start_round() -> void:
@@ -1280,35 +1322,19 @@ func start_round() -> void:
 			_feed.rpc("A round needs at least %d players - add practice bots (Esc > Match) or wait for friends." % PH.MIN_ROUND_PLAYERS)
 		return
 	_solo_warned = false
-	# Fair rotation: whoever has been hunter the fewest times goes first (ties random). Someone new
-	# starts level with the fewest turns among the players here, not at 0, so a late joiner is not
-	# made hunter round after round to "catch up".
-	var least := -1
-	for p in players:
-		if _times_hunter.has(p.display_name):
-			var t := int(_times_hunter[p.display_name])
-			least = t if least < 0 else mini(least, t)
-	for p in players:
-		if not _times_hunter.has(p.display_name):
-			_times_hunter[p.display_name] = maxi(least, 0)
+	# Fair rotation: whoever has been hunter the fewest times goes first. The choice was made and shown in the lobby.
+	var chosen: Array = lobby.pick(players)
+	_times_hunter.merge(hunter_turns(players))
 	players.shuffle()
-	players.sort_custom(func(a: Node, b: Node) -> bool:
-		return int(_times_hunter.get(a.display_name, 0)) < int(_times_hunter.get(b.display_name, 0)))
-	if Net.args.has("first-hunter") and round_num == 0: # test hook: pick the first round's hunter
-		for p in players:
-			if p.display_name == str(Net.args["first-hunter"]):
-				players.erase(p)
-				players.push_front(p)
-				break
+	players = players.filter(func(p: Node) -> bool: return p.peer_id in chosen) \
+		+ players.filter(func(p: Node) -> bool: return not p.peer_id in chosen)
 	var n := players.size()
-	var hunters := 0 if n == 1 else clampi(roundi(float(n) / players_per_hunter), 1, n - 1)
+	var hunters := chosen.size()
 	_infected_round = infection
-	if _infected_round and hunters > 0: # it starts with one (two in a big game) and spreads
-		hunters = clampi(ceili(n / float(PH.INFECTION_PLAYERS)), 1, n - 1)
 	_settle_match_length(players, hunters)
 	round_num += 1
-	_lobby_timer = 0.0
-	_lobby_counting = false
+	round_began_ms = Time.get_ticks_msec()
+	lobby.close()
 	_round_start_scores.clear()
 	for p in all_players():
 		_round_start_scores[p.display_name] = p.score
@@ -1508,6 +1534,8 @@ func _end_round(winner: int, text: String) -> void:
 		_match_done = true
 		_votes.clear()
 		vote_counts = {}
+		_over_t = 0.0
+		_over_film = film
 		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME + film)
 		for line in summary:
 			print("[PH] %s" % line)
@@ -1518,7 +1546,9 @@ func _end_round(winner: int, text: String) -> void:
 	status_text = "\n".join(lines)
 	_votes.clear()
 	vote_counts = {}
-	_set_phase(PH.Phase.ROUND_OVER, PH.ROUND_OVER_TIME + film)
+	_over_t = 0.0
+	_over_film = film
+	_set_phase(PH.Phase.ROUND_OVER, film + (PH.ROUND_OVER_TIME if film <= 0.0 else PH.ROUND_OVER_AFTER_FILM))
 	_feed.rpc(text)
 	_round_jingle.rpc(winner)
 	print("[PH] round %d over, winner: %s" % [round_num, PH.team_name(winner)])
@@ -1738,6 +1768,8 @@ func _return_to_lobby() -> void:
 	last_stand_id = 0
 	_last_boost_ms.clear()
 	_set_phase(PH.Phase.LOBBY, 0.0)
+	lobby.open()
+	lobby.tick(0.0) # (who hunts next is known before the map is built: the loading card can say so)
 
 
 ## Server: this player is not there. In a round they become a spectator, like somebody who joined late.
@@ -2662,7 +2694,8 @@ func _chat_command(sender: int, text: String) -> void:
 			else:
 				rules.remove_for(sender, who)
 		"start":
-			start_round()
+			if phase == PH.Phase.LOBBY:
+				lobby.start_now()
 		"map":
 			var id := -1
 			if arg.is_valid_int():
