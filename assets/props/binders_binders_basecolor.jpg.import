@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf346e7gxj31k"
-path="res://.godot/imported/binders_binders_basecolor.jpg-92e18e1b5e4c58d5e160a5efc345b49a.ctex"
+path.bptc="res://.godot/imported/binders_binders_basecolor.jpg-92e18e1b5e4c58d5e160a5efc345b49a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4d3aa4eb2b8d0f216cfb34a86bd8cfd5"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/binders_binders_basecolor.jpg"
-dest_files=["res://.godot/imported/binders_binders_basecolor.jpg-92e18e1b5e4c58d5e160a5efc345b49a.ctex"]
+dest_files=["res://.godot/imported/binders_binders_basecolor.jpg-92e18e1b5e4c58d5e160a5efc345b49a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

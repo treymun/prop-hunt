@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b843ppiif42sk"
-path="res://.godot/imported/tree_stump_tree_stump_basecolor.jpg-01fa4bc7c9817e53eed7593911482126.ctex"
+path.bptc="res://.godot/imported/tree_stump_tree_stump_basecolor.jpg-01fa4bc7c9817e53eed7593911482126.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c68a7b1dc9116d0dd2a06869b214f3ee"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/tree_stump_tree_stump_basecolor.jpg"
-dest_files=["res://.godot/imported/tree_stump_tree_stump_basecolor.jpg-01fa4bc7c9817e53eed7593911482126.ctex"]
+dest_files=["res://.godot/imported/tree_stump_tree_stump_basecolor.jpg-01fa4bc7c9817e53eed7593911482126.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

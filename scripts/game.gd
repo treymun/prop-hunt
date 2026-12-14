@@ -580,6 +580,13 @@ func _mem_report() -> void:
 		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), PropLibrary.cached_model_count(),
 		PropLibrary._meshes.size(), PropLibrary._shapes.size(), Materials._materials.size()])
+	if DisplayServer.get_name() == "headless":
+		return
+	# a window: what the graphics card holds
+	print("[PH] mem video: %s: %d MB, textures %d MB, meshes %d MB" % [MapBuilder.map_name(map_id),
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
+		int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0),
+		int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0)])
 
 
 func _add_phase_sync() -> void:
