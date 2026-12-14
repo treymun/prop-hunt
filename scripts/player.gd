@@ -1305,6 +1305,8 @@ func _wants(action: String) -> bool:
 			return true
 		if action == "shoot" and (Net.args.has("lag-test") or Net.args.has("bot-hold-fire")):
 			return false # the lag test fires its own timed shots; --bot-hold-fire hunters never shoot
+		if action == "shoot" and armed and Net.args.has("bot-zoom") and Time.get_ticks_msec() - _game().duel.fight_ms < 400:
+			return false # it looks through the scope first (both stand ready when the head start ends)
 		if action == "shoot":
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook);
 			# --bot-seek hunters hold fire until the prop is in clear view.

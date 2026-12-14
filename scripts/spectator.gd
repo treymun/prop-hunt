@@ -10,6 +10,7 @@ extends Node
 ##   Free:   the camera flies (player.free_cam).
 
 const LINGER := 1.3 # s the picture stays when the one we watch goes down
+const LINGER_LAST := 2.8 # ... and when it was the sniper: the round is over, the film comes next
 const TURN := 0.55 # s the view behind somebody takes to come round to where they look
 const TURN_MOST := 2.4 # rad/s: somebody who flicks round does not swing the whole picture
 const SHOULDER := 0.38
@@ -180,10 +181,13 @@ func tick(delta: float) -> void:
 		return
 	var to: Node = me.spectate_target()
 	if _t != null and to != _t and not me.free_cam and is_instance_valid(_t) and not _t.alive and _t.is_inside_tree():
-		_linger = LINGER
-		if eyes: # out of the body that falls
+		_linger = LINGER_LAST if _t.peer_id == game.last_stand_id or game.phase == PH.Phase.ROUND_OVER else LINGER
+		if eyes: # out of the body that falls: a step behind where it stood, looking down at it
 			eyes = false
-			_auto = true
+			_auto = false
+			_cut = true
+			_pivot = Vector3(me.camera.global_position.x, _foot, me.camera.global_position.z)
+			me.head.rotation = Vector3(-0.4, me.head.rotation.y, 0.0)
 			_give_back()
 		return
 	if eyes and (to == null or to.peer_id != game.last_stand_id or not eyes_allowed()):
