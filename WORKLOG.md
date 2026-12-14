@@ -1998,7 +1998,8 @@ Owner: "Do all" (the ideas after 1.28.0). This part: how hunters and the Last St
     down 8 -> 4, creeping up 7 -> 1 and down 33 -> 0. (Sprinting 0 -> 3 up and 4 -> 11 down: before, the legs hung still in a jump for 8 of 10 moments there.)
   - Soles stood 2 to 5 cm deep in every coloured floor: what one sees is a sheet on top of the floor people walk on. `MapBuilder.floor_over` now knows how far, in all six maps
     (2304 places looked at: 2159 within 4 mm, the rest are mostly tops of furniture).
-  - A creeping head stood up to 1.19 m high, over the shape that shots are tested against; now 1.10 to 1.13 as in 1.28.0.
+  - A creeping head stood up to 1.19 m high, over the shape that shots are tested against; now 1.10 to 1.13 as in 1.28.0 (1.19 only while creeping
+    down stairs).
   - The gun twitched down for a moment when somebody only walked, seen on a slow PC. Legs move in a jump now, and people lean a little more into side steps.
 - **Clothes.** Folds at elbows, waist, knees and ankles, seams, stitches, cuffs, weave, a soft sheen where cloth turns away, dull leather on shoes and belt, silk
   on the tie, hair with strands. Real normal and roughness maps for the three bodies, made in code by a small cloth solver (`tools/bake_cloth.py`): the cloth is made a little longer
@@ -2006,11 +2007,14 @@ Owner: "Do all" (the ideas after 1.28.0). This part: how hunters and the Last St
 - The dyed shirts of the lobby and of infected players have clean hems now (they had jagged edges, and dye in the hair), also from afar: the first version had black holes
   in them from 6 m on, because the empty space in the maps ran into the shirt. Looked at from 3, 6, 10 and 20 m, front and back.
 - Everybody in the lobby often wore the same red shirt: they were dressed before the list of players had come. Now they change when it does.
-- The Last Stand sniper is loaded with the map: the moment they appear took 114 to 124 ms, now 21 to 22.
+- The Last Stand sniper is loaded with the map: putting them into the room took 114 to 124 ms, now 21 to 22.
 Measured against 1.28.0: people's brightness over 48 places (three maps, day and night) +8.2 % (tie +16.7 %, sniper +13.4 %, red shirt +2.3 %). That is the folds on black cloth,
-on purpose: without them the sniper was a flat black cut-out, day and night. How far they stand out from the room: -2.4 % (tie -2.5, sniper -2.7, red shirt -1.7). `fair_check`: OK on all six maps, day and night. Six people close up, 1920x1080, High, vsync off: 166 -> 165 fps, GPU +0.14 ms (the
-old and the new cloth shader by turns, three times, in the same scene); a step costs the processor the same (46 us). The program and the video memory grow by about 14 MB
+on purpose: without them the sniper was a flat black cut-out, day and night. How far they stand out from the room: -2.4 % (tie -2.5, sniper -2.7, red shirt -1.7).
+`fair_check`: OK on all six maps, day and night (372 places). Six people close up, 1920x1080, High, vsync off: 154 -> 148 fps, GPU +0.13 ms (the
+old and the new cloth shader by turns, three times, in the same scene); a step costs the processor the same (49 us). The program and the video memory grow by about 14 MB
 (three maps of 3.1 and three of 1.4 MB).
-Checked: walk check (98 cases for each person), hit shapes, limp bodies, falling fakes, faces (calm, blink, grin, shock), Low / Medium / High next to each other, night, mirror, lobby, winners' photo, play of the
-round, the sniper; three filmed bot matches without script errors; smoke HB, Z, RU, FF, C, S, PK, L.
+Checked: walk check (98 cases for each person), the real stairs of the House, hit shapes, limp bodies, falling fakes, faces (calm, blink, grin, shock), Low / Medium / High next to each other, night,
+mirror, lobby with four players, winners' photo, play of the round, the sniper; three more filmed bot matches (House twice, School at night) without script errors; smoke HB, Z, RU, FF, C, S, PK, L.
+FF and C failed once each and then passed three times running: luck of the bots, not people (C: the test hunter shot too many fakes and was out before he found anybody; FF: the four fakes of
+that round all came to rest upright). Left: sleeves with ragged ends and a small spike in one armpit, as in 1.28.0; the moment of the Last Stand still loads its music and voices (45 to 125 ms).
 Not checked: real players on real lines.
