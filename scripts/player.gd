@@ -309,7 +309,11 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 	name_label.font_size = PH.NAME_TAG_FONT
 	name_label.outline_size = 0
 	name_label.modulate = UiTheme.INK
-	name_label.render_priority = 2 # over its tag (both are transparent)
+	# Over its tag, by a hair and not by priority: window glass writes depth, and a name drawn after the glass in front of
+	# it was gone from its tag.
+	name_label.render_priority = 0
+	name_label.sorting_use_aabb_center = false
+	name_label.sorting_offset = 0.05
 	if DisplayServer.get_name() != "headless":
 		name_label.font = UiTheme.marker()
 		_tag_bg = Sprite3D.new()
@@ -320,6 +324,7 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 		_tag_bg.shaded = false
 		_tag_bg.double_sided = false
 		_tag_bg.render_priority = 0
+		_tag_bg.sorting_use_aabb_center = false
 		name_label.add_child(_tag_bg)
 	add_child(name_label)
 	_set_tag_text(display_name)
