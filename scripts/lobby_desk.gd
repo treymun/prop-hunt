@@ -79,12 +79,12 @@ func hunts_next(id: int) -> bool:
 	return id in (board["hunters"] as Array)
 
 
-## [ready, players who could be]: nobody who is away or whose map is not there yet.
+## [ready, players who are here]: nobody who is away.
 func count() -> Array:
 	var yes := 0
 	var all := 0
 	for p in game.all_players():
-		if p.away or is_loading(p.peer_id):
+		if p.away:
 			continue
 		all += 1
 		yes += 1 if is_ready(p.peer_id) else 0
@@ -388,7 +388,7 @@ func _tell(why: int) -> void:
 	for p in game.all_players():
 		if _has_map.get(p.peer_id) != [game.map_id, game.night]:
 			(now["loading"] as Array).append(p.peer_id)
-		elif _is_set(p) and not p.away:
+		if _is_set(p) and not p.away:
 			(now["ready"] as Array).append(p.peer_id)
 	if now != board:
 		board = now

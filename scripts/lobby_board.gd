@@ -58,6 +58,7 @@ func _ready() -> void:
 	_hunt_names.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_hunt_names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hunt_names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hunt_names.custom_minimum_size.x = 120.0
 	_facts = MomentCards._body(col, 18, UiTheme.INK_SOFT)
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -86,14 +87,15 @@ func update(facts: String, talking: Dictionary) -> void:
 	for i in list.size():
 		var id: int = list[i]
 		if id <= 0:
-			_rows[i].update(["Scary Moose", "Bot Ada", "Player With A Name", "Jo", "Grumpy Toaster"][i % 5] + " %d" % i, "", i % 4, i % 5 == 3, false, 0.0)
+			_rows[i].update(["Scary Moose", "Bot Ada", "Player With A Name", "Jo", "Grumpy Toaster"][i % 5] + " %d" % i, "", i % 4, i % 4 == Row.LOADING, i % 5 == 3, false, 0.0)
 			continue
 		var p: Node = game.get_player(id)
 		var who := Net.player_name(id)
-		var state := Row.LOADING if p == null or desk.is_loading(id) else Row.AWAY if p.away else Row.READY if desk.is_ready(id) else Row.OPEN
+		var loading := p == null or desk.is_loading(id)
+		var state := Row.AWAY if p != null and p.away else Row.READY if desk.is_ready(id) else Row.LOADING if loading else Row.OPEN
 		var tag := "host" if id == 1 else "runs the match" if id == game.lobby_host else ""
 		var mine := id == multiplayer.get_unique_id()
-		_rows[i].update(who, tag, state, desk.hunts_next(id), mine, float(talking.get("You" if mine else who, 0.0)))
+		_rows[i].update(who, tag, state, loading, desk.hunts_next(id), mine, float(talking.get("You" if mine else who, 0.0)))
 	var n: Array = desk.count()
 	_count.text = "%d of %d ready" % n
 	var all: bool = n[0] > 0 and n[0] == n[1]
@@ -107,7 +109,9 @@ func update(facts: String, talking: Dictionary) -> void:
 	_hunt_names.text = hunt[1]
 	_hunt_names.label_settings.font_color = UiTheme.RED if hunt[0] == "" else UiTheme.INK
 	_facts.text = facts
-	_hunt_names.custom_minimum_size.x = 120.0
+	var fits := get_combined_minimum_size() # (a panel grows with its text by itself, but never gets smaller again)
+	if size != fits:
+		size = fits
 	if desk.board["hunters"] != _shown:
 		_shown = desk.board["hunters"]
 		if not _shown.is_empty():
@@ -161,16 +165,17 @@ class Row extends PanelContainer:
 		_hunts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(_hunts)
 
-	func update(who: String, tag: String, state: int, hunts: bool, mine: bool, loud: float) -> void:
+	## `loading`: their map is not there yet (who pressed the key before that has a tick all the same).
+	func update(who: String, tag: String, state: int, loading: bool, hunts: bool, mine: bool, loud: float) -> void:
 		_tick.loud = loud
-		var now := [who, tag, state, hunts, mine]
+		var now := [who, tag, state, loading, hunts, mine]
 		if now == _was:
 			return
 		var ticked: bool = not _was.is_empty() and _was[0] == who and _was[2] != READY and state == READY
 		_was = now
 		_name.text = who
 		_name.modulate.a = 0.5 if state == AWAY else 1.0
-		_state.text = "loading..." if state == LOADING else "away" if state == AWAY else ""
+		_state.text = "away" if state == AWAY else "loading..." if loading else ""
 		_state.visible = _state.text != ""
 		_tag.text = tag
 		_tag.visible = tag != "" and not hunts and not _state.visible # (there is room for one thing)

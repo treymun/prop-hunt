@@ -4,7 +4,8 @@ extends Control
 const ROW := 34.0
 
 var game: Node
-var low := false # the hunters' waiting board is up: the strips go into the corner next to the clock
+var top := -1.0 # where the strips begin (the HUD says so when other things are in the way), -1 = the usual place
+var most := 7
 var _rows: Array = [] # [text, level, our own?]
 
 
@@ -45,8 +46,8 @@ func by_name() -> Dictionary:
 
 func _draw() -> void:
 	var font := UiTheme.body()
-	var from := 8.0 if low else size.y * 0.42
-	for i in mini(_rows.size(), 3 if low else 7):
+	var from := size.y * 0.42 if top < 0.0 else top
+	for i in mini(_rows.size(), most):
 		var r: Array = _rows[i]
 		var text := str(r[0])
 		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 62.0

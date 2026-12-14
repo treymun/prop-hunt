@@ -1768,6 +1768,8 @@ func _place_texts(lobby: bool) -> void:
 	_chat_edit.offset_top = _chat_edit.offset_bottom - 34.0
 	var chat_room := room - (40.0 if chat_open else 0.0) if low else 250.0
 	_chat_box.offset_bottom = -10.0 if low and not chat_open else _chat_edit.offset_top - 6.0
+	if lobby: # (a full lobby's list reaches far down)
+		chat_room = minf(chat_room, _blind.size.y + _chat_box.offset_bottom - _lobby.position.y - _lobby.size.y - 10.0)
 	_chat_box.offset_top = _chat_box.offset_bottom - chat_room
 	_chat_box.offset_right = half - TEXT_MID - 16.0 if low else 560.0
 	_chat_edit.offset_right = _chat_box.offset_right
@@ -1780,9 +1782,16 @@ func _place_texts(lobby: bool) -> void:
 		_notice.offset_top = _notice.offset_bottom - _notice.get_combined_minimum_size().y
 	else:
 		_notice.offset_top = 140.0
-	_voices.low = low or _awards_root.visible or _results_root.visible # (the award cards hang where they would be)
-	# the lobby's list, under the top bar when it is too wide to stand next to it
-	_lobby.position.y = 24.0 if _lobby.position.x + _lobby.size.x < _top_panel.position.x - 12.0 else _top_panel.position.y + _top_panel.size.y + 14.0
+	# the lobby's list, under the top bar when it is too wide to stand next to it; the message of the day goes next to it
+	var wide := _lobby.position.x + _lobby.size.x > _top_panel.position.x - 12.0
+	_lobby.position.y = 24.0 if not wide else _top_panel.position.y + _top_panel.size.y + 14.0
+	var side := maxf(220.0, _lobby.position.x + _lobby.size.x + 20.0)
+	_motd.offset_left = side
+	_motd.offset_right = -side if not wide else -220.0
+	# who talks: in the corner next to the clock while the waiting board or the cards of the end fill the left side
+	var corner := low or _awards_root.visible or _results_root.visible
+	_voices.top = 8.0 if corner else maxf(_lobby.position.y + _lobby.size.y + 12.0, _voices.size.y * 0.42) if lobby else -1.0
+	_voices.most = 3 if low else 5 if corner else 7
 	# the vote to kick somebody
 	_ballot.place(low, _lobby.position.x + _lobby.size.x + 16.0 if lobby else 22.0)
 

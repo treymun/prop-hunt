@@ -633,7 +633,7 @@ class VoteBoard extends VBoxContainer:
 	## `n` = [players who are ready for the next round, all].
 	func ready_line(key: String, ready: bool, n: Array) -> void:
 		_ready_key.text = key.to_upper()
-		_ready_text.text = "ready!  (again: not yet)" if ready else "ready for the next round"
+		_ready_text.text = "ready  ·  again to undo" if ready else "ready for the next round"
 		_ready_text.add_theme_color_override("font_color", UiTheme.GREEN if ready else UiTheme.INK)
 		_ready_count.text = "%d of %d" % n
 
