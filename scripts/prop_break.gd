@@ -425,7 +425,8 @@ func _ask_walls() -> void:
 
 func _ask_floor(i: int) -> void:
 	_floor_at[i] = _pos[i]
-	var q := PhysicsRayQueryParameters3D.create(global_position + _pos[i] + Vector3.UP * 0.05, global_position + _pos[i] + Vector3.DOWN * 6.0, PH.LAYER_WORLD)
+	var up := 0.05 + clampf(-_floor[i].distance_to(_pos[i]), 0.0, 1.0) # (a fast one may have its middle under the floor for a moment: look from above it)
+	var q := PhysicsRayQueryParameters3D.create(global_position + _pos[i] + Vector3.UP * up, global_position + _pos[i] + Vector3.DOWN * 6.0, PH.LAYER_WORLD)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		_floor[i] = Plane(Vector3.UP, -100.0)
