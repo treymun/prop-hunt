@@ -1040,7 +1040,7 @@ var _rs_vel := Vector3.ZERO
 func _follow_remote(delta: float) -> void:
 	var w := 1.0 - exp(-PH.REMOTE_SMOOTHING * delta)
 	# Updates arrive PH.INPUT_SYNC_HZ times a second, so between two of them the target is carried
-	# on along the last known velocity (at most PH.REMOTE_EXTRAPOLATE s) and the body glides instead
+	# on along the last known velocity (PH.remote_glide: at most PH.REMOTE_EXTRAPOLATE s) and the body glides instead
 	# of stepping at the update rate.
 	var now := Time.get_ticks_msec() * 0.001
 	if sync_pos != _rs_pos:
@@ -1054,7 +1054,7 @@ func _follow_remote(delta: float) -> void:
 		_rs_t = now
 	elif now - _rs_t > 0.25:
 		_rs_vel = Vector3.ZERO # stopped (or the updates stopped): no drifting
-	var target := sync_pos + _rs_vel * minf(now - _rs_t, PH.REMOTE_EXTRAPOLATE)
+	var target := sync_pos + _rs_vel * PH.remote_glide(now - _rs_t)
 	if position.distance_to(sync_pos) > PH.REMOTE_SNAP_DISTANCE:
 		position = sync_pos
 		_rs_vel = Vector3.ZERO

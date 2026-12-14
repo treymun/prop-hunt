@@ -38,6 +38,7 @@ const HIPS_RIGHT := 1.08
 const HIPS_SPEED := 13.0 # how fast they follow (a spring's rate)
 const SWING_OUT := 0.6 # how fast a foot sets off and arrives, against its average on the way
 const SWING_IN := 0.2
+const FAR := 2.0 # metres in one frame: they were put somewhere else
 const STOP_RATE := 2.6 # strides a second when stopping: the last steps come quickly
 const CREEP_UP := 0.12 # metres the hips are higher when walking crouched than when crouching still
 const TOE := 0.155 # the foot rolls over this point, so far before the ankle, and lands on the heel, so far behind it
@@ -175,6 +176,9 @@ var _swing := [0.0, 0.0] # 0..1 through it
 var _rate := 1.0 # strides a second
 var _duty := 0.6 # share of a stride the foot is on the floor
 var _side := 0.0 # 1 = straight sideways
+var _last_v := Vector3.ZERO
+var _even := [Vector3.ZERO, Vector3.ZERO] # the velocity without its jerks, evened twice over
+var _rough := 0.0 # how much it jerks, m/s from one moment to the next
 var _pace := Vector3.ZERO # the velocity the steps go by
 var _plan := Vector3.ZERO # ... and were planned for
 var _going := false # walking; otherwise standing, with a small step now and then
@@ -392,9 +396,15 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	if _dead >= 0.0:
 		return
 	_t += delta
-	var flat := Vector3(vel.x, 0, vel.z)
-	if flat.length() > 25.0: # a respawn, not a run
-		flat = Vector3.ZERO
+	var went := Vector3(vel.x, 0, vel.z) * delta
+	var rate := angle_difference(_yaw_was, yaw) / maxf(delta, 0.001)
+	_yaw_was = yaw
+	if absf(rate) > 40.0 or went.length() > FAR: # put somewhere else: no turn and no run
+		rate = 0.0
+		went = Vector3.ZERO
+		_even = [Vector3.ZERO, Vector3.ZERO]
+		_stand_still()
+	var flat := _evened(went / maxf(delta, 0.001), delta)
 	_move = _move.lerp(flat, 1.0 - exp(-delta * 14.0))
 	var speed := _move.length()
 	var dirv := _move / speed if speed > 0.05 else Vector3.FORWARD
@@ -424,19 +434,29 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
 	var want_low := 1.0 if gun and speed > 7.2 and not air and _since_fire > 0.7 and _reload < 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
-	var rate := angle_difference(_yaw_was, yaw) / maxf(delta, 0.001)
-	_yaw_was = yaw
-	if absf(rate) > 40.0 or Vector2(vel.x, vel.z).length() > 25.0: # put somewhere else, not turning
-		rate = 0.0
-		_stand_still()
 	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
 	if gun == null:
 		_idle_look(delta, speed)
-	_carry_feet(flat * delta, rate * delta)
+	_carry_feet(went, flat * delta, rate * delta)
 	_stride(delta, flat)
 	_pose(delta, dirv, speed)
 	_apply()
 	_make_face(delta)
+
+
+## How fast they really go. Other players come over the net and are drawn in jerks, worst on a slow PC, where a steady run
+## reads 5, 18, 14, 10 m/s: feet that believed that would start every step anew and never come down. What goes evenly
+## (our own body, bots on this PC) is believed at once.
+func _evened(now: Vector3, delta: float) -> Vector3:
+	var jerk := (now - _last_v).length()
+	_last_v = now
+	if now == Vector3.ZERO or (jerk > 1.0 and _rough < 0.5):
+		_even = [now, now]
+	var k := 1.0 - exp(-delta * 35.0)
+	_even[0] = (_even[0] as Vector3).lerp(now, k)
+	_even[1] = (_even[1] as Vector3).lerp(_even[0], k)
+	_rough = lerpf(_rough, jerk, 1.0 - exp(-delta * 4.0))
+	return now if _rough < 0.5 else _even[1]
 
 
 const BLINK := 0.17 # seconds, shut and open again
@@ -572,13 +592,14 @@ func _turn_hips(delta: float, dirv: Vector3, speed: float) -> void:
 	_hip_yaw += _hip_v * delta
 
 
-## The world goes by under the body: what stands on the floor stays there.
-func _carry_feet(went: Vector3, turned: float) -> void:
+## The world goes by under the body: what stands on the floor stays there, and a foot in the air does not jerk along with the body.
+func _carry_feet(went: Vector3, evenly: Vector3, turned: float) -> void:
 	var r := Basis(Vector3.UP, -turned)
+	var jerk := went - evenly
 	for i in 2:
-		_foot[i] = r * _foot[i] - (went if _down[i] else Vector3.ZERO)
-		_from[i] = r * _from[i]
-		_to[i] = r * _to[i]
+		_foot[i] = r * _foot[i] - (went if _down[i] else jerk)
+		_from[i] = r * _from[i] - jerk
+		_to[i] = r * _to[i] - jerk
 		_foot_yaw[i] -= turned
 		_from_yaw[i] -= turned
 
@@ -611,7 +632,7 @@ func _pass_at(i: int) -> Vector3:
 ## be wanted. When the player changes their mind it starts anew from where it is and as fast as it is: nothing jumps.
 func _stride(delta: float, now: Vector3) -> void:
 	# A key pressed or let go counts at once; small wobbles (others come over the net) do not.
-	_pace = now if (now - _pace).length() > 2.2 or now == Vector3.ZERO else _pace.lerp(now, 1.0 - exp(-delta * 9.0))
+	_pace = now if (now - _pace).length() > 2.2 + _rough * 0.5 or now == Vector3.ZERO else _pace.lerp(now, 1.0 - exp(-delta * 9.0))
 	var vel := _pace
 	var speed := vel.length()
 	var dirv := vel / maxf(speed, 0.01)
@@ -636,7 +657,7 @@ func _stride(delta: float, now: Vector3) -> void:
 		_going = true
 		_set_off(dirv)
 		_plan = vel
-	elif _going and (vel - _plan).length() > 1.2:
+	elif _going and (vel - _plan).length() > 1.2 + _rough * 0.5:
 		_think_again(dirv, reach, walking)
 		_plan = vel
 	if not walking: # the last steps come quickly
@@ -681,7 +702,7 @@ func _think_again(dirv: Vector3, reach: float, walking: bool) -> void:
 		_phase = minf(p, maxf(0.5 - need, 0.0)) + 0.5 * i
 	else:
 		var i := 0 if _phase > 0.5 else 1 # the one that comes down next
-		_phase = minf(fposmod(_phase + 0.5 * i, 1.0), 1.0 - need) + 0.5 * i
+		_phase = minf(fposmod(_phase + 0.5 * i, 1.0), maxf(1.0 - need, 0.5 + _duty)) + 0.5 * i # (the other one has only just left the floor)
 	_phase = fposmod(_phase, 1.0)
 	for i in 2:
 		if not _down[i]:

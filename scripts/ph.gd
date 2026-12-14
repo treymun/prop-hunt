@@ -351,6 +351,12 @@ static func grenade_damage(dist: float) -> int:
 	return roundi(GRENADE_DAMAGE * (1.0 - f))
 
 
+## How far (s) a remote player is carried on along its velocity, `age` s after its last new place came. When the next one is
+## overdue they have stopped: then back to that place, or they would slide half a metre on and back after every run (1.29.0).
+static func remote_glide(age: float) -> float:
+	return minf(age, REMOTE_EXTRAPOLATE) * (1.0 - smoothstep(0.05, 0.11, age))
+
+
 ## How far back (ms) a shot from a player with this round trip (ms) is checked, capped.
 static func lag_rewind_ms(rtt_ms: int) -> int:
 	return clampi(rtt_ms + LAG_COMP_EXTRA_MS, 0, LAG_COMP_MAX_MS)

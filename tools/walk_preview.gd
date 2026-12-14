@@ -6,13 +6,15 @@ extends SceneTree
 ##       [--strips="r6>l6,0>f6"]    30 pictures a second through a change (world floor marks show any sliding)
 ##       [--view=front|side|back|top] [--cols=12] [--tile=170x290] [--gun=0|1|2|-1]
 ## A case is a direction (f, b, l, r or two of them, 0 = standing), a speed in m/s and c for crouched; "t120" turns on the spot by 120 degrees.
-## More letters at the end: o = looking round all the while, w = a wobbly speed (as it comes over the net), j = a jump half a second later.
+## More letters at the end: o = looking round all the while, w = a wobbly speed, j = a jump half a second later, n = as the others
+## see them (Player._follow_remote: 30 places a second over the net, a little late, glided between), s = that on a PC with 20 pictures a second.
 
 const TICK := 1.0 / 60.0
 const CASES := ["f1.4", "l1.4", "r1.6c", "f3", "f6", "f9.5", "b3", "b6", "b9.5", "l3", "l6", "l9.5", "r3", "r6", "r9.5", "fl6", "fr6", "bl6", "br6", "fl9.5", "fr9.5", "bl9.5", "br9.5",
-	"f3.3c", "b3.3c", "l3.3c", "r3.3c", "fr3.3c", "bl3.3c", "f6o", "r6o", "l3o", "f6w", "l6w"]
+	"f3.3c", "b3.3c", "l3.3c", "r3.3c", "fr3.3c", "bl3.3c", "f6o", "r6o", "l3o", "f6w", "l6w",
+	"f3n", "f6n", "f9.5n", "r6n", "l9.5n", "b6n", "f3.3cn", "f6on", "f6s", "f9.5s", "r6s", "r3.3cs"]
 const CHANGES := ["0>f6", "0>r6", "0>l6", "f6>0", "r6>0", "l6>0", "r6>l6", "l6>r6", "f6>b6", "b6>f6", "f6>r6", "r6>b6", "b6>l6", "l6>f6", "fr6>bl6", "fl9.5>br9.5",
-	"0>t90", "0>t-120", "r3.3c>l3.3c", "0>f3.3c", "f9.5>0", "r3>0"]
+	"0>t90", "0>t-120", "r3.3c>l3.3c", "0>f3.3c", "f9.5>0", "r3>0", "f9.5>0c", "f9.5>f3.3c", "0n>f6n", "f9.5n>0cn", "f9.5n>b6n", "r6n>l6n", "f9.5s>0cs", "r6s>0s"]
 const LIMITS := {
 	"spread": 0.8, # m between the ankles, sideways, at 6 m/s and less
 	"slide": 0.04, # m a foot slides during one step on the floor
@@ -22,6 +24,8 @@ const LIMITS := {
 	"legs": 0.055, # m between the middle lines of the two legs
 	"snap": 0.085, # m a joint's way changes from one 60th of a second to the next, and 0.012 more for each m/s
 }
+
+const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j"} # (read from the end, so "f6wcs")
 
 var _opt := {}
 
@@ -57,10 +61,9 @@ func _person(who: String) -> HunterBody:
 ## "fr6c" -> {vel: in the person's own axes, crouch, turn}
 static func read_case(s: String) -> Dictionary:
 	var c := {"vel": Vector3.ZERO, "turn": 0.0}
-	for k: String in {"crouch": "c", "round": "o", "wobbly": "w", "jump": "j"}:
-		var letter: String = {"crouch": "c", "round": "o", "wobbly": "w", "jump": "j"}[k]
-		c[k] = s.ends_with(letter)
-		s = s.trim_suffix(letter)
+	for k: String in LETTERS:
+		c[k] = s.ends_with(LETTERS[k])
+		s = s.trim_suffix(LETTERS[k])
 	if s.begins_with("t"):
 		c["turn"] = deg_to_rad(float(s.substr(1)))
 		return c
@@ -79,6 +82,14 @@ class Walker:
 	var yaw := 0.0
 	var turn_left := 0.0
 	var t := 0
+	# over the net: where they really are, the places on their way here, the last one that came, when, and how fast that was
+	var real := Vector3.ZERO
+	var post := []
+	var got := Vector3.ZERO
+	var got_at := 0.0
+	var got_v := Vector3.ZERO
+	var went := Vector3.ZERO
+	var jerk := 0.0 # the most it changed from one 60th to the next
 
 	func tick(c: Dictionary) -> void:
 		var by := clampf(turn_left, -TICK * 7.0, TICK * 7.0) # (a quick look round: 400 degrees a second)
@@ -88,10 +99,39 @@ class Walker:
 		var vel: Vector3 = c["vel"]
 		if c["wobbly"]:
 			vel = vel.rotated(Vector3.UP, sin(t * 1.7) * 0.08) * (1.0 + 0.12 * sin(t * 2.3))
-		at += Basis(Vector3.UP, yaw) * vel * TICK
+		real += Basis(Vector3.UP, yaw) * vel * TICK
+		if c["net"] or c["slow"]:
+			vel = Basis(Vector3.UP, -yaw) * _over_the_net(c["slow"])
+		else:
+			at = real
 		var up := (t % 60) / 28.0 if c["jump"] else 1.0
 		at.y = 1.1 * (1.0 - (2.0 * up - 1.0) * (2.0 * up - 1.0)) if up < 1.0 else 0.0
 		b.step(TICK, vel + Vector3.UP * ((0.5 - up) * 9.4 if up < 1.0 else 0.0), up < 1.0, 0.0, yaw, c["crouch"])
+
+	## What Player._follow_remote makes of it. A slow PC does the sums of three ticks at once, all with the same clock and the same news.
+	func _over_the_net(slow: bool) -> Vector3:
+		if t % 2 == 0:
+			post.append([t + 1 + absi(hash(t)) % 3, real])
+		var tick_now := t - t % 3 if slow else t
+		var now := tick_now * TICK
+		while post.size() > 0 and post[0][0] <= tick_now:
+			var step: Vector3 = post[0][1] - got
+			if post.size() > 1 and post[1][0] <= tick_now:
+				post.pop_front() # (only the newest counts)
+				continue
+			if step != Vector3.ZERO:
+				var dt := now - got_at
+				got_v = got_v.lerp(step / maxf(dt, 1.0 / PH.REMOTE_MAX_UPDATE_HZ), 0.6) if dt > 0.0 and dt < 0.25 else Vector3.ZERO
+				got = post[0][1]
+				got_at = now
+			post.pop_front()
+		if now - got_at > 0.25:
+			got_v = Vector3.ZERO
+		var was := at
+		at = at.lerp(got + got_v * PH.remote_glide(now - got_at), 1.0 - exp(-PH.REMOTE_SMOOTHING * TICK))
+		jerk = maxf(jerk, (at - was - went).length()) if t > 30 else 0.0
+		went = at - was
+		return went / TICK
 
 	func world() -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, yaw), at)
@@ -109,6 +149,10 @@ func _check() -> bool:
 		print("[PH] --- %s" % who)
 		var b := _person(who)
 		get_root().add_child(b)
+		for part in ["", "_n"]: # (without a window the body does not load them, so nobody would notice)
+			if not ResourceLoader.exists("res://assets/hunters/cloth_%s%s.png" % [HunterBody.who(b.mesh), part]):
+				print("[PH] their clothes' picture is missing  <-- cloth%s" % part)
+				ok = false
 		for s: String in CASES:
 			ok = _measure(b, s, [read_case(s)]) and ok
 		for s: String in CHANGES:
@@ -121,7 +165,7 @@ func _check() -> bool:
 func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 	var w := Walker.new()
 	w.b = b
-	b.step(TICK, Vector3(0, 0, 99), false, 0.0, 0.0, false) # (put somewhere else: starts afresh)
+	b.step(TICK, Vector3(0, 0, 999), false, 0.0, 0.0, false) # (put somewhere else: starts afresh)
 	for i in 90:
 		w.tick(legs[0])
 	var m := {"spread": 0.0, "slide": 0.0, "sink": 0.0, "knee": 0.0, "twist": 0.0, "legs": 9.0, "snap": 0.0}
@@ -199,15 +243,20 @@ func _measure(b: HunterBody, label: String, legs: Array) -> bool:
 					where = "%s at %.2f s, stride %.2f" % [["hips", "left knee", "right knee", "left foot", "right foot", "head", "left hand", "right hand"][k], (i - 30) * TICK, b._phase]
 			was.pop_front()
 		was.append(pts)
+	var net: bool = legs[0]["net"] or legs[0]["slow"]
 	var bad := []
 	for k: String in m:
 		var over: bool = m[k] < LIMITS[k] if k == "legs" else m[k] > LIMITS[k]
 		if k == "spread" and (legs.size() > 1 or (legs[0]["vel"] as Vector3).length() > 6.5): # (sprinting, or caught by a sudden turn)
 			over = m[k] > LIMITS[k] + 0.15
-		if k == "slide" and legs.size() > 1: # (from full speed to the other side in a moment)
+		if k == "slide" and (legs.size() > 1 or net): # (from full speed to the other side in a moment)
 			over = m[k] > LIMITS[k] + 0.02
+		if k == "knee" and net and legs[-1]["crouch"]: # (down on one knee, the other one gives a little)
+			over = m[k] > LIMITS[k] + 20.0
 		if k == "snap":
 			var most: float = LIMITS[k] + (legs[0]["vel"] as Vector3).length() * 0.012
+			if net:
+				most += w.jerk # (the body itself is drawn in jerks)
 			if legs.size() > 1: # (a player's speed changes at once, and the feet on the floor stay behind at once)
 				most = maxf(most, LIMITS[k] + (legs[1]["vel"] as Vector3).length() * 0.012) + ((legs[0]["vel"] as Vector3) - (legs[1]["vel"] as Vector3)).length() * TICK
 			over = m[k] > most
