@@ -104,8 +104,8 @@ func _ask(kind: int) -> void:
 func give(p: Node, kind: int) -> void:
 	p.kit = kind
 	p.kit_uses = uses(kind)
-	p.grenades_left = PH.GRENADE_USES + (1 if kind == GRENADE else 0)
-	p.max_health = PH.PLAYER_HEALTH + (PH.VEST_HEALTH if kind == VEST else 0)
+	p.grenades_left = int(game.rule("grenades")) + (1 if kind == GRENADE else 0)
+	p.max_health = int(game.rule("hunter_health")) + (PH.VEST_HEALTH if kind == VEST else 0)
 	p.health = p.max_health
 
 

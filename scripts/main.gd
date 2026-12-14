@@ -30,6 +30,8 @@ var _host_box: VBoxContainer
 var _bots_box: VBoxContainer # inside it: only on the host's own machine
 var _motd_box: VBoxContainer # inside it: the host and admins
 var _host_note: Label # "you were here first..."
+var _mode_boxes: Array[Control] = [] # mode -> what one can change about it
+var _rule_shows := {} # "tdm/health" -> shows a value on its line (MatchRules)
 var _host_checks := {} # setting key -> CheckButton
 var _host_refreshing := false # the menu is only showing the values the game has
 var _map_pick: OptionButton
@@ -409,6 +411,7 @@ func _start_game() -> void:
 	game.name = "Game"
 	add_child(game)
 	_menu.hide()
+	game.rules_changed.connect(_show_rules)
 	game.match_host.changed.connect(func() -> void:
 		if _pause.visible:
 			_refresh_host_box())
@@ -714,13 +717,35 @@ func _build_pause_menu() -> void:
 	_map_desc.add_theme_font_size_override("font_size", 14)
 	_map_desc.text = MapBuilder.desc(Settings.host_map)
 	_host_box.add_child(_map_desc)
-	_header(_host_box, "Prop hunt")
-	_host_check("infection", "Infection (found props turn into hunters)", Settings.host_infection)
-	_host_check("laststand", "Last Stand (sniper for the last prop)", Settings.host_last_stand)
-	_host_check("found_join", "Found props join the hunters (for the rest of the round)", Settings.host_found_join)
+	for m in PH.MODE_NAMES.size(): # what each mode lets them change; only the chosen one's is there
+		var b := VBoxContainer.new()
+		b.add_theme_constant_override("separation", 8)
+		_host_box.add_child(b)
+		_mode_boxes.append(b)
+		_header(b, PH.MODE_NAMES[m] + ": rules")
+		if m == 0:
+			_host_check(b, "infection", "Infection (found props turn into hunters)", Settings.host_infection)
+			_host_check(b, "laststand", "Last Stand (sniper for the last prop)", Settings.host_last_stand)
+			_host_check(b, "found_join", "Found props join the hunters (for the rest of the round)", Settings.host_found_join)
+			_host_sliders["hide_time"] = _slider(b, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
+				_host_setting.bind("hide_time"))
+			_host_check(b, "hunt_auto", "Automatic hunting time (fits the map and number of props)", Settings.host_hunt_auto)
+			_host_sliders["hunt_time"] = _slider(b, "Hunting time (s, turns automatic off)", 60.0, 600.0, 30.0,
+				Settings.host_hunt_time, func(v: float) -> void:
+					if not _host_refreshing:
+						_host_setting(v, "hunt_time")
+						_host_checks["hunt_auto"].set_pressed_no_signal(false))
+			_host_sliders["players_per_hunter"] = _slider(b, "Players per hunter", 2.0, 6.0, 1.0,
+				Settings.host_players_per_hunter,
+				_host_setting.bind("players_per_hunter"))
+			_host_sliders["match_rounds"] = _slider(b, "Rounds per match", 1.0, 20.0, 1.0,
+				Settings.host_match_rounds,
+				_host_setting.bind("match_rounds"), " (or the nearest number that is fair)")
+		_rule_rows(b, m)
+	_show_mode(Settings.host_mode)
 	_header(_host_box, "The world")
-	_host_check("night", "Night (dark map, lamps lit, hunter flashlights)", Settings.host_night)
-	_host_check("low_gravity", "Low gravity (moon jumps)", Settings.host_low_gravity)
+	_host_check(_host_box, "night", "Night (dark map, lamps lit, hunter flashlights)", Settings.host_night)
+	_host_check(_host_box, "low_gravity", "Low gravity (moon jumps)", Settings.host_low_gravity)
 	var weather_label := Label.new()
 	weather_label.text = "Weather (rain/snow; changes apply live)"
 	_host_box.add_child(weather_label)
@@ -733,21 +758,6 @@ func _build_pause_menu() -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
 		_host_setting(i, "weather"))
 	_host_box.add_child(_weather_pick)
-	_header(_host_box, "Prop hunt: times and teams")
-	_host_sliders["hide_time"] = _slider(_host_box, "Hiding time (s)", 10.0, 90.0, 5.0, Settings.host_hide_time,
-		_host_setting.bind("hide_time"))
-	_host_check("hunt_auto", "Automatic hunting time (fits the map and number of props)", Settings.host_hunt_auto)
-	_host_sliders["hunt_time"] = _slider(_host_box, "Hunting time (s, turns automatic off)", 60.0, 600.0, 30.0,
-		Settings.host_hunt_time, func(v: float) -> void:
-			if not _host_refreshing:
-				_host_setting(v, "hunt_time")
-				_host_checks["hunt_auto"].set_pressed_no_signal(false))
-	_host_sliders["players_per_hunter"] = _slider(_host_box, "Players per hunter", 2.0, 6.0, 1.0,
-		Settings.host_players_per_hunter,
-		_host_setting.bind("players_per_hunter"))
-	_host_sliders["match_rounds"] = _slider(_host_box, "Rounds per match", 1.0, 20.0, 1.0,
-		Settings.host_match_rounds,
-		_host_setting.bind("match_rounds"), " (or the nearest number that is fair)")
 	# The host's own machine: computer players that hide and hunt (each is a background copy of the game).
 	_bots_box = VBoxContainer.new()
 	_bots_box.add_theme_constant_override("separation", 8)
@@ -838,7 +848,7 @@ func _mode_picker(to: Control) -> void:
 	_mode_pick.item_selected.connect(func(i: int) -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
 		_host_setting(i, "mode")
-		_mode_line.text = PH.MODE_LINES[i])
+		_show_mode(i))
 	to.add_child(_mode_pick)
 	_mode_line = Label.new()
 	_mode_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -852,6 +862,8 @@ func _show_mode(i: int) -> void:
 	if _mode_pick != null:
 		_mode_pick.select(i)
 		_mode_line.text = PH.MODE_LINES[i]
+	for m in _mode_boxes.size():
+		_mode_boxes[m].visible = m == i
 
 
 ## "Leave and end the game for everyone?" - only a host with other players in the game is asked.
@@ -1259,15 +1271,79 @@ func _host_setting(value: Variant, key: String) -> void:
 		game.match_host.ask(key, value)
 
 
-func _host_check(key: String, text: String, value: bool) -> void:
+func _host_check(to: Control, key: String, text: String, value: bool) -> void:
 	var c := CheckButton.new()
 	c.text = text
 	c.button_pressed = value
 	c.toggled.connect(func(on: bool) -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
 		_host_setting(on, key))
-	_host_box.add_child(c)
+	to.add_child(c)
 	_host_checks[key] = c
+
+
+## One line for everything MatchRules lets them change about this mode, and a button that puts it all back.
+func _rule_rows(to: Control, mode: int) -> void:
+	for r: Dictionary in MatchRules.of(mode):
+		var where := MatchRules.path(mode, r["key"])
+		match int(r["kind"]):
+			MatchRules.SWITCH:
+				var c := CheckButton.new()
+				c.text = r["text"]
+				c.toggled.connect(func(on: bool) -> void:
+					if not _host_refreshing:
+						Sfx.play_ui(self, "ui_click", -3.0)
+						_host_setting(on, where))
+				to.add_child(c)
+				_rule_shows[where] = func(v: Variant) -> void: c.set_pressed_no_signal(bool(v))
+			MatchRules.CHOICE:
+				var o := _option(to, r["text"], r["names"], int(r["std"]), func(i: int) -> void: _host_setting(i, where))
+				o.custom_minimum_size.x = 290
+				_rule_shows[where] = func(v: Variant) -> void: o.select(int(v))
+			_:
+				var head := HBoxContainer.new()
+				var name_l := Label.new()
+				name_l.text = r["text"]
+				name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var value_l := Label.new()
+				head.add_child(name_l)
+				head.add_child(value_l)
+				to.add_child(head)
+				var s := HSlider.new()
+				s.min_value = r["lo"]
+				s.max_value = r["hi"]
+				s.step = r["step"]
+				s.custom_minimum_size.y = 24
+				to.add_child(s)
+				var say := func(v: float) -> void:
+					value_l.text = MatchRules.show(r, v)
+					value_l.add_theme_color_override("font_color", UiTheme.INK if MatchRules.standard(r, v) else UiTheme.RED) # (not the standard)
+				s.value_changed.connect(func(v: float) -> void:
+					say.call(v)
+					_host_setting(v, where))
+				var held := [false] # (while somebody drags it, it shows what they do, not what the server said a moment ago)
+				s.drag_started.connect(func() -> void: held[0] = true)
+				s.drag_ended.connect(func(_c: bool) -> void: held[0] = false)
+				_rule_shows[where] = func(v: Variant) -> void:
+					if not held[0]:
+						s.set_value_no_signal(float(v))
+						say.call(float(v))
+		_rule_shows[where].call(r["std"])
+	var back := Button.new()
+	back.text = "Back to the standard rules"
+	back.custom_minimum_size.y = 40
+	back.pressed.connect(func() -> void: _host_setting(mode, "standard"))
+	to.add_child(back)
+	_click(back)
+
+
+## The rules as they are now (they come back from the server a moment after somebody changed one).
+func _show_rules() -> void:
+	if game == null or not _host_box.visible:
+		return
+	for where: String in _rule_shows:
+		var at := MatchRules.split(where)
+		_rule_shows[where].call(game.own_rules.get(where, MatchRules.find(at[0], at[1])["std"]))
 
 
 func _refresh_host_box() -> void:
@@ -1286,6 +1362,7 @@ func _refresh_host_box() -> void:
 	_host_note.text = "You were here first, so you run this match. When you leave, the next player takes over."
 	_map_pick.select(game.map_id)
 	_show_mode(game.mode)
+	_show_rules()
 	_map_desc.text = MapBuilder.desc(game.map_id)
 	for key: String in _host_checks:
 		_host_checks[key].set_pressed_no_signal(bool(game.get(MatchHost.KEYS[key]["var"])))

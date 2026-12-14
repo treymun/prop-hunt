@@ -121,6 +121,7 @@ func update(delta: float, me: Node, covered: bool) -> void:
 		_rows.clear()
 		_medals.clear()
 		_banner[2] = 99.0
+		_round[3] = 99.0
 		_end[3] = 99.0
 		_red = 0
 		_blue = 0
@@ -375,7 +376,7 @@ func _draw_health(me: Node) -> void:
 	draw_rect(bar.grow(2.0), UiTheme.INK)
 	draw_rect(bar, Color(0.82, 0.78, 0.69))
 	var fill := Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y))
-	draw_rect(fill, UiTheme.RED if low else (UiTheme.GREEN if me.side != PH.RED or not game.fight.teams() else UiTheme.GREEN))
+	draw_rect(fill, UiTheme.RED if low else UiTheme.GREEN)
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 5)), Color(1, 1, 1, 0.22))
 	for i in range(1, 4):
 		draw_line(bar.position + Vector2(bar.size.x * i / 4.0, 0), bar.position + Vector2(bar.size.x * i / 4.0, bar.size.y), Color(UiTheme.INK, 0.35), 1.0)
@@ -446,7 +447,7 @@ func _draw_medals() -> void:
 	var a := clampf((MEDAL_TIME - age) / 0.35, 0.0, 1.0)
 	var pop := 1.0 + 0.45 * pow(1.0 - clampf(age / 0.16, 0.0, 1.0), 2.0)
 	if int(last[1]) > 0:
-		_text(c, "+%d" % int(last[1]), roundi(34 * pop), Color(UiTheme.FLUORO, a), INK_LINE, true, 1)
+		_text(c, "%+d" % int(last[1]), roundi(34 * pop), Color(UiTheme.FLUORO if int(last[1]) > 0 else UiTheme.RED, a), INK_LINE, true, 1)
 	var y := c.y + 28.0
 	for i in range(_medals.size() - 1, -1, -1):
 		var m: Array = _medals[i]
@@ -542,10 +543,11 @@ func _draw_dead(me: Node, f: Firefight) -> void:
 		if gun >= 0:
 			_pic(_pics[gun], Rect2(r.end.x - 156, r.position.y + 18, 134, 54), Color.WHITE, true)
 	if lives:
-		var left := maxf(PH.FIGHT_RESPAWN - _dead_t, 0.0)
+		var whole := float(game.rule("respawn"))
+		var left := maxf(whole - _dead_t, 0.0)
 		var at := Vector2(c.x, c.y + 130)
 		draw_arc(at, 27, 0, TAU, 40, Color(0, 0, 0, 0.5), 8.0, true)
-		draw_arc(at, 27, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - left / PH.FIGHT_RESPAWN), 40, UiTheme.FLUORO, 5.0, true)
+		draw_arc(at, 27, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - left / whole), 40, UiTheme.FLUORO, 5.0, true)
 		_text(at + Vector2(0, 11), str(ceili(left)), 30, UiTheme.PAPER, 6, true, 1)
 
 

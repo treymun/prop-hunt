@@ -134,7 +134,7 @@ func _write(p: PropPick) -> void:
 		_facts.text = "no room for it here"
 		ink = UiTheme.RED
 	else:
-		_facts.text = "%d health  ·  %s" % [PH.prop_max_health(p.target_id),
+		_facts.text = "%d health  ·  %s" % [me._game().prop_health(p.target_id),
 			"the only one around here" if p.twins == 0 else "%d more around here" % p.twins]
 		if p.twins == 0:
 			ink = UiTheme.RED

@@ -158,7 +158,7 @@ static func _others(z: Horde, h: FightHud, me: Node) -> void:
 			for i in range(0, z.laid.size(), 4):
 				if z.laid[i] == p.peer_id:
 					how = "down, %d s" % z.laid[i + 1] if z.laid[i + 3] == 0 else "getting up"
-					h.draw_rect(Rect2(bar.position, Vector2(bar.size.x * (z.laid[i + 1] / Horde.BLEED if z.laid[i + 3] == 0 else z.laid[i + 2] / 100.0), 4)), UiTheme.RED if z.laid[i + 3] == 0 else UiTheme.FLUORO)
+					h.draw_rect(Rect2(bar.position, Vector2(bar.size.x * (z.laid[i + 1] / float(z.fight.game.rule("bleed")) if z.laid[i + 3] == 0 else z.laid[i + 2] / 100.0), 4)), UiTheme.RED if z.laid[i + 3] == 0 else UiTheme.FLUORO)
 			c = Color(1.0, 0.45, 0.35)
 		else:
 			how = _thousands(p.cash)
@@ -204,7 +204,7 @@ static func _lying(z: Horde, h: FightHud, me: Node) -> void:
 	h._text(c + Vector2(0, 34), "Hold on. A friend can get you up" if not alone and not z.standing().is_empty() else "Nobody can help you now", 23, Color(1, 0.95, 0.9), 7, false, 1)
 	var at := c + Vector2(0, 84)
 	h.draw_arc(at, 30, 0, TAU, 44, Color(0, 0, 0, 0.55), 9.0, true)
-	h.draw_arc(at, 30, -PI * 0.5, -PI * 0.5 + TAU * clampf(left / Horde.BLEED, 0.0, 1.0), 44, UiTheme.RED, 6.0, true)
+	h.draw_arc(at, 30, -PI * 0.5, -PI * 0.5 + TAU * clampf(left / float(z.fight.game.rule("bleed")), 0.0, 1.0), 44, UiTheme.RED, 6.0, true)
 	h._text(at + Vector2(0, 11), str(left), 30, UiTheme.PAPER, 6, true, 1)
 
 

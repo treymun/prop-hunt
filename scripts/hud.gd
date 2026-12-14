@@ -1587,8 +1587,13 @@ func _process(_delta: float) -> void:
 			modes.append("low gravity")
 		if not modes.is_empty():
 			lines.append("Next round: " + ", ".join(modes))
+		var told := MatchRules.told(game.mode, MatchRules.only(game.own_rules, game.mode))
+		for i in mini(told.size(), 5):
+			lines.append(told[i])
+		if told.size() > 5:
+			lines.append("and %d more of its own rules (/rules in chat)" % (told.size() - 5))
 		if game.match_host.mine():
-			lines.append("Esc > Match: change the map, times and modes")
+			lines.append("Esc > Match: change the map, the mode and its rules")
 		_lobby.update("\n".join(lines), _voices.by_name())
 	elif phase == PH.Phase.MATCH_OVER:
 		_top.text = "MATCH OVER  ·  lobby in %s" % clock
@@ -2061,7 +2066,7 @@ func _status(me: Node, phase: int) -> String:
 		s += "\nDisguise: %s%s  ·  Clone %s (%s)" % [PropLibrary.prop_name(me.current_form()),
 			"  (locked)" if me.rotation_locked else "", "ready" if me.clones_left > 0 else "used", _k("clone")]
 		var wait: float = game.mischief.wait_left(Mischief.VOICE) if me.throws_left > 0 else 0.0
-		s += "\nThrow your voice: %s (%s)%s" % ["●".repeat(me.throws_left) + "○".repeat(maxi(PH.THROW_USES - me.throws_left, 0)),
+		s += "\nThrow your voice: %s (%s)%s" % ["●".repeat(me.throws_left) + "○".repeat(maxi(int(game.rule("throws")) - me.throws_left, 0)),
 			_k("throw_voice"), "  in %d s" % ceili(wait) if wait > 0.0 else ""]
 		if me.freezing:
 			s += "\nFROZEN - cannot move, jump or turn (%s %s)" % [Net.key_text("freeze"), "to unfreeze" if Settings.freeze_toggle else "held"]
@@ -2100,7 +2105,7 @@ func _update_status_panel(me: Node, phase: int) -> void:
 ## Weapon, ammo and gadgets (bottom right) for living hunters and the armed Last Stand prop.
 func _update_ammo_panel(me: Node, phase: int) -> void:
 	var active := phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING
-	_ammo_panel.visible = active and me.alive and (me.team == PH.Team.HUNTER or me.armed)
+	_ammo_panel.visible = active and me.alive and (me.team == PH.Team.HUNTER or me.armed) and not game.gunning() # (the modes with guns draw their own)
 	if not _ammo_panel.visible:
 		return
 	if me.armed:
@@ -2112,8 +2117,8 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		return
 	var pips := func(n: int, total: int) -> String:
 		return "●".repeat(maxi(n, 0)) + "○".repeat(maxi(total - n, 0))
-	_ammo_extra.text = "Scanner %s (%s)   Grenade %s (%s)" % [pips.call(me.scanner_uses, PH.SCANNER_USES),
-		_k("scanner"), pips.call(me.grenades_left, PH.GRENADE_USES + (1 if me.kit == HunterKit.GRENADE else 0)), _k("grenade")]
+	_ammo_extra.text = "Scanner %s (%s)   Grenade %s (%s)" % [pips.call(me.scanner_uses, int(game.rule("scanner"))),
+		_k("scanner"), pips.call(me.grenades_left, int(game.rule("grenades")) + (1 if me.kit == HunterKit.GRENADE else 0)), _k("grenade")]
 	if HunterKit.uses(me.kit) > 0:
 		_ammo_extra.text += "\n%s %s (%s)" % [HunterKit.NAMES[me.kit], pips.call(me.kit_uses, HunterKit.uses(me.kit)), _k("clone")]
 	if me.weapon == 1:

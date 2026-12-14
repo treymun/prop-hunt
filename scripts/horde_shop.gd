@@ -59,7 +59,7 @@ func is_open(i: int) -> bool:
 # ------------------------------------------------------------------ server
 
 func begin() -> void:
-	open = int(Net.args.get("doors", 0)) # test hook: --doors=255 starts with the ways free
+	open = int(Net.args.get("doors", 255 if bool(horde.fight.game.rule("doors")) else 0)) # test hook: --doors=255 starts with the ways free
 	insta = 0
 	twice = 0
 	_insta_t = 0.0
@@ -282,7 +282,7 @@ func _buy(kind: int, i: int) -> void:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
 			p.perks = Perks.with(p.perks, n)
 			if n == Perks.TOUGH:
-				p.max_health = PH.FIGHT_HEALTH * 2
+				p.max_health = int(horde.fight.game.rule("health")) * 2
 				p.health = p.max_health
 	if kind != DOOR:
 		print("[PH] horde: %s buys %s" % [p.display_name, o[1]])
@@ -335,7 +335,8 @@ func give_gun(p: Node, gun: int, better: bool) -> void:
 
 func maybe_drop(at: Vector3, sure: bool) -> void:
 	var want := sure or (Net.args.has("gifts") and randf() < 0.5) # test hook: --gifts
-	if not want and (_made >= MOST_DROPS or randf() > CHANCE):
+	var luck: float = MatchRules.GIFT_LUCK[int(horde.fight.game.rule("gifts"))]
+	if luck <= 0.0 or (not want and (_made >= roundi(MOST_DROPS * luck) or randf() > CHANCE * luck)):
 		return
 	_made += 1
 	_gift_ids += 1
@@ -507,6 +508,11 @@ func _build() -> void:
 	for i in plan.size():
 		_doors.append(_boards(i, plan[i]) if not is_open(i) else {})
 		_links.append(false)
+	for g: Array in HordePlan.GAPS[game.map_id]:
+		var l := NavigationLink3D.new()
+		l.start_position = g[0]
+		l.end_position = g[1]
+		add_child(l)
 	_things = nm.get_meta("things")
 	for t: Array in _things:
 		_nodes.append(_stand(t))

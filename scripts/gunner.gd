@@ -23,6 +23,7 @@ var _last := -1 # the gun held before this one
 var _wheel_ms := 0
 var _was_weapon := -1
 var _bashing := 0.0 # s until a blow with the gun is over
+var _ready_ms := {} # gun that was put away -> when its next shot is due
 
 
 func _init(player: Node, g: Node) -> void:
@@ -48,6 +49,7 @@ func fresh() -> void:
 	_last = -1
 	_was_weapon = -1
 	_bashing = 0.0
+	_ready_ms.clear()
 
 
 func stats() -> Dictionary:
@@ -81,12 +83,13 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 	if sprinting and not want_run and slide <= 0.0:
 		_ready_in = maxf(_ready_in, float(g["sprint_out"]))
 	sprinting = (want_run and dir.length() > 0.1) or slide > 0.0
+	var quick := float(game.rule("speed")) / 100.0
 	if slide > 0.0:
 		var left := slide / PH.SLIDE_TIME
 		var steer := (_slide_way + dir * 0.35).normalized()
-		return steer * lerpf(PH.FIGHT_WALK * 0.7, PH.SLIDE_SPEED, sqrt(left))
+		return steer * lerpf(PH.FIGHT_WALK * 0.7, PH.SLIDE_SPEED, sqrt(left)) * quick
 	var speed: float = PH.FIGHT_SPRINT if sprinting else PH.FIGHT_WALK
-	speed *= float(g["move"])
+	speed *= float(g["move"]) * quick
 	if Perks.has(p.perks, Perks.LEGS):
 		speed *= PH.PERK_LEGS
 	if p.down:
@@ -109,7 +112,7 @@ func gather(now: Vector3, want: Vector3, delta: float) -> Vector3:
 		time = PH.FIGHT_AIR
 		if want.length_squared() < 0.01:
 			return now
-	return now.move_toward(want, PH.FIGHT_SPRINT / time * delta)
+	return now.move_toward(want, PH.FIGHT_SPRINT * maxf(float(game.rule("speed")) / 100.0, 1.0) / time * delta)
 
 
 # ------------------------------------------------------------------ shooting
@@ -270,7 +273,7 @@ func view(delta: float) -> float:
 
 
 func rounds_left() -> int:
-	return maxi(p.mag_of(p.weapon) - p._unseen, 0)
+	return maxi(p.mag_of(p.weapon) - (p._unseen if int(game.rule("ammo")) < 2 else 0), 0)
 
 
 func spare_left() -> int:
@@ -312,6 +315,7 @@ func take(gun: int) -> void:
 		p._server_cancel_reload.rpc_id(1)
 		_asked = 0.0
 	_last = p.weapon
+	_ready_ms[p.weapon] = Time.get_ticks_msec() + int(p._fire_cd * 1000.0)
 	p.weapon = gun
 	p._unseen = 0
 	p.zoomed = false
@@ -319,7 +323,7 @@ func take(gun: int) -> void:
 	ads = 0.0
 	slide = 0.0
 	_bloom = 0.0
-	p._fire_cd = maxf(p._fire_cd * 0.4, 0.0)
+	p._fire_cd = maxf((int(_ready_ms.get(gun, 0)) - Time.get_ticks_msec()) / 1000.0, 0.0) # (its own: a bolt is not worked in the pocket)
 	_ready_in = 0.42 if not _quick() else 0.28
 	if p.hands:
 		p.hands.change(gun)

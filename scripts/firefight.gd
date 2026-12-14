@@ -38,7 +38,7 @@ var _multi := {} # peer -> [kills in a row, ms of the last one]
 var _heads := {} # name -> kills by a shot to the head
 var _far := ["", 0.0] # the longest shot that ended somebody
 var _picks := {} # peer -> the main gun they want
-var _next_ms := {} # peer -> when the next shot is accepted
+var _next_ms := {} # [peer, gun] -> when the next shot is accepted
 var _next_bash := {}
 var _load := {} # peer -> number of the reload that runs
 var _used: Array = [] # [place, ms]: where somebody came back lately
@@ -111,6 +111,11 @@ func foes(a: Node, b: Node) -> bool:
 	return a != b and a.team == PH.Team.HUNTER and b.team == PH.Team.HUNTER and (a.side == 0 or a.side != b.side)
 
 
+## Can `a` hurt `b`? Their enemies, and their own side if that is allowed (friendly).
+func hurts(a: Node, b: Node) -> bool:
+	return foes(a, b) or (a != b and teams() and a.team == PH.Team.HUNTER and b.team == PH.Team.HUNTER and bool(game.rule("friendly")))
+
+
 ## The colour of somebody's shirt: their side's, or one of their own.
 func shirt(p: Node) -> Color:
 	if mode == 0:
@@ -122,12 +127,12 @@ func shirt(p: Node) -> Color:
 
 ## May this player choose a gun right now (the number keys)?
 func choosing(p: Node) -> bool:
-	return mode != 0 and mode != PH.Mode.ZOMBIES and (game.phase == PH.Phase.HIDING or (game.phase == PH.Phase.HUNTING and not p.alive and comes_back()))
+	return mode != 0 and mode != PH.Mode.ZOMBIES and int(game.rule("guns")) == 0 and (game.phase == PH.Phase.HIDING or (game.phase == PH.Phase.HUNTING and not p.alive and comes_back()))
 
 
 ## How long the picture of who did it stays.
 func cam_time(_p: Node) -> float:
-	return PH.FIGHT_RESPAWN if mode == PH.Mode.TDM or mode == PH.Mode.FFA or mode == PH.Mode.ROOM else PH.KILL_CAM_TIME
+	return float(game.rule("respawn")) if comes_back() else PH.KILL_CAM_TIME
 
 
 ## Does everybody come back by themselves?
@@ -194,7 +199,10 @@ func begin(players: Array, what: int) -> void:
 	_used.clear()
 	_fell.clear()
 	mode = what
-	goal = int(Net.args.get("goal", [0, PH.tdm_goal(players.size()), PH.ffa_goal(players.size()), RoomFight.GOAL, BombFight.GOAL, 0][mode]))
+	goal = int(game.rule("goal")) if mode != PH.Mode.ZOMBIES else 0
+	if goal == 0 and mode != PH.Mode.ZOMBIES: # automatic
+		goal = PH.tdm_goal(players.size()) if mode == PH.Mode.TDM else PH.ffa_goal(players.size())
+	goal = int(Net.args.get("goal", goal))
 	_split(players)
 	var off := randi()
 	for i in players.size():
@@ -265,7 +273,7 @@ func _equip(p: Node, look: int) -> void:
 	p.finds = 0
 	p.taunts = 0
 	p.deaths = 0
-	p.max_health = PH.FIGHT_HEALTH
+	p.max_health = int(game.rule("health"))
 
 
 ## Everybody at their start: each side in a corner of its own, or all far apart.
@@ -301,10 +309,17 @@ func _line_up(players: Array) -> void:
 
 ## Put a player into the fight at `at` (feet + 1 m).
 func place(p: Node, at: Vector3, yaw: float, first := false) -> void:
-	var gun := int(_picks.get(p.peer_id, Arsenal.AK))
-	p.max_health = PH.FIGHT_HEALTH
-	give(p, gun, Arsenal.PISTOL)
-	p.grenades_left = 1
+	p.max_health = int(game.rule("health"))
+	var all := int(game.rule("guns")) # 0: everybody chooses, then one gun for all (Arsenal.PRIMARY, the pistol), or a surprise
+	if all == 0:
+		give(p, int(_picks.get(p.peer_id, Arsenal.AK)), Arsenal.PISTOL)
+	elif all <= Arsenal.PRIMARY.size():
+		give(p, Arsenal.PRIMARY[all - 1], Arsenal.PISTOL)
+	elif all == Arsenal.PRIMARY.size() + 1:
+		give(p, -1, Arsenal.PISTOL)
+	else:
+		give(p, Arsenal.PRIMARY[randi() % Arsenal.PRIMARY.size()], Arsenal.PISTOL)
+	p.grenades_left = int(game.rule("grenades"))
 	stand(p, at, yaw, first)
 
 
@@ -326,7 +341,7 @@ func stand(p: Node, at: Vector3, yaw: float, first := false) -> void:
 	p.down = false
 	p.alive = true
 	p.shielded = true
-	_shield[p.peer_id] = Time.get_ticks_msec() + int((PH.FIGHT_SHIELD + (ready_time() if first else 0.0)) * 1000.0)
+	_shield[p.peer_id] = Time.get_ticks_msec() + int(((float(game.rule("shield")) if comes_back() else PH.FIGHT_SHIELD) + (ready_time() if first else 0.0)) * 1000.0)
 	_back.erase(p.peer_id)
 	_dealt.erase(p.peer_id)
 	_hit_ms.erase(p.peer_id)
@@ -389,7 +404,8 @@ func count(delta: float) -> void:
 	game.time_left -= delta
 	if game.time_left > 0.0:
 		return
-	var long := float(Net.args.get("fight-time", [0.0, PH.TDM_TIME, PH.FFA_TIME, RoomFight.TIME, BombFight.TIME, 0.0][mode]))
+	var long := float(game.rule("time")) * (1.0 if mode == PH.Mode.BOMB else 60.0) if mode != PH.Mode.ZOMBIES else 0.0
+	long = float(Net.args.get("fight-time", long))
 	game._set_phase(PH.Phase.HUNTING, long)
 
 
@@ -412,7 +428,7 @@ func tick(delta: float) -> void:
 			_mend(p, delta, now)
 		elif returns:
 			if not _back.has(p.peer_id):
-				_back[p.peer_id] = PH.FIGHT_RESPAWN
+				_back[p.peer_id] = float(game.rule("respawn"))
 			_back[p.peer_id] = float(_back[p.peer_id]) - delta
 			if float(_back[p.peer_id]) <= 0.0:
 				var at := spawn_spot(p)
@@ -432,9 +448,10 @@ func tick(delta: float) -> void:
 
 ## Health comes back when nothing has hit for a while.
 func _mend(p: Node, delta: float, now: int) -> void:
-	if p.health >= p.max_health or p.down or now - int(_hit_ms.get(p.peer_id, 0)) < int(PH.FIGHT_HEAL_WAIT * 1000.0):
+	var how := int(game.rule("heal"))
+	if how == 0 or p.health >= p.max_health or p.down or now - int(_hit_ms.get(p.peer_id, 0)) < int(MatchRules.HEAL_WAIT[how] * 1000.0):
 		return
-	var owed: float = float(_heal.get(p.peer_id, 0.0)) + PH.FIGHT_HEAL * delta * p.max_health / 100.0
+	var owed: float = float(_heal.get(p.peer_id, 0.0)) + float(MatchRules.HEAL_RATE[how]) * delta * p.max_health / 100.0
 	if owed >= 5.0: # (in steps: it is synced)
 		p.server_heal(int(owed))
 		owed -= int(owed)
@@ -514,7 +531,7 @@ func finish(side: int, who: int, why := "") -> void:
 		p.reloading = false
 		if p.team == PH.Team.HUNTER:
 			var won: bool = (side > 0 and p.side == side) or p.peer_id == who
-			var worth := mini(p.finds * 4 + p.taunts * 2, 120) if mode != PH.Mode.ZOMBIES else mini(horde.wave * 12, 200)
+			var worth := mini(p.finds * 4 + p.taunts * 2, 120) if mode != PH.Mode.ZOMBIES else mini(horde.lasted() * 12, 200)
 			game._earned.rpc_id(p.peer_id, Progress.XP_PLAYED + worth + (Progress.XP_WON if won else 0))
 	game._match_results.rpc(data)
 	game.fight_over(text)
@@ -597,11 +614,11 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 	var g := Arsenal.of(gun)
 	var now := Time.get_ticks_msec()
 	var cool := float(g["cool"]) * (PH.PERK_QUICK_FIRE if Perks.has(p.perks, Perks.QUICK) else 1.0)
-	var next := int(_next_ms.get(p.peer_id, 0))
+	var next := int(_next_ms.get([p.peer_id, gun], 0)) # (each gun by itself: the pistol need not wait for the sniper rifle's bolt)
 	if now < next - int(minf(PH.SHOT_JITTER_SLACK, cool * 0.5) * 1000.0):
 		return
-	_next_ms[p.peer_id] = maxi(next, now) + int(cool * 1000.0)
-	p.set_rounds(gun, mag - 1, p.spare_of(gun))
+	_next_ms[[p.peer_id, gun]] = maxi(next, now) + int(cool * 1000.0)
+	p.set_rounds(gun, mag - (1 if int(game.rule("ammo")) < 2 else 0), p.spare_of(gun))
 	p.shielded = false
 	_shield.erase(p.peer_id)
 	var eye: Vector3 = p.head.global_position
@@ -616,6 +633,7 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 	var stuff := PackedStringArray()
 	var struck := {} # victim -> [damage, head, where]
 	var beasts := {} # zombie -> the same
+	var heads := bool(game.rule("heads")) # only those count
 	for way: Vector3 in ways:
 		var r := ray(p, origin, way, back)
 		ends.append(r["at"])
@@ -627,14 +645,15 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			var head: bool = r["head"] and (gun != Arsenal.SHOTGUN or dist < 8.0)
 			var dmg := Arsenal.damage(gun, dist, head, r["high"], 1.1 if v.crouching else 1.78, p.is_better(gun))
 			var s: Array = struck.get_or_add(v, [0, false, r["at"]])
-			s[0] += dmg
+			s[0] += dmg if head or not heads else 0
 			s[1] = s[1] or head
 			what = "!"
 		elif r.has("beast"):
 			var id := int(r["beast"])
 			var dist := origin.distance_to(r["at"])
 			var s: Array = beasts.get_or_add(id, [0, false, r["at"]])
-			s[0] += Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun))
+			if r["head"] or not heads:
+				s[0] += Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun))
 			s[1] = s[1] or r["head"]
 			what = "z"
 		elif r.has("thing"):
@@ -672,7 +691,7 @@ func rewind(p: Node) -> Array:
 	var t := Time.get_ticks_msec() - ms
 	var out: Array = []
 	for q in game.all_players():
-		if not q.alive or not foes(p, q):
+		if not q.alive or not hurts(p, q):
 			continue
 		var at: Vector3 = q.global_position
 		if ms > 0:
@@ -732,28 +751,34 @@ func hurt(v: Node, by: Node, amount: int, how: Dictionary) -> bool:
 func _down_for_good(v: Node, by: Node, how: Dictionary, now: int) -> void:
 	v.reloading = false
 	v.shielded = false
-	_back[v.peer_id] = PH.FIGHT_RESPAWN
+	_back[v.peer_id] = float(game.rule("respawn")) if comes_back() else 0.0
 	_fell.append([v.global_position, now])
 	var gun := int(how.get("gun", -1))
 	var head := bool(how.get("head", false))
 	var mine: bool = by != null and by != v
+	var mate: bool = mine and not foes(by, v)
 	_slain.rpc(v.peer_id, by.peer_id if by != null else 0, gun, head, how.get("at", v.global_position + Vector3.UP), how.get("dir", Vector3.ZERO), float(how.get("power", 0.4)), str(how.get("how", "bullet")))
 	print("[PH] %s %s %s (%s%s)" % [by.display_name if by != null else "something", "shot" if mine else "got", v.display_name, how_text(gun), ", head" if head else ""])
 	var ended := int(_streak.get(v.peer_id, 0))
 	_streak[v.peer_id] = 0
 	if mine:
 		game._send_kill_cam(v, by.peer_id, v.global_position, how_text(gun))
-		_credit(by, v, how, ended, now)
+		if mate:
+			by.score = maxi(by.score - 100, 0)
+			_streak[by.peer_id] = 0
+			_medal.rpc_id(by.peer_id, "That was one of yours", -100)
+		else:
+			_credit(by, v, how, ended, now)
 	for id: int in _dealt.get(v.peer_id, {}): # who helped
 		var d: Array = _dealt[v.peer_id][id]
 		var q: Node = game.get_player(id)
-		if q == null or (by != null and id == by.peer_id) or int(d[0]) < PH.FIGHT_ASSIST or now - int(d[1]) > int(PH.FIGHT_ASSIST_TIME * 1000.0):
+		if q == null or (by != null and id == by.peer_id) or not foes(q, v) or int(d[0]) < PH.FIGHT_ASSIST or now - int(d[1]) > int(PH.FIGHT_ASSIST_TIME * 1000.0):
 			continue
 		q.taunts += 1
 		q.score += 50
 		_medal.rpc_id(id, "Assist", 50)
 	_dealt.erase(v.peer_id)
-	if mode == PH.Mode.TDM and mine:
+	if mode == PH.Mode.TDM and mine and not mate:
 		if by.side == PH.RED:
 			red += 1
 		else:
@@ -849,7 +874,7 @@ func bash(p: Node) -> void:
 				best = b[0]
 	if best != null:
 		var behind: bool = (-best.model.global_basis.z).dot(way) > 0.45
-		hurt(best, p, 100 if behind else PH.BASH_DAMAGE, {"gun": BY_BASH, "dir": way, "power": 0.5, "at": best.global_position + Vector3.UP * 1.2})
+		hurt(best, p, best.max_health if behind else PH.BASH_DAMAGE, {"gun": BY_BASH, "dir": way, "power": 0.5, "at": best.global_position + Vector3.UP * 1.2})
 	if mode == PH.Mode.ZOMBIES:
 		horde.bashed(p, eye, way)
 
@@ -860,7 +885,7 @@ func blast(pos: Vector3, by: Node) -> void:
 	if not live():
 		return
 	for q in game.all_players():
-		if not q.alive or by == null or (q != by and not foes(by, q)):
+		if not q.alive or by == null or (q != by and not hurts(by, q)):
 			continue
 		var middle: Vector3 = q.global_position + Vector3.UP * (0.6 if q.crouching else 0.95)
 		var d := maxf(pos.distance_to(middle) - 0.3, 0.0)
@@ -901,7 +926,7 @@ func _loaded(id: int, gun: int, seq: int) -> void:
 	var mag: int = p.mag_of(gun)
 	var spare: int = p.spare_of(gun)
 	var take := mini(p.mag_full(gun) - mag, spare) if gun != Arsenal.SHOTGUN else mini(1, spare)
-	p.set_rounds(gun, mag + take, spare - take)
+	p.set_rounds(gun, mag + take, spare - (take if int(game.rule("ammo")) == 0 else 0))
 	if gun == Arsenal.SHOTGUN and mag + take < p.mag_full(gun) and spare - take > 0:
 		get_tree().create_timer(p.reload_takes()).timeout.connect(_loaded.bind(id, gun, seq))
 		return
@@ -915,7 +940,7 @@ func ask_gun(gun: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _want_gun(gun: int) -> void:
-	if not multiplayer.is_server() or not gun in Arsenal.PRIMARY:
+	if not multiplayer.is_server() or not gun in Arsenal.PRIMARY or (mode != 0 and mode != PH.Mode.ZOMBIES and int(game.rule("guns")) != 0):
 		return
 	var id := multiplayer.get_remote_sender_id()
 	_picks[id] = gun
@@ -1094,6 +1119,10 @@ func _call(voice: String, line: String, color := Color.WHITE) -> void:
 func _ended(side: int, who: int, text: String) -> void:
 	var me: Node = game.local_player()
 	if game.hud == null or me == null:
+		return
+	if mode == PH.Mode.ZOMBIES and side > 0: # (as many waves as they set out to)
+		Sfx.play_ui(game, "win", -6.0)
+		game.hud.fight.ended("You made it", text + horde.record(), UiTheme.GREEN)
 		return
 	if mode == PH.Mode.ZOMBIES:
 		Sfx.play_voice(game, "vo_z_over", 0.3)

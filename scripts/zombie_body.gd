@@ -13,6 +13,7 @@ const STOOP := [[0.16, 0.34], [0.14, 0.30], [0.26, 0.42], [0.12, 0.24], [0.30, 0
 const CLAW := 0.8 # s
 const SMASH := 1.25
 const RISE := 1.7
+const SINK := 1.0 # and back into the floor
 const SCREAM := 1.5
 const MOST_LIMP := 5 # bodies that go limp at once; any more just fall
 const LIMP_FAR := 14.0 # m: and so do those nobody sees well
@@ -43,6 +44,7 @@ var _claw := -1.0
 var _claw_arm := 0
 var _both := false
 var _up := 1.0 # 0 = still under the floor
+var _sinks := false
 var _howl := -1.0
 var _jerk := Vector3.ZERO
 var _jerk_to := Vector3.ZERO
@@ -193,6 +195,10 @@ func climb_out() -> void:
 	position.y = -TALL[kind]
 
 
+func sink() -> void:
+	_sinks = true
+
+
 func rising() -> bool:
 	return _up < 1.0
 
@@ -212,8 +218,8 @@ func walk(delta: float, vel: Vector3, yaw: float) -> void:
 		_howl += delta / SCREAM
 		if _howl >= 1.0:
 			_howl = -1.0
-	if _up < 1.0:
-		_up = minf(_up + delta / RISE, 1.0)
+	if _sinks or _up < 1.0:
+		_up = minf(_up + delta / RISE, 1.0) if not _sinks else maxf(_up - delta / SINK, 0.0)
 		position.y = -(1.0 - smoothstep(0.0, 0.86, _up)) * float(TALL[kind]) * 0.98
 	elif position.y != 0.0:
 		position.y = 0.0

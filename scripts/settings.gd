@@ -50,6 +50,7 @@ var host_players_per_hunter := PH.PLAYERS_PER_HUNTER
 var host_match_rounds := PH.MATCH_ROUNDS
 var host_last_stand := true
 var host_found_join := false # found props come back as hunters (1.18.0, off by default)
+var host_rules := {} # what was changed about the modes (MatchRules, 1.30.0): "tdm/health" -> value; read through MatchRules.cleaned
 var host_mode := 0 # what is played (PH.Mode, 1.30.0): 0 = prop hunt
 var best_wave := 0 # how far we got in the zombie mode
 var fight_gun := 0 # the main gun in the shooter modes (an Arsenal number)
@@ -119,6 +120,8 @@ func _ready() -> void:
 		host_mode = clampi(int(cfg.get_value("host", "mode", host_mode)), 0, PH.MODE_NAMES.size() - 1)
 		best_wave = maxi(int(cfg.get_value("player", "best_wave", best_wave)), 0)
 		fight_gun = clampi(int(cfg.get_value("player", "fight_gun", fight_gun)), 0, Arsenal.COUNT - 1)
+		var own: Variant = cfg.get_value("host", "rules", host_rules)
+		host_rules = (own as Dictionary).duplicate() if own is Dictionary else {}
 		host_night = bool(cfg.get_value("host", "night", host_night))
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
@@ -177,6 +180,7 @@ func save() -> void:
 	cfg.set_value("host", "mode", host_mode)
 	cfg.set_value("player", "best_wave", best_wave)
 	cfg.set_value("player", "fight_gun", fight_gun)
+	cfg.set_value("host", "rules", host_rules)
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)
 	cfg.set_value("host", "weather", host_weather)

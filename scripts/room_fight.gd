@@ -159,7 +159,7 @@ func _move() -> void:
 	elif _order.is_empty():
 		_order.append(spot)
 	next = -1
-	_clock = STAY
+	_clock = float(fight.game.rule("stay"))
 	holder = 0
 	fought = false
 	_said = 0

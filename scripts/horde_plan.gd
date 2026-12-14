@@ -47,6 +47,22 @@ const THINGS := [
 		[DRINK, "Staff room"], [DRINK + 1, "Gym"], [DRINK + 2, "School yard", Vector3(0, 0, 20.6)], [DRINK + 3, "Entrance lobby|Hallway"]],
 ]
 
+## Gaps between furniture a person squeezes through but the walking floor is too coarse for: [one side, the other], found with
+## tools/perch_check.gd --ways. The dead squeeze through as well.
+const GAPS := [
+	[[Vector3(24.8, 0.2, 20.0), Vector3(26.0, 0.2, 20.1)], [Vector3(-23.6, 0.2, 13.2), Vector3(-22.8, 0.2, 12.0)]],
+	[[Vector3(20.41, 0.2, 6.78), Vector3(20.8, 0.2, 7.2)], [Vector3(-17.6, 0.2, 21.6), Vector3(-19.2, 0.2, 21.6)],
+		[Vector3(-18.8, 0.2, 18.8), Vector3(-19.2, 0.2, 17.6)], [Vector3(8.0, 0.2, -19.6), Vector3(7.5, 0.2, -20.8)]],
+	[[Vector3(-16.8, 0.2, 4.8), Vector3(-18.0, 0.2, 5.2)], [Vector3(-20.4, 0.2, 12.8), Vector3(-21.7, 0.2, 12.0)],
+		[Vector3(-2.85, 0.24, -1.62), Vector3(-3.3, 0.2, -0.4)], [Vector3(6.01, 3.6, 7.59), Vector3(6.4, 3.6, 8.0)], [Vector3(3.2, 3.6, 1.2), Vector3(5.64, 3.7, 0.69)],
+		[Vector3(-8.0, 3.6, -8.0), Vector3(-8.8, 3.6, -8.0)], [Vector3(-8.0, 3.6, -8.0), Vector3(-7.7, 3.6, -9.2)]],
+	[],
+	[[Vector3(-2.8, 0.2, -20.3), Vector3(-5.6, 0.2, -20.0)]],
+	[[Vector3(25.58, 0.2, 5.65), Vector3(24.8, 0.2, 5.6)], [Vector3(18.8, 0.2, -17.2), Vector3(20.0, 0.2, -18.0)],
+		[Vector3(-23.6, 0.2, -20.8), Vector3(-24.8, 0.2, -19.9)], [Vector3(-14.4, 0.2, -11.6), Vector3(-12.78, 0.2, -12.01)]],
+]
+const LEAP_FAR := 6.5 # m the dead jump onto whatever somebody is hiding on...
+const LEAP_HIGH := 4.2 # ...and how high
 const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.9, 0.8)}
 const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, CRATE: 950, BENCH: 4000}
 
@@ -76,3 +92,55 @@ static func floor_of(map_id: int) -> NavigationMesh:
 static func sides(door: Array, far := 0.75) -> Array:
 	var n := Vector3(0, 0, 1) if str(door[2]) == "x" else Vector3(1, 0, 0)
 	return [(door[0] as Vector3) - n * far, (door[0] as Vector3) + n * far]
+
+
+## Is there room to jump from `at` to `feet`: up, and over the edge (under a low ceiling a little flatter)?
+static func way_up(space: PhysicsDirectSpaceState3D, at: Vector3, feet: Vector3) -> bool:
+	for over: float in [1.5, 1.0, 0.55]:
+		var top := maxf(feet.y, at.y) + over
+		var up := Vector3(at.x, maxf(top, at.y + 1.05), at.z)
+		var free := true
+		for leg: Array in [[at + Vector3.UP, up], [up, Vector3(feet.x, top, feet.z)]]:
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(leg[0], leg[1], PH.LAYER_WORLD)).is_empty():
+				free = false
+				break
+		if free:
+			return true
+	return false
+
+
+## In one of the gaps? The nearest point on its line (INF = no).
+static func in_gap(map_id: int, at: Vector3) -> Vector3:
+	for g: Array in GAPS[clampi(map_id, 0, GAPS.size() - 1)]:
+		var on := Geometry3D.get_closest_point_to_segment(at, g[0], g[1])
+		if absf(on.y - at.y) < 0.8 and Vector2(on.x - at.x, on.z - at.z).length() < 0.5:
+			return on
+	return Vector3.INF
+
+
+static var _slim: CapsuleShape3D
+
+
+## A place right beside somebody where one of the dead has room to climb out (INF = none): behind their back if there is one.
+static func beside(space: PhysicsDirectSpaceState3D, feet: Vector3, yaw := 0.0) -> Vector3:
+	if _slim == null:
+		_slim = CapsuleShape3D.new()
+		_slim.radius = 0.2
+		_slim.height = 1.3
+	var hand := 1.0 if randf() < 0.5 else -1.0
+	for k in 12: # from the back round to the front
+		for far: float in [1.1, 0.8, 1.45]:
+			var at := feet + Vector3(0, 0, far).rotated(Vector3.UP, yaw + hand * TAU / 12.0 * (ceili(k * 0.5) * (1 if k % 2 == 0 else -1)))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.9, at + Vector3.DOWN * 1.2, PH.LAYER_WORLD))
+			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+				continue
+			at = hit["position"]
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = _slim
+			q.collision_mask = PH.LAYER_WORLD
+			q.transform = Transform3D(Basis(), at + Vector3.UP * (_slim.height * 0.5 + 0.08))
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.1, feet + Vector3.UP * 0.6, PH.LAYER_WORLD)).is_empty():
+				return at
+	return Vector3.INF

@@ -550,7 +550,7 @@ func _drop_view() -> void:
 func _server_on_form_changed() -> void:
 	if not is_inside_tree() or not multiplayer.is_server() or team != PH.Team.PROP or not alive:
 		return
-	var new_max := PH.prop_max_health(current_form())
+	var new_max: int = _game().prop_health(current_form())
 	# Keep the same fraction of health. The fraction is carried over from the last change unless the
 	# prop was hurt (or healed) since, so switching back and forth can never round its way to more.
 	if health != _form_hp or max_health != _form_max:
@@ -956,6 +956,8 @@ func _tick(delta: float) -> void:
 		if stamina > 0.0:
 			_stamina_notified = false
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	if not game.now_rules.is_empty() and not game.gunning() and (team == PH.Team.HUNTER or team == PH.Team.PROP):
+		speed *= float(game.rule("hunter_speed" if team == PH.Team.HUNTER else "prop_speed")) / 100.0
 	if is_prop_now() and _speed_burst_left > 0.0:
 		speed *= PH.SPEED_BURST_MULT
 	if is_prop_now() and sprinting: # heavy disguises sprint slower
@@ -1827,7 +1829,7 @@ func _frame_gun(delta: float) -> void:
 ## Owner/HUD: rounds in the gun as the player knows it, shots the server has not counted yet included (-1 = no count).
 func rounds_left() -> int:
 	if gunning():
-		return maxi(mag_of(weapon) - _unseen, 0)
+		return gunner.rounds_left() if gunner != null else mag_of(weapon)
 	if armed:
 		return maxi(ammo - _unseen, 0)
 	return maxi(ak_ammo - _unseen, 0) if weapon == 0 else -1

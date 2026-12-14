@@ -82,6 +82,12 @@ var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow 
 		weather = w
 		if changed and is_inside_tree() and _ready_to_build:
 			_apply_weather()
+signal rules_changed # this screen: own_rules is another one
+var own_rules := {}: # host setting (synced): what they changed about the modes, "tdm/health" -> value (MatchRules); always a new dictionary
+	set(v):
+		own_rules = v
+		rules_changed.emit()
+var now_rules := {} # synced: the rules of the round that runs, only what is not the standard (rule())
 var mode := 0 # host setting (synced): what the next round plays (PH.Mode); what runs right now is fight.mode
 var fight: Firefight # the shooter modes: sides, guns, points
 var hide_time := PH.HIDE_TIME
@@ -194,7 +200,7 @@ var _match_taunts := {} # display name -> player-triggered taunts
 var _match_finds := {} # display name -> props found
 var _match_survival := {} # display name -> seconds alive during hunts
 var _match_decoys := {} # display name -> fake props shot
-var _auto_taunt_interval := PH.AUTO_TAUNT_INTERVAL # --auto-taunt=S shortens it for tests (smoke L)
+var _auto_taunt_interval := -1.0 # --auto-taunt=S shortens it for tests (smoke L); -1 = as the rules say (quiet_after)
 var _allow_solo := false # --allow-solo: a 1-player round with no hunters (smoke T's calm hunt)
 var _solo_warned := false
 var _kill_player_name := "" # test hook: --kill-player=NAME kills that player shortly after the hunt starts
@@ -230,7 +236,7 @@ func _ready() -> void:
 		if Net.dedicated:
 			print("[PH] admin login: %s" % ("on (/login)" if not _admin_password.is_empty() else "off (no password set)"))
 		_allow_bots_cmd = Net.args.has("allow-bots")
-		_auto_taunt_interval = float(Net.args.get("auto-taunt", PH.AUTO_TAUNT_INTERVAL))
+		_auto_taunt_interval = float(Net.args.get("auto-taunt", -1.0))
 		_allow_solo = Net.args.has("allow-solo")
 		if Net.args.has("practice-bots"): # test hook / quick start: --practice-bots=N
 			set_match_setting.call_deferred("bots", int(Net.args["practice-bots"]))
@@ -247,6 +253,7 @@ func _ready() -> void:
 		else:
 			found_join = Settings.host_found_join
 		mode = Settings.host_mode
+		rules_chosen()
 		if Net.args.has("mode"):
 			mode = maxi(PH.mode_from_name(str(Net.args["mode"])), 0)
 		if Net.args.has("infection"):
@@ -606,7 +613,7 @@ func _mem_report() -> void:
 
 func _add_phase_sync() -> void:
 	var cfg := SceneReplicationConfig.new()
-	for prop in Firefight.synced() + ["mode", "last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
+	for prop in Firefight.synced() + ["mode", "own_rules", "now_rules", "last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
 			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
 			"motd", "Lobby:board", "Duel:hold", "Duel:spare", "Duel:coming"]:
 		var np := NodePath(prop if ":" in prop else ".:" + prop)
@@ -1070,6 +1077,48 @@ func _step_bots() -> void:
 
 ## Server: change a match setting. `guest` = by a dedicated server's first player (MatchHost): it counts
 ## for now, and the server's own saved settings stay as they are.
+## A rule of the round that runs, as whoever runs the match set it up (MatchRules): the same on every peer.
+func rule(key: String) -> Variant:
+	if now_rules.has(key):
+		return now_rules[key]
+	var r := MatchRules.find(fight.mode, key)
+	if r.is_empty():
+		push_error("no rule %s in %s" % [key, PH.MODE_KEYS[fight.mode]])
+		return 0
+	return r["std"]
+
+
+## Prop hunt: the health of a prop with that shape.
+func prop_health(form: int) -> int:
+	return maxi(roundi(PH.prop_max_health(form) * float(rule("prop_health")) / 100.0), 1)
+
+
+## Server: what a hunter pays for shooting at furniture.
+func fake_cost(n: int) -> int:
+	return roundi(n * float(rule("penalty")) / 100.0)
+
+
+## Server: s until a prop nobody has heard gives itself away (0 = never).
+func quiet_after() -> float:
+	return _auto_taunt_interval if _auto_taunt_interval >= 0.0 else float(rule("quiet"))
+
+
+## Server, at the start: the rules from the settings, and --rules=tdm/health=200,zombies/start=5 (test hook).
+func rules_chosen() -> void:
+	own_rules = MatchRules.cleaned(Settings.host_rules)
+	for part in str(Net.args.get("rules", "")).split(",", false):
+		var kv := part.split("=")
+		own_rules = MatchRules.with(own_rules, kv[0], float(kv[1]) if kv.size() > 1 else 1.0)
+
+
+## Server: a round of `what` begins: it keeps these rules until it is over.
+func _take_rules(what: int) -> void:
+	now_rules = MatchRules.only(own_rules, what)
+	var told := MatchRules.told(what, now_rules)
+	if not told.is_empty():
+		_feed.rpc("Own rules: %s%s" % [", ".join(told.slice(0, 4)), " and %d more (/rules in chat)" % (told.size() - 4) if told.size() > 4 else ""])
+
+
 func set_match_setting(key: String, value: Variant, guest := false) -> void:
 	if not multiplayer.is_server():
 		return
@@ -1168,6 +1217,17 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 			if motd.is_empty():
 				line = "MOTD cleared"
 			_feed.rpc(line)
+		"rules":
+			own_rules = MatchRules.cleaned(value)
+			Settings.host_rules = own_rules
+		"standard":
+			own_rules = MatchRules.without(own_rules, int(value))
+			Settings.host_rules = own_rules
+			_feed.rpc("%s: the standard rules again" % PH.MODE_NAMES[int(value)])
+		_:
+			if not MatchRules.split(key).is_empty():
+				own_rules = MatchRules.with(own_rules, key, value)
+				Settings.host_rules = own_rules
 	if guest:
 		for k: String in saved:
 			Settings.set(MatchHost.KEYS[k]["saved"], saved[k])
@@ -1431,6 +1491,7 @@ func start_round() -> void:
 	var n := players.size()
 	var hunters := chosen.size()
 	_infected_round = infection
+	_take_rules(0)
 	_settle_match_length(players, hunters)
 	round_num += 1
 	round_began_ms = Time.get_ticks_msec()
@@ -1487,19 +1548,19 @@ func start_round() -> void:
 			print("[PH] hunter look: %s -> %s" % [p.display_name,
 				PropLibrary.HUNTER_MODELS[p.look].get_file().get_basename()])
 		p.team = PH.Team.HUNTER if is_hunter else PH.Team.PROP
-		p.max_health = PH.PLAYER_HEALTH if is_hunter else PH.prop_max_health(0)
+		p.max_health = int(rule("hunter_health")) if is_hunter else prop_health(0)
 		p.health = p.max_health
 		p.alive = true
 		p.armed = false
 		p.ammo = 0
 		p.ak_ammo = PH.AK_MAG if is_hunter else 0
 		p.reloading = false
-		p.scanner_uses = PH.SCANNER_USES if is_hunter else 0
-		p.grenades_left = PH.GRENADE_USES if is_hunter else 0
+		p.scanner_uses = int(rule("scanner")) if is_hunter else 0
+		p.grenades_left = int(rule("grenades")) if is_hunter else 0
 		p.kit = HunterKit.NONE # the hunter's own pick comes in while the props hide
 		p.kit_uses = 0
-		p.clones_left = 0 if is_hunter else PH.CLONE_USES
-		p.throws_left = 0 if is_hunter else PH.THROW_USES
+		p.clones_left = 0 if is_hunter else int(rule("decoys"))
+		p.throws_left = 0 if is_hunter else int(rule("throws"))
 		p.last_taunt_ms = now
 		if is_hunter:
 			_times_hunter[p.display_name] = int(_times_hunter.get(p.display_name, 0)) + 1
@@ -1547,6 +1608,7 @@ func _start_fight(players: Array) -> void:
 	for p in all_players():
 		if not p in players:
 			sit_out(p, true)
+	_take_rules(mode)
 	fight.begin(players, mode)
 	_feed.rpc("%s on %s. %s" % [PH.MODE_NAMES[mode], MapBuilder.map_name(map_id), PH.MODE_LINES[mode]])
 
@@ -1863,6 +1925,7 @@ func _reset_match_stats() -> void:
 func _return_to_lobby() -> void:
 	if gunning():
 		fight.stop()
+	now_rules = {}
 	if _match_done:
 		for p in all_players():
 			p.score = 0
@@ -2142,7 +2205,7 @@ func _join_hunters(peer_id: int, for_round: int) -> void:
 	_converted[peer_id] = true
 	p.team = PH.Team.HUNTER
 	p.look = randi() % PropLibrary.HUNTER_MODELS.size() + (PropLibrary.INFECTED_LOOK if _infected_round else 0)
-	p.max_health = PH.PLAYER_HEALTH
+	p.max_health = int(rule("hunter_health"))
 	p.health = p.max_health
 	p.armed = false
 	p.ammo = 0
@@ -2196,7 +2259,7 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 		return
 	p.armed = false
 	p.last_taunt_ms = Time.get_ticks_msec() # hiding again: the quiet clock starts now, not from before the rifle
-	p.server_set_max_health(PH.prop_max_health(p.current_form()))
+	p.server_set_max_health(prop_health(p.current_form()))
 	print("[PH] %s is out of rifle rounds - a prop again as a %s (%d/%d hp)" % [p.display_name,
 		PropLibrary.prop_name(p.current_form()), p.health, p.max_health])
 	_notify.rpc_id(p.peer_id, "sniper_empty")
@@ -2403,7 +2466,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 				play.note_hurt(c, shooter)
 				_maybe_boost(c)
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
-			_notify.rpc_id(shooter.peer_id, "penalty:%d" % PH.DECOY_PENALTY)
+			if fake_cost(PH.DECOY_PENALTY) > 0:
+				_notify.rpc_id(shooter.peer_id, "penalty:%d" % fake_cost(PH.DECOY_PENALTY))
 			_note_decoy(shooter.display_name)
 			tumble.shot(c, hit["position"], (to - origin).normalized() * Tumble.BULLET)
 			if c is Node:
@@ -2416,7 +2480,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 						_spray_tag.rpc_id(hunter.peer_id, str(c.get_path()), hit["position"], hit["normal"])
 				_notify.rpc_id(shooter.peer_id, "sprayed")
 				print("[PH] decoy sprayed")
-			if shooter.server_damage(PH.DECOY_PENALTY):
+			if shooter.server_damage(fake_cost(PH.DECOY_PENALTY)):
 				_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 				_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
 				play.note_oops(shooter)
@@ -2521,9 +2585,10 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 	if fake_at != Vector3.INF:
 		mischief.decoy_shot(fake_at, shooter.peer_id)
 	if decoy_hits > 0 and not hit_any: # pellets that also found a real prop are a hit, not a guess
-		penalty = PH.SHOTGUN_DECOY_PENALTY * decoy_hits
+		penalty = fake_cost(PH.SHOTGUN_DECOY_PENALTY * decoy_hits)
 		_note_decoy(shooter.display_name, decoy_hits)
-		_notify.rpc_id(shooter.peer_id, "penalty:%d" % penalty)
+		if penalty > 0:
+			_notify.rpc_id(shooter.peer_id, "penalty:%d" % penalty)
 		if shooter.server_damage(penalty):
 			_death_fx.rpc(shooter.global_position, shooter.peer_id, dir)
 			_feed.rpc("[fake] %s shot one fake prop too many." % shooter.display_name)
@@ -2781,8 +2846,9 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 			_feed.rpc("[fake] %s's grenade only hit fake props!" % who)
 			_note_decoy(thrower.display_name)
 			mischief.decoy_shot(pos, thrower.peer_id)
-			_notify.rpc_id(thrower.peer_id, "penalty:%d" % PH.GRENADE_DECOY_PENALTY)
-			if thrower.server_damage(PH.GRENADE_DECOY_PENALTY):
+			if fake_cost(PH.GRENADE_DECOY_PENALTY) > 0:
+				_notify.rpc_id(thrower.peer_id, "penalty:%d" % fake_cost(PH.GRENADE_DECOY_PENALTY))
+			if thrower.server_damage(fake_cost(PH.GRENADE_DECOY_PENALTY)):
 				_death_fx.rpc(thrower.global_position, thrower.peer_id)
 	print("[PH] grenade exploded: %d prop(s) hit" % hit_props)
 	_check_win()
@@ -2922,6 +2988,25 @@ func _chat_command(sender: int, text: String) -> void:
 				_chat_reply(sender, "Use /mode " + ", ".join(PH.MODE_KEYS) + ".")
 			else:
 				match_host.change(sender, "mode", m)
+		"rules":
+			var told := MatchRules.told(mode, MatchRules.only(own_rules, mode))
+			_chat_reply(sender, "%s: %s." % [PH.MODE_NAMES[mode], "the standard rules" if told.is_empty() else ", ".join(told)])
+			_chat_reply(sender, "Change one with /rule <name> <value>: " + ", ".join(MatchRules.of(mode).map(func(r: Dictionary) -> String: return r["key"])) + ". /rule standard puts all of them back.")
+		"rule":
+			var at := arg.rfind(" ")
+			var r := MatchRules.meant(mode, arg.substr(0, at) if at > 0 else arg)
+			var v: Variant = MatchRules.wanted(r, arg.substr(at + 1)) if at > 0 and not r.is_empty() else null
+			if arg == "standard":
+				match_host.change(sender, "standard", mode)
+			elif r.is_empty():
+				_chat_reply(sender, "Use /rule <name> <value>. /rules lists the names for %s." % PH.MODE_NAMES[mode])
+			elif v == null:
+				var has: Variant = own_rules.get(MatchRules.path(mode, r["key"]), r["std"])
+				_chat_reply(sender, "%s: %s. %s" % [r["text"], MatchRules.show(r, has), "It can be: " + ", ".join(r["names"]) + "." if r["kind"] == MatchRules.CHOICE
+					else ("On or off." if r["kind"] == MatchRules.SWITCH else "From %s to %s." % [MatchRules.show(r, r["lo"]), MatchRules.show(r, r["hi"])])])
+			else:
+				match_host.change(sender, MatchRules.path(mode, r["key"]), v)
+				_feed.rpc("%s: %s%s" % [r["text"], MatchRules.show(r, MatchRules.checked(r, v)), "" if phase == PH.Phase.LOBBY else " (from the next round)"])
 		"hide", "hunt":
 			if cmd == "hunt" and arg.to_lower() == "auto":
 				match_host.change(sender, "hunt_auto", true)
@@ -2994,7 +3079,7 @@ func _chat_command(sender: int, text: String) -> void:
 			else:
 				_chat_reply(sender, "Use /bots <0-%d> to add or remove practice bots." % BotLauncher.MAX_BOTS)
 		_:
-			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /mode <name>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /bots <n>, /motd <text>, /kick <player>, /votekick <player>")
+			_chat_reply(sender, "Commands: /login <password>, /start, /map <n>, /mode <name>, /hide <s>, /hunt <s>|auto, /ratio <n>, /rounds <n>, /laststand on|off, /infection on|off, /foundjoin on|off, /night on|off, /gravity on|off, /weather off|rain|snow, /rules, /rule <name> <value>, /bots <n>, /motd <text>, /kick <player>, /votekick <player>")
 
 
 func _chat_reply(to: int, text: String) -> void:

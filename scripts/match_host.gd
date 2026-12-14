@@ -14,6 +14,7 @@ signal changed # on this screen: who runs the match, or what we may change, is d
 const KEYS := {
 	"map": {"var": "map_id", "saved": "host_map", "type": TYPE_INT, "lo": 0, "hi": 1000}, # (clamped to the maps there are)
 	"mode": {"var": "mode", "saved": "host_mode", "type": TYPE_INT, "lo": 0, "hi": 5},
+	"rules": {"var": "own_rules", "saved": "host_rules", "type": TYPE_DICTIONARY}, # (never as a whole from a client: one at a time, see change)
 	"hide_time": {"var": "hide_time", "saved": "host_hide_time", "type": TYPE_FLOAT, "lo": 5.0, "hi": 900.0},
 	"hunt_time": {"var": "hunt_time", "saved": "host_hunt_time", "type": TYPE_FLOAT, "lo": 30.0, "hi": 900.0},
 	"hunt_auto": {"var": "hunt_auto", "saved": "host_hunt_auto", "type": TYPE_BOOL},
@@ -27,7 +28,7 @@ const KEYS := {
 	"weather": {"var": "weather", "saved": "host_weather", "type": TYPE_INT, "lo": 0, "hi": 2},
 }
 const COMMANDS := ["start", "map", "mode", "hide", "hunt", "ratio", "rounds", "foundjoin", "infection", "laststand", "night",
-	"gravity", "weather", "help"] # chat commands the first player may use
+	"gravity", "weather", "rule", "rules", "help"] # chat commands the first player may use
 const REBUILD_WAIT_MS := 2000 # a map or night change rebuilds the map for everybody: at most one in this time
 
 var game: Node
@@ -44,6 +45,8 @@ func learn_own() -> void:
 
 ## Server: the owner or an admin changed this one, so it is what the server goes back to.
 func learn(key: String) -> void:
+	if key == "standard" or not MatchRules.split(key).is_empty():
+		key = "rules"
 	if not _own.is_empty() and KEYS.has(key):
 		_own[key] = game.get(KEYS[key]["var"])
 		if key == "hunt_time": # (picking a time turns the automatic one off)
@@ -108,7 +111,18 @@ func change(peer: int, key: String, value: Variant) -> void:
 	if not multiplayer.is_server() or not runs(peer):
 		return
 	var guest: bool = not game.is_admin(peer)
-	if KEYS.has(key):
+	var rule := MatchRules.split(key)
+	if key == "rules":
+		return
+	elif not rule.is_empty():
+		value = MatchRules.checked(MatchRules.find(rule[0], rule[1]), value)
+		if value == null:
+			return
+	elif key == "standard": # a mode back to the rules it comes with
+		if not value is int:
+			return
+		value = clampi(value, 0, PH.MODE_NAMES.size() - 1)
+	elif KEYS.has(key):
 		value = _checked(key, value)
 		if value == null:
 			return

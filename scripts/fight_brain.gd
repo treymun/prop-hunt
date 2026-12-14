@@ -169,7 +169,7 @@ func _perceive_foes(delta: float, game: Node) -> void:
 			if best != _foe:
 				_foe = best
 				_foe_t = 0.0
-				_foe_head = _rng.randf() < HEADS[skill]
+				_foe_head = _rng.randf() < HEADS[skill] or bool(game.rule("heads"))
 				var a := _rng.randf() * TAU
 				_noise = Vector2(cos(a), sin(a) * 0.6)
 				_noise_to = _noise
@@ -196,6 +196,18 @@ func _perceive_foes(delta: float, game: Node) -> void:
 		if at.distance_to(p.global_position) < 42.0 and (_heard == Vector3.INF or _rng.randf() < 0.4):
 			_heard = at + Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2))
 			_heard_ms = Time.get_ticks_msec()
+
+
+## With friends who can be hurt: is one of them in the line of fire?
+func _mate_in_the_way(far: float) -> bool:
+	var game: Node = p._game()
+	if not game.fight.teams() or not bool(game.rule("friendly")):
+		return false
+	for q in game.all_players():
+		if q != p and q.alive and not game.fight.foes(p, q) and q.global_position.distance_to(p.global_position) < far \
+				and not LagComp.ray_person(_eye(), -p.camera.global_basis.z, q.global_position, q.crouching, 1.5).is_empty():
+			return true
+	return false
 
 
 func _last_shot_at_us(game: Node) -> Vector3:
@@ -249,7 +261,7 @@ func _fight(delta: float, game: Node) -> void:
 	if _rest > 0.0:
 		_rest -= delta
 	elif ready and off < reach * 1.5 and _foe_gone < 0.2 and not (gun == Arsenal.SHOTGUN and d > 13.0) \
-			and not (gun == Arsenal.SNIPER and d > 4.0 and p.gunner.ads < 0.97):
+			and not (gun == Arsenal.SNIPER and d > 4.0 and p.gunner.ads < 0.97) and not _mate_in_the_way(d):
 		shoot = true
 		_pull += delta
 		var burst := 0.55 if d > 22.0 else (0.9 if d > 12.0 else 2.5)

@@ -99,7 +99,7 @@ func _choose() -> void:
 	if best != _at:
 		_at = best
 		_at_t = 0.0
-		_head = b._rng.randf() < [0.2, 0.45, 0.75][b.skill]
+		_head = b._rng.randf() < [0.2, 0.45, 0.75][b.skill] or bool(b.p._game().rule("heads"))
 
 
 func _shoot(s: Horde.Seen, delta: float) -> void:

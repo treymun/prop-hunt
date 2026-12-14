@@ -38,6 +38,8 @@ func reset() -> void:
 
 ## Server, every frame of the hunt.
 func tick() -> void:
+	if game.quiet_after() <= 0.0: # (nobody has to make themselves heard)
+		return
 	var now := Time.get_ticks_msec()
 	if not _on:
 		_on = true
@@ -71,11 +73,11 @@ func tick() -> void:
 
 
 func _interval() -> float:
-	return game._auto_taunt_interval * (PH.LAST_CALL_INTERVAL / PH.AUTO_TAUNT_INTERVAL if last_call else 1.0)
+	return game.quiet_after() * (PH.LAST_CALL_INTERVAL / PH.AUTO_TAUNT_INTERVAL if last_call else 1.0)
 
 
 func _gap() -> float:
-	return (PH.LAST_CALL_GAP if last_call else PH.TAUNT_GAP) * game._auto_taunt_interval / PH.AUTO_TAUNT_INTERVAL
+	return (PH.LAST_CALL_GAP if last_call else PH.TAUNT_GAP) * game.quiet_after() / PH.AUTO_TAUNT_INTERVAL
 
 
 func _fuse_time() -> float:

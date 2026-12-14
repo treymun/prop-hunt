@@ -49,6 +49,7 @@ var _fuse := 0.0
 var _wait := 0.0
 var _planter := 0
 var _last_carrier := 0
+var _seen_at := Vector3.ZERO # where its carrier was a moment ago (they may leave the game with it)
 var _alone := [false, false, false]
 var _ended := false
 # here
@@ -105,9 +106,11 @@ func ticking() -> bool:
 
 func _next_round() -> void:
 	var game: Node = fight.game
-	if round_no > 0 and round_no % SWAP == 0:
+	var last: bool = round_no > 0 and fight.red == fight.blue and fight.red == fight.goal - 1
+	var over: bool = round_no > 0 and (last or round_no % int(game.rule("swap")) == 0)
+	if over:
 		attack = defend()
-		if round_no == SWAP * 2: # three all: a coin decides who attacks last
+		if last: # three all: a coin decides who attacks in the last one
 			attack = PH.RED if randi() % 2 == 0 else PH.BLUE
 		fight._call.rpc("vo_switch", "The sides change over!")
 	round_no += 1
@@ -136,13 +139,15 @@ func _next_round() -> void:
 		mine.shuffle()
 		for i in mine.size():
 			fight.place(mine[i], spots[i], MapBuilder.open_yaw(space, spots[i]), true)
+		if s == attack:
+			_seen_at = spots[0]
 		if s == attack and not mine.is_empty():
 			var may := mine.filter(func(p: Node) -> bool: return p.peer_id != _last_carrier and not BotLauncher.is_bot_name(p.display_name))
 			carrier = (may if not may.is_empty() else mine)[0].peer_id
 			_last_carrier = carrier
 	game._set_phase(PH.Phase.HIDING, fight.ready_time())
 	print("[PH] bomb: round %d, %s attacks, %s has the bomb" % [round_no, PH.SIDE_NAMES[attack], _name(carrier)])
-	if round_no == 1 or round_no % SWAP != 1:
+	if not over:
 		_roles.rpc()
 
 
@@ -168,6 +173,8 @@ func tick(delta: float) -> void:
 	var who: Node = game.get_player(carrier)
 	if state == CARRIED and (who == null or not who.alive or who.side != attack):
 		drop(who)
+	elif state == CARRIED:
+		_seen_at = who.global_position
 	elif state == DROPPED:
 		for p in _living(attack):
 			if p.global_position.distance_to(lies) < PICK_UP:
@@ -215,7 +222,7 @@ func _work(delta: float) -> void:
 		busy = p.peer_id
 		share = 0.0
 		fight.cancel_reload(p)
-	share = minf(share + delta / (ARM if state == CARRIED else CUT), 1.0)
+	share = minf(share + delta / float(game.rule("plant" if state == CARRIED else "defuse")), 1.0)
 	if share < 1.0:
 		return
 	busy = 0
@@ -224,7 +231,7 @@ func _work(delta: float) -> void:
 		lies = _floor(p.global_position - p.model.global_basis.z * 0.55, p.global_position)
 		state = PLANTED
 		carrier = 0
-		_fuse = FUSE
+		_fuse = float(game.rule("fuse"))
 		_planter = p.peer_id
 		p.score += 150
 		fight._medal.rpc_id(p.peer_id, "Planted", 150)
@@ -265,9 +272,8 @@ func drop(p: Node) -> void:
 	if state != CARRIED:
 		return
 	if p != null:
-		lies = _floor(p.global_position, p.global_position)
-	elif lies == Vector3.ZERO:
-		lies = _floor(PLACES[clampi(fight.game.map_id, 0, PLACES.size() - 1)][0], PLACES[0][0])
+		_seen_at = p.global_position
+	lies = _floor(_seen_at, _seen_at)
 	state = DROPPED
 	carrier = 0
 	busy = 0
@@ -347,7 +353,7 @@ func _dropped() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _planted(_id: int) -> void:
-	_here_fuse = FUSE
+	_here_fuse = float(fight.game.rule("fuse"))
 	_beep_t = 0.3
 	fight._call("vo_planted", "The bomb is planted!", PH.SIDE_COLORS[attack])
 
@@ -440,7 +446,7 @@ func _show_bomb(delta: float) -> void:
 	_here_fuse = maxf(_here_fuse - delta, 0.0)
 	_beep_t -= delta
 	if _beep_t <= 0.0:
-		var left := _here_fuse / FUSE
+		var left := _here_fuse / float(fight.game.rule("fuse"))
 		_beep_t = lerpf(0.16, 1.05, pow(left, 0.75))
 		_lamp.light_energy = 3.2
 		Sfx.play_at(game, "bomb_beep", lies + Vector3.UP * 0.3, 1.0, 9.0, false)
