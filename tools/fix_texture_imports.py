@@ -1,11 +1,11 @@
-"""Import options for assets/surfaces, assets/art, assets/guns and assets/maps: GPU compression, mipmaps, normal maps marked as such.
+"""Import options for assets/surfaces, assets/art, assets/guns, assets/hunters (cloth_*) and assets/maps: GPU compression, mipmaps, normal maps marked as such.
 Run after Godot has created the .import files (godot --headless --path . --import), then import again."""
 import glob
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for p in glob.glob(os.path.join(ROOT, "assets", "surfaces", "*.import")) + glob.glob(os.path.join(ROOT, "assets", "art", "*.import")) \
-        + glob.glob(os.path.join(ROOT, "assets", "guns", "*.jpg.import")):
+        + glob.glob(os.path.join(ROOT, "assets", "guns", "*.jpg.import")) + glob.glob(os.path.join(ROOT, "assets", "hunters", "cloth_*.import")):
     out = []
     for line in open(p, encoding="utf8").read().split("\n"):
         for key, val in {"compress/mode": "2", "compress/high_quality": "true", "mipmaps/generate": "true",

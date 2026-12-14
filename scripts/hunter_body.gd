@@ -49,7 +49,10 @@ const SOLES := {"hunter_tie": [[0.51, 0.07, 0.077], [-0.21, 0.05, 0.079]], "hunt
 
 ## The person: their texture, a dyed shirt in the lobby, and a face that moves (1.27.0). The face is painted on the skin,
 ## so tools/bake_faces.py drew a shut-eyed, a grinning and a shocked one; UV2 says where on those pictures a point of
-## the skin lies and the green vertex colour that it is face at all (red marks the shirt).
+## the skin lies and the green vertex colour that it is face at all.
+## Clothes (1.29.0): tools/bake_cloth.py made the folds and seams (a normal map) and what each part is like (roughness, how
+## open it lies, how many short fibres it has - which also tells the shirt to dye - and its weave). The same on Low, Medium
+## and High.
 const PERSON_SHADER := "shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -59,17 +62,24 @@ uniform vec4 shirt : source_color = vec4(1.0);
 uniform float level = 0.3; // the shirt's own usual brightness in the texture
 uniform float red_shirt = 0.0; // 1 = this shirt is bright red: any such red is shirt, whatever the mask says
 uniform float lid = 0.043; // how far an eyelid travels
+uniform sampler2D folds : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stuff : filter_linear_mipmap_anisotropic, repeat_enable; // roughness, openness, fluff, weave (0.5 shirt, 1 trousers)
+uniform sampler2D weave : filter_linear_mipmap_anisotropic, repeat_enable; // slopes: red and green a shirt, blue and alpha trousers
 instance uniform vec3 face = vec3(0.0); // eyes shut, grin, shock: 0..1
 vec4 picture(vec2 at, vec2 cell) {
 	return texture(faces, (clamp(at, 0.004, 0.996) + cell) * 0.5);
 }
+void vertex() {
+	TANGENT = normalize(TANGENT - NORMAL * dot(NORMAL, TANGENT)); // some corners of the models lean
+}
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
+	vec4 s = texture(stuff, UV);
 	if (dyed > 0.5) {
 		float l = dot(c, vec3(0.3, 0.59, 0.11)) / level;
 		vec3 shirt_now = shirt.rgb * clamp(0.35 + 0.65 * l, 0.25, 1.6);
 		float red = smoothstep(0.05, 0.14, c.r - 2.2 * max(c.g, c.b)) * red_shirt * (1.0 - COLOR.g);
-		c = mix(c, shirt_now, max(smoothstep(0.35, 0.65, COLOR.r), red));
+		c = mix(c, shirt_now, max(smoothstep(0.88, 0.96, s.b), red)); // (only a shirt is all fibres)
 	}
 	float wet = 0.0;
 	if (COLOR.g > 0.01 && face.x + face.y + face.z > 0.01) {
@@ -83,9 +93,27 @@ void fragment() {
 		float may = picture(UV2, vec2(1.0, 1.0)).a;
 		c = mix(c, shut.rgb, shut.a * there * may * smoothstep(0.0, 0.2, face.x));
 	}
+	vec4 w = texture(weave, UV * 73.0) * 2.0 - 1.0;
+	float twill = clamp(s.a * 2.0 - 1.0, 0.0, 1.0);
+	vec2 slope = texture(folds, UV).xy * 2.0 - 1.0;
+	vec3 n = normalize(TANGENT * slope.x + BINORMAL * slope.y + NORMAL * sqrt(max(0.02, 1.0 - dot(slope, slope))));
+	// the light indoors comes evenly from everywhere and shows no fold: a little more of it from above
+	float relief = dot(n - NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	slope = (w.rg * (min(s.a * 2.0, 1.0) - twill) + w.ba * twill) * 0.16;
+	n = normalize(n + TANGENT * slope.x + BINORMAL * slope.y);
+	// short fibres catch the light where the cloth turns away
+	float turn = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
+	turn *= turn * turn;
+	float grey = dot(c, vec3(0.21, 0.72, 0.07));
+	float dark = 1.0 / (1.0 + 60.0 * grey);
+	c = mix(c, vec3(grey), 0.9 * dark * dark * s.b * step(c.b, c.r)); // (the black shirt and trousers have a brown cast)
+	c *= mix(1.0, s.g, 0.35) * (1.0 + 0.7 * relief * s.b);
+	c += s.b * (dark * (0.006 * s.g * max(0.0, 1.0 + 5.0 * relief) + 0.03 * turn) + (c * 0.5 + 0.01) * turn);
+	NORMAL = n;
 	ALBEDO = c;
-	ROUGHNESS = mix(0.9, 0.85, dyed);
-	SPECULAR = mix(0.5, 0.3, dyed);
+	AO = s.g;
+	ROUGHNESS = s.r;
+	SPECULAR = mix(0.5, 0.3, max(dyed, s.b));
 }"
 
 static var _mats := {} # [the model's material, shirt colour or -1] -> ours
@@ -283,6 +311,10 @@ static func _person_material(mi: MeshInstance3D, c: Color, dyed: bool) -> Materi
 		m.set_shader_parameter("level", 0.29 if body == "hunter_tee" else 0.1)
 		m.set_shader_parameter("red_shirt", 1.0 if body == "hunter_tee" else 0.0)
 		m.set_shader_parameter("faces", load("res://assets/hunters/face_%s.png" % body))
+		if DisplayServer.get_name() != "headless": # (a server has no eyes)
+			m.set_shader_parameter("folds", load("res://assets/hunters/cloth_%s_n.png" % body))
+			m.set_shader_parameter("stuff", load("res://assets/hunters/cloth_%s.png" % body))
+			m.set_shader_parameter("weave", load("res://assets/hunters/cloth_weave.png"))
 		_mats[key] = m
 	return _mats[key]
 
