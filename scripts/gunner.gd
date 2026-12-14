@@ -95,6 +95,8 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 		speed *= 0.55
 	if ads > 0.0:
 		speed *= lerpf(1.0, 0.45 if p.weapon == Arsenal.SNIPER else 0.62, ads)
+	if game.fight.mode == PH.Mode.ZOMBIES: # (nobody walks through the dead)
+		return game.fight.horde.round_them(p, dir * speed)
 	return dir * speed
 
 

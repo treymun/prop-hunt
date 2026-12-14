@@ -38,6 +38,7 @@ var _toss := 6.0
 var use := false # the use key
 var job := -1 # Bomb, zombies: what it was told last
 var hurt_ms := 0
+var zed: HordeBot
 
 
 func wants(action: String) -> bool:
@@ -91,7 +92,9 @@ func think(delta: float, game: Node) -> void:
 		_look_about(delta)
 		return
 	if game.fight.mode == PH.Mode.ZOMBIES:
-		game.fight.horde.bot(self, delta)
+		if zed == null:
+			zed = HordeBot.new(game.fight.horde, self)
+		zed.think(delta)
 		return
 	_toss = maxf(_toss - delta, 0.0)
 	_bash_t = maxf(_bash_t - delta, 0.0)

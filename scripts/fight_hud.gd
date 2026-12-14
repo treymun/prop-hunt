@@ -522,6 +522,9 @@ func _draw_count(me: Node, f: Firefight) -> void:
 
 func _draw_dead(me: Node, f: Firefight) -> void:
 	var c := Vector2(size.x * 0.5, size.y * 0.16)
+	if f.mode == PH.Mode.ZOMBIES:
+		HordeHud.draw_gone(self, c)
+		return
 	var lives: bool = f.mode == PH.Mode.TDM or f.mode == PH.Mode.FFA or f.mode == PH.Mode.ROOM
 	if _dead_t < 6.0 or lives:
 		var name_px := 36
@@ -590,23 +593,21 @@ func _draw_signs(me: Node, f: Firefight) -> void:
 	var from := cam.global_position
 	if f.mode == PH.Mode.ZOMBIES or (me.side > 0 and f.teams()):
 		for p in game.all_players():
-			if p == me or not p.alive or p.side != me.side or p.team != PH.Team.HUNTER:
+			if p == me or not p.alive or p.side != me.side or p.team != PH.Team.HUNTER or p.down: # (who is down has a sign of their own)
 				continue
-			var at: Vector3 = p.global_position + Vector3.UP * (1.5 if p.down else 2.25)
+			var at: Vector3 = p.global_position + Vector3.UP * 2.25
 			if cam.is_position_behind(at):
 				continue
 			var s := cam.unproject_position(at) * (size / get_viewport_rect().size)
 			if not Rect2(-200, -200, size.x + 400, size.y + 400).has_point(s):
 				continue
 			var c: Color = PH.SIDE_COLORS[p.side].lightened(0.2) if f.teams() else Color(0.55, 0.9, 0.5)
-			if p.down:
-				c = Color(1.0, 0.3, 0.2)
 			var k := clampf(1.0 - from.distance_to(at) / 70.0, 0.45, 1.0)
 			var tri := PackedVector2Array([s + Vector2(-8, -9) * k, s + Vector2(8, -9) * k, s + Vector2(0, 3) * k])
 			draw_colored_polygon(PackedVector2Array([s + Vector2(-11, -11) * k, s + Vector2(11, -11) * k, s + Vector2(0, 6) * k]), Color(0, 0, 0, 0.55))
 			draw_colored_polygon(tri, c)
-			if p.down or s.distance_to(size * 0.5) < 90.0:
-				_text(s + Vector2(0, -16), p.display_name + (" is down" if p.down else ""), 18, c.lightened(0.3), 5, false, 1)
+			if s.distance_to(size * 0.5) < 90.0:
+				_text(s + Vector2(0, -16), p.display_name, 18, c.lightened(0.3), 5, false, 1)
 	_placed.clear()
 	for sign: Dictionary in f.signs(me):
 		_draw_sign(cam, sign, from)

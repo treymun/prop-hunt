@@ -89,7 +89,7 @@ func holds(p: Node) -> bool:
 
 ## Busy with both hands: no walking, no shooting.
 func pinned(p: Node) -> bool:
-	return mode == PH.Mode.BOMB and bomb.busy == p.peer_id and bomb.busy != 0
+	return (mode == PH.Mode.BOMB and bomb.busy == p.peer_id and bomb.busy != 0) or (mode == PH.Mode.ZOMBIES and horde.helping(p))
 
 
 ## What is synced, as paths from the game (PhaseSync).
@@ -940,6 +940,8 @@ func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 	game._gun_sound(str(Arsenal.of(gun)["sound"]), origin, LOUD[gun])
 	game._flash_close(muzzle, dir, big, p.ads_amount())
 	var shown := false
+	if mode == PH.Mode.ZOMBIES:
+		horde.look()
 	if gun != Arsenal.SHOTGUN:
 		var r := ray(p, origin, dir, [])
 		Fx.tracer(game, muzzle, r["at"], TRACER[gun], 0.02 if gun == Arsenal.SNIPER else 0.011, 0.5 if gun == Arsenal.SNIPER else 0.0)
@@ -992,6 +994,8 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 		var what := stuff[i]
 		if what == "!" or what == "z":
 			_flesh(ends[i], normals[i], what == "z", i == 0)
+			if what == "z":
+				horde.struck_at(ends[i], -normals[i])
 		elif what != "" and not shown:
 			GunFx.impact(game, ends[i], normals[i], what, i == 0)
 
@@ -1094,6 +1098,7 @@ func _ended(side: int, who: int, text: String) -> void:
 	if mode == PH.Mode.ZOMBIES:
 		Sfx.play_voice(game, "vo_z_over", 0.3)
 		Sfx.play_ui(game, "lose", -7.0)
+		game.hud.fight.ended("Overrun", text + horde.record(), UiTheme.RED)
 		return
 	var won: bool = (side > 0 and me.side == side) or who == me.peer_id
 	var winner: Node = game.get_player(who) if who != 0 else null

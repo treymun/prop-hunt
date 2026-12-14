@@ -14,7 +14,8 @@ const CLAW := 0.8 # s
 const SMASH := 1.25
 const RISE := 1.7
 const SCREAM := 1.5
-const MOST_LIMP := 9 # bodies that go limp at once; any more just fall
+const MOST_LIMP := 5 # bodies that go limp at once; any more just fall
+const LIMP_FAR := 14.0 # m: and so do those nobody sees well
 ## The eyes: up from the head's joint, forward, half of what is between them, and how far the face sits beside the joint (in the
 ## model's own metres).
 const EYES := [Vector4(0.030, 0.112, 0.0355, 0.0), Vector4(0.056, 0.095, 0.0355, 0.011), Vector4(0.048, 0.098, 0.0365, 0.0),
@@ -50,6 +51,13 @@ var _popped := false
 var _is_limp := false
 
 
+## How much bigger than its file one of them is: the server works it out the same way to know where the head is.
+static func size_of(what: int, seed_of: int) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_of * 7919 + 13
+	return float(TALL[what]) / FILE_TALL * (rng.randf_range(0.95, 1.04) if what != K.BRUTE else 1.0)
+
+
 static func make_zombie(what: int, seed_of: int) -> ZombieBody:
 	var b := ZombieBody.new()
 	b.name = "Visual"
@@ -58,7 +66,8 @@ static func make_zombie(what: int, seed_of: int) -> ZombieBody:
 		_scenes[what] = load("res://assets/zombies/%s.glb" % FILES[what])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_of * 7919 + 13
-	b.size = float(TALL[what]) / FILE_TALL * (rng.randf_range(0.95, 1.04) if what != K.BRUTE else 1.0)
+	b.size = size_of(what, seed_of)
+	rng.randf() # (the size was the first roll)
 	b._seed = rng.randf() * 40.0
 	b._t = b._seed
 	b._stoop = rng.randf_range(STOOP[what][0], STOOP[what][1])
@@ -99,6 +108,7 @@ func _bind(m: Node) -> void:
 	_stand_still()
 	mesh.extra_cull_margin = 1.0
 	MapWeather.dry(mesh)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (see HordeGloom.patch)
 	_dress(_skin(kind, mesh))
 	_light_eyes()
 
@@ -343,7 +353,8 @@ func fall(game: Node3D, dir: Vector3, power: float, headless: bool) -> void:
 func _go_limp(s: float, delta: float) -> void:
 	if _doll == null and not _is_limp:
 		_is_limp = true
-		if _limp_now < MOST_LIMP:
+		var cam := get_viewport().get_camera_3d()
+		if _limp_now < MOST_LIMP and cam != null and cam.global_position.distance_to(global_position) < LIMP_FAR and not cam.is_position_behind(global_position):
 			var flat: Array[Transform3D] = []
 			flat.resize(COUNT)
 			flat.fill(Transform3D.IDENTITY)
@@ -357,6 +368,14 @@ func _go_limp(s: float, delta: float) -> void:
 		return
 	_doll.step(delta, global_transform * _doll_points(_d), clampf(1.0 - s / 0.8, 0.0, 1.0))
 	_from_doll()
+
+
+## Lying still: nothing to work out any more until it fades.
+func _process(delta: float) -> void:
+	if _dead > 0.0 and _dead < _fade_at and (_doll != null and _doll.still or _dead > 2.6 and _doll == null):
+		_dead += delta * pace
+		return
+	super._process(delta)
 
 
 func _exit_tree() -> void:

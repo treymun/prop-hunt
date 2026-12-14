@@ -102,7 +102,7 @@ func _ready() -> void:
 		print("[PH] vsync off (test arg)")
 	if not Net.args.has("name") and Settings.player_name != "":
 		Net.local_name = Settings.player_name
-	if Net.args.has("practice-bot"):
+	if Net.args.has("practice-bot") and not Net.args.has("vsync"):
 		Engine.max_fps = 30 # a headless loop would otherwise spin a whole core (physics stays 60 Hz)
 	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
 	_help = HowToPlay.new()

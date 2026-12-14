@@ -1,0 +1,211 @@
+class_name HordeHud
+extends RefCounted
+## What the fight HUD shows only in the zombie mode (1.30.0): the wave, the big one's health, presents that still work, our points and
+## drinks, how the others are, and what it looks like to lie on the floor. FightHud calls it and lends its pens.
+
+static var _cash := 0.0 # drawn, eased
+static var _cash_last := 0
+static var _jump := 0.0
+static var _ms := 0
+static var _fall := 0.0 # 0..1: the red around the picture
+
+
+static func draw(z: Horde, h: FightHud, me: Node) -> void:
+	var now := Time.get_ticks_msec()
+	var dt := clampf((now - _ms) / 1000.0, 0.0, 0.1)
+	_ms = now
+	_fall = move_toward(_fall, 1.0 if me.down and me.alive else 0.0, dt * 2.5)
+	if _fall > 0.0:
+		_red_edge(h, _fall)
+	if z.fight.game.phase == PH.Phase.HUNTING:
+		_wave(z, h)
+	_boons(z, h)
+	_others(z, h, me)
+	if me.alive:
+		_money(h, me, dt)
+		_drinks(h, me)
+	if me.down and me.alive:
+		_lying(z, h, me)
+
+
+static func _wave(z: Horde, h: FightHud) -> void:
+	var mid := h.size.x * 0.5
+	var card := Rect2(mid - 130, 16, 260, 62)
+	h.draw_style_box(h._paper, card)
+	if z.rest > 0:
+		h._text(Vector2(mid, 46), "Wave %d" % (z.wave + 1), 27, UiTheme.INK, 0, true, 1)
+		h._text(Vector2(mid, 68), "starts in %d s" % z.rest, 18, UiTheme.RED if z.rest <= 3 else UiTheme.INK_SOFT, 0, false, 1)
+	else:
+		h._text(Vector2(mid, 46), "Wave %d" % z.wave, 27, UiTheme.RED if z.boss > 0 else UiTheme.INK, 0, true, 1)
+		h._text(Vector2(mid, 68), "%d left" % z.left, 18, UiTheme.INK_SOFT, 0, false, 1)
+	if z.boss > 0:
+		var r := Rect2(mid - 210, card.end.y + 26, 420, 14)
+		h._text(Vector2(mid, r.position.y - 4), "The big one", 20, UiTheme.PAPER, 6, true, 1)
+		h.draw_rect(r.grow(3.0), Color(0.05, 0.04, 0.03, 0.75))
+		h.draw_rect(Rect2(r.position, Vector2(r.size.x * z.boss / 100.0, r.size.y)), UiTheme.RED)
+		h.draw_rect(Rect2(r.position, Vector2(r.size.x * z.boss / 100.0, 4)), Color(1, 1, 1, 0.22))
+		for i in range(1, 10):
+			h.draw_line(r.position + Vector2(r.size.x * i / 10.0, 0), r.position + Vector2(r.size.x * i / 10.0, r.size.y), Color(0, 0, 0, 0.35), 1.0)
+
+
+## The presents that still work, under the wave.
+static func _boons(z: Horde, h: FightHud) -> void:
+	var list := []
+	if z.shop.insta > 0:
+		list.append(["One shot kills", z.shop.insta])
+	if z.shop.twice > 0:
+		list.append(["Double points", z.shop.twice])
+	if list.is_empty():
+		return
+	var y := 92.0 + (44.0 if z.boss > 0 else 0.0)
+	var w := 0.0
+	for b: Array in list:
+		w += h._wide(b[0], 20, true) + 74.0
+	var x := h.size.x * 0.5 - w * 0.5
+	for b: Array in list:
+		var t: int = b[1]
+		var wide := h._wide(b[0], 20, true) + 62.0
+		var a := 1.0 if t > 5 else 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
+		var r := Rect2(x, y, wide, 32)
+		h.draw_rect(r, Color(UiTheme.FLUORO, 0.94 * a))
+		h._text(r.position + Vector2(10, 23), b[0], 20, UiTheme.INK, 0, true)
+		h._text(Vector2(r.end.x - 9, r.position.y + 23), str(t), 21, UiTheme.RED, 0, true, 2)
+		x += wide + 12.0
+
+
+static func _money(h: FightHud, me: Node, dt: float) -> void:
+	if me.cash != _cash_last:
+		_jump = 1.0
+		_cash_last = me.cash
+	_jump = maxf(_jump - dt * 4.0, 0.0)
+	_cash = move_toward(_cash, float(me.cash), maxf(absf(me.cash - _cash) * 8.0, 60.0) * dt)
+	var at := Vector2(h.PAD, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0))
+	var t := _thousands(roundi(_cash))
+	var px := 42 + roundi(_jump * 4.0)
+	var w := h._text(at + Vector2(4, 26), t, px, UiTheme.FLUORO, 9, true)
+	h._text(at + Vector2(w + 13, 25), "points", 19, Color(1, 1, 1, 0.85), 5)
+
+
+static func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
+
+
+## A can for every drink.
+static func _drinks(h: FightHud, me: Node) -> void:
+	var x: float = h.PAD + 284.0
+	var y: float = h.size.y - h.PAD - 50.0
+	for i in Perks.COUNT:
+		if not Perks.has(me.perks, i):
+			continue
+		var c: Color = Perks.LIST[i][3]
+		var r := Rect2(x, y, 32, 46)
+		h.draw_rect(r.grow(2.0), Color(0.05, 0.04, 0.03, 0.8))
+		h.draw_rect(r, c)
+		h.draw_rect(Rect2(r.position, Vector2(6, r.size.y)), Color(1, 1, 1, 0.28))
+		h.draw_rect(Rect2(r.position + Vector2(26, 0), Vector2(6, r.size.y)), Color(0, 0, 0, 0.18))
+		h.draw_rect(Rect2(r.position + Vector2(2, -4), Vector2(28, 5)), Color(0.78, 0.78, 0.76))
+		h.draw_rect(Rect2(r.position + Vector2(0, 12), Vector2(32, 22)), Color(1.0, 0.97, 0.9))
+		_mark(h, i, r.get_center() + Vector2(0, 0), c.darkened(0.25))
+		x += 42.0
+
+
+## What the drink does, as a small drawing: a heart, two arrows, a shoe, two heads.
+static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
+	match which:
+		Perks.TOUGH:
+			h.draw_circle(c + Vector2(-3.4, -2), 4.2, ink)
+			h.draw_circle(c + Vector2(3.4, -2), 4.2, ink)
+			h.draw_colored_polygon(PackedVector2Array([c + Vector2(-7.2, 0), c + Vector2(7.2, 0), c + Vector2(0, 8)]), ink)
+		Perks.QUICK:
+			for k: float in [-5.0, 2.0]:
+				h.draw_colored_polygon(PackedVector2Array([c + Vector2(k - 2, -7), c + Vector2(k + 6, 0), c + Vector2(k - 2, 7)]), ink)
+		Perks.LEGS:
+			h.draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -6), c + Vector2(-2, -6), c + Vector2(1, 0), c + Vector2(9, 2), c + Vector2(9, 6), c + Vector2(-8, 6)]), ink)
+		Perks.FRIEND:
+			for k: float in [-5.0, 5.0]:
+				h.draw_circle(c + Vector2(k, -4), 3.2, ink)
+				h.draw_rect(Rect2(c + Vector2(k - 4, 0), Vector2(8, 7)), ink)
+
+
+## The others: how they are and what they have.
+static func _others(z: Horde, h: FightHud, me: Node) -> void:
+	var list: Array = z._folks().filter(func(p: Node) -> bool: return p != me)
+	if list.is_empty():
+		return
+	list.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	var y: float = h.size.y - h.PAD - 56.0 - (90.0 if not h.game.night else 110.0) - list.size() * 34.0
+	for p: Node in list:
+		var r := Rect2(h.PAD, y, 250, 29)
+		h.draw_rect(r, Color(0.07, 0.06, 0.05, 0.55))
+		var bar := Rect2(r.position + Vector2(0, 25), Vector2(r.size.x, 4))
+		var how := ""
+		var c: Color = h._ink_of(p).lightened(0.35)
+		if not p.alive:
+			how = "next wave"
+			c = Color(0.7, 0.68, 0.65, 0.8)
+		elif p.down:
+			how = "down"
+			for i in range(0, z.laid.size(), 4):
+				if z.laid[i] == p.peer_id:
+					how = "down, %d s" % z.laid[i + 1] if z.laid[i + 3] == 0 else "getting up"
+					h.draw_rect(Rect2(bar.position, Vector2(bar.size.x * (z.laid[i + 1] / Horde.BLEED if z.laid[i + 3] == 0 else z.laid[i + 2] / 100.0), 4)), UiTheme.RED if z.laid[i + 3] == 0 else UiTheme.FLUORO)
+			c = Color(1.0, 0.45, 0.35)
+		else:
+			how = _thousands(p.cash)
+			h.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(p.health) / maxf(p.max_health, 1.0), 0.0, 1.0), 4)), UiTheme.GREEN.lightened(0.2))
+		h._text(r.position + Vector2(9, 20), str(p.display_name).left(16), 18, c)
+		h._text(Vector2(r.end.x - 8, r.position.y + 20), how, 17, Color(1, 1, 1, 0.9) if p.alive and not p.down else c, 0, false, 2)
+		y += 34.0
+
+
+static func _red_edge(h: FightHud, k: float) -> void:
+	var s := h.size
+	var beat := 0.8 + 0.2 * sin(Time.get_ticks_msec() * 0.006)
+	var c := Color(0.45, 0.02, 0.02, 0.72 * k * beat)
+	var o := Color(0.45, 0.02, 0.02, 0.0)
+	var a := s.x * 0.22
+	var b := s.y * 0.30
+	var outer := [Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]
+	var inner := [Vector2(a, b), Vector2(s.x - a, b), Vector2(s.x - a, s.y - b), Vector2(a, s.y - b)]
+	for i in 4:
+		var j := (i + 1) % 4
+		h.draw_polygon(PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]), PackedColorArray([c, c, o, o]))
+
+
+static func _lying(z: Horde, h: FightHud, me: Node) -> void:
+	var left := 0
+	var share := 0.0
+	var by := 0
+	for i in range(0, z.laid.size(), 4):
+		if z.laid[i] == me.peer_id:
+			left = z.laid[i + 1]
+			share = z.laid[i + 2] / 100.0
+			by = z.laid[i + 3]
+	var c := Vector2(h.size.x * 0.5, h.size.y * 0.27)
+	h._text(c, "You are down", 50, UiTheme.PAPER, 10, true, 1)
+	if by != 0:
+		var who: Node = z.fight.game.get_player(by)
+		h._text(c + Vector2(0, 34), "You are getting up" if by == me.peer_id else "%s is getting you up" % (who.display_name if who != null else "Somebody"), 24, UiTheme.FLUORO, 7, true, 1)
+		var r := Rect2(c.x - 130, c.y + 50, 260, 14)
+		h.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.6))
+		h.draw_rect(Rect2(r.position, Vector2(r.size.x * share, r.size.y)), UiTheme.FLUORO)
+		return
+	var alone: bool = z._folks().size() <= 1
+	h._text(c + Vector2(0, 34), "Hold on. A friend can get you up" if not alone and not z.standing().is_empty() else "Nobody can help you now", 23, Color(1, 0.95, 0.9), 7, false, 1)
+	var at := c + Vector2(0, 84)
+	h.draw_arc(at, 30, 0, TAU, 44, Color(0, 0, 0, 0.55), 9.0, true)
+	h.draw_arc(at, 30, -PI * 0.5, -PI * 0.5 + TAU * clampf(left / Horde.BLEED, 0.0, 1.0), 44, UiTheme.RED, 6.0, true)
+	h._text(at + Vector2(0, 11), str(left), 30, UiTheme.PAPER, 6, true, 1)
+
+
+## It is over for us, for now.
+static func draw_gone(h: FightHud, c: Vector2) -> void:
+	var r := Rect2(c.x - 210, c.y - 4, 420, 92)
+	h.draw_style_box(h._paper, r)
+	h._text(Vector2(c.x, r.position.y + 42), "You bled out", 36, UiTheme.RED, 0, true, 1)
+	h._text(Vector2(c.x, r.position.y + 72), "You come back when this wave is beaten", 21, UiTheme.INK_SOFT, 0, false, 1)

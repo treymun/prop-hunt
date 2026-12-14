@@ -180,6 +180,7 @@ var _admin_password := "" # --admin-password=X (dedicated servers); empty = nobo
 var _allow_bots_cmd := false # --allow-bots: /bots works on a dedicated server
 var _last_boost_ms := {} # peer id -> time of the last speed burst
 var _pending_map := -1 # map change requested mid-round, applied back in the lobby
+var _dark_mode := false # it is night only because the zombies are played
 var _pending_night := -1 # night change requested mid-round (-1 = none), applied back in the lobby
 var _rebuild_pending := false # another map is wanted, see _rebuild_soon
 var _rebuild_t := 0.0 # s since then...
@@ -257,7 +258,8 @@ func _ready() -> void:
 			var vn: Variant = Net.args["night"]
 			night = vn is bool or str(vn).to_lower() not in ["0", "false", "off", "no"]
 		else:
-			night = Settings.host_night
+			night = Settings.host_night or mode == PH.Mode.ZOMBIES
+			_dark_mode = mode == PH.Mode.ZOMBIES and not Settings.host_night
 		if Net.args.has("weather"):
 			var ww := PH.weather_from_name(str(Net.args["weather"]))
 			if ww >= 0:
@@ -1090,6 +1092,7 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 			Settings.host_mode = mode
 			_feed.rpc("%s: %s" % ["Mode" if phase == PH.Phase.LOBBY else "Next round", PH.MODE_NAMES[mode]])
 			print("[PH] mode -> %s" % PH.MODE_NAMES[mode])
+			_night_for_mode()
 		"hide_time":
 			hide_time = float(value)
 			Settings.host_hide_time = hide_time
@@ -1140,6 +1143,7 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 		"night":
 			var want := bool(value)
 			Settings.host_night = want
+			_dark_mode = false
 			if want == night:
 				_pending_night = -1 # (switched on and off again during a round)
 			elif phase == PH.Phase.LOBBY:
@@ -1184,6 +1188,25 @@ func _change_map(id: int, said := false) -> void:
 	for p in all_players():
 		p.reset_to.rpc_id(p.peer_id, MapBuilder.lobby_spawn(map_id, i), 0.0)
 		i += 1
+
+
+## The dead come out at night: choosing the zombies makes it dark, and choosing something else gives the host their own
+## setting back. (Whoever wants them by day can still switch the night off.)
+func _night_for_mode() -> void:
+	var want := night if _pending_night < 0 else _pending_night == 1
+	if mode == PH.Mode.ZOMBIES and not want:
+		_dark_mode = true
+		want = true
+	elif mode != PH.Mode.ZOMBIES and _dark_mode:
+		_dark_mode = false
+		want = Settings.host_night
+	else:
+		return
+	if phase == PH.Phase.LOBBY:
+		_pending_night = -1
+		_change_night(want)
+	else:
+		_pending_night = 1 if want else 0
 
 
 func _change_night(on: bool) -> void:
