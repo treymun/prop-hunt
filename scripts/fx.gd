@@ -840,9 +840,10 @@ static func warm(parent: Node3D, night := false) -> void:
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
 	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
-	for slot in PropLibrary.HUNTER_MODELS.size(): # and whoever falls out of the first prop that is found (a late joiner has seen nobody yet)
+	for slot in PropLibrary.HUNTER_MODELS.size(): # and whoever falls out of the first prop that is found, fading: that froze the picture for a second
 		var who := PropLibrary.make_lobby_visual(slot)
 		holder.add_child(who)
+		who.mesh.transparency = 0.5
 		who.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
 	var tw := holder.create_tween()
 	tw.tween_interval(0.6)
