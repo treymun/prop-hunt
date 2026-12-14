@@ -106,9 +106,9 @@ func _draw() -> void:
 					draw_arc(c, _gap, t - 0.42, t + 0.42, 18, Color(OUTLINE, OUTLINE.a * _solid), w + 2.0, true)
 					draw_arc(c, _gap, t - 0.40, t + 0.40, 18, Color(color, _solid), w, true)
 			else:
-				var l := (9.0 if not armed else 5.0) * big
+				var l := (9.0 if not armed else 13.0) * big # (the rifle's cone is wide: short ticks got lost in the room)
 				for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-					_bar(c + d * _gap, c + d * (_gap + l), w, color, _solid)
+					_bar(c + d * _gap, c + d * (_gap + l), w + (1.0 if armed else 0.0), color, _solid)
 		if _reload >= 0.0:
 			var k := clampf(_reload / PH.AK_RELOAD_TIME, 0.0, 1.0)
 			draw_arc(c, 17.0 * big, -PI * 0.5, -PI * 0.5 + TAU, 40, Color(0, 0, 0, 0.35), 5.0, true)

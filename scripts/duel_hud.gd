@@ -1,12 +1,14 @@
 class_name DuelHud
 extends Control
 ## What a Last Stand puts on the screen (1.29.0; LastStand has the rules): the countdown of the head start, the room
-## the hunters are told with a mark on it, and for the sniper (and for who looks over their shoulder) how many hunters
-## are left and when the next call comes.
+## the hunters are told with a mark on it, the place a rifle shot came from, and for the sniper (and for who looks over
+## their shoulder) how many hunters are left and when the next call comes.
 
 const GOLD := Color(1.0, 0.78, 0.2)
 const FIGHT_TIME := 1.1 # s the word stands there when the head start is over
 const RING := 46.0
+const HURRY := 5 # s before the next call from which it counts down in red
+const SEEN := 7.0 # degrees: who has the sniper this near the crosshair needs no sign in front of it
 
 var game: Node
 
@@ -20,9 +22,15 @@ var _slip: PanelContainer # hunters: "the sniper is in the LIBRARY"
 var _slip_line: Label
 var _slip_room: Label
 var _pin: Control # hunters: the mark on that room
+var _mark: Control # hunters: where the last rifle shot came from
+var _shot_at := Vector3.ZERO
+var _shot_ms := 0 # until when
+var _shot_seen := 0.0 # 1 = the sniper is right there in front of us
 var _strip: PanelContainer # the sniper: hunters left, the next call
 var _left: Label
 var _note: Label
+var _secs: Label
+var _sec := 0
 var _bar: Control
 var _told_ms := -1 # the call this screen has shown already
 var _left_was := -1
@@ -31,6 +39,7 @@ var _left_was := -1
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mark = _layer(_draw_mark)
 	_pin = _layer(_draw_pin)
 	_count = _layer(_draw_count)
 	_count_text = UiTheme.dymo_label("", 22, UiTheme.DYMO, Control.SIZE_SHRINK_CENTER)
@@ -53,12 +62,21 @@ func _ready() -> void:
 	var col := MomentCards._column(_strip, 1)
 	_left = MomentCards._marker(col, 23, UiTheme.INK)
 	_bar = Control.new()
-	_bar.custom_minimum_size = Vector2(190, 5)
+	_bar.custom_minimum_size = Vector2(250, 8)
 	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.draw.connect(_draw_bar)
 	col.add_child(_bar)
-	_note = MomentCards._body(col, 17, UiTheme.INK_SOFT)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 7)
+	col.add_child(line)
+	_note = MomentCards._body(line, 19, UiTheme.INK)
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_secs = MomentCards._marker(line, 24, UiTheme.INK)
+	_secs.custom_minimum_size = Vector2(52, 36) # (the strip does not breathe with the numbers)
+	_secs.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
 func _layer(drawn: Callable) -> Control:
@@ -93,9 +111,11 @@ func update(delta: float, me: Node, under: float, busy: bool) -> void:
 	var told: bool = on and duel.call_shown()
 	var hunting: bool = me.team == PH.Team.HUNTER
 	_slip.visible = told and hunting
-	_pin.visible = told and hunting
+	var here: bool = _slip.visible and (_flat(me.global_position, duel.call["at"]) < PH.CALL_AREA if duel.call["area"] else me.room_name == str(duel.call["where"]))
+	_pin.visible = _slip.visible and not here # (a mark would lead away from somebody who stands next to us)
+	_shot_mark(delta, duel, me, on)
 	if _slip.visible:
-		_slip_line.text = "The sniper is near here:" if duel.call["area"] else "The sniper is in the"
+		_slip_line.text = "Right here somewhere:" if here else "The sniper is near here:" if duel.call["area"] else "The sniper is in the"
 		_slip_room.text = str(duel.call["where"]).to_upper()
 		_slip.offset_top = under + 10.0
 		_pin.queue_redraw()
@@ -172,7 +192,7 @@ func _draw_count() -> void:
 		_count.draw_set_transform(c, deg_to_rad(-3.0), Vector2.ONE * pop)
 		_word(font, "FIGHT!", 84, Color(GOLD, fade), 18, Color(UiTheme.INK, fade))
 		return
-	var k := clampf(duel.hold / LastStand.head_start(), 0.0, 1.0)
+	var k := clampf(duel.hold / maxf(duel.whole, 0.1), 0.0, 1.0)
 	var pulse := 1.0 + 0.16 * pow(1.0 - clampf(_since / 0.22, 0.0, 1.0), 2.0)
 	_count.draw_set_transform(c + Vector2(sin(_shake * 22.0) * 7.0 * _shake, 0.0), 0.0, Vector2.ONE * pulse)
 	_count.draw_circle(Vector2(0, 3), RING + 5.0, Color(0, 0, 0, 0.28))
@@ -193,6 +213,101 @@ func _word(font: Font, text: String, px: int, color: Color, outline: int, around
 
 # ------------------------------------------------------------------ the room call
 
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Where a place in the world is on the picture. Out of it: at the edge, clear of the panels down there, and the way to turn.
+## {"p", "out", "way"}
+func _place_of(cam: Camera3D, at: Vector3) -> Dictionary:
+	var view := size
+	var p := cam.unproject_position(at)
+	var behind := cam.is_position_behind(at)
+	if behind:
+		p = view - p
+	var room := Rect2(Vector2(110, 150), view - Vector2(220, 350))
+	var wide := Rect2(Vector2(90, 150), view - Vector2(180, 290)) # (in the picture it may go lower, between the panels)
+	if not behind and wide.has_point(p):
+		return {"p": p, "out": false, "way": Vector2.ZERO}
+	var mid := view * 0.5
+	var d := (p - mid) if (p - mid).length() > 1.0 else Vector2.DOWN
+	if behind and absf(d.y) < absf(d.x):
+		d.y = 0.0
+	var k := minf((room.size.x * 0.5) / maxf(absf(d.x), 0.001), (room.size.y * 0.5) / maxf(absf(d.y), 0.001))
+	var edge := (room.get_center() + d * k).clamp(room.position, room.end)
+	var way := (p - edge).normalized() if not behind else (edge - mid).normalized()
+	return {"p": edge, "out": true, "way": way}
+
+
+## The arrow the way to turn.
+static func _arrow(on: Control, p: Vector2, way: Vector2, color: Color, fade: float) -> void:
+	var side := way.orthogonal()
+	var tip := p + way * (64.0 if absf(way.x) > absf(way.y) else 52.0)
+	on.draw_colored_polygon([tip + way * 5.0, tip - way * 19.0 + side * 17.0, tip - way * 19.0 - side * 17.0], Color(UiTheme.INK, fade))
+	on.draw_colored_polygon([tip, tip - way * 15.0 + side * 12.0, tip - way * 15.0 - side * 12.0], Color(color, fade))
+
+
+## A paper tag with a name and a line under it, its middle over `x`, its upper edge at `y`.
+static func _tag(on: Control, x: float, y: float, title: String, line: String, fade: float) -> Rect2:
+	var font := UiTheme.marker()
+	var body := UiTheme.body()
+	var w := maxf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x) + 22.0
+	var box := Rect2(Vector2(clampf(x - w * 0.5, 8.0, on.size.x - w - 8.0), y), Vector2(w, 52.0))
+	on.draw_rect(box.grow(2.0), Color(UiTheme.INK, 0.9 * fade))
+	on.draw_rect(box, Color(UiTheme.TAPE, 0.97 * fade))
+	_centred(on, font, title, box, 22.0, 20, Color(UiTheme.RED, fade))
+	_centred(on, body, line, box, 44.0, 20, Color(UiTheme.INK, fade))
+	return box
+
+
+## Hunters: the rifle went off at `pos`.
+func shot(pos: Vector3) -> void:
+	_shot_at = pos
+	_shot_ms = Time.get_ticks_msec() + int(PH.SNIPER_REVEAL_TIME * 1000.0)
+	_shot_seen = 0.0
+
+
+func _shot_mark(delta: float, duel: LastStand, me: Node, on: bool) -> void:
+	_mark.visible = on and me.alive and me.team == PH.Team.HUNTER and Time.get_ticks_msec() < _shot_ms \
+		and not me.kill_cam_active() # (the film of the shot has the same place in it)
+	if not _mark.visible:
+		return
+	var cam: Camera3D = me.camera
+	var s := duel.sniper()
+	var seen := false
+	if s != null and s.alive:
+		var chest: Vector3 = s.global_position + Vector3.UP * 1.2
+		if (-cam.global_basis.z).angle_to(chest - cam.global_position) < deg_to_rad(SEEN):
+			var line := PhysicsRayQueryParameters3D.create(cam.global_position, chest, PH.LAYER_WORLD, [me.get_rid(), s.get_rid()])
+			seen = me.get_world_3d().direct_space_state.intersect_ray(line).is_empty()
+	_shot_seen = move_toward(_shot_seen, 1.0 if seen else 0.0, delta * 6.0)
+	_mark.queue_redraw()
+
+
+## Over the head of whoever stood there, never on them; the pointer goes down to it.
+func _draw_mark() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var left := (_shot_ms - Time.get_ticks_msec()) / 1000.0
+	var fade := clampf(left / 0.4, 0.0, 1.0) * (1.0 - _shot_seen)
+	if fade <= 0.01:
+		return
+	var at := _shot_at + Vector3.UP * 2.0
+	var spot := _place_of(cam, at)
+	var p: Vector2 = spot["p"]
+	var far := "%d m" % roundi(cam.global_position.distance_to(_shot_at))
+	var pop := maxf(left - (PH.SNIPER_REVEAL_TIME - 0.14), 0.0) / 0.14 * 14.0 # (it drops into its place)
+	if spot["out"]:
+		_arrow(_mark, p, spot["way"], UiTheme.RED, fade)
+		_tag(_mark, p.x, p.y - 26.0, "SNIPER!", far, fade)
+		return
+	var box := _tag(_mark, p.x, p.y - 78.0 - pop, "SNIPER!", "shot from here, " + far, fade)
+	var foot := Vector2(clampf(p.x, box.position.x + 14.0, box.end.x - 14.0), box.end.y)
+	_mark.draw_colored_polygon([foot + Vector2(-11, 0), foot + Vector2(11, 0), Vector2(p.x, p.y - 8.0 - pop)], Color(UiTheme.INK, fade))
+	_mark.draw_colored_polygon([foot + Vector2(-7, 0), foot + Vector2(7, 0), Vector2(p.x, p.y - 13.0 - pop)], Color(UiTheme.RED, fade))
+
+
 func _draw_pin() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var duel: LastStand = game.duel
@@ -202,22 +317,9 @@ func _draw_pin() -> void:
 	var fade := clampf(age / 0.15, 0.0, 1.0) * clampf((PH.CALL_SHOWN - age) / 0.5, 0.0, 1.0)
 	var at: Vector3 = duel.call["at"]
 	var area: bool = duel.call["area"]
-	var view := _pin.size
-	var p := cam.unproject_position(at)
-	var behind := cam.is_position_behind(at)
-	if behind:
-		p = view - p
-	var room := Rect2(Vector2(90, 150), view - Vector2(180, 290))
-	var out := behind or not room.has_point(p)
-	var aim := p
-	if out: # at the edge of the picture, with an arrow the way to turn
-		var mid := view * 0.5
-		var d := (p - mid) if (p - mid).length() > 1.0 else Vector2.DOWN
-		if behind and absf(d.y) < absf(d.x):
-			d.y = 0.0
-		var k := minf((room.size.x * 0.5) / maxf(absf(d.x), 0.001), (room.size.y * 0.5) / maxf(absf(d.y), 0.001))
-		p = room.get_center() + d * k
-		p = p.clamp(room.position, room.end)
+	var spot := _place_of(cam, at)
+	var p: Vector2 = spot["p"]
+	var out: bool = spot["out"]
 	var far := cam.global_position.distance_to(at)
 	var text := "%s%d m" % ["about " if area else "", roundi(far)]
 	# waves running outwards, like a radio's
@@ -228,27 +330,13 @@ func _draw_pin() -> void:
 		_pin.draw_circle(p, 8.0, Color(UiTheme.INK, fade))
 		_pin.draw_circle(p, 5.5, Color(GOLD, fade))
 	else:
-		var way := (aim - p).normalized() if not behind else (p - view * 0.5).normalized()
-		var side := way.orthogonal()
-		var tip := p + way * 52.0
-		_pin.draw_colored_polygon([tip + way * 5.0, tip - way * 19.0 + side * 17.0, tip - way * 19.0 - side * 17.0], Color(UiTheme.INK, fade))
-		_pin.draw_colored_polygon([tip, tip - way * 15.0 + side * 12.0, tip - way * 15.0 - side * 12.0], Color(GOLD, fade))
-	# the tag: name and distance
-	var name_text := str(duel.call["where"]).to_upper()
-	var font := UiTheme.marker()
-	var body := UiTheme.body()
-	var w := maxf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x, body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x) + 22.0
-	var box := Rect2(p + Vector2(-w * 0.5, -74.0 if not out else -26.0), Vector2(w, 52.0))
-	box.position.x = clampf(box.position.x, 8.0, view.x - w - 8.0)
-	_pin.draw_rect(box.grow(2.0), Color(UiTheme.INK, 0.9 * fade))
-	_pin.draw_rect(box, Color(UiTheme.TAPE, 0.97 * fade))
-	_centred(font, name_text, box, 22.0, 20, Color(UiTheme.RED, fade))
-	_centred(body, text, box, 44.0, 20, Color(UiTheme.INK, fade))
+		_arrow(_pin, p, spot["way"], GOLD, fade)
+	_tag(_pin, p.x, p.y - (26.0 if out else 74.0), str(duel.call["where"]).to_upper(), text, fade)
 
 
-func _centred(font: Font, text: String, box: Rect2, down: float, px: int, color: Color) -> void:
+static func _centred(on: Control, font: Font, text: String, box: Rect2, down: float, px: int, color: Color) -> void:
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_pin.draw_string(font, box.position + Vector2((box.size.x - wide) * 0.5, down), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	on.draw_string(font, box.position + Vector2((box.size.x - wide) * 0.5, down), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 
 # ------------------------------------------------------------------ the sniper
@@ -279,13 +367,23 @@ func _next_call(duel: LastStand, mine: bool, told: bool) -> void:
 	var due := duel.call_at > 0 and not duel.holding()
 	_bar.visible = due or told
 	_note.visible = due or told
+	_secs.visible = due and not told
 	if told:
 		_note.text = "They know %s: %s" % ["your room" if mine else "the room", duel.call["where"]] if not duel.call["area"] \
 			else "They know about where %s" % ("you are" if mine else "the sniper is")
 		_note.add_theme_color_override("font_color", UiTheme.RED)
-	elif due:
-		_note.text = "Quiet: they hear %s room in %d s" % ["your" if mine else "the", maxi(ceili(_call_in(duel)), 0)]
-		_note.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+	elif due: # (what to do about it, not only what will be)
+		_note.text = "Shoot, or they learn your room in" if mine else "The hunters learn the room in"
+		_note.add_theme_color_override("font_color", UiTheme.INK)
+		var s := maxi(ceili(_call_in(duel)), 0)
+		_secs.text = "%d s" % s
+		if s != _sec:
+			_sec = s
+			var hurry := s <= HURRY
+			_secs.label_settings.font_color = UiTheme.RED if hurry else UiTheme.INK
+			_secs.label_settings.font_size = 29 if hurry else 24
+			if hurry and s > 0 and mine:
+				Sfx.play_ui(self, "tick", -12.0)
 	if _bar.visible:
 		_bar.queue_redraw()
 
@@ -296,6 +394,6 @@ static func _call_in(duel: LastStand) -> float:
 
 func _draw_bar() -> void:
 	var duel: LastStand = game.duel
-	var k := clampf(_call_in(duel) / PH.CALL_QUIET, 0.0, 1.0)
+	var k := clampf(_call_in(duel) / LastStand.quiet_time(), 0.0, 1.0)
 	_bar.draw_rect(Rect2(Vector2.ZERO, _bar.size), Color(UiTheme.INK, 0.15))
-	_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(_bar.size.x * k, _bar.size.y)), Color(UiTheme.INK, 0.6) if k > 0.25 else UiTheme.RED)
+	_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(_bar.size.x * k, _bar.size.y)), Color(UiTheme.INK, 0.75) if _call_in(duel) > HURRY else UiTheme.RED)

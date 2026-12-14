@@ -93,6 +93,7 @@ var _dmg_view: Control # red arcs pointing at whoever just shot us
 var _dmg_marks: Array = [] # [world direction to the shooter, msec]
 var _damage: ColorRect
 var _notice: Label
+var _tips: Control # first-time tips (tips.gd)
 var _notice_tween: Tween
 var _caption: RichTextLabel # what the voice of the map is saying
 var _caption_tween: Tween
@@ -104,9 +105,6 @@ var _chat_lines: Array = [] # [Label, expire_msec]
 var chat_open := false
 var _watching: WatchTag # out: whom you watch, and the keys for it
 var _duel: DuelHud # Last Stand: head start, room calls, hunters left
-var _sniper_marker: Label # red warning for hunters after a sniper shot
-var _sniper_pos := Vector3.ZERO
-var _sniper_until_ms := 0
 var _timer_phase := -1 # round timer warning state
 var _timer_prev_sec := -1
 var _timer_final := false
@@ -292,10 +290,10 @@ func _ready() -> void:
 	_center.offset_top = -200 # sit above the crosshair (in the lobby it moves to the bottom: see _process)
 
 	# First-time tips for each team, and the props' taunt wheel (1.17.0).
-	var tips := preload("res://scripts/tips.gd").new()
-	tips.name = "Tips"
-	tips.game = game
-	add_child(tips)
+	_tips = preload("res://scripts/tips.gd").new()
+	_tips.name = "Tips"
+	_tips.game = game
+	add_child(_tips)
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ballot = BallotCard.new()
 	_ballot.name = "BallotCard"
@@ -544,12 +542,6 @@ func _ready() -> void:
 	_strip.visible = false
 	add_child(_strip)
 
-	_sniper_marker = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
-	_sniper_marker.modulate = Color(1.0, 0.12, 0.08, 0.0)
-	_sniper_marker.size = Vector2(220, 76)
-	_sniper_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_sniper_marker.visible = false
-	add_child(_sniper_marker)
 
 	_feed = VBoxContainer.new()
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1361,39 +1353,13 @@ func show_sniper_reveal(pos: Vector3) -> void:
 	var me: Node = game.local_player()
 	if me == null or me.team != PH.Team.HUNTER:
 		return
-	_sniper_pos = pos
-	_sniper_until_ms = Time.get_ticks_msec() + int(PH.SNIPER_REVEAL_TIME * 1000.0)
-	_sniper_marker.modulate.a = 1.0
-	_sniper_marker.visible = true
+	_duel.shot(pos)
 	print("[PH] %s: sniper revealed by the shot" % Net.local_name)
 
 
 ## Something big is written across the picture: small labels in the world wait.
 func covered() -> bool:
 	return _cards != null and _cards.stand_up()
-
-
-func _update_sniper_marker(me: Node) -> void:
-	if Time.get_ticks_msec() >= _sniper_until_ms or me.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING \
-			or me.kill_cam_active(): # (the film of the shot has the same place in it)
-		_sniper_marker.visible = false
-		return
-	var vp := get_viewport().get_visible_rect().size
-	var aim: Vector3 = _sniper_pos + Vector3.UP * 1.2
-	var p: Vector2 = me.camera.unproject_position(aim)
-	if me.camera.is_position_behind(aim):
-		p = vp - p # mirror to the correct edge when the sniper is behind us
-	p.x = clampf(p.x, 70.0, vp.x - 70.0)
-	p.y = clampf(p.y, 50.0, vp.y - 50.0)
-	_sniper_marker.position = p - Vector2(110, 38)
-	if _cards.stand_up(): # the banner says it too: the place goes below it
-		var strip: Rect2 = _cards.stand_rect()
-		if _sniper_marker.get_rect().intersects(strip):
-			_sniper_marker.position.y = strip.end.y + 4.0
-	_sniper_marker.text = "SNIPER!\n%d m" % roundi(me.global_position.distance_to(_sniper_pos))
-	var left := (_sniper_until_ms - Time.get_ticks_msec()) / 1000.0
-	_sniper_marker.modulate.a = clampf(left / 0.4, 0.0, 1.0)
-	_sniper_marker.visible = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1488,7 +1454,6 @@ func _process(_delta: float) -> void:
 		_scope.visible = false
 		_blind.visible = false
 		_cards.visible = false
-		_sniper_marker.visible = false
 		_vote.visible = false
 		_board_root.visible = false
 		_awards_root.visible = false
@@ -1705,7 +1670,6 @@ func _process(_delta: float) -> void:
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
 	if _dmg_view.visible:
 		_dmg_view.queue_redraw()
-	_update_sniper_marker(me)
 	_update_watched(me, phase)
 	var dying: bool = me.kill_cam_active() and (phase == PH.Phase.HIDING or phase == PH.Phase.HUNTING)
 	if Net.args.has("hold-death"): # screenshot hook
@@ -1799,8 +1763,16 @@ func _place_texts(lobby: bool) -> void:
 	if low: # (always above the two lines the loudspeaker may need, so it does not jump)
 		_notice.offset_bottom = minf(-76.0, _caption.offset_top - 4.0)
 		_notice.offset_top = _notice.offset_bottom - _notice.get_combined_minimum_size().y
+	elif game.last_stand_id != 0 and game.phase == PH.Phase.HUNTING and not game.duel.holding(): # a duel: nothing is written where one aims
+		_notice.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_notice.offset_top = 0.0
+		_notice.offset_bottom = -_tips.taken() if _tips.taken() > 0.0 else -150.0
+		if _caption.modulate.a > 0.0:
+			_notice.offset_bottom = minf(_notice.offset_bottom, _caption.offset_top - 6.0)
 	else:
+		_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_notice.offset_top = 140.0
+		_notice.offset_bottom = 0.0
 	# the lobby's list, under the top bar when it is too wide to stand next to it; the message of the day goes next to it
 	var wide := _lobby.position.x + _lobby.size.x > _top_panel.position.x - 12.0
 	_lobby.position.y = 24.0 if not wide else _top_panel.position.y + _top_panel.size.y + 14.0
@@ -1890,7 +1862,7 @@ func _fold_keys(me: Node, phase: int, delta: float) -> void:
 	elif play and Settings.key_hints == 1:
 		seen = clampf(PH.KEYS_SHOWN + 1.0 - _keys_t, 0.0, 1.0)
 	_sub.modulate.a = seen
-	_sub.visible = seen > 0.0
+	_sub.visible = seen > 0.0 and _sub.text != ""
 
 
 ## A tip for hunters in the box (and for who waits to join), with the keys as this player has set them.
@@ -1915,8 +1887,8 @@ func _help(me: Node, phase: int) -> String:
 			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s camera" % [
 				_k("shoot"), _k("spectate_prev"), _k("free_cam")]
 		var target: Node = me.spectate_target()
-		if me.team == PH.Team.PROP and me.restricted_view():
-			return "You'll be a hunter in a moment"
+		if me.eyes_of() != null or (me.watch != null and me.watch.comes_back and me.restricted_view()):
+			return "" # (the tag at the bottom says it all)
 		if game.mischief.is_ghost(me):
 			return "You are a ghost: %s flicker the lamps  ·  %s rattle what you look at  ·  %s / %s watch players  ·  %s camera" % [
 				_k("grenade"), _k("use"), _k("shoot"), _k("spectate_prev"), _k("free_cam")]

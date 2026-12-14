@@ -50,9 +50,10 @@ var alive := true:
 	set(v):
 		if alive and not v:
 			_drop_view()
+		var back := v and not alive
 		alive = v
-		if alive and watch != null:
-			watch.rest()
+		if back and watch != null:
+			watch.back()
 		if alive and free_cam: # next round: always respawn in follow-cam
 			free_cam = false
 			free_cam_fast = false
@@ -2953,7 +2954,7 @@ func _lag_test_tick(delta: float, game: Node) -> void:
 func _bot_freecam_tick(delta: float) -> void:
 	if not Net.args.has("bot-freecam") or _kill_cam_left > 0.0 or watch == null:
 		return
-	if team == PH.Team.HUNTER: # an out hunter tries it once: refused, it may only watch hunters
+	if team == PH.Team.HUNTER or restricted_view(): # an out hunter (or who hunts in a moment) tries it once: refused, only hunters to watch
 		if restricted_view():
 			Net.args.erase("bot-freecam")
 			_toggle_free_cam()

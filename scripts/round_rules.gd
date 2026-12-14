@@ -48,11 +48,11 @@ static func lot(hunted_last: bool, late: bool) -> float:
 	return randf() + (2.0 if late else 1.0 if hunted_last else 0.0)
 
 
-## Where a lone hunter comes back (game._second_life): the spawn centre furthest from the prop that is left.
-static func far_spawn(pairs: Array, from: Vector3) -> Vector3:
-	var best: Vector3 = pairs[0][1]
+## Where a lone hunter may come back (game._far_from): the spawn centres, the furthest from the prop that is left first.
+static func far_spawns(pairs: Array, from: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
 	for pair: Array in pairs:
 		for c: Vector3 in pair.slice(0, 2):
-			if c.distance_to(from) > best.distance_to(from):
-				best = c
-	return best
+			out.append(c)
+	out.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) > b.distance_to(from))
+	return out

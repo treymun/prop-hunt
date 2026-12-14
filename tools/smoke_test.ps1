@@ -336,7 +336,7 @@ if ($Only -eq "" -or $Only -eq "C") {
     Check ($clients -match "Last Stand music starts") "C: Last Stand music never started"
     Check ($clients -match "Last Stand music stops") "C: Last Stand music never stopped at round end"
     Check ($clients -match "music -> hunt_loop") "C: the hunting music never started"
-    Check ($st -match "Last Stand: Prop\w* sniped \d+ hunters?") "C: missing the Last Stand recap line"
+    Check ($st -match "Last Stand: Prop\w* (sniped [1-9]\d* hunters?|held out for \d+ seconds?)") "C: missing the Last Stand recap line"
 }
 
 # ---------------- Scenario L: Last Stand disabled by the host flag
@@ -430,7 +430,11 @@ if ($Only -eq "" -or $Only -eq "DU") {
     $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=45")
     $h = Start-Godot "DU_hunter" (@("--name=Hunter", "--early-hack") + $opts)
     $a = Start-Godot "DU_ada" (@("--name=Ada", "--bot-hold-fire", "--bot-zoom", "--armed-walk-test") + $opts)
-    $b = Start-Godot "DU_pat" (@("--name=Pat", "--bot-freeze") + $opts)
+    # (Pat has a small window: what one sees through the sniper's eyes, and after the camera key, is only there with a picture)
+    $log = Join-Path $logs "DU_pat.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList (@("--path", $root, "--resolution", "640x360", "--position", "40,40", "--audio-driver", "Dummy", "--",
+        "--name=Pat", "--bot-freeze", "--bot-view", "--graphics=low") + $opts) -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $b = @{ Name = "DU_pat"; Proc = $p; Log = $log }
     Wait-All @($s, $h, $a, $b) 50
     Show @($s, $h, $a, $b)
     $st = Read-Log $s
@@ -448,17 +452,19 @@ if ($Only -eq "" -or $Only -eq "DU") {
     Check ((Read-Log $a) -match "Ada: the hunters were told my room") "DU: the sniper does not know that they were told"
     $m = [regex]::Match((Read-Log $a), "armed walk test: .+ ([\d.]+) m/s at most through the scope")
     Check ($m.Success -and [double]$m.Groups[1].Value -le 3.6) "DU: the sniper runs with the eye at the scope ($($m.Value))" # half of 6 m/s, 1.15 times in the head start
+    Check ((Read-Log $b) -match "Pat: in the sniper's eyes: its body in the picture false") "DU: the found prop did not look through the sniper's eyes in a real picture"
+    Check ((Read-Log $b) -match "Pat: after the camera key: its body in the picture true, its rifle in front of us false") "DU: after the camera key the sniper is gone or its rifle still hangs in the picture"
     foreach ($r in @($s, $h, $a, $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "DU: $($r.Name) had script errors" }
     # a shot that hits: the film for the hunter, and who may look through the sniper's eyes
     $port = 31700 + (Get-Random -Maximum 90)
     $s = Start-Godot "DU_server2" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=4", "--ratio=2",
-        "--hide-time=8", "--hunt-time=90", "--first-hunter=Gus", "--duel=3,3,70,70", "--duel-last=Ada", "--duel-face=9", "--quit-after-rounds=1", "--quit-after=60")
+        "--hide-time=8", "--hunt-time=90", "--first-hunter=Gus", "--duel=3,3,20,20", "--duel-last=Ada", "--duel-face=9", "--quit-after-rounds=1", "--quit-after=110")
     Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=65")
+    $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=115")
     $a = Start-Godot "DU_sniper" (@("--name=Ada", "--practice-bot", "--bot-skill=2") + $opts)
     $cl = @()
     foreach ($n in @("Gus", "Hal", "Pat")) { $cl += Start-Godot "DU_$n" (@("--name=$n", "--bot", "--bot-hold-fire", "--bot-freecam") + $opts) }
-    Wait-All (@($s, $a) + $cl) 70
+    Wait-All (@($s, $a) + $cl) 120
     Show (@($s, $a) + $cl)
     $st = Read-Log $s
     $m = [regex]::Match($st, "Ada sniped (Gus|Hal|Pat)!")
@@ -468,14 +474,18 @@ if ($Only -eq "" -or $Only -eq "DU") {
     foreach ($c in $cl) {
         $t = Read-Log $c
         $who = $c.Name.Substring(3)
-        $was = [regex]::Match($t, "$who`: team (\w+)")
         if ($m.Success -and $who -eq $m.Groups[1].Value) {
             Check ($t -match "$who`: sniped film \(by Ada, \d+ m\)") "DU: $who was sniped and saw no film of it"
-            Check ($t -notmatch "watching through the sniper's eyes") "DU: $who, an out hunter, looked through the sniper's eyes"
+            Check ($t -notmatch "watching through the sniper's eyes|free cam on") "DU: $who, an out hunter, looked through the sniper's eyes or flew around"
+            Check ($t -match "$who`: out hunter - watching hunters only") "DU: $who, an out hunter, may watch anybody"
+            Check ($t -match "$who`: free cam refused \(out hunter\)") "DU: $who, an out hunter, was not refused the free camera"
         }
         if ($t -match "$who`: watching through the sniper's eyes \(Ada\)") { $watched++ }
     }
     Check ($watched -eq 1) "DU: $watched player(s) watched through the sniper's eyes, not just the one found prop"
+    Check ($st -match "duel: over after [\d.]+ s .+ winner (Prop|Hunter)") "DU: the duel had no proper end"
+    Check ((Read-Log $a) -match "Ada: the duel ends: (You got away!|Last one standing!|Sniper down!) ") "DU: the sniper was not told how the duel ended"
+    foreach ($c in $cl) { Check ((Read-Log $c) -match "the duel ends: (The sniper got away!|Last one standing!|Sniper down!) ") "DU: $($c.Name) was not told how the duel ended" }
     Check ((($cl | ForEach-Object { Read-Log $_ }) -join "") -match "the Last Stand title waited for my film") "DU: the prop found last had the title over its own film"
     foreach ($r in (@($s, $a) + $cl)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "DU: $($r.Name) had script errors" }
 }
@@ -715,11 +725,11 @@ if ($Only -eq "" -or $Only -eq "Q") {
     $port = 28000 + (Get-Random -Maximum 200)
     $h = Start-Godot "Q_host" (@("--host", "--name=HostBot", "--bot", "--disguise-hack", "--autostart=2", "--map=0",
         "--hide-time=3", "--hunt-time=16", "--last-stand=0", "--first-hunter=Cheater",
-        "--port=$port", "--quit-after=26"))
+        "--port=$port", "--quit-after=44")) # (the lobby waits until both have the map: that alone can take 10 s)
     Start-Sleep -Seconds 2
     $c = Start-Godot "Q_cheater" (@("--join=127.0.0.1", "--name=Cheater", "--bot", "--teleport-hack", "--fire-hack",
-        "--port=$port", "--quit-on-disconnect", "--quit-after=22"))
-    Wait-All @($h, $c) 35
+        "--port=$port", "--quit-on-disconnect", "--quit-after=40"))
+    Wait-All @($h, $c) 55
     Show @($h, $c)
     Check-Rounds $h; Check-Rounds $c
     Check ((Read-Log $h) -match "move check:") "Q: the server never detected the teleport hack"
@@ -1106,7 +1116,8 @@ if ($Only -eq "" -or $Only -eq "IN") {
     $cl = @()
     foreach ($n in @("Gunner", "Pat", "Quin", "Rae")) {
         $how = if ($n -eq "Gunner") { "--bot-hold-fire" } else { "--bot-seek" } # (the found props get the time to turn)
-        $cl += Start-Godot "IN_$n" @("--join=127.0.0.1", "--port=$port", "--name=$n", "--bot", $how, "--xp=60", "--quit-on-disconnect", "--quit-after=138")
+        $how = @($how); if ($n -eq "Pat" -or $n -eq "Quin") { $how += "--bot-freecam" } # (found, they try to fly off)
+        $cl += Start-Godot "IN_$n" (@("--join=127.0.0.1", "--port=$port", "--name=$n", "--bot", "--xp=60", "--quit-on-disconnect", "--quit-after=138") + $how)
     }
     Wait-All (@($s) + $cl) 150
     Show (@($s) + $cl)
@@ -1114,7 +1125,12 @@ if ($Only -eq "" -or $Only -eq "IN") {
     Check ($st -match "infection round: 1 hunter to start with") "IN: --infection did not start an infection round"
     if ($st -match "test hook: killed Pat") {
         Check ($st -match "Pat is infected and hunts now!") "IN: a found prop did not turn into a hunter"
+        # found, and a hunter in 4 s: they must not see before that where the last survivor runs to
+        $t = Read-Log ($cl | Where-Object { $_.Name -eq "IN_Pat" })
+        Check ($t -match "Pat: a hunter soon - watching hunters only") "IN: Pat, a hunter in a moment, may watch anybody"
+        Check ($t -match "Pat: free cam refused \(a hunter soon\)") "IN: Pat, a hunter in a moment, was not refused the free camera"
     }
+    foreach ($c in $cl) { Check ((Read-Log $c) -notmatch "free cam on|watching through the sniper's eyes") "IN: $($c.Name) saw where the last survivor is" }
     Check ($st -match "\S+ was found and joins the hunters") "IN: nobody joined the hunters"
     Check ($st -match "LAST STAND! \S+ is the last survivor and got a sniper rifle!") "IN: the last survivor did not get the rifle"
     Check ($st -notmatch "the hunters are told") "IN: a room was called in an infection (the infected know where everybody hid)"
