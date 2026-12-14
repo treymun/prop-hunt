@@ -2004,9 +2004,9 @@ Owner: "Do all" (the list of ideas after 1.28.0). This is the part about the wai
   counts (it was ignored without a sound); the tape names who is missing and tells the host how to start; "Waiting for the server to load" when only the
   server is behind; the Match menu no longer uses up its 30 s while nothing counts down, and holds for somebody alone with bots too; whoever takes "ready"
   back on the round-over screen gives it its time back; a vote's winner is told once, not twice; the photos of a night round are moonlit; names on
-  tags do not vanish behind window glass any more.
+  tags do not vanish behind window glass any more. One player who is ready and one who still loads are not "everybody".
 Measured (4 bots, 12 s hiding, 30 s hunting, one window; from the end of a round until the props move, middle): before 37.3 s (32.9 to 40.1); now
-23.9 s when nobody presses anything (23.4 to 25.0), 15.8 s when everybody is ready (12.6 to 17.2).
+24.2 s when nobody presses anything (23.4 to 24.8), 14.6 s when everybody is ready (13.0 to 15.6), four rounds each.
 Checked: a PC that needs 28 s longer for every map, players who come and go, a listen host with a friend, a host alone with bots, the Match menu left
 open; pictures at 1280x720, 1600x900, 2560x1080 and 1200x900, with up to 16 names; no script errors.
 Not checked: real players, a real slow PC, the official server.
