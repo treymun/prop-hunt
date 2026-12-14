@@ -64,6 +64,11 @@ static func snapshot(size: Vector2, tilt := 0.0, font := 24) -> PanelContainer:
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(cap)
+	var stamp := UiTheme.dymo_label("Night", roundi(font * 0.8), UiTheme.DYMO)
+	stamp.position = Vector2(10, 10)
+	stamp.visible = false
+	pic.add_child(stamp)
+	card.set_meta("stamp", stamp)
 	card.set_meta("photo", pic)
 	card.set_meta("caption", cap)
 	return card
@@ -72,3 +77,24 @@ static func snapshot(size: Vector2, tilt := 0.0, font := 24) -> PanelContainer:
 static func fill(card: Control, map_id: int, i := 0, text := "") -> void:
 	(card.get_meta("photo") as TextureRect).texture = photo(map_id, i)
 	(card.get_meta("caption") as Label).text = text if text != "" else caption(map_id, i)
+
+
+## The photos were taken by day. For a night round they are turned into moonlight, with a stamp on them.
+static func at_night(card: Control, on: bool) -> void:
+	if on and _moon == null:
+		_moon = ShaderMaterial.new()
+		_moon.shader = Shader.new()
+		_moon.shader.code = MOON
+	(card.get_meta("photo") as TextureRect).material = _moon if on else null
+	(card.get_meta("stamp") as Label).visible = on
+
+
+static var _moon: ShaderMaterial = null
+
+const MOON := "shader_type canvas_item;
+void fragment() {
+	vec3 c = texture(TEXTURE, UV).rgb;
+	float l = dot(c, vec3(0.30, 0.55, 0.15));
+	c = mix(c, vec3(l), 0.55);
+	COLOR.rgb = pow(c, vec3(1.35)) * vec3(0.36, 0.45, 0.74) + vec3(0.010, 0.016, 0.040);
+}"

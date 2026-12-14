@@ -390,6 +390,7 @@ class WaitBoard extends Control:
 	var _tip: Label
 	var _map := -1
 	var _round := -1
+	var _night := false
 	var _at := -1
 
 	func _ready() -> void:
@@ -447,13 +448,15 @@ class WaitBoard extends Control:
 		_tip.custom_minimum_size = Vector2(390, 60)
 
 	## `round_num`: every round on the same map starts with another photo.
-	func update(map_id: int, round_num: int, left: float, total: float, props: int, tip: String) -> void:
-		if map_id != _map or round_num != _round:
+	func update(map_id: int, night: bool, round_num: int, left: float, total: float, props: int, tip: String) -> void:
+		if map_id != _map or round_num != _round or night != _night:
 			_map = map_id
 			_round = round_num
+			_night = night
 			_at = -1
 			for i in PILE:
 				MapPhotos.fill(_photos[i], map_id, (i + maxi(round_num - 1, 0) * 2) % maxi(MapPhotos.count(map_id), 1))
+				MapPhotos.at_night(_photos[i], night)
 		var sec := ceili(left)
 		_count.text = str(sec)
 		_count.label_settings.font_color = Color(1.0, 0.42, 0.3) if sec <= 5 else UiTheme.FLUORO
@@ -541,6 +544,7 @@ class LoadingCard extends ColorRect:
 		if not visible:
 			var any := randi() % MapBuilder.count()
 			MapPhotos.fill(_photo, any, 0)
+			MapPhotos.at_night(_photo, false)
 			_back.texture = MapPhotos.photo(any, 0)
 		_name.text = where.to_upper()
 		_desc.text = "%s\n%s" % [tip, "Still knocking (%d s).  Esc: back to the menu" % seconds if seconds >= 4 else "Esc: back to the menu"]
@@ -550,6 +554,7 @@ class LoadingCard extends ColorRect:
 		_name.text = (MapBuilder.map_name(map_id) + ("  -  night" if night else "")).to_upper()
 		_desc.text = MapBuilder.desc(map_id)
 		MapPhotos.fill(_photo, map_id, 0)
+		MapPhotos.at_night(_photo, night)
 		_back.texture = MapPhotos.photo(map_id, 0)
 
 
@@ -622,10 +627,10 @@ class VoteBoard extends VBoxContainer:
 		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		foot.add_theme_constant_override("separation", 8)
 		add_child(foot)
-		_ready_key = UiTheme.dymo_label("Enter", 17, UiTheme.RED)
+		_ready_key = UiTheme.dymo_label("Enter", 19, UiTheme.RED)
 		_ready_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(_ready_key)
-		_ready_text = MomentCards._body(foot, 19, UiTheme.INK)
+		_ready_text = MomentCards._body(foot, 22, UiTheme.INK)
 		_ready_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_ready_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_ready_count = MomentCards._body(foot, 19, UiTheme.INK_SOFT)
@@ -633,9 +638,9 @@ class VoteBoard extends VBoxContainer:
 	## `n` = [players who are ready for the next round, all].
 	func ready_line(key: String, ready: bool, n: Array) -> void:
 		_ready_key.text = key.to_upper()
-		_ready_text.text = "ready  ·  again to undo" if ready else "ready for the next round"
+		_ready_text.text = "you're ready" if ready else "I'm ready"
 		_ready_text.add_theme_color_override("font_color", UiTheme.GREEN if ready else UiTheme.INK)
-		_ready_count.text = "%d of %d" % n
+		_ready_count.text = "%d of %d ready" % n
 
 	func update(counts: Dictionary, my_vote: int) -> void:
 		var sig := "%s/%d" % [str(counts), my_vote]

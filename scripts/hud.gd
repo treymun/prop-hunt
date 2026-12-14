@@ -1724,7 +1724,7 @@ func _process(_delta: float) -> void:
 			if p.alive and p.team == PH.Team.PROP:
 				left += 1
 		var tip_i := posmod(game.round_num * 3 + int(game.time_left / 5.0), BLIND_TIPS.size())
-		_blind_board.update(game.map_id, game.round_num, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
+		_blind_board.update(game.map_id, game.night, game.round_num, maxf(game.time_left, 0.0), float(game.hide_time), left, _wait_tip(tip_i))
 		_kit_board.update(me.kit)
 		_status_panel.visible = false # the tools lie here; nothing to see in them yet
 		_ammo_panel.visible = false
@@ -1889,8 +1889,8 @@ func _help(me: Node, phase: int) -> String:
 		return "WASD move  ·  %s jump  ·  %s sprint  ·  %s scores  ·  %s chat  ·  hold %s to talk  ·  Esc menu" % [
 			_k("jump"), _k("sprint"), _k("scoreboard"), _k("chat"), _k("voice")]
 	if phase == PH.Phase.ROUND_OVER:
-		return "Back to the lobby in a moment  ·  %s: vote for the next map" % _vote_keys() \
-			if MapBuilder.count() > 1 else "Back to the lobby in a moment..."
+		return "Back to the lobby in a moment  ·  %s: vote for the next map  ·  %s: ready" % [_vote_keys(), _k("start_round")] \
+			if MapBuilder.count() > 1 else "Back to the lobby in a moment  ·  %s: ready" % _k("start_round")
 	if not me.alive:
 		if me.team == PH.Team.NONE:
 			return "Spectating - you join the next round  ·  %s / %s: watch players  ·  %s free camera" % [
