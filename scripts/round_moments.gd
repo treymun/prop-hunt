@@ -658,12 +658,11 @@ func last_stand() -> void:
 		me.breath_in()
 
 
-## Everything that falls or drifts right now: [it, its speed].
+## Everything that falls or drifts right now: [it, its speed]. (A group: looking through the whole map for them took 10 ms.)
 func _particles() -> Array:
 	var out := []
-	for kind in ["GPUParticles3D", "CPUParticles3D"]:
-		for p in game.find_children("*", kind, true, false):
-			out.append([weakref(p), p.speed_scale])
+	for p in get_tree().get_nodes_in_group("drifts"):
+		out.append([weakref(p), p.speed_scale])
 	return out
 
 

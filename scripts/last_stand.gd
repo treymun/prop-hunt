@@ -11,7 +11,9 @@ extends Node
 ##   once found props hunt too (they know where everybody hid).
 
 ## What is heard at its start and in it: read while the props hide, so that moment does not stutter.
-const SOUNDS := ["laststand", "vo_laststand", "tick", "duel_go", "radio_call", "sniper", "rifle_bolt", "bullet_crack", "scope"]
+const SOUNDS := ["ak", "gun_tail_indoor", "hit", "casing", "die", "laststand", "vo_laststand", "tick", "duel_go", "radio_call",
+	"sniper", "rifle_bolt", "bullet_crack", "scope", "hurt", "impact_prop", "impact_concrete", "ak_distant", "shotgun", "pump",
+	"break_wood", "break_cloth", "break_paper", "break_glass", "break_ceramic", "break_plant", "break_plastic", "break_metal"] # (and what starts it)
 
 var game: Node
 var hold := 0.0 # synced: s left of the head start, 0 = the fight is on

@@ -559,6 +559,7 @@ func _build_map() -> void:
 	_built_tick = Engine.get_physics_frames()
 	lobby.built()
 	Fx.warm(self, night)
+	WarmUp.run(self)
 	_apply_weather() # a rebuilt map starts with the plain sky; tint it for the host's weather again
 	Settings.apply_brightness()
 	if Net.args.has("mem-report"):
@@ -1213,6 +1214,7 @@ func _make_weather_fx(kind: int) -> GPUParticles3D:
 	var rain := kind == PH.WEATHER_RAIN
 	var fx := GPUParticles3D.new()
 	fx.name = "Weather"
+	fx.add_to_group("drifts")
 	fx.local_coords = true # the whole drum follows the camera, so density stays the same on the move
 	fx.lifetime = PH.RAIN_LIFETIME if rain else PH.SNOW_LIFETIME
 	fx.preprocess = 1.0 if rain else 4.0 # start with the air already full

@@ -35,6 +35,7 @@ var moments: RoundMoments
 
 var _veil: ColorRect
 var _veil_mat: ShaderMaterial
+var _first := 4 # pictures: the veil is drawn once while it changes nothing, so the Last Stand does not wait for it
 var _grey := 0.0
 var _wave := -1.0
 var _gold := 0.0
@@ -285,7 +286,8 @@ func update(delta: float, dying: bool, board_up: bool, result: String) -> bool:
 
 func _set_veil() -> void:
 	var dark := moments.dark()
-	_veil.visible = _grey > 0.001 or _gold > 0.001 or _edge > 0.001 or dark > 0.001
+	_first -= 1
+	_veil.visible = _first > 0 or _grey > 0.001 or _gold > 0.001 or _edge > 0.001 or dark > 0.001
 	if not _veil.visible:
 		return
 	_veil_mat.set_shader_parameter("grey", _grey)

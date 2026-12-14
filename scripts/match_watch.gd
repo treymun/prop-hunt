@@ -13,6 +13,8 @@ var _n := 0
 var _last_phase := -1
 var _phase_t := 0.0
 var _shot_seen := {}
+const KINDS := ["canvas", "mesh", "surface", "draw", "specialized"]
+var _made := [0, 0, 0, 0, 0]
 var _tick := 0 # usec: the real clock, because the engine never reports more than 133 ms for a picture
 
 
@@ -45,7 +47,7 @@ func _process(delta: float) -> void:
 	var took := float(now - _tick) / 1000.0 if _tick > 0 else 0.0
 	_tick = now
 	if Net.args.has("spikes") and took > (45.0 if str(Net.args["spikes"]).to_float() <= 1.0 else str(Net.args["spikes"]).to_float()):
-		print("[PH] hitch %d ms, %s %.1f s in, round %d" % [roundi(took), PH.phase_name(game.phase), _phase_t, game.round_num])
+		print("[PH] hitch %d ms, %s %.1f s in, round %d%s" % [roundi(took), PH.phase_name(game.phase), _phase_t, game.round_num, _compiled()])
 	if _film_dir != "":
 		_film_t -= delta
 		if _film_t <= 0.0:
@@ -56,6 +58,17 @@ func _process(delta: float) -> void:
 		if _t <= 0.0:
 			_t = 0.25
 			_note()
+
+
+## What the graphics card had to be taught since the last such line (a new pipeline takes 5 to 1500 ms the first time on a PC).
+func _compiled() -> String:
+	var out := ""
+	for i in KINDS.size():
+		var n := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS + i)
+		if n > _made[i]:
+			out += ", %d %s" % [n - _made[i], KINDS[i]]
+		_made[i] = n
+	return "" if out == "" else " - new pipelines: " + out.substr(2)
 
 
 func _shoot() -> void:

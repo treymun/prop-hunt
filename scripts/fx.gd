@@ -357,6 +357,7 @@ static func emit(parent: Node, at: Vector3, mesh: Mesh, o: Dictionary) -> CPUPar
 		return null
 	var p := CPUParticles3D.new()
 	p.emitting = false # or every particle is born at the parent's origin (see the top of this file)
+	p.add_to_group("drifts")
 	p.one_shot = true
 	p.local_coords = false
 	var all_: bool = o.get("exact", false) or mesh == _mesh.get("smoke") # smoke hides people: as thick for everyone (1.28.0)

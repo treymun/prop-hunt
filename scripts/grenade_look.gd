@@ -35,6 +35,7 @@ static func make(by: Node, radius: float) -> GrenadeLook:
 ## A thin thread of fuse smoke, so the eye can follow it through the air.
 static func _trail() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
+	p.add_to_group("drifts")
 	p.amount = 26
 	p.lifetime = 0.55
 	p.local_coords = false

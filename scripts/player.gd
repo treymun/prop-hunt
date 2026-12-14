@@ -1666,7 +1666,7 @@ func _frame_gun(delta: float) -> void:
 	var game := _game()
 	var gunner := team == PH.Team.HUNTER or armed
 	if hands == null:
-		if not gunner:
+		if not gunner and game.phase != PH.Phase.LOBBY: # (made in the lobby: a prop who gets the rifle has no time for it)
 			return
 		hands = ViewGun.new()
 		hands.cam = camera
@@ -1676,9 +1676,10 @@ func _frame_gun(delta: float) -> void:
 	var h := hands
 	h.shown = gunner and not _body_shown and camera.fov > (PH.SNIPER_ZOOM_FOV + 12.0 if armed else 0.0)
 	h.away = _gun_away
-	if gunner:
-		h.wear(ViewArms.look_of(PropLibrary.character_scene(-1 if armed else look))
-				+ (ViewArms.SICK if look >= PropLibrary.INFECTED_LOOK and not armed else ""))
+	if team == PH.Team.PROP: # (from the start of the round, for the same reason)
+		h.wear(ViewArms.look_of(PropLibrary.character_scene(-1)))
+	elif gunner:
+		h.wear(ViewArms.look_of(PropLibrary.character_scene(look)) + (ViewArms.SICK if look >= PropLibrary.INFECTED_LOOK else ""))
 	var kind := ViewGun.SNIPER if armed else weapon
 	if h.kind != kind:
 		h.change(kind)

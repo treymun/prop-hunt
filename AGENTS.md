@@ -36,7 +36,7 @@ and shoot props; props disguise themselves as objects on the map and hide.
   - Testing: `--bot` (local player plays itself; an armed Last Stand bot aims at hunters), `--bot-seek`
     (a `--bot` hunter walks the navmesh to the nearest prop and holds fire until it is in clear view;
     smoke L), `--bot-zoom`
-    (an armed bot looks through the scope - for scope screenshots), `--bot-scan` (scan once),
+    (an armed bot looks through the scope, and does so for 0.4 s before its first shot), `--bot-scan` (scan once),
     `--bot-scan-near` (walk into range, then scan; holds fire until it does), `--bot-grenade` (throw once),
     `--bot-shotgun` (use the shotgun this round), `--bot-reload` (reload right after the first AK shot),
     `--ads` (the local hunter aims down the AK sights), `--hold-fire` (the local player holds fire),
@@ -97,7 +97,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     (or lists candidate spots); it takes several minutes.
   - 1.29.0: **watch whole matches:** `python tools/watch_match.py OUT --map 5 --players 4 --seconds 300 --windows 1` (practice bots on a
     dedicated server, a profile of its own; the windows are filmed), then `python tools/watch_report.py OUT` (waits between rounds, finds,
-    Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes[=MS]` (pictures that took longer, by the real clock).
+    Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes[=MS]` (pictures that took longer, by the real clock, and how many
+    new pipelines the graphics card had to learn for them).
     Its `--countdown -1` uses the game's own countdowns, `--ready` lets every player press the ready key.
   - 1.29.0, the Last Stand: `--duel=A,B,C,D` (server: the Last Stand begins by itself A to B s into the hunt, whoever else hides is found then,
     and C to D s are left on the clock), `--duel-last=NAME` (who is left; `!NAME` = anybody else), `--duel-face=M` (sniper and nearest hunter
@@ -300,6 +301,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, props breaking apart, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
+| `warm_up.gd` (`WarmUp`) | What first shows up in the middle of a fight, drawn once behind the loading card (1.29.0), so no picture waits for the graphics card then |
 | `prop_pick.gd` (`PropPick`), `pick_rank.gd` (`PickRank`), `pick_marks.gd` (`PickMarks`) | What a prop player can turn into and which one the key takes (1.26.0): the choice and its outline, the sums (also used by the server and `tools/pick_check.gd`), the dots and the tag on the HUD. `pick_test.gd` = `--pick-test[=N]`, `--pick-shots=DIR` |
 | `prop_anim.gd` (`PropAnim`), `prop_feel.gd` (`PropFeel`) | How a disguised player moves (roll, waddle, hop, slide by what the prop is), what it breaks into. Looks only |
 | `hunter_body.gd` (`HunterBody`) | Jointed people posed from code (no animation clips): planted steps in every direction (1.29.0), aim, reload, throw, wave, cheer, flinch, fall; the look of skin and cloth (`PERSON_SHADER`) |
@@ -449,11 +451,17 @@ Barrel, Cactus). Keep to it when you add something.
     (`PIXELS`, no light of its own). The bots ask the same function (`ScopeGlint.points_at`).
   - *For bots too:* they go to the called room like a player would; they are told nothing a player is not.
 - **Watching (`Spectator`).** V goes round: the sniper's eyes, behind them, free camera. **The eyes are for found props only:** `eyes_allowed()` is false for
-  hunters who are out (`restricted_view`) and wherever found props come back as hunters. What the sniper sees is put together from what is synced (look, zoom,
+  hunters who are out (`restricted_view`) and wherever found props come back as hunters. A found prop who hunts in a moment (`comes_back`) sees
+  the hunters only, like an out hunter. What the sniper sees is put together from what is synced (look, zoom,
   rounds, crouch), smoothed a little behind the newest look (`--smooth-log`: below 0.02 degrees of trembling).
 - **What a film of a kill may show:** `SnipedFilm` gives a hunter with a second life no more than the marker of the shot did, and is over before they are back.
   The title of the Last Stand waits for the own film only on the screen of whoever was just found.
 - **Read sounds ahead** (`Sfx.soon`) when they first play in the middle of a fight: reading one takes 5 to 60 ms of a picture.
+- **Nothing is drawn for the first time in mid-play.** A new kind of surface (another shader or material setting, a skinned or painted version, **something that turns
+  see-through** by `transparency`) stops the picture for 5 to 1800 ms until the graphics card knows it. `WarmUp` draws one of each in a tiny picture below the map while the
+  loading card is up: people and guns once, what may go see-through for each map. Add yours there, and look at `--spikes` ("new pipelines: 1 draw" is the bad kind).
+  Two traps when you measure: the engine and the driver each keep what they learned. Like a friend's first start after an update: delete `vulkan` and `shader_cache`
+  in the (throwaway!) profile and set `__GL_SHADER_DISK_CACHE=0`. `--no-warm-up` shows the difference.
 - **No subsurface scattering** anywhere (`ViewArms` had it on the skin): the first picture with it makes the engine compile every material of the
   map again, a frozen screen of 4 s the first time somebody hunted. `--spikes` shows such a stop since it reads the real clock (the frame time
   the engine reports never goes over 133 ms).
@@ -863,7 +871,7 @@ Barrel, Cactus). Keep to it when you add something.
 - **Effects:** start every burst with `Fx.emit()` (a CPUParticles3D is already emitting when `add_child`
   runs, so a node placed afterwards bursts at the parent's origin). Loose pieces go in `FxBits`: no
   collision bodies, capped per quality, gone within seconds. Make shared textures, meshes and materials
-  once (`Fx.warm`) - never a new material per shot. Nothing visual runs on headless peers (`Fx.off()`) or
+  once (`Fx.warm`, `WarmUp`) - never a new material per shot. Particles go in the group "drifts" (the Last Stand holds them still for a moment). Nothing visual runs on headless peers (`Fx.off()`) or
   practice-bot processes (`MapLife.quiet()`).
 - **People:** `assets/hunters/*.glb` are one skinned mesh with 16 bones, written by
   `tools/blender/rig_hunters.py` from the 1.21.0 models (the look is unchanged). Hands (1.23.0): five fingers with
