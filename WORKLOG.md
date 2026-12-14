@@ -1998,6 +1998,13 @@ Owner: "Do all" (the list of ideas after 1.28.0). This is the part about the wai
 - How it works and what may not be broken: AGENTS.md "Rules of the 1.29.0 features". New smoke scenario LB.
 - Found on the way: a hunter's flashlight bar showed while waiting in the box (gone); the notice for a new "runs the match" promised Enter in the middle of
   a round (not any more); the end of the match said "next match in" although the lobby comes first.
+- **The first time you were a hunter the picture stood still for about 4 s** (Medium and High, 1.28.0 too), right when you pick your tool. A skin
+  effect on the arms made the engine compile every material of the map again. It is off: side by side the arms look the same.
+- After two reviews: your tick stays while the server still builds its map (it went out after 1.5 s and looked lost); Enter during the play of the round
+  counts (it was ignored without a sound); the tape names who is missing and tells the host how to start; "Waiting for the server to load" when only the
+  server is behind; the Match menu no longer uses up its 30 s while nothing counts down, and holds for somebody alone with bots too; whoever takes "ready"
+  back on the round-over screen gives it its time back; a vote's winner is told once, not twice; the photos of a night round are moonlit; names on
+  tags do not vanish behind window glass any more.
 Measured (4 bots, 12 s hiding, 30 s hunting, one window; from the end of a round until the props move, middle): before 37.3 s (32.9 to 40.1); now
 23.9 s when nobody presses anything (23.4 to 25.0), 15.8 s when everybody is ready (12.6 to 17.2).
 Checked: a PC that needs 28 s longer for every map, players who come and go, a listen host with a friend, a host alone with bots, the Match menu left

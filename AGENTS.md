@@ -100,7 +100,8 @@ and shoot props; props disguise themselves as objects on the map and hide.
     Last Stands, stutters). The options behind it (`MatchWatch`): `--observe=FILE.jsonl`, `--film=DIR[,S]`, `--spikes`.
     Its `--countdown -1` uses the game's own countdowns, `--ready` lets every player press the ready key.
   - 1.29.0, lobby: `--bot-ready` (this client presses the ready key as soon as it counts; `=2,5,8` presses it 2, 5 and 8 s after its first map is
-    there, then goes on like the plain one once a round is over; test clients never press it otherwise), `--over-chat=TEXT` (like `--bot-chat`,
+    there, then goes on like the plain one once a round is over; `=map` presses it once in every lobby, 1 s after its map is there; test
+    clients never press it otherwise), `--over-chat=TEXT` (like `--bot-chat`,
     on the first round-over screen), `--open-menu=5 --menu-closes=S` (shut the menu again after S seconds), `--hold-lobby=N` (sample names up
     to N players in the lobby's list), `--hold-ballot` (a sample vote to kick).
   - 1.28.0: `--update-url=http://127.0.0.1:PORT/latest` (the update button asks `tools/release_server.gd` on this PC instead of
@@ -237,7 +238,8 @@ dedicated server. Its address, SSH key and admin password live only on the owner
    Since 1.28.0: UP the update button against a pretend GitHub: breaks off twice, a damaged file, the two programs change places;
    SB a player's PC, then the server, says nothing for 9 s over every map it loads, and nobody is dropped.
    Since 1.29.0: LB the lobby: ready, taken back, somebody away, who was shown as the next hunter hunts, map and night together are one
-   build that the players finish before a slow server, the countdown holds while the Match menu is open.
+   build that the players finish before a slow server, the game's own countdowns (25 s, then 10 s), which hold while the Match menu is open,
+   and a press while the server still builds its map.
    Run one scenario with `-Only A` / `-Only B` / `-Only C` / `-Only E` /
    `-Only L` / `-Only S` / `-Only T` / `-Only G` / `-Only M` / `-Only H` / `-Only I` / `-Only J` /
    `-Only W` / `-Only V` / `-Only K` / `-Only Q` / `-Only R` / `-Only U` / `-Only N` / `-Only F` / `-Only Z` /
@@ -397,14 +399,18 @@ Barrel, Cactus). Keep to it when you add something.
 
 ### Rules of the 1.29.0 features
 - **The lobby (`LobbyDesk`, node `Lobby` of the game).** The server counts in `tick()`; `board` is synced with the phase and is all the screens know.
-  - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and on the round-over screen once the votes are up; again = not yet.
-    Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or without `--autostart`. For whoever runs the match the second
-    press starts at once. Somebody away never blocks it; somebody still loading does for `LOBBY_READY_WAIT`. Practice bots are always ready,
-    dumb `--bot` clients never (unless `--bot-ready`), and bots alone start nothing. Pressed by everybody on the round-over screen it ends early, but
-    never before the play of the round is over and the votes were up for `ROUND_VOTE_LEAST` (`game._seen_enough`).
+  - *Ready:* one key (`start_round`, Enter) for everybody, in the lobby and from the end of a round on; again = not yet (during the play of
+    the round, when no tick is on the screen, it can only say yes). Everybody here ready: the round starts after `LOBBY_READY_COUNTDOWN`, with or
+    without `--autostart`. For whoever runs the match the second press in the lobby starts at once. Somebody away never blocks it; somebody still
+    loading does for `LOBBY_READY_WAIT` (5 s after the server has its map). Practice bots are always ready, dumb `--bot` clients never (unless
+    `--bot-ready`), and bots alone start nothing. Pressed by everybody on the round-over screen it ends early (and gets its time back when somebody
+    takes it back), but never before the play of the round is over and the votes were up for `ROUND_VOTE_LEAST` (`game._seen_enough`).
+  - *A press shows at once* (`_echo`) and stands until the server has answered. While it builds its map it cannot: `board.why` is `BUILD` then, and
+    what the board says about others is old. Players usually finish first, so every line must be true for somebody who already walks around.
   - *Countdown:* 25 s before a match (starts over when somebody joins), `LOBBY_NEXT_COUNTDOWN` between rounds, counted from when the maps
-    are there. It waits for slow PCs up to `LOBBY_LOAD_WAIT` after the server is done; who is later plays when their map is there. It holds while
-    whoever runs the match has Esc > Match open (`menu_open`), `LOBBY_HOLD` seconds per lobby at most.
+    are there. It waits for slow PCs up to `LOBBY_LOAD_WAIT` after the server is done; who is later plays when their map is there. A newcomer between
+    rounds gives everybody a fresh 10 s, and the 20 s are for the whole countdown, not for each newcomer. It holds while whoever runs the match has
+    Esc > Match open (`menu_open`), `LOBBY_HOLD` seconds for one countdown at most; time with the menu open while nothing counts down is free.
   - *Who hunts* is chosen by `pick()` when the lobby opens (`RoundRules.pick_hunters`: fewest turns first, then the lot - whoever just hunted draws after the others, so nobody hunts twice in a row - and whoever touched
     nothing since the last round began only when there are not enough others), again only when somebody joins, leaves or goes away. A
     newcomer draws after the others, so a join hardly ever changes what was shown. `start_round()` uses exactly this list: never choose hunters anywhere else.
@@ -415,7 +421,13 @@ Barrel, Cactus). Keep to it when you add something.
   stands still until its own map is there. A joining client builds nothing until it has heard which map is on (`waits_for_map`).
 - **Words on the hunters' waiting board** have their own places under the tools (`Hud._place_texts`): chat left, loudspeaker and notices in the
   middle, messages (or a vote to kick) right, each the newest lines that fit; who talks goes into the top left corner. Anything new that
-  can come up while the props hide needs a place there too: the board itself fills the rest of the screen.
+  can come up while the props hide needs a place there too: the board itself fills the rest of the screen. Its photos, and the one on the
+  loading card, are day pictures: `MapPhotos.at_night` turns them into moonlight for a night round.
+- **No subsurface scattering** anywhere (`ViewArms` had it on the skin): the first picture with it makes the engine compile every material of the
+  map again, a frozen screen of 4 s the first time somebody hunted. `--spikes` does not show such a stop (the engine caps the frame time):
+  look at the file times of `--film` pictures.
+- **Name tags:** the name lies over its paper by `sorting_offset`, not by `render_priority`. Window glass writes depth, so whatever is drawn after
+  a pane in front of it is gone.
 
 ### Rules of the 1.28.0 features
 - **Update button (`Updater`, `UpdateCard`).** A finished program with a window asks GitHub once when the menu opens (and again after
