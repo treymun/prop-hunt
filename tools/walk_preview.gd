@@ -1,0 +1,354 @@
+extends SceneTree
+## How people walk (1.29.0): contact sheets, film strips and numbers for every direction and speed.
+##   godot --headless --path . -s tools/walk_preview.gd [-- --who=tie|tee|laststand]   (numbers only; ends with "walk check: OK" or FAIL)
+##   godot --path . --resolution 320x200 --position 4000,4000 -s tools/walk_preview.gd -- --out=C:/dir [--who=tie|tee|laststand]
+##       [--sheets=r6,fr9,b3c,...]  12 moments of one stride: from the front, the left side and behind
+##       [--strips="r6>l6,0>f6"]    30 pictures a second through a change (world floor marks show any sliding)
+##       [--view=front|side|back|top] [--cols=12] [--tile=170x290] [--gun=0|1|2|-1]
+## A case is a direction (f, b, l, r or two of them, 0 = standing), a speed in m/s and c for crouched; "t120" turns on the spot by 120 degrees.
+## More letters at the end: o = looking round all the while, w = a wobbly speed (as it comes over the net), j = a jump half a second later.
+
+const TICK := 1.0 / 60.0
+const CASES := ["f1.4", "l1.4", "r1.6c", "f3", "f6", "f9.5", "b3", "b6", "b9.5", "l3", "l6", "l9.5", "r3", "r6", "r9.5", "fl6", "fr6", "bl6", "br6", "fl9.5", "fr9.5", "bl9.5", "br9.5",
+	"f3.3c", "b3.3c", "l3.3c", "r3.3c", "fr3.3c", "bl3.3c", "f6o", "r6o", "l3o", "f6w", "l6w"]
+const CHANGES := ["0>f6", "0>r6", "0>l6", "f6>0", "r6>0", "l6>0", "r6>l6", "l6>r6", "f6>b6", "b6>f6", "f6>r6", "r6>b6", "b6>l6", "l6>f6", "fr6>bl6", "fl9.5>br9.5",
+	"0>t90", "0>t-120", "r3.3c>l3.3c", "0>f3.3c", "f9.5>0", "r3>0"]
+const LIMITS := {
+	"spread": 0.8, # m between the ankles, sideways, at 6 m/s and less
+	"slide": 0.05, # m a foot slides during one step on the floor
+	"sink": 0.03, # m a sole goes into the floor
+	"knee": 62.0, # degrees between where a bent knee and its foot point
+	"twist": 68.0, # degrees between hips and chest
+	"legs": 0.055, # m between the middle lines of the two legs
+	"snap": 0.085, # m a joint's way changes from one 60th of a second to the next, and 0.012 more for each m/s
+}
+
+var _opt := {}
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		_opt[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if not (_opt.has("sheets") or _opt.has("strips")):
+		quit(0 if _check() else 1)
+		return
+	for s in str(_opt.get("sheets", "")).split(",", false):
+		await _sheet(s)
+	for s in str(_opt.get("strips", "")).split(",", false):
+		await _strip(s)
+	quit()
+
+
+func _person(who: String) -> HunterBody:
+	var gun := int(_opt.get("gun", "2" if who == "laststand" else "0"))
+	var b: HunterBody = PropLibrary.make_laststand_visual() if who == "laststand" else PropLibrary.make_hunter_visual(1 if who == "tee" else 0, gun)
+	b.set_gun(gun)
+	b.set_process(false)
+	b._t = 0.0
+	b._blink = 99.0
+	return b
+
+
+## "fr6c" -> {vel: in the person's own axes, crouch, turn}
+static func read_case(s: String) -> Dictionary:
+	var c := {"vel": Vector3.ZERO, "turn": 0.0}
+	for k: String in {"crouch": "c", "round": "o", "wobbly": "w", "jump": "j"}:
+		var letter: String = {"crouch": "c", "round": "o", "wobbly": "w", "jump": "j"}[k]
+		c[k] = s.ends_with(letter)
+		s = s.trim_suffix(letter)
+	if s.begins_with("t"):
+		c["turn"] = deg_to_rad(float(s.substr(1)))
+		return c
+	var d := Vector3.ZERO
+	while s.length() > 0 and not s[0].is_valid_int():
+		d += {"f": Vector3.FORWARD, "b": Vector3.BACK, "l": Vector3.LEFT, "r": Vector3.RIGHT}[s[0]]
+		s = s.substr(1)
+	c["vel"] = d.normalized() * float(s)
+	return c
+
+
+## One person walking about a flat world; `tick` moves them on by a 60th of a second.
+class Walker:
+	var b: HunterBody
+	var at := Vector3.ZERO
+	var yaw := 0.0
+	var turn_left := 0.0
+	var t := 0
+
+	func tick(c: Dictionary) -> void:
+		var by := clampf(turn_left, -TICK * 7.0, TICK * 7.0) # (a quick look round: 400 degrees a second)
+		turn_left -= by
+		yaw += by + (TICK * 2.6 if c["round"] else 0.0)
+		t += 1
+		var vel: Vector3 = c["vel"]
+		if c["wobbly"]:
+			vel = vel.rotated(Vector3.UP, sin(t * 1.7) * 0.08) * (1.0 + 0.12 * sin(t * 2.3))
+		at += Basis(Vector3.UP, yaw) * vel * TICK
+		var up := (t % 60) / 28.0 if c["jump"] else 1.0
+		at.y = 1.1 * (1.0 - (2.0 * up - 1.0) * (2.0 * up - 1.0)) if up < 1.0 else 0.0
+		b.step(TICK, vel + Vector3.UP * ((0.5 - up) * 9.4 if up < 1.0 else 0.0), up < 1.0, 0.0, yaw, c["crouch"])
+
+	func world() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), at)
+
+	func joint(j: int) -> Vector3: # in the person's own axes
+		return b._d[j] * b._j[j]
+
+
+# ------------------------------------------------------------------ numbers
+
+func _check() -> bool:
+	var ok := true
+	var whos: Array = [_opt["who"]] if _opt.has("who") else ["tie", "tee", "laststand"]
+	for who: String in whos:
+		print("[PH] --- %s" % who)
+		var b := _person(who)
+		get_root().add_child(b)
+		for s: String in CASES:
+			ok = _measure(b, s, [read_case(s)]) and ok
+		for s: String in CHANGES:
+			ok = _measure(b, s, Array(s.split(">")).map(func(x: String) -> Dictionary: return read_case(x))) and ok
+		b.free()
+	print("[PH] walk check: %s" % ("OK" if ok else "FAIL"))
+	return ok
+
+
+func _measure(b: HunterBody, label: String, legs: Array) -> bool:
+	var w := Walker.new()
+	w.b = b
+	b.step(TICK, Vector3(0, 0, 99), false, 0.0, 0.0, false) # (put somewhere else: starts afresh)
+	for i in 90:
+		w.tick(legs[0])
+	var m := {"spread": 0.0, "slide": 0.0, "sink": 0.0, "knee": 0.0, "twist": 0.0, "legs": 9.0, "snap": 0.0}
+	var fore := 0.0
+	var steps := 0
+	var touching := 0
+	var where := ""
+	var was := [] # joints of the last two ticks, in the world
+	var held := [null, null] # where each foot's lowest point touched down
+	var slid := [0.0, 0.0]
+	for i in 30 + 150 * legs.size():
+		var now: Dictionary = legs[0] if i < 30 else legs[mini((i - 30) / 150, legs.size() - 1)]
+		if i >= 30 and (i - 30) % 150 == 0 and (i - 30) / 150 < legs.size() and legs.size() > 1:
+			w.turn_left = now["turn"]
+		w.tick(now)
+		var pts := PackedVector3Array()
+		for j: int in [HunterBody.B.HIPS, HunterBody.B.LLL, HunterBody.B.LLR, HunterBody.B.FL, HunterBody.B.FR, HunterBody.B.HEAD, HunterBody.B.HAL, HunterBody.B.HAR]:
+			pts.append(w.joint(j))
+		# the ankles, apart in the person's own axes
+		var gap := pts[4] - pts[3]
+		m["spread"] = maxf(m["spread"], absf(gap.x))
+		fore = maxf(fore, absf(gap.z))
+		# the trunk
+		var hip_yaw := _yaw_of(b._d[HunterBody.B.HIPS].basis)
+		m["twist"] = maxf(m["twist"], rad_to_deg(absf(angle_difference(hip_yaw, _yaw_of(b._d[HunterBody.B.CHEST].basis)))))
+		# the legs do not go through one another
+		var near := 9.0
+		for k in 2:
+			var a := Geometry3D.get_closest_points_between_segments(pts[1] if k else w.joint(HunterBody.B.ULL), pts[3] if k else pts[1], pts[2] if k else w.joint(HunterBody.B.ULR), pts[4] if k else pts[2])
+			near = minf(near, a[0].distance_to(a[1]))
+		touching = touching + 1 if near < LIMITS["legs"] else 0
+		if legs.size() == 1 or touching > 5: # (in the middle of a sudden turn they may brush past each other)
+			m["legs"] = minf(m["legs"], near)
+		for s in 2:
+			var f: int = HunterBody.B.FL if s == 0 else HunterBody.B.FR
+			var hip := w.joint(HunterBody.B.ULL if s == 0 else HunterBody.B.ULR)
+			var knee := pts[1 + s]
+			var ankle := pts[3 + s]
+			# knees bend the way the foot points
+			var line := (ankle - hip).normalized()
+			var out := knee - hip
+			out -= line * out.dot(line)
+			var foot := b._d[f].basis * Vector3.FORWARD
+			foot.y = 0.0
+			out.y = 0.0
+			if out.length() > 0.06 and foot.length() > 0.3:
+				m["knee"] = maxf(m["knee"], rad_to_deg(out.angle_to(foot)))
+			# soles: the lower of toe and heel
+			var toe: Vector3 = b._d[f] * b._toe(f)
+			var heel: Vector3 = b._d[f] * Vector3(b._j[f].x, 0.035, b._j[f].z + 0.06)
+			var low := (toe if toe.y < heel.y else heel)
+			var d := low.y - 0.035
+			m["sink"] = maxf(m["sink"], -d)
+			var spot := w.world() * low
+			if d < 0.012:
+				if held[s] == null:
+					held[s] = [spot, toe.y < heel.y]
+					steps += 1
+					slid[s] = 0.0
+				elif held[s][1] != (toe.y < heel.y): # rolled from heel to toe: the touching point changes, that is no slide
+					held[s] = [spot, toe.y < heel.y]
+				else:
+					slid[s] += Vector2(spot.x - held[s][0].x, spot.z - held[s][0].z).length()
+					held[s][0] = spot
+					m["slide"] = maxf(m["slide"], slid[s])
+			else:
+				held[s] = null
+		# no joint jumps
+		if was.size() == 2:
+			for k in pts.size():
+				var jerk: float = (pts[k] - was[1][k] * 2.0 + was[0][k]).length()
+				if jerk > m["snap"]:
+					m["snap"] = jerk
+					where = "%s at %.2f s, stride %.2f" % [["hips", "left knee", "right knee", "left foot", "right foot", "head", "left hand", "right hand"][k], (i - 30) * TICK, b._phase]
+			was.pop_front()
+		was.append(pts)
+	var bad := []
+	for k: String in m:
+		var over: bool = m[k] < LIMITS[k] if k == "legs" else m[k] > LIMITS[k]
+		if k == "spread" and (legs.size() > 1 or (legs[0]["vel"] as Vector3).length() > 6.5): # (sprinting, or caught by a sudden turn)
+			over = m[k] > LIMITS[k] + 0.15
+		if k == "snap":
+			var most: float = LIMITS[k] + (legs[0]["vel"] as Vector3).length() * 0.012
+			if legs.size() > 1: # (a player's speed changes at once, and the feet on the floor stay behind at once)
+				most = maxf(most, LIMITS[k] + (legs[1]["vel"] as Vector3).length() * 0.012) + ((legs[0]["vel"] as Vector3) - (legs[1]["vel"] as Vector3)).length() * TICK
+			over = m[k] > most
+		if over:
+			bad.append(k)
+	print("[PH] %-12s spread %.2f (fore-aft %.2f)  slide %.3f  sink %.3f  knee %2.0f  twist %2.0f  legs %.3f  snap %.3f (%s)  steps %d %s" % [label, m["spread"], fore, m["slide"],
+		m["sink"], m["knee"], m["twist"], m["legs"], m["snap"], where, steps, "" if bad.is_empty() else "  <-- " + ", ".join(bad)])
+	return bad.is_empty()
+
+
+static func _yaw_of(b: Basis) -> float:
+	var f := b * Vector3.FORWARD
+	return atan2(-f.x, -f.z)
+
+
+# ------------------------------------------------------------------ pictures
+
+func _tile() -> Vector2i:
+	var t := str(_opt.get("tile", "160x215")).split("x")
+	return Vector2i(int(t[0]), int(t[1]))
+
+
+func _sheet(s: String) -> void:
+	var who := str(_opt.get("who", "tie"))
+	var w := Walker.new()
+	w.b = _person(who)
+	var c := read_case(s)
+	var cols := int(_opt.get("cols", "12"))
+	var views: Array = [str(_opt["view"])] if _opt.has("view") else ["front", "side", "back"]
+	var stage := _stage(cols, views.size())
+	stage.add_child(w.b)
+	w.b.visible = false
+	for i in 120:
+		w.tick(c)
+	var want := 0
+	var t := 0
+	while want < 12 and t < 900: # twelve moments, spread evenly over one stride
+		w.tick(c)
+		t += 1
+		var p := w.b._phase
+		if floori(p * 12.0) == want or (c["vel"] as Vector3).length() < 0.1:
+			_place(stage, w, who, want % cols, views, want / cols * views.size())
+			want += 1
+	await _shoot(stage, "%s/%s_%s.png" % [_opt["out"], who, s])
+
+
+func _strip(s: String) -> void:
+	var who := str(_opt.get("who", "tie"))
+	var w := Walker.new()
+	w.b = _person(who)
+	var legs := Array(s.split(">")).map(func(x: String) -> Dictionary: return read_case(x))
+	var cols := int(_opt.get("cols", "12"))
+	var count := int(_opt.get("count", "24"))
+	var view := str(_opt.get("view", "front"))
+	var stage := _stage(cols, ceili(float(count) / cols))
+	stage.add_child(w.b)
+	w.b.visible = false
+	for i in 90 + int(_opt.get("late", "0")):
+		w.tick(legs[0])
+	for i in count:
+		if i == 3 and legs.size() > 1:
+			w.turn_left = legs[1]["turn"]
+		_place(stage, w, who, i % cols, [view], i / cols)
+		for k in 2:
+			w.tick(legs[0] if i < 3 else legs[-1])
+	await _shoot(stage, "%s/%s_strip_%s_%s.png" % [_opt["out"], who, s.replace(">", "_"), view])
+
+
+const WIDE := 1.55 # metres one tile shows
+
+func _high() -> float:
+	return WIDE * _tile().y / _tile().x
+
+
+func _stage(cols: int, rows: int) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = Vector2i(_tile().x * cols, _tile().y * rows)
+	v.own_world_3d = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	get_root().add_child(v)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.62, 0.66, 0.7)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.85, 0.9, 1.0)
+	env.environment.ambient_light_energy = 0.7
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	v.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, 28, 0)
+	sun.light_energy = 1.5
+	v.add_child(sun)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = _high() * rows
+	cam.position = Vector3(WIDE * cols * 0.5, -_high() * rows * 0.5, 30.0)
+	cam.far = 80.0
+	v.add_child(cam)
+	cam.current = true
+	return v
+
+
+## The walker as they are now, in column `col`, once for each view (from row `row` on), with marks on the floor of their world.
+func _place(stage: SubViewport, w: Walker, who: String, col: int, views: Array, row: int) -> void:
+	for k in views.size():
+		var holder := Node3D.new()
+		stage.add_child(holder)
+		holder.position = Vector3(WIDE * (col + 0.5), -_high() * (row + k + 1) + 0.16 + w.at.y * 0.4, 0)
+		holder.rotation = {"front": Vector3(0, PI, 0), "side": Vector3(0, PI * 0.5, 0), "back": Vector3.ZERO, "top": Vector3(PI * 0.5, 0, 0)}[views[k]]
+		if views[k] == "top":
+			holder.position.y += _high() * 0.42
+		elif views[k] != "side":
+			holder.rotate_object_local(Vector3.RIGHT, 0.14 if views[k] == "front" else 0.0) # (a little from above)
+		var b := _person(who)
+		holder.add_child(b)
+		if w.b.gun_kind >= 0:
+			Weapons.work(b.gun, HunterBody.work_curve(w.b._pump))
+		b.mirror(w.b)
+		var inv := Transform3D(Basis(Vector3.UP, w.yaw), w.at).affine_inverse()
+		for x in range(-3, 4):
+			for z in range(-3, 4):
+				var spot := Vector3(snappedf(w.at.x, 0.5) + x * 0.5, w.at.y * 0.6, snappedf(w.at.z, 0.5) + z * 0.5)
+				var here := inv * spot
+				if Vector2(here.x, here.z).length() > 0.72:
+					continue
+				var dot := MeshInstance3D.new()
+				var box := BoxMesh.new()
+				box.size = Vector3(0.07, 0.012, 0.07)
+				dot.mesh = box
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = Color(0.85, 0.2, 0.15) if posmod(roundi(spot.x * 2.0) + roundi(spot.z * 2.0), 2) == 0 else Color(0.15, 0.3, 0.8)
+				dot.material_override = mat
+				dot.position = here
+				dot.rotation.y = -w.yaw
+				holder.add_child(dot)
+
+
+func _shoot(stage: SubViewport, path: String) -> void:
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	stage.get_texture().get_image().save_png(path)
+	print("[PH] wrote ", path)
+	stage.queue_free()
+	await process_frame
