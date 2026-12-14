@@ -636,7 +636,7 @@ static func _ribbon_node(parent: Node, color: Color, width: float) -> MeshInstan
 # ------------------------------------------------------------------ props
 
 ## Bits of the prop's own material knocked off at a point.
-static func prop_bits(parent: Node, at: Vector3, dir: Vector3, id: int, amount: int, speed := 2.6, look: Array = [], size := 1.0) -> void:
+static func prop_bits(parent: Node, at: Vector3, dir: Vector3, id: int, amount: int, speed := 2.6, look: Array = [], size := 1.0, dust := 0.4) -> void:
 	if off() or id < 0:
 		return
 	var col: Color = PropFeel.bit_color(id) if look.is_empty() else look[1]
@@ -650,7 +650,8 @@ static func prop_bits(parent: Node, at: Vector3, dir: Vector3, id: int, amount: 
 	if mat == "metal":
 		emit(parent, at, bit_mesh("spark"), {"amount": amount, "life": 0.3, "dir": back, "spread": 50.0, "vel": Vector2(3, 7),
 			"scale": Vector2(0.6, 1.3) * size, "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.1, 0.0)]})
-	smoke(parent, at, 3, 0.22, Color(col.lerp(Color(0.8, 0.78, 0.74), 0.7), 0.4), 0.7, 0.2, 0.5)
+	if dust > 0.0:
+		smoke(parent, at, 3, 0.22 * size, Color(col.lerp(Color(0.8, 0.78, 0.74), 0.7), dust), 0.7, 0.2, 0.5)
 
 
 ## Loads the pieces prop `id` breaks into (1.29.0: cut beforehand, see PropBreak). Keep what comes back for as long as the prop may break.
@@ -677,6 +678,13 @@ static func shutdown() -> void:
 	PropBreak.shutdown()
 
 
+## The dust a breaking prop gives off, and how thick: plaster and wood a little, metal, plastic and glass next to none.
+const BREAK_DUST := {
+	"wood": Color(0.7, 0.58, 0.42, 0.2), "ceramic": Color(0.82, 0.8, 0.76, 0.22), "plant": Color(0.4, 0.31, 0.22, 0.22), "paper": Color(0.74, 0.66, 0.54, 0.14),
+	"cloth": Color(0.78, 0.75, 0.7, 0.16), "glass": Color(0.8, 0.82, 0.82, 0.07), "plastic": Color(0.7, 0.69, 0.67, 0.08), "metal": Color(0.55, 0.53, 0.5, 0.09),
+}
+
+
 ## The prop flies apart: its pieces (PropBreak), bits of its material, dust. All of it is gone within about two seconds, so no piece can be
 ## taken for a prop. `at` = where it was hit (INF = its middle), `dir` = which way the hit went (a blast: from the grenade to the prop),
 ## `how` = "bullet", "shot" or "blast", `power` 0..1.
@@ -688,6 +696,7 @@ static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, lab
 	var span := clampf(s.length() * 0.5, 0.2, 1.4)
 	var kit := PropBreak.kit(id)
 	var pieces := PropBreak.start(parent, kit, xf, at, dir, how, power, label)
+	print("[PH] %s broke into %d pieces" % [PropLibrary.prop_name(id), pieces.count() if pieces else 0])
 	# crumbs of whatever the pieces are made of, smaller for small things
 	var bits := FxBits.of(parent)
 	var size := clampf(s.length() / 1.1, 0.35, 1.0)
@@ -700,8 +709,15 @@ static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, lab
 		var v := (from - c) / span * 1.6 + Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * randf_range(0.9, 2.6) + flat
 		bits.add(b, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), from), v, randf_range(1.4, 2.0), 0.02, 0.35, 14.0)
 	var hit := c if at == Vector3.INF else at
-	prop_bits(parent, hit, Vector3.DOWN, id, 18, 4.5, PropBreak.crumb(kit, -1, xf.affine_inverse() * hit), size)
-	smoke(parent, c, 8, span * 1.1, Color(0.82, 0.79, 0.74, 0.5), 0.9, 0.3, span * 1.6)
+	prop_bits(parent, hit, Vector3.DOWN, id, 18, 4.5, PropBreak.crumb(kit, -1, xf.affine_inverse() * hit), size, 0.0)
+	# a breath of dust along its edges and over the floor, of what it is made of: thin, low and soon gone, or it hides the pieces and the person
+	var dust: Color = BREAK_DUST.get(PropFeel.material(id), BREAK_DUST["metal"])
+	var r := clampf(maxf(s.x, s.z) * 0.5, 0.08, 1.0)
+	for low: bool in [true, false]:
+		var o := {"amount": 7, "life": 0.5, "dir": Vector3.UP, "spread": 88.0 if low else 60.0, "vel": Vector2(r * 1.2, r * 2.6), "damp": 4.0, "grav": Vector3(0, 0.1, 0),
+			"scale": Vector2(r * 0.45, r * 0.8), "grow": Vector2(0.5, 1.5), "spin": 30.0,
+			"ramp": [Color(dust, 0.0), dust, Color(dust, dust.a * 0.5), Color(dust, 0.0)], "box": Vector3(s.x * 0.5, 0.02, s.z * 0.5) if low else s * 0.45}
+		emit(parent, xf.origin + Vector3.UP * 0.06 if low else c + flat * 0.05, quad("smoke"), o)
 	return pieces
 
 
@@ -801,7 +817,10 @@ static func warm(parent: Node3D, night := false) -> void:
 	ambient = 0.34 if night else 0.95
 	if _mesh.has("smoke"):
 		((_mesh["smoke"] as QuadMesh).material as StandardMaterial3D).albedo_color = Color(ambient, ambient, ambient * 1.04)
-	if off() or _warmed == Materials.quality():
+	if off():
+		return
+	PropBreak._insides() # (shutdown lets go of it, so every game has to fetch it again)
+	if _warmed == Materials.quality():
 		return
 	_warmed = Materials.quality()
 	Sfx.ready_for_fight()
@@ -840,7 +859,7 @@ static func warm(parent: Node3D, night := false) -> void:
 	var sniper := PropLibrary.make_laststand_visual()
 	holder.add_child(sniper)
 	sniper.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at)
-	for slot in PropLibrary.HUNTER_MODELS.size() + 1: # and whoever falls out of the first prop that is found, fading: that froze the picture for a second
+	for slot in PropLibrary.HUNTER_MODELS.size() + 1: # and whoever falls out of the first prop that is found, already fading (compiling that look took a second in a test)
 		var who := PropLibrary.make_lobby_visual(slot)
 		holder.add_child(who)
 		who.mesh.transparency = 0.5

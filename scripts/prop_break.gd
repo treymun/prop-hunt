@@ -57,7 +57,7 @@ uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float bump = 0.0;
 uniform float bump_scale = 1.0;
 uniform sampler2DArray insides : source_color, filter_linear_mipmap, repeat_enable;
-const float METAL[16] = float[](0.0, 0.0, 0.85, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+const float METAL[16] = float[](0.0, 0.0, 0.6, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 const float SHINE[16] = float[](0.5, 0.25, 0.6, 0.45, 0.1, 0.1, 0.4, 0.5, 0.15, 0.15, 0.1, 0.5, 0.15, 0.5, 0.35, 0.8);
 varying flat int layer;
 varying vec3 spot; // in the whole prop, for the fine grain
@@ -146,6 +146,7 @@ static var _shader_: Shader
 static var _insides_: TextureLayered
 
 const KEEP := 10
+const SPOTS := 5
 
 var _n := 0
 var _data: BreakData
@@ -159,10 +160,19 @@ var _pts: Array[PackedVector3Array] = []
 var _size := PackedFloat32Array()
 var _size_was := PackedFloat32Array()
 var _ends := PackedFloat32Array() # when each piece starts to go
-var _floor: Array[Plane] = [] # what is under it
-var _floor_at := PackedVector3Array() # where we asked last
+var _floor: Array[Plane] = [] # what is under it: SPOTS a piece, under its middle and under both ends and both sides of a big one
+var _floor_at := PackedVector3Array() # where we last asked under all of them
 var _wall: Array[Plane] = [] # what it runs into
 var _wall_for := PackedFloat32Array()
+var _beside: Array[Vector3] = [] # the ways to the walls right beside the prop
+var _side: Array[Plane] = [] # how far each piece is from them (_beside.size() a piece)
+var _side_for := PackedFloat32Array()
+var _along: Array[Vector3] = [] # half its length, half its width (as it sat in the prop)
+var _across: Array[Vector3] = []
+var _thin: Array[Vector3] = [] # the way a flat piece is thin, zero for the others
+var _push := PackedVector3Array() # m/s it moves on to make room for the person, on top of how it flies
+var _aside := PackedInt32Array() # to which side of them it goes: 1, -1, 0 = not asked yet
+var _falls := PackedFloat32Array() # s it has been made to fall over
 var _still := PackedByteArray()
 var _mats: Array[ShaderMaterial] = []
 var _age := 0.0
@@ -171,6 +181,8 @@ var _bend := 0.0
 var _tick := 0
 var _who: HunterBody # who tumbles out: pieces keep off them, and out of the line from the camera to them
 var _who_at: Array[Vector3] = [] # their hips and head
+var _view := Basis() # from the camera to them: x = left, y = up, z = the way there
+var _view_box := Rect2() # what they cover as seen from there, in metres a metre away
 
 
 # ------------------------------------------------------------------ the pieces, ready in time
@@ -214,13 +226,16 @@ static func _pieces(k: Kit) -> BreakData:
 	return k.data
 
 
-## What flies about between the pieces of prop `k`: [style, colour, where in the prop]. Any one of them by number, or (-1) the one at `near`.
+## What flies about between the pieces of prop `k`: [style, colour, where in the prop]. Any of the bigger ones (number >= 0), or (-1) the one at `near`.
 static func crumb(k: Kit, number: int, near := Vector3.ZERO) -> Array:
 	var d := _pieces(k)
 	if d == null or d.stuff.is_empty():
 		return [PropFeel.bit_style(k.id), PropFeel.bit_color(k.id), PropLibrary.size(k.id) * Vector3(0, 0.5, 0)]
 	var i := number % d.stuff.size()
-	if number < 0:
+	if number >= 0: # (the bigger of two: mostly what the prop is mostly made of, seldom its eyes or its foot)
+		var j := randi() % d.stuff.size()
+		i = j if d.mass[j] > d.mass[i] else i
+	else:
 		i = 0
 		for j in d.centre.size():
 			if d.centre[j].distance_to(near) - d.reach[j] * 0.5 < d.centre[i].distance_to(near) - d.reach[i] * 0.5:
@@ -332,6 +347,10 @@ func keep_off(who: HunterBody) -> void:
 	_who = who
 
 
+func count() -> int:
+	return _n
+
+
 ## Everything that is still flying goes away at once (new map, a film starts).
 static func clear(parent: Node) -> void:
 	for c in parent.get_children():
@@ -346,7 +365,10 @@ func _launch(xf: Transform3D, size: Vector3, at: Vector3, dir: Vector3, how: Str
 	var q := xf.basis.get_rotation_quaternion()
 	var mid := Vector3(0, size.y * 0.5, 0)
 	var big := size.length()
-	var hit := q * mid if at == Vector3.INF else at - xf.origin
+	var hit := q * mid
+	if at != Vector3.INF: # (never beside it: lag, a hit on something that stands out)
+		var room := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+		hit = q * (q.inverse() * (at - xf.origin)).clamp(room.position, room.end)
 	var way := dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
 	var heavy := 0.0
 	for i in _n:
@@ -361,6 +383,9 @@ func _launch(xf: Transform3D, size: Vector3, at: Vector3, dir: Vector3, how: Str
 	_size_was.resize(_n)
 	_ends.resize(_n)
 	_wall_for.resize(_n)
+	_push.resize(_n)
+	_aside.resize(_n)
+	_falls.resize(_n)
 	_still.resize(_n)
 	for i in _n:
 		var c := _data.centre[i]
@@ -397,11 +422,27 @@ func _launch(xf: Transform3D, size: Vector3, at: Vector3, dir: Vector3, how: Str
 		_rot.append(q)
 		_rot_was.append(q)
 		_pts.append(_data.points.slice(i * BreakData.POINTS, (i + 1) * BreakData.POINTS))
+		var lie := Quaternion(_data.bow_turn[i].x, _data.bow_turn[i].y, _data.bow_turn[i].z, _data.bow_turn[i].w)
+		_along.append(lie * Vector3(_data.bow_shape[i].x, 0, 0))
+		_across.append(lie * Vector3(0, _data.bow_shape[i].y, 0))
+		var thin := lie * Vector3.BACK
+		var thick := 0.0
+		for c2 in _pts[i]:
+			thick = maxf(thick, absf(c2.dot(thin)))
+		_thin.append(thin if thick < _data.bow_shape[i].y * 0.4 else Vector3.ZERO)
+		var leaf := q * _thin[i] # which way it faces
+		if _thin[i] != Vector3.ZERO and absf(leaf.y) < 0.6 and maxf(absf((q * _along[i]).y), absf((q * _across[i]).y)) > 0.22:
+			# the side of a box opens outwards like a petal: standing, it would hide whoever falls out
+			var over := Vector3(leaf.x, 0, leaf.z).normalized()
+			if over.dot(out + push * 0.02) < 0.0:
+				over = -over
+			_spin[i] = _spin[i] * 0.3 + Vector3.UP.cross(over) * rng.randf_range(PH.BREAK_OPEN * 0.8, PH.BREAK_OPEN * 1.25)
 		_size[i] = 1.0
 		_size_was[i] = 1.0
 		# the small ones go first; the last is gone at _life
 		_ends[i] = _life - PH.BREAK_FADE - rng.randf_range(0.0, 0.35) * (1.0 - clampf(_data.reach[i] / maxf(big * 0.4, 0.05), 0.0, 1.0)) - rng.randf_range(0.0, 0.12)
-		_floor.append(Plane(Vector3.UP, 0.0))
+		for k in SPOTS:
+			_floor.append(Plane(Vector3.UP, 0.0))
 		_floor_at[i] = Vector3.INF
 		_wall.append(Plane(Vector3.UP, -100.0))
 		rest.append(Vector4(c.x, c.y, c.z, 0))
@@ -418,34 +459,80 @@ static func _filled(a: PackedVector4Array) -> PackedVector4Array:
 
 
 func _ask_walls() -> void:
+	var mid := Vector3.UP * 0.1
+	for p in _pos:
+		mid.y = maxf(mid.y, minf(p.y, 1.0))
+	var far := 0.0
 	for i in _n:
-		_ask_floor(i)
-		_ask_wall(i, 0.25)
+		far = maxf(far, Vector2(_pos[i].x, _pos[i].z).length() + _data.reach[i])
+	for k in 8:
+		var way := Vector3(sin(k * TAU / 8.0), 0, cos(k * TAU / 8.0))
+		var hit := _ray(mid, mid + way * (far + 0.8))
+		if hit.is_empty() or absf((hit["normal"] as Vector3).y) > 0.3:
+			continue
+		var to := -(hit["normal"] as Vector3)
+		if _beside.size() < 4 and not _beside.any(func(b: Vector3) -> bool: return b.dot(to) > 0.95):
+			_beside.append(to)
+	_side.resize(_n * _beside.size())
+	_side_for.resize(_n * _beside.size())
+	for i in _n:
+		_ask_floors(i)
+		_ask_wall(i, 0.1)
+		for k in _beside.size():
+			_ask_side(i, k)
 
 
-func _ask_floor(i: int) -> void:
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	var here := global_position
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(here + from, here + to, PH.LAYER_WORLD))
+
+
+## How many places under piece `i` count: a small one has the same floor everywhere.
+func _spots(i: int) -> int:
+	return SPOTS if _data.reach[i] > 0.2 else 1
+
+
+func _ask_floors(i: int) -> void:
 	_floor_at[i] = _pos[i]
-	var up := 0.05 + clampf(-_floor[i].distance_to(_pos[i]), 0.0, 1.0) # (a fast one may have its middle under the floor for a moment: look from above it)
-	var q := PhysicsRayQueryParameters3D.create(global_position + _pos[i] + Vector3.UP * up, global_position + _pos[i] + Vector3.DOWN * 6.0, PH.LAYER_WORLD)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	for k in _spots(i):
+		_ask_floor(i, k)
+
+
+## What is under piece `i`: under its middle (k = 0), its ends, its sides. A board over the edge of a table has the table under one end only.
+func _ask_floor(i: int, k: int) -> void:
+	var at := _pos[i]
+	if k > 0:
+		at += _rot[i] * ((_along[i] if k < 3 else _across[i]) * (0.85 if k % 2 == 1 else -0.85))
+	var known := _floor[i * SPOTS + k]
+	var up := 0.05 + clampf(-known.distance_to(at), 0.0, 1.0) # (a fast one may be under the floor for a moment: look from above it)
+	var hit := _ray(at + Vector3.UP * up, at + Vector3.DOWN * 6.0)
 	if hit.is_empty():
-		_floor[i] = Plane(Vector3.UP, -100.0)
+		known = Plane(Vector3.UP, -100.0)
 	elif (hit["normal"] as Vector3).y > 0.3: # (inside something: what we knew stays)
-		_floor[i] = Plane(hit["normal"], (hit["position"] as Vector3) - global_position)
+		known = Plane(hit["normal"], (hit["position"] as Vector3) - global_position)
+	_floor[i * SPOTS + k] = known
 
 
 ## Is there something in the way of piece `i` within the next `ahead` seconds?
 func _ask_wall(i: int, ahead: float) -> void:
-	var v := _vel[i]
+	var v := _vel[i] + _push[i]
 	var l := v.length()
-	if l < 0.3:
+	if l < 0.2:
 		return
-	var from := global_position + _pos[i]
-	var q := PhysicsRayQueryParameters3D.create(from, from + v * (ahead + _data.reach[i] / l), PH.LAYER_WORLD)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := _ray(_pos[i], _pos[i] + v * (ahead + _data.reach[i] / l))
 	if not hit.is_empty() and (hit["normal"] as Vector3).y < 0.7 and (hit["normal"] as Vector3).dot(v) < 0.0:
 		_wall[i] = Plane(hit["normal"], (hit["position"] as Vector3) - global_position)
-		_wall_for[i] = 0.5
+		_wall_for[i] = 0.3
+
+
+## How far is piece `i` from the `k`th wall beside the prop? (One that slides along it or turns does not run into it, but its corners do.)
+func _ask_side(i: int, k: int) -> void:
+	var j := i * _beside.size() + k
+	var hit := _ray(_pos[i], _pos[i] + _beside[k] * (_data.reach[i] + 0.1))
+	_side_for[j] = 0.0
+	if not hit.is_empty() and (hit["normal"] as Vector3).dot(_beside[k]) < -0.7:
+		_side[j] = Plane(hit["normal"], (hit["position"] as Vector3) - global_position)
+		_side_for[j] = 0.1
 
 
 func _physics_process(delta: float) -> void:
@@ -464,16 +551,18 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_who) and _age > 0.05:
 		for bone: String in ["Hips", "Head"]:
 			_who_at.append(_who.sk.global_transform * _who.sk.get_bone_global_pose(_who.sk.find_bone(bone)).origin - global_position)
+		if eye != Vector3.INF:
+			_look_at_them(eye)
 	for i in _n:
 		_was[i] = _pos[i]
 		_rot_was[i] = _rot[i]
 		_size_was[i] = _size[i]
 		if _age > _ends[i]:
 			_size[i] = clampf(1.0 - (_age - _ends[i]) / PH.BREAK_FADE, 0.0, 1.0)
+		if eye != Vector3.INF:
+			_make_room(i, eye, dt)
 		if _still[i] == 0:
 			_fly(i, dt)
-		if eye != Vector3.INF:
-			_step_aside(i, eye, dt)
 	_fit()
 
 
@@ -484,34 +573,60 @@ func _fly(i: int, dt: float) -> void:
 	v.y -= 9.8 * dt
 	v *= maxf(1.0 - float(kind[2]) * dt, 0.0)
 	w *= maxf(1.0 - (0.4 + float(kind[2]) * 0.6) * dt, 0.0)
-	var p := _pos[i] + v * dt
+	_vel[i] = v
+	var step := (v + _push[i]) * dt
+	var reach := _data.reach[i]
+	if (_tick + i) % 4 == 0 or step.length() > minf(reach, 0.06): # (a fast one every time: it must not jump through)
+		_ask_wall(i, 0.08)
+	var p := _pos[i] + step
 	var turn := w.length()
 	if turn > 0.01:
 		_rot[i] = (Quaternion(w / turn, turn * dt) * _rot[i]).normalized()
-	_vel[i] = v
-	if (_tick + i) % 4 == 0:
-		_ask_wall(i, 0.1)
-	if (p - _floor_at[i]).length_squared() > 0.04 and (_tick + i) % 2 == 0:
-		_ask_floor(i)
+	var spots := _spots(i)
+	_ask_floor(i, (_tick + i) % spots if spots > 1 else 0)
+	var walls := _beside.size()
+	if walls > 0:
+		_ask_side(i, (_tick + i) % walls)
 	_wall_for[i] -= dt
-	var reach := _data.reach[i]
 	var k2 := maxf(_data.spread[i] * _data.spread[i], 0.0004)
-	for side in 2:
-		if side == 1 and _wall_for[i] <= 0.0:
-			break
-		var plane: Plane = _floor[i] if side == 0 else _wall[i]
-		var high := plane.distance_to(p)
-		if high > reach or high < -1.0:
+	var pts := PackedVector3Array()
+	var stands := false
+	var leans := Vector3.ZERO # away from the wall it touches
+	var feet := PackedVector3Array()
+	var ends := _rot[i] * _along[i]
+	var flanks := _rot[i] * _across[i]
+	for side in walls + 2: # the floor, what it runs into, the walls beside it
+		if side == 1 and _wall_for[i] <= 0.0 or side > 1 and _side_for[i * walls + side - 2] <= 0.0:
 			continue
-		var pts: PackedVector3Array = Transform3D(Basis(_rot[i]), Vector3.ZERO) * _pts[i]
-		var n := plane.normal
-		var deep := 0.0
-		var feet := PackedVector3Array()
-		for r in pts:
-			var h := high + n.dot(r)
-			if h > 0.004:
+		var plane: Plane = _floor[i * SPOTS] if side == 0 else (_wall[i] if side == 1 else _side[i * walls + side - 2])
+		if side > 0:
+			var off := plane.distance_to(p)
+			if off < 0.01 and off > -1.0: # its middle never gets behind a wall
+				p += plane.normal * (0.01 - off)
+			elif off > reach or off < -1.0:
 				continue
-			feet.append(r)
+		elif spots == 1 and (plane.distance_to(p) > reach or plane.distance_to(p) < -1.0):
+			continue
+		if pts.is_empty():
+			pts = Transform3D(Basis(_rot[i]), Vector3.ZERO) * _pts[i]
+		var deep := 0.0
+		var n := plane.normal
+		for r in pts:
+			if side == 0 and spots > 1: # the floor under this corner
+				var a := r.dot(ends) / maxf(ends.length_squared(), 0.0001)
+				var b := r.dot(flanks) / maxf(flanks.length_squared(), 0.0001)
+				var k := 0
+				if maxf(absf(a), absf(b)) > 0.45:
+					k = (1 if a > 0.0 else 2) if absf(a) > absf(b) else (3 if b > 0.0 else 4)
+				plane = _floor[i * SPOTS + k]
+				n = plane.normal
+			var h := plane.distance_to(p + r)
+			if h > 0.004 or h < -0.6:
+				continue
+			if side == 0:
+				feet.append(r)
+			else:
+				leans = n
 			deep = minf(deep, h)
 			var u := v + w.cross(r)
 			var into := u.dot(n)
@@ -529,15 +644,33 @@ func _fly(i: int, dt: float) -> void:
 					var f := minf(float(kind[1]) * j, speed / (1.0 + rt.length_squared() / k2))
 					v -= t * f
 					w -= rt * (f / k2)
-		if not feet.is_empty():
-			p -= n * deep * 0.6
-			w *= maxf(1.0 - 5.0 * dt, 0.0)
-			v *= maxf(1.0 - 1.2 * dt, 0.0)
-			if side == 0 and v.length() < 0.5 and w.length() < 1.5:
-				var tips := _tips(feet, n, _data.spread[i] * 0.15)
-				if tips != Vector3.ZERO: # standing on its edge: over it goes
-					w += n.cross(tips) * 9.0 * dt
-				elif v.length() < 0.35 and w.length() < 1.2:
+		p -= n * deep * 0.6
+		stands = side == 0 and not feet.is_empty() or stands
+	if stands:
+		var flat := _rot[i] * _thin[i]
+		var upright := absf(flat.y) < 0.8 if _thin[i] != Vector3.ZERO else absf(ends.y) > 0.25
+		upright = upright and _falls[i] < 0.9 # (something round, or wedged in, cannot)
+		if upright: # a sheet on its edge, or anything that stands taller than half a metre: over it goes
+			var over := flat if flat.y < 0.0 else -flat # the way its top goes
+			if _thin[i] == Vector3.ZERO:
+				over = Vector3(ends.x, 0, ends.z) * signf(ends.y)
+				over = (over if over.length() > 0.02 else flanks).normalized()
+			if leans.dot(over) < -0.1: # (off the wall, into the room)
+				over = -over
+			w += Vector3.UP.cross(over) * PH.BREAK_FALL * dt
+			_falls[i] += dt
+		var calm := 1.0 + maxf(_age - 0.8, 0.0) * 4.0 # (all must lie still before they go)
+		w *= maxf(1.0 - (1.0 if upright else 5.0 * calm) * dt, 0.0)
+		v *= maxf(1.0 - 1.2 * calm * dt, 0.0)
+		if v.length() < 0.5 and w.length() < 1.5 and not upright:
+			var tips := _tips(feet, Vector3.UP, _data.spread[i] * 0.15) if leans == Vector3.ZERO else Vector3.ZERO
+			if tips != Vector3.ZERO: # standing on a corner, or half over the edge of a table
+				w += Vector3.UP.cross(tips) * 9.0 * dt
+			elif v.length() < 0.35 and w.length() < 1.2 and _push[i].length_squared() < 0.01:
+				if _floor_at[i].distance_squared_to(p) > 0.0001: # is all of that still under it?
+					_pos[i] = p
+					_ask_floors(i)
+				else:
 					_still[i] = 1
 	_pos[i] = p
 	_vel[i] = v
@@ -560,40 +693,68 @@ static func _tips(feet: PackedVector3Array, n: Vector3, firm: float) -> Vector3:
 	return out
 
 
-## The one who tumbles out must stay in the picture: a piece on top of them or between them and the camera slides off to the side, one right
-## at the camera shrinks.
-func _step_aside(i: int, eye: Vector3, dt: float) -> void:
-	var r := _data.reach[i]
+## Where the one who fell out is, as the camera sees them.
+func _look_at_them(eye: Vector3) -> void:
+	var way := (_who_at[0] + _who_at[1]) * 0.5 - eye
+	if way.length() < 0.4:
+		way = Vector3.FORWARD * 0.4
+	way = way.normalized()
+	var left := Vector3.UP.cross(way)
+	left = left.normalized() if left.length() > 0.05 else Vector3.RIGHT
+	_view = Basis(left, way.cross(left), way)
+	for k in _who_at.size():
+		var q := (_who_at[k] - eye) * _view # (how far left, up and away)
+		var at := Vector2(q.x, q.y) / maxf(q.z, 0.3)
+		var body := Rect2(at, Vector2.ZERO).grow(0.2 / maxf(q.z, 0.3))
+		_view_box = body if k == 0 else _view_box.merge(body)
+
+
+## The one who tumbles out must stay in the picture: a piece on top of them or between them and the camera moves off to the side, one right
+## at the camera shrinks. (_fly moves it, so that it stops at walls.)
+func _make_room(i: int, eye: Vector3, dt: float) -> void:
+	var reach := _data.reach[i]
 	var near := _pos[i].distance_to(eye)
-	if near < r + 0.45:
-		_size[i] = minf(_size[i], clampf((near - 0.25) / (r + 0.2), 0.0, 1.0))
-	if _who_at.is_empty():
-		return
-	var off := _pos[i] - Geometry3D.get_closest_point_to_segment(_pos[i], _who_at[0], _who_at[1])
-	_slide(i, off, r * 0.6 + 0.22, (_who_at[1] - _who_at[0]).cross(Vector3.UP), dt)
-	for to in _who_at:
-		var line := to - eye
-		var l := line.length()
-		if l < 0.5 or l > 12.0:
-			continue
-		line /= l
-		var along := (_pos[i] - eye).dot(line)
-		if along > 0.3 and along < l - 0.1:
-			off = _pos[i] - eye - line * along
-			_slide(i, off - Vector3.UP * minf(off.y, 0.0), r * 0.7 + 0.3 * along / l, line.cross(Vector3.UP), dt) # (never into the floor)
+	if near < reach + 0.45:
+		_size[i] = minf(_size[i], clampf((near - 0.25) / (reach + 0.2), 0.0, 1.0))
+	var want := Vector3.ZERO
+	if not _who_at.is_empty() and near < 12.0 and reach > 0.07: # (crumbs hide nobody)
+		var off := _pos[i] - Geometry3D.get_closest_point_to_segment(_pos[i], _who_at[0], _who_at[1])
+		var room := minf(reach * 0.5, 0.35) + 0.2
+		if off.length() < room:
+			var flat := Vector3(off.x, 0, off.z)
+			want = (flat.normalized() if flat.length() > 0.03 else _view.x * (1.0 if i % 2 == 0 else -1.0)) * (room - off.length()) * 8.0
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		var top := -INF
+		for c in Transform3D(Basis(_rot[i]), _pos[i]) * _pts[i]:
+			var q := (c - eye) * _view
+			if q.z > 0.15:
+				q = Vector3(q.x / q.z, q.y / q.z, q.z)
+				lo = lo.min(q)
+				hi = hi.max(q)
+				top = maxf(top, c.y)
+		var them := minf(((_who_at[0] - eye) * _view).z, ((_who_at[1] - eye) * _view).z)
+		if lo.z < them and top > minf(_who_at[0].y, _who_at[1].y) and Rect2(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y).intersects(_view_box):
+			var away := (lo.z + hi.z) * 0.5
+			var go_left := (_view_box.end.x - lo.x) * away
+			var go_right := (hi.x - _view_box.position.x) * away
+			if _aside[i] == 0:
+				_aside[i] = 1 if go_left < go_right else -1
+			if _blocked(i, _view.x * _aside[i]) and not _blocked(i, _view.x * -_aside[i]):
+				_aside[i] = -_aside[i]
+			want += _view.x * _aside[i] * clampf((go_left if _aside[i] > 0 else go_right) * 6.0, 0.5, PH.BREAK_ASIDE)
+	_push[i] = _push[i].lerp(want.limit_length(PH.BREAK_ASIDE), minf(12.0 * dt, 1.0))
+	if want != Vector3.ZERO:
+		_still[i] = 0
 
 
-## `off` = how far piece `i` is from where it is in the way; it moves on until that is `room`.
-func _slide(i: int, off: Vector3, room: float, flank: Vector3, dt: float) -> void:
-	var d := off.length()
-	if d >= room:
-		return
-	var left := flank.normalized() if flank.length_squared() > 0.001 else Vector3.RIGHT
-	var side := off / d if d > 0.03 else left * (1.0 if i % 2 == 0 else -1.0)
-	if absf(side.y) > 0.8: # up is the long way round for a board: left or right
-		side = (side + left * (1.0 if off.dot(left) >= 0.0 else -1.0)).normalized()
-	_pos[i] += side * minf((room - d) * 9.0, 5.0) * dt
-	_still[i] = 0
+## Does piece `i` touch a wall that way?
+func _blocked(i: int, way: Vector3) -> bool:
+	for k in _beside.size():
+		var j := i * _beside.size() + k
+		if _side_for[j] > 0.0 and _beside[k].dot(way) > 0.5 and _side[j].distance_to(_pos[i]) < _data.reach[i] * 0.6 + 0.05:
+			return true
+	return _wall_for[i] > 0.0 and _wall[i].normal.dot(way) < -0.5 and _wall[i].distance_to(_pos[i]) < _data.reach[i] * 0.6 + 0.05
 
 
 ## The box round all pieces, no bigger than it must be: every lamp with a shadow that it touches has to draw its shadows again.
