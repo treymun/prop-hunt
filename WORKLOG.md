@@ -2274,3 +2274,26 @@ The owner thought about a 4 GB VPS, then kept the 1.8 GB one. `prophunt.service`
   Godot also reads res:// paths from loose files beside the program, so the probe "existed", the packs were never opened and
   every prop failed to load. Renamed that folder "old assets (not used)" (nothing deleted). `data_packs.gd` now asks for the
   probe's imported file (`_inside`), which loose files do not have; ships with the next version.
+
+## 1.31.2: easier to change (2026-12-15, owner: "Do first 4 after release then publish and update server")
+Four of the five ideas for quicker work later: one file per map, one file per gun, builds that skip what did not change, a short
+start page with topic pages. Nothing a player sees changes.
+- **One file per map:** `scripts/maps/<name>.gd` (six files, each `extends MapBuilder`, `static func def()`), in the order of
+  `MapBuilder.MAP_FILES`. `map.gd` went from 11,374 to about 2,640 lines and keeps the building. `tools/data_dump.gd` writes every map's
+  data before and after: the same file (sha 378c36db...).
+- **One file per gun:** `scripts/guns/<model>.gd` (17 files) hold what was spread over 40 tables in eight scripts (stats, reload sounds,
+  muzzle, charging handle, sight, the gun in one's hands and in a body's hands, loudness and tracer, its place in every list, the buy
+  menu). `GunBook` builds the old tables from them, so no script that reads them changed. `tools/data_dump.gd --only=guns` before and
+  after: every table the same, values and key order, except `BuyMenu.KILL_BY`'s key order (now by gun number; it is only looked up).
+  `tools/gun_check.gd` (smoke X) names a missing or unknown entry, a doubled or missing place in a list, a missing model, grip or sound;
+  tried by breaking the bullpup's file four ways (7 problems named, then OK again).
+- **Builds that skip:** `tools/build.ps1` keeps a stamp per step in `builds/stamps` (every file's path, size and time, and the Godot
+  program). The map check and the fair check are skipped when nothing they read changed (the sounds and the version line do not count),
+  a pack when its folder and export settings did not (it keeps its bytes, so players who have it fetch nothing), and an unchanged pack is
+  not copied to the Desktop again. `-Full` runs both checks anyway, for every release; an unchanged pack keeps its bytes even then
+  (players keep theirs; `-Repack` exports it anyway). The first-start test now also has an old loose copy of
+  the first files the program asks for beside it (as the Desktop folder had): the packs must still be fetched and opened.
+- **Short docs:** `AGENTS.md` is a 70-line start page (what this is, the topic pages, the rules that are easy to break, the checks,
+  working unattended, code style); the rest moved as it was into `docs/run.md`, `checks.md`, `architecture.md`, `networking.md`,
+  `feature_rules.md`, `maps.md`, `guns.md`, `content.md`, `server.md` and `roadmap.md` (1,946 lines before, every one of them kept).
+  `OPENCODE_PROMPT.md`, README and the few code comments that pointed into AGENTS.md point at the pages now.

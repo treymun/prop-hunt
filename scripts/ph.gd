@@ -89,7 +89,7 @@ const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 16
 
 # THE OFFICIAL SERVER (the main menu's "Official server" button). If the server moves, change these
-# three lines, bump the version and redeploy (AGENTS.md "Hosted server"). This is only the public
+# three lines, bump the version and redeploy (docs/server.md). This is only the public
 # address players would type anyway; the admin password and SSH details never go in the repo.
 const OFFICIAL_SERVER_ADDRESS := "66.179.95.117"
 const OFFICIAL_SERVER_PORT := 47197 # the game (ENet, UDP); server/prophunt.service --port

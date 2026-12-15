@@ -2,7 +2,7 @@
 # Runs ON the server as root (deploy.sh sends it with the files in /tmp/prophunt). Safe to run again.
 # Installs the Prop Hunt dedicated server as the systemd service "prophunt" on UDP 47197 (status queries on 47198).
 # The Crazy Legs lobby (clmr-lobbies) used the same port: it is stopped and disabled here, never
-# removed (its files in /opt/clmr and its unit file stay; see AGENTS.md "Hosted server").
+# removed (its files in /opt/clmr and its unit file stay; see docs/server.md).
 set -euo pipefail
 src=/tmp/prophunt
 

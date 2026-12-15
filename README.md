@@ -230,4 +230,4 @@ On the owner's PC, `tools/build.ps1` does this too, after checking every map for
 Everyone must run the same version.
 
 ## For developers / AI agents
-See [AGENTS.md](AGENTS.md) for the architecture, networking rules, test commands and roadmap.
+See [AGENTS.md](AGENTS.md), a short start page, and the topic pages in [docs/](docs/) for the architecture, networking rules, test commands and roadmap.
