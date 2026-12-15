@@ -1,7 +1,8 @@
 extends SceneTree
 ## A pretend GitHub for testing the update button: answers /latest, sends /download/... somewhere else first (as GitHub does) and
 ## serves one file, also from the middle (Range). Only on this PC.
-## godot --headless --path . -s tools/release_server.gd -- --port=N --file=EXE --version=9.9.9 [--cut=BYTES] hang up after that many
+## godot --headless --path . -s tools/release_server.gd -- --port=N --file=EXE --version=9.9.9 [--dir=FOLDER] (1.31.1) also serves the
+##   data packs in FOLDER by name: /download/vX/NAME (data_packs.gd) [--cut=BYTES] hang up after that many
 ##   bytes of each connection [--wrong] the release names another SHA-256 [--no-range] always the whole file [--slow=BYTES a second] [--quit-after=S]
 var _srv := TCPServer.new()
 var _a := {}
@@ -14,10 +15,11 @@ func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		_a[kv[0]] = kv[1] if kv.size() > 1 else true
-	var f := FileAccess.open(str(_a["file"]), FileAccess.READ)
-	_size = f.get_length()
-	f.close()
-	_sha = Updater.sha_of(str(_a["file"])) if not _a.has("wrong") else "0".repeat(64)
+	if _a.has("file"):
+		var f := FileAccess.open(str(_a["file"]), FileAccess.READ)
+		_size = f.get_length()
+		f.close()
+		_sha = Updater.sha_of(str(_a["file"])) if not _a.has("wrong") else "0".repeat(64)
 	if _a.has("quit-after"):
 		create_timer(float(_a["quit-after"])).timeout.connect(quit)
 	print("[RS] %s on port %s: %d bytes (%s)" % [_a["version"], _a["port"], _size, error_string(_srv.listen(int(_a["port"]), "127.0.0.1"))])
@@ -51,22 +53,30 @@ func _answer(c: Dictionary) -> void:
 	if path == "/latest":
 		var body := JSON.stringify({"tag_name": "v" + str(_a["version"]), "draft": false, "prerelease": false,
 			"body": "Big one:\n- **Update button**: new versions come in by themselves\n- Fair `graphics` on every setting\n* Softer nights",
-			"assets": [{"name": "notes.txt"}, {"name": "PropHunt.exe", "size": _size, "digest": "sha256:" + _sha,
-			"browser_download_url": base + "/download/PropHunt.exe"}]}).to_utf8_buffer()
+			"assets": [{"name": "notes.txt"}] + ([{"name": "PropHunt.exe", "size": _size, "digest": "sha256:" + _sha,
+			"browser_download_url": base + "/download/PropHunt.exe"}] if _a.has("file") else [])}).to_utf8_buffer()
 		p.put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % body.size()).to_utf8_buffer())
 		p.put_data(body)
 		c["req"] = ""
 	elif path.begins_with("/download/"):
-		p.put_data(("HTTP/1.1 302 Found\r\nLocation: %s/cdn/x?sig=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % base).to_utf8_buffer())
+		p.put_data(("HTTP/1.1 302 Found\r\nLocation: %s/cdn/%s?sig=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % [base, path.get_file()]).to_utf8_buffer())
 		c["req"] = ""
 	elif path.begins_with("/cdn/"):
 		if _a.has("no-range"):
 			range_ = 0
-		var f := FileAccess.open(str(_a["file"]), FileAccess.READ)
+		var name := path.get_slice("?", 0).get_file()
+		var from := str(_a["dir"]).path_join(name) if _a.has("dir") and name != "PropHunt.exe" else str(_a.get("file", ""))
+		var f := FileAccess.open(from, FileAccess.READ) if name.is_valid_filename() else null
+		if f == null:
+			print("[RS] no %s" % name)
+			p.put_data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_utf8_buffer())
+			c["req"] = ""
+			return
+		var size := f.get_length()
 		f.seek(range_)
 		c["file"] = f
-		c["left"] = _size - range_
-		p.put_data((("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes %d-%d/%d\r\n" % [range_, _size - 1, _size] if range_ > 0 else "HTTP/1.1 200 OK\r\n")
+		c["left"] = size - range_
+		p.put_data((("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes %d-%d/%d\r\n" % [range_, size - 1, size] if range_ > 0 else "HTTP/1.1 200 OK\r\n")
 			+ "Content-Type: application/octet-stream\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % c["left"]).to_utf8_buffer())
 	else:
 		p.put_data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_utf8_buffer())
