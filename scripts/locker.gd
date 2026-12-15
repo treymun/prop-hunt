@@ -10,6 +10,7 @@ var _bar: ProgressBar
 var _next: Label
 var _rows := {} # kind -> [Button, ...]
 var _shown := ""
+var _own: Array[Dictionary] = [] # the custom classes' controls (1.31.0): {name, gun, side, knack, pic, line}
 
 
 func _init() -> void:
@@ -54,8 +55,121 @@ func _ready() -> void:
 			_rows[kind].append(b)
 		if kind == "hat":
 			_text(self, "Hunters never see the hat on a hidden prop. Other props do, and everybody does once you are found.")
+	_classes()
 	visibility_changed.connect(refresh)
 	refresh()
+
+
+# ------------------------------------------------------------------ custom classes (1.31.0)
+
+## Three classes of one's own for Team Deathmatch, Free for All and Hold the Room: a name, a main gun, a sidearm and the knack
+## of one of the five classes. They are on the keys 6, 7 and 8 when the match gives classes.
+func _classes() -> void:
+	add_child(UiTheme.dymo_label("Your own classes", 15))
+	_text(self, "Keys 6, 7 and 8 pick them when a match has classes. Each knack is one of the five classes' own.")
+	var grid := HFlowContainer.new()
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	add_child(grid)
+	for i in Loadouts.CUSTOM:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiTheme.card("paper", true, 12, 10))
+		card.custom_minimum_size = Vector2(300, 0)
+		grid.add_child(card)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 5)
+		card.add_child(col)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		col.add_child(head)
+		var key := Label.new()
+		key.text = Net.key_text("weapon_%d" % (Loadouts.FIRST_CUSTOM + i + 1))
+		key.add_theme_stylebox_override("normal", UiTheme.dymo_box(7, 1))
+		key.add_theme_color_override("font_color", UiTheme.PAPER)
+		key.add_theme_font_size_override("font_size", 16)
+		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(key)
+		var named := LineEdit.new()
+		named.max_length = 16
+		named.placeholder_text = "Custom %d" % (i + 1)
+		named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		named.text_changed.connect(func(_t: String) -> void: _store(i))
+		head.add_child(named)
+		var pic := TextureRect.new()
+		pic.custom_minimum_size = Vector2(0, 64)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		col.add_child(pic)
+		var gun := _choice(col, "Main gun")
+		for g: int in Loadouts.CUSTOM_GUNS:
+			gun.add_item(Arsenal.gun_name(g), g)
+		var side := _choice(col, "Sidearm")
+		for g: int in Loadouts.SIDEARMS:
+			side.add_item(Arsenal.gun_name(g), g)
+		var knack := _choice(col, "Knack")
+		for k in Loadouts.KNACKS.size():
+			knack.add_item("%s (%s)" % [Loadouts.KNACKS[k], Loadouts.NAMES[k]], k)
+		var line := Label.new()
+		line.add_theme_font_size_override("font_size", 15)
+		line.add_theme_color_override("font_color", UiTheme.INK_SOFT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(line)
+		for b: OptionButton in [gun, side, knack]:
+			b.item_selected.connect(func(_k: int) -> void:
+				_store(i)
+				Sfx.play_ui(self, "ui_click", -3.0))
+		_own.append({"name": named, "gun": gun, "side": side, "knack": knack, "pic": pic, "line": line})
+	_show_classes()
+
+
+func _choice(parent: Control, what: String) -> OptionButton:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var l := Label.new()
+	l.text = what
+	l.custom_minimum_size.x = 82
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", UiTheme.INK)
+	row.add_child(l)
+	var b := OptionButton.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.fit_to_longest_item = false
+	row.add_child(b)
+	return b
+
+
+func _show_classes() -> void:
+	for i in _own.size():
+		var c: Array = Settings.custom_classes[i]
+		var o: Dictionary = _own[i]
+		var named: LineEdit = o.name
+		if not named.has_focus():
+			named.text = str(c[0])
+		for k: String in ["gun", "side", "knack"]:
+			var b: OptionButton = o[k]
+			b.select(b.get_item_index(int(c[{"gun": 1, "side": 2, "knack": 3}[k]])))
+		_describe(i)
+
+
+func _describe(i: int) -> void:
+	var c: Array = Settings.custom_classes[i]
+	var o: Dictionary = _own[i]
+	var path := "res://assets/art/gun_%d.png" % int(c[1])
+	(o.pic as TextureRect).texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	(o.line as Label).text = "%s + %s.  %s." % [Arsenal.gun_name(int(c[1])), Arsenal.gun_name(int(c[2])), Loadouts.KNACK_LINES[int(c[3])]]
+
+
+func _store(i: int) -> void:
+	var o: Dictionary = _own[i]
+	var named := (o.name as LineEdit).text.strip_edges()
+	var c := [named if named != "" else "Custom %d" % (i + 1), (o.gun as OptionButton).get_selected_id(),
+		(o.side as OptionButton).get_selected_id(), (o.knack as OptionButton).get_selected_id()]
+	if not Loadouts.custom_ok(c):
+		return
+	Settings.custom_classes[i] = c
+	Settings.save()
+	_describe(i)
 
 
 func _text(parent: Control, text: String) -> Label:
@@ -97,6 +211,7 @@ func refresh() -> void:
 			b.tooltip_text = "" if mine else str(Progress.names(kind)[i])
 			b.disabled = not mine
 			b.set_pressed_no_signal(mine and Progress.chosen(kind) == i)
+	_show_classes()
 	_dress()
 
 

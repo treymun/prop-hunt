@@ -1,38 +1,252 @@
 class_name Hats
 extends Node3D
-## The hats of the locker (Progress.HATS), built in code. Origin = where the hat sits on a head 0.2 m wide.
+## The hats of the locker (Progress.HATS): most are Tripo models (1.31.0, assets/hats), the propeller cap and the halo are built in
+## code. Origin = where the hat sits on a head 0.2 m wide. The halo, the devil horns and the inferno crown are alive (FX): sparkles,
+## embers and flames, all moved by one shader, the same on every quality setting.
 ##   People wear them in every scene; on a prop only those see one who may know who it is (player.gd `_show_hat`).
 
 const HEAD := 0.2
+## The hats that are models: id -> [assets/hats/hat_NAME.glb, how far it sinks onto the head (m), degrees it is turned round,
+## (how much taller it is made: the laurel's leaves stand up)]
+const MODELS := {1: ["party", 0.02, 0.0], 2: ["cone", 0.07, 0.0], 3: ["cowboy", 0.095, 0.0], 4: ["chef", 0.075, 0.0], 6: ["viking", 0.085, 0.0],
+	7: ["tophat", 0.06, 0.0], 8: ["wizard", 0.065, 0.0], 9: ["crown", 0.045, 0.0], 11: ["pirate", 0.08, 0.0], 12: ["samurai", 0.065, 0.0],
+	13: ["jester", 0.06, 0.0], 14: ["gradcap", 0.07, 0.0], 15: ["laurel", 0.03, 0.0, 2.4], 16: ["centurion", 0.07, 0.0], 17: ["horns", 0.1, 0.0],
+	18: ["inferno", 0.045, 0.0]}
+## The living hats: id -> [[what (FX_SHADER kind), how many, colour, colour as it dies, size, speed], ...]
+const FX := {
+	10: [[0, 16, Color(1.0, 0.95, 0.7), Color(1.0, 0.75, 0.25), 0.022, 0.45]],
+	17: [[1, 18, Color(1.0, 0.62, 0.12), Color(0.9, 0.08, 0.02), 0.016, 0.55]],
+	18: [[2, 14, Color(1.0, 0.85, 0.35), Color(1.0, 0.2, 0.02), 0.03, 0.9], [3, 14, Color(1.0, 0.6, 0.12), Color(0.85, 0.08, 0.02), 0.014, 0.5]],
+}
+const FX_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform, fog_disabled;
+// Each quad of the mesh is one bit (COLOR.r = which, COLOR.g = its own random): 0 sparkles round a ring, 1 embers from two points,
+// 2 flames round a ring, 3 embers round a ring. at_a is the ring's middle or the first point, at_b the second point.
+uniform int kind = 0;
+uniform vec3 at_a = vec3(0.0);
+uniform vec3 at_b = vec3(0.0);
+uniform float radius = 0.1;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform vec4 tint2 : source_color = vec4(1.0);
+uniform float size = 0.02;
+uniform float speed = 0.5;
+varying float life;
+varying float rnd;
+
+void vertex() {
+	float id = COLOR.r;
+	rnd = COLOR.g;
+	life = fract(TIME * speed * (0.75 + 0.5 * rnd) + rnd * 7.13);
+	vec3 p;
+	vec2 sz = vec2(size);
+	if (kind == 0) {
+		float a = id * 6.2832 + TIME * 0.45 + sin(TIME * 0.7 + rnd * 9.0) * 0.25;
+		p = at_a + vec3(sin(a) * radius, life * 0.07 - 0.015, cos(a) * radius);
+		sz *= sin(life * 3.1416) * (0.5 + 0.9 * fract(rnd * 13.7));
+	} else if (kind == 1 || kind == 3) {
+		vec3 o = at_a;
+		if (kind == 1) {
+			o = id < 0.5 ? at_a : at_b;
+		} else {
+			float a = id * 6.2832 + rnd * 2.0;
+			o = at_a + vec3(sin(a), 0.0, cos(a)) * radius;
+		}
+		float sway = life * life;
+		p = o + vec3(sin(TIME * 2.3 + rnd * 20.0) * 0.025 * sway, life * 0.2, cos(TIME * 1.9 + rnd * 11.0) * 0.025 * sway);
+		sz *= (1.0 - life) * (0.5 + fract(rnd * 31.0));
+	} else {
+		float a = id * 6.2832 + sin(rnd * 40.0) * 0.12;
+		float r = radius * (1.0 - 0.2 * life);
+		p = at_a + vec3(sin(a) * r, life * 0.05, cos(a) * r);
+		sz = vec2(size * (1.0 - 0.45 * life) * (0.7 + 0.6 * fract(rnd * 17.0)), size * 2.3 * (1.0 - 0.35 * life));
+	}
+	float scale = length(MODEL_MATRIX[0].xyz);
+	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
+	vec3 up = kind == 2 ? normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) : vec3(0.0, 1.0, 0.0);
+	vec3 side = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
+	VERTEX += side * (UV.x - 0.5) * sz.x * scale + up * (UV.y - 0.5) * sz.y * scale;
+}
+
+void fragment() {
+	vec2 q = UV - 0.5;
+	float a;
+	vec3 col;
+	if (kind == 2) { // a tongue of flame: round at the foot, a flickering point at the top, white-yellow at heart
+		float y = UV.y;
+		float n = sin(y * 11.0 - TIME * 10.0 + rnd * 20.0) * 0.08 * y + sin(y * 23.0 - TIME * 17.0 + rnd * 9.0) * 0.03 * y;
+		float w = 0.46 * pow(max(1.0 - y, 0.0), 0.75) * smoothstep(-0.12, 0.28, y);
+		float d = abs(q.x + n) / max(w, 0.001);
+		a = smoothstep(1.0, 0.15, d) * (1.0 - life * 0.6);
+		float heat = clamp(1.0 - d * 0.8 - y * 0.9 + 0.25, 0.0, 1.0);
+		col = mix(tint2.rgb * 1.8, tint.rgb * 2.4, heat) + vec3(1.0, 0.9, 0.6) * pow(heat, 5.0) * 0.6;
+	} else {
+		float d = length(q) * 2.0;
+		a = pow(max(1.0 - d, 0.0), 2.2);
+		col = mix(tint.rgb, tint2.rgb, life) * 2.4;
+		if (kind == 0) { // a sparkle: a little cross of light that twinkles
+			float tw = 0.6 + 0.4 * sin(TIME * 13.0 + rnd * 50.0);
+			a += (max(0.0, 1.0 - abs(q.x) * 16.0) * max(0.0, 1.0 - abs(q.y) * 2.1) + max(0.0, 1.0 - abs(q.y) * 16.0) * max(0.0, 1.0 - abs(q.x) * 2.1)) * 0.8 * tw;
+		}
+	}
+	ALBEDO = col;
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+## The glow round the halo: a fat ring seen through, bright at its edges.
+const SHELL_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.85, 0.4, 1.0);
+void fragment() {
+	float rim = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = tint.rgb * 2.0;
+	ALPHA = clamp(pow(rim, 2.0) * 0.5 * (0.8 + 0.2 * sin(TIME * 2.4)), 0.0, 1.0);
+}
+"""
 
 static var _meshes := {} # hat -> [Mesh, propeller Mesh or null]
 static var _crowns := {} # mesh path / prop -> where its top is
+static var _fx_mats := {} # hat -> [ShaderMaterial, ...] (one per FX layer)
+static var _fx_mesh := {} # how many bits -> ArrayMesh
+static var _fx_shader: Shader
 
 var _spin: MeshInstance3D
+var _bob: Node3D # (the halo floats)
+var _t := 0.0
 
 
 static func make(id: int) -> Hats:
 	if id <= 0 or id >= Progress.HATS.size() or DisplayServer.get_name() == "headless":
 		return null
-	if not _meshes.has(id):
+	if not _meshes.has(id) and not MODELS.has(id):
 		_meshes[id] = _build(id)
 	var h := Hats.new()
 	h.name = "Hat"
+	if MODELS.has(id):
+		var m := (load("res://assets/hats/hat_%s.glb" % MODELS[id][0]) as PackedScene).instantiate() as Node3D
+		m.position.y = -float(MODELS[id][1])
+		m.rotation.y = deg_to_rad(float(MODELS[id][2]))
+		if MODELS[id].size() > 3:
+			m.scale.y = float(MODELS[id][3])
+		h.add_child(m)
+		_add_fx(h, id, m)
+		MapWeather.dry(h)
+		return h
 	var mi := MeshInstance3D.new()
 	mi.mesh = _meshes[id][0]
 	h.add_child(mi)
+	if id == 10:
+		h._bob = mi
 	if _meshes[id][1] != null:
 		h._spin = MeshInstance3D.new()
 		h._spin.mesh = _meshes[id][1]
 		h._spin.position.y = 0.135
 		h.add_child(h._spin)
+	_add_fx(h, id, mi)
 	MapWeather.dry(h)
 	return h
 
 
 func _process(delta: float) -> void:
-	if _spin != null and is_visible_in_tree():
+	if not is_visible_in_tree():
+		return
+	if _spin != null:
 		_spin.rotate_y(delta * 7.0)
+	if _bob != null:
+		_t += delta
+		_bob.position.y = sin(_t * 1.8) * 0.007
+
+
+## The sparkles, embers and flames of a living hat (FX), placed from its model: the halo's ring, the tips of the horns, the top of
+## the crown.
+static func _add_fx(h: Hats, id: int, model: Node3D) -> void:
+	if not FX.has(id):
+		return
+	if not _fx_mats.has(id):
+		if _fx_shader == null:
+			_fx_shader = Shader.new()
+			_fx_shader.code = FX_SHADER
+		var where := _fx_where(id, model)
+		var mats: Array = []
+		for layer: Array in FX[id]:
+			var m := ShaderMaterial.new()
+			m.shader = _fx_shader
+			m.set_shader_parameter("kind", int(layer[0]))
+			m.set_shader_parameter("tint", layer[2])
+			m.set_shader_parameter("tint2", layer[3])
+			m.set_shader_parameter("size", float(layer[4]))
+			m.set_shader_parameter("speed", float(layer[5]))
+			m.set_shader_parameter("at_a", where[0])
+			m.set_shader_parameter("at_b", where[1])
+			m.set_shader_parameter("radius", float(where[2]))
+			mats.append(m)
+		_fx_mats[id] = mats
+	for i in FX[id].size():
+		var n := int(FX[id][i][1])
+		if not _fx_mesh.has(n):
+			_fx_mesh[n] = _bits(n)
+		var mi := MeshInstance3D.new()
+		mi.name = "Fx%d" % i
+		mi.mesh = _fx_mesh[n]
+		mi.material_override = _fx_mats[id][i]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-0.35, -0.1, -0.35), Vector3(0.7, 0.7, 0.7))
+		h.add_child(mi)
+
+
+## [point or ring middle, second point, ring radius] for a living hat, in the hat's own space.
+static func _fx_where(id: int, model: Node3D) -> Array:
+	if id == 10:
+		return [Vector3(0, 0.165, 0), Vector3.ZERO, 0.1]
+	var pts := PackedVector3Array()
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var at := model.transform * _local(model, mi as MeshInstance3D)
+		for k in (mi as MeshInstance3D).mesh.get_surface_count():
+			for v: Vector3 in (mi as MeshInstance3D).mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				pts.append(at * v)
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for v in pts:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	if id == 17: # the horns: the highest point on each side
+		var tip := [Vector3(0, -INF, 0), Vector3(0, -INF, 0)]
+		for v in pts:
+			var side := 0 if v.x < 0.0 else 1
+			if absf(v.x) > (hi.x - lo.x) * 0.12 and v.y > (tip[side] as Vector3).y:
+				tip[side] = v
+		return [tip[0], tip[1], 0.0]
+	var mid := (lo + hi) * 0.5 # the crown: round its top
+	return [Vector3(mid.x, hi.y - (hi.y - lo.y) * 0.28, mid.z), Vector3.ZERO, minf(hi.x - lo.x, hi.z - lo.z) * 0.4]
+
+
+static func _local(top: Node3D, n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var at: Node = n
+	while at != null and at != top:
+		if at is Node3D:
+			t = (at as Node3D).transform * t
+		at = at.get_parent()
+	return t
+
+
+## n quads, each with its number and a random in COLOR (FX_SHADER puts them where they go).
+static func _bits(n: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31337 + n
+	for i in n:
+		var c := Color(float(i) / n, rng.randf(), 0.0, 1.0)
+		var base := i * 4
+		for uv: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_color(c)
+			st.set_uv(uv)
+			st.add_vertex(Vector3.ZERO)
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.add_index(base + k)
+	return st.commit()
 
 
 ## Puts a hat on someone's head (or takes it off): it follows the head bone.
@@ -171,41 +385,6 @@ static func _build(id: int) -> Array:
 	var out := ArrayMesh.new()
 	var spin: ArrayMesh = null
 	match id:
-		1: # party hat
-			var pink := _mat(Color(0.93, 0.16, 0.5), 0.5)
-			var cone := func(a: float, b: float) -> Array:
-				return [Vector2(lerpf(0.085, 0.004, a), a * 0.24), Vector2(lerpf(0.085, 0.004, b), b * 0.24)]
-			for i in 6:
-				_lathe(out, pink if i % 2 == 0 else _mat(Color(0.2, 0.75, 0.9), 0.5), cone.call(i / 6.0, (i + 1) / 6.0))
-			_add(out, _mat(Color(1.0, 0.85, 0.15), 0.9), _ball(0.026), Transform3D(Basis.IDENTITY, Vector3(0, 0.245, 0)))
-		2: # traffic cone
-			var orange := _mat(Color(0.98, 0.33, 0.04), 0.6)
-			_lathe(out, orange, [Vector2(0.105, 0.0), Vector2(0.076, 0.11)])
-			_lathe(out, _mat(Color(0.95, 0.95, 0.95), 0.4), [Vector2(0.077, 0.11), Vector2(0.054, 0.19)])
-			_lathe(out, orange, [Vector2(0.053, 0.19), Vector2(0.024, 0.3), Vector2(0.018, 0.305), Vector2(0.014, 0.28)])
-			_add(out, orange, PropLibrary.part_mesh("box", Vector3(0.27, 0.018, 0.27)), Transform3D(Basis.IDENTITY, Vector3(0, 0.005, 0)))
-		3: # cowboy hat
-			var felt := _mat(Color(0.5, 0.3, 0.14), 0.95)
-			var curl := func(p: Vector3, _a: float) -> Vector3:
-				var out_r := maxf(Vector2(p.x, p.z).length() - 0.1, 0.0)
-				var side := absf(p.x) / maxf(Vector2(p.x, p.z).length(), 0.001)
-				return Vector3(p.x * (1.0 - 0.14 * out_r / 0.12), p.y + out_r * side * side * 0.75 - out_r * (1.0 - side) * 0.12, p.z * 1.12)
-			_lathe(out, felt, [Vector2(0.098, 0.004), Vector2(0.14, 0.004), Vector2(0.18, 0.006), Vector2(0.215, 0.012), Vector2(0.215, 0.018),
-				Vector2(0.18, 0.012), Vector2(0.14, 0.01), Vector2(0.098, 0.012)], curl)
-			var dent := func(p: Vector3, _a: float) -> Vector3:
-				var up := smoothstep(0.07, 0.14, p.y)
-				return Vector3(p.x * (1.0 - 0.1 * up), p.y - 0.035 * up * exp(-pow(p.x / 0.022, 2.0)) + 0.012 * up * p.z / -0.1, p.z * 1.12)
-			_lathe(out, felt, [Vector2(0.101, 0.0), Vector2(0.098, 0.05), Vector2(0.09, 0.1), Vector2(0.078, 0.132), Vector2(0.06, 0.144),
-				Vector2(0.04, 0.147), Vector2(0.02, 0.147), Vector2(0.0, 0.147)], dent)
-			_lathe(out, _mat(Color(0.12, 0.07, 0.04), 0.6), [Vector2(0.103, 0.008), Vector2(0.102, 0.034)],
-				func(p: Vector3, _a: float) -> Vector3: return Vector3(p.x, p.y, p.z * 1.12))
-		4: # chef's hat
-			var linen := _mat(Color(0.96, 0.96, 0.94), 0.95)
-			_lathe(out, linen, [Vector2(0.098, 0.0), Vector2(0.1, 0.085)])
-			_lathe(out, linen, [Vector2(0.099, 0.08), Vector2(0.125, 0.11), Vector2(0.143, 0.15), Vector2(0.14, 0.19), Vector2(0.115, 0.222),
-				Vector2(0.07, 0.235), Vector2(0.0, 0.232)], func(p: Vector3, a: float) -> Vector3:
-					var k := 1.0 + 0.055 * sin(a * 11.0) * smoothstep(0.08, 0.14, p.y)
-					return Vector3(p.x * k, p.y, p.z * k), Vector2i(0, 1), 88)
 		5: # propeller cap
 			var dome: Array = []
 			for i in 9:
@@ -224,68 +403,6 @@ static func _build(id: int) -> Array:
 				_add(spin, _mat(Color(0.1, 0.6, 0.25) if side == 0 else Color(0.1, 0.3, 0.75), 0.5), PropLibrary.part_mesh("box", Vector3(0.085, 0.004, 0.026)),
 					Transform3D(Basis(Vector3.UP, PI * side) * Basis(Vector3.RIGHT, 0.4), Vector3(0.045 * (1 - 2 * side), 0, 0)))
 			_add(spin, _mat(Color(0.86, 0.13, 0.1), 0.5), _ball(0.011), Transform3D.IDENTITY)
-		6: # viking helmet
-			var iron := _mat(Color(0.5, 0.52, 0.55), 0.38, 0.85)
-			var brass := _mat(Color(0.72, 0.5, 0.16), 0.35, 0.9)
-			var shell: Array = []
-			for i in 9:
-				var t := i / 8.0 * PI * 0.5
-				shell.append(Vector2(cos(t) * 0.112, 0.01 + sin(t) * 0.125))
-			_lathe(out, iron, shell)
-			_lathe(out, brass, [Vector2(0.112, -0.012), Vector2(0.119, -0.008), Vector2(0.119, 0.02), Vector2(0.11, 0.024)])
-			_add(out, brass, PropLibrary.part_mesh("box", Vector3(0.016, 0.01, 0.07)), Transform3D(Basis.IDENTITY, Vector3(0, 0.133, 0)))
-			var horn := _mat(Color(0.9, 0.85, 0.7), 0.5)
-			for side: int in [-1, 1]: # each horn: a chain of ever thinner pieces, curving up
-				var at := Vector3(0.1 * side, 0.06, 0)
-				var lean := 1.25
-				for k in 7:
-					var r0 := lerpf(0.029, 0.004, k / 7.0)
-					var r1 := lerpf(0.029, 0.004, (k + 1) / 7.0)
-					var b := Basis(Vector3.BACK, -lean * side)
-					_add(out, brass if k == 0 else horn, PropLibrary.part_mesh("frustum", Vector3(r0 * 2.0, 0.034, r1 * 2.0)), Transform3D(b, at + b.y * 0.015))
-					at += b.y * 0.029
-					lean -= 0.24
-		7: # top hat
-			var silk := _mat(Color(0.035, 0.035, 0.045), 0.35)
-			_lathe(out, silk, [Vector2(0.1, 0.004), Vector2(0.16, 0.0), Vector2(0.163, 0.006), Vector2(0.1, 0.011)],
-				func(p: Vector3, _a: float) -> Vector3: return p + Vector3.UP * pow(absf(p.x) / 0.16, 3.0) * 0.028)
-			_lathe(out, silk, [Vector2(0.1, 0.004), Vector2(0.097, 0.1), Vector2(0.106, 0.2), Vector2(0.104, 0.206), Vector2(0.0, 0.207)])
-			_lathe(out, _mat(Color(0.7, 0.06, 0.08), 0.5), [Vector2(0.1015, 0.01), Vector2(0.0995, 0.05)])
-		8: # wizard hat
-			var cloth := _mat(Color(0.22, 0.11, 0.5), 0.95)
-			var limp := func(p: Vector3, a: float) -> Vector3:
-				var h := maxf(p.y - 0.05, 0.0) / 0.3
-				return Vector3(p.x + 0.1 * h * h * h, p.y - 0.05 * h * h * h + 0.008 * sin(a * 3.0) * (1.0 - h) * smoothstep(0.1, 0.19, Vector2(p.x, p.z).length()), p.z + 0.03 * h * h)
-			_lathe(out, cloth, [Vector2(0.1, 0.004), Vector2(0.15, 0.0), Vector2(0.195, 0.002), Vector2(0.195, 0.007), Vector2(0.1, 0.012)], limp)
-			_lathe(out, cloth, [Vector2(0.102, 0.0), Vector2(0.092, 0.06), Vector2(0.072, 0.13), Vector2(0.056, 0.18), Vector2(0.044, 0.22),
-				Vector2(0.03, 0.27), Vector2(0.014, 0.32), Vector2(0.0, 0.345)], limp)
-			var gold := _mat(Color(1.0, 0.82, 0.2), 0.4, 0.3, 0.35)
-			_lathe(out, gold, [Vector2(0.1025, 0.012), Vector2(0.098, 0.034)])
-			for k in 9: # stars: two thin crossed triangles look like one
-				var a := k * 2.4
-				var y := 0.06 + 0.02 * k
-				var r := lerpf(0.094, 0.034, (y - 0.06) / 0.19)
-				for turn in 2:
-					var tri := PrismMesh.new()
-					tri.size = Vector3(0.021, 0.018, 0.004)
-					var p := limp.call(Vector3(sin(a) * r, y, cos(a) * r), a) as Vector3
-					_add(out, gold, tri, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, PI * turn), p))
-		9: # crown
-			var gold := _mat(Color(1.0, 0.72, 0.2), 0.22, 1.0, 0.06)
-			var points := func(p: Vector3, a: float) -> Vector3:
-				var k := p.y / 0.1
-				var spike := absf(fposmod(a / TAU * 8.0, 1.0) - 0.5) * 2.0
-				return Vector3(p.x * (1.0 + 0.14 * k), p.y * lerpf(0.5, 1.12, spike), p.z * (1.0 + 0.14 * k))
-			_lathe(out, gold, [Vector2(0.103, 0.0), Vector2(0.104, 0.05), Vector2(0.105, 0.1), Vector2(0.1, 0.1), Vector2(0.098, 0.05), Vector2(0.098, 0.0)],
-				points, Vector2i(0, 1), 64)
-			_lathe(out, gold, [Vector2(0.104, 0.0), Vector2(0.109, 0.004), Vector2(0.109, 0.016), Vector2(0.104, 0.02)])
-			_lathe(out, _mat(Color(0.55, 0.04, 0.1), 0.95), [Vector2(0.099, 0.012), Vector2(0.085, 0.05), Vector2(0.05, 0.072), Vector2(0.0, 0.078)])
-			for k in 8:
-				var a := TAU * k / 8.0
-				_add(out, gold, _ball(0.0095), Transform3D(Basis.IDENTITY, Vector3(sin(a) * 0.119, 0.114, cos(a) * 0.119)))
-				var gem := _mat([Color(0.85, 0.05, 0.1), Color(0.1, 0.35, 0.95), Color(0.05, 0.7, 0.3)][k % 3], 0.08, 0.2, 0.25)
-				var b := a + TAU / 16.0
-				_add(out, gem, _ball(0.0105), Transform3D(Basis.IDENTITY, Vector3(sin(b) * 0.107, 0.03, cos(b) * 0.107)))
 		10: # halo
 			var ring := TorusMesh.new()
 			ring.inner_radius = 0.085
@@ -293,4 +410,13 @@ static func _build(id: int) -> Array:
 			ring.rings = 40
 			ring.ring_segments = 12
 			_add(out, _mat(Color(1.0, 0.86, 0.35), 0.3, 0.2, 2.2), ring, Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.16, 0)))
+			var shell := TorusMesh.new()
+			shell.inner_radius = 0.083
+			shell.outer_radius = 0.115
+			shell.rings = 48
+			shell.ring_segments = 16
+			var glow := ShaderMaterial.new()
+			glow.shader = Shader.new()
+			glow.shader.code = SHELL_SHADER
+			_add(out, glow, shell, Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.16, 0)))
 	return [out, spin]

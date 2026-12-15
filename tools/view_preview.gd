@@ -108,7 +108,7 @@ func _pose(s: PackedStringArray) -> void:
 	g.wear(s[2])
 	if _forged >= 0:
 		Weapons.skin = _forged
-		g.forged = 0xFFFF
+		g.forged = (1 << Arsenal.COUNT) - 1
 	g.shown = true
 	g.alert = true
 	g.clock = 154.0

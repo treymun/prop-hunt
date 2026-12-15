@@ -12,6 +12,8 @@ var _from := 0
 var _to := 0
 var _t := -1.0
 var _level := 0
+var _badge: LevelBadge
+var on_level := Callable() # (XpBar.level_up: a new level gets the middle of the screen too, 1.31.0)
 
 
 func _ready() -> void:
@@ -30,6 +32,8 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(row)
+	_badge = LevelBadge.new(1, 44.0)
+	row.add_child(_badge)
 	_title = Label.new()
 	_title.label_settings = UiTheme.marker_settings(28)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -70,13 +74,16 @@ func update(delta: float, may: bool) -> void:
 	_t += delta
 	var total := int(lerpf(_from, _to, smoothstep(0.6, 2.2, _t)))
 	var at := Progress.at(total)
-	_title.text = "Level %d" % at[0]
+	_title.text = " Level %d" % at[0]
+	_badge.level = at[0]
 	_bar.max_value = Progress.cost(at[0])
 	_bar.value = at[1]
 	if at[0] > _level:
 		var got := Progress.unlocked(_level, at[0])
 		_level = at[0]
 		Sfx.play_ui(self, "level_up", -3.0)
+		if on_level.is_valid():
+			on_level.call(at[0], got)
 		if not got.is_empty():
 			_new.text = "New in your locker (Esc):\n" + "\n".join(PackedStringArray(got.map(func(u: Array) -> String: return Progress.title(u))))
 			_new.show()

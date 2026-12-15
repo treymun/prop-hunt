@@ -498,8 +498,8 @@ uniform int kind = 1;
 uniform float fov_override = 0.0; // the first-person copy has its own lens (ViewGun)
 uniform float z_clip_scale = 1.0;
 varying vec3 at;
-varying vec3 side;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+vec3 hash3(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
 float noise(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
@@ -507,9 +507,60 @@ float noise(vec3 p) {
 	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+float fbm(vec3 p) {
+	float s = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		s += a * noise(p);
+		p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+		a *= 0.5;
+	}
+	return s / 0.9375;
+}
+vec2 cells(vec3 p) { // the nearest and the second nearest of scattered points
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int z = -1; z <= 1; z++) {
+				vec3 o = vec3(float(x), float(y), float(z));
+				vec3 c = o + 0.5 + 0.4 * (hash3(i + o) - 0.5) * 2.0 - f;
+				float d = dot(c, c);
+				if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+			}
+		}
+	}
+	return vec2(sqrt(d1), sqrt(d2));
+}
+float ridge(float n, float w) { return 1.0 - smoothstep(0.0, w, abs(n - 0.5)); }
+vec4 facet(vec3 p) { // the nearest of scattered points: how far, how far the next one is, and which (a random direction)
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec3 best = vec3(0.0);
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int z = -1; z <= 1; z++) {
+				vec3 o = vec3(float(x), float(y), float(z));
+				vec3 h = hash3(i + o);
+				vec3 c = o + 0.5 + 0.4 * (h - 0.5) * 2.0 - f;
+				float d = dot(c, c);
+				if (d < d1) { d2 = d1; d1 = d; best = h; } else if (d < d2) { d2 = d; }
+			}
+		}
+	}
+	return vec4(sqrt(d1), sqrt(d2), best.x, best.y);
+}
+float glints(vec3 q, float rate, float t) { // tiny sparks that come and go
+	vec3 id = floor(q);
+	float h = hash(id);
+	return step(rate, h) * (1.0 - smoothstep(0.05, 0.42, length(fract(q) - 0.5))) * pow(0.5 + 0.5 * sin(t * 4.0 + hash(id + 3.0) * 70.0), 8.0);
+}
 void vertex() {
 	at = VERTEX;
-	side = NORMAL;
 	if (fov_override > 0.0) {
 		float aspect = PROJECTION_MATRIX[1][1] / PROJECTION_MATRIX[0][0];
 		float f = sign(PROJECTION_MATRIX[1][1]) / tan(fov_override * PI / 360.0);
@@ -523,47 +574,162 @@ void fragment() {
 	float light = dot(own, vec3(0.3, 0.59, 0.11));
 	float worn = clamp(0.55 + light * 2.6, 0.5, 1.35); // dark corners and scratches of the real gun
 	float wood = smoothstep(0.35, 0.6, (max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b))) / max(max(own.r, max(own.g, own.b)), 0.02));
+	float t = TIME;
+	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float sweep = pow(1.0 - abs(fract(at.z * 0.9 + at.y * 0.7 - t * 0.22) * 2.0 - 1.0), 22.0); // a shine that runs down the gun now and then
 	float n = noise(at * 24.0) * 0.65 + noise(at * 51.0 + 7.0) * 0.35;
 	vec3 c = vec3(0.5);
 	float metal = 0.1;
 	float rough = 0.55;
 	vec3 glow = vec3(0.0);
-	if (kind == 1) { // snow: white with grey-blue patches
-		c = mix(vec3(0.86, 0.89, 0.92), vec3(0.42, 0.5, 0.58), step(0.54, n));
-		c = mix(c, vec3(0.2, 0.25, 0.31), step(0.67, n));
-	} else if (kind == 2) { // jungle
-		c = mix(vec3(0.2, 0.27, 0.1), vec3(0.42, 0.38, 0.2), step(0.5, n));
-		c = mix(c, vec3(0.07, 0.11, 0.05), step(0.62, n));
-		c = mix(c, vec3(0.2, 0.12, 0.06), step(noise(at * 30.0 + 31.0), 0.3));
-	} else if (kind == 3) { // candy: pink and white barber stripes
-		float s = fract((at.z + at.y * 0.8) * 17.0);
-		c = mix(vec3(0.95, 0.2, 0.5), vec3(0.97, 0.93, 0.95), smoothstep(0.48, 0.52, s) - smoothstep(0.96, 1.0, s));
-		rough = 0.22;
-	} else if (kind == 4) { // tiger
-		float s = abs(fract(at.z * 13.0 + (n - 0.5) * 1.5 + abs(at.y) * 3.0) - 0.5) * 2.0;
-		c = mix(vec3(0.95, 0.45, 0.06), vec3(0.04, 0.03, 0.03), smoothstep(0.52, 0.6, s + n * 0.25));
-	} else if (kind == 5) { // carbon: a fine weave with red trim where the wood was
-		vec2 w = floor(at.zy * 260.0);
-		c = mix(vec3(0.035), vec3(0.11), mod(w.x + w.y, 2.0));
-		c = mix(c, vec3(0.6, 0.03, 0.03), wood * 0.9);
+	if (kind == 1) { // Snow: white and grey-blue blotches with hard edges, frost that glitters
+		float b = fbm(at * 7.0);
+		c = mix(vec3(0.88, 0.91, 0.94), vec3(0.5, 0.58, 0.66), step(0.5, b));
+		c = mix(c, vec3(0.22, 0.27, 0.33), step(0.63, b));
+		c = mix(c, vec3(0.97, 0.98, 1.0), smoothstep(0.7, 0.75, fbm(at * 18.0 + 5.0)) * 0.6);
+		glow = vec3(0.8, 0.9, 1.0) * glints(at * 140.0, 0.985, t) * 2.0;
+		rough = 0.45;
+	} else if (kind == 2) { // Jungle: four greens and browns in leafy layers
+		float b = fbm(at * 6.0);
+		float leaf = ridge(fbm(at * 14.0 + 3.0), 0.06);
+		c = mix(vec3(0.22, 0.3, 0.11), vec3(0.45, 0.41, 0.22), step(0.48, b));
+		c = mix(c, vec3(0.08, 0.13, 0.06), step(0.6, b));
+		c = mix(c, vec3(0.24, 0.14, 0.07), step(fbm(at * 9.0 + 31.0), 0.32));
+		c = mix(c, vec3(0.05, 0.08, 0.035), leaf * 0.7);
+		rough = 0.7;
+	} else if (kind == 3) { // Candy: glossy pink and white swirl with sprinkles
+		float s = fract((at.z + at.y * 0.8 + fbm(at * 3.0) * 0.08) * 15.0);
+		c = mix(vec3(0.95, 0.18, 0.5), vec3(0.98, 0.94, 0.96), smoothstep(0.46, 0.5, s) - smoothstep(0.94, 0.98, s));
+		vec3 q = at * 90.0;
+		float dot1 = step(0.93, hash(floor(q))) * (1.0 - smoothstep(0.15, 0.3, length(fract(q) - 0.5)));
+		c = mix(c, mix(vec3(0.2, 0.75, 1.0), vec3(1.0, 0.85, 0.1), hash(floor(q) + 2.0)), dot1);
+		glow = vec3(1.0, 0.8, 0.9) * sweep * 0.25;
+		rough = 0.16;
+	} else if (kind == 4) { // Tiger: orange, black stripes that taper, a lighter belly
+		float w = fbm(at * 5.0);
+		float s = abs(fract(at.z * 12.0 + (w - 0.5) * 2.2 + abs(at.y) * 3.0) - 0.5) * 2.0;
+		c = mix(vec3(0.95, 0.47, 0.07), vec3(0.03, 0.025, 0.02), smoothstep(0.55, 0.62, s + n * 0.2 - smoothstep(0.0, -0.1, at.y) * 0.15));
+		c = mix(c, vec3(0.98, 0.9, 0.78), smoothstep(-0.03, -0.09, at.y) * (1.0 - smoothstep(0.55, 0.62, s)) * 0.6);
+		rough = 0.5;
+	} else if (kind == 5) { // Carbon: a fine weave, red where the wood was, a clear coat that shines
+		vec2 g = at.zy * 260.0;
+		vec2 w = floor(g);
+		float dir = mod(w.x + w.y, 2.0);
+		float thread = 0.5 + 0.5 * sin((dir > 0.5 ? g.x : g.y) * 6.2831 * 3.0);
+		c = mix(vec3(0.03), vec3(0.12), dir) * (0.8 + 0.2 * thread);
+		c = mix(c, vec3(0.62, 0.03, 0.04), wood * 0.9);
+		glow = vec3(0.8) * sweep * 0.18;
 		metal = 0.5;
-		rough = 0.3;
-	} else if (kind == 6) { // neon: black with glowing lines
-		float g = max(smoothstep(0.9, 0.97, abs(fract(at.z * 11.0 - at.y * 5.0) - 0.5) * 2.0), smoothstep(0.93, 0.99, abs(fract(at.y * 21.0 + 0.3) - 0.5) * 2.0) * 0.7);
-		c = vec3(0.03, 0.03, 0.05);
+		rough = mix(0.18, 0.4, dir);
+	} else if (kind == 6) { // Neon: black, lines of light that pulses run along to the muzzle
+		float l1 = smoothstep(0.9, 0.97, abs(fract(at.z * 11.0 - at.y * 5.0) - 0.5) * 2.0);
+		float l2 = smoothstep(0.93, 0.99, abs(fract(at.y * 21.0 + 0.3) - 0.5) * 2.0) * 0.7;
+		float g = max(l1, l2);
+		float run = pow(fract(-at.z * 2.2 - t * 0.9), 10.0);
+		c = vec3(0.025, 0.025, 0.04);
 		vec3 hue = mix(vec3(0.05, 0.95, 1.0), vec3(1.0, 0.1, 0.85), smoothstep(-0.45, 0.25, at.z));
-		glow = hue * g * 1.8;
-		c += hue * g * 0.5;
-		rough = 0.35;
-	} else { // gold
-		c = mix(vec3(1.0, 0.7, 0.24), vec3(0.85, 0.48, 0.14), wood);
+		glow = hue * g * (1.4 + run * 4.0);
+		c += hue * g * 0.4;
+		rough = 0.3;
+	} else if (kind == 7) { // Gold: polished, engraved scrolls, a shine running over it, glitter
+		vec2 v = cells(at * 38.0);
+		float engr = 1.0 - smoothstep(0.0, 0.06, v.y - v.x);
+		c = mix(vec3(1.0, 0.72, 0.26), vec3(0.86, 0.5, 0.15), wood);
+		c *= 1.0 - engr * 0.45;
+		glow = vec3(1.0, 0.8, 0.4) * (sweep * 0.5 + glints(at * 120.0, 0.988, t) * 2.0);
 		metal = 1.0;
-		rough = 0.26;
+		rough = 0.2 + engr * 0.2;
 		worn = clamp(0.75 + light * 1.4, 0.7, 1.15);
+	} else if (kind == 8) { // Damascus: folded steel, light and dark waves running the length of it
+		float bend = fbm(at * 5.0) * 7.0 + fbm(at * 13.0 + 4.0) * 2.0;
+		float w = sin(at.z * 260.0 + bend * 6.0 + at.y * 90.0) * 0.5 + 0.5;
+		float fine = sin(at.z * 520.0 + bend * 9.0 - at.y * 60.0) * 0.5 + 0.5;
+		float band = smoothstep(0.3, 0.7, w * 0.75 + fine * 0.25);
+		c = mix(vec3(0.09, 0.095, 0.105), vec3(0.62, 0.64, 0.68), band);
+		c = mix(c, c * vec3(0.55, 0.38, 0.22), wood * 0.7); // (the grip and the stock: the same steel, darker and warmer)
+		glow = vec3(0.7, 0.75, 0.85) * sweep * 0.3 * band;
+		metal = 0.95;
+		rough = mix(0.36, 0.18, band);
+	} else if (kind == 9) { // Marble: white stone, veins of gold
+		float tur = fbm(at * 8.0 + fbm(at * 3.0) * 2.5);
+		float vein = max(ridge(tur, 0.045), ridge(fbm(at * 5.0 + 17.0), 0.02) * 0.8);
+		float soft = ridge(fbm(at * 14.0 + 9.0), 0.08) * 0.25;
+		c = mix(vec3(0.93, 0.92, 0.9), vec3(0.72, 0.72, 0.74), soft + smoothstep(0.4, 0.8, tur) * 0.2);
+		c = mix(c, vec3(1.0, 0.74, 0.28), vein);
+		glow = vec3(1.0, 0.75, 0.3) * vein * (0.15 + sweep * 0.8);
+		metal = vein;
+		rough = mix(0.12, 0.22, vein);
+	} else if (kind == 10) { // Frostbite: blue ice in crystals, frost that creeps and glitters
+		vec2 v = cells(at * 30.0);
+		float edge = 1.0 - smoothstep(0.0, 0.07, v.y - v.x);
+		float creep = smoothstep(0.42, 0.58, fbm(at * 5.0 + vec3(0.0, 0.0, t * 0.08)));
+		c = mix(vec3(0.12, 0.32, 0.55), vec3(0.55, 0.8, 0.95), v.x * 0.8);
+		c = mix(c, vec3(0.9, 0.96, 1.0), creep * 0.75);
+		glow = vec3(0.3, 0.75, 1.0) * edge * (0.5 + 0.5 * sin(t * 1.5 + v.x * 8.0)) * 0.6 + vec3(0.85, 0.95, 1.0) * glints(at * 150.0, 0.982, t) * 2.5
+			+ vec3(0.4, 0.8, 1.0) * fres * 0.25;
+		metal = 0.2;
+		rough = 0.12 + creep * 0.3;
+	} else if (kind == 11) { // Dragon scale: rows of scales, dark green into gold, a sheen that turns with the light
+		vec2 g = vec2(at.z * 42.0, at.y * 42.0 + abs(at.x) * 20.0);
+		g.x += step(1.0, mod(floor(g.y), 2.0)) * 0.5;
+		vec2 f = fract(g) - vec2(0.5, 0.0);
+		float d = length(f * vec2(1.0, 0.8));
+		float scale = smoothstep(0.62, 0.5, d);
+		float rim = smoothstep(0.38, 0.55, d) * scale;
+		float irid = 0.5 + 0.5 * sin(fres * 9.0 + at.z * 10.0 - t * 0.6);
+		c = mix(vec3(0.02, 0.12, 0.06), vec3(0.1, 0.4, 0.18), d * 1.4);
+		c = mix(c, mix(vec3(0.85, 0.62, 0.15), vec3(0.2, 0.75, 0.55), irid), rim);
+		glow = mix(vec3(0.9, 0.6, 0.1), vec3(0.1, 0.9, 0.6), irid) * rim * (0.12 + sweep * 0.8);
+		metal = 0.6;
+		rough = 0.25;
+	} else if (kind == 12) { // Hologram: see-through blue, a hex grid, lines rolling over it, flicker
+		vec2 h = at.zy * 38.0;
+		vec2 r = vec2(1.0, 1.732);
+		vec2 a = mod(h, r) - r * 0.5;
+		vec2 b = mod(h - r * 0.5, r) - r * 0.5;
+		vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+		float hex = smoothstep(0.44, 0.49, max(abs(gv.x) * 0.5 + abs(gv.y) * 0.866, abs(gv.x)));
+		float scan = 0.6 + 0.4 * sin(at.y * 400.0 - t * 12.0);
+		float roll = pow(fract(at.y * 3.0 - t * 0.5), 20.0);
+		float flick = 0.85 + 0.15 * step(0.5, fract(sin(floor(t * 14.0)) * 43758.5));
+		c = vec3(0.006, 0.02, 0.045);
+		glow = vec3(0.12, 0.6, 1.0) * (hex * 0.6 + 0.04 * scan + roll * 1.2 + fres * 0.45) * flick;
+		metal = 0.3;
+		rough = 0.2;
+	} else if (kind == 13) { // Aurora: a night sky with curtains of green and violet light drifting along it, stars
+		vec3 w = vec3(at.z * 3.0 - t * 0.12, at.y * 6.0, at.x * 3.0);
+		float band = fbm(w + vec3(fbm(w * 1.5 + t * 0.05) * 1.5, 0.0, 0.0));
+		float curtain = smoothstep(0.45, 0.75, band) * (0.6 + 0.4 * sin(at.z * 60.0 + band * 10.0 - t * 1.5));
+		vec3 col = mix(vec3(0.1, 1.0, 0.45), vec3(0.65, 0.25, 1.0), smoothstep(0.55, 0.85, band));
+		c = mix(vec3(0.01, 0.02, 0.05), vec3(0.02, 0.06, 0.1), band);
+		glow = col * curtain * 1.5 + vec3(1.0) * glints(at * 110.0, 0.988, t * 0.6) * 1.6;
+		metal = 0.4;
+		rough = 0.3;
+	} else if (kind == 14) { // Thunderstorm: dark clouds rolling, lightning that strikes across them now and then
+		vec3 w = at * 6.0 + vec3(0.0, 0.0, -t * 0.25);
+		float cloud = fbm(w + fbm(w * 2.0) * 1.2);
+		float strike = floor(t * 1.4);
+		float on = step(0.4, hash(vec3(strike, 1.0, 2.0))) * (1.0 - fract(t * 1.4)) * step(0.35, fract(t * 11.0));
+		float bolt = ridge(fbm(at * vec3(3.0, 9.0, 9.0) + hash(vec3(strike)) * 40.0), 0.025);
+		float lit = smoothstep(0.35, 0.8, cloud);
+		c = mix(vec3(0.02, 0.025, 0.04), vec3(0.2, 0.22, 0.27), lit);
+		glow = vec3(0.6, 0.75, 1.0) * (bolt * on * 5.0 + lit * on * 0.15) + vec3(0.25, 0.3, 0.45) * pow(lit, 3.0) * 0.12;
+		metal = 0.35;
+		rough = 0.45;
+	} else if (kind == 15) { // Diamond: cut facets that each catch the light their own way, fire in the sparkles
+		vec4 v = facet(at * 22.0);
+		vec3 tilt = normalize(vec3(v.z - 0.5, v.w - 0.5, 0.6)); // every facet is cut at its own angle...
+		float lit = pow(0.5 + 0.5 * sin(v.z * 50.0 + t * 1.4 + dot(VIEW, tilt) * 9.0), 8.0); // ...and flashes as it turns to the light
+		float edge = 1.0 - smoothstep(0.0, 0.045, v.y - v.x);
+		vec3 fire = 0.5 + 0.5 * cos(6.2831 * (v.z * 2.0 + fres + vec3(0.0, 0.33, 0.67)));
+		c = mix(vec3(0.78, 0.84, 0.92), vec3(1.0), v.w) * (1.0 - edge * 0.35);
+		glow = vec3(0.9, 0.95, 1.0) * lit * 1.2 + fire * (glints(at * 130.0, 0.94, t) * 5.0 + lit * 0.7) + vec3(0.55, 0.65, 0.8) * (fres * 0.3 + 0.08);
+		metal = 1.0;
+		rough = 0.05;
 	}
 	ALBEDO = c * worn;
 	METALLIC = metal;
-	ROUGHNESS = clamp(rough + (texture(orm, UV).g - 0.5) * 0.25, 0.08, 1.0);
+	ROUGHNESS = clamp(rough + (texture(orm, UV).g - 0.5) * 0.25, 0.05, 1.0);
 	EMISSION = glow + (kind == 7 ? c * 0.05 : vec3(0.0));
 	NORMAL_MAP = texture(bumps, UV).rgb;
 }"

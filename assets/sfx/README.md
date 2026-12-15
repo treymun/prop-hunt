@@ -60,12 +60,17 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `buy` | Something bought (cash register) | 1.43 s | no |
+| `buy_denied` | Can't buy that (two low muted buzzes) | 0.48 s | no |
+| `buy_gear` | Vest, helmet, grenade or kit bought (velcro straps, plates shifting) | 0.80 s | no |
+| `buy_gun` | A gun bought (cash register, then the rifle taken off the rack and racked) | 1.60 s | no |
+| `buy_open` | Bomb's buy menu opens (weapon case latches snap open) | 0.60 s | no |
 | `carbine` | Carbine shot (11 a second, light and sharp) | 0.40 s | no |
 | `carbine_distant` | Carbine shot far away (low, through walls) | 0.95 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
 | `cell_in` | Ray gun: a new cell twists in | 0.45 s | no |
 | `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
+| `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
@@ -129,7 +134,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
-| `level_up` | A new level after a round (bright rising chime) | 1.20 s | no |
+| `level_up` | A new level: a military rank-up sting (snare roll, a big brass chord, timpani; 1.31.0) | 4.60 s | no |
 | `lmg` | Machine gun shot (10 a second, deep, belt rattling) | 0.45 s | no |
 | `lmg_distant` | Machine gun shot far away (low, through walls) | 0.95 s | no |
 | `lmg_rack` | Machine gun: handle pulled back and pushed home | 0.50 s | no |
@@ -272,6 +277,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `wheel_open` | Magnum: the cylinder swings out | 0.30 s | no |
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
+| `xp_tick` | Experience earned in the middle of a round (soft crystal ding with a sparkle) | 0.48 s | no |
 | `z_claw` | Zombie claws swing through the air | 0.36 s | no |
 | `z_die` | Zombie dying | 3.17 s | no |
 | `z_groan` | Zombie wandering: groans and moans | 3.80 s | no |

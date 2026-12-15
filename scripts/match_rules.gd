@@ -14,7 +14,8 @@ const HEAL_WAIT := [0.0, 7.0, 4.5, 2.0] # s without a hit (Normal = PH.FIGHT_HEA
 const HEAL_RATE := [0.0, 22.0, 45.0, 90.0] # ...and then this much a second (Normal = PH.FIGHT_HEAL)
 const AMMO := ["Normal", "Never runs out", "Never runs out, no reloading"]
 const GUNS := ["Everybody chooses", "AK-47", "SMG", "Shotgun", "Sniper rifle", "Pistol", "A surprise every time", "Carbine", "Marksman rifle", "Machine gun",
-	"Magnum", "Auto shotgun", "Ray gun"] # (Arsenal.BY_RULE; saved as a number: only append)
+	"Magnum", "Auto shotgun", "Ray gun", "Classes", "Buy menu"] # (Arsenal.BY_RULE; saved as a number: only append)
+const BUY := 14 # "Buy menu": Bomb's standard (BuyMenu); "Classes" (Loadouts.RULE) is the other shooter modes' (1.31.0)
 const LEVELS := ["Easy", "Normal", "Hard", "Nightmare"]
 const LEVEL_HEALTH := [0.65, 1.0, 1.45, 2.1] # of the dead...
 const LEVEL_CLAWS := [0.6, 1.0, 1.35, 1.8] # ...and what they do to you
@@ -67,8 +68,13 @@ static func _make() -> void:
 		_yes("heads", "Only shots to the head count"),
 	]
 	var fight := shared + [
-		_pick("guns", "Guns", 0, GUNS),
+		_pick("guns", "Guns", Loadouts.RULE, GUNS),
 		_num("grenades", "Grenades", 1, 0, 4, 1, "", "none"),
+	]
+	var bought := shared + [ # Bomb: guns are bought (1.31.0)
+		_pick("guns", "Guns", BUY, GUNS),
+		_num("money", "Money to start with", BuyMenu.START, 0, 16000, 100, " $"),
+		_num("grenades", "Free grenades", 0, 0, 4, 1, "", "none"),
 	]
 	var back := [
 		_num("respawn", "Back in the fight after", PH.FIGHT_RESPAWN, 1, 15, 0.5, " s"),
@@ -83,7 +89,7 @@ static func _make() -> void:
 			_num("stay", "The room changes every", RoomFight.STAY, 15, 180, 5, " s")] + back + fight + friends,
 		[_num("goal", "Rounds to win", BombFight.GOAL, 1, 10, 1), _num("swap", "Rounds until the sides change", BombFight.SWAP, 1, 10, 1),
 			_num("time", "Time for a round", BombFight.TIME, 40, 300, 10, " s"), _num("fuse", "The bomb goes off after", BombFight.FUSE, 15, 90, 5, " s"),
-			_num("plant", "Planting it takes", BombFight.ARM, 1, 10, 0.2, " s"), _num("defuse", "Defusing it takes", BombFight.CUT, 1, 15, 0.5, " s")] + fight + friends,
+			_num("plant", "Planting it takes", BombFight.ARM, 1, 10, 0.2, " s"), _num("defuse", "Defusing it takes", BombFight.CUT, 1, 15, 0.5, " s")] + bought + friends,
 		[_pick("level", "Difficulty", 1, LEVELS), _num("start", "First wave", 1, 1, 30, 1), _num("last", "Waves to survive", 0, 0, 50, 1, "", "as many as you can"),
 			_num("many", "How many there are", 100, 50, 200, 10, " %"), _pick("pace", "How fast they are", 1, PACES),
 			_yes("brutes", "A big one every fifth wave", true), _num("rest", "Pause between two waves", Horde.BREAK, 3, 60, 1, " s"),

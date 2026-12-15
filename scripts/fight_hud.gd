@@ -570,6 +570,9 @@ func _draw_dead(me: Node, f: Firefight) -> void:
 
 
 func _draw_choice(me: Node) -> void:
+	if Loadouts.on(game):
+		_draw_classes(me)
+		return
 	var n := Arsenal.PRIMARY.size()
 	var row := ceili(n / 2.0) # two rows
 	var w := minf(218.0, (size.x - 2.0 * PAD - (row - 1) * 12.0) / row)
@@ -589,6 +592,68 @@ func _draw_choice(me: Node) -> void:
 		_key(r.position + Vector2(8, 7), Net.key_text("weapon_%d" % (i + 1)), 15)
 		_text(r.position + Vector2(w * 0.5, 93), Arsenal.gun_name(gun), 21, UiTheme.RED if on else UiTheme.INK, 0, true, 1)
 		_text(r.position + Vector2(w * 0.5, 112), Arsenal.LINES[gun], roundi(14.0 * minf(1.0, (w - 14.0) / maxf(_wide(Arsenal.LINES[gun], 14), 1.0))), UiTheme.INK_SOFT, 0, false, 1)
+
+
+## The classes (Loadouts): a card each, the five and then the three of one's own (1.31.0), the one we want raised; a class's key
+## again changes its gun.
+func _draw_classes(me: Node) -> void:
+	var n := Loadouts.FIRST_CUSTOM + Loadouts.CUSTOM
+	var gap := 10.0 if size.x < 1500.0 else 12.0
+	var w := minf(220.0, (size.x - 2.0 * PAD - (n - 1) * gap - 14.0) / n)
+	var h := 214.0
+	var x := size.x * 0.5 - (n * w + (n - 1) * gap + 14.0) * 0.5
+	var y := size.y - 330.0 # (clear of the ammo box)
+	var want: Array = me.gunner.role_wanted() if me.gunner != null else [0, 0]
+	_text(Vector2(x + (Loadouts.FIRST_CUSTOM * (w + gap) - gap) * 0.5, y - 16), "Your class", 25, UiTheme.PAPER, 7, true, 1)
+	_text(Vector2(x + Loadouts.FIRST_CUSTOM * (w + gap) + 14.0 + (Loadouts.CUSTOM * (w + gap) - gap) * 0.5, y - 16), "Your own", 25, UiTheme.PAPER, 7, true, 1)
+	for i in n:
+		var custom := Loadouts.slot(i)
+		var on := i == int(want[0])
+		var col: Color = Loadouts.COLORS[i] if custom < 0 else Loadouts.CUSTOM_COLOR
+		var r := Rect2(x + i * (w + gap) + (14.0 if custom >= 0 else 0.0), y - (8.0 if on else 0.0), w, h)
+		var fit := func(t: String, px: int) -> int: return roundi(px * minf(1.0, (w - 14.0) / maxf(_wide(t, px), 1.0)))
+		draw_style_box(_paper, r)
+		draw_rect(Rect2(r.position + Vector2(6, 6), Vector2(r.size.x - 12, 30)), col)
+		draw_rect(Rect2(r.position + Vector2(6, 6), Vector2(r.size.x - 12, 9)), Color(1, 1, 1, 0.18))
+		if custom >= 0: # a gold edge on one's own
+			draw_rect(Rect2(r.position + Vector2(6, 33), Vector2(r.size.x - 12, 3)), Color(0.95, 0.75, 0.3))
+		if on:
+			draw_rect(r.grow(1.0), UiTheme.FLUORO, false, 5.0)
+		_key(r.position + Vector2(9, 9), Net.key_text("weapon_%d" % (i + 1)), 14)
+		var title: String = Loadouts.NAMES[i] if custom < 0 else str(Settings.custom_classes[custom][0])
+		_text(r.position + Vector2(w * 0.5 + 12.0, 30), title, fit.call(title, 22) if w < 180.0 else 22, UiTheme.PAPER, 4, true, 1)
+		var gun: int
+		var side: int
+		var knack: int
+		var which := 0
+		if custom < 0:
+			which = int(want[1]) if on else int(Settings.fight_role_gun[i])
+			gun = Loadouts.gun(i, which)
+			side = int(Loadouts.SIDEARM[i])
+			knack = i
+		else:
+			var c: Array = Settings.custom_classes[custom]
+			gun = int(c[1])
+			side = int(c[2])
+			knack = int(c[3])
+		_pic(_pics[gun], Rect2(r.position + Vector2(12, 44), Vector2(w - 24, 50)), Color(1, 1, 1, 1.0 if on else 0.82), true)
+		var line1 := Arsenal.gun_name(gun)
+		var line2 := "+ " + Arsenal.gun_name(side)
+		_text(r.position + Vector2(w * 0.5, 112), line1, fit.call(line1, 16), UiTheme.RED if on else UiTheme.INK, 0, false, 1)
+		_text(r.position + Vector2(w * 0.5, 129), line2, fit.call(line2, 14), UiTheme.INK_SOFT, 0, false, 1)
+		if custom < 0 and (Loadouts.GUNS[i] as Array).size() > 1: # dots: how many guns the class has, and which one
+			var guns: Array = Loadouts.GUNS[i]
+			for k in guns.size():
+				var at := r.position + Vector2(w * 0.5 + (k - (guns.size() - 1) * 0.5) * 14.0, 140.0)
+				draw_circle(at, 4.5 if posmod(which, guns.size()) == k else 3.0, col if posmod(which, guns.size()) == k else Color(UiTheme.INK, 0.3))
+		var perks: Array = Loadouts.PERKS[i] if custom < 0 else [Loadouts.KNACKS[knack], Loadouts.KNACK_LINES[knack]]
+		for k in 2:
+			var line: String = perks[k]
+			_text(r.position + Vector2(w * 0.5, 162 + k * 19), line, fit.call(line, 14), UiTheme.INK if k == 0 or custom < 0 else UiTheme.INK_SOFT, 0, custom >= 0 and k == 0, 1)
+		var tag: String = Loadouts.LINES[i] if custom < 0 else "Change it in the Locker"
+		_text(r.position + Vector2(w * 0.5, 204), tag, fit.call(tag, 13), UiTheme.INK_SOFT, 0, false, 1)
+	var hint := "Number keys pick a class. Press it again for its other gun. Make your own in the Locker (Esc)."
+	_text(Vector2(size.x * 0.5, y + h + 22.0), hint, 17, Color(UiTheme.PAPER, 0.85), 5, false, 1)
 
 
 func _draw_prompt(ask: Array) -> void:

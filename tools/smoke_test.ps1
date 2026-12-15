@@ -1653,6 +1653,7 @@ if ($Only -eq "" -or $Only -eq "GM") {
         Check (($red -contains $k.Groups[1].Value) -ne ($red -contains $k.Groups[2].Value)) "GM: somebody was shot by the own side ($($k.Value))"
     }
     Check ($t -match "fight over: (Red|Blue) wins \d+ to \d+|fight over: .*(draw|even|Nobody)") "GM: the Team Deathmatch had no result"
+    Check ($t -match "fight: Bot \d is a (Assault|Rusher|Heavy|Recon|Medic) with the ") "GM: nobody got a class in Team Deathmatch (1.31.0)"
     Check ($t -match "(?s)fight over: .*Round \d+ on .*phase -> Hunting") "GM: no round of prop hunt after /mode prophunt"
     $f = Read-Log $b[0]
     Check ([regex]::Matches($f, "\[PH\] Bot \d shot Bot \d \(").Count -ge 4) "GM: hardly any kills in 45 s of Free for All"

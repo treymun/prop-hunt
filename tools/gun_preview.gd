@@ -4,6 +4,7 @@ extends SceneTree
 ##   (the first-person view: tools/view_preview.gd)
 ##   ... -- --out=... --view=hunter      a hunter holding the AK (third person)
 ##   ... -- --out=... --view=hunters     every hunter character model + the Last Stand character
+##   ... -- --out=... --view=paints [--gun=N]  the carbine (or gun N) in every locker paint, four in a row (1.31.0)
 ## Use it to check weapon model changes in scripts/weapons.gd.
 
 var _frames := 0
@@ -69,6 +70,33 @@ func _initialize() -> void:
 		hcam.look_at_from_position(Vector3(-1.6, 1.5, -2.2), Vector3(0, 1.1, -0.3))
 		hcam.make_current()
 		return
+	if view == "paints":
+		var gun := Arsenal.CARBINE
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--gun="):
+				gun = int(a.substr(6))
+		env.environment.background_mode = Environment.BG_SKY # (metal needs something to shine with)
+		env.environment.sky = Sky.new()
+		env.environment.sky.sky_material = ProceduralSkyMaterial.new()
+		env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		for i in Progress.PAINTS.size():
+			var g := Weapons.make(gun, true)
+			Weapons.paint(g, i)
+			g.position = Vector3((i % 4 - 1.5) * 0.95, (1.5 - floorf(i / 4.0)) * 0.42, 0)
+			g.rotation_degrees.y = 90.0
+			root.add_child(g)
+			var l := Label3D.new()
+			l.text = Progress.PAINTS[i]
+			l.font_size = 40
+			l.pixel_size = 0.0012
+			l.position = g.position + Vector3(0, -0.17, 0.1)
+			root.add_child(l)
+		var pcam := Camera3D.new()
+		pcam.position = Vector3(0, 0, 2.2)
+		pcam.fov = 50
+		root.add_child(pcam)
+		pcam.make_current()
+		return
 	var ak := Weapons.make_ak47(true)
 	ak.position = Vector3(0, 0.55, 0)
 	ak.rotation_degrees.y = yaw
@@ -90,7 +118,7 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	_frames += 1
-	if _frames == 30:
+	if _frames == 90: # (some paints move: give them a moment)
 		var img := get_root().get_texture().get_image()
 		img.save_png(_out)
 		print("[PH] gun preview -> ", _out)

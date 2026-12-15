@@ -55,7 +55,9 @@ func _tips_for(role: String) -> Array:
 	var k := Net.key_text
 	if role == "fight":
 		return [
-			{"text": "Number keys pick your gun, also while you wait to come back. %s: the pistol on your hip" % k.call("scanner"),
+			{"text": ("%s opens the buy menu at the start of a round. Kills and rounds pay" % k.call("buy")) if BuyMenu.on(game) else
+				(("Number keys pick your class, also while you wait to come back. %s: the sidearm" if Loadouts.on(game) else
+				"Number keys pick your gun, also while you wait to come back. %s: the pistol on your hip") % k.call("scanner")),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": ""},
 			{"text": "Sprint, then %s: you slide. %s hits with the gun butt" % [k.call("crouch"), k.call("clone")],
 				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},

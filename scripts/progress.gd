@@ -10,11 +10,17 @@ const PATH := "user://progress.cfg"
 const MAX_LEVEL := 50
 const XP_PLAYED := 20 # for being in the round
 const XP_WON := 20
-const XP_POINT := 10 # per point scored in it
+const XP_POINT := 10 # per point scored in it (prop hunt)
+const XP_KILL := 10 # the shooter modes (1.31.0: was 4, and 2 an assist)
+const XP_ASSIST := 5
+const XP_WAVE := 15 # Zombies: each wave lived through (was 12)
+const XP_FIGHT_MOST := 300 # (most a match of kills and assists or of waves gives, before playing and winning)
 
 const HATS := ["No hat", "Party hat", "Traffic cone", "Cowboy hat", "Chef's hat", "Propeller cap", "Viking helmet",
-	"Top hat", "Wizard hat", "Crown", "Halo"]
-const PAINTS := ["Factory", "Snow", "Jungle", "Candy", "Tiger", "Carbon", "Neon", "Gold"]
+	"Top hat", "Wizard hat", "Crown", "Halo", "Pirate hat", "Samurai helmet", "Jester hat", "Graduation cap", "Laurel wreath",
+	"Centurion helmet", "Devil horns", "Inferno crown"]
+const PAINTS := ["Factory", "Snow", "Jungle", "Candy", "Tiger", "Carbon", "Neon", "Gold", "Damascus", "Marble", "Frostbite",
+	"Dragon scale", "Hologram", "Aurora", "Thunderstorm", "Diamond"]
 ## The first is a different one each time, the next six everybody has.
 const TAUNTS := ["Surprise me", "Jingle", "Boing", "Duck", "Air horn", "Wolf whistle", "Ba-dum-tss",
 	"Rubber chicken", "Cuckoo clock", "Sad trombone", "Evil laugh"]
@@ -23,7 +29,13 @@ const UNLOCKS := [
 	[2, "hat", 1], [3, "taunt", 7], [4, "paint", 1], [5, "hat", 2], [6, "paint", 2], [7, "hat", 3], [8, "taunt", 8],
 	[9, "hat", 4], [10, "paint", 3], [11, "hat", 5], [12, "taunt", 9], [13, "paint", 4], [14, "hat", 6], [15, "hat", 7],
 	[16, "paint", 5], [17, "taunt", 10], [18, "hat", 8], [19, "paint", 6], [20, "hat", 9], [22, "paint", 7], [25, "hat", 10],
+	[26, "paint", 8], [27, "hat", 11], [28, "paint", 9], [30, "hat", 12], [31, "paint", 10], [33, "hat", 13], [34, "paint", 11],
+	[36, "hat", 14], [37, "paint", 12], [39, "hat", 15], [40, "paint", 13], [42, "hat", 16], [44, "paint", 14], [46, "hat", 17],
+	[48, "paint", 15], [50, "hat", 18],
 ]
+## The ranks (1.31.0): [from level, name, colour]. LevelBadge draws each its own way.
+const RANKS := [[1, "Rookie", Color(0.78, 0.47, 0.24)], [10, "Veteran", Color(0.62, 0.68, 0.76)], [20, "Elite", Color(0.98, 0.74, 0.18)],
+	[30, "Master", Color(0.2, 0.78, 0.9)], [40, "Legend", Color(0.68, 0.34, 1.0)], [50, "Mythic", Color(1.0, 0.27, 0.22)]]
 
 static var xp := 0
 static var hat := 0
@@ -119,6 +131,28 @@ static func at(total: int) -> Array:
 
 static func level() -> int:
 	return at(xp)[0]
+
+
+## What a shooter match's kills and assists are worth (firefight.gd at its end; XpBar while it runs).
+static func fight_worth(kills: int, assists: int) -> int:
+	return mini(maxi(kills, 0) * XP_KILL + maxi(assists, 0) * XP_ASSIST, XP_FIGHT_MOST)
+
+
+static func wave_worth(waves: int) -> int:
+	return mini(maxi(waves, 0) * XP_WAVE, XP_FIGHT_MOST)
+
+
+## Which of RANKS a level is in.
+static func rank_of(lv: int) -> int:
+	var r := 0
+	for i in RANKS.size():
+		if lv >= int(RANKS[i][0]):
+			r = i
+	return r
+
+
+static func rank_name(lv: int) -> String:
+	return str(RANKS[rank_of(lv)][1])
 
 
 ## The level that unlocks a thing (1 = everybody has it).

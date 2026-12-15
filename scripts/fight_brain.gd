@@ -123,6 +123,10 @@ func _pick_gun(game: Node) -> void:
 	_chosen_for = life
 	if not first and _rng.randf() > 0.3:
 		return
+	if Loadouts.on(game): # a class, and one of its guns
+		var role := posmod(hash(p.display_name) + _rng.randi_range(0, 2), Loadouts.NAMES.size()) # (the name too: bot programs started together roll alike)
+		game.fight.ask_role(role, _rng.randi_range(0, (Loadouts.GUNS[role] as Array).size() - 1))
+		return
 	var r := _rng.randf()
 	for i in LIKES.size():
 		r -= LIKES[i]

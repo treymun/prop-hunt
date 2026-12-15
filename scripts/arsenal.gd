@@ -17,7 +17,7 @@ const AUTOSHOT := 9
 const RAYGUN := 10
 const COUNT := 11
 const PRIMARY := [AK, CARBINE, SMG, LMG, SHOTGUN, AUTOSHOT, MARKSMAN, SNIPER, MAGNUM, RAYGUN] # what the number keys pick, and what the crate may hold
-const BY_RULE := [-1, AK, SMG, SHOTGUN, SNIPER, PISTOL, -2, CARBINE, MARKSMAN, LMG, MAGNUM, AUTOSHOT, RAYGUN] # the match rule "guns" (MatchRules.GUNS): -1 everybody chooses, -2 a surprise
+const BY_RULE := [-1, AK, SMG, SHOTGUN, SNIPER, PISTOL, -2, CARBINE, MARKSMAN, LMG, MAGNUM, AUTOSHOT, RAYGUN, -3, -4] # the match rule "guns" (MatchRules.GUNS): -1 everybody chooses, -2 a surprise, -3 classes (Loadouts), -4 the buy menu (BuyMenu)
 const PROP_HUNT := [AK, SHOTGUN, SNIPER] # all that prop hunt ever shows
 
 ## dmg: to the body, up close; from `near` to `far` metres it falls to `low`. head: times that for a head. legs: times that below the hips.

@@ -58,8 +58,14 @@ var _lamp: OmniLight3D
 var _zones: Node3D
 var _zones_for := -1
 var _here_fuse := 0.0
+var _kept := {} # buying (BuyMenu): peer -> what they carried out of the last round alive [gun_a, gun_b, armor, gear, grenades]
+var _losses := [0, 0, 0] # rounds each side has lost in a row
+var _was_planted := false
+var shop_at := Vector3.INF # every screen: where this player may buy this round (BuyMenu.BUY_REACH round it)
 var _beep_t := 0.0
 var _key_t := 0.0
+var _shop := {} # server: peer -> where they started this round
+var _rng := RandomNumberGenerator.new()
 
 
 func defend() -> int:
@@ -89,7 +95,58 @@ func begin() -> void:
 	round_no = 0
 	attack = PH.RED if randi() % 2 == 0 else PH.BLUE
 	_ended = false
+	_fresh_money()
 	_next_round()
+
+
+func buying() -> bool:
+	return BuyMenu.on(fight.game)
+
+
+## The first round, and when the sides change: everybody starts again with the match's money and a pistol.
+func _fresh_money() -> void:
+	_kept.clear()
+	_losses = [0, 0, 0]
+	for p in fight.game.all_players():
+		p.cash = int(fight.game.rule("money")) if buying() else 0
+		p.armor = 0
+		p.gear = 0
+
+
+## Server (Firefight._kit): a new round's guns when they are bought: what they lived through the last one with, or a pistol.
+func kit(p: Node) -> void:
+	var k: Array = _kept.get(p.peer_id, [])
+	if k.is_empty():
+		fight.give(p, -1, Arsenal.PISTOL)
+		p.armor = 0
+		p.gear = 0
+		p.grenades_left = int(fight.game.rule("grenades"))
+	else:
+		fight.give(p, int(k[0]), int(k[1]))
+		p.armor = int(k[2])
+		p.gear = int(k[3]) & ~BuyMenu.KIT if p.side != defend() else int(k[3])
+		p.grenades_left = maxi(int(k[4]), int(fight.game.rule("grenades")))
+
+
+## May this player buy now? (the server asks; every screen asks the same for the menu)
+func may_buy(p: Node) -> bool:
+	var game: Node = fight.game
+	if not buying() or not p.alive or pause or p.team != PH.Team.HUNTER:
+		return false
+	if game.phase == PH.Phase.HUNTING and float(game.rule("time")) - game.time_left > BuyMenu.BUY_TIME:
+		return false
+	if game.phase != PH.Phase.HIDING and game.phase != PH.Phase.HUNTING:
+		return false
+	var at: Vector3 = _shop.get(p.peer_id, Vector3.INF) if multiplayer.is_server() else shop_at
+	return at != Vector3.INF and p.global_position.distance_to(at) < BuyMenu.BUY_REACH
+
+
+## Seconds of buying left (0 = over).
+func buy_left() -> float:
+	var game: Node = fight.game
+	if game.phase == PH.Phase.HIDING:
+		return BuyMenu.BUY_TIME + game.time_left
+	return maxf(BuyMenu.BUY_TIME - (float(game.rule("time")) - game.time_left), 0.0) if game.phase == PH.Phase.HUNTING else 0.0
 
 
 func stop() -> void:
@@ -108,7 +165,13 @@ func _next_round() -> void:
 	var game: Node = fight.game
 	var last: bool = round_no > 0 and fight.red == fight.blue and fight.red == fight.goal - 1
 	var over: bool = round_no > 0 and (last or round_no % int(game.rule("swap")) == 0)
+	if buying() and round_no > 0: # who is still standing keeps what they carry
+		_kept.clear()
+		for p in game.all_players():
+			if p.alive and p.team == PH.Team.HUNTER:
+				_kept[p.peer_id] = [p.gun_a, p.gun_b, p.armor, p.gear, p.grenades_left]
 	if over:
+		_fresh_money()
 		attack = defend()
 		if last: # three all: a coin decides who attacks in the last one
 			attack = PH.RED if randi() % 2 == 0 else PH.BLUE
@@ -128,6 +191,7 @@ func _next_round() -> void:
 	for p in game.all_players(): # somebody who came during the last round
 		if p.team == PH.Team.NONE and not p.away:
 			fight._equip(p, randi() % PropLibrary.HUNTER_MODELS.size())
+			p.cash = int(game.rule("money")) if buying() else 0
 			p.side = PH.RED if n[PH.RED] < n[PH.BLUE] or (n[PH.RED] == n[PH.BLUE] and fight.red <= fight.blue) else PH.BLUE
 			n[p.side] += 1
 			players.append(p)
@@ -139,13 +203,19 @@ func _next_round() -> void:
 		mine.shuffle()
 		for i in mine.size():
 			fight.place(mine[i], spots[i], MapBuilder.open_yaw(space, spots[i]), true)
+			_shop[mine[i].peer_id] = spots[i]
+			if buying():
+				_shop_here.rpc_id(mine[i].peer_id, spots[i])
+				if BotLauncher.is_bot_name(mine[i].display_name):
+					BuyMenu.bot_shop(fight, mine[i], _rng)
 		if s == attack:
 			_seen_at = spots[0]
 		if s == attack and not mine.is_empty():
 			var may := mine.filter(func(p: Node) -> bool: return p.peer_id != _last_carrier and not BotLauncher.is_bot_name(p.display_name))
 			carrier = (may if not may.is_empty() else mine)[0].peer_id
 			_last_carrier = carrier
-	game._set_phase(PH.Phase.HIDING, fight.ready_time())
+	_was_planted = false
+	game._set_phase(PH.Phase.HIDING, fight.ready_time() + (BuyMenu.FREEZE_MORE if buying() else 0.0))
 	print("[PH] bomb: round %d, %s attacks, %s has the bomb" % [round_no, PH.SIDE_NAMES[attack], _name(carrier)])
 	if not over:
 		_roles.rpc()
@@ -222,7 +292,8 @@ func _work(delta: float) -> void:
 		busy = p.peer_id
 		share = 0.0
 		fight.cancel_reload(p)
-	share = minf(share + delta / float(game.rule("plant" if state == CARRIED else "defuse")), 1.0)
+	var takes := float(game.rule("plant" if state == CARRIED else "defuse")) * (BuyMenu.KIT_CUT if state != CARRIED and p.gear & BuyMenu.KIT else 1.0)
+	share = minf(share + delta / takes, 1.0)
 	if share < 1.0:
 		return
 	busy = 0
@@ -234,13 +305,18 @@ func _work(delta: float) -> void:
 		_fuse = float(game.rule("fuse"))
 		_planter = p.peer_id
 		p.score += 150
-		fight._medal.rpc_id(p.peer_id, "Planted", 150)
+		_was_planted = true
+		if buying():
+			BuyMenu.pay(p, BuyMenu.PLANT)
+		fight._medal.rpc_id(p.peer_id, "Planted" + ("\n+$%d" % BuyMenu.PLANT if buying() else ""), 150)
 		print("[PH] bomb: %s plants it in the %s" % [p.display_name, title(maxi(zone_at(p.global_position), 0))])
 		_planted.rpc(p.peer_id)
 	else:
 		state = SAFE
 		p.score += 250
-		fight._medal.rpc_id(p.peer_id, "Defused", 250)
+		if buying():
+			BuyMenu.pay(p, BuyMenu.DEFUSE)
+		fight._medal.rpc_id(p.peer_id, "Defused" + ("\n+$%d" % BuyMenu.DEFUSE if buying() else ""), 250)
 		print("[PH] bomb: %s makes it safe with %.1f s left" % [p.display_name, _fuse])
 		_cut.rpc()
 		_won(defend(), "%s defused the bomb" % p.display_name)
@@ -317,10 +393,57 @@ func _won(side: int, why: String) -> void:
 	else:
 		fight.blue += 1
 	print("[PH] bomb: %s wins round %d (%s), %d to %d" % [PH.SIDE_NAMES[side], round_no, why, fight.red, fight.blue])
+	if buying(): # the round's pay: the winners well, the losers more the more they have lost in a row
+		var lose := PH.BLUE if side == PH.RED else PH.RED
+		_losses[side] = 0
+		_losses[lose] += 1
+		var by_bomb := state == GONE or state == SAFE
+		for p in fight.game.all_players():
+			if p.team != PH.Team.HUNTER or p.side <= 0:
+				continue
+			var money := (BuyMenu.WIN_BOMB if by_bomb else BuyMenu.WIN) if p.side == side else \
+				BuyMenu.LOSS + BuyMenu.LOSS_MORE * mini(int(_losses[lose]) - 1, BuyMenu.LOSS_RUN) + (BuyMenu.PLANT_TEAM if _was_planted and p.side == attack else 0)
+			BuyMenu.pay(p, money)
+			_paid.rpc_id(p.peer_id, money, p.side == side)
 	_round_won.rpc(side, why)
 
 
 # ------------------------------------------------------------------ every screen
+
+## Owner: buy this (BuyHud).
+func ask_buy(id: String) -> void:
+	_want_buy.rpc_id(1, id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _want_buy(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var p: Node = fight.game.get_player(multiplayer.get_remote_sender_id())
+	if p == null:
+		return
+	var ok := may_buy(p) and BuyMenu.buy(fight, p, id)
+	_bought.rpc_id(p.peer_id, id, ok)
+
+
+@rpc("authority", "call_local", "reliable")
+func _bought(id: String, ok: bool) -> void:
+	var game: Node = fight.game
+	if game.hud != null and game.hud.buy != null:
+		game.hud.buy.answer(id, ok)
+
+
+@rpc("authority", "call_local", "reliable")
+func _shop_here(at: Vector3) -> void:
+	shop_at = at
+
+
+@rpc("authority", "call_local", "reliable")
+func _paid(money: int, won: bool) -> void:
+	var game: Node = fight.game
+	if game.hud != null and game.hud.buy != null:
+		game.hud.buy.paid(money, won)
+
 
 @rpc("authority", "call_local", "reliable")
 func _roles() -> void:

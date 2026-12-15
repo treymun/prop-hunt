@@ -133,7 +133,10 @@ var spare_a := 0 # ...and in the pockets
 var spare_b := 0
 var better := 0 # bits: the guns the workbench has improved
 var perks := 0 # bits: Perks
-var cash := 0 # points to spend (the zombie mode)
+var cash := 0 # points to spend (the zombie mode; Bomb's money)
+var role := -1 # the class (Loadouts) of this life, -1 = none (1.31.0)
+var armor := 0 # Bomb: the vest, 0..100 (BuyMenu)
+var gear := 0 # Bomb: bits BuyMenu.HELMET, BuyMenu.KIT
 var down := false: # knocked out: crawls and waits for help
 	set(v):
 		if v == down:
@@ -403,7 +406,7 @@ func _add_synchronizers() -> void:
 	for path in [".:team", ".:health", ".:max_health", ".:alive", ".:score", ".:armed", ".:look", ".:ammo",
 			".:ak_ammo", ".:reloading", ".:scanner_uses", ".:grenades_left", ".:kit", ".:kit_uses", ".:away", ".:clones_left", ".:throws_left",
 			".:finds", ".:taunts", ".:deaths",
-			".:side", ".:gun_a", ".:gun_b", ".:mag_a", ".:mag_b", ".:spare_a", ".:spare_b", ".:better", ".:perks", ".:cash", ".:down", ".:shielded"]: # (survived stays on the server: it changed every frame)
+			".:side", ".:gun_a", ".:gun_b", ".:mag_a", ".:mag_b", ".:spare_a", ".:spare_b", ".:better", ".:perks", ".:cash", ".:down", ".:shielded", ".:role", ".:armor", ".:gear"]: # (survived stays on the server: it changed every frame)
 		var np := NodePath(path)
 		state_cfg.add_property(np)
 		state_cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)

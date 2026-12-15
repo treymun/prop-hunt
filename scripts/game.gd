@@ -867,7 +867,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## True while the local player is typing (chat), so game keys are ignored.
 func input_blocked() -> bool:
-	return hud != null and hud.chat_open
+	return hud != null and (hud.chat_open or (hud.buy != null and hud.buy.open))
 
 
 # ---------------------------------------------------------------- players

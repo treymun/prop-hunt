@@ -29,6 +29,8 @@ var _awards_cards: VBoxContainer
 var _awards_text := "-" # the recap lines the cards were made from
 var _awards: Array = []
 var _level_card: LevelCard # experience after a round
+var xp_bar: XpBar # experience while one plays (1.31.0)
+var buy: BuyHud # Bomb's buy menu (1.31.0)
 var _cards: MomentCards # the staged moments: headline, hiding places, found by, Last Stand
 var _intro: Label
 var _intro_left := 0.0
@@ -194,6 +196,20 @@ func _ready() -> void:
 	_level_card = LevelCard.new()
 	_level_card.name = "LevelCard"
 	add_child(_level_card)
+	xp_bar = XpBar.new()
+	xp_bar.name = "XpBar"
+	xp_bar.game = game
+	add_child(xp_bar)
+	_level_card.on_level = xp_bar.level_up
+	var shop := CanvasLayer.new() # (over everything else of the HUD, under the Esc menu)
+	shop.name = "BuyLayer"
+	shop.layer = layer + 1
+	add_child(shop)
+	buy = BuyHud.new()
+	buy.name = "BuyHud"
+	buy.game = game
+	shop.add_child(buy)
+	xp_bar.raise(shop)
 
 	_low_hp = ColorRect.new()
 	var lm := ShaderMaterial.new()
@@ -963,6 +979,7 @@ func _board_chip(text: String, color: Color) -> Label:
 ## The round gave this much experience (game.gd _earned).
 func earned(from: int, to: int) -> void:
 	_level_card.earned(from, to)
+	xp_bar.earned(from, to)
 
 
 func _create_board_row(id: int) -> void:
@@ -1004,6 +1021,11 @@ func _create_board_row(id: int) -> void:
 	var level := _board_chip("", UiTheme.GREEN)
 	level.visible = false
 	name_box.add_child(level)
+	var badge := LevelBadge.new(1, 30.0)
+	badge.visible = false
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_box.add_child(badge)
+	name_box.move_child(badge, 0)
 	var host := _board_chip("HOST", UiTheme.DYMO)
 	host.visible = false
 	name_box.add_child(host)
@@ -1018,7 +1040,7 @@ func _create_board_row(id: int) -> void:
 	var ping := _board_cell(h, 72, "-", HORIZONTAL_ALIGNMENT_RIGHT, UiTheme.INK_SOFT, 16)
 
 	_board_row_nodes[id] = row
-	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "level": level, "host": host, "you": you,
+	_board_row_labels[id] = {"bar": bar, "alive": alive, "name": name, "level": level, "badge": badge, "host": host, "you": you,
 		"team": team, "score": score, "finds": finds, "deaths": deaths, "taunts": taunts,
 		"ping": ping, "style": st}
 
@@ -1066,8 +1088,11 @@ func _update_board_row(p: Node, index: int, me: Node) -> void:
 	name.text = str(p.display_name)
 	name.label_settings.font_color = UiTheme.INK
 	var level: Label = labels["level"]
-	level.visible = Progress.level_in(p.wear) > 0
-	level.text = "LV %d" % Progress.level_in(p.wear)
+	level.visible = false # (1.31.0: the badge says it)
+	var badge: LevelBadge = labels["badge"]
+	badge.visible = Progress.level_in(p.wear) > 0
+	badge.level = maxi(Progress.level_in(p.wear), 1)
+	badge.tooltip_text = "Level %d, %s" % [badge.level, Progress.rank_name(badge.level)]
 	var host: Label = labels["host"]
 	host.visible = p.peer_id == 1
 	var you: Label = labels["you"]
@@ -1650,7 +1675,7 @@ func _process(_delta: float) -> void:
 		_recap.text = "" if not _results.is_empty() else str(game.status_text) # text only without results data
 	else:
 		_center.text = ""
-	var loose := "Click to play  ·  F10 to leave" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" else ""
+	var loose := "Click to play  ·  F10 to leave" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless" and not buy.open else ""
 	if loose != "" and not show_board and phase != PH.Phase.LOBBY and phase != PH.Phase.MATCH_OVER:
 		_center.text += "\n\n(%s)" % loose
 	_new_hint.visible = phase == PH.Phase.LOBBY and _rounds_seen < 2 and not show_board
@@ -1868,6 +1893,8 @@ func _place_texts(lobby: bool) -> void:
 	_newest_only(_chat_box, chat_room, 4.0)
 	# the loudspeaker, and notices over it
 	_caption.offset_bottom = -10.0 if low else (-30.0 if not _watching.visible else -34.0 - _watching.size.y)
+	if xp_bar != null and xp_bar.visible: # (over the experience bar, not on it)
+		_caption.offset_bottom = minf(_caption.offset_bottom, -76.0)
 	_caption.offset_top = _caption.offset_bottom - _caption.get_combined_minimum_size().y
 	# a prop's own lines, from the bottom up: the fuse, careful mode, the first-time tips
 	var up := _blind.size.y - 96.0
@@ -1879,6 +1906,9 @@ func _place_texts(lobby: bool) -> void:
 		_care.position = Vector2((_blind.size.x - _care.size.x) * 0.5, up - _care.size.y)
 		up -= _care.size.y + 8.0
 	_tips.lift = maxf(_blind.size.y - 150.0 - up, 0.0)
+	var chooser: Node = game.local_player()
+	if chooser != null and game.fight != null and game.fight.choosing(chooser) and (game.phase == PH.Phase.HIDING or not chooser.alive):
+		_tips.lift = maxf(_tips.lift, 236.0) # (over the gun or class cards, not on them)
 	if low: # (always above the two lines the loudspeaker may need, so it does not jump)
 		_notice.offset_bottom = minf(-76.0, _caption.offset_top - 4.0)
 		_notice.offset_top = _notice.offset_bottom - _notice.get_combined_minimum_size().y

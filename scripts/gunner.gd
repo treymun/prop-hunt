@@ -24,6 +24,8 @@ var _wheel_ms := 0
 var _was_weapon := -1
 var _bashing := 0.0 # s until a blow with the gun is over
 var _ready_ms := {} # gun that was put away -> when its next shot is due
+var _told := -1 # the round our saved choice was sent in
+var _told_what := "" # ...and what it was (a custom class changed in the Locker meanwhile is sent again)
 
 
 func _init(player: Node, g: Node) -> void:
@@ -97,6 +99,7 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 	speed *= float(g["move"]) * quick
 	if Perks.has(p.perks, Perks.LEGS):
 		speed *= PH.PERK_LEGS
+	speed *= Loadouts.speed(p.role)
 	if p.down:
 		speed = PH.DOWN_SPEED
 	elif p.crouching:
@@ -263,6 +266,12 @@ func amount() -> float:
 
 
 func settle(delta: float) -> void:
+	if not p.is_bot and game.fight.choosing(p) and (_told != game.round_num or (Loadouts.on(game) and _told_what != _role_key())): # (the saved choice counts without a key pressed)
+		_told = game.round_num
+		if Loadouts.on(game):
+			_tell_role()
+		else:
+			game.fight.ask_gun(pick)
 	if p._since_shot > 0.06:
 		_bloom = maxf(_bloom - float((stats()["bloom"] as Array)[2]) * delta, 0.0)
 
@@ -270,7 +279,7 @@ func settle(delta: float) -> void:
 ## The field of view the gun asks for; also moves the gun to the eye and back.
 func view(delta: float) -> float:
 	var g := stats()
-	var takes := float(g["ads"]) * (0.7 if _quick() else 1.0)
+	var takes := float(g["ads"]) * (0.7 if _quick() else 1.0) * Loadouts.aim(p.role)
 	ads = move_toward(ads, 1.0 if p.aiming else 0.0, delta / takes)
 	if p.zoomed:
 		return Settings.fov * float(g["zoom"])
@@ -343,7 +352,10 @@ func other() -> void:
 ## A number key: the guns in our hands, or the choice for the next life.
 func number(i: int) -> void:
 	if game.fight.choosing(p):
-		if i < Arsenal.PRIMARY.size():
+		if Loadouts.on(game):
+			if i < Loadouts.FIRST_CUSTOM + Loadouts.CUSTOM:
+				choose_role(i)
+		elif i < Arsenal.PRIMARY.size():
 			choose(Arsenal.PRIMARY[i])
 		return
 	if i == 0:
@@ -361,6 +373,39 @@ func choose(gun: int) -> void:
 		Settings.save()
 	Sfx.play_ui(p, "weapon_switch", -6.0)
 	game.fight.ask_gun(gun)
+
+
+## A class for the next life; its key again changes the class's gun.
+func choose_role(role: int) -> void:
+	if Loadouts.slot(role) < 0:
+		var guns := (Loadouts.GUNS[role] as Array).size()
+		if role == Settings.fight_role and p.role == role:
+			Settings.fight_role_gun[role] = (int(Settings.fight_role_gun[role]) + 1) % guns
+	Settings.fight_role = role
+	if not p.is_bot:
+		Settings.save()
+	Sfx.play_ui(p, "class_pick", -6.0)
+	_tell_role()
+
+
+func _role_key() -> String:
+	var s := Loadouts.slot(Settings.fight_role)
+	return str(Settings.fight_role) + (str(Settings.custom_classes[s]) if s >= 0 else "")
+
+
+## Sends the class we want to the server: one of the five, or one of our own.
+func _tell_role() -> void:
+	_told_what = _role_key()
+	var s := Loadouts.slot(Settings.fight_role)
+	if s >= 0:
+		game.fight.ask_custom(Settings.custom_classes[s])
+	else:
+		game.fight.ask_role(Settings.fight_role, int(Settings.fight_role_gun[Settings.fight_role]))
+
+
+## The class and gun we have asked for (the cards show it before the server has answered).
+func role_wanted() -> Array:
+	return [Settings.fight_role, int(Settings.fight_role_gun[Settings.fight_role]) if Loadouts.slot(Settings.fight_role) < 0 else 0]
 
 
 func wheel(_way: int) -> void:
