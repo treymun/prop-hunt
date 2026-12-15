@@ -13,8 +13,9 @@ extends RefCounted
 ##  - House windows get curtains.
 
 const OUTDOOR_NAMES := ["Garden", "Front garden", "Back garden", "Car park", "Service alley", "School yard", "East lawn", "Outside",
-	"Park lawn", "Warehouse floor", "Office floor"]
+	"Park lawn", "Warehouse floor", "Office floor", "the grounds", "Moonlit Courtyard"]
 const FURNITURE_KINDS := ["wood", "painted", "painted_metal", "metal", ""]
+const BARE := {6: ["Servants' Cellar", "Flooded Crypt", "Crypt Vault", "Clockwork Belltower"]} # (1.33.0) stone rooms: no pictures hung
 const HANDLE := Color(0.72, 0.72, 0.7)
 const KICK := Color(0.09, 0.09, 0.1)
 
@@ -477,6 +478,11 @@ static func _wall_blockers(map: Node3D, d: Dictionary, tight := false, props := 
 		var p: Vector3 = e[1]
 		var r := maxf(s.x, s.z) * 0.5 + 0.1
 		out.append(AABB(Vector3(p.x - r, p.y, p.z - r), Vector3(r * 2.0, s.y + 0.15, r * 2.0)))
+	for e in d.get("models", []): # (1.33.0)
+		var s: Vector3 = e[3]
+		var p: Vector3 = e[1]
+		var r := maxf(s.x, s.z) * 0.5 + 0.1
+		out.append(AABB(Vector3(p.x - r, p.y, p.z - r), Vector3(r * 2.0, s.y + 0.15, r * 2.0)))
 	return out
 
 
@@ -572,6 +578,8 @@ static func _spot_free(d: Dictionary, map_id: int, boxes: Array, blockers: Array
 	var deep := on_face + nrm * 1.2 # room rects can stop short of the walls (School: 1 m)
 	if not _indoor(d, map_id, Vector3(deep.x, lv + 1.5, deep.y)):
 		return false
+	if BARE.has(map_id) and (BARE[map_id] as Array).has(MapBuilder.room_at(map_id, Vector3(deep.x, lv + 1.5, deep.y))):
+		return false
 	# there must be wall right behind, and open room in front (no shelf, rack or counter top)
 	if not MapBuilder._blocked(boxes, d, on_face - nrm * 0.1, lv + 1.2, lv + 2.0) and absf(fixed) < float(d["half"]) - 0.3:
 		return false
@@ -596,6 +604,7 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 		2: ["frame", "frame", "mirror", "frame", "shelf", "frame"],
 		3: ["poster", "poster", "vent", "poster", "board"],
 		5: ["poster", "board", "frame", "poster", "vent", "whiteboard"],
+		6: ["frame", "frame", "mirror", "frame", "frame"], # (1.33.0) oil paintings in gilt, a looking glass
 	}.get(map_id, ["frame"])
 	var style: String = styles[rng.randi() % styles.size()]
 	if style in ["board", "whiteboard", "poster"]: # nobody holds a meeting in the washroom
@@ -648,6 +657,12 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 
 ## Framed picture: frame, mat and one of the painted pictures (MapArt).
 static func _art(b: Batch, rng: RandomNumberGenerator, c: Vector3, nrm: Vector3, axis: String, w: float, h: float) -> void:
+	if MapBuilder._build_id == 6: # (1.33.0) the Manor: oil paintings in heavy gilt, no mount
+		var gilt := [Color(0.6, 0.46, 0.2), Color(0.5, 0.36, 0.15), Color(0.2, 0.12, 0.07)][rng.randi() % 3] as Color
+		_flat(b, c, nrm, axis, w + 0.1, h + 0.1, 0.05, gilt, "metal")
+		var liner := _flat(b, c, nrm, axis, w - 0.02, h - 0.02, 0.058, gilt.darkened(0.45), "wood")
+		MapArt.hang(MapBuilder._build_id, c + nrm * (0.06 + liner), nrm, w - 0.06, h - 0.06)
+		return
 	var frame := [Color(0.12, 0.1, 0.09), Color(0.45, 0.3, 0.18), Color(0.8, 0.78, 0.72), Color(0.62, 0.5, 0.25)][rng.randi() % 4] as Color
 	_flat(b, c, nrm, axis, w, h, 0.035, frame, "wood")
 	var g := _flat(b, c, nrm, axis, w - 0.07, h - 0.07, 0.04, Color(0.93, 0.92, 0.88), "painted")

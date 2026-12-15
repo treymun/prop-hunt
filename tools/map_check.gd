@@ -554,6 +554,8 @@ func _check_reach() -> void:
 				continue
 			if some.y > 1.0 and _room(some) == str(d.get("outside_name", "Outside")):
 				continue # a roof
+			if bool(d.get("closed_outside", false)) and _room(some) == str(d.get("outside_name", "Outside")):
+				continue # (1.33.0) the lawns round a house made for Zombies: only the dead walk there, over to the windows
 			_fail("reach", "%.1f m2 of floor in %s around %s cannot be walked to" % [area, _room(some), _v(mid)])
 	if _on("hidden"):
 		_check_hidden(stand, seen, n, half)

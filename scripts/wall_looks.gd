@@ -65,6 +65,13 @@ const ROOMS := {
 		"Boys' toilets": ["metro", TILE_BLUE], "Nurse": ["metro", TILE], "Head teacher": ["boards", OAK], "Library": ["paper_stripe", Color(0.8, 0.86, 0.78)],
 		"Music room": ["paper_stripe", Color(0.88, 0.8, 0.86)], "Staff room": ["paper_leaf", Color(0.88, 0.88, 0.78)], "Computer lab": ["plaster", Color(0.78, 0.84, 0.88)],
 		"Art store": ["plaster", Color(0.95, 0.82, 0.7)], "Meeting room": ["plaster", Color(0.84, 0.88, 0.82)], "Janitor": ["block", CREAM], "Supply room": ["block", CREAM]},
+	# Blackhollow Manor (1.33.0): old damask and striped papers inside, grey stone outside and in the yard, brick below stairs
+	6: {"*": ["paper_stripe", Color(0.42, 0.24, 0.21)], "outside": ["brick", Color(0.5, 0.47, 0.44)],
+		"Entry Foyer": ["paper_leaf", Color(0.44, 0.25, 0.22)], "Grand Hall": ["paper_stripe", Color(0.4, 0.22, 0.2)],
+		"Library": ["paper_leaf", Color(0.27, 0.35, 0.29)], "Dining Room": ["paper_leaf", Color(0.5, 0.41, 0.28)],
+		"Moonlit Courtyard": ["brick", Color(0.5, 0.47, 0.44)], "Servants' Cellar": ["brick", Color(0.54, 0.41, 0.33)],
+		"Flooded Crypt": ["block", Color(0.38, 0.4, 0.39)], "Crypt Vault": ["block", Color(0.36, 0.38, 0.38)],
+		"Clockwork Belltower": ["brick", Color(0.42, 0.38, 0.34)]},
 }
 
 const CODE := """
@@ -127,7 +134,7 @@ void fragment() {
 }
 """
 
-const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8} # how scruffy each map is
+const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8, 6: 0.9} # how scruffy each map is
 
 static var current: ShaderMaterial = null # the walls of the map being built; null = plain materials
 static var panels: ShaderMaterial = null # the same for the panelling along the foot of the walls

@@ -15,7 +15,10 @@ const SUITS := {
 	3: [[5, 9, 1, 14], [14, 15, 16, 17, 18, 19, 22]],
 	4: [[5, 12, 13], [21, 20, 22]],
 	5: [[16, 17, 18, 19, 5, 12, 3, 7], [8, 9, 10, 11, 12, 13, 20]],
+	6: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5]], # (1.33.0) the Manor's own sheets: oil paintings
 }
+## (1.33.0) Maps with sheets of their own (assets/art/pictures_KEY.png, posters_KEY.png; the same grids).
+const SHEETS := {6: "_manor"}
 
 static var _tools := {} # sheet name -> SurfaceTool while a map is being built
 static var _count := 0
@@ -74,7 +77,7 @@ static func hang(map_id: int, c: Vector3, n: Vector3, w: float, h: float, cell :
 	if cell < 0:
 		cell = _pick(map_id, c, poster)
 	_count += 1
-	var sheet := "posters" if poster else "pictures"
+	var sheet: String = ("posters" if poster else "pictures") + str(SHEETS.get(map_id, ""))
 	var grid := POSTERS if poster else PICTURES
 	var aspect := 5.0 / 7.0 if poster else 4.0 / 3.0
 	if not _tools.has(sheet):

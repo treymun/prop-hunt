@@ -26,6 +26,9 @@ const LOOKS := [
 	{ # School: clear morning light, slightly yellow tubes
 		"ambient": Color(1.0, 0.97, 0.9), "day": 0.72, "night": 0.2, "sky": 0.2,
 		"lamp_day": 0.85, "lamp_night": 0.36, "tint": Color(1.0, 0.97, 0.86)},
+	{ # Blackhollow Manor (1.33.0): candles and coals against blue moonlight
+		"ambient": Color(0.72, 0.78, 1.0), "day": 0.5, "night": 0.56, "sky": 0.3,
+		"lamp_day": 1.2, "lamp_night": 1.45, "tint": Color(1.0, 0.86, 0.68)},
 ]
 ## The same room was brighter on Low than on High: High draws soft shadows in every corner and keeps lamps behind walls (1.28.0).
 ## [Low, Medium, High] lamps and light from everywhere, so that a room is as bright for everyone. Measured: tools/fair_check.gd.
