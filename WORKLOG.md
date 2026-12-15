@@ -2177,3 +2177,38 @@ game and making levels more clear", "Add a class system for the game modes that 
 - Checked: full smoke test (all scenarios but RU, whose prop never settled before the round ended, and passed when run again);
   GM and RU again after the custom classes: pass, bots get a class ("fight: Bot 2 is a Medic with the SMG").
 
+
+## 2026-12-15 - 1.31.0: custom classes, six guns more, better sights and hands, polish (Claude; branch `guns-and-perks`)
+Owner: "I want custom classes too, add 6 more guns and make them same quality as current ones so the custom classes is good and can have
+variety ... make sure they look good in hands and have good aim down sights", "do a long polish on all the new stuff ... how guns look in the
+hands and aim down sights, they look poor for many of them. After that improve visuals, audio, maps if there's any weak spots".
+- **Six guns more** (Tripo models fitted to drawings, ElevenLabs sounds, gun numbers 11-16): bullpup rifle with a red dot, battle rifle with
+  a peep sight, PDW with a holographic sight, a double barrel that breaks open and takes two shells, a machine pistol and a hand cannon. In the
+  buy menu, the classes, the custom classes, the mystery box (with forge names) and the match rule "guns". Shots measured against the old ones.
+  Sights checked in pictures at the eye: the battle rifle's stock filled the bottom (eye moved over the stock's end), the double barrel's view
+  started inside its stock (eye above the hammers, 2 degrees up, looking down the rib). Its reload's hand rose far over the breech with the
+  forearm across the screen: `HunterBody.break_grip` turns the shell grip so the hand feeds the shells from behind.
+- **Custom classes:** three of one's own (keys 6-8), made in the Locker: a name, a main gun, a sidearm and one of the five knacks. The class
+  cards show them beside the five standard ones; the server checks every pick (`Loadouts.custom_ok`).
+- **Guns in the hands:** pictures of every gun at the hip and at the eye (`view_preview.gd`, a sheet per pass) showed the rifles low and close
+  (receiver and right hand cut off by the bottom edge), and at the eye the rear sight and hands filling the lower half. `HIP`: rifles 7 cm
+  further out, 1.2 cm higher, a little left; pistols a little higher and right. `AIM`: rifles and pistols 6 cm further out (z only, so the
+  sight line stays on the middle). The left hand on a handguard lay flat under it like a tray: `fit_grips.py forend2` puts the palm up the
+  near side, the fingers round the far side and the thumb along the top (AK, carbine, marksman, LMG, auto shotgun, and the battle rifle
+  and double barrel). The marksman's right forearm filled the corner when aiming: `ViewArms.reach(wing_r)` / `ViewGun.WING` lifts that
+  elbow out to the side, the way a rifle held by the wrist of its stock is shouldered.
+- **Polish:** the buy menu draws the gun under the mouse big beside its bars; badge stars counted from level 1 (level 10 had three), now
+  from each rank's first level; the level-up's dark band now reaches below the line about what it brought; six announcer lines that were
+  2-3 dB off brought into line (measured by their loudest 300 ms); the new guns' shots set by their loudest 50 ms against the old ones
+  (`Firefight.LOUD`: bullpup -9.5, PDW -12.5, machine pistol -11); `tools/ui_preview.gd` pictures the XP bar, the card after a round,
+  the level-up and every badge without playing.
+- **Store, hats, Locker:** the buy menu's sounds at one level; a hat on a flat-topped prop (barrel, box) sits on it instead of half inside;
+  the Locker names what a locked item is ("Viking helmet - level 14").
+- Map tour of all six maps (161 rooms, `tour.sh`): nothing missing or broken; the rooms that looked bare were only the camera's angle.
+- Note: commit 8571b2f says "Revert" but adds `gun_preview --view=holds`; a `git commit --amend` meant for a revert landed on it after
+  the revert command failed. 6112036 takes the view out again (its hunters' left arms were not posed as in the game).
+- Checked: compile clean after each step; pictures of all six at the hip, at the eye, firing, inspecting and reloading (three moments each,
+  eight for the double barrel); hands fitted and pictured (four views each); HUD pictures; a Bomb film with the buy menu pointing at the
+  bullpup (bots bought the bullpup and the hand cannon; 0 script errors); hunters holding each new gun in a real map (people_preview);
+  every per-gun list 17 long; sfx check OK (267 sounds); full smoke test passed (51 scenarios, 0 script errors; a few bots and DU end
+  with "resources still in use at exit": a sound still playing when they quit, as noted before).
