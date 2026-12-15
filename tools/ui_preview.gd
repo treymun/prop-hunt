@@ -2,7 +2,8 @@ extends SceneTree
 ## Pictures of the experience screens without playing (1.31.0): the XP bar with "+XP" rising from it, the card after a round,
 ## the level-up in the middle of the screen, and every rank's badge.
 ##   godot --path . --resolution 1600x900 --position 4000,4000 -s tools/ui_preview.gd -- --out=C:/dir [--back=picture.jpg] [--xp]
-## (--xp lets Progress count this window as a player's.) Writes xp_bar.png, level_*.png and badges.png.
+## (--xp lets Progress count this window as a player's.) Writes xp_bar.png, level_*.png and badges.png;
+## with --locker also locker_0.png and locker_1.png (the Locker page, top and bottom: hats, paints, the custom classes).
 
 class FakeFight:
 	extends RefCounted
@@ -129,4 +130,21 @@ func _go() -> void:
 	sheet.queue_redraw()
 	await _wait(0.2)
 	await _shot("badges")
+	if "--locker" in OS.get_cmdline_user_args():
+		sheet.queue_free()
+		var panel := PanelContainer.new()
+		panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		panel.theme = UiTheme.build()
+		panel.add_theme_stylebox_override("panel", UiTheme.card("paper", false, 26, 22))
+		_root.add_child(panel)
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		panel.add_child(scroll)
+		var page: Control = load("res://scripts/locker.gd").new() # (loaded now: it needs the Net autoload, which -s scripts compile before)
+		scroll.add_child(page)
+		await _wait(1.2)
+		await _shot("locker_0")
+		scroll.scroll_vertical = 100000
+		await _wait(0.5)
+		await _shot("locker_1")
 	quit()

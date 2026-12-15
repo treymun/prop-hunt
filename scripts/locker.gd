@@ -207,8 +207,8 @@ func refresh() -> void:
 		for i in _rows[kind].size():
 			var b: Button = _rows[kind][i]
 			var mine := Progress.has(kind, i)
-			b.text = str(Progress.names(kind)[i]) if mine else "Level %d" % Progress.level_of(kind, i)
-			b.tooltip_text = "" if mine else str(Progress.names(kind)[i])
+			b.text = str(Progress.names(kind)[i]) if mine else "%s - level %d" % [Progress.names(kind)[i], Progress.level_of(kind, i)] # (what it is, and when)
+			b.tooltip_text = "" if mine else "Unlocks at level %d" % Progress.level_of(kind, i)
 			b.disabled = not mine
 			b.set_pressed_no_signal(mine and Progress.chosen(kind) == i)
 	_show_classes()
