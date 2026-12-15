@@ -302,6 +302,11 @@ static func for_prop(vis: Node3D, form: int, id: int) -> Hats:
 	var fit := clampf(minf(s.x, s.z) * 0.62 / HEAD, 0.35, 1.9)
 	hat.scale = Vector3.ONE * minf(fit, maxf(float(_crowns[key][1]) * 2.2 / HEAD, 0.5))
 	hat.position = (_crowns[key][0] as Vector3) - Vector3.UP * 0.012 * hat.scale.y
+	# A head goes up into a hat; a flat top wider than the hat's opening (a barrel, a box) does not: the brim sat inside it.
+	# Lifted by how far the hat sinks onto a head, all of it once the top is as wide as the opening.
+	if MODELS.has(id):
+		var open := float(_crowns[key][1]) / (HEAD * hat.scale.x)
+		hat.position.y += float(MODELS[id][1]) * hat.scale.y * clampf((open - 0.5) / 0.45, 0.0, 1.0)
 	return hat
 
 
