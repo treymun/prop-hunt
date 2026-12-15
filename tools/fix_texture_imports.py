@@ -6,12 +6,16 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for p in glob.glob(os.path.join(ROOT, "assets", "surfaces", "*.import")) + glob.glob(os.path.join(ROOT, "assets", "art", "*.import")) \
         + glob.glob(os.path.join(ROOT, "assets", "guns", "*.jpg.import")) + glob.glob(os.path.join(ROOT, "assets", "hunters", "cloth_*.import")):
+    if os.path.basename(p).startswith(("gun_", "site_")) and os.sep + "art" + os.sep in p:
+        continue # (the HUD's gun pictures and the bomb site signs stay lossless: they are drawn flat, never in 3D)
     out = []
     for line in open(p, encoding="utf8").read().split("\n"):
         for key, val in {"compress/mode": "2", "compress/high_quality": "true", "mipmaps/generate": "true",
                          "compress/normal_map": "1" if "_n.png" in p or "_normal.jpg" in p else "2", "detect_3d/compress_to": "0",
                          # (the cloth's alpha is a measure like the others: nothing may be painted over where it is 0)
-                         "process/fix_alpha_border": "false" if "cloth_" in p else "true"}.items():
+                         "process/fix_alpha_border": "false" if "cloth_" in p else "true",
+                         # (1.31.0: the guns' bump maps at 3K, not 4K: with 17 guns the build passed GitHub's 2 GiB a file; their colours stay 4K)
+                         "process/size_limit": "3072" if os.sep + "guns" + os.sep in p and "_normal.jpg" in p else "0"}.items():
             if line.startswith(key + "="):
                 line = "%s=%s" % (key, val)
         out.append(line)
