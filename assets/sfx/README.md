@@ -52,6 +52,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
 | `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `boss_harbor_loop` | Zombies (1.33.0): boss music on Harborlight Pier (nautical brass and choir) | 45.01 s | **yes** |
+| `boss_manor_loop` | Zombies (1.33.0): boss music on Blackhollow Manor (organ, choir, drums) | 39.95 s | **yes** |
+| `boss_metro_loop` | Zombies (1.33.0): boss music on Station 9 Metro (industrial) | 34.52 s | **yes** |
 | `boss_warn` | Zombies (1.33.0): a boss is coming (the warning before it shows) | 6.50 s | no |
 | `box_in` | Machine gun: a full box clicks on, belt laid in | 0.80 s | no |
 | `box_out` | Machine gun: the ammunition box comes off, belt rattles | 0.70 s | no |
@@ -154,7 +157,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `jingle_fizz` | Song of the Runner's Fizz machine | 25.00 s | no |
 | `jingle_juice` | Song of the Buddy Juice machine | 25.00 s | no |
 | `jingle_shot` | Song of the Double Shot machine | 25.00 s | no |
+| `jingle_static` | Song of the Static Soda machine (1.33.0) | 27.00 s | no |
 | `jingle_tea` | Song of the Tough Tea machine (sung, plays from the machine now and then) | 25.00 s | no |
+| `jingle_tonic` | Song of the Third Hand Tonic machine (1.33.0) | 27.00 s | no |
 | `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `knife_lunge` | Zombies (1.33.0): knife lunge at a zombie | 1.00 s | no |
@@ -211,6 +216,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
 | `rifle_bolt` | Last Stand rifle: the bolt worked after a shot (up, back, home, down) | 0.95 s | no |
+| `sale_loop` | Zombies (1.33.0): Clearance sale (Fire Sale) tune played from the crate spots | 18.46 s | **yes** |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
@@ -232,6 +238,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
+| `song_harbor` | Zombies (1.33.0): Harborlight Pier song, "Drown the Light" (find the 3 ship bells) | 110.00 s | no |
+| `song_manor` | Zombies (1.33.0): Blackhollow Manor song, "Lantern Light" (find the 3 gramophones) | 110.00 s | no |
+| `song_metro` | Zombies (1.33.0): Station 9 Metro song, "Last Train Out" (find the 3 payphones) | 110.00 s | no |
+| `special_harbor_loop` | Zombies (1.33.0): special round music on Harborlight Pier (siren fog) | 24.50 s | **yes** |
+| `special_manor_loop` | Zombies (1.33.0): special round music on Blackhollow Manor (frantic strings) | 35.40 s | **yes** |
+| `special_metro_loop` | Zombies (1.33.0): special round music on Station 9 Metro (electric) | 28.73 s | **yes** |
 | `step` | Hunter footstep | 0.07 s | no |
 | `step_carpet` | Hunter footstep on carpet or a rug (soft) | 0.10 s | no |
 | `step_grass` | Hunter footstep on grass or dirt | 0.12 s | no |
@@ -243,7 +255,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sting_fizz` | Last line of the Runner's Fizz song | 5.00 s | no |
 | `sting_juice` | Last line of the Buddy Juice song | 5.00 s | no |
 | `sting_shot` | Last line of the Double Shot song | 5.00 s | no |
+| `sting_static` | Last line of the Static Soda song (after buying one) | 4.50 s | no |
 | `sting_tea` | Last line of the Tough Tea song (after buying one) | 5.00 s | no |
+| `sting_tonic` | Last line of the Third Hand Tonic song (after buying one) | 4.54 s | no |
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |
@@ -372,6 +386,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `z_stomp` | The brute's footsteps | 1.40 s | no |
 | `zap_reload` | Zombies (1.33.0): Static Soda's shock when an empty gun is reloaded | 1.22 s | no |
 | `zombies_loop` | Music of Zombies while a wave is on | 50.00 s | **yes** |
+| `zombies_over` | Zombies (1.33.0): music box sting when the game is lost | 12.00 s | no |
 
 Notes:
 - `taunt` is a compatibility alias of `taunt0`; `taunt0` .. `taunt5` are the six taunt keys.
