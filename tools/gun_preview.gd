@@ -4,7 +4,6 @@ extends SceneTree
 ##   (the first-person view: tools/view_preview.gd)
 ##   ... -- --out=... --view=hunter      a hunter holding the AK (third person)
 ##   ... -- --out=... --view=hunters     every hunter character model + the Last Stand character
-##   ... -- --out=... --view=holds [--guns=11,12]  a hunter holding each of those guns, side by side (1.31.0)
 ##   ... -- --out=... --view=paints [--gun=N]  the carbine (or gun N) in every locker paint, four in a row (1.31.0)
 ## Use it to check weapon model changes in scripts/weapons.gd.
 
@@ -62,31 +61,6 @@ func _initialize() -> void:
 		root.add_child(fcam)
 		fcam.look_at_from_position(Vector3(-0.6, 1.5, -3.6), Vector3(0, 1.15, 0))
 		fcam.make_current()
-		return
-	if view == "holds": # --view=holds [--guns=11,12]: a hunter holding each gun, side by side, seen from the front-left (1.31.0)
-		var list := [11, 12, 13, 14, 15, 16]
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--guns="):
-				list = Array(a.substr(7).split(",")).map(func(x: String) -> int: return int(x))
-		for i in list.size():
-			var hb := PropLibrary.make_hunter_visual(0, int(list[i]))
-			hb.position = Vector3(((list.size() - 1) * 0.5 - i) * 0.78, 0, 0)
-			hb.rotation_degrees.y = 60.0 # (the gun side towards the camera)
-			root.add_child(hb)
-			for k in 40:
-				hb.step(0.05, Vector3.ZERO, false, 0.0, 0.0, false)
-			var lb := Label3D.new()
-			lb.text = str(list[i])
-			lb.font_size = 48
-			lb.pixel_size = 0.002
-			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lb.position = hb.position + Vector3(0, 1.85, 0)
-			root.add_child(lb)
-		var ocam := Camera3D.new()
-		root.add_child(ocam)
-		ocam.look_at_from_position(Vector3(0, 1.4, -1.9), Vector3(0, 1.25, 0))
-		ocam.fov = 42
-		ocam.make_current()
 		return
 	if view == "hunter": # third-person hunter holding the AK, seen from the front-left
 		var h := PropLibrary.make_hunter_visual(0)
