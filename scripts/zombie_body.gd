@@ -55,6 +55,11 @@ const EYE_COLOR := [ORANGE, ORANGE, ORANGE, Color(0.45, 1.0, 0.35), Color(1.0, 0
 	Color(0.78, 1.0, 0.22), ORANGE, ORANGE, ORANGE, Color(0.5, 1.0, 0.3), Color(1.0, 0.48, 0.1)]
 
 
+## The big ones (the brute, and each new map's boss): their own health bar, charge, slam and room.
+static func is_boss(k: int) -> bool:
+	return ROLE[k] == Role.BOSS
+
+
 static var _scenes := {}
 static var _skins := {}
 static var _limp_now := 0

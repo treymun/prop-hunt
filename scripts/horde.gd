@@ -20,12 +20,18 @@ const PISTOL_LEAST := 24 # rounds in the pocket for the pistol after each wave
 const SYNCED := ["Fight/Horde:wave", "Fight/Horde:left", "Fight/Horde:rest", "Fight/Horde:boss", "Fight/Horde:laid",
 	"Fight/Horde:way_out", "Fight/Horde:hold", "Fight/Horde:frenzy",
 	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box", "Fight/Horde/Shop:juice",
-	"Fight/Horde/Shop:forge", "Fight/Horde/Shop:power"]
+	"Fight/Horde/Shop:forge", "Fight/Horde/Shop:power", "Fight/Horde/Windows:planks"]
 
-enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP, DIG}
+enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP, DIG, OUTSIDE, TEAR, CLIMB} # (1.33.0: the last three at a window)
+const AWAY := [RISE, LEAP, DIG, OUTSIDE, TEAR, CLIMB] # off the walking floor
 
-const HEAD := [Vector2(0.19, 1.55), Vector2(0.11, 1.45), Vector2(0.19, 1.55), Vector2(0.07, 1.40), Vector2(0.19, 1.54), Vector2(0.40, 2.06)] # forward, up (m), walking
-const WIDE := [0.32, 0.30, 0.32, 0.30, 0.32, 0.62] # the room one takes
+const HEAD := [Vector2(0.19, 1.55), Vector2(0.11, 1.45), Vector2(0.19, 1.55), Vector2(0.07, 1.40), Vector2(0.19, 1.54), Vector2(0.40, 2.06),
+	# (1.33.0) the new maps' kinds, from their walking clips (head joint height and lean, plus half the head)
+	Vector2(0.27, 1.55), Vector2(0.26, 1.52), Vector2(0.26, 1.47), Vector2(0.25, 1.54), Vector2(0.15, 2.19), Vector2(0.27, 1.53),
+	Vector2(0.27, 1.56), Vector2(0.27, 1.55), Vector2(0.34, 1.56), Vector2(0.15, 2.15), Vector2(0.26, 1.52), Vector2(0.27, 1.55),
+	Vector2(0.27, 1.53), Vector2(0.31, 1.56), Vector2(0.15, 2.19)] # forward, up (m), walking
+const HEAD_LEGLESS := Vector2(0.62, 0.36) # (1.33.0) one that has lost its legs crawls on its hands
+const WIDE := [0.32, 0.30, 0.32, 0.30, 0.32, 0.62, 0.32, 0.32, 0.30, 0.34, 0.62, 0.32, 0.32, 0.32, 0.32, 0.62, 0.32, 0.32, 0.32, 0.32, 0.62] # the room one takes
 const CLAW_AT := 0.36 # s until the claws land
 const SMASH_AT := 0.62
 const CLAW_REACH := 1.15 # m from middle to middle where it strikes...
@@ -77,6 +83,9 @@ class Beast:
 	var mark_t := 0.0
 	var stuck := 0
 	var past: Array = [] # [ms, feet, yaw, how far out of the floor]
+	var armour := 0 # (1.33.0) a boss's: most of a blow that misses the weak spot goes into it first
+	var lost := 0 # (1.33.0) ZombieBody.Lost: what has come off
+	var win := -1 # (1.33.0) the window it comes in by (HordeWindows)
 
 
 class Seen:
@@ -95,10 +104,12 @@ class Seen:
 	var patch: Decal
 	var owed := 0.0
 	var foot := 0.0
+	var legless := false # (1.33.0)
 
 
 var fight: Firefight
 var shop: HordeShop
+var windows: HordeWindows # (1.33.0) the new maps' windows
 var gloom: HordeGloom # (only where there is a picture)
 var wave := 0 # synced
 var left := 0 # synced: how many of this wave are still to be put down
@@ -145,6 +156,10 @@ func _init() -> void:
 	shop.name = "Shop"
 	shop.horde = self
 	add_child(shop)
+	windows = HordeWindows.new()
+	windows.name = "Windows"
+	windows.horde = self
+	add_child(windows)
 	if not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless":
 		gloom = HordeGloom.new()
 		add_child(gloom)
@@ -164,8 +179,9 @@ func begin() -> void:
 	var folks := _folks()
 	_lay_floor()
 	shop.begin()
+	windows.begin()
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
-	var spots := MapBuilder.spawn_spots(space, HordePlan.START[game.map_id] + Vector3.UP, maxi(folks.size(), 1), true)
+	var spots := MapBuilder.spawn_spots(space, HordePlan.start(game.map_id) + Vector3.UP, maxi(folks.size(), 1), true)
 	for i in folks.size():
 		if Net.args.has("start-at"): # test hook: --start-at=x,y,z (feet), for example on top of a rack
 			var v := str(Net.args["start-at"]).split_floats(",")
@@ -186,6 +202,7 @@ func stop() -> void:
 	_clean()
 	_drop_screen()
 	shop.stop()
+	windows.stop()
 
 
 func _clean() -> void:
@@ -259,7 +276,7 @@ func _come_in(everybody: bool) -> void:
 
 func _near_friends(p: Node) -> Vector3:
 	var mates := standing().filter(func(q: Node) -> bool: return q != p)
-	var best: Vector3 = HordePlan.START[fight.game.map_id] + Vector3.UP
+	var best: Vector3 = HordePlan.start(fight.game.map_id) + Vector3.UP
 	var home := best
 	var worth := -INF
 	for s: Array in _open_spots():
@@ -398,6 +415,7 @@ func _start_wave() -> void:
 	_next = 0.5
 	_quiet = 0.0
 	shop.wave_begins()
+	windows.wave_begins()
 	print("[PH] horde: wave %d, %d of them%s, %d health" % [wave, left, " and a big one" if big else " in a frenzy" if frenzy else "", _tough()])
 	_wave_on.rpc(wave, big)
 	if frenzy:
@@ -445,6 +463,8 @@ func tick(delta: float) -> void:
 	_lying(delta)
 	_slides(delta)
 	shop.tick(delta)
+	if HordePlan.windowed(fight.game.map_id):
+		windows.tick(delta)
 	if rest > 0:
 		_rest_t -= delta
 		rest = maxi(ceili(_rest_t), 0)
@@ -493,6 +513,20 @@ func _spawn(delta: float) -> void:
 	if _coming.is_empty() or _next > 0.0 or beasts.size() >= mini(MOST if many <= 4 else MOST_BIG, 7 + 4 * many + wave):
 		return
 	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 else 1.0)
+	if HordePlan.windowed(fight.game.map_id): # (1.33.0) from outside, through a window
+		var people := standing() if not standing().is_empty() else _folks()
+		var w := windows.pick(_areas, people)
+		if w < 0:
+			_next = 0.4
+			return
+		_quiet = 0.0
+		var z := _add(_coming.pop_front(), windows.source(w))
+		z.win = w
+		z.state = OUTSIDE
+		z.t = 0.0
+		var inward: Vector3 = windows.frame(w)[1]
+		z.yaw = atan2(-inward.x, -inward.z)
+		return
 	var at := _hole()
 	if at == Vector3.INF:
 		_next = 0.4
@@ -551,6 +585,12 @@ func _add(kind: int, at: Vector3) -> Beast:
 		ZombieBody.K.BRUTE:
 			hp = roundi((900.0 + hp * 4.0) * (0.55 + 0.45 * _folks().size()))
 			boss = 100
+	if ZombieBody.ROLE[kind] == ZombieBody.Role.SPECIAL: # (1.33.0) quick and few hits
+		hp = roundi(hp * 0.6)
+	elif ZombieBody.is_boss(kind) and kind != ZombieBody.K.BRUTE: # (1.33.0) a map's boss: armour first, the weak spot always
+		hp = roundi((1400.0 + hp * 5.0) * (0.55 + 0.45 * _folks().size()) * (1.0 + 0.04 * maxi(wave - 8, 0)))
+		z.armour = roundi(hp * 0.4)
+		boss = 100
 	z.hp = hp
 	z.most = hp
 	z.pace = _pace_of(kind) * MatchRules.PACE[int(fight.game.rule("pace"))]
@@ -564,7 +604,11 @@ func _add(kind: int, at: Vector3) -> Beast:
 func _pace_of(kind: int) -> float:
 	if kind == ZombieBody.K.RUNNER:
 		return randf_range(6.3, 6.9)
-	if kind == ZombieBody.K.BRUTE:
+	if kind == ZombieBody.K.WRETCH:
+		return randf_range(4.6, 5.2)
+	if ZombieBody.ROLE[kind] == ZombieBody.Role.SPECIAL:
+		return randf_range(5.6, 6.4)
+	if ZombieBody.is_boss(kind):
 		return 2.7
 	var r := randf()
 	if r < clampf((wave - 5) / 9.0, 0.0, 0.8):
@@ -586,23 +630,23 @@ func _move(dt: float) -> void:
 		_live(z, dt, nav, space, people)
 	for i in all.size(): # they do not stand in each other
 		var a: Beast = all[i]
-		if a.state in [RISE, LEAP, DIG] or a.perch > 0.0:
+		if a.state in AWAY or a.perch > 0.0:
 			continue
 		for j in range(i + 1, all.size()):
 			var b: Beast = all[j]
 			var d := Vector2(b.at.x - a.at.x, b.at.z - a.at.z)
 			var room: float = WIDE[a.kind] + WIDE[b.kind]
 			var far := d.length()
-			if far >= room or b.state in [RISE, LEAP, DIG] or b.perch > 0.0 or absf(a.at.y - b.at.y) > 1.5:
+			if far >= room or b.state in AWAY or b.perch > 0.0 or absf(a.at.y - b.at.y) > 1.5:
 				continue
 			d = d / far if far > 0.01 else Vector2.RIGHT.rotated(a.id)
 			var push := (room - far) * 0.5
-			if a.kind != ZombieBody.K.BRUTE:
+			if not ZombieBody.is_boss(a.kind):
 				a.at -= Vector3(d.x, 0, d.y) * push
-			if b.kind != ZombieBody.K.BRUTE:
+			if not ZombieBody.is_boss(b.kind):
 				b.at += Vector3(d.x, 0, d.y) * push
 	for z: Beast in all:
-		if z.state not in [RISE, LEAP, DIG] and z.perch <= 0.0:
+		if z.state not in AWAY and z.perch <= 0.0:
 			var on := NavigationServer3D.map_get_closest_point(nav, z.at)
 			var off := Vector2(z.at.x - on.x, z.at.z - on.z)
 			var slack := 0.42 if shop.at_gap(z.at) else 0.03
@@ -662,6 +706,8 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 	z.cool = maxf(z.cool - dt, 0.0)
 	z.perch = maxf(z.perch - dt, 0.0)
 	z.skill_t = maxf(z.skill_t - dt, 0.0)
+	if z.state in [OUTSIDE, TEAR, CLIMB] and windows.live(z, dt, people): # (1.33.0) out there, at a window, climbing in
+		return
 	var p: Node = fight.game.get_player(z.prey)
 	if p != null and (not p.alive or p.down):
 		p = null
@@ -704,7 +750,7 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 			if not z.landed and z.t >= 0.45:
 				z.landed = true
 				for q: Beast in beasts.values():
-					if q.at.distance_to(z.at) < 13.0 and q.kind != ZombieBody.K.BRUTE:
+					if q.at.distance_to(z.at) < 13.0 and not ZombieBody.is_boss(q.kind):
 						q.wild = 6.0
 			if z.t >= ZombieBody.SCREAM:
 				_turn_to(z, WALK)
@@ -768,7 +814,7 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 	dir = dir.normalized()
 	if z.state == WALK:
 		_turn(z, dir if flat > 1.8 or p == null else to, dt, 7.0)
-	z.go = z.go.move_toward(dir * speed, (16.0 if z.kind != ZombieBody.K.BRUTE else 9.0) * dt)
+	z.go = z.go.move_toward(dir * speed, (16.0 if not ZombieBody.is_boss(z.kind) else 9.0) * dt)
 	z.at += z.go * dt
 	_not_stuck(z, dt, p, flat)
 
@@ -819,7 +865,7 @@ func _free_way(space: PhysicsDirectSpaceState3D, z: Beast, p: Node) -> bool:
 func _strike(z: Beast, p: Node, to: Vector3, flat: float, space: PhysicsDirectSpaceState3D) -> bool:
 	if z.cool > 0.0 or to.y > 2.2 or to.y < -1.3:
 		return false
-	if z.kind == ZombieBody.K.BRUTE:
+	if ZombieBody.is_boss(z.kind):
 		if flat < 2.1 and _free_way(space, z, p):
 			_turn_to(z, SMASH)
 			z.go = Vector3.ZERO
@@ -894,6 +940,8 @@ func _at_them(z: Beast, feet: Vector3) -> int:
 
 ## No way there and no room to jump: it digs itself in where its way ends, and climbs out beside them. (Nobody is safe anywhere.)
 func _dig(z: Beast, p: Node, space: PhysicsDirectSpaceState3D) -> bool:
+	if HordePlan.windowed(fight.game.map_id): # (1.33.0) never out of the floor on the new maps
+		return false
 	if z.perch > 0.0 or (not z.path.is_empty() and Vector2(z.path[-1].x - z.at.x, z.path[-1].z - z.at.z).length() > 1.0):
 		return false
 	var feet: Vector3 = p.global_position
@@ -947,7 +995,7 @@ func _fly(z: Beast, people: Array) -> void:
 	z.cool = 0.12
 	z.think = 0.0
 	_turn_to(z, WALK)
-	if z.kind == ZombieBody.K.BRUTE:
+	if ZombieBody.is_boss(z.kind):
 		_smash(z, people)
 		z.cool = 1.2
 
@@ -988,6 +1036,14 @@ func _not_stuck(z: Beast, dt: float, p: Node, flat: float) -> void:
 	if z.stuck < 2:
 		return
 	z.stuck = 0
+	if HordePlan.windowed(fight.game.map_id): # (1.33.0) unseen, it goes back out and comes in by a window again
+		if not _seen_by_anybody(z):
+			beasts.erase(z.id)
+			windows.gone(z)
+			_coming.push_front(z.kind)
+			if Net.args.has("horde-trace"):
+				print("[PH] horde: one is stuck at %s: it comes in again by a window" % z.at.snapped(Vector3.ONE * 0.1))
+		return
 	var at := _hole()
 	if at != Vector3.INF and at.distance_to(z.at) > 3.0:
 		if Net.args.has("horde-trace"):
@@ -996,6 +1052,18 @@ func _not_stuck(z: Beast, dt: float, p: Node, flat: float) -> void:
 
 
 # ------------------------------------------------------------------ server: shots at them
+
+## (1.33.0) Can anybody see it (a clear line from their eyes to its chest)?
+func _seen_by_anybody(z: Beast) -> bool:
+	var space: PhysicsDirectSpaceState3D = fight.game.get_world_3d().direct_space_state
+	for p in _folks():
+		if not p.alive:
+			continue
+		var eye: Vector3 = p.global_position + Vector3.UP * 1.6
+		if eye.distance_to(z.at) < 30.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, z.at + Vector3.UP * 1.2, PH.LAYER_WORLD)).is_empty():
+			return true
+	return false
+
 
 ## Where they were on the screen of somebody whose news is `ms` old.
 func rewind(ms: int) -> void:
@@ -1013,7 +1081,7 @@ func rewind(ms: int) -> void:
 					var k := clampf(float(t - int(a[0])) / maxf(int(b[0]) - int(a[0]), 1), 0.0, 1.0)
 					a = [t, (a[1] as Vector3).lerp(b[1], k), lerp_angle(a[2], b[2], k), lerpf(a[3], b[3], k)]
 				break
-		_then.append([z.id, _sunk(a[1], a[3], z.kind), a[2], z.kind, z.size])
+		_then.append([z.id, _sunk(a[1], a[3], z.kind), a[2], z.kind, z.size, z.lost])
 
 
 static func _sunk(at: Vector3, up: float, kind: int) -> Vector3:
@@ -1024,7 +1092,7 @@ static func _sunk(at: Vector3, up: float, kind: int) -> Vector3:
 func look() -> void:
 	_then.clear()
 	for s: Seen in seen.values():
-		_then.append([s.id, _sunk(s.at, s.up, s.kind), s.yaw, s.kind, s.size])
+		_then.append([s.id, _sunk(s.at, s.up, s.kind), s.yaw, s.kind, s.size, s.body.lost if s.body != null else (ZombieBody.Lost.LEGS if s.legless else 0)])
 
 
 ## The first one a bullet meets before `best` metres: [distance, id, head, metres above its feet].
@@ -1034,12 +1102,13 @@ func ray(from: Vector3, dir: Vector3, best: float) -> Array:
 		var feet: Vector3 = t[1]
 		var kind: int = t[3]
 		var size: float = float(t[4]) / (float(ZombieBody.TALL[kind]) / ZombieBody.FILE_TALL) # (1 = as tall as its kind)
-		var big := kind == ZombieBody.K.BRUTE
+		var big := ZombieBody.is_boss(kind)
 		var mid := feet + Vector3.UP * 0.95
 		var along := (mid - from).dot(dir)
 		if along < -1.5 or along > best + 1.5 or (from + dir * along).distance_to(mid) > (1.35 if not big else 1.9):
 			continue
-		var h: Vector2 = HEAD[kind] * size
+		var legless := int(t[5]) & ZombieBody.Lost.LEGS != 0
+		var h: Vector2 = (HEAD[kind] if not legless else HEAD_LEGLESS) * size
 		var fwd := Basis(Vector3.UP, t[2]) * Vector3.FORWARD
 		var skull := feet + fwd * h.x + Vector3.UP * h.y
 		var hr := (0.185 if not big else 0.24) * size
@@ -1048,6 +1117,9 @@ func ray(from: Vector3, dir: Vector3, best: float) -> Array:
 		var neck := feet + fwd * h.x * 0.45 + Vector3.UP * (h.y - (0.30 if not big else 0.45))
 		var body := _ray_bar(from, dir, feet + Vector3.UP * 0.75 * size, neck, r)
 		var legs := _ray_bar(from, dir, feet + Vector3.UP * 0.1, feet + Vector3.UP * 0.8 * size, r * 0.85)
+		if legless: # (on its belly, the head in front)
+			body = _ray_bar(from, dir, feet + Vector3.UP * 0.2 - fwd * 0.55 * size, feet + fwd * h.x * 0.75 + Vector3.UP * 0.3 * size, r)
+			legs = -1.0
 		var d := INF
 		for k: float in [head, body, legs]:
 			if k >= 0.0:
@@ -1085,25 +1157,55 @@ func hurt(id: int, by: Node, dmg: int, head: bool, _at: Vector3, dir: Vector3, p
 	var z: Beast = beasts.get(id)
 	if z == null or by == null or dmg <= 0:
 		return
-	var big := z.kind == ZombieBody.K.BRUTE
+	var big := ZombieBody.is_boss(z.kind)
 	if shop.insta > 0:
 		dmg = dmg * 4 if big else z.hp
+	elif big and head and z.kind >= ZombieBody.FIRST_CLIP: # (1.33.0) a map's boss: the weak spot...
+		dmg = roundi(dmg * 1.5)
+	elif big and z.armour > 0: # ...and its armour takes most of any other blow, until it breaks
+		var soak := mini(roundi(dmg * 0.75), z.armour)
+		z.armour -= soak
+		dmg -= soak
+		if z.armour <= 0:
+			_armour_off.rpc(z.id)
 	z.hp -= dmg
 	if not big:
 		z.slow = 0.22
 	if z.hp > 0:
 		if big:
 			boss = maxi(ceili(100.0 * z.hp / z.most), 1)
+		else:
+			_limbs(z, dmg, head, _at, gun)
 		fight._mark.rpc_id(by.peer_id, 1 if head else 0)
 		fight._medal.rpc_id(by.peer_id, "", _pay(by, HIT))
 		return
 	kill(z, by, head, dir, power, gun)
 
 
+## (1.33.0) What comes off the new maps' dead (as in the games it follows): a blast or a heavy blow low down takes the legs (it
+## crawls on, slowly, and a crawler left alone keeps a wave going for whoever wants to get ready), a heavy blow higher up an arm.
+func _limbs(z: Beast, dmg: int, head: bool, at: Vector3, gun: int) -> void:
+	if z.kind < ZombieBody.FIRST_CLIP or ZombieBody.ROLE[z.kind] != ZombieBody.Role.PLAIN or z.state in [RISE, DIG, LEAP]:
+		return
+	var low := at != Vector3.ZERO and at.y - z.at.y < 0.8
+	var blast := gun == Firefight.BY_GRENADE or gun == Arsenal.RAYGUN or gun == Arsenal.CANNON
+	var was := z.lost
+	if z.lost & ZombieBody.Lost.LEGS == 0 and z.hp < z.most * 0.7 and z.state == WALK:
+		if (blast and randf() < 0.45) or (low and dmg >= z.most * 0.3 and randf() < 0.25):
+			z.lost |= ZombieBody.Lost.LEGS
+			z.pace = minf(z.pace, 0.9)
+			z.go = Vector3.ZERO
+	if not head and not low and dmg >= z.most * 0.28 and randf() < (0.3 if blast else 0.14):
+		z.lost |= ZombieBody.Lost.ARM_L if randf() < 0.5 else ZombieBody.Lost.ARM_R
+	if z.lost != was:
+		_limb.rpc(z.id, z.lost, at)
+
+
 func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) -> void:
 	beasts.erase(z.id)
+	windows.gone(z)
 	left = maxi(left - 1, 0)
-	var big := z.kind == ZombieBody.K.BRUTE
+	var big := ZombieBody.is_boss(z.kind)
 	if by != null:
 		by.finds += 1
 		if head:
@@ -1114,7 +1216,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 	if big:
 		boss = 0
 		for q: Beast in beasts.values():
-			if q.kind == ZombieBody.K.BRUTE:
+			if ZombieBody.is_boss(q.kind):
 				boss = maxi(ceili(100.0 * q.hp / q.most), 1)
 		for p in standing():
 			if p != by:
@@ -1132,7 +1234,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 # ------------------------------------------------------------------ server: the way out (1.32.0)
 
 func pickup() -> Vector3:
-	return HordePlan.START[fight.game.map_id]
+	return HordePlan.start(fight.game.map_id)
 
 
 func _all_at_pickup() -> bool:
@@ -1179,13 +1281,13 @@ func bashed(p: Node, eye: Vector3, way: Vector3) -> void:
 		if z == null:
 			continue
 		var to: Vector3 = (t[1] as Vector3) + Vector3.UP * 1.2 - eye
-		var d := Vector2(to.x, to.z).length() - (0.35 if z.kind == ZombieBody.K.BRUTE else 0.0)
+		var d := Vector2(to.x, to.z).length() - (0.35 if ZombieBody.is_boss(z.kind) else 0.0)
 		if d < near and absf(to.y) < 1.6 and (d < 0.6 or Vector2(to.x, to.z).normalized().dot(Vector2(way.x, way.z).normalized()) > 0.55):
 			near = d
 			best = z
 	if best == null:
 		return
-	if best.kind != ZombieBody.K.BRUTE:
+	if not ZombieBody.is_boss(best.kind):
 		best.go = Vector3(way.x, 0, way.z).normalized() * 7.0 # (it staggers back)
 		best.perch = minf(best.perch, 0.25) # (off the rack with it)
 		best.cool = 0.6
@@ -1203,7 +1305,7 @@ func blast(pos: Vector3, by: Node) -> void:
 		var d := maxf(mid.distance_to(pos) - 0.4, 0.0)
 		if d > 6.5 or not fight.game._blast_reaches(pos, [mid, mid + Vector3.UP * 0.5, mid - Vector3.UP * 0.5], null):
 			continue
-		var full := maxf(320.0, z.most * 0.85) if z.kind != ZombieBody.K.BRUTE else maxf(320.0, z.most * 0.10)
+		var full := maxf(320.0, z.most * 0.85) if not ZombieBody.is_boss(z.kind) else maxf(320.0, z.most * 0.10)
 		hurt(z.id, by, roundi(lerpf(full, full * 0.25, smoothstep(1.8, 6.5, d))), false, mid, (mid - pos).normalized(), 1.0, Firefight.BY_GRENADE)
 
 
@@ -1239,7 +1341,7 @@ func _slides(delta: float) -> void:
 			continue
 		for z: Beast in beasts.values():
 			var off: Vector3 = z.at - at
-			if absf(off.y) < 1.5 and Vector2(off.x, off.z).length() < PH.PERK_BOOM_NEAR + (0.4 if z.kind == ZombieBody.K.BRUTE else 0.0):
+			if absf(off.y) < 1.5 and Vector2(off.x, off.z).length() < PH.PERK_BOOM_NEAR + (0.4 if ZombieBody.is_boss(z.kind) else 0.0):
 				r[2] = PH.PERK_BOOM_WAIT
 				_boom(p)
 				break
@@ -1253,7 +1355,7 @@ func _boom(p: Node) -> void:
 		var d := maxf(mid.distance_to(pos) - 0.4, 0.0)
 		if d > PH.PERK_BOOM_RADIUS or not fight.game._blast_reaches(pos, [mid, mid + Vector3.UP * 0.5, mid - Vector3.UP * 0.5], null):
 			continue
-		var full := maxf(900.0, z.most * 0.6) if z.kind != ZombieBody.K.BRUTE else maxf(400.0, z.most * 0.10) # (1.32.0: was all of it at every wave)
+		var full := maxf(900.0, z.most * 0.6) if not ZombieBody.is_boss(z.kind) else maxf(400.0, z.most * 0.10) # (1.32.0: was all of it at every wave)
 		hurt(z.id, p, roundi(lerpf(full, full * 0.35, smoothstep(2.0, PH.PERK_BOOM_RADIUS, d))), false, mid, (mid - pos).normalized(), 1.0, Firefight.BY_GRENADE)
 	fight.game.tumble.blast(pos)
 	_boomed.rpc(p.global_position)
@@ -1372,7 +1474,7 @@ func _up(p: Node, by: Node) -> void:
 		fight.work[by.peer_id] = int(fight.work.get(by.peer_id, 0)) + 10 # (1.32.0) XP for getting a friend up
 		fight._medal.rpc_id(by.peer_id, "You got %s up" % p.display_name, _pay(by, HELPED))
 	for z: Beast in beasts.values(): # (a little room)
-		if z.at.distance_to(p.global_position) < 2.6 and z.kind != ZombieBody.K.BRUTE:
+		if z.at.distance_to(p.global_position) < 2.6 and not ZombieBody.is_boss(z.kind):
 			z.go = (z.at - p.global_position).slide(Vector3.UP).normalized() * 6.0
 			z.cool = 1.0
 	_write_laid()
@@ -1445,7 +1547,7 @@ func _send() -> void:
 		b.encode_s16(i + 4, clampi(roundi(z.at.y * 100.0), -32000, 32000))
 		b.encode_s16(i + 6, clampi(roundi(z.at.z * 100.0), -32000, 32000))
 		b.encode_u8(i + 8, int(wrapf(z.yaw, 0.0, TAU) / TAU * 256.0) & 255)
-		b.encode_u8(i + 9, z.kind | (8 if z.wild > 0.0 else 0) | (16 if z.state == RISE else 0))
+		b.encode_u8(i + 9, z.kind | (32 if z.wild > 0.0 else 0) | (64 if z.state == RISE else 0) | (128 if z.lost & ZombieBody.Lost.LEGS != 0 else 0)) # (1.33.0: 21 kinds, five bits)
 		b.encode_u8(i + 10, roundi(_out_by(z) * 255.0))
 		i += 11
 	_snap.rpc(b)
@@ -1513,6 +1615,40 @@ func _act(id: int, what: int, arm: int) -> void:
 			s.body.sink()
 
 
+## (1.33.0) Something came off one of them.
+@rpc("authority", "call_local", "reliable")
+func _limb(id: int, lost: int, at: Vector3) -> void:
+	var s: Seen = seen.get(id)
+	if s == null:
+		return
+	s.legless = lost & ZombieBody.Lost.LEGS != 0
+	var game: Node = fight.game
+	var where := at if at != Vector3.ZERO else s.at + Vector3.UP * 1.0
+	Sfx.play_at(game, "z_limb", where, -2.0, 7.0)
+	if s.body != null:
+		s.body.lost = lost
+	if Fx.off():
+		return
+	var green := Color(0.30, 0.42, 0.10)
+	Fx.emit(game, where, Fx.bit_mesh("chip"), {"amount": 14, "exact": true, "life": 0.6, "dir": Vector3.UP, "spread": 75.0,
+		"vel": Vector2(1.5, 4.5), "ramp": [green, Color(green, 0.0)]})
+
+
+## (1.33.0) A boss's armour broke: from now on every blow goes into it.
+@rpc("authority", "call_local", "reliable")
+func _armour_off(id: int) -> void:
+	var s: Seen = seen.get(id)
+	if s == null:
+		return
+	var at := s.at + Vector3.UP * 1.6
+	Sfx.play_at(fight.game, "z_armour", at, 4.0, 14.0, false)
+	if not Fx.off():
+		Fx.emit(fight.game, at, Fx.bit_mesh("chip"), {"amount": 24, "exact": true, "life": 0.9, "dir": Vector3.UP, "spread": 80.0,
+			"vel": Vector2(2.0, 6.0), "ramp": [Color(0.55, 0.52, 0.48), Color(0.55, 0.52, 0.48, 0.0)]})
+	if fight.game.hud != null:
+		fight.game.hud.fight.banner("Its armour is off", UiTheme.RED)
+
+
 ## The big one hit the floor (or ran into a wall).
 @rpc("authority", "call_local", "reliable")
 func _landed(at: Vector3, ground: bool) -> void:
@@ -1561,7 +1697,7 @@ func _fell(id: int, at: Vector3, dir: Vector3, power: float, popped: bool, blown
 	if s == null:
 		return
 	if s.body != null:
-		var big := s.kind == ZombieBody.K.BRUTE
+		var big := ZombieBody.is_boss(s.kind)
 		var green := Color(0.30, 0.42, 0.10)
 		var up := Vector3.UP * (float((HEAD[s.kind] as Vector2).y) if popped else 1.1)
 		Fx.emit(game, at + up, Fx.bit_mesh("chip"), {"amount": 26 if popped or blown or big else 12, "exact": true, "life": 0.7, "dir": (dir + Vector3.UP * 0.7).normalized(), "spread": 65.0,
@@ -1712,16 +1848,20 @@ func _place(delta: float) -> void:
 				s.root.queue_free()
 			s = null
 		if s == null:
-			s = _meet(id, int(q[2]) & 7, at)
+			s = _meet(id, int(q[2]) & 31, at)
 			s.yaw = q[1]
 			seen[id] = s
-			if int(q[2]) & 16 != 0:
+			if int(q[2]) & 64 != 0:
 				_climbs(s)
 		elif delta > 0.0:
 			s.vel = s.vel.lerp((at - s.at) / delta, 1.0 - exp(-delta * 14.0))
 		s.at = at
 		s.yaw = lerp_angle(o[1], q[1], k)
-		s.wild = int(q[2]) & 8 != 0
+		s.wild = int(q[2]) & 32 != 0
+		if int(q[2]) & 128 != 0 and not s.legless: # (it came in after its legs came off)
+			s.legless = true
+			if s.body != null:
+				s.body.lost |= ZombieBody.Lost.LEGS
 		s.up = lerpf(o[3], q[3], k)
 		s.ms = now
 	for id: int in seen.keys():
@@ -1745,7 +1885,7 @@ func _meet(id: int, kind: int, at: Vector3) -> Seen:
 		s.body = ZombieBody.make_zombie(kind, id)
 		s.root.add_child(s.body)
 		s.patch = HordeGloom.patch()
-		s.patch.size *= Vector3(s.size, 1.0, s.size) * (1.0 if kind != ZombieBody.K.BRUTE else 1.15)
+		s.patch.size *= Vector3(s.size, 1.0, s.size) * (1.0 if not ZombieBody.is_boss(kind) else 1.15)
 		s.root.add_child(s.patch)
 		s.root.global_position = at
 	return s
@@ -1753,7 +1893,7 @@ func _meet(id: int, kind: int, at: Vector3) -> Seen:
 
 func _climbs(s: Seen) -> void:
 	var game: Node = fight.game
-	Sfx.play_at(game, "z_groan" if s.kind != ZombieBody.K.BRUTE else "z_roar", s.at + Vector3.UP * 0.5, 0.0, 7.0)
+	Sfx.play_at(game, "z_groan" if not ZombieBody.is_boss(s.kind) else "z_roar", s.at + Vector3.UP * 0.5, 0.0, 7.0)
 	if s.body == null:
 		return
 	s.body.climb_out()
@@ -1801,12 +1941,12 @@ func _sounds(delta: float) -> void:
 	_groan_t -= delta
 	if _groan_t <= 0.0:
 		_groan_t = randf_range(0.5, 1.5) if seen.size() > 4 else randf_range(1.2, 2.8)
-		var near := seen.values().filter(func(s: Seen) -> bool: return s.at.distance_to(eye) < 24.0 and s.kind != ZombieBody.K.BRUTE)
+		var near := seen.values().filter(func(s: Seen) -> bool: return s.at.distance_to(eye) < 24.0 and not ZombieBody.is_boss(s.kind))
 		if not near.is_empty():
 			var s: Seen = near[randi() % near.size()]
 			Sfx.play_at(fight.game, "z_snarl" if s.wild or s.kind == ZombieBody.K.RUNNER or s.vel.length() > 4.8 else "z_groan", s.at + Vector3.UP * 1.5, randf_range(-5.0, 0.0), 5.0, true)
 	for s: Seen in seen.values():
-		if s.kind != ZombieBody.K.BRUTE or s.up < 1.0:
+		if not ZombieBody.is_boss(s.kind) or s.up < 1.0:
 			continue
 		s.foot += s.vel.length() * delta
 		if s.foot > 1.35:
@@ -1879,11 +2019,14 @@ func prompt(me: Node) -> Array:
 	if not f.is_empty():
 		var busy: bool = int(f[2]) == me.peer_id
 		return [Net.key_text("use"), ("Helping %s up" if busy else "Hold to help %s up") % f[0].display_name, f[1] if busy else 0.0, true]
-	return shop.prompt(me)
+	var w := windows.prompt(me) if HordePlan.windowed(fight.game.map_id) else []
+	return w if not w.is_empty() else shop.prompt(me)
 
 
 func use_pressed(p: Node) -> void:
 	if p.down or not p.alive or fight.game.phase != PH.Phase.HUNTING or not _fallen_near(p).is_empty():
+		return
+	if HordePlan.windowed(fight.game.map_id) and not windows.prompt(p).is_empty(): # (held: the server nails the planks)
 		return
 	shop.use_pressed(p)
 
@@ -1899,7 +2042,7 @@ func signs(_me: Node) -> Array:
 				"sub": "down, %d s" % laid[i + 1] if laid[i + 3] == 0 else "getting up"})
 	if _few_t > 7.0:
 		for s: Seen in seen.values():
-			if s.kind != ZombieBody.K.BRUTE:
+			if not ZombieBody.is_boss(s.kind):
 				out.append({"at": s.at + Vector3.UP * 2.1, "text": "The last one" if left == 1 else "One of the last", "color": Color(0.36, 0.5, 0.16), "letter": "Z", "sub": ""})
 	if way_out == 1 or hold > 0: # (1.32.0) the pickup
 		out.append({"at": pickup() + Vector3.UP * 1.6, "text": "Pickup" if hold == 0 else "Hold out here", "color": Color(0.95, 0.3, 0.2), "letter": "!",

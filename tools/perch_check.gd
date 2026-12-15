@@ -40,13 +40,13 @@ func _map(m: int, all: bool, ways: bool) -> int:
 	holder.add_child(region)
 	var nav := get_root().get_world_3d().navigation_map
 	NavigationServer3D.map_set_active(nav, true)
-	for d: Array in HordePlan.DOORS[m]: # every way is open
+	for d: Array in HordePlan.doors(m): # every way is open
 		var two := HordePlan.sides(d, 0.62)
 		var l := NavigationLink3D.new()
 		l.start_position = two[0]
 		l.end_position = two[1]
 		holder.add_child(l)
-	for g: Array in HordePlan.GAPS[m]:
+	for g: Array in HordePlan.gaps(m):
 		var l := NavigationLink3D.new()
 		l.start_position = g[0]
 		l.end_position = g[1]
@@ -55,7 +55,7 @@ func _map(m: int, all: bool, ways: bool) -> int:
 		await physics_frame
 		await process_frame
 	var space := get_root().get_world_3d().direct_space_state
-	var home: Vector3 = HordePlan.START[m]
+	var home: Vector3 = HordePlan.start(m)
 	# everywhere a player gets to, from the start: cell -> feet
 	var key := func(at: Vector3) -> Vector3i: return Vector3i(roundi(at.x / CELL), roundi(at.y / 0.25), roundi(at.z / CELL))
 	var first := _ground(space, home + Vector3.UP * 0.6, 2.0)

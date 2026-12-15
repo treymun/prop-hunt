@@ -78,6 +78,36 @@ const FORGED_ROUNDS := 2500 # (1.32.0) a forged gun's rounds, bought at the forg
 const FORGED_ROUNDS_CRATE := 3000 # ...or a forged gun only the crate has
 
 
+## (1.33.0) The maps made for Zombies keep all of it in their own file, under "zombies" (a Dictionary with "start", "doors",
+## "things", "gaps" as above, and the new maps' windows, power, crate spots and the rest: see scripts/maps/manor.gd). The six
+## first maps keep the tables above.
+static func kit(map_id: int) -> Dictionary:
+	if map_id < START.size():
+		return {}
+	return MapBuilder.defs()[clampi(map_id, 0, MapBuilder.count() - 1)].get("zombies", {})
+
+
+static func start(map_id: int) -> Vector3:
+	return START[map_id] if map_id < START.size() else kit(map_id).get("start", Vector3.ZERO)
+
+
+static func doors(map_id: int) -> Array:
+	return DOORS[map_id] if map_id < DOORS.size() else kit(map_id).get("doors", [])
+
+
+static func things(map_id: int) -> Array:
+	return THINGS[map_id] if map_id < THINGS.size() else kit(map_id).get("things", [])
+
+
+static func gaps(map_id: int) -> Array:
+	return GAPS[map_id] if map_id < GAPS.size() else kit(map_id).get("gaps", [])
+
+
+## Made for it (1.33.0): the dead come in through the windows, never out of the floor.
+static func windowed(map_id: int) -> bool:
+	return not (kit(map_id).get("windows", []) as Array).is_empty()
+
+
 static func wall_gun(map_id: int, what: int) -> int:
 	return int((WALL.get(map_id, {}) as Dictionary).get(what, what)) if what < CRATE else what
 
@@ -126,7 +156,7 @@ static func way_up(space: PhysicsDirectSpaceState3D, at: Vector3, feet: Vector3)
 
 ## In one of the gaps? The nearest point on its line (INF = no).
 static func in_gap(map_id: int, at: Vector3) -> Vector3:
-	for g: Array in GAPS[clampi(map_id, 0, GAPS.size() - 1)]:
+	for g: Array in gaps(map_id):
 		var on := Geometry3D.get_closest_point_to_segment(at, g[0], g[1])
 		if absf(on.y - at.y) < 0.8 and Vector2(on.x - at.x, on.z - at.z).length() < 0.5:
 			return on

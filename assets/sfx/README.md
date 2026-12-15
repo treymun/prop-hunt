@@ -52,6 +52,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
 | `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `boss_warn` | Zombies (1.33.0): a boss is coming (the warning before it shows) | 6.50 s | no |
 | `box_in` | Machine gun: a full box clicks on, belt laid in | 0.80 s | no |
 | `box_out` | Machine gun: the ammunition box comes off, belt rattles | 0.70 s | no |
 | `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
@@ -65,6 +66,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `breaker` | Zombies: the power breaker thrown, the lights hum on (1.32.0) | 2.95 s | no |
+| `build` | Zombies (1.33.0): the buildable put together at its bench | 3.50 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `bullpup` | Bullpup rifle shot (13 a second, tight and punchy) | 0.60 s | no |
 | `bullpup_distant` | Bullpup rifle far away (low, through walls) | 1.00 s | no |
@@ -83,6 +85,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
 | `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
+| `crate_land` | Zombies (1.33.0): the crate lands at its new spot | 2.00 s | no |
+| `crate_leave` | Zombies (1.33.0): the crate laughs and flies off (the Chair joke) | 5.10 s | no |
+| `crate_tune` | Zombies (1.33.0): the crate's music box tune as it leaves for another spot | 5.80 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
 | `defusing` | One wire snipped while the bomb is being defused (heard only close by, 1.32.0) | 0.28 s | no |
 | `denied` | Not enough points | 0.58 s | no |
@@ -95,6 +100,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
+| `flare` | Zombies (1.33.0): the exfil flare lit | 5.85 s | no |
 | `flash_ring` | Ears ringing after a flashbang close by (only the one it blinded, 1.32.0) | 2.26 s | no |
 | `flashbang` | A flashbang goes off (1.32.0) | 1.60 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
@@ -142,6 +148,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `infected` | Infection mode: a found prop turns into a hunter (sick gurgle, rising sting) | 0.90 s | no |
+| `intro_type` | Zombies (1.33.0): the map's name and date typed in the corner at the start | 2.75 s | no |
 | `jingle_boom` | Song of the Ginger Boom machine | 25.00 s | no |
 | `jingle_cola` | Song of the Quick Cola machine | 25.00 s | no |
 | `jingle_fizz` | Song of the Runner's Fizz machine | 25.00 s | no |
@@ -150,6 +157,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `jingle_tea` | Song of the Tough Tea machine (sung, plays from the machine now and then) | 25.00 s | no |
 | `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
+| `knife_lunge` | Zombies (1.33.0): knife lunge at a zombie | 1.00 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
@@ -161,6 +169,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
 | `lured` | A hunter fell for your thrown voice or haunting (sneaky plucked run up) | 0.80 s | no |
+| `machine_lock` | Zombies (1.33.0): a boss chains up a drink machine, the crate or the forge | 3.60 s | no |
+| `machine_unlock` | Zombies (1.33.0): somebody paid and the chains come off | 3.55 s | no |
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `magnum` | Magnum revolver shot (huge) | 0.95 s | no |
@@ -179,16 +189,20 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_3` | Supermarket store announcement (very cheerful, seven lines) | 8.20 s | no |
 | `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
+| `part_pick` | Zombies (1.33.0): a part for the buildable picked up | 1.00 s | no |
 | `pdw` | PDW shot (16 a second, light and snappy) | 0.42 s | no |
 | `pdw_distant` | PDW far away (low, through walls) | 1.00 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `ping` | A team ping: someone marked a spot (1.32.0) | 0.42 s | no |
 | `pistol` | Pistol shot | 0.42 s | no |
 | `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
+| `plank_fix` | Zombies (1.33.0): a plank nailed back across a window | 0.75 s | no |
+| `plank_tear` | Zombies (1.33.0): a zombie rips a plank off a window | 1.20 s | no |
 | `planks` | Barricade planks torn away | 2.72 s | no |
 | `powerup` | A power-up was picked up | 0.80 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
+| `radio_on` | Zombies (1.33.0): a radio log switched on | 1.20 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `ray_charge` | Ray gun: it charges up again (rising hum) | 0.90 s | no |
 | `ray_hit` | The ray gun's light bursts where it hits | 0.90 s | no |
@@ -233,6 +247,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |
+| `taunt10` | Taunt 11 (locker, 1.32.0): kazoo ta-da | 0.95 s | no |
+| `taunt11` | Taunt 12 (locker, 1.32.0): slide whistle | 0.87 s | no |
+| `taunt12` | Taunt 13 (locker, 1.32.0): screaming goat | 1.30 s | no |
+| `taunt13` | Taunt 14 (locker, 1.32.0): gong | 1.45 s | no |
+| `taunt14` | Taunt 15 (locker, 1.32.0): grumpy cat | 1.00 s | no |
+| `taunt15` | Taunt 16 (locker, 1.32.0): banjo lick | 0.62 s | no |
 | `taunt2` | Taunt 3: duck quack | 0.46 s | no |
 | `taunt3` | Taunt 4: air horn | 0.70 s | no |
 | `taunt4` | Taunt 5: wolf whistle | 0.70 s | no |
@@ -241,12 +261,6 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt7` | Taunt 8 (locker): cuckoo clock | 1.50 s | no |
 | `taunt8` | Taunt 9 (locker): sad trombone | 1.90 s | no |
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
-| `taunt10` | Taunt 11 (locker, 1.32.0): kazoo ta-da | 0.95 s | no |
-| `taunt11` | Taunt 12 (locker, 1.32.0): slide whistle | 0.87 s | no |
-| `taunt12` | Taunt 13 (locker, 1.32.0): screaming goat | 1.30 s | no |
-| `taunt13` | Taunt 14 (locker, 1.32.0): gong | 1.45 s | no |
-| `taunt14` | Taunt 15 (locker, 1.32.0): grumpy cat | 1.00 s | no |
-| `taunt15` | Taunt 16 (locker, 1.32.0): banjo lick | 0.62 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `topple` | A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter) | 0.60 s | no |
@@ -347,13 +361,16 @@ override file exists (also in an external `--sfx-dir` folder).
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 | `xp_tick` | Experience earned in the middle of a round (soft crystal ding with a sparkle) | 0.48 s | no |
+| `z_armour` | Zombies (1.33.0): a boss's armour breaks off | 2.35 s | no |
 | `z_claw` | Zombie claws swing through the air | 0.36 s | no |
 | `z_die` | Zombie dying | 3.17 s | no |
 | `z_groan` | Zombie wandering: groans and moans | 3.80 s | no |
+| `z_limb` | Zombies (1.33.0): an arm or the legs blown off a zombie | 1.10 s | no |
 | `z_roar` | The brute roars when it arrives | 4.78 s | no |
 | `z_scream` | Runner screaming as it starts to sprint | 2.85 s | no |
 | `z_snarl` | Zombie attacking | 1.72 s | no |
 | `z_stomp` | The brute's footsteps | 1.40 s | no |
+| `zap_reload` | Zombies (1.33.0): Static Soda's shock when an empty gun is reloaded | 1.22 s | no |
 | `zombies_loop` | Music of Zombies while a wave is on | 50.00 s | **yes** |
 
 Notes:

@@ -87,7 +87,7 @@ var _forge_fx: MachineFx
 
 
 func _plan() -> Array:
-	return HordePlan.DOORS[clampi(horde.fight.game.map_id, 0, HordePlan.DOORS.size() - 1)]
+	return HordePlan.doors(horde.fight.game.map_id)
 
 
 ## The Buddy Juice runs out for who plays alone.
@@ -538,7 +538,7 @@ func _unwrap(kind: int, by: Node) -> void:
 			twice = int(BOON)
 		Gift.NUKE:
 			for z: Horde.Beast in horde.beasts.values():
-				if z.kind == ZombieBody.K.BRUTE:
+				if ZombieBody.is_boss(z.kind):
 					z.hp = maxi(z.hp - roundi(z.most * 0.3), 1)
 					horde.boss = ceili(100.0 * z.hp / z.most)
 				else:
@@ -699,7 +699,7 @@ func _build() -> void:
 	for i in plan.size():
 		_doors.append(_boards(i, plan[i]) if not is_open(i) else {})
 		_links.append(false)
-	for g: Array in HordePlan.GAPS[game.map_id]:
+	for g: Array in HordePlan.gaps(game.map_id):
 		var l := NavigationLink3D.new()
 		l.start_position = g[0]
 		l.end_position = g[1]
