@@ -125,6 +125,10 @@ function Start-Godot([string]$name, [string[]]$gameArgs) {
     if ((($gameArgs -contains "--dedicated") -or ($gameArgs -contains "--host")) -and $name -notlike "RU_*") {
         $gameArgs = $gameArgs + @("--no-second-life")
     }
+    # (1.32.0) A server plays prop hunt unless the scenario names a mode: never what this PC's own saved host settings chose
+    if ((($gameArgs -contains "--dedicated") -or ($gameArgs -contains "--host")) -and -not ($gameArgs -match "^--mode=")) {
+        $gameArgs = $gameArgs + @("--mode=prophunt")
+    }
     # (1.31.1) Wait-All tells it to quit through this file once every check passes: see there
     Remove-Item "$log.quit" -ErrorAction SilentlyContinue
     $gameArgs = $gameArgs + @("--quit-file=$log.quit")
