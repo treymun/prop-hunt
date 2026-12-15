@@ -2340,3 +2340,8 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   darker behind the toilet stalls and in the main hall): the weaker night sky of 1.32.0 had stopped hiding High's bounce light and
   lamp shadows. At night on maps of rooms only: lamps by setting 0.95 / 1 / 0.98 (EVEN_LAMPS_NIGHT), High's sky light 1.8 times,
   its bounce light 0.45 (0.8 by day) and its lamp shadows 0.6 dark (0.85). Fair check OK on all six maps at night.
+- Released 2026-12-15: v1.32.0 on GitHub (https://github.com/treymun/prop-hunt/releases/tag/v1.32.0) at a3540c2. Only the program is
+  new (PropHunt.exe 875,576,080 bytes, SHA-256 2a94f0a0...4fbf); the guns and props packs are 1.31.2's. GitHub's SHA-256 of all
+  three files matched the local ones (the first upload timed out on the guns pack; it went up again one file at a time).
+- The official server runs 1.32.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
+  got the welcome and played into round 1 on the Warehouse, 0 errors.
