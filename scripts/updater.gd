@@ -36,6 +36,7 @@ var ask_url := LATEST
 var files_url := FILES
 var start_with: PackedStringArray = [] # (tests) what else the new program is started with
 var rate := 0.0 # bytes a second
+var part_file := "" # (DataPacks) where the download lies until it is checked; "": beside the program, named by version
 
 var _ask: HTTPRequest
 var _asked_at := -INF
@@ -160,6 +161,8 @@ func seconds_left() -> float:
 
 
 func _part() -> String:
+	if part_file != "":
+		return part_file
 	return exe.get_base_dir().path_join("PropHunt-%s-%s.part" % [found["version"], str(found["sha"]).substr(0, 8)])
 
 

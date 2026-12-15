@@ -77,6 +77,16 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
+	# 1.31.1: the guns and the props are files of their own beside the program; any that are missing come first.
+	if not Packs.missing.is_empty():
+		var screen := PackScreen.new(Packs, str(Net.args.get("update-url", "")))
+		add_child(screen)
+		await screen.done
+	if Net.args.has("pack-check"): # (tools/build.ps1) every file of every pack loads
+		Packs.check_all()
+		get_tree().quit()
+		return
 	# Prop models load on worker threads while the menu is up (tool scripts never get here, so
 	# they do not quit with loads still running).
 	PropLibrary.warm_models()
@@ -106,7 +116,6 @@ func _ready() -> void:
 		Net.local_name = Settings.player_name
 	if Net.args.has("practice-bot") and not Net.args.has("vsync"):
 		Engine.max_fps = 30 # a headless loop would otherwise spin a whole core (physics stays 60 Hz)
-	ThemeDB.get_default_theme().merge_with(UiTheme.build()) # one shared look for every menu control
 	_help = HowToPlay.new()
 	add_child(_help)
 	_build_menu()

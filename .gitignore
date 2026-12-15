@@ -2,3 +2,4 @@
 builds/
 tools/smoke_logs/
 *.tmp
+packs.json
