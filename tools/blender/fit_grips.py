@@ -260,11 +260,7 @@ def ak_right(g):
 
 @grip("ak_left", "ak", True)
 def ak_left(g):
-	h = across((0.084, 0.248, -0.095), 42, 6, 148, ACROSS)
-	seat(h, g, (-0.45, 0, 0.9), 0.002)
-	under(h, g)
-	reach(h, g, "Thumb", (0.044, 0.385, 0.000), TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
-	return h
+	return forend2(g, (0.076, 0.248, -0.094), (0.026, 0.387, 0.012))
 
 
 @grip("mag_left", "mag", True)
@@ -435,6 +431,16 @@ def forend(g, at, thumb):
 	return h
 
 
+def forend2(g, at, thumb):
+	"""The left hand round a rifle's handguard (1.31.0): the palm up its near side, the fingers round the far side
+	and the thumb along the top, so it holds the gun instead of carrying it on a flat palm."""
+	h = across(at, 40, 8, 148, ACROSS + 18)
+	seat(h, g, (-0.65, 0, 0.75), 0.002)
+	under(h, g)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
 def front_of_mag(g, at, lean, thumb):
 	"""The left hand round a box magazine, its palm on the front edge."""
 	h = Hand(at, H.rot((1, 0, 0), lean) @ R(93, -4, 96))
@@ -477,17 +483,17 @@ def other_hand(g, at, thumb):
 
 GRIPS.update({
 	"carbine_right": ("carbine", False, lambda g: pistol_grip(g, (0.085, -0.170, -0.101), (0.008, 0.012, -0.061), (-0.030, -0.048, -0.055))),
-	"carbine_left": ("carbine", True, lambda g: forend(g, (0.084, 0.215, -0.095), (0.041, 0.350, 0.004))),
+	"carbine_left": ("carbine", True, lambda g: forend2(g, (0.076, 0.215, -0.094), (0.024, 0.352, 0.016))),
 	"carbinemag_left": ("carbinemag", True, lambda g: front_of_mag(g, (0.070, 0.172, -0.205), 8, (0.018, 0.085, -0.165))),
-	"marksman_left": ("marksman", True, lambda g: forend(g, (0.084, 0.250, -0.088), (0.036, 0.385, 0.010))),
+	"marksman_left": ("marksman", True, lambda g: forend2(g, (0.076, 0.250, -0.087), (0.024, 0.387, 0.020))),
 	"marksmanmag_left": ("marksmanmag", True, lambda g: front_of_mag(g, (0.070, 0.182, -0.150), 3, (0.018, 0.095, -0.110))),
 	"lmg_right": ("lmg", False, lambda g: pistol_grip(g, (0.085, -0.166, -0.098), (0.008, 0.012, -0.057), (-0.032, -0.046, -0.052))),
-	"lmg_left": ("lmg", True, lambda g: forend(g, (0.086, 0.275, -0.100), (0.040, 0.410, -0.002))),
+	"lmg_left": ("lmg", True, lambda g: forend2(g, (0.078, 0.275, -0.099), (0.026, 0.412, 0.010))),
 	"lmgmag_left": ("lmgmag", True, lambda g: below_mag(g, (0.085, 0.060, -0.255), (0.057, 0.155, -0.130))),
 	"magnum_right": ("magnum", False, lambda g: handgun(g, (0.080, -0.153, -0.066), (0.006, 0.011, -0.041), (-0.018, -0.020, -0.020))),
 	"magnum_left": ("magnumhand", True, lambda g: other_hand(g, (0.110, -0.103, -0.070), (0.018, 0.030, -0.024))),
 	"autoshot_right": ("autoshot", False, lambda g: pistol_grip(g, (0.085, -0.168, -0.100), (0.008, 0.012, -0.056), (-0.032, -0.046, -0.054))),
-	"autoshot_left": ("autoshot", True, lambda g: forend(g, (0.086, 0.240, -0.098), (0.038, 0.372, -0.002))),
+	"autoshot_left": ("autoshot", True, lambda g: forend2(g, (0.078, 0.240, -0.097), (0.026, 0.374, 0.010))),
 	"autoshotmag_left": ("autoshotmag", True, lambda g: below_mag(g, (0.085, 0.035, -0.250), (0.046, 0.150, -0.120))),
 	"raygun_right": ("raygun", False, lambda g: handgun(g, (0.080, -0.164, -0.066), (0.006, 0.010, -0.037), (-0.018, 0.005, -0.016))),
 	"raygun_left": ("raygunhand", True, lambda g: other_hand(g, (0.110, -0.114, -0.070), (0.018, 0.030, -0.014))),

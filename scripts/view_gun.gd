@@ -22,15 +22,19 @@ const MAGNUM := 8
 const AUTOSHOT := 9
 const RAYGUN := 10
 const FOV := 54.0 # degrees, upright
+## Guns held by the wrist of the stock (no pistol grip): how far out and up the right elbow goes (ViewArms.reach).
+const WING := {6: Vector3(0.7, -0.3, 0.1)}
 const LAYER := 1 << 11 # drawn on its own layer: the torch in our hand does not shine on the hand that holds it
 const CLIP := 0.45 # the gun is drawn this much nearer in depth, so it does not sink into a wall
 ## Where each gun is held, and where it sits with the eye behind its sights.
-const HIP := [Vector3(0.146, -0.155, -0.375), Vector3(0.146, -0.182, -0.40), Vector3(0.148, -0.200, -0.45), Vector3(0.102, -0.122, -0.47), Vector3(0.138, -0.158, -0.37),
-	Vector3(0.142, -0.152, -0.37), Vector3(0.146, -0.160, -0.42), Vector3(0.154, -0.172, -0.37), Vector3(0.106, -0.128, -0.46), Vector3(0.150, -0.164, -0.38), Vector3(0.108, -0.122, -0.45)]
+const HIP := [Vector3(0.138, -0.143, -0.445), Vector3(0.14, -0.167, -0.46), Vector3(0.144, -0.19, -0.5), Vector3(0.11, -0.105, -0.47), Vector3(0.13, -0.146, -0.44),
+	Vector3(0.134, -0.14, -0.44), Vector3(0.138, -0.148, -0.49), Vector3(0.146, -0.16, -0.44), Vector3(0.114, -0.111, -0.46), Vector3(0.142, -0.152, -0.45),
+	Vector3(0.116, -0.105, -0.45)]
 const HIP_ROT := [Vector3(0.6, 3.4, -2.0), Vector3(1.9, 3.4, -3.0), Vector3(0.6, 3.0, -2.0), Vector3(1.2, 4.2, -3.0), Vector3(0.6, 3.6, -2.5),
 	Vector3(0.6, 3.5, -2.2), Vector3(0.6, 3.1, -2.0), Vector3(0.4, 3.4, -3.0), Vector3(1.4, 4.2, -3.0), Vector3(1.4, 3.5, -3.0), Vector3(1.2, 4.6, -3.5)]
-const AIM := [Vector3(0.0, -0.0885, -0.33), Vector3(0.010, -0.112, -0.265), Vector3(0.0, -0.125, -0.30), Vector3(0.0, -0.0448, -0.40), Vector3(0.0, -0.109, -0.31),
-	Vector3(0.0, -0.1073, -0.31), Vector3(0.0, -0.0740, -0.37), Vector3(0.0, -0.0810, -0.33), Vector3(0.0, -0.0686, -0.42), Vector3(0.004, -0.0900, -0.33), Vector3(0.0, -0.0621, -0.38)]
+const AIM := [Vector3(0, -0.0885, -0.39), Vector3(0.01, -0.112, -0.265), Vector3(0, -0.125, -0.3), Vector3(0, -0.0448, -0.5), Vector3(0, -0.109, -0.37),
+	Vector3(0, -0.1073, -0.37), Vector3(0, -0.074, -0.47), Vector3(0, -0.081, -0.39), Vector3(0, -0.0686, -0.48), Vector3(0.004, -0.09, -0.39),
+	Vector3(0, -0.0621, -0.44)]
 const AIM_ROT := [Vector3.ZERO, Vector3(2.6, 1.2, -1.5), Vector3.ZERO, Vector3.ZERO, Vector3(2.1, 0.35, 0),
 	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(1.6, 0.6, -0.8), Vector3.ZERO] # (the shotguns are only brought up to the shoulder)
 const LOW := [Vector3(-0.030, -0.052, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.02, -0.045, 0.04), Vector3(-0.020, -0.040, 0.06), Vector3(-0.028, -0.050, 0.035),
@@ -775,7 +779,7 @@ func _hands(g: Node3D) -> void:
 	if _throw >= 0.0:
 		bend_l = 1.0
 	arms.grenade(_throw)
-	arms.reach(bend_l)
+	arms.reach(bend_l, 0.62, WING.get(_out, Vector3.ZERO))
 	arms.set_watch(clock, _lens_now)
 
 

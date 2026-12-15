@@ -259,8 +259,10 @@ func set_watch(seconds: float, fov: float) -> void:
 
 ## Both hands where `hand_l` and `hand_r` say (the bones, in camera space), elbows to suit.
 ## `bend_l`: 0 = the left forearm runs on straight from the hand, 1 = it points at the shoulder.
-func reach(bend_l := 0.62, bend_r := 0.62) -> void:
-	_reach(B.UAR, _hand_r, SHOULDER_R, bend_r)
+## `wing_r` (not zero) raises the right elbow out to the side by that much, the way a rifle held by the wrist of
+## its stock is shouldered; otherwise that forearm fills the corner of the screen when aiming (1.31.0).
+func reach(bend_l := 0.62, bend_r := 0.62, wing_r := Vector3.ZERO) -> void:
+	_reach(B.UAR, _hand_r, SHOULDER_R + wing_r, bend_r if wing_r == Vector3.ZERO else 1.0)
 	_reach(B.UAL, _hand_l, SHOULDER_L, bend_l)
 	_apply()
 
