@@ -355,6 +355,12 @@ func _draw_about(i: int, r: Rect2) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(b[k]), bar.size.y)), UiTheme.INK)
 	var g := Arsenal.of(gun)
 	_text(Vector2(bx, r.position.y + 86.0), "%d rounds  ·  kill pays $%d" % [int(g["mag"]), BuyMenu.kill_pay(gun)], 15, UiTheme.INK_SOFT)
+	# the gun itself, big, at the right of the foot (above the line about the keys)
+	var room := r.end.x - (bx + 2.0 * (bw + 110.0)) - 10.0
+	if room > 120.0 and gun < _pics.size():
+		var box := Rect2(Vector2(r.end.x - minf(room, 320.0), r.position.y - 2.0), Vector2(minf(room, 320.0), r.size.y - 30.0))
+		_pic(_pics[gun], Rect2(box.position + Vector2(4, 6), box.size), Color(0, 0, 0, 0.18)) # (its shadow)
+		_pic(_pics[gun], box)
 
 
 # ------------------------------------------------------------------ small things

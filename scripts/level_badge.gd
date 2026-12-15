@@ -64,8 +64,10 @@ static func draw(ci: CanvasItem, r: Rect2, lv: int, t := 0.0) -> void:
 		var clip := Geometry2D.intersect_polygons(band, pts)
 		for poly in clip:
 			ci.draw_colored_polygon(poly, Color(1, 1, 1, 0.35))
-	for i in mini((lv - 1) % 10 / 3 + (1 if rank > 0 else 0), 3): # stars under the number: how far into its rank
-		var at := c + Vector2((i - (mini((lv - 1) % 10 / 3 + (1 if rank > 0 else 0), 3) - 1) * 0.5) * s * 0.17, s * 0.3)
+	# stars under the number: how far into its rank (none at its first level, three near its end; the top rank has all three)
+	var stars := 3 if rank >= 5 else mini((lv - int(Progress.RANKS[rank][0])) / 3, 3)
+	for i in stars:
+		var at := c + Vector2((i - (stars - 1) * 0.5) * s * 0.17, s * 0.3)
 		_star(ci, at, s * 0.06, Color(1, 1, 1, 0.9))
 	var font := UiTheme.marker()
 	var px := int(s * (0.42 if lv < 10 else 0.36))

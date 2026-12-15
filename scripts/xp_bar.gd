@@ -158,7 +158,7 @@ func _draw_level_up() -> void:
 	var lines: Array = _up[1]
 	# a dark band across the screen, soft at its edges, so it reads over anything
 	var top := c.y - 118.0
-	var bottom := c.y + 168.0 + lines.size() * 30.0
+	var bottom := c.y + 195.0 + lines.size() * 30.0 # (below the last line of what it brought)
 	var open := minf(t * 5.0, 1.0)
 	var mid := (top + bottom) * 0.5
 	var half := (bottom - top) * 0.5 * ease(open, 0.4)
