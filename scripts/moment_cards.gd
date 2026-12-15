@@ -321,6 +321,7 @@ func _headline(result: String) -> void:
 	if game.local_player() != null and int(duel["id"]) == game.local_player().peer_id and int(duel["won"]) == PH.Team.PROP:
 		_head_text.label_settings.font_color = UiTheme.GREEN
 	_head_sub.text = says[1]
+	_head_rounds.custom_minimum_size.x = int(duel.get("of", PH.SNIPER_AMMO)) * 26.0 + 4.0 # (more rounds against many hunters)
 	_head_rounds.queue_redraw()
 	var me: Node = game.local_player()
 	var won: bool = me != null and me.team == int(duel["won"])
@@ -344,7 +345,7 @@ func _headline(result: String) -> void:
 func _draw_rounds() -> void:
 	var fired: Array = game.duel.result.get("rounds", [])
 	var c := _head_rounds
-	for i in PH.SNIPER_AMMO:
+	for i in int(game.duel.result.get("of", PH.SNIPER_AMMO)):
 		var x := 15.0 + i * 26.0
 		var hit: bool = i < fired.size() and int(fired[i]) != LastStand.MISS
 		var spent: bool = i < fired.size() and not hit

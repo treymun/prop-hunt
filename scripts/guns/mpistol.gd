@@ -11,8 +11,8 @@ const STATS := {
 	"name": "Machine pistol",
 	"tag": "MACHINE PISTOL",
 	"sound": "mpistol",
-	"dmg": 18,
-	"low": 11,
+	"dmg": 15, # (1.32.0, was 18: a sidearm, a little behind the SMGs)
+	"low": 10,
 	"near": 9.0,
 	"far": 22.0,
 	"head": 1.5,
@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.11,
 	"pellets": 1,
 	"power": 0.2,
+	"pen": 0.5,
 }
 const LINE := "A sidearm that never stops"
 const FORGED := "Spitfire"

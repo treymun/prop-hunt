@@ -62,7 +62,7 @@ func _ready() -> void:
 		body.label_settings = s
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.custom_minimum_size.x = WIDE - 36
-		body.text = HunterKit.text(i)
+		body.text = HunterKit.text(i, int(game.rule("grenades")) if game != null else 1)
 		col.add_child(body)
 
 

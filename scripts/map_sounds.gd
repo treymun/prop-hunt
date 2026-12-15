@@ -98,6 +98,33 @@ static func begin() -> void:
 	_stamp += 1
 
 
+## (1.32.0, ghosts) The toy within `reach` of `at`, or -1.
+static func toy_near(at: Vector3, reach: float) -> int:
+	var best := -1
+	for i in toys.size():
+		var d := at.distance_to(toys[i][1] as Vector3)
+		if d < reach:
+			reach = d
+			best = i
+	return best
+
+
+static func toy_name(i: int) -> String:
+	return str(toys[i][0]).replace("_", " ") if i >= 0 and i < toys.size() else ""
+
+
+## A ghost rings it: just as if it was shot.
+static func ring(parent: Node, i: int) -> void:
+	if i < 0 or i >= toys.size():
+		return
+	var now := Time.get_ticks_msec()
+	if now < int(_rung.get(i, 0)):
+		return
+	_rung[i] = now + AGAIN
+	print("[PH] toy: %s rung by a ghost" % toys[i][0])
+	Sfx.play_at(parent, "toy_" + str(toys[i][0]), toys[i][1], -2.0, 7.0, true)
+
+
 ## A shot went from `from` to `to` (every player's computer draws it): does it pass through something that rings?
 static func shot(parent: Node, from: Vector3, to: Vector3) -> void:
 	for i in toys.size():
@@ -134,7 +161,7 @@ func _process(delta: float) -> void:
 ## Server: is a line due? The clock just passed one of the moments.
 func _choose() -> void:
 	var t: float = game.time_left
-	if t >= _left or game.last_stand_id != 0 or not LINES.has(game.map_id):
+	if t >= _left or game.last_stand_id != 0 or not LINES.has(game.map_id) or game.gunning(): # (1.32.0: the jokes are Prop Hunt's)
 		return
 	var due := false
 	if _phase == PH.Phase.HIDING:

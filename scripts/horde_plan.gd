@@ -70,7 +70,16 @@ const GAPS := [
 const LEAP_FAR := 6.5 # m the dead jump onto whatever somebody is hiding on...
 const LEAP_HIGH := 4.2 # ...and how high
 const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.66, 0.86)} # (BENCH: the forge, 1.31.0)
-const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, CRATE: 950, BENCH: 4000}
+const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, 6: 1500, 9: 1500, 11: 1400, 12: 1600, 13: 900, 14: 1100, CRATE: 950, BENCH: 4000}
+## (1.32.0) every map's wall has a gun of its own: map -> {the gun of THINGS: the one that hangs there instead}. (The baked
+## floor keeps where things hang; only what hangs there changes, so nothing has to be baked again.)
+const WALL := {0: {1: Arsenal.AUTOSHOT}, 1: {0: Arsenal.BULLPUP}, 2: {1: Arsenal.DOUBLE}, 3: {4: Arsenal.PDW}, 4: {2: Arsenal.MARKSMAN}, 5: {0: Arsenal.BATTLE}}
+const FORGED_ROUNDS := 2500 # (1.32.0) a forged gun's rounds, bought at the forge...
+const FORGED_ROUNDS_CRATE := 3000 # ...or a forged gun only the crate has
+
+
+static func wall_gun(map_id: int, what: int) -> int:
+	return int((WALL.get(map_id, {}) as Dictionary).get(what, what)) if what < CRATE else what
 
 
 static func size_of(what: int) -> Vector3:

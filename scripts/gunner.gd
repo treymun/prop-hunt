@@ -81,20 +81,20 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 		slide = PH.SLIDE_TIME
 		_slide_way = dir
 		_slide_again = PH.SLIDE_TIME + PH.SLIDE_WAIT
-		Sfx.play_at(game, "slide", p.global_position, -6.0)
+		Sfx.play_at(game, "body_slide", p.global_position, -4.0) # (1.32.0: was the pistol slide)
 	_was_crouch = crouch
 	if slide > 0.0:
 		slide = maxf(slide - delta, 0.0)
 		if not crouch or p._wants("jump") or (not floor_on and slide < PH.SLIDE_TIME - 0.15):
 			slide = 0.0
 	if sprinting and not want_run and slide <= 0.0:
-		_ready_in = maxf(_ready_in, float(g["sprint_out"]))
+		_ready_in = maxf(_ready_in, float(g["sprint_out"]) * (float(Loadouts.SPRINT_OUT[p.role]) if Loadouts.valid(p.role) else 1.0))
 	sprinting = (want_run and dir.length() > 0.1) or slide > 0.0
 	var quick := float(game.rule("speed")) / 100.0
 	if slide > 0.0:
 		var left := slide / PH.SLIDE_TIME
 		var steer := (_slide_way + dir * 0.35).normalized()
-		return steer * lerpf(PH.FIGHT_WALK * 0.7, PH.SLIDE_SPEED, sqrt(left)) * quick
+		return steer * lerpf(PH.FIGHT_WALK * 0.7, PH.SLIDE_SPEED, sqrt(left)) * quick * minf(Loadouts.speed(p.role), 1.0) # (1.32.0: a slow class slides slower too)
 	var speed: float = PH.FIGHT_SPRINT if sprinting else PH.FIGHT_WALK
 	speed *= float(g["move"]) * quick
 	if Perks.has(p.perks, Perks.LEGS):

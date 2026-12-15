@@ -5,7 +5,9 @@ extends Node3D
 ##   Thrown voice: a hiding prop makes a small taunt come from where it looks. Hunters hear and see just
 ##   what a real taunt gives them, and a fake prop standing there even does the little dance.
 ##   Ghosts: a prop that has been found haunts the rest of the round: it makes the lamps near the spot it
-##   looks at flicker, or rattles what it looks at (a fake prop, a doorway, a wall).
+##   looks at flicker, or rattles what it looks at (a fake prop, a doorway, a wall). 1.32.0: a rattle rings a toy
+##   it looks at (a bell, a phone, the singing fish) and tips a light fake prop over, and other ghosts drift about
+##   as small wisps (only ghosts see them).
 ## If a hunter shoots a fake prop right where that happened, whoever did it gets a point.
 ## Only fake props and scenery are ever moved, never a player in disguise, and an out hunter cannot haunt.
 
@@ -21,6 +23,7 @@ var _test_t := 0.0 # --mischief-test
 var _test_step := 0
 var _test_tries := 0
 var _lures: Array = [] # server: [spot, peer, time (ms), kind] that a hunter may still fall for
+var _wisp_t := 0.0 # ghosts: when the other ghosts' wisps puff next
 
 
 static func cooldown(kind: String) -> float:
@@ -37,6 +40,7 @@ func _process(delta: float) -> void:
 	var me: Node = game.local_player()
 	if me == null or me.team != PH.Team.PROP or game.phase != PH.Phase.HUNTING:
 		return
+	_friends(me, delta)
 	_test_t += delta
 	if me.alive:
 		if _test_step == 0 and _test_t > 2.5:
@@ -108,6 +112,17 @@ func _look(me: Node, at: Vector3) -> void:
 
 
 ## Server: a new round.
+## Ghosts see the other ghosts as a soft wisp where their camera floats (nobody alive ever does).
+func _friends(me: Node, delta: float) -> void:
+	_wisp_t -= delta
+	if _wisp_t > 0.0 or not is_ghost(me) or DisplayServer.get_name() == "headless":
+		return
+	_wisp_t = PH.GHOST_WISP_EVERY
+	for p in game.all_players():
+		if p != me and not p.alive and p.team == PH.Team.PROP and p.sync_pos.is_finite() and p.sync_pos.distance_to(me.camera.global_position) < 40.0:
+			Fx.wisp(game, p.sync_pos)
+
+
 func reset() -> void:
 	_server_next.clear()
 	_lures.clear()
@@ -147,6 +162,9 @@ func throw_voice(me: Node) -> void:
 func haunt(me: Node, kind: String) -> void:
 	if not is_ghost(me) or wait_left(kind) > 0.0:
 		return
+	if me.eyes_of() != null: # (1.32.0) not from behind the sniper's own eyes: that would rattle things next to them
+		game.notice("Fly your own camera to haunt (%s)" % Net.key_text("free_cam"))
+		return
 	var to := _aim(me, PH.HAUNT_RANGE)
 	if to.is_empty():
 		game.notice("Too far away - fly closer.")
@@ -162,9 +180,9 @@ func haunt(me: Node, kind: String) -> void:
 
 
 ## A ghost's noise must not give a living prop away.
-func _somebody_near(at: Vector3) -> bool:
+func _somebody_near(at: Vector3, keep_off := PH.HAUNT_KEEP_OFF) -> bool:
 	for p in game.all_players():
-		if p.alive and p.team == PH.Team.PROP and not p.armed and p.global_position.distance_to(at) < PH.HAUNT_KEEP_OFF:
+		if p.alive and p.team == PH.Team.PROP and not p.armed and p.global_position.distance_to(at) < keep_off:
 			return true
 	return false
 
@@ -260,13 +278,28 @@ func _haunt(kind: String, at: Vector3, path: String) -> void:
 	var p := _allowed(multiplayer.get_remote_sender_id(), kind)
 	if p == null or p.alive or not at.is_finite() or at.distance_to(p.sync_pos) > PH.HAUNT_RANGE + 8.0:
 		return
+	var what := "fake prop" if not path.is_empty() else MapBuilder.room_at(game.map_id, at)
 	if kind == RATTLE:
 		if _somebody_near(at):
 			return
-		_remember(at, p.peer_id, RATTLE)
-	print("[PH] ghost %s: %s (%s)" % [p.display_name, "lamps" if kind == LAMP else "rattle",
-		"fake prop" if not path.is_empty() else MapBuilder.room_at(game.map_id, at)])
+		var toy := MapSounds.toy_near(at, PH.GHOST_TOY_REACH)
+		if toy >= 0 and path.is_empty(): # (1.32.0) a bell, a phone, the fish: it rings as if shot
+			what = "rings the %s" % MapSounds.toy_name(toy)
+			_ring.rpc(toy)
+		var d := get_node_or_null(NodePath(path)) as Node3D if not path.is_empty() else null
+		if d != null and d is StaticBody3D and d.is_in_group("decoy") and not d.is_in_group("clone") \
+				and not _somebody_near(at, PH.GHOST_TIP_KEEP_OFF) and PropLibrary.size(int(d.get_meta("prop_id", 0))).y <= PH.GHOST_TIP_TALLEST:
+			var away := Vector3(at.x - p.sync_pos.x, 0.0, at.z - p.sync_pos.z).normalized()
+			game.tumble.shot(d, at + Vector3.UP * PropLibrary.size(int(d.get_meta("prop_id", 0))).y * 0.8, away * Tumble.PELLET)
+			what = "tips a fake prop"
+	_remember(at, p.peer_id, kind) # (1.32.0: a flicker that makes a hunter shoot a fake there pays too)
+	print("[PH] ghost %s: %s (%s)" % [p.display_name, "lamps" if kind == LAMP else "rattle", what])
 	_haunted.rpc(kind, at, path)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ring(toy: int) -> void:
+	MapSounds.ring(game, toy)
 
 
 func _remember(at: Vector3, peer: int, kind: String) -> void:
@@ -304,6 +337,7 @@ func _thrown(at: Vector3, path: String, sound: int) -> void:
 	var tier: Dictionary = PH.TAUNT_TIERS[0]
 	var db := float(tier["db"])
 	Sfx.play_at(game, "taunt%d" % clampi(sound, 0, PH.TAUNT_ALL - 1), at + Vector3.UP * 0.5, db, 6.0 + db * 0.5, true)
+	game.play.saw("voice", [at, sound])
 	_heard(at)
 	var tall := 0.3
 	var d := get_node_or_null(NodePath(path)) as Node3D if not path.is_empty() else null
@@ -319,6 +353,7 @@ func _thrown(at: Vector3, path: String, sound: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _haunted(kind: String, at: Vector3, path: String) -> void:
+	game.play.saw("haunt", [at, kind])
 	if kind == LAMP:
 		MapRooms.haunt(at, PH.HAUNT_LAMP_TIME)
 		Sfx.play_at(game, "ghost_lamp", at, 2.0, 8.0, true)

@@ -37,6 +37,7 @@ var twice := 0 # synced: s points count double
 var box := PackedInt32Array() # synced: the crate is open: [whose it is, which gun, better, may be taken]
 var forge := PackedInt32Array() # synced: the forge has somebody's gun: [whose, which gun, 1 = it is out and may be taken]
 var juice := 0 # synced: how often the Buddy Juice got up who plays alone
+var power := 1 # synced (1.32.0): 0 = the drink machines and the forge have no power yet; the breaker is on the forge
 
 # server
 var _insta_t := 0.0
@@ -73,6 +74,9 @@ var _forge_press: Node3D # its hammer
 var _press_y := 0.0 # ...where it rests
 var _forge_lift := 0.0 # half the height of the gun in it
 var _forge_orbs: Array = [] # [glow material, lamp]
+var _breaker: Node3D # (1.32.0) the breaker box on the forge's side, every screen...
+var _lever: Node3D # ...its lever: down while there is no power
+var _breaker_lamp: StandardMaterial3D
 var _t := 0.0
 var _looked := false
 var _song: AudioStreamPlayer3D # the machine that sings
@@ -105,6 +109,7 @@ func begin() -> void:
 	_twice_t = 0.0
 	box = PackedInt32Array()
 	forge = PackedInt32Array()
+	power = int(horde._began > 1 or Net.args.has("doors") or Net.args.has("power")) # (a game from wave 1 begins in the dark; tests from further on with it)
 	_gifts.clear()
 	_made = 0
 	juice = 0
@@ -118,6 +123,7 @@ func stop() -> void:
 	twice = 0
 	box = PackedInt32Array()
 	forge = PackedInt32Array()
+	power = 1
 	_gifts.clear()
 	_clear()
 
@@ -127,6 +133,8 @@ func wave_begins() -> void:
 
 
 func tick(delta: float) -> void:
+	if horde.rest > 0: # (1.32.0) the presents' clocks stop between waves: nothing to shoot then
+		delta = 0.0
 	if _insta_t > 0.0 or insta > 0:
 		_insta_t = maxf(_insta_t - delta, 0.0)
 		insta = ceili(_insta_t)
@@ -152,7 +160,7 @@ func tick(delta: float) -> void:
 			print("[PH] horde: the forge takes the %s back from %s" % [Arsenal.forged_name(forge[1]), who.display_name])
 			horde.fight.game._feed.rpc("The forge took %s's %s back" % [who.display_name, Arsenal.forged_name(forge[1])])
 			forge = PackedInt32Array()
-	_song_t -= delta
+	_song_t -= delta if power == 1 else 0.0 # (no songs without power)
 	if _song_t <= 0.0:
 		_song_t = 4.0
 		_sing()
@@ -280,6 +288,8 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				return [0, "Take the %s%s" % [Arsenal.gun_name(box[1]), " (improved)" if box[2] == 1 else ""], true]
 			return [HordePlan.PRICES[HordePlan.CRATE], "A gun from the crate, whatever comes", true]
 		BENCH:
+			if power == 0:
+				return [0, "Pull the breaker: power for the drinks and the forge", true]
 			if not forge.is_empty():
 				if forge[0] != p.peer_id:
 					var who: Node = horde.fight.game.get_player(forge[0])
@@ -290,11 +300,15 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			var gun: int = p.weapon
 			if gun < 0:
 				return [0, "", false]
-			if p.is_better(gun):
-				return [0, "Your %s is as good as it gets" % Arsenal.forged_name(gun), false]
+			if p.is_better(gun): # (1.32.0) the forge sells a forged gun its rounds
+				var full: bool = p.spare_of(gun) >= Arsenal.spare(gun, true)
+				var cost := HordePlan.FORGED_ROUNDS if HordePlan.PRICES.has(gun) else HordePlan.FORGED_ROUNDS_CRATE
+				return [cost, "Rounds for your %s" % Arsenal.forged_name(gun) if not full else "Your pockets are full", not full]
 			return [HordePlan.PRICES[HordePlan.BENCH], "Forge your %s into the %s" % [Arsenal.gun_name(gun), Arsenal.forged_name(gun)], true]
 		DRINK:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
+			if power == 0:
+				return [0, "No power yet: pull the breaker on the Gun Forge", false]
 			if Perks.has(p.perks, n):
 				return [0, "You have had a %s" % Perks.title(n), false]
 			if empty(n):
@@ -404,7 +418,14 @@ func _buy(kind: int, i: int) -> void:
 				give_gun(p, box[1], box[2] == 1)
 				box = PackedInt32Array()
 		BENCH:
-			if forge.is_empty():
+			if power == 0:
+				power = 1
+				_powered.rpc(p.display_name)
+				print("[PH] horde: %s turns the power on" % p.display_name)
+			elif forge.is_empty() and p.weapon >= 0 and p.is_better(p.weapon): # (1.32.0) rounds for a forged gun
+				p.set_rounds(p.weapon, p.mag_of(p.weapon), Arsenal.spare(p.weapon, true))
+				print("[PH] horde: %s buys rounds for the %s at the forge" % [p.display_name, Arsenal.forged_name(p.weapon)])
+			elif forge.is_empty():
 				_forge_in(p)
 			else:
 				give_gun(p, forge[1], true)
@@ -454,7 +475,7 @@ func _roll(p: Node) -> void:
 	var gun := Arsenal.any([p.gun_a, p.gun_b])
 	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called
 		gun = maxi(Arsenal.called(str(Net.args["box"])), 0)
-	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.28), 0])
+	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work)
 
 
 ## A gun into somebody's hands (full). Somebody who has it already gets it better or filled up.
@@ -482,7 +503,7 @@ func give_gun(p: Node, gun: int, better: bool) -> void:
 
 # ------------------------------------------------------------------ server: presents
 
-func maybe_drop(at: Vector3, sure: bool) -> void:
+func maybe_drop(at: Vector3, sure: bool, only := -1) -> void:
 	var want := sure or (Net.args.has("gifts") and randf() < 0.5) # test hook: --gifts
 	var luck: float = MatchRules.GIFT_LUCK[int(horde.fight.game.rule("gifts"))]
 	if luck <= 0.0 or (not want and (_made >= roundi(MOST_DROPS * luck) or randf() > CHANCE * luck)):
@@ -492,6 +513,8 @@ func maybe_drop(at: Vector3, sure: bool) -> void:
 	var kind := randi() % GIFTS.size()
 	if kind == Gift.NUKE and (sure or horde.beasts.size() < 4):
 		kind = Gift.AMMO
+	if only >= 0: # (1.32.0: the last of a frenzy always leaves full ammo)
+		kind = only
 	_gifts[_gift_ids] = [kind, at, LIES]
 	_left_behind.rpc(_gift_ids, kind, at)
 	print("[PH] horde: a present: %s" % GIFTS[kind][0])
@@ -655,6 +678,9 @@ func _clear() -> void:
 	_forge_body = null
 	_forge_press = null
 	_forge_orbs.clear()
+	_breaker = null
+	_lever = null
+	_breaker_lamp = null
 	_forge_shown = PackedInt32Array()
 
 
@@ -678,7 +704,11 @@ func _build() -> void:
 		l.start_position = g[0]
 		l.end_position = g[1]
 		add_child(l)
-	_things = nm.get_meta("things")
+	_things = []
+	for t: Array in nm.get_meta("things"): # (1.32.0: the map's own wall guns)
+		var mine := t.duplicate()
+		mine[0] = HordePlan.wall_gun(game.map_id, int(t[0]))
+		_things.append(mine)
 	for t: Array in _things:
 		_nodes.append(_stand(t))
 
@@ -737,12 +767,16 @@ func _process(delta: float) -> void:
 
 ## The machines' light breathes, beats with the song of the one that sings, and is out where nothing is left.
 func _glow() -> void:
+	if _lever != null and (_lever.rotation.x > 0.0) != (power == 1): # (the power is synced: a screen that joined late)
+		_show_power()
 	for l: Array in _lights:
 		var k := 0.92 + 0.08 * sin(_t * 2.1 + float(l[2]) * 1.7)
 		if _song_at >= 0 and int(_things[_song_at][0]) - HordePlan.DRINK == int(l[2]):
 			k = 1.15 + 0.45 * absf(sin(_t * 6.4))
 		if empty(l[2]):
 			k = 0.04
+		elif power == 0:
+			k = 0.06 + 0.04 * float(sin(_t * 23.0 + float(l[2])) > 0.93) # (a weak flicker: there is no power)
 		for mat: BaseMaterial3D in l[0]:
 			mat.emission_energy_multiplier = float(l[1]) * k
 		(l[3] as OmniLight3D).light_energy = float(l[4]) * k
@@ -1078,6 +1112,71 @@ func _set_forge(n: Node3D) -> void:
 	_forge_hum.position = Vector3(0, 0.9, -0.3)
 	_forge_hum.autoplay = true
 	n.add_child(_forge_hum)
+	_make_breaker(n)
+
+
+## (1.32.0) The power for the drinks and the forge: a grey breaker box on the forge's side (the side with room), its red
+## lever down while there is none and up once somebody pulls it; a small lamp on it red, then green.
+func _make_breaker(n: Node3D) -> void:
+	var space := n.get_world_3d().direct_space_state
+	var side := 1.0
+	for x: float in [1.0, -1.0]:
+		var from := n.to_global(Vector3(x * 0.92, 1.0, -0.2))
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, n.to_global(Vector3(x * 1.25, 1.0, -0.2)), PH.LAYER_WORLD)).is_empty():
+			side = x
+			break
+	_breaker = Node3D.new()
+	_breaker.name = "Breaker"
+	n.add_child(_breaker)
+	_breaker.position = Vector3(side * 0.9, 0.98, -0.18)
+	_breaker.rotation.y = -side * PI * 0.5 # (its face looks out of the side)
+	var grey := Materials.surface("painted_metal", Color(0.46, 0.49, 0.44), false)
+	var dark := Materials.surface("dark_steel", Color(0.22, 0.22, 0.24), false)
+	var red := Materials.surface("painted", Color(0.78, 0.12, 0.08), false)
+	_breaker.add_child(_bit(BoxMesh, Vector3(0.30, 0.40, 0.09), Vector3(0, 0, -0.045), grey))
+	_breaker.add_child(_bit(BoxMesh, Vector3(0.24, 0.05, 0.012), Vector3(0, 0.14, -0.095), Materials.surface("painted", Color(0.95, 0.78, 0.1), false))) # its label strip
+	_breaker.add_child(_bit(BoxMesh, Vector3(0.05, 0.22, 0.04), Vector3(0, -0.02, -0.105), dark)) # the slot the lever runs in
+	_lever = Node3D.new()
+	_lever.position = Vector3(0, -0.02, -0.11)
+	_breaker.add_child(_lever)
+	_lever.add_child(_bit(BoxMesh, Vector3(0.025, 0.025, 0.16), Vector3(0, 0, -0.08), dark))
+	var grip := _bit(CylinderMesh, Vector3(0.03, 0.15, 0.03), Vector3(0, 0, -0.165), red)
+	grip.rotation.z = PI * 0.5
+	_lever.add_child(grip)
+	_breaker_lamp = StandardMaterial3D.new()
+	_breaker_lamp.emission_enabled = true
+	_breaker_lamp.emission_energy_multiplier = 2.2
+	_breaker.add_child(_bit(SphereMesh, Vector3(0.035, 0.035, 0.035), Vector3(0.1, -0.14, -0.1), _breaker_lamp))
+	_show_power()
+
+
+func _bit(kind: Variant, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var mesh: PrimitiveMesh = kind.new()
+	if mesh is BoxMesh:
+		(mesh as BoxMesh).size = size
+	elif mesh is CylinderMesh:
+		(mesh as CylinderMesh).top_radius = size.x * 0.5
+		(mesh as CylinderMesh).bottom_radius = size.x * 0.5
+		(mesh as CylinderMesh).height = size.y
+	elif mesh is SphereMesh:
+		(mesh as SphereMesh).radius = size.x
+		(mesh as SphereMesh).height = size.x * 2.0
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = at
+	return m
+
+
+func _show_power() -> void:
+	if _lever == null:
+		return
+	_lever.rotation.x = 0.75 if power == 1 else -0.75 # (up: on)
+	var c := Color(0.3, 1.0, 0.35) if power == 1 else Color(1.0, 0.18, 0.1)
+	_breaker_lamp.albedo_color = c
+	_breaker_lamp.emission = c
+	if _forge_hum != null:
+		_forge_hum.stream_paused = power == 0
 
 
 ## The forge on every screen, from what it is doing (synced): the gun slides in onto the tray under the hammer, which comes down
@@ -1279,6 +1378,8 @@ func _plate(n: Node3D, s: Array, price := "") -> void:
 
 
 func signs() -> Array:
+	if power == 0 and _breaker != null and is_instance_valid(_breaker) and horde.wave >= 1: # (1.32.0) the way to the breaker
+		return [{"at": _breaker.global_position + Vector3.UP * 0.9, "text": "Power", "color": Color(0.85, 0.62, 0.1), "letter": "!", "sub": "pull the breaker"}]
 	return []
 
 
@@ -1337,3 +1438,15 @@ func _look_at_all(dir: String) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/z_forge_%s.jpg" % [dir, q[0]], 0.9)
 	get_tree().quit()
+
+
+## Every screen (1.32.0): somebody pulled the breaker; the machines wake up.
+@rpc("authority", "call_local", "reliable")
+func _powered(who: String) -> void:
+	var game: Node = horde.fight.game
+	_show_power()
+	if _breaker != null:
+		Sfx.play_at(game, "breaker", _breaker.global_position, 0.0, 9.0)
+	Sfx.play_voice(game, "vo_power", 0.8)
+	if game.hud:
+		game.hud.fight.banner("%s turned the power on" % who, UiTheme.FLUORO)

@@ -11,8 +11,8 @@ const STATS := {
 	"name": "Bullpup rifle",
 	"tag": "BULLPUP",
 	"sound": "bullpup",
-	"dmg": 25,
-	"low": 18,
+	"dmg": 22, # (1.32.0, was 25: five shots up close, not four)
+	"low": 16,
 	"near": 22.0,
 	"far": 44.0,
 	"head": 1.6,
@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.17,
 	"pellets": 1,
 	"power": 0.25,
+	"pen": 0.72,
 }
 const LINE := "Short, quick and hungry up close"
 const FORGED := "Wasp Nest"

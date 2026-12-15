@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.12,
 	"pellets": 1,
 	"power": 0.18,
+	"pen": 0.62,
 }
 const LINE := "Forty rounds and quick feet"
 const FORGED := "Buzz Saw"

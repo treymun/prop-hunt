@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.14,
 	"pellets": 1,
 	"power": 0.2,
+	"pen": 0.6,
 }
 const LINE := "Fast and light, best close by"
 const FORGED := "Hornet Swarm"

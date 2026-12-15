@@ -94,7 +94,7 @@ func _fill() -> void:
 	_text(page, "Half furniture store, half hide and seek. Props turn into ordinary objects and hide between the real ones. Hunters have to work out which chair is looking back at them.")
 	_row(page, "Props", "You get %d seconds to become something and find a spot. Still standing when the clock runs out? The props win." % roundi(hide), UiTheme.GREEN)
 	_row(page, "Hunters", "You wait with a box over your head, then go looking. Find every prop before time is up. Careful: shooting real furniture hurts you.", UiTheme.RED)
-	_row(page, "Last Stand", "The last prop left gets a sniper rifle, %d rounds and a head start of %d seconds (more against more hunters). One hit takes a hunter out, but every shot shows where you are." % [PH.SNIPER_AMMO, roundi(PH.LAST_STAND_HEAD_START)], AMBER)
+	_row(page, "Last Stand", "The last prop left gets a sniper rifle, %d rounds (more against many hunters) and a head start of %d seconds while the hunters can only walk. One hit takes a hunter out, a vest takes two, and every shot shows where you are." % [PH.SNIPER_AMMO, roundi(PH.LAST_STAND_HEAD_START)], AMBER)
 	_row(page, "The sniper", "Use the scope (%s): hip shots mostly miss. After %d seconds without a shot the radio tells the hunters your room." % [_k("spectate_prev"), roundi(PH.CALL_QUIET)], AMBER)
 	_row(page, "One hunter", "In a small game with a single hunter, that hunter comes back once.", UiTheme.RED)
 	_row(page, "Infection", "A mode the host can pick: whoever is found hunts too. Be the last one standing.", AMBER)

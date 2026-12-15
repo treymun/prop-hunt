@@ -40,6 +40,7 @@ var _sent_off: Array[WeakRef] = [] # players not drawn while the winners have th
 var _winner_names := PackedStringArray()
 var _played := false # this round's play of the round has been shown
 var _tried := false # (no room for that shot: the tour goes on)
+var _film_only := false # (1.32.0) a shooter game: only the play of the match, then the results
 
 
 # ------------------------------------------------------------------ what the HUD may show
@@ -114,10 +115,11 @@ func letterbox() -> float:
 
 ## The places everyone hid, from the server: [pos, disguise, player, survived, form, yaw, seconds
 ## hidden, hits taken, seconds a hunter stood close, peer id].
-func begin(spots: Array) -> void:
+func begin(spots: Array, film_only := false) -> void:
 	end()
 	if Fx.off(): # nobody is watching this screen
 		return
+	_film_only = film_only
 	_spots = spots.filter(func(s: Array) -> bool: return s.size() >= 10)
 	_spots.sort_custom(func(a: Array, b: Array) -> bool: return worth(a) > worth(b))
 	_t = 0.0
@@ -200,6 +202,11 @@ func _process(delta: float) -> void:
 		if not game.play.step(delta):
 			for m: Array in _marks:
 				(m[0] as Node3D).visible = true
+			if _film_only:
+				end()
+		return
+	if _film_only and (_played or _t > head_time() + 1.5): # (no film came: the results have the screen)
+		end()
 		return
 	_t += delta
 	if _t >= head_time() and not _played and game.play.waiting():

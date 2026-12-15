@@ -14,7 +14,13 @@ const XP_POINT := 10 # per point scored in it (prop hunt)
 const XP_KILL := 10 # the shooter modes (1.31.0: was 4, and 2 an assist)
 const XP_ASSIST := 5
 const XP_WAVE := 15 # Zombies: each wave lived through (was 12)
-const XP_FIGHT_MOST := 300 # (most a match of kills and assists or of waves gives, before playing and winning)
+const XP_FIGHT_MOST := 400 # (most a match of kills, assists and the game's own work gives, before playing and winning; 1.32.0: was 300)
+const XP_WAVES_MOST := 700 # Zombies (1.32.0): waves and kills; it stopped at wave 20 before
+const XP_BOMB_ROUND := 8 # (1.32.0) the game's own work: each Bomb round played...
+const XP_PLANT := 15
+const XP_DEFUSE := 20
+const XP_HELD := 1 # ...each 4 s in the room in Hold the Room
+const XP_ZOMBIE := 1 # each zombie, and a revive is worth 10
 
 const HATS := ["No hat", "Party hat", "Traffic cone", "Cowboy hat", "Chef's hat", "Propeller cap", "Viking helmet",
 	"Top hat", "Wizard hat", "Crown", "Halo", "Pirate hat", "Samurai helmet", "Jester hat", "Graduation cap", "Laurel wreath",
@@ -23,7 +29,10 @@ const PAINTS := ["Factory", "Snow", "Jungle", "Candy", "Tiger", "Carbon", "Neon"
 	"Dragon scale", "Hologram", "Aurora", "Thunderstorm", "Diamond"]
 ## The first is a different one each time, the next six everybody has.
 const TAUNTS := ["Surprise me", "Jingle", "Boing", "Duck", "Air horn", "Wolf whistle", "Ba-dum-tss",
-	"Rubber chicken", "Cuckoo clock", "Sad trombone", "Evil laugh"]
+	"Rubber chicken", "Cuckoo clock", "Sad trombone", "Evil laugh", "Kazoo", "Slide whistle", "Screaming goat", "Gong",
+	"Grumpy cat", "Banjo"]
+## The puff when a prop changes what it is (1.32.0): the same size and time for all of them, only the look differs.
+const PUFFS := ["Dust", "Confetti", "Sparks", "Autumn leaves", "Snowflakes", "Bubbles", "Glitter"]
 ## [level, "hat" / "paint" / "taunt", which]
 const UNLOCKS := [
 	[2, "hat", 1], [3, "taunt", 7], [4, "paint", 1], [5, "hat", 2], [6, "paint", 2], [7, "hat", 3], [8, "taunt", 8],
@@ -32,6 +41,9 @@ const UNLOCKS := [
 	[26, "paint", 8], [27, "hat", 11], [28, "paint", 9], [30, "hat", 12], [31, "paint", 10], [33, "hat", 13], [34, "paint", 11],
 	[36, "hat", 14], [37, "paint", 12], [39, "hat", 15], [40, "paint", 13], [42, "hat", 16], [44, "paint", 14], [46, "hat", 17],
 	[48, "paint", 15], [50, "hat", 18],
+	# 1.32.0: the levels that brought nothing
+	[21, "taunt", 11], [23, "puff", 1], [24, "taunt", 12], [29, "taunt", 13], [32, "puff", 2], [35, "taunt", 14], [38, "puff", 3],
+	[41, "taunt", 15], [43, "puff", 4], [45, "puff", 5], [47, "taunt", 16], [49, "puff", 6],
 ]
 ## The ranks (1.31.0): [from level, name, colour]. LevelBadge draws each its own way.
 const RANKS := [[1, "Rookie", Color(0.78, 0.47, 0.24)], [10, "Veteran", Color(0.62, 0.68, 0.76)], [20, "Elite", Color(0.98, 0.74, 0.18)],
@@ -41,11 +53,13 @@ static var xp := 0
 static var hat := 0
 static var paint := 0
 static var taunt := 0
+static var puff := 0
+static var records := {} # (1.32.0) "wins", "finds", "snipe" (m), "wave/MAP/LEVEL" (the best Zombies wave there)
 static var _loaded := false
 
 
 static func names(kind: String) -> Array:
-	return HATS if kind == "hat" else (PAINTS if kind == "paint" else TAUNTS)
+	return HATS if kind == "hat" else (PAINTS if kind == "paint" else (PUFFS if kind == "puff" else TAUNTS))
 
 
 ## Bots and servers have no career, and never touch the player's file (they share its folder).
@@ -78,6 +92,8 @@ static func ready() -> void:
 		hat = int(cfg.get_value("wear", "hat", 0))
 		paint = int(cfg.get_value("wear", "paint", 0))
 		taunt = int(cfg.get_value("wear", "taunt", 0))
+		puff = int(cfg.get_value("wear", "puff", 0))
+		records = cfg.get_value("career", "records", {})
 	if _arg("xp") != "": # test hooks: --xp=N, --wear=HAT,PAINT,TAUNT (see `save`)
 		xp = int(_arg("xp"))
 	if _arg("wear") != "":
@@ -85,7 +101,7 @@ static func ready() -> void:
 		hat = int(w[0])
 		paint = int(w[1]) if w.size() > 1 else 0
 		taunt = int(w[2]) if w.size() > 2 else 0
-	for kind: String in ["hat", "paint", "taunt"]:
+	for kind: String in ["hat", "paint", "taunt", "puff"]:
 		if not has(kind, chosen(kind)):
 			choose(kind, 0)
 
@@ -98,11 +114,44 @@ static func save() -> void:
 	cfg.set_value("wear", "hat", hat)
 	cfg.set_value("wear", "paint", paint)
 	cfg.set_value("wear", "taunt", taunt)
+	cfg.set_value("wear", "puff", puff)
+	cfg.set_value("career", "records", records)
 	cfg.save(PATH)
 
 
+## A round or a match is over (game._record): add it to the records.
+static func note(rec: Dictionary) -> void:
+	if bool(rec.get("won", false)):
+		records["wins"] = int(records.get("wins", 0)) + 1
+	records["finds"] = int(records.get("finds", 0)) + maxi(int(rec.get("finds", 0)), 0)
+	records["snipe"] = maxi(int(records.get("snipe", 0)), int(rec.get("snipe", 0)))
+	if int(rec.get("wave", 0)) > 0:
+		var key := "wave/%d/%d" % [int(rec.get("map", 0)), int(rec.get("level", 0))]
+		records[key] = maxi(int(records.get(key, 0)), int(rec["wave"]))
+
+
+## The records in a line or two, for the Locker.
+## `map_name` and `levels` come from the Locker (MapBuilder.map_name, MatchRules.LEVELS): named here, the check tools could not
+## load this file.
+static func record_lines(map_name: Callable, levels: Array) -> String:
+	var out := PackedStringArray(["%s won" % _many(int(records.get("wins", 0)), "round"),
+		"%s found or taken out" % _many(int(records.get("finds", 0)), "prop and player").replace("prop and players", "props and players"),
+		"longest Last Stand snipe %d m" % int(records.get("snipe", 0))])
+	var waves := PackedStringArray()
+	for k: String in records:
+		if k.begins_with("wave/"):
+			var p := k.split("/")
+			waves.append("%s %d%s" % [str(map_name.call(int(p[1]))), int(records[k]), "" if int(p[2]) == 1 else " (%s)" % levels[clampi(int(p[2]), 0, levels.size() - 1)]])
+	waves.sort()
+	return "  ·  ".join(out) + ("\nBest Zombies waves: " + ", ".join(waves) if not waves.is_empty() else "")
+
+
+static func _many(n: int, word: String) -> String:
+	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
+
+
 static func chosen(kind: String) -> int:
-	return hat if kind == "hat" else (paint if kind == "paint" else taunt)
+	return hat if kind == "hat" else (paint if kind == "paint" else (puff if kind == "puff" else taunt))
 
 
 static func choose(kind: String, i: int) -> void:
@@ -113,6 +162,8 @@ static func choose(kind: String, i: int) -> void:
 			paint = i
 		"taunt":
 			taunt = i
+		"puff":
+			puff = i
 
 
 ## Experience a level takes: 80 for the first, 15 more each time.
@@ -134,12 +185,12 @@ static func level() -> int:
 
 
 ## What a shooter match's kills and assists are worth (firefight.gd at its end; XpBar while it runs).
-static func fight_worth(kills: int, assists: int) -> int:
-	return mini(maxi(kills, 0) * XP_KILL + maxi(assists, 0) * XP_ASSIST, XP_FIGHT_MOST)
+static func fight_worth(kills: int, assists: int, work := 0) -> int:
+	return mini(maxi(kills, 0) * XP_KILL + maxi(assists, 0) * XP_ASSIST + maxi(work, 0), XP_FIGHT_MOST)
 
 
-static func wave_worth(waves: int) -> int:
-	return mini(maxi(waves, 0) * XP_WAVE, XP_FIGHT_MOST)
+static func wave_worth(waves: int, work := 0) -> int:
+	return mini(maxi(waves, 0) * XP_WAVE + maxi(work, 0), XP_WAVES_MOST)
 
 
 ## Which of RANKS a level is in.
@@ -173,21 +224,22 @@ static func unlocked(a: int, b: int) -> Array:
 
 
 static func title(u: Array) -> String:
-	return "%s: %s" % [{"hat": "Hat", "paint": "Gun paint", "taunt": "Taunt"}[u[1]], names(u[1])[u[2]]]
+	return "%s: %s" % [{"hat": "Hat", "paint": "Gun paint", "taunt": "Taunt", "puff": "Disguise puff"}[u[1]], names(u[1])[u[2]]]
 
 
 ## The next thing to come, or empty.
 static func next() -> Array:
-	for u: Array in UNLOCKS:
-		if u[0] > level():
-			return u
-	return []
+	var best: Array = []
+	for u: Array in UNLOCKS: # (not in level order since 1.32.0)
+		if u[0] > level() and (best.is_empty() or u[0] < best[0]):
+			best = u
+	return best
 
 
 # ------------------------------------------------------------------ over the network
 
 static func pack() -> int:
-	return level() + hat * 100 + paint * 10000 + taunt * 1000000
+	return level() + hat * 100 + paint * 10000 + taunt * 1000000 + puff * 100000000
 
 
 ## Practice bots dress up too (no level: that one is for people).
@@ -210,9 +262,23 @@ static func paint_in(wear: int) -> int:
 	return _part(wear, 10000, PAINTS.size())
 
 
+## The taunt sounds (from TAUNT_KINDS on) a player of this pack has won in the locker by now (1.32.0, "Surprise me").
+static func won_taunts(wear: int) -> Array:
+	var lvl := maxi(wear, 0) % 100
+	var out: Array = []
+	for u: Array in UNLOCKS:
+		if u[1] == "taunt" and int(u[0]) <= lvl:
+			out.append(int(u[2]) - 1)
+	return out
+
+
 ## The favourite taunt sound, or -1 for any.
 static func taunt_in(wear: int) -> int:
 	return _part(wear, 1000000, TAUNTS.size()) - 1
+
+
+static func puff_in(wear: int) -> int:
+	return _part(wear, 100000000, PUFFS.size())
 
 
 static func _part(wear: int, unit: int, size: int) -> int:

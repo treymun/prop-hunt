@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.22,
 	"pellets": 1,
 	"power": 0.45,
+	"pen": 0.86,
 }
 const LINE := "Three to the chest, if you can hold it down"
 const FORGED := "Thunderclap"

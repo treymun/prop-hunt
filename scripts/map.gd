@@ -289,7 +289,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		MapLight.place(light, map_id, night, light.position.y + MapLight.CEILING_GAP)
 		map.add_child(light)
 		if night:
-			_lamp_fixture(map, l[0])
+			light.set_meta("bulb", _lamp_fixture(map, l[0])) # (NightRooms turns both off together)
 	for cl in d.get("ceiling_lights", []):
 		_ceiling_lamp(map, cl[0], cl[1], float(cl[2]), float(cl[3]) if cl.size() > 3 else 1.25, night)
 	for hl in d.get("hang_lights", []):
@@ -1154,6 +1154,7 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 	env.glow_intensity = glow
 	env.glow_hdr_threshold = glow_threshold
 	env.tonemap_exposure = exposure
+	env.set_meta("night", night) # (Settings: the brightness slider may not turn night into day)
 	if fog_density <= 0.0 and float(d.get("haze", 0.0)) > 0.0: # clear-day aerial haze for depth
 		fog_density = float(d["haze"])
 		fog_color = horizon.lerp(Color(0.85, 0.87, 0.9), 0.3)
@@ -1192,7 +1193,7 @@ static func apply_weather(map: Node3D, map_id: int, weather: int, night: bool) -
 
 
 ## Warm glowing bulb for the map's own lamps (visual only).
-static func _lamp_fixture(map: Node3D, pos: Vector3) -> void:
+static func _lamp_fixture(map: Node3D, pos: Vector3) -> MeshInstance3D:
 	if _lamp_mat == null:
 		_lamp_mat = StandardMaterial3D.new()
 		_lamp_mat.albedo_color = Color(1.0, 0.95, 0.8)
@@ -1207,6 +1208,7 @@ static func _lamp_fixture(map: Node3D, pos: Vector3) -> void:
 	bulb.material_override = _lamp_mat
 	bulb.position = pos
 	map.add_child(bulb)
+	return bulb
 
 
 ## A flush ceiling lamp: a pale plate, a glowing bulb and a soft omni light. `pos` is the ceiling.
@@ -1280,7 +1282,7 @@ static func _lamp(map: Node3D, pos: Vector3, color: Color, range_m: float, energ
 	light.shadow_enabled = false
 	MapLight.place(light, _build_id, true, pos.y + MapLight.CEILING_GAP, pole)
 	map.add_child(light)
-	_lamp_fixture(map, pos)
+	light.set_meta("bulb", _lamp_fixture(map, pos))
 	var post := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.035

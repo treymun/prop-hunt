@@ -37,6 +37,7 @@ var _intro_left := 0.0
 var _intro_phase := -1
 var _banner_phase := -1 # HUNTING start banner ("THE HUNT IS ON" / "HUNTERS RELEASED")
 var _cross: Reticle # crosshair and hit marks
+var _job_card: JobCard # a prop's side job, on the left: the list of who talks goes under it
 var _picks: PickMarks # what a prop player can turn into
 var _cross_color := "" # last applied preset, so the label only restyles when the Esc menu changes it
 var _cross_size := -1.0
@@ -350,6 +351,7 @@ func _ready() -> void:
 	_ballot.game = game
 	add_child(_ballot)
 	var slip := JobCard.new()
+	_job_card = slip
 	slip.name = "JobCard"
 	slip.game = game
 	add_child(slip)
@@ -558,10 +560,20 @@ func _ready() -> void:
 
 	# Small night-only flashlight charge bar in the bottom-right corner.
 	_battery_box = ColorRect.new()
-	_battery_box.color = Color(UiTheme.INK, 0.6)
+	_battery_box.color = Color(UiTheme.INK, 0.85) # (1.32.0) a strip of paper taped on, like the rest of the HUD
 	_battery_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_battery_box.visible = false
 	add_child(_battery_box)
+	var paper := Panel.new()
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_theme_stylebox_override("panel", UiTheme.tape_box(6, 4))
+	paper.show_behind_parent = true
+	_battery_box.add_child(paper)
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper.offset_left = -10
+	paper.offset_top = -7
+	paper.offset_right = 10
+	paper.offset_bottom = 7
 	_battery_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_battery_box.offset_left = -232
 	_battery_box.offset_top = -184
@@ -807,7 +819,7 @@ func set_match_results(d: Dictionary) -> void:
 			var kd := _plain_label("%d / %d" % [int(e[4]), int(e[5])], font, UiTheme.INK_SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
 			kd.custom_minimum_size.x = 58
 			line.add_child(kd)
-	if fought and MapBuilder.count() > 1:
+	if MapBuilder.count() > 1: # (1.32.0: after prop hunt too, the next game and its map)
 		var vote := FightHud.MapVote.new()
 		vote.game = game
 		_results_body.add_child(vote)
@@ -977,6 +989,28 @@ func _board_chip(text: String, color: Color) -> Label:
 
 
 ## The round gave this much experience (game.gd _earned).
+## A flashbang (1.32.0): the screen goes white, holds, then clears. `k` 0..1 (how straight and how near).
+func flashed(k: float) -> void:
+	if _flash_white == null:
+		_flash_white = ColorRect.new()
+		_flash_white.color = Color(1.0, 1.0, 0.97)
+		_flash_white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_flash_white)
+		_flash_white.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash_white.modulate.a = maxf(_flash_white.modulate.a, clampf(k * 1.3, 0.35, 1.0))
+	_flash_white.show()
+	_flash_tween = create_tween()
+	_flash_tween.tween_interval(PH.FLASH_TIME * 0.35 * k)
+	_flash_tween.tween_property(_flash_white, "modulate:a", 0.0, PH.FLASH_TIME * 0.65 * k + 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	_flash_tween.tween_callback(_flash_white.hide)
+
+
+var _flash_white: ColorRect
+var _flash_tween: Tween
+
+
 func earned(from: int, to: int) -> void:
 	_level_card.earned(from, to)
 	xp_bar.earned(from, to)
@@ -1148,12 +1182,12 @@ func _make_round_cards(recap: String) -> void:
 	for line in recap.split("\n", false):
 		var title := line.get_slice(":", 0)
 		if title == "Survivors" or (title == "Best hunter" and kinds.has("sharpshooter")) \
-				or (title == "Taunt master" and kinds.has("loudmouth")) or (title == "Decoy magnet" and kinds.has("decoy_master")) \
-				or _awards_cards.get_child_count() >= 6:
+				or (title == "Taunt master" and kinds.has("loudmouth")) \
+				or _awards_cards.get_child_count() >= 6: # (Decoy magnet is the hunter who shot fakes, Decoy master the prop that fooled one)
 			continue
 		var who := line.substr(title.length() + 1).strip_edges()
 		var detail := ""
-		for mark in [" (", " with ", " sniped "]: # "Ghost: Bo (never hit)", "Last Stand: Cy sniped 2 hunters"
+		for mark in [" (", " with ", " sniped ", " held out "]: # "Ghost: Bo (never hit)", "Last Stand: Cy sniped 2 hunters"
 			var at := who.rfind(mark)
 			if at > 0:
 				detail = who.substr(at).strip_edges().trim_prefix("(").trim_suffix(")").trim_prefix("with ")
@@ -1205,6 +1239,10 @@ func _award_color(kind: String) -> Color:
 			return Color(0.45, 0.25, 0.62)
 		"decoy_master":
 			return UiTheme.BLUE
+		"close_call":
+			return Color(0.85, 0.35, 0.1)
+		"long_snipe":
+			return Color(0.2, 0.45, 0.35)
 	return Color(0.75, 0.45, 0.05)
 
 
@@ -1539,6 +1577,7 @@ func _process(_delta: float) -> void:
 		_vote_panel.visible = false
 		_low_hp.visible = false
 		_cross.on = false
+		_cross.ghost = false
 		_picks.on = false
 		_scope.visible = false
 		_blind.visible = false
@@ -1617,6 +1656,10 @@ func _process(_delta: float) -> void:
 			lines.append(told[i])
 		if told.size() > 5:
 			lines.append("and %d more of its own rules (/rules in chat)" % (told.size() - 5))
+		if game.party >= 0: # (1.32.0)
+			lines.append("Party Mix, game %d of %d: %s" % [game.party + 1, PH.PARTY.size(), PH.PARTY[game.party][3]])
+			if not game.party_points.is_empty():
+				lines.append("Party points: %s" % game.party_line())
 		if game.match_host.mine():
 			lines.append("Esc > Match: change the map, the mode and its rules")
 		_lobby.update("\n".join(lines), _voices.by_name())
@@ -1789,6 +1832,7 @@ func _process(_delta: float) -> void:
 		and (me.ads_amount() < 0.5 or (Arsenal.pellets(me.weapon) > 1 and not me.armed)) and not game.duel.holding()
 	if fighting:
 		_cross.on = _cross.on and phase == PH.Phase.HUNTING and (not Arsenal.scoped(me.weapon) or me.ads_amount() < 0.05)
+	_cross.ghost = not me.alive and me.free_cam and eyes == null and game.mischief.is_ghost(me)
 	_picks.player = me
 	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive
@@ -1818,6 +1862,7 @@ func _process(_delta: float) -> void:
 		_notice.visible = false
 		_status_panel.visible = false
 		_cross.on = false
+		_cross.ghost = false
 		_picks.on = false
 		_scope.visible = false
 		_battery_box.visible = false
@@ -1931,6 +1976,8 @@ func _place_texts(lobby: bool) -> void:
 	# who talks: in the corner next to the clock while the waiting board or the cards of the end fill the left side
 	var corner := low or _awards_root.visible or _results_root.visible
 	_voices.top = 8.0 if corner else maxf(_lobby.position.y + _lobby.size.y + 12.0, _voices.size.y * 0.42) if lobby else -1.0
+	if _voices.top < 0.0 and _job_card != null and _job_card.bottom() > _voices.size.y * 0.42 - 8.0:
+		_voices.top = _job_card.bottom() + 12.0
 	_voices.most = 3 if low else 5 if corner else 7
 	# the vote to kick somebody
 	_ballot.place(low, _lobby.position.x + _lobby.size.x + 16.0 if lobby else 22.0)
@@ -2140,7 +2187,7 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		return
 	if me.armed:
 		_ammo_big.text = str(me.rounds_left())
-		_ammo_max.text = "/ %d" % PH.SNIPER_AMMO
+		_ammo_max.text = "/ %d" % game.duel.rounds
 		_ammo_big.label_settings.font_color = UiTheme.RED if me.ammo <= 0 else UiTheme.INK
 		_ammo_name.text = "SNIPER RIFLE" + ("  ·  EMPTY" if me.ammo <= 0 else "")
 		_ammo_extra.text = "" if me != game.local_player() else "Steady aim %.1f s (hold %s while scoped)" % [me.steady_time_left(), _k("sprint")]
@@ -2151,6 +2198,8 @@ func _update_ammo_panel(me: Node, phase: int) -> void:
 		_k("scanner"), pips.call(me.grenades_left, int(game.rule("grenades")) + (1 if me.kit == HunterKit.GRENADE else 0)), _k("grenade")]
 	if HunterKit.uses(me.kit) > 0:
 		_ammo_extra.text += "\n%s %s (%s)" % [HunterKit.NAMES[me.kit], pips.call(me.kit_uses, HunterKit.uses(me.kit)), _k("clone")]
+		if me.kit == HunterKit.WHISTLE and me.kit_uses > 0 and game.kit.whistle_wait() > 0.0 and me == game.local_player():
+			_ammo_extra.text += "  again in %d s" % ceili(game.kit.whistle_wait())
 	if me.weapon == 1:
 		_ammo_big.text = "%d×" % PH.SHOTGUN_PELLETS
 		_ammo_max.text = "pellets"

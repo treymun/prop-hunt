@@ -7,6 +7,10 @@ const GOAL := 120
 const TIME := 540.0
 const STAY := 45.0 # s one room lasts
 const SOON := 8.0 # s before the change: the next one is named
+const CONTESTED_AGAIN := 5000 # ms (1.32.0): "Contested!" at most this often
+const HILL_KILL := 50 # (1.32.0) points for a kill in the marked room, or from it
+const PART := 1000 # (1.32.0) a big room is two places: spot = room + PART * half (1 or 2), see rect()
+const NO_THE := ["Reception", "Produce", "Checkout", "Customer service"]
 const SYNCED := ["Fight/Room:spot", "Fight/Room:next", "Fight/Room:holder", "Fight/Room:fought", "Fight/Room:left"]
 
 var fight: Firefight
@@ -31,6 +35,7 @@ var _order: Array = []
 var _clock := 0.0
 var _gain := 0.0
 var _said := 0 # side of the last "holds it" line
+var _contested_ms := 0
 var _edge: Node3D
 var _mat: ShaderMaterial
 
@@ -52,45 +57,81 @@ func stop() -> void:
 	left = 0
 
 
-## The rooms of a map that are worth fighting over: big enough for a few people, not a whole yard.
+## The places of a map that are worth fighting over: big enough for a few people, not a whole yard. 1.32.0: each name
+## once (no three copies of the same back alley), no alleys, and a big hall (the main aisles, the cubicle farm) is two
+## places, one half each.
 static func rooms(map_id: int) -> Array:
 	var out: Array = []
 	var names: Array = MapBuilder._def(map_id)["room_names"]
 	var spots := NavBook.spots(map_id)
+	var seen := {}
 	for i in names.size():
 		var r: Rect2 = names[i][0]
 		var area := r.get_area()
-		if area < 26.0 or area > 420.0 or minf(r.size.x, r.size.y) < 4.0:
+		var name := str(names[i][1])
+		if seen.has(name) or name.to_lower().contains("alley") or area < 26.0 or minf(r.size.x, r.size.y) < 4.0:
 			continue
-		var n := 0
-		for at in spots:
-			if inside(map_id, i, at):
-				n += 1
-		if n >= (2 if area < 60.0 else 3):
-			out.append(i)
+		var tries: Array = [i] if area <= 420.0 else ([i + PART, i + 2 * PART] if area <= 1400.0 and minf(r.size.x, r.size.y) >= 8.0 else [])
+		for s: int in tries:
+			var n := 0
+			for at in spots:
+				if inside(map_id, s, at):
+					n += 1
+			if n >= (2 if rect(map_id, s).get_area() < 60.0 else 3):
+				out.append(s)
+				seen[name] = true
 	return out
 
 
-## Is `at` (feet, or a metre up) in room `i` (and not in a smaller one within it)?
-static func inside(map_id: int, i: int, at: Vector3) -> bool:
+## The floor of a place (see PART): the room, or one half of it along its long side.
+static func rect(map_id: int, s: int) -> Rect2:
 	var names: Array = MapBuilder._def(map_id)["room_names"]
-	if i < 0 or i >= names.size():
+	var i := s % PART
+	if s < 0 or i >= names.size():
+		return Rect2()
+	var r: Rect2 = names[i][0]
+	var half := s / PART
+	if half == 0:
+		return r
+	if r.size.x >= r.size.y:
+		return Rect2(r.position + Vector2(r.size.x * 0.5 * (half - 1), 0), Vector2(r.size.x * 0.5, r.size.y))
+	return Rect2(r.position + Vector2(0, r.size.y * 0.5 * (half - 1)), Vector2(r.size.x, r.size.y * 0.5))
+
+
+## Is `at` (feet, or a metre up) in place `s` (and not in a smaller room within it)?
+static func inside(map_id: int, s: int, at: Vector3) -> bool:
+	var names: Array = MapBuilder._def(map_id)["room_names"]
+	if s < 0 or s % PART >= names.size():
 		return false
-	return MapBuilder.room_at(map_id, at) == str(names[i][1]) and (names[i][0] as Rect2).has_point(Vector2(at.x, at.z))
+	return MapBuilder.room_at(map_id, at) == str(names[s % PART][1]) and rect(map_id, s).has_point(Vector2(at.x, at.z))
 
 
-static func title(map_id: int, i: int) -> String:
+static func title(map_id: int, s: int) -> String:
 	var names: Array = MapBuilder._def(map_id)["room_names"]
-	return str(names[i][1]) if i >= 0 and i < names.size() else ""
+	if s < 0 or s % PART >= names.size():
+		return ""
+	var t := str(names[s % PART][1])
+	var half := s / PART
+	if half > 0:
+		var r: Rect2 = names[s % PART][0]
+		t += ", %s end" % (["west", "east"] if r.size.x >= r.size.y else ["north", "south"])[half - 1]
+	return t
+
+
+## "Hold the Storage room!", but "Hold Reception!" and "Hold Classroom A!".
+static func order(map_id: int, s: int) -> String:
+	var t := title(map_id, s)
+	var bare := NO_THE.has(t.split(",")[0]) or t.split(",")[0].right(2).begins_with(" ")
+	return "Hold %s%s!" % ["" if bare else "the ", t]
 
 
 ## The middle of the marked room, for the sign on the screen and for bots.
 func middle(i := -2) -> Vector3:
 	var names: Array = MapBuilder._def(fight.game.map_id)["room_names"]
 	i = spot if i == -2 else i
-	if i < 0 or i >= names.size():
+	if i < 0 or i % PART >= names.size():
 		return Vector3.ZERO
-	var c := (names[i][0] as Rect2).get_center()
+	var c := rect(fight.game.map_id, i).get_center()
 	var low := 0.0
 	for at in NavBook.spots(fight.game.map_id):
 		if inside(fight.game.map_id, i, at):
@@ -107,7 +148,8 @@ func spawn_worth(_p: Node, at: Vector3) -> float:
 
 func tick(delta: float) -> void:
 	var game: Node = fight.game
-	_clock -= delta
+	if not fought: # (1.32.0) a fight over it holds the clock: it does not move away mid-brawl
+		_clock -= delta
 	left = ceili(maxf(_clock, 0.0))
 	if _clock <= SOON and next < 0:
 		next = _order[0]
@@ -119,7 +161,8 @@ func tick(delta: float) -> void:
 			n[p.side] += 1
 	var both: bool = n[PH.RED] > 0 and n[PH.BLUE] > 0
 	var side := 0 if both or n[PH.RED] + n[PH.BLUE] == 0 else (PH.RED if n[PH.RED] > 0 else PH.BLUE)
-	if both and not fought:
+	if both and not fought and Time.get_ticks_msec() >= _contested_ms:
+		_contested_ms = Time.get_ticks_msec() + CONTESTED_AGAIN
 		fight._call.rpc("vo_contested", "")
 	if both != fought:
 		fought = both
@@ -142,6 +185,7 @@ func tick(delta: float) -> void:
 	for p in game.all_players():
 		if p.alive and p.side == side and inside(game.map_id, spot, p.global_position + Vector3.UP * 0.3):
 			p.score += 5
+			fight.work[p.peer_id] = int(fight.work.get(p.peer_id, 0)) + (Progress.XP_HELD if fight.red + fight.blue > 0 and (fight.red + fight.blue) % 4 == 0 else 0)
 	var top := maxi(fight.red, fight.blue)
 	if not fight._nearly and top >= fight.goal - 15 and top < fight.goal and fight.goal > 30:
 		fight._nearly = true
@@ -165,7 +209,7 @@ func _move() -> void:
 	fought = false
 	_said = 0
 	print("[PH] hold the room: %s" % title(fight.game.map_id, spot))
-	fight._call.rpc("" if first else "vo_moved", "Hold the %s!" % title(fight.game.map_id, spot))
+	fight._call.rpc("" if first else "vo_moved", order(fight.game.map_id, spot))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -208,7 +252,7 @@ func _draw() -> void:
 		_edge = null
 	if spot < 0 or DisplayServer.get_name() == "headless" or fight == null or fight.game == null:
 		return
-	var r: Rect2 = (MapBuilder._def(fight.game.map_id)["room_names"] as Array)[spot][0]
+	var r: Rect2 = rect(fight.game.map_id, spot)
 	var y := middle().y
 	_mat = ShaderMaterial.new()
 	_mat.shader = Fx.shader("room_edge", EDGE)

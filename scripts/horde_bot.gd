@@ -261,7 +261,7 @@ func _dive(delta: float) -> void:
 	b.sprint = true
 	b.shoot = false
 	b.aim = false
-	if near < 4.2 and p.gunner.sprinting:
+	if near < 5.0 and p.gunner.sprinting: # (1.32.0: 4.2; a slide goes about 6 m)
 		_dive_t = 3.4
 
 
@@ -369,6 +369,8 @@ func _wish() -> Array:
 	var cash: int = p.cash
 	if not h.shop.forge.is_empty() and h.shop.forge[0] == p.peer_id and _can_reach(_thing(HordePlan.BENCH)): # (its gun is in the forge)
 		return [HordeShop.BENCH, _thing(HordePlan.BENCH)]
+	if h.shop.power == 0 and _can_reach(_thing(HordePlan.BENCH)): # (1.32.0) the power first, once the forge can be got to
+		return [HordeShop.BENCH, _thing(HordePlan.BENCH)]
 	var main: int = p.gun_a if p.gun_a != Arsenal.PISTOL and p.gun_a >= 0 else (p.gun_b if p.gun_b != Arsenal.PISTOL else -1)
 	if main < 0: # a real gun first
 		var best := -1
@@ -382,6 +384,10 @@ func _wish() -> Array:
 			return [HordeShop.BOX, _thing(HordePlan.CRATE)]
 	else:
 		var left: int = p.mag_of(main) + p.spare_of(main)
+		if p.is_better(main) and left < Arsenal.spare(main, true) * 0.35 and p.weapon == main and h.shop.forge.is_empty(): # (1.32.0) a forged gun is kept: the forge sells its rounds
+			var o := h.shop._offer(p, HordeShop.BENCH, _thing(HordePlan.BENCH))
+			if bool(o[2]) and cash >= int(o[0]) and _can_reach(_thing(HordePlan.BENCH)):
+				return [HordeShop.BENCH, _thing(HordePlan.BENCH)]
 		if left < Arsenal.spare(main) * 0.35: # rounds for it, or another one
 			var i := _thing(main)
 			if i >= 0 and cash >= int(HordePlan.PRICES[main]) / 2 and _can_reach(i):

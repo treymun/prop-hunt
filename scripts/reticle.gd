@@ -9,6 +9,7 @@ const HIT_TIME := 0.34
 const KILL_TIME := 0.85
 
 var on := false # the aim itself (hits are drawn either way: through the scope too)
+var ghost := false # (1.32.0) a found prop flying its own camera: a soft dot shows what a haunt would hit
 var color := Color.WHITE
 var big := 1.0 # the player's size setting
 var player: Node = null
@@ -61,7 +62,7 @@ func _process(delta: float) -> void:
 		_takes = PH.AK_RELOAD_TIME if not fight else p.reload_takes() * (1.0 if not Arsenal.by_shell(p.weapon) else float(maxi(p.mag_full(p.weapon) - p.mag_of(p.weapon), 1)))
 		_solid = lerpf(_solid, 0.0 if p.reloading else (0.35 if fast else 1.0), 1.0 - exp(-delta * 12.0))
 		_reload = minf(_reload + delta, _takes) if p.reloading and _reload >= 0.0 else (0.0 if p.reloading else -1.0)
-	var busy := on or _hit >= 0.0
+	var busy := on or ghost or _hit >= 0.0
 	if busy or _drawn: # (once more after the last: a clean screen)
 		queue_redraw()
 	_drawn = busy
@@ -99,6 +100,9 @@ func _draw() -> void:
 	var c := (size * 0.5).round()
 	var p := player
 	var there: bool = on and p != null and is_instance_valid(p)
+	if ghost and not there and demo < 0:
+		draw_circle(c, 3.4 * maxf(big, 0.8), Color(OUTLINE, 0.35))
+		draw_circle(c, 2.2 * maxf(big, 0.8), Color(0.8, 0.95, 1.0, 0.75))
 	if there or demo >= 0:
 		var armed: bool = there and p.armed
 		var w := 2.0 if big < 1.4 else 3.0

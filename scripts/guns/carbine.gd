@@ -11,13 +11,13 @@ const STATS := {
 	"name": "Carbine",
 	"tag": "CARBINE",
 	"sound": "carbine",
-	"dmg": 24,
+	"dmg": 23, # (1.32.0, was 24: five shots, smoother and longer than the AK)
 	"low": 19,
 	"near": 30.0,
 	"far": 60.0,
 	"head": 1.65,
 	"legs": 0.9,
-	"cool": 0.086,
+	"cool": 0.09,
 	"auto": true,
 	"mag": 30,
 	"spare": 120,
@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.18,
 	"pellets": 1,
 	"power": 0.25,
+	"pen": 0.75,
 }
 const LINE := "Fast, calm and true a long way off"
 const FORGED := "Storm Caller"

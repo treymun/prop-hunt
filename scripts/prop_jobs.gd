@@ -5,7 +5,9 @@ extends Node3D
 ##
 ## Points: every PH.HIDDEN_EVERY seconds alive in the hunt; a close call (a hunter looked you over and left);
 ## a new hiding place while they are out looking; and side jobs, one at a time: take a price tag, become
-## something else, stay near a hunter, taunt close to one, throw your voice.
+## something else, stay near a hunter, taunt close to one, throw your voice; 1.32.0: hide in a room a hunter just
+## left, sneak up behind one, look just like another prop, survive a big taunt, stay frozen while they shoot in
+## your room. One job a round can be skipped (the scanner key).
 ##
 ## These points go into a jar, not onto the scoreboard, until the player is found or the round ends: a hunter who
 ## saw a score move right after walking away from a chair would know which chair.
@@ -15,6 +17,11 @@ const FORM := "form"
 const WATCH := "watch"
 const TAUNT := "taunt"
 const VOICE := "voice"
+const LEFT := "left"
+const BEHIND := "behind"
+const TWIN := "twin"
+const BIG := "big"
+const FROZEN := "frozen"
 const STEP := 0.25 # s between two looks of the server
 
 var game: Node
@@ -22,10 +29,13 @@ var job := {} # this player: what to do now, {} = nothing ("kind", "text", "need
 var jar := 0 # this player: points waiting for the end
 var last := "" # this player: what the last point was for, for the HUD
 var last_ms := -100000
+var skipped := false # this player: the round's skip is used
 var _state := {} # server: peer -> what we know of it this round
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _tag: Node3D # this player: the price tag to take
+var _rooms := {} # server: hunter peer -> the room they are in
+var _left := {} # server: room -> when the last hunter walked out of it (ms)
 
 
 func _ready() -> void:
@@ -35,11 +45,15 @@ func _ready() -> void:
 ## Everyone, at the start and the end of a round.
 func reset() -> void:
 	_state.clear()
+	_rooms.clear()
+	_left.clear()
+	skipped = false
 
 
 func clear_here() -> void:
 	job = {}
 	jar = 0
+	skipped = false
 	_drop_tag()
 
 
@@ -69,6 +83,15 @@ func tick(delta: float) -> void:
 		return
 	var dt := _t
 	_t = 0.0
+	var now := Time.get_ticks_msec()
+	for h in game.all_players():
+		if h.team == PH.Team.HUNTER and h.alive:
+			var room := MapBuilder.room_at(game.map_id, h.global_position + Vector3.UP * 0.2)
+			var was := str(_rooms.get(h.peer_id, ""))
+			if room != was:
+				if was != "":
+					_left[was] = now
+				_rooms[h.peer_id] = room
 	for p in game.all_players():
 		if p.team == PH.Team.PROP and p.alive and not p.armed:
 			_look_at(p, dt)
@@ -99,12 +122,15 @@ func _look_at(p: Node, dt: float) -> void:
 			_bank(p, s, PH.SCORE_MOVE, "New hiding place")
 	# close calls: a hunter within arm's reach, with nothing between, who then goes away
 	var best := INF
+	var seen := INF # (1.32.0) the nearest hunter with nothing between: the "stay near" job no longer counts through a wall
 	for h in game.all_players():
 		if h.team != PH.Team.HUNTER or not h.alive:
 			continue
 		var d: float = h.global_position.distance_to(at)
 		if d < best and (d > PH.CALL_NEAR or _sees(h, p)):
 			best = d
+		if d < seen and d <= PH.JOB_WATCH_RANGE and _sees(h, p):
+			seen = d
 	var hits: int = int(game._round_hits.get(p.peer_id, 0))
 	if hits != int(s.get("hits", 0)): # hit: that was no close call, that was a hunt
 		s["hits"] = hits
@@ -134,9 +160,33 @@ func _look_at(p: Node, dt: float) -> void:
 		FORM:
 			on = p.current_form() == int(j["form"]) and float(s["still"]) > 0.0
 		WATCH:
-			on = best <= PH.JOB_WATCH_RANGE
-	if str(j["kind"]) in [TAUNT, VOICE]:
-		return # (told by taunted / threw)
+			on = seen <= PH.JOB_WATCH_RANGE
+		LEFT:
+			var room := MapBuilder.room_at(game.map_id, at + Vector3.UP * 0.2)
+			on = room != "" and float(s["still"]) > 0.0 and Time.get_ticks_msec() - int(_left.get(room, -1000000)) < int(PH.JOB_LEFT_TIME * 1000.0) \
+				and not _rooms.values().has(room)
+		BEHIND:
+			for h in game.all_players():
+				if h.team == PH.Team.HUNTER and h.alive and h.global_position.distance_to(at) < PH.JOB_BEHIND:
+					var ahead: Vector3 = -h.camera.global_basis.z
+					if Vector2(ahead.x, ahead.z).normalized().dot(Vector2(at.x - h.global_position.x, at.z - h.global_position.z).normalized()) < -0.35:
+						_finish(p, s)
+						return
+			return
+		TWIN:
+			on = float(s["still"]) > 0.0 and p.current_form() >= 0 and game.all_players().any(func(q: Node) -> bool:
+				return q != p and q.alive and q.team == PH.Team.PROP and not q.armed and q.current_form() == p.current_form())
+		BIG:
+			if int(s.get("big_ms", 0)) > 0:
+				var lived := (Time.get_ticks_msec() - int(s["big_ms"])) / 1000.0
+				if int(lived) != int(s["got"]):
+					s["got"] = lived
+					_progress.rpc_id(p.peer_id, lived)
+				if lived >= PH.JOB_BIG_LIVE:
+					_finish(p, s)
+			return
+	if str(j["kind"]) in [TAUNT, VOICE, FROZEN]:
+		return # (told by taunted / threw / shot_from)
 	var before := int(s["got"])
 	s["got"] = float(s["got"]) + dt if on else (float(s["got"]) if str(j["kind"]) == WATCH else 0.0)
 	if int(s["got"]) != before:
@@ -170,9 +220,11 @@ func pay(p: Node) -> void:
 
 ## Server: what there is to do on this map from where this prop stands; one it has not had this round.
 func _give(p: Node, s: Dictionary) -> void:
-	var kinds := [TAG, TAG, FORM, WATCH, TAUNT]
+	var kinds := [TAG, TAG, FORM, WATCH, TAUNT, LEFT, BEHIND, BIG, FROZEN]
 	if p.throws_left > 0:
 		kinds.append(VOICE)
+	if game.all_players().filter(func(q: Node) -> bool: return q.alive and q.team == PH.Team.PROP and not q.armed).size() >= 2:
+		kinds.append(TWIN)
 	if Net.args.has("job"): # test hook
 		kinds = [str(Net.args["job"])]
 	kinds.shuffle()
@@ -205,13 +257,28 @@ func _make(kind: String, p: Node) -> Dictionary:
 					continue
 				var room := MapBuilder.room_at(game.map_id, spots[0] + Vector3.UP * 0.2)
 				return {"kind": TAG, "need": 0.0, "at": spots[0], "text": "Take the price tag: %s" % room}
-		FORM:
+		FORM: # (1.32.0) something that belongs in the room it stands in, and the job says which room that is
+			var here := MapBuilder.room_at(game.map_id, at + Vector3.UP * 0.2)
 			var near := get_tree().get_nodes_in_group("decoy").filter(func(d: Node3D) -> bool:
 				var far := d.global_position.distance_to(at)
-				return far > 5.0 and far < 26.0 and int(d.get_meta("prop_id")) != p.current_form())
-			if not near.is_empty():
-				var id := int((near.pick_random() as Node3D).get_meta("prop_id"))
-				return {"kind": FORM, "need": 6.0, "form": id, "text": "Become a %s and hold still" % PropLibrary.prop_name(id)}
+				return far > 3.0 and far < 26.0 and int(d.get_meta("prop_id")) != p.current_form() and not d.is_in_group("clone"))
+			var same := near.filter(func(d: Node3D) -> bool: return here != "" and MapBuilder.room_at(game.map_id, d.global_position + Vector3.UP * 0.2) == here)
+			if not same.is_empty() or not near.is_empty():
+				var d: Node3D = (same if not same.is_empty() else near).pick_random()
+				var id := int(d.get_meta("prop_id"))
+				var room := MapBuilder.room_at(game.map_id, d.global_position + Vector3.UP * 0.2)
+				return {"kind": FORM, "need": 6.0, "form": id, "text": "Become a %s (like the one in the %s) and hold still" % [PropLibrary.prop_name(id), room] if room != "" else
+					"Become a %s and hold still" % PropLibrary.prop_name(id)}
+		LEFT:
+			return {"kind": LEFT, "need": 5.0, "text": "Slip into a room a hunter just left and hold still there"}
+		BEHIND:
+			return {"kind": BEHIND, "need": 0.0, "text": "Sneak up within %d m of a hunter's back" % roundi(PH.JOB_BEHIND)}
+		TWIN:
+			return {"kind": TWIN, "need": 4.0, "text": "Become the same thing as another prop and hold still"}
+		BIG:
+			return {"kind": BIG, "need": PH.JOB_BIG_LIVE, "text": "Do a big taunt, then stay alive %d s" % roundi(PH.JOB_BIG_LIVE)}
+		FROZEN:
+			return {"kind": FROZEN, "need": 0.0, "text": "Stay frozen while a hunter shoots in your room"}
 		WATCH:
 			return {"kind": WATCH, "need": 6.0, "text": "Stay within %d m of a hunter" % roundi(PH.JOB_WATCH_RANGE)}
 		TAUNT:
@@ -230,14 +297,52 @@ func _finish(p: Node, s: Dictionary) -> void:
 
 
 ## Server: this prop taunted by hand, or threw its voice.
-func taunted(p: Node) -> void:
+func taunted(p: Node, tier := 0) -> void:
 	var s: Dictionary = _state.get(p.peer_id, {})
+	if not s.is_empty() and str((s["job"] as Dictionary).get("kind", "")) == BIG and tier == PH.TAUNT_TIERS.size() - 1 and int(s.get("big_ms", 0)) == 0:
+		s["big_ms"] = Time.get_ticks_msec()
+		return
 	if s.is_empty() or str((s["job"] as Dictionary).get("kind", "")) != TAUNT:
 		return
 	for h in game.all_players():
 		if h.team == PH.Team.HUNTER and h.alive and h.global_position.distance_to(p.global_position) <= PH.JOB_TAUNT_RANGE:
 			_finish(p, s)
 			return
+
+
+## Server: a hunter fired (1.32.0). Props on the "stay frozen" job in the same room have done it.
+func shot_from(h: Node) -> void:
+	var room := MapBuilder.room_at(game.map_id, h.global_position + Vector3.UP * 0.2)
+	if room == "":
+		return
+	for p in game.all_players():
+		var s: Dictionary = _state.get(p.peer_id, {})
+		if s.is_empty() or not p.alive or not p.freezing or str((s["job"] as Dictionary).get("kind", "")) != FROZEN:
+			continue
+		if MapBuilder.room_at(game.map_id, p.global_position + Vector3.UP * 0.2) == room:
+			_finish(p, s)
+
+
+## The player does not want this one: another comes soon, once a round.
+func skip() -> void:
+	if not job.is_empty() and not skipped:
+		skipped = true
+		_skip.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _skip() -> void:
+	if not multiplayer.is_server():
+		return
+	var p: Node = game.get_player(multiplayer.get_remote_sender_id())
+	var s: Dictionary = _state.get(p.peer_id, {}) if p != null else {}
+	if s.is_empty() or (s["job"] as Dictionary).is_empty() or int(s.get("skips", 0)) >= PH.JOB_SKIPS:
+		return
+	s["skips"] = int(s.get("skips", 0)) + 1
+	print("[PH] side job skipped by %s: %s" % [p.display_name, (s["job"] as Dictionary)["text"]])
+	s["job"] = {}
+	s["wait"] = 4.0
+	_job.rpc_id(p.peer_id, {})
 
 
 func threw(p: Node) -> void:

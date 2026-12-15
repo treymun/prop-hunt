@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.31,
 	"pellets": 1,
 	"power": 0.35,
+	"pen": 0.8,
 }
 const LINE := "A hundred rounds and slow feet"
 const FORGED := "Iron Monsoon"

@@ -16,6 +16,7 @@ var _cols: Array[VBoxContainer] = []
 var _rows: Array[Row] = []
 var _hunt: Label # "You hunt next!" (the others have their tag in the list)
 var _facts: Label
+var _address: Label # the host's screen: what friends type to join (1.32.0)
 var _shown: Array = []
 
 
@@ -51,6 +52,9 @@ func _ready() -> void:
 	_facts = MomentCards._body(col, 18, UiTheme.INK_SOFT)
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_address = UiTheme.dymo_label("", 16, UiTheme.DYMO, Control.SIZE_SHRINK_BEGIN)
+	_address.visible = false
+	col.add_child(_address)
 
 
 ## `talking`: name -> how loud, the people whose voice is heard right now.
@@ -94,7 +98,14 @@ func update(facts: String, talking: Dictionary) -> void:
 	var hunt := next_hunters(game)
 	_hunt.visible = hunt[0] == "" and hunt[1] != ""
 	_hunt.text = hunt[1]
-	_facts.text = facts
+	_facts.text = facts + ("\n" if facts != "" else "") + "While you wait: %s fires a harmless test shot (ring the bells!), %s taunts." % [
+		Net.key_text("shoot"), Net.key_text("taunt")] # (1.32.0, LobbyFun)
+	var host_here: bool = multiplayer.is_server() and not Net.dedicated and not Net.joining_official and Net.host_port > 0
+	if host_here and _address.text == "":
+		var ip := join_address()
+		_address.text = ("Friends join: %s  port %d" % [ip, Net.host_port]) if ip != "" else "Friends join on port %d" % Net.host_port
+		print("[PH] %s: lobby shows the join address" % Net.local_name)
+	_address.visible = host_here
 	var fits := get_combined_minimum_size() # (a panel grows with its text by itself, but never gets smaller again)
 	if size != fits:
 		size = fits
@@ -103,6 +114,19 @@ func update(facts: String, talking: Dictionary) -> void:
 		if not _shown.is_empty():
 			print("[PH] %s: next hunters on screen: %s" % [Net.local_name,
 				", ".join(_shown.map(func(id: int) -> String: return Net.player_name(id)))])
+
+
+## This PC's address in its home network (192.168.x.x and the like), "" if it has none.
+static func join_address() -> String:
+	var best := ""
+	for a: String in IP.get_local_addresses():
+		if a.contains(":") or a.begins_with("127.") or a.begins_with("169.254."):
+			continue
+		var b := a.split(".")
+		var home := a.begins_with("192.168.") or a.begins_with("10.") or (b[0] == "172" and int(b[1]) >= 16 and int(b[1]) <= 31)
+		if home and (best == "" or a.begins_with("192.168.")):
+			best = a
+	return best
 
 
 ## Who hunts in the next round, for this screen: [tag, names], or ["", "You hunt next! ..."]; ["", ""] = not chosen yet.

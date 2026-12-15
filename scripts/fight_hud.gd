@@ -229,7 +229,8 @@ func _draw() -> void:
 		if showing_end():
 			_draw_end()
 		return
-	_draw_signs(me, f)
+	if phase != PH.Phase.ROUND_OVER and not (f.mode == PH.Mode.BOMB and f.bomb.pause) and not game.hud.covered(): # (1.32.0: not over the banners)
+		_draw_signs(me, f)
 	if f.mode == PH.Mode.ZOMBIES:
 		f.horde.draw_top(self, me)
 	else:
@@ -382,8 +383,24 @@ func _draw_health(me: Node) -> void:
 		draw_line(bar.position + Vector2(bar.size.x * i / 4.0, 0), bar.position + Vector2(bar.size.x * i / 4.0, bar.size.y), Color(UiTheme.INK, 0.35), 1.0)
 	if me.shielded: # nobody can hurt you yet
 		draw_rect(bar.grow(5.0), Color(UiTheme.FLUORO, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.012)), false, 3.0)
-	if game.night:
-		_text(r.position + Vector2(4, -10), "[%s] flashlight" % Net.key_text("flashlight"), 16, Color(1, 1, 1, 0.7), 4)
+	if me.health < me.max_health and _by_medic(me): # (1.32.0) a medic's healing shows: a warm cross by the bar
+		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
+		var at := bar.position + Vector2(bar.size.x + 16.0, bar.size.y * 0.5)
+		draw_rect(Rect2(at - Vector2(9, 3), Vector2(18, 6)), Color(1.0, 0.55, 0.35, pulse))
+		draw_rect(Rect2(at - Vector2(3, 9), Vector2(6, 18)), Color(1.0, 0.55, 0.35, pulse))
+	if game.night: # (1.32.0) it says when the light is on
+		var lit: bool = me.flashlight_on and not me.flashlight_depleted
+		_text(r.position + Vector2(4, -10), "[%s] flashlight%s" % [Net.key_text("flashlight"), " ON" if lit else ""], 16, Color(1.0, 0.86, 0.2, 0.95) if lit else Color(1, 1, 1, 0.7), 4)
+
+
+func _by_medic(me: Node) -> bool:
+	if me.role == Loadouts.MEDIC:
+		return true
+	for q in game.all_players():
+		if q != me and q.role == Loadouts.MEDIC and q.alive and not q.down and q.side == me.side and me.side > 0 \
+				and q.global_position.distance_squared_to(me.global_position) < Loadouts.MEDIC_REACH * Loadouts.MEDIC_REACH:
+			return true
+	return false
 
 
 func _draw_gun(me: Node, f: Firefight) -> void:
@@ -422,6 +439,15 @@ func _draw_gun(me: Node, f: Firefight) -> void:
 		x -= 4.0
 		var key := Net.key_text("grenade")
 		x -= _text(Vector2(x, y + 22), "[%s]" % key, 16, Color(1, 1, 1, 0.75), 4, false, 2) + 20.0
+	for kind: Array in [["smoke", 1 if me.gear & BuyMenu.SMOKE else 0, Color(0.62, 0.66, 0.62)], ["flashbang", BuyMenu.flashes(me), Color(0.96, 0.96, 0.9)]]: # (1.32.0)
+		if int(kind[1]) <= 0:
+			continue
+		for i in int(kind[1]):
+			_pic(_nade, Rect2(x - 26, y + 2, 24, 26), Color(0, 0, 0, 0.5))
+			_pic(_nade, Rect2(x - 27, y + 1, 24, 26), kind[2])
+			x -= 28.0
+		x -= 4.0
+		x -= _text(Vector2(x, y + 22), "[%s]" % Net.key_text(str(kind[0])), 16, Color(1, 1, 1, 0.75), 4, false, 2) + 20.0
 	var other: int = me.gun_b if gun == me.gun_a else me.gun_a
 	if other >= 0:
 		_pic(_outlines[other], Rect2(x - 64 + 1, y + 5, 64, 22), Color(0, 0, 0, 0.5), true)
@@ -717,6 +743,9 @@ func _draw_sign(cam: Camera3D, s: Dictionary, from: Vector3) -> void:
 	var edge := Rect2(90, 120, size.x - 180, size.y - 300)
 	var off := behind or not edge.has_point(p)
 	p = p.clamp(edge.position, edge.end)
+	var gun_top := size.y - PAD - 92.0 - 56.0 # (1.32.0) the weapon box and the grenades above it stay readable
+	if p.x > size.x - PAD - 380.0 and p.y + 72.0 > gun_top:
+		p.y = gun_top - 72.0
 	if off: # two at the same edge stand below each other
 		for i in 3:
 			for q in _placed:
@@ -837,7 +866,8 @@ class MapVote extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var n := mini(6, MapBuilder.count())
+		var n: int = game.vote_choices()
+		var games: Array = game.vote_options
 		var gap := 10.0
 		var w := (size.x - gap * (n - 1)) / n
 		var me: Node = game.local_player()
@@ -849,5 +879,11 @@ class MapVote extends Control:
 			draw_rect(r, Color(UiTheme.FLUORO, 0.75) if mine else Color(UiTheme.INK, 0.08))
 			draw_rect(r, Color(UiTheme.INK, 0.55 if mine else 0.2), false, 2.0)
 			draw_string(UiTheme.marker(), r.position + Vector2(10, 37), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UiTheme.RED)
-			draw_string(font, r.position + Vector2(36, 26), MapBuilder.map_name(i), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, UiTheme.INK)
-			draw_string(font, r.position + Vector2(36, 47), PH.plural(votes, "vote") if votes > 0 else "next map?", HORIZONTAL_ALIGNMENT_LEFT, w - 40, 15, UiTheme.INK_SOFT)
+			if games.is_empty():
+				draw_string(font, r.position + Vector2(36, 26), MapBuilder.map_name(i), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, UiTheme.INK)
+				draw_string(font, r.position + Vector2(36, 47), PH.plural(votes, "vote") if votes > 0 else "next map?", HORIZONTAL_ALIGNMENT_LEFT, w - 40, 15, UiTheme.INK_SOFT)
+			else: # (1.32.0) the end of a match: a game and its map
+				var g: Array = games[i]
+				draw_string(font, r.position + Vector2(36, 24), PH.MODE_NAMES[int(g[0])], HORIZONTAL_ALIGNMENT_LEFT, w - 40, 18, UiTheme.INK)
+				draw_string(font, r.position + Vector2(36, 45), MapBuilder.map_name(int(g[1])) + ("  ·  " + PH.plural(votes, "vote") if votes > 0 else ""),
+					HORIZONTAL_ALIGNMENT_LEFT, w - 40, 15, UiTheme.INK_SOFT)

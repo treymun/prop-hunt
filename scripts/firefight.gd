@@ -8,6 +8,7 @@ extends Node
 const NOBODY := 0
 
 var game: Node
+var work := {} # server (1.32.0): peer -> XP earned by the game's own work (plants, defuses, time in the room, revives)
 var mode := 0: # synced: what is being played right now (PH.Mode, 0 = not a shooter mode or no round)
 	set(v):
 		if v == mode:
@@ -36,6 +37,7 @@ var _streak := {} # peer -> kills since they came back
 var _best_streak := {} # name -> the longest of them
 var _multi := {} # peer -> [kills in a row, ms of the last one]
 var _heads := {} # name -> kills by a shot to the head
+var _patched := {} # server (1.32.0): medic peer -> health given back to friends, towards the next MEDIC_CREDIT
 var _far := ["", 0.0] # the longest shot that ended somebody
 var _picks := {} # peer -> the main gun they want
 var _roles := {} # peer -> [knack (the class whose knack it is), main gun, sidearm, name] (Loadouts; a custom class too)
@@ -93,7 +95,7 @@ func pinned(p: Node) -> bool:
 	return (mode == PH.Mode.BOMB and bomb.busy == p.peer_id and bomb.busy != 0) or (mode == PH.Mode.ZOMBIES and horde.helping(p))
 
 
-## What is synced, as paths from the game (PhaseSync).
+## What is synced, as paths from the game (FightSync, 1.32.0: PhaseSync before).
 static func synced() -> Array:
 	return ["Fight:mode", "Fight:red", "Fight:blue", "Fight:goal"] + RoomFight.SYNCED + BombFight.SYNCED + Horde.SYNCED
 
@@ -195,6 +197,8 @@ func begin(players: Array, what: int) -> void:
 	_first = false
 	_nearly = false
 	_far = ["", 0.0]
+	work.clear()
+	_patched.clear()
 	for d: Dictionary in [_shield, _back, _hit_ms, _heal, _dealt, _streak, _best_streak, _multi, _heads, _next_ms, _next_bash]:
 		d.clear()
 	_used.clear()
@@ -219,7 +223,7 @@ func begin(players: Array, what: int) -> void:
 	if mode != PH.Mode.BOMB and mode != PH.Mode.ZOMBIES: # (those two start their own rounds)
 		_line_up(players)
 		game._set_phase(PH.Phase.HIDING, ready_time())
-	_call.rpc(["", "vo_tdm", "vo_ffa", "", "", ""][mode], "")
+	_call.rpc(["", "vo_tdm", "vo_ffa", "vo_room", "", ""][mode], "")
 
 
 func ready_time() -> float:
@@ -342,7 +346,7 @@ func _kit(p: Node) -> void:
 	elif all == -3 and mode != PH.Mode.ZOMBIES:
 		var want: Array = _roles.get(p.peer_id, [0, Loadouts.gun(0, 0), Loadouts.SIDEARM[0], Loadouts.NAMES[0]])
 		p.role = int(want[0])
-		p.max_health = roundi(p.max_health * Loadouts.health(p.role))
+		p.max_health = roundi(p.max_health * Loadouts.health(p.role, not Loadouts.NAMES.has(str(want[3]))))
 		give(p, int(want[1]), int(want[2]))
 		p.spare_a = roundi(p.spare_a * float(Loadouts.AMMO[p.role]))
 		p.grenades_left = int(game.rule("grenades")) + int(Loadouts.GRENADES[p.role])
@@ -484,7 +488,8 @@ func _mend(p: Node, delta: float, now: int) -> void:
 	var how := int(game.rule("heal"))
 	var wait: float = MatchRules.HEAL_WAIT[how] * (PH.PERK_FRIEND_HEAL if Perks.has(p.perks, Perks.FRIEND) else 1.0)
 	var quick := 1.0
-	if _medic_near(p): # (a medic, or a friend near one)
+	var medic := _medic_of(p)
+	if medic != null: # (a medic, or a friend near one)
 		wait *= Loadouts.HEAL_WAIT
 		quick = Loadouts.HEAL_RATE
 	if how == 0 or p.health >= p.max_health or p.down or now - int(_hit_ms.get(p.peer_id, 0)) < int(wait * 1000.0):
@@ -492,18 +497,31 @@ func _mend(p: Node, delta: float, now: int) -> void:
 	var owed: float = float(_heal.get(p.peer_id, 0.0)) + float(MatchRules.HEAL_RATE[how]) * quick * delta * p.max_health / 100.0
 	if owed >= 5.0: # (in steps: it is synced)
 		p.server_heal(int(owed))
+		if medic != null and medic != p: # (1.32.0) the medic's work shows: points for every 50 health given back
+			var given := int(_patched.get(medic.peer_id, 0)) + int(owed)
+			if given >= PH.MEDIC_CREDIT_HP:
+				given -= PH.MEDIC_CREDIT_HP
+				medic.score += PH.MEDIC_CREDIT
+				work[medic.peer_id] = int(work.get(medic.peer_id, 0)) + 5
+				_medal.rpc_id(medic.peer_id, "Patched up %s" % p.display_name, PH.MEDIC_CREDIT)
+			_patched[medic.peer_id] = given
 		owed -= int(owed)
 	_heal[p.peer_id] = owed
 
 
 func _medic_near(p: Node) -> bool:
+	return _medic_of(p) != null
+
+
+## The medic whose healing this player gets: itself, a friend near it, or null.
+func _medic_of(p: Node) -> Node:
 	if p.role == Loadouts.MEDIC:
-		return true
+		return p
 	for q in game.all_players():
 		if q != p and q.role == Loadouts.MEDIC and q.alive and not q.down and not foes(p, q) \
 				and q.global_position.distance_squared_to(p.global_position) < Loadouts.MEDIC_REACH * Loadouts.MEDIC_REACH:
-			return true
-	return false
+			return q
+	return null
 
 
 ## Joined while the fight runs: no waiting, the smaller side gets them.
@@ -579,8 +597,11 @@ func finish(side: int, who: int, why := "") -> void:
 		p.reloading = false
 		if p.team == PH.Team.HUNTER:
 			var won: bool = (side > 0 and p.side == side) or p.peer_id == who
-			var worth := Progress.fight_worth(p.finds, p.taunts) if mode != PH.Mode.ZOMBIES else Progress.wave_worth(horde.lasted())
+			var w := int(work.get(p.peer_id, 0))
+			var worth := Progress.fight_worth(p.finds, p.taunts, w) if mode != PH.Mode.ZOMBIES else Progress.wave_worth(horde.lasted(), w + p.finds * Progress.XP_ZOMBIE)
 			game._earned.rpc_id(p.peer_id, Progress.XP_PLAYED + worth + (Progress.XP_WON if won else 0))
+			game._record.rpc_id(p.peer_id, {"won": won and mode != PH.Mode.ZOMBIES, "finds": p.finds,
+				"wave": horde.lasted() if mode == PH.Mode.ZOMBIES else 0, "map": game.map_id, "level": int(game.rule("level")) if mode == PH.Mode.ZOMBIES else 1})
 	game._match_results.rpc(data)
 	game.fight_over(text)
 	_ended.rpc(side, who, text)
@@ -699,7 +720,7 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			var s: Array = struck.get_or_add(v, [0, false, r["at"]])
 			s[0] += dmg if head or not heads else 0
 			s[1] = s[1] or head
-			what = "!"
+			what = "s" if v.shielded else "!" # (1.32.0) a spawn shield shows as one, not as blood
 		elif r.has("beast"):
 			var id := int(r["beast"])
 			var dist := origin.distance_to(r["at"])
@@ -811,9 +832,9 @@ func hurt(v: Node, by: Node, amount: int, how: Dictionary) -> bool:
 		horde.knocked(v)
 		return true
 	if mode == PH.Mode.BOMB and v.armor > 0 and (not bool(how.get("head", false)) or v.gear & BuyMenu.HELMET): # the vest (BuyMenu)
-		var soak := mini(roundi(amount * BuyMenu.SOAK), v.armor * 2)
-		v.armor = maxi(v.armor - ceili(soak * BuyMenu.WEAR), 0)
-		amount = maxi(amount - soak, 1)
+		var stops := mini(amount - roundi(amount * BuyMenu.pen(int(how.get("gun", -1)))), v.armor * 2)
+		v.armor = maxi(v.armor - ceili(stops * BuyMenu.WEAR), 0)
+		amount = maxi(amount - stops, 1)
 	var dead: bool = v.server_damage(amount)
 	if by != null and by != v:
 		_mark.rpc_id(by.peer_id, (2 if dead else 0) + int(bool(how.get("head", false))))
@@ -837,12 +858,21 @@ func _down_for_good(v: Node, by: Node, how: Dictionary, now: int) -> void:
 	_streak[v.peer_id] = 0
 	if mine:
 		game._send_kill_cam(v, by.peer_id, v.global_position, how_text(gun))
+		if not mate and mode != PH.Mode.ZOMBIES:
+			game.play.note_fight_kill(by, v, how_text(gun), head, float(how.get("far", by.global_position.distance_to(v.global_position))))
 		if mate:
 			by.score = maxi(by.score - 100, 0)
 			_streak[by.peer_id] = 0
 			_medal.rpc_id(by.peer_id, "That was one of yours", -100)
 		else:
 			_credit(by, v, how, ended, now)
+			if mode == PH.Mode.ROOM and room.spot >= 0: # (1.32.0) the fight over the room pays
+				var up := Vector3.UP * 0.3
+				var what := "Room cleared" if RoomFight.inside(game.map_id, room.spot, v.global_position + up) else \
+					("Room defended" if RoomFight.inside(game.map_id, room.spot, by.global_position + up) else "")
+				if what != "":
+					by.score += RoomFight.HILL_KILL
+					_medal.rpc_id(by.peer_id, what, RoomFight.HILL_KILL)
 	for id: int in _dealt.get(v.peer_id, {}): # who helped
 		var d: Array = _dealt[v.peer_id][id]
 		var q: Node = game.get_player(id)
@@ -1134,7 +1164,7 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 		return
 	game._log_shot(id, p.head.global_position, ends[0], "!" in stuff)
 	var many := Arsenal.pellets(gun) > 1
-	game.play.saw("shot", [id, ends[0], Array(ends) if many else []])
+	game.play.saw("shot", [id, ends[0], Array(ends) if many else [], gun])
 	if DisplayServer.get_name() == "headless":
 		return
 	var eye: Vector3 = p.head.global_position
@@ -1166,7 +1196,10 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 			GunFx.ray_burst(game, ends[i], normals[i], RAY_BETTER if p.is_better(gun) else TRACER[gun], from.distance_to(ends[i]) / GunFx.RAY_SPEED)
 		MapSounds.shot(game, eye, ends[i])
 		var what := stuff[i]
-		if what == "!" or what == "z":
+		if what == "s":
+			if i == 0 or not many:
+				_shield_hit(ends[i], normals[i])
+		elif what == "!" or what == "z":
 			_flesh(ends[i], normals[i], what == "z", i == 0)
 			if what == "z":
 				horde.struck_at(ends[i], -normals[i])
@@ -1182,6 +1215,14 @@ func _flesh(at: Vector3, back: Vector3, beast: bool, loud: bool) -> void:
 	Fx.emit(game, at, Fx.bit_mesh("chip"), {"amount": 7 if beast else 5, "life": 0.45, "dir": back, "spread": 42.0, "vel": Vector2(1.4, 4.2),
 		"ramp": [c, Color(c, 0.0)]})
 	Fx.smoke(game, at + back * 0.05, 2, 0.10, Color(c.lightened(0.15), 0.35), 0.4, 0.15, 0.8)
+
+
+## A bullet hit somebody still under the spawn shield (1.32.0): a bright shimmer and a ping, nothing red.
+func _shield_hit(at: Vector3, back: Vector3) -> void:
+	Sfx.play_at(game, "impact_metal", at, -6.0)
+	Fx.ring(game, at + back * 0.04, Color(UiTheme.FLUORO, 0.8), 0.35, 0.22, 0.05)
+	Fx.emit(game, at, Fx.bit_mesh("spark"), {"amount": 6, "life": 0.25, "dir": back, "spread": 60.0, "vel": Vector2(1.5, 3.5),
+		"ramp": [Color(0.75, 1.0, 0.45), Color(0.75, 1.0, 0.45, 0.0)]})
 
 
 ## A bullet that goes past our head can be heard.

@@ -26,6 +26,7 @@ const KEYS := {
 	"night": {"var": "night", "saved": "host_night", "type": TYPE_BOOL},
 	"low_gravity": {"var": "low_gravity", "saved": "host_low_gravity", "type": TYPE_BOOL},
 	"weather": {"var": "weather", "saved": "host_weather", "type": TYPE_INT, "lo": 0, "hi": 2},
+	"sky_auto": {"var": "sky_auto", "saved": "host_sky_auto", "type": TYPE_BOOL}, # (1.32.0)
 }
 const COMMANDS := ["start", "map", "mode", "hide", "hunt", "ratio", "rounds", "foundjoin", "infection", "laststand", "night",
 	"gravity", "weather", "rule", "rules", "help"] # chat commands the first player may use

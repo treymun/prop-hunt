@@ -11,13 +11,13 @@ const STATS := {
 	"name": "AK-47",
 	"tag": "AK",
 	"sound": "ak",
-	"dmg": 29,
+	"dmg": 30,
 	"low": 22,
 	"near": 24.0,
 	"far": 48.0,
-	"head": 1.65,
+	"head": 3.5,
 	"legs": 0.85,
-	"cool": 0.12,
+	"cool": 0.11, # (1.32.0, was 0.12: it kills a little faster than the carbine up close)
 	"auto": true,
 	"mag": 30,
 	"spare": 120,
@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.19,
 	"pellets": 1,
 	"power": 0.3,
+	"pen": 0.96,
 }
 const LINE := "Steady and strong at any range"
 const FORGED := "Red Tempest"

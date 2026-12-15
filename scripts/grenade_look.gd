@@ -110,6 +110,24 @@ static func make_model() -> Node3D:
 	return root
 
 
+## A smoke grenade (kind 1, grey can) or a flashbang (kind 2, black with a white band) instead of the olive frag (1.32.0).
+static func tint(look: Node, kind: int) -> void:
+	if look == null:
+		return
+	var body := PropLibrary.color_material(Color(0.55, 0.57, 0.55) if kind == 1 else Color(0.1, 0.1, 0.11), false, "painted")
+	var band := PropLibrary.color_material(Color(0.25, 0.27, 0.25) if kind == 1 else Color(0.92, 0.92, 0.88), false, "painted")
+	var n := 0
+	for m in look.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.name == "Lamp":
+			continue
+		if n == 0:
+			mi.material_override = body
+		elif n <= 4:
+			mi.material_override = band
+		n += 1
+
+
 static func _part(root: Node3D, shape: String, size: Vector3, at: Vector3, turn: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = PropLibrary.part_mesh(shape, size)

@@ -16,22 +16,32 @@ var _asked_round := -1 # owner: the round our remembered pick was sent for
 var _sensors: Array = [] # every peer: {"id", "node", "lamp", "by", "flash"}; server also "was", "beep_ms"
 var _seq := 0
 var _next_ms := {} # server: peer -> when the tool may be used again
+var whistle_ms := -100000 # this player: when they last blew the whistle (the HUD counts down to the next)
 var _where := {} # server: prop -> where it was at the last look
 var _t := 0.0
 
 
 ## What a tool does, in a few words (the card on the waiting board, the help page).
-static func text(kind: int) -> String:
+static func text(kind: int, grenades := 1) -> String:
 	match kind:
 		GRENADE:
-			return "Two grenades instead of one."
+			return "%s grenades instead of %s." % [_count(grenades + 1), _count(grenades).to_lower()]
 		VEST:
-			return "%d more health: room for a few wrong shots." % PH.VEST_HEALTH
+			return "%d more health: room for a few wrong shots. Cracks loudly when the sniper hits it." % PH.VEST_HEALTH
 		WHISTLE:
-			return "The nearest prop within %d m has to answer. %s." % [roundi(PH.WHISTLE_RANGE), _times(PH.WHISTLE_USES)]
+			return "The nearest prop within %d m has to answer. %s, %d s apart." % [roundi(PH.WHISTLE_RANGE), _times(PH.WHISTLE_USES), roundi(PH.WHISTLE_COOLDOWN)]
 		SENSOR:
-			return "Stick %d of them anywhere. They beep when a prop moves within %d m." % [PH.SENSOR_USES, roundi(PH.SENSOR_RANGE)]
+			return "Stick %d of them anywhere. They beep when a prop moves within %d m, even slowly. Take one back to move it." % [PH.SENSOR_USES, roundi(PH.SENSOR_RANGE)]
 	return ""
+
+
+static func _count(n: int) -> String:
+	return ["None", "One", "Two", "Three", "Four", "Five"][n] if n >= 0 and n <= 5 else str(n)
+
+
+## Seconds until this player's whistle may blow again (0 = now).
+func whistle_wait() -> float:
+	return maxf(PH.WHISTLE_COOLDOWN - (Time.get_ticks_msec() - whistle_ms) / 1000.0, 0.0)
 
 
 static func _times(n: int) -> String:
@@ -82,9 +92,23 @@ func pick(kind: int, by_hand := true) -> void:
 
 ## Owner: the tool key.
 func use(p: Node) -> void:
-	if not p.alive or p.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING or p.kit_uses <= 0:
+	if not p.alive or p.team != PH.Team.HUNTER or game.phase != PH.Phase.HUNTING:
 		return
+	if p.kit_uses <= 0 and not (p.kit == SENSOR and _own_near(p) != null):
+		return
+	if p.kit == WHISTLE:
+		if whistle_wait() > 0.0:
+			return
+		whistle_ms = Time.get_ticks_msec()
 	_use.rpc_id(1)
+
+
+## The sensor of this hunter within reach to take back, or null.
+func _own_near(p: Node) -> Variant:
+	for s in _sensors:
+		if int(s["by"]) == p.peer_id and (s["node"] as Node3D).global_position.distance_to(p.global_position + Vector3.UP * 0.9) < PH.SENSOR_PICKUP:
+			return s
+	return null
 
 
 # ------------------------------------------------------------------ server
@@ -114,10 +138,20 @@ func _use() -> void:
 	if not multiplayer.is_server():
 		return
 	var p: Node = game.get_player(multiplayer.get_remote_sender_id())
-	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HUNTING or p.kit_uses <= 0 or game.duel.holding():
+	if p == null or p.team != PH.Team.HUNTER or not p.alive or game.phase != PH.Phase.HUNTING or game.duel.holding():
 		return
 	var now := Time.get_ticks_msec()
 	if now < int(_next_ms.get(p.peer_id, 0)):
+		return
+	if p.kit == SENSOR: # (1.32.0) standing at one of their own: it comes back off the wall
+		var s: Variant = _own_near(p)
+		if s != null:
+			_next_ms[p.peer_id] = now + 500
+			p.kit_uses += 1
+			_unstuck.rpc(int(s["id"]))
+			print("[PH] %s takes a sensor back (%d left)" % [p.display_name, p.kit_uses])
+			return
+	if p.kit_uses <= 0:
 		return
 	if p.kit == WHISTLE:
 		_next_ms[p.peer_id] = now + int(PH.WHISTLE_COOLDOWN * 1000.0)
@@ -250,6 +284,16 @@ func _beep(id: int) -> void:
 			Mischief.mark(game, at + Vector3.UP * 0.5, 2.0)
 			if int(s["by"]) == me.peer_id:
 				game.notice("Motion sensor (%s): something moved!" % MapBuilder.room_at(game.map_id, at))
+
+
+@rpc("authority", "call_local", "reliable")
+func _unstuck(id: int) -> void:
+	for i in range(_sensors.size() - 1, -1, -1):
+		if int(_sensors[i]["id"]) == id:
+			var at: Vector3 = (_sensors[i]["node"] as Node3D).global_position
+			(_sensors[i]["node"] as Node).queue_free()
+			_sensors.remove_at(i)
+			Sfx.play_at(game, "sensor_place", at, -6.0, 4.0)
 
 
 ## Everyone, when a round is over: pick the sensors up again.

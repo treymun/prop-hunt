@@ -37,6 +37,7 @@ const STATS := {
 	"sprint_out": 0.25,
 	"pellets": 1,
 	"power": 1.0,
+	"pen": 1.0,
 }
 const LINE := "One shot to the chest is enough"
 const FORGED := "Long Goodbye"

@@ -11,13 +11,13 @@ const STATS := {
 	"name": "Marksman rifle",
 	"tag": "MARKSMAN",
 	"sound": "marksman",
-	"dmg": 54,
+	"dmg": 50, # (1.32.0, was 54; head 1.8, was 2.0: no one-shot head, the sniper keeps that)
 	"low": 46,
 	"near": 40.0,
 	"far": 80.0,
-	"head": 2.0,
+	"head": 1.8,
 	"legs": 0.85,
-	"cool": 0.27,
+	"cool": 0.3,
 	"auto": false,
 	"dead": 1.5,
 	"mag": 15,
@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.22,
 	"pellets": 1,
 	"power": 0.55,
+	"pen": 0.95,
 }
 const LINE := "Two to the chest, one to the head"
 const FORGED := "Judge and Jury"

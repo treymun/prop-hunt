@@ -9,11 +9,18 @@ const SNAP := 1.0 / 15.0 # s between two snapshots...
 const DELAY := 130 # ...and ms the screens are behind them
 const BREAK := 8.0 # s between two waves
 const MOST := 24 # at once
+const MOST_BIG := 28 # (1.32.0) at once for 5 to 8 friends
+const EXFIL_WAVES := [10, 15, 20] # (1.32.0) after these the pickup comes, in an endless game...
+const EXFIL_BREAK := 30.0 # ...the pause is at least this long, to get there...
+const EXFIL_NEAR := 5.5 # ...everybody still standing has to be this near it when the pause ends...
+const EXFIL_HOLD := 45.0 # ...and then hold out this long
+const HELP_FADES := 0.35 # (1.32.0) of a whole help a second that fades away when the helper is pushed off: it no longer starts again at 0
 const START_CASH := 500
 const PISTOL_LEAST := 24 # rounds in the pocket for the pistol after each wave
 const SYNCED := ["Fight/Horde:wave", "Fight/Horde:left", "Fight/Horde:rest", "Fight/Horde:boss", "Fight/Horde:laid",
+	"Fight/Horde:way_out", "Fight/Horde:hold", "Fight/Horde:frenzy",
 	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box", "Fight/Horde/Shop:juice",
-	"Fight/Horde/Shop:forge"]
+	"Fight/Horde/Shop:forge", "Fight/Horde/Shop:power"]
 
 enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP, DIG}
 
@@ -97,6 +104,9 @@ var wave := 0 # synced
 var left := 0 # synced: how many of this wave are still to be put down
 var rest := 0 # synced: s until the next wave (0 = it is on)
 var boss := 0 # synced: what is left of the big one, in percent
+var way_out := 0 # synced (1.32.0): 1 = the pickup waits in this pause
+var hold := 0 # synced (1.32.0): s still to hold out at the pickup (0 = no exfil)
+var frenzy := false # synced (1.32.0): a wave of only runners and nurses
 var laid := PackedInt32Array() # synced: who is down: [peer, s left, how far they are up (percent), who helps (their own id = by themselves)]
 
 # --- server ---
@@ -125,6 +135,9 @@ var _ahead := 0.0 # server ms - our ms
 var _groan_t := 2.0
 var _few_t := 0.0 # s only one or two have been left
 var _floor_for: Node = null
+var _hold_t := 0.0
+var _escaped := false
+var _flare: Node3D # (every screen) the pickup's red flare
 
 
 func _init() -> void:
@@ -177,6 +190,11 @@ func stop() -> void:
 
 func _clean() -> void:
 	_made_it = false
+	_escaped = false
+	way_out = 0
+	hold = 0
+	_hold_t = 0.0
+	frenzy = false
 	beasts.clear()
 	_coming.clear()
 	_down.clear()
@@ -209,7 +227,7 @@ func _enter(p: Node, at: Vector3, first := false) -> void:
 	p.max_health = int(fight.game.rule("health"))
 	p.perks = 0
 	p.better = 0
-	var gun := -1
+	var gun := Arsenal.SMG if not first and wave >= 10 else -1 # (1.32.0) who comes back late gets more than a pea-shooter
 	if first:
 		p.cash = int(Net.args.get("cash", fight.game.rule("cash")))
 		p.perks = int(Net.args.get("perks", 0)) # test hook: --perks=63 has had all six drinks
@@ -335,7 +353,7 @@ func _look_at_areas() -> void:
 func _count(n: int) -> int:
 	var many := _folks().size()
 	var share := float(fight.game.rule("many")) / 100.0
-	return maxi(roundi(clampi(roundi((5.0 + 2.6 * n) * (1.0 + 0.55 * (many - 1))), 5, 70) * share), 3)
+	return maxi(roundi(clampi(roundi((5.0 + 2.6 * n) * (1.0 + 0.55 * (many - 1))), 5, 70 if many <= 4 else 110) * share), 3) # (1.32.0: 110 for 5 to 8)
 
 
 static func health_in(n: int) -> int:
@@ -357,13 +375,18 @@ func _start_wave() -> void:
 	rest = 0
 	var n := _count(wave)
 	var big: bool = wave % 5 == 0 and bool(fight.game.rule("brutes"))
+	frenzy = wave >= 3 and wave % 5 == 3 # (1.32.0) 3, 8, 13...: only the fast ones, and the last one leaves full ammo
 	if big:
 		n = roundi(n * 0.65)
+	if frenzy:
+		n = roundi(n * 0.8)
 	_coming.clear()
 	for i in n:
 		var r := randf()
 		var kind := randi() % 3
-		if wave >= 4 and r < minf(0.06 + 0.02 * wave, 0.26):
+		if frenzy:
+			kind = ZombieBody.K.NURSE if r < 0.3 else ZombieBody.K.RUNNER
+		elif wave >= 4 and r < minf(0.06 + 0.02 * wave, 0.26):
 			kind = ZombieBody.K.RUNNER
 		elif wave >= 4 and r > 1.0 - minf(0.03 + 0.006 * wave, 0.10):
 			kind = ZombieBody.K.NURSE
@@ -375,8 +398,10 @@ func _start_wave() -> void:
 	_next = 0.5
 	_quiet = 0.0
 	shop.wave_begins()
-	print("[PH] horde: wave %d, %d of them%s, %d health" % [wave, left, " and a big one" if big else "", _tough()])
+	print("[PH] horde: wave %d, %d of them%s, %d health" % [wave, left, " and a big one" if big else " in a frenzy" if frenzy else "", _tough()])
 	_wave_on.rpc(wave, big)
+	if frenzy:
+		_frenzy_on.rpc(wave)
 
 
 func _end_wave() -> void:
@@ -394,6 +419,12 @@ func _end_wave() -> void:
 		return
 	_wave_off.rpc()
 	_come_in(true)
+	if wave in EXFIL_WAVES and int(fight.game.rule("last")) == 0 and not standing().is_empty(): # (1.32.0) a way out, if they want it
+		way_out = 1
+		_rest_t = maxf(_rest_t, EXFIL_BREAK)
+		rest = ceili(_rest_t)
+		_exfil_open.rpc()
+		print("[PH] horde: the pickup waits after wave %d" % wave)
 	print("[PH] horde: wave %d is over; %s" % [wave, ", ".join(_folks().map(func(p: Node) -> String: return "%s %d kills %d points" % [p.display_name, p.finds, p.score]))])
 
 
@@ -417,8 +448,13 @@ func tick(delta: float) -> void:
 	if rest > 0:
 		_rest_t -= delta
 		rest = maxi(ceili(_rest_t), 0)
-		if rest == 0:
+		if rest == 0 and way_out == 1 and _all_at_pickup():
+			_begin_hold()
+		elif rest == 0:
+			way_out = 0
 			_start_wave()
+	elif hold > 0:
+		_holding(delta)
 	else:
 		_spawn(delta)
 		if beasts.is_empty() and _coming.is_empty():
@@ -454,9 +490,9 @@ func _spawn(delta: float) -> void:
 	_quiet += delta
 	_next -= delta
 	var many := maxi(_folks().size(), 1)
-	if _coming.is_empty() or _next > 0.0 or beasts.size() >= mini(MOST, 7 + 4 * many + wave):
+	if _coming.is_empty() or _next > 0.0 or beasts.size() >= mini(MOST if many <= 4 else MOST_BIG, 7 + 4 * many + wave):
 		return
-	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3)
+	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 else 1.0)
 	var at := _hole()
 	if at == Vector3.INF:
 		_next = 0.4
@@ -1089,7 +1125,50 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 		floor_at = z.way if z.way.y < z.off.y else z.off
 	elif z.perch > 0.0:
 		floor_at = z.off
-	shop.maybe_drop(floor_at, big)
+	var last_of_frenzy := frenzy and left == 0 and _coming.is_empty() and hold == 0
+	shop.maybe_drop(floor_at, big or last_of_frenzy, HordeShop.Gift.AMMO if last_of_frenzy else -1)
+
+
+# ------------------------------------------------------------------ server: the way out (1.32.0)
+
+func pickup() -> Vector3:
+	return HordePlan.START[fight.game.map_id]
+
+
+func _all_at_pickup() -> bool:
+	var up := standing()
+	return not up.is_empty() and up.all(func(p: Node) -> bool: return (p.global_position as Vector3).distance_to(pickup()) < EXFIL_NEAR)
+
+
+## Everybody came to the pickup: one last swarm, then they are out.
+func _begin_hold() -> void:
+	way_out = 0
+	_hold_t = EXFIL_HOLD
+	hold = ceili(_hold_t)
+	_coming.clear()
+	left = 0
+	_next = 1.0
+	_hold_on.rpc()
+	print("[PH] horde: everybody is at the pickup after wave %d: hold out for %d s" % [wave, roundi(EXFIL_HOLD)])
+
+
+func _holding(delta: float) -> void:
+	_hold_t -= delta
+	hold = maxi(ceili(_hold_t), 0)
+	while _coming.size() < 6: # (they keep coming, faster and faster)
+		var r := randf()
+		_coming.append(ZombieBody.K.RUNNER if r < 0.45 else ZombieBody.K.NURSE if r < 0.55 else randi() % 3)
+		left += 1
+	_spawn(delta)
+	if hold > 0:
+		return
+	_escaped = true
+	_made_it = true
+	for p in standing():
+		fight.work[p.peer_id] = int(fight.work.get(p.peer_id, 0)) + 150 # (XP for getting out)
+	print("[PH] horde: they got out after wave %d" % wave)
+	_out.rpc()
+	fight.finish(PH.RED, 0)
 
 
 func bashed(p: Node, eye: Vector3, way: Vector3) -> void:
@@ -1149,12 +1228,14 @@ func _slides(delta: float) -> void:
 			_rush.erase(p.peer_id)
 			continue
 		var at: Vector3 = p.global_position
-		var r: Array = _rush.get_or_add(p.peer_id, [at, 0.0, 0.0])
+		var r: Array = _rush.get_or_add(p.peer_id, [at, 0.0, 0.0, 0.0])
 		var went := Vector2(at.x - (r[0] as Vector3).x, at.z - (r[0] as Vector3).z).length() / maxf(delta, 0.001)
 		r[0] = at
-		r[1] = lerpf(float(r[1]), minf(went, 20.0), 1.0 - exp(-delta * 12.0)) # (over the net they come in steps)
+		r[1] = lerpf(float(r[1]), minf(went, 20.0), 1.0 - exp(-delta * 20.0)) # (over the net they come in steps)
 		r[2] = maxf(float(r[2]) - delta, 0.0)
-		if not p.crouching or float(r[2]) > 0.0 or float(r[1]) < PH.PERK_BOOM_SPEED * float(fight.game.rule("speed")) / 100.0:
+		# (1.32.0) the fastest of the last moment: a slide that hits one at once has stopped before the steps add up to its speed
+		r[3] = maxf(float(r[1]), float(r[3]) - delta * PH.PERK_BOOM_FADE)
+		if not p.crouching or float(r[2]) > 0.0 or float(r[3]) < PH.PERK_BOOM_SPEED * float(fight.game.rule("speed")) / 100.0:
 			continue
 		for z: Beast in beasts.values():
 			var off: Vector3 = z.at - at
@@ -1172,7 +1253,7 @@ func _boom(p: Node) -> void:
 		var d := maxf(mid.distance_to(pos) - 0.4, 0.0)
 		if d > PH.PERK_BOOM_RADIUS or not fight.game._blast_reaches(pos, [mid, mid + Vector3.UP * 0.5, mid - Vector3.UP * 0.5], null):
 			continue
-		var full := maxf(900.0, z.most) if z.kind != ZombieBody.K.BRUTE else maxf(400.0, z.most * 0.10)
+		var full := maxf(900.0, z.most * 0.6) if z.kind != ZombieBody.K.BRUTE else maxf(400.0, z.most * 0.10) # (1.32.0: was all of it at every wave)
 		hurt(z.id, p, roundi(lerpf(full, full * 0.35, smoothstep(2.0, PH.PERK_BOOM_RADIUS, d))), false, mid, (mid - pos).normalized(), 1.0, Firefight.BY_GRENADE)
 	fight.game.tumble.blast(pos)
 	_boomed.rpc(p.global_position)
@@ -1212,7 +1293,8 @@ func knocked(p: Node) -> void:
 	p.perks = 0
 	p.max_health = int(fight.game.rule("health"))
 	p.down = true
-	fight.give(p, -1, Arsenal.PISTOL)
+	var side: int = p.gun_b if Arsenal.sidearm(p.gun_b) else p.gun_a if Arsenal.sidearm(p.gun_a) else Arsenal.PISTOL # (1.32.0) their own sidearm
+	fight.give(p, -1, side)
 	_write_laid()
 	_went_down.rpc(p.peer_id)
 	print("[PH] horde: %s goes down in wave %d" % [p.display_name, wave])
@@ -1248,8 +1330,6 @@ func _lying(delta: float) -> void:
 					break
 			if by != null:
 				fight.cancel_reload(by)
-			if by != null or int(d["by"]) != 0:
-				d["share"] = 0.0
 			d["by"] = by.peer_id if by != null else 0
 		if by != null:
 			d["share"] = float(d["share"]) + delta / (HELP if not Perks.has(by.perks, Perks.FRIEND) else HELP_FAST)
@@ -1257,6 +1337,7 @@ func _lying(delta: float) -> void:
 			d["share"] = float(d["share"]) + delta / SELF
 		else:
 			d["left"] = float(d["left"]) - delta
+			d["share"] = maxf(float(d["share"]) - delta * HELP_FADES, 0.0)
 		if float(d["share"]) >= 1.0:
 			_up(p, by)
 		elif float(d["left"]) <= 0.0:
@@ -1288,6 +1369,7 @@ func _up(p: Node, by: Node) -> void:
 	fight._shield[p.peer_id] = Time.get_ticks_msec() + 2200
 	if by != null:
 		by.taunts += 1
+		fight.work[by.peer_id] = int(fight.work.get(by.peer_id, 0)) + 10 # (1.32.0) XP for getting a friend up
 		fight._medal.rpc_id(by.peer_id, "You got %s up" % p.display_name, _pay(by, HELPED))
 	for z: Beast in beasts.values(): # (a little room)
 		if z.at.distance_to(p.global_position) < 2.6 and z.kind != ZombieBody.K.BRUTE:
@@ -1311,7 +1393,7 @@ func _bleed_out(p: Node) -> void:
 	p.down = false
 	p.health = 0
 	p.alive = false
-	p.cash = roundi(p.cash * 0.5)
+	p.cash = roundi(p.cash * (0.5 if wave < 10 else 0.7)) # (1.32.0: late in the game one bad wave costs less)
 	_gone.rpc(p.peer_id, p.global_position)
 	print("[PH] horde: %s has bled out" % p.display_name)
 
@@ -1330,6 +1412,8 @@ func record() -> String:
 
 
 func result() -> String:
+	if _escaped:
+		return "You got out after wave %d!" % wave
 	return "You survived %s" % ("all %d waves" % lasted() if lasted() > 1 else "the wave") if _made_it else "You made it to wave %d" % maxi(wave, 1)
 
 
@@ -1568,6 +1652,7 @@ func _process(delta: float) -> void:
 	_lay_floor()
 	if game.phase != PH.Phase.HUNTING:
 		return
+	_flare_look(delta)
 	_place(delta)
 	_few_t = _few_t + delta if rest == 0 and left > 0 and left <= 2 and seen.size() == left else 0.0
 	if DisplayServer.get_name() == "headless":
@@ -1814,9 +1899,88 @@ func signs(_me: Node) -> Array:
 		for s: Seen in seen.values():
 			if s.kind != ZombieBody.K.BRUTE:
 				out.append({"at": s.at + Vector3.UP * 2.1, "text": "The last one" if left == 1 else "One of the last", "color": Color(0.36, 0.5, 0.16), "letter": "Z", "sub": ""})
+	if way_out == 1 or hold > 0: # (1.32.0) the pickup
+		out.append({"at": pickup() + Vector3.UP * 1.6, "text": "Pickup" if hold == 0 else "Hold out here", "color": Color(0.95, 0.3, 0.2), "letter": "!",
+			"busy": true, "sub": "everybody here when the pause ends" if hold == 0 else "%d s" % hold})
 	out.append_array(shop.signs())
 	return out
 
 
 func draw_top(h: FightHud, me: Node) -> void:
 	HordeHud.draw(self, h, me)
+
+
+# ------------------------------------------------------------------ every screen: frenzies and the way out (1.32.0)
+
+@rpc("authority", "call_local", "reliable")
+func _frenzy_on(n: int) -> void:
+	Sfx.play_voice(fight.game, "vo_frenzy", 0.9)
+	if fight.game.hud:
+		fight.game.hud.fight.banner("Wave %d: frenzy! Only the fast ones" % n, Color(1.0, 0.55, 0.15))
+
+
+@rpc("authority", "call_local", "reliable")
+func _exfil_open() -> void:
+	Sfx.play_voice(fight.game, "vo_exfil", 1.2)
+	if fight.game.hud:
+		fight.game.hud.fight.banner("The pickup is here: all of you at it when the pause ends, and you get out", Color(0.95, 0.3, 0.2))
+
+
+@rpc("authority", "call_local", "reliable")
+func _hold_on() -> void:
+	Sfx.play_ui(fight.game, "wave_start", -3.0)
+	if fight.game.hud:
+		fight.game.hud.fight.banner("Hold out for %d seconds!" % roundi(EXFIL_HOLD), UiTheme.RED)
+
+
+@rpc("authority", "call_local", "reliable")
+func _out() -> void:
+	Sfx.play_voice(fight.game, "vo_escaped", 0.4)
+
+
+## The pickup's flare: a red light that sputters on the floor while it waits and while they hold out there.
+func _flare_look(delta: float) -> void:
+	var want := (way_out == 1 or hold > 0) and DisplayServer.get_name() != "headless"
+	if not want:
+		if _flare != null:
+			_flare.queue_free()
+			_flare = null
+		return
+	if _flare == null:
+		_flare = Node3D.new()
+		_flare.name = "Flare"
+		fight.game.add_child(_flare)
+		_flare.global_position = pickup() + Vector3.UP * 0.08
+		var stick := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.025
+		cyl.bottom_radius = 0.025
+		cyl.height = 0.24
+		stick.mesh = cyl
+		stick.rotation.z = PI * 0.5
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.85, 0.12, 0.08)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.25, 0.12)
+		mat.emission_energy_multiplier = 3.0
+		stick.material_override = mat
+		_flare.add_child(stick)
+		var l := OmniLight3D.new()
+		l.name = "Light"
+		l.light_color = Color(1.0, 0.28, 0.16)
+		l.omni_range = 9.0
+		l.shadow_enabled = false
+		l.position = Vector3(0, 0.35, 0)
+		_flare.add_child(l)
+		var hiss := AudioStreamPlayer3D.new()
+		hiss.stream = Sfx.stream("fuse_loop")
+		hiss.bus = Sfx.bus("Effects")
+		hiss.volume_db = -12.0
+		hiss.max_distance = 18.0
+		hiss.autoplay = true
+		_flare.add_child(hiss)
+	var light := _flare.get_node("Light") as OmniLight3D
+	light.light_energy = 2.6 + 0.9 * sin(Time.get_ticks_msec() * 0.031) * sin(Time.get_ticks_msec() * 0.017)
+	if randf() < delta * 14.0:
+		Fx.emit(fight.game, _flare.global_position + Vector3.UP * 0.05, Fx.bit_mesh("spark"), {"amount": 3, "life": 0.5, "dir": Vector3.UP, "spread": 35.0,
+			"vel": Vector2(0.6, 1.8), "ramp": [Color(1.0, 0.55, 0.3), Color(1.0, 0.2, 0.1, 0.0)]})

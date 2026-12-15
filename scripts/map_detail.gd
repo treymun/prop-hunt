@@ -712,6 +712,9 @@ static func _switches(b: Batch, d: Dictionary, boxes: Array, map_id: int) -> int
 				var ax := "x" if axis == "x" else "z"
 				_flat(b, Vector3(c.x, lv + 1.2, c.y), n3, ax, 0.085, 0.12, 0.012, Color(0.93, 0.92, 0.88), "painted")
 				_flat(b, Vector3(c.x, lv + 1.2, c.y), n3, ax, 0.022, 0.04, 0.02, Color(0.85, 0.84, 0.8), "painted")
+				var spots: Array = b.map.get_meta("switch_spots", []) # (1.32.0: MapSwitches makes a few of them work)
+				spots.append([Vector3(c.x, lv + 1.2, c.y), n3])
+				b.map.set_meta("switch_spots", spots)
 				n += 1
 	return n
 

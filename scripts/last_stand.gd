@@ -24,6 +24,8 @@ var hold := 0.0 # synced: s left of the head start, 0 = the fight is on
 var whole := PH.LAST_STAND_HEAD_START # this peer: how long that head start was when it began
 var spare := 0 # synced: second lives the hunters still have
 var coming := 0 # synced: hunters on their way into the round right now
+var rounds := PH.SNIPER_AMMO # synced: rounds in this duel's rifle (1.32.0: more against many hunters or vests, see `rifle_rounds`)
+var dry := false # synced: the rifle is empty and gone; the music and the duel's bars step down
 var call_at := 0 # this peer: msec of the next room call, 0 = none is due (the sniper's bar)
 var call := {} # this peer: the last call: "where", "at", "area" (a place near the sniper, not the room), "ms"
 var calls := 0 # this peer: how many this round
@@ -91,6 +93,19 @@ static func head_start(hunters := 1) -> float:
 	return maxf(float(Net.args.get("head-start", s)), 0.1)
 
 
+## Rounds for the rifle (1.32.0): never fewer than PH.SNIPER_AMMO, and always enough to drop every hunter on their feet
+## (a vest takes two) plus one to spare, so a big game or an infection is still a fair fight.
+static func rifle_rounds(hunters: Array, spare_lives: int) -> int:
+	var need := 0
+	var vests := 0
+	for h: Node in hunters:
+		var vest: bool = int(h.max_health) > PH.PLAYER_HEALTH
+		need += 2 if vest else 1
+		vests += 1 if vest else 0
+	need += spare_lives * (2 if vests > 0 else 1)
+	return maxi(PH.SNIPER_AMMO, need + 1)
+
+
 static func quiet_time() -> float:
 	return maxf(float(Net.args.get("call-quiet", PH.CALL_QUIET)), 1.0)
 
@@ -106,6 +121,8 @@ func reset() -> void:
 	hold = 0.0
 	spare = 0
 	coming = 0
+	rounds = PH.SNIPER_AMMO
+	dry = false
 	_quiet = 0.0
 	_told = false
 	_none = true
@@ -114,6 +131,7 @@ func reset() -> void:
 
 ## The last prop was just armed.
 func begin(p: Node, hunters: int) -> void:
+	dry = false
 	hold = head_start(hunters)
 	whole = hold
 	_quiet = quiet_time()
@@ -219,13 +237,18 @@ func over(winner: int, text: String) -> void:
 	print("[PH] duel: over after %.1f s (map %d, clock %.0f, %d hunters), sniper %d shots %d hits, hunters %d shots at the sniper of %d, second life %s, rifle %s, winner %s: %s" % [
 		(Time.get_ticks_msec() - int(_tally["ms"])) / 1000.0, game.map_id, _tally["clock"], _tally["hunters"], _tally["rifle"], game._snipes,
 		_tally["at"], _tally["all"], "used" if _tally["lone"] and not game._lone_hunter else "no",
-		"empty" if int(_tally["rifle"]) >= PH.SNIPER_AMMO else "loaded", PH.team_name(winner), text])
+		"empty" if int(_tally["rifle"]) >= rounds else "loaded", PH.team_name(winner), text])
 	var p := sniper()
 	if winner != PH.Team.NONE and p != null:
-		_last.merge({"won": winner, "who": str(p.display_name), "id": p.peer_id, "rounds": _rounds, "longest": _longest,
+		_last.merge({"won": winner, "who": str(p.display_name), "id": p.peer_id, "rounds": _rounds, "of": rounds, "longest": _longest,
 			"secs": lasted, "left": hunters_up() == 0, "twice": int(_tally["hunters"]) == 1}, true)
 		_ended.rpc(_last)
 	_tally = {}
+
+
+## m of the rifle's longest hit this round (1.32.0: an award card).
+func longest() -> int:
+	return _longest
 
 
 ## Hunters who are still on their feet.

@@ -26,6 +26,7 @@ var phase: int = PH.Phase.LOBBY:
 					Sfx.play_voice(self, "vo_hunt", 0.45)
 			if v == PH.Phase.HIDING and tumble != null:
 				tumble.restore()
+				_shuffle_clutter() # (after it: what fell over last round is home again first)
 			if v == PH.Phase.HIDING and hud and not gunning():
 				Sfx.play_voice(self, "vo_hide", 0.3)
 			if v == PH.Phase.ROUND_OVER or v == PH.Phase.MATCH_OVER or v == PH.Phase.LOBBY:
@@ -75,6 +76,20 @@ var night := false: # host setting: dark map, lamps lit, hunter flashlights
 		night = v
 		if changed and is_inside_tree() and _ready_to_build:
 			_rebuild_soon()
+var sky_auto := false # host setting (synced, 1.32.0): the sky changes by itself between rounds (`_roll_sky`)
+var _night_rounds := 0 # server: night rounds in a row the sky drew
+var clutter_seed := 0: # synced (1.32.0): this round's draw of which things trade places (ClutterShuffle), 0 = all at home
+	set(v):
+		var changed := v != clutter_seed
+		clutter_seed = v
+		if changed and _map != null and is_inside_tree():
+			_shuffle_clutter()
+var night_seed := 0: # synced: this round's draw of lit, dim and dark rooms at night (NightRooms; the start pair in its low 4 bits)
+	set(v):
+		var changed := v != night_seed
+		night_seed = v
+		if changed and night and _map != null and is_inside_tree():
+			NightRooms.apply(_map, map_id, v)
 var weather := 0: # host setting: 0 off, 1 rain, 2 snow (local particles follow each camera)
 	set(v):
 		var w := clampi(int(v), 0, PH.WEATHER_NAMES.size() - 1)
@@ -99,11 +114,17 @@ var match_rounds := PH.MATCH_ROUNDS # host setting: rounds per match
 var match_len := 0 # synced: how many rounds this match really has, so everyone hunts equally often (0 = not started)
 var last_stand_on := true # host setting: allow the Last Stand sniper
 var low_gravity := false # host setting: moon gravity for players and grenades
-var vote_counts := {} # map id -> votes this ROUND_OVER (server-published)
+var vote_counts := {} # map id -> votes this ROUND_OVER (server-published); at the end of a match: index into vote_options
+var party := -1 # synced (1.32.0): which game of the Party Mix this is (PH.PARTY), -1 = none
+var party_points := {} # synced (1.32.0): name -> party points so far
+var vote_options: Array = [] # synced (1.32.0): at the end of a match, the next game to vote for: [mode, map] each; [] = maps only
 var dedicated := false # true when the server has no local player
 var play: PlayOfRound # the film of the best moment
 var voice: VoiceChat # players hear each other by distance
 var mischief: Mischief # thrown voices and ghosts
+var pings: Pings # team pings (1.32.0)
+var switches: MapSwitches # light switches, the gym buzzer, glass doors (1.32.0)
+var lights_off := 0 # synced (1.32.0): the rooms whose light switch somebody turned off (MapSwitches.spots, one bit each)
 var jobs: PropJobs # points for daring, side jobs
 var kit: HunterKit # each hunter's extra tool
 var duel: LastStand # the last prop's rifle against the hunters: head start, room calls
@@ -217,6 +238,11 @@ func _ready() -> void:
 	dedicated = Net.dedicated
 	if multiplayer.is_server():
 		_autostart = int(Net.args.get("autostart", 0))
+		if Net.args.has("party"): # test hook (1.32.0): the Party Mix from the start
+			get_tree().create_timer(1.0).timeout.connect(func() -> void:
+				party = 0
+				party_points = {}
+				_party_game())
 		# The official/dedicated lobby counts down so friends can join before the round. A listen host's own
 		# autostart (practice bots) stays quick.
 		lobby_countdown = float(Net.args.get("lobby-countdown", -1.0 if dedicated else PH.LOBBY_AUTOSTART_DELAY))
@@ -280,6 +306,8 @@ func _ready() -> void:
 			low_gravity = vg is bool or str(vg).to_lower() not in ["0", "false", "off", "no"]
 		else:
 			low_gravity = Settings.host_low_gravity
+		# A sky fixed on the command line stays fixed (tests); --sky-auto switches it on for one.
+		sky_auto = Net.args.has("sky-auto") or (Settings.host_sky_auto and not Net.args.has("night") and not Net.args.has("weather"))
 		if Net.args.has("motd"): # `_` stands in for spaces on the command line
 			motd = str(Net.args["motd"]).replace("_", " ").strip_edges().substr(0, PH.MOTD_MAX_LENGTH)
 		else:
@@ -298,6 +326,18 @@ func _ready() -> void:
 	voice.name = "VoiceChat"
 	voice.game = self
 	add_child(voice)
+	pings = Pings.new()
+	pings.name = "Pings"
+	pings.game = self
+	add_child(pings)
+	switches = MapSwitches.new()
+	switches.name = "Switches"
+	switches.game = self
+	add_child(switches)
+	var fun := LobbyFun.new()
+	fun.name = "LobbyFun"
+	fun.game = self
+	add_child(fun)
 	mischief = Mischief.new()
 	mischief.name = "Mischief"
 	mischief.game = self
@@ -576,6 +616,10 @@ func _build_map() -> void:
 	Net.map_loading() # everybody builds it now, and nobody can answer meanwhile
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
+	if night:
+		NightRooms.apply(_map, map_id, night_seed)
+	ClutterShuffle.note(_map, map_id)
+	_shuffle_clutter()
 	if Net.args.has("slow-build"): # test hook (smoke SB): a slow PC, which says nothing for this many seconds more
 		print("[PH] %s: test - loading takes %s s longer" % [Net.local_name, Net.args["slow-build"]])
 		OS.delay_msec(int(float(Net.args["slow-build"]) * 1000.0))
@@ -627,16 +671,34 @@ func _mem_report() -> void:
 		int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0)])
 
 
+## Two synchronizers (1.32.0): one may change at most 64 values (Godot marks them in a 64-bit mask; with more, every screen
+## refused the updates as "too small" and saw nothing of the round). PhaseSync has the game's, FightSync the shooter modes'.
 func _add_phase_sync() -> void:
+	_add_sync("FightSync", Firefight.synced())
 	var cfg := SceneReplicationConfig.new()
-	for prop in Firefight.synced() + ["mode", "own_rules", "now_rules", "last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
-			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "dedicated", "lobby_host", "night", "low_gravity", "weather",
-			"motd", "Lobby:board", "Duel:hold", "Duel:spare", "Duel:coming"]:
+	for prop in ["mode", "own_rules", "now_rules", "last_stand_id", "phase", "time_left", "round_num", "status_text", "map_id", "hide_time", "hunt_time", "hunt_auto",
+			"players_per_hunter", "match_rounds", "match_len", "last_stand_on", "found_join", "infection", "vote_counts", "vote_options", "party", "party_points", "lights_off", "dedicated", "lobby_host", "night", "low_gravity", "weather", "sky_auto",
+			"motd", "night_seed", "clutter_seed", "Lobby:board", "Duel:hold", "Duel:spare", "Duel:coming", "Duel:rounds", "Duel:dry"]:
 		var np := NodePath(prop if ":" in prop else ".:" + prop)
 		cfg.add_property(np)
 		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	assert(cfg.get_properties().size() <= 64)
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "PhaseSync"
+	sync.replication_config = cfg
+	sync.delta_interval = 0.1
+	add_child(sync)
+
+
+func _add_sync(sync_name: String, props: Array) -> void:
+	var cfg := SceneReplicationConfig.new()
+	for prop: String in props:
+		var np := NodePath(prop)
+		cfg.add_property(np)
+		cfg.property_set_replication_mode(np, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	assert(props.size() <= 64)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = sync_name
 	sync.replication_config = cfg
 	sync.delta_interval = 0.1
 	add_child(sync)
@@ -856,6 +918,8 @@ func _update_music_layers(kind: String) -> void:
 func _update_last_stand_music() -> void:
 	if phase != PH.Phase.HUNTING or not last_stand_on:
 		_stop_last_stand_music()
+	elif duel.dry: # the rifle is empty and gone: the duel is over, the hunt goes on
+		_fade_last_stand_music()
 	elif last_stand_id != 0 and not duel.waits():
 		# last_stand_id == 0 while hunting can just mean the sync hasn't arrived yet; the
 		# reliable laststand notification may already have started the loop - don't stop it.
@@ -867,6 +931,20 @@ func _play_last_stand_music() -> void:
 		return
 	_last_stand_music.play()
 	print("[PH] %s: Last Stand music starts" % Net.local_name)
+
+
+func _fade_last_stand_music() -> void:
+	if _last_stand_music == null or not _last_stand_music.playing or _last_stand_music.has_meta("fading"):
+		return
+	_last_stand_music.set_meta("fading", true)
+	var was := _last_stand_music.volume_db
+	var tw := create_tween()
+	tw.tween_property(_last_stand_music, "volume_db", was - 30.0, 2.0)
+	tw.tween_callback(func() -> void:
+		_last_stand_music.stop()
+		_last_stand_music.volume_db = was
+		_last_stand_music.remove_meta("fading"))
+	print("[PH] %s: Last Stand music fades (the rifle is empty)" % Net.local_name)
 
 
 func _stop_last_stand_music() -> void:
@@ -907,6 +985,8 @@ func _spawn_grenade(data: Variant) -> Node:
 	if DisplayServer.get_name() != "headless":
 		g.add_child(GrenadeLook.make(thrower, Grenade.R))
 	g.vel = data["vel"]
+	if DisplayServer.get_name() != "headless" and int(data.get("kind", 0)) > 0:
+		GrenadeLook.tint(g.get_node("Look"), int(data["kind"]))
 	if thrower:
 		g.skip = [thrower.get_rid()]
 	var cfg := SceneReplicationConfig.new()
@@ -1020,7 +1100,125 @@ func gunning() -> bool:
 
 ## May the next map be voted for right now?
 func voting() -> bool:
-	return phase == PH.Phase.ROUND_OVER or (phase == PH.Phase.MATCH_OVER and gunning())
+	return phase == PH.Phase.ROUND_OVER or (phase == PH.Phase.MATCH_OVER and (gunning() or not vote_options.is_empty()))
+
+
+## How many there are to vote for right now (keys 1-6).
+func vote_choices() -> int:
+	return vote_options.size() if not vote_options.is_empty() else mini(6, MapBuilder.count())
+
+
+## Anybody who runs the match (1.32.0): Party Mix on or off.
+func ask_party(on: bool) -> void:
+	_party_request.rpc_id(1, on)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _party_request(on: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var who := multiplayer.get_remote_sender_id()
+	if who != 1 and who != lobby_host and who != 0:
+		return
+	if not on:
+		if party >= 0:
+			party = -1
+			party_points = {}
+			_feed.rpc("The Party Mix is off")
+		return
+	if phase != PH.Phase.LOBBY:
+		_feed.rpc("The Party Mix starts in the lobby, between games")
+		return
+	party = 0
+	party_points = {}
+	_feed.rpc("Party Mix: %s" % " > ".join(PH.PARTY.map(func(e: Array) -> String: return str(e[3]))))
+	print("[PH] party mix on")
+	_party_game()
+
+
+## Server: the next game of the Party Mix, on a map drawn for it.
+func _party_game() -> void:
+	var e: Array = PH.PARTY[party]
+	mode = int(e[0])
+	_dark_mode = false
+	var maps := range(MapBuilder.count())
+	if maps.size() > 1:
+		maps.erase(map_id)
+	var m: int = maps[randi() % maps.size()]
+	if bool(e[1]) != night and mode != PH.Mode.ZOMBIES:
+		_change_night(bool(e[1]))
+	elif mode == PH.Mode.ZOMBIES:
+		_night_for_mode()
+	_change_map(m, true)
+	_feed.rpc("Party Mix, game %d of %d: %s on %s" % [party + 1, PH.PARTY.size(), e[3], MapBuilder.map_name(m)])
+	_party_said.rpc(party, false)
+	print("[PH] party mix: game %d, %s on %s" % [party + 1, e[3], MapBuilder.map_name(m)])
+
+
+## Server, as a game of the Party Mix ends: the best of it get their party points.
+func _party_score() -> void:
+	if party < 0:
+		return
+	var them := all_players().filter(func(p: Node) -> bool: return p.team != PH.Team.NONE or p.score > 0)
+	them.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
+	var pts := party_points.duplicate()
+	for i in mini(them.size(), PH.PARTY_POINTS.size()):
+		var n: String = them[i].display_name
+		pts[n] = int(pts.get(n, 0)) + int(PH.PARTY_POINTS[i])
+	party_points = pts
+	_feed.rpc("Party points: %s" % party_line())
+
+
+## "Ada 8, Bo 5, Cy 2": best first.
+func party_line() -> String:
+	var names := party_points.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return int(party_points[a]) > int(party_points[b]))
+	return ", ".join(names.map(func(n: String) -> String: return "%s %d" % [n, int(party_points[n])]))
+
+
+func _party_done() -> void:
+	var names := party_points.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return int(party_points[a]) > int(party_points[b]))
+	var champ: String = names[0] if not names.is_empty() else ""
+	if champ != "":
+		_feed.rpc("The Party Mix champion: %s with %d party points!" % [champ, int(party_points[champ])])
+		print("[PH] party mix over, champion %s" % champ)
+		_party_champion.rpc(champ, party_line())
+	party = -1
+	party_points = {}
+
+
+@rpc("authority", "call_local", "reliable")
+func _party_said(n: int, _last: bool) -> void:
+	Sfx.play_voice(self, "vo_party", 0.6)
+	if hud:
+		hud.notice("Party Mix, game %d of %d: %s" % [n + 1, PH.PARTY.size(), PH.PARTY[clampi(n, 0, PH.PARTY.size() - 1)][3]])
+
+
+@rpc("authority", "call_local", "reliable")
+func _party_champion(champ: String, line: String) -> void:
+	Sfx.play_voice(self, "vo_champion", 0.6)
+	Sfx.play_ui(self, "win", -4.0)
+	if hud:
+		hud.notice("Party Mix champion: %s!  (%s)" % [champ, line])
+
+
+## Server, at the end of a match (1.32.0): what the players may vote for next. The same game on two other maps, and four other
+## games, each on a map drawn for it; who is here decides (a mode that needs more players than there are is left out).
+func _next_games() -> Array:
+	var here := all_players().size()
+	var now := fight.mode if gunning() else mode
+	var maps := range(MapBuilder.count())
+	maps.erase(map_id)
+	maps.shuffle()
+	var out: Array = []
+	for m: int in maps.slice(0, 2):
+		out.append([now, m])
+	var others := range(PH.MODE_NAMES.size()).filter(func(k: int) -> bool: return k != now and here >= PH.MODE_LEAST[k])
+	others.shuffle()
+	for k: int in others.slice(0, 6 - out.size()):
+		out.append([k, randi() % MapBuilder.count()])
+	return out
 
 
 ## How many players the next round needs.
@@ -1130,6 +1328,10 @@ func rules_chosen() -> void:
 ## Server: a round of `what` begins: it keeps these rules until it is over.
 func _take_rules(what: int) -> void:
 	now_rules = MatchRules.only(own_rules, what)
+	if party >= 0 and int(PH.PARTY[party][0]) == what: # (1.32.0) the Party Mix keeps every game short
+		var brisk: Dictionary = PH.PARTY[party][2]
+		for k: String in brisk:
+			now_rules[k] = brisk[k]
 	var told := MatchRules.told(what, now_rules)
 	print("[PH] rules: %s" % ("the standard ones" if told.is_empty() else ", ".join(told)))
 	if not told.is_empty() and what == 0: # (a fight shows them during its countdown)
@@ -1223,6 +1425,10 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 			weather = clampi(int(value), 0, PH.WEATHER_NAMES.size() - 1)
 			Settings.host_weather = weather
 			_feed.rpc("Weather: %s" % PH.weather_name(weather))
+		"sky_auto":
+			sky_auto = bool(value)
+			Settings.host_sky_auto = sky_auto
+			_feed.rpc("The sky changes by itself: %s" % ("on, from the next round" if sky_auto else "off"))
 		"low_gravity":
 			low_gravity = bool(value)
 			Settings.host_low_gravity = low_gravity
@@ -1286,6 +1492,28 @@ func _night_for_mode() -> void:
 		_pending_night = 1 if want else 0
 
 
+## Server, between two rounds while the sky changes by itself (1.32.0): night in about a third of the rounds and never twice
+## in a row, rain or snow in about one round of five. A map change and a sky change are one build (both are set here, before it).
+func _roll_sky() -> void:
+	var dark := _night_rounds == 0 and randf() < PH.SKY_NIGHT_CHANCE
+	_night_rounds = _night_rounds + 1 if dark else 0
+	var wet := PH.WEATHER_OFF
+	if randf() < PH.SKY_WEATHER_CHANCE:
+		wet = PH.WEATHER_SNOW if randf() < 0.35 else PH.WEATHER_RAIN
+	print("[PH] the sky changes by itself: %s, %s" % ["night" if dark else "day", PH.weather_name(wet)])
+	if dark != night or wet != weather:
+		_feed.rpc("Next round: %s%s" % ["night" if dark else "day", "" if wet == PH.WEATHER_OFF else ", " + PH.weather_name(wet)])
+	weather = wet
+	_change_night(dark)
+
+
+## Every peer: the round's things in their places (ClutterShuffle; prop hunt only, the shooters keep the map as built).
+func _shuffle_clutter() -> void:
+	var moved := ClutterShuffle.apply(_map, clutter_seed if not gunning() else 0)
+	if moved > 0:
+		print("[PH] %s: %d things trade places this round (draw %d)" % [Net.local_name, moved, clutter_seed])
+
+
 func _change_night(on: bool) -> void:
 	if on == night:
 		return
@@ -1341,6 +1569,10 @@ func _update_weather_fx() -> void:
 		_weather_fx.visible = false
 		return
 	_weather_fx.visible = true
+	if _weather_audio and _weather_audio.playing: # (1.32.0) under a roof the rain is a muffled drumming, outside it is all around
+		var inside := NightRooms.indoors(map_id, cam.global_position)
+		var want := PH.RAIN_VOLUME_DB - (PH.RAIN_INDOORS_DB if inside else 0.0)
+		_weather_audio.volume_db = move_toward(_weather_audio.volume_db, want, get_process_delta_time() * 18.0)
 	var height := PH.WEATHER_RAIN_HEIGHT if weather == PH.WEATHER_RAIN else PH.WEATHER_SNOW_HEIGHT
 	_weather_fx.global_position = cam.global_position + Vector3(0, height, 0)
 	# The roof map moves in 1 m steps (it re-renders only when it moves).
@@ -1543,6 +1775,9 @@ func start_round() -> void:
 	if Net.args.has("spawn-pair"): # test hook
 		pick = clampi(int(Net.args["spawn-pair"]), 0, pairs.size() - 1)
 	_last_spawn_pair = pick
+	lights_off = 0 # (1.32.0) a new round: every switch on again
+	night_seed = (randi() % 0x3ffffff) * 16 + mini(pick, 15) # a fresh draw of the night's rooms, where they start is lit
+	clutter_seed = 0 if Net.args.has("no-shuffle") else randi() % 0x7ffffffe + 1 # (smoke runs that need the same room every time)
 	var props_n := n - hunters
 	_round_hunt = PH.auto_hunt_time(MapBuilder.hunt_time(map_id), props_n) if hunt_auto else hunt_time
 	print("[PH] hunt time: %d s (%s)" % [roundi(_round_hunt), ("%s %d s + %d s for %s" % [MapBuilder.map_name(map_id),
@@ -1606,6 +1841,7 @@ func start_round() -> void:
 
 ## Server: the next round is one of the shooter modes (Firefight does the rest).
 func _start_fight(players: Array) -> void:
+	lights_off = 0
 	_match_done = false
 	_saved_scores.clear()
 	_reset_match_stats()
@@ -1638,9 +1874,20 @@ func fight_over(text: String) -> void:
 	_match_done = true
 	_votes.clear()
 	vote_counts = {}
+	_party_score()
+	vote_options = _next_games() if party < 0 else []
 	_over_t = 0.0
-	_over_film = 0.0
-	_set_phase(PH.Phase.MATCH_OVER, float(Net.args.get("over-time", PH.FIGHT_OVER_TIME)))
+	_over_film = play.choose(0.0) if fight.mode != PH.Mode.ZOMBIES else 0.0 # (1.32.0) the play of the match
+	if _over_film > 0.0:
+		_film_only.rpc()
+	_set_phase(PH.Phase.MATCH_OVER, float(Net.args.get("over-time", PH.FIGHT_OVER_TIME)) + _over_film)
+
+
+## Everyone (1.32.0): the end of a shooter game shows the play of the match first, no tour of hiding places.
+@rpc("authority", "call_local", "reliable")
+func _film_only() -> void:
+	if moments:
+		moments.begin([], true)
 
 
 func _set_phase(p: int, duration: float) -> void:
@@ -1694,6 +1941,8 @@ func _end_round(winner: int, text: String) -> void:
 			if p.team != PH.Team.NONE:
 				var won: bool = p.team == winner and not (winner == PH.Team.HUNTER and _converted.has(p.peer_id))
 				_earned.rpc_id(p.peer_id, Progress.XP_PLAYED + Progress.XP_POINT * maxi(round_points(p), 0) + (Progress.XP_WON if won else 0))
+				_record.rpc_id(p.peer_id, {"won": won, "finds": int(_round_finds.get(p.peer_id, 0)),
+					"snipe": duel.longest() if p.peer_id == last_stand_id else 0})
 	# Recap lines under the headline.
 	var lines := PackedStringArray([text])
 	if _round_had_props:
@@ -1762,6 +2011,8 @@ func _end_round(winner: int, text: String) -> void:
 		_match_done = true
 		_votes.clear()
 		vote_counts = {}
+		_party_score()
+		vote_options = _next_games() if party < 0 else []
 		_over_t = 0.0
 		_over_film = film
 		_set_phase(PH.Phase.MATCH_OVER, PH.MATCH_SUMMARY_TIME + film + _head_time() - RoundMoments.HEADLINE)
@@ -1796,7 +2047,7 @@ func _round_award_list() -> Array:
 		if p == null or (p.team != PH.Team.PROP and not _converted.has(p.peer_id)):
 			continue
 		var t := float(_round_survival[id])
-		if t > hider_t:
+		if t > hider_t or (t == hider_t and hider != null and randf() < 0.5): # (ties: not always whoever came first, 1.32.0)
 			hider_t = t
 			hider = p
 	if hider and hider_t >= 0.5:
@@ -1809,7 +2060,7 @@ func _round_award_list() -> Array:
 		if p == null:
 			continue
 		var n := int(_round_finds[id])
-		if n > most_finds:
+		if n > most_finds or (n == most_finds and shooter != null and randf() < 0.5):
 			most_finds = n
 			shooter = p
 	if shooter and most_finds > 0:
@@ -1822,7 +2073,7 @@ func _round_award_list() -> Array:
 		if p == null:
 			continue
 		var n := int(_round_taunts[id])
-		if n > most_taunts:
+		if n > most_taunts or (n == most_taunts and loud != null and randf() < 0.5):
 			most_taunts = n
 			loud = p
 	if loud and most_taunts > 0:
@@ -1835,12 +2086,28 @@ func _round_award_list() -> Array:
 		if p == null:
 			continue
 		var n := int(_round_clone_fooled[id])
-		if n > most_fooled:
+		if n > most_fooled or (n == most_fooled and decoy != null and randf() < 0.5):
 			most_fooled = n
 			decoy = p
 	if decoy and most_fooled > 0:
 		awards.append({"award": "decoy_master", "title": "Decoy master", "name": decoy.display_name,
 			"detail": "fooled a hunter with a fake" if most_fooled == 1 else "fooled hunters %d times" % most_fooled})
+	# (1.32.0) a prop that lived through a hunter standing right next to it, and the Last Stand's longest shot
+	var close: Node = null
+	var close_t := PH.CLOSE_CALL_LEAST
+	for id in _round_close:
+		var p: Node = get_player(int(id))
+		var t := float(_round_close[id])
+		if p != null and p.alive and p.team == PH.Team.PROP and (t > close_t or (is_equal_approx(t, close_t) and close != null and randf() < 0.5)):
+			close_t = t
+			close = p
+	if close:
+		awards.append({"award": "close_call", "title": "Closest call", "name": close.display_name,
+			"detail": "a hunter right there for %d s" % roundi(close_t)})
+	var sniper := duel.sniper()
+	if sniper != null and duel.longest() >= PH.LONG_SNIPE_LEAST:
+		awards.append({"award": "long_snipe", "title": "Longest snipe", "name": sniper.display_name,
+			"detail": "%d m" % duel.longest()})
 	return awards
 
 
@@ -1940,6 +2207,7 @@ func _reset_match_stats() -> void:
 
 
 func _return_to_lobby() -> void:
+	var was_done := _match_done # (1.32.0: the Party Mix goes on after a whole game)
 	if gunning():
 		fight.stop()
 	now_rules = {}
@@ -1957,10 +2225,28 @@ func _return_to_lobby() -> void:
 		match_len = 0
 		_match_done = false
 		print("[PH] match over: scores reset, hunter turns reset")
-	if _pending_map >= 0: # host force beats the vote
+	var partying := party >= 0 and was_done
+	if partying: # (1.32.0) the Party Mix goes on by itself
+		party += 1
+		if party >= PH.PARTY.size():
+			_party_done()
+		else:
+			_party_game()
+	elif _pending_map >= 0: # host force beats the vote
 		var forced := _pending_map
 		_pending_map = -1
 		_change_map(forced)
+	elif not vote_options.is_empty() and not _votes.is_empty(): # (1.32.0) the end of a match: the next game and its map
+		var won := _pick_vote_winner()
+		var pick: Array = vote_options[clampi(won, 0, vote_options.size() - 1)]
+		_feed.rpc("Vote: %s on %s wins!" % [PH.MODE_NAMES[int(pick[0])], MapBuilder.map_name(int(pick[1]))])
+		print("[PH] the vote picked %s on %s" % [PH.MODE_NAMES[int(pick[0])], MapBuilder.map_name(int(pick[1]))])
+		if int(pick[0]) != mode: # (not saved as the host's own choice: that stays theirs)
+			mode = int(pick[0])
+			_feed.rpc("Next game: %s" % PH.MODE_NAMES[mode])
+			_night_for_mode()
+		if int(pick[1]) != map_id:
+			_change_map(int(pick[1]), true)
 	elif not _votes.is_empty():
 		var winner := _pick_vote_winner()
 		if winner >= 0:
@@ -1971,6 +2257,9 @@ func _return_to_lobby() -> void:
 		var next := (map_id + randi_range(1, MapBuilder.count() - 1)) % MapBuilder.count()
 		_feed.rpc("No map votes - next map: %s" % MapBuilder.map_name(next))
 		_change_map(next, true)
+	vote_options = []
+	if sky_auto and mode != PH.Mode.ZOMBIES and _pending_night < 0:
+		_roll_sky()
 	if _pending_night >= 0: # night was toggled mid-round; rebuild now that the round is over
 		var want_night := _pending_night == 1
 		_pending_night = -1
@@ -2048,11 +2337,12 @@ func _vote_request(id: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not Net.players.has(sender):
 		return
-	if id < 0 or id >= MapBuilder.count() or id >= 6: # keys 1-6
+	if id < 0 or id >= vote_choices(): # keys 1-6
 		return
 	_votes[sender] = id
 	_publish_votes()
-	print("[PH] %s voted for %s" % [Net.player_name(sender), MapBuilder.map_name(id)])
+	print("[PH] %s voted for %s" % [Net.player_name(sender), MapBuilder.map_name(id) if vote_options.is_empty()
+		else "%s on %s" % [PH.MODE_NAMES[int(vote_options[id][0])], MapBuilder.map_name(int(vote_options[id][1]))]])
 
 
 func _publish_votes() -> void:
@@ -2074,6 +2364,15 @@ func _earned(amount: int) -> void:
 	print("[PH] %s: +%d experience (level %d)" % [Net.local_name, amount, Progress.level()])
 	if hud:
 		hud.earned(from, Progress.xp)
+
+
+## Everyone, for their own career (1.32.0): what this round or match adds to the records in the Locker.
+@rpc("authority", "call_local", "reliable")
+func _record(rec: Dictionary) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not Progress.active():
+		return
+	Progress.note(rec)
+	Progress.save()
 
 
 func round_points(p: Node) -> int:
@@ -2198,8 +2497,8 @@ func _far_from(space: PhysicsDirectSpaceState3D, foe: Vector3) -> Vector3:
 ## Server, before a round: how long this match is, so that everyone gets the same number of hunter turns
 ## (1.27.0). A number given on the command line (--rounds) is kept as it is.
 func _settle_match_length(players: Array, hunters: int) -> void:
-	var len_now := match_rounds
-	if not Net.args.has("rounds") and not _infected_round:
+	var len_now := match_rounds if party < 0 else PH.PARTY_ROUNDS
+	if party < 0 and not Net.args.has("rounds") and not _infected_round:
 		var turns: Array = []
 		for p in players:
 			turns.append(int(_times_hunter.get(p.display_name, 0)))
@@ -2253,12 +2552,14 @@ func _start_last_stand(solo := false) -> void:
 		if p.alive and p.team == PH.Team.PROP:
 			last_stand_id = p.peer_id
 			p.armed = true
-			p.ammo = PH.SNIPER_AMMO
+			var up := all_players().filter(func(q: Node) -> bool: return q.alive and q.team == PH.Team.HUNTER)
+			duel.rounds = LastStand.rifle_rounds(up, duel.spare)
+			p.ammo = duel.rounds
 			p.server_set_max_health(PH.PLAYER_HEALTH, true) # a full-size fighter, whatever it was hiding as
 			time_left = LastStand.clock(time_left, solo)
 			var tag := "SOLO LAST STAND" if solo else "LAST STAND"
-			print("[PH] %s: %s is armed (rifle %d/%d), %d/%d hp" % [tag, p.display_name, PH.SNIPER_AMMO,
-				PH.SNIPER_AMMO, p.health, p.max_health])
+			print("[PH] %s: %s is armed (rifle %d/%d), %d/%d hp" % [tag, p.display_name, duel.rounds,
+				duel.rounds, p.health, p.max_health])
 			duel.begin(p, all_players().filter(func(q: Node) -> bool: return q.alive and q.team == PH.Team.HUNTER).size())
 			_feed.rpc("LAST STAND! %s is the last %s and got a sniper rifle!" % [p.display_name,
 				"survivor" if _infected_round else "prop"])
@@ -2275,9 +2576,10 @@ func _disarm_empty_sniper(peer_id: int) -> void:
 	if p == null or not p.alive or not p.armed or p.ammo > 0 or phase != PH.Phase.HUNTING:
 		return
 	p.armed = false
+	duel.dry = true
 	p.last_taunt_ms = Time.get_ticks_msec() # hiding again: the quiet clock starts now, not from before the rifle
 	p.server_set_max_health(prop_health(p.current_form()))
-	print("[PH] %s is out of rifle rounds - a prop again as a %s (%d/%d hp)" % [p.display_name,
+	print("[PH] %s is out of rifle rounds - a prop again as a %s (%d/%d hp), and runs" % [p.display_name,
 		PropLibrary.prop_name(p.current_form()), p.health, p.max_health])
 	_notify.rpc_id(p.peer_id, "sniper_empty")
 	_feed.rpc("[sniper] %s is out of rounds and went back into hiding!" % p.display_name)
@@ -2394,6 +2696,8 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 	var shotgun: bool = not sniper and weapon == 1
 	if shooter.team != PH.Team.HUNTER and not sniper:
 		return
+	if not sniper:
+		jobs.shot_from(shooter)
 	if sniper and shooter.ammo <= 0:
 		print("[PH] %s: sniper is empty" % shooter.display_name)
 		return
@@ -2421,7 +2725,7 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 		shooter.ak_ammo -= 1
 	if sniper:
 		shooter.ammo -= 1
-		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, PH.SNIPER_AMMO - shooter.ammo, PH.SNIPER_AMMO])
+		print("[PH] %s: sniper shot %d/%d" % [shooter.display_name, duel.rounds - shooter.ammo, duel.rounds])
 		if shooter.ammo <= 0: # an empty rifle is dead weight: drop it and hide again
 			get_tree().create_timer(PH.SNIPER_EMPTY_DISARM).timeout.connect(_disarm_empty_sniper.bind(shooter.peer_id))
 		_sniper_reveal.rpc(shooter.global_position) # firing reveals the sniper to the hunters
@@ -2458,11 +2762,15 @@ func handle_shot(shooter: Node, origin: Vector3, dir: Vector3, weapon := 0) -> v
 					_feed.rpc("[sniper] %s sniped %s!" % [shooter.display_name, c.display_name], "snipe")
 					play.note_kill(shooter, c, "rifle")
 				else:
-					duel.note_hit() # (the vest took it)
+					duel.note_hit() # (the vest took it: the sniper sees what is left, 1.32.0)
+					_health_tag.rpc_id(shooter.peer_id, c.peer_id, c.health, c.max_health)
+					_notify.rpc_id(shooter.peer_id, "vest_hit:%d" % c.health)
+					print("[PH] %s's vest took the sniper's round, %d hp left" % [c.display_name, c.health])
 		elif c is PlayerScript and c.alive and c.team == PH.Team.PROP:
 			hit_prop = true
 			_hit_puff.rpc(to, c.peer_id, to - origin)
-			shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
+			if not c.armed: # (1.32.0) the sniper fights back: hitting it is no free health
+				shooter.server_heal(PH.HUNTER_HEAL_ON_HIT)
 			_notify.rpc_id(shooter.peer_id, "hitmarker")
 			_notify.rpc_id(c.peer_id, "hurt")
 			_hit_knockback.rpc_id(c.peer_id, to - origin)
@@ -2555,18 +2863,26 @@ func _fire_shotgun(shooter: Node, origin: Vector3, dir: Vector3) -> void:
 			prop_nodes[id] = c
 			if not puff_at.has(id):
 				puff_at[id] = hit["position"]
-			prop_pellets += 1
+			if not c.armed: # (the sniper heals nobody, 1.32.0)
+				prop_pellets += 1
 		elif c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 			decoy_hits += 1
 			if not knocked.has(c):
-				knocked[c] = [hit["position"], Vector3.ZERO]
+				knocked[c] = [hit["position"], Vector3.ZERO, hit["normal"]]
 			knocked[c][1] += (hit["position"] - origin).normalized() * Tumble.PELLET
 			if fake_at == Vector3.INF:
 				fake_at = c.global_position
 			if c.is_in_group("clone") and c.has_meta("owner_id"):
 				clone_fooled[int(c.get_meta("owner_id"))] = true
+				_pay_clone(c)
 	for c in knocked:
 		tumble.shot(c, knocked[c][0], knocked[c][1])
+		if not c.has_meta("sprayed"): # (1.32.0) the shotgun marks a fake for the hunters too, as the AK does
+			c.set_meta("sprayed", true)
+			for hunter in all_players():
+				if hunter.team == PH.Team.HUNTER:
+					_spray_tag.rpc_id(hunter.peer_id, str(c.get_path()), knocked[c][0], knocked[c][2])
+			print("[PH] decoy sprayed (shotgun)")
 	var hit_any := false
 	for owner_id in clone_fooled:
 		_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
@@ -2686,6 +3002,19 @@ func note_round_taunt(id: int) -> void:
 	_round_taunts[id] = int(_round_taunts.get(id, 0)) + 1
 
 
+## The disguise puff this screen shows for `p` (1.32.0): its own from the locker, but plain dust to a hunter
+## who still hunts, like the hat (a puff must not say who that is).
+func puff_seen(p: Node) -> int:
+	var me := local_player()
+	if p == null or (me != null and me.team == PH.Team.HUNTER and me.alive and p.team == PH.Team.PROP and not gunning()):
+		return 0
+	return Progress.puff_in(p.wear)
+
+
+func round_taunts(id: int) -> int:
+	return int(_round_taunts.get(id, 0))
+
+
 func _note_hit(id: int) -> void:
 	_round_hits[id] = int(_round_hits.get(id, 0)) + 1
 
@@ -2705,9 +3034,20 @@ func _note_clone_fooled(decoy: Node) -> void:
 		return
 	var owner_id := int(decoy.get_meta("owner_id"))
 	_round_clone_fooled[owner_id] = int(_round_clone_fooled.get(owner_id, 0)) + 1
-	var owner := get_player(owner_id)
-	if owner:
-		print("[PH] %s: a decoy clone fooled a hunter" % owner.display_name)
+	_pay_clone(decoy)
+
+
+## Server (1.32.0): the first time a hunter shoots a prop's decoy clone, its maker gets the point a thrown voice gets.
+func _pay_clone(clone: Node) -> void:
+	if clone.has_meta("paid"):
+		return
+	clone.set_meta("paid", true)
+	var owner := get_player(int(clone.get_meta("owner_id")))
+	if owner == null or not owner.alive or not owner.is_prop_now():
+		return
+	owner.score += PH.SCORE_LURE
+	print("[PH] %s: a decoy clone fooled a hunter (+%d)" % [owner.display_name, PH.SCORE_LURE])
+	_notify.rpc_id(owner.peer_id, "lured")
 
 
 ## Server: a hunter shot a fake prop because of this player's thrown voice or haunting.
@@ -2764,28 +3104,36 @@ func use_clone(p: Node) -> void:
 	print("[PH] %s dropped a decoy clone (%s)" % [p.display_name, PropLibrary.prop_name(p.current_form())])
 
 
-## Server: a hunter throws a grenade. The server owns its flight and the fuse.
-func throw_grenade(hunter: Node) -> void:
+## Server: a hunter throws a grenade. The server owns its flight and the fuse. `kind` (1.32.0): 0 a frag, 1 a smoke
+## grenade, 2 a flashbang (Bomb's buy menu, kept in Player.gear: BuyMenu.SMOKE / FLASH_ONE).
+func throw_grenade(hunter: Node, kind := 0) -> void:
 	if phase != PH.Phase.HUNTING or not hunter.alive or hunter.team != PH.Team.HUNTER:
 		return
-	if hunter.grenades_left <= 0 or duel.holding():
+	if duel.holding() or (kind == 0 and hunter.grenades_left <= 0) or (kind == 1 and not hunter.gear & BuyMenu.SMOKE) \
+			or (kind == 2 and BuyMenu.flashes(hunter) <= 0) or kind < 0 or kind > 2:
 		return
 	var fighting := gunning()
 	if fighting and (hunter.down or hunter.shielded and phase != PH.Phase.HUNTING):
 		return
-	hunter.grenades_left -= 1
+	match kind:
+		0:
+			hunter.grenades_left -= 1
+		1:
+			hunter.gear &= ~BuyMenu.SMOKE
+		2:
+			hunter.gear -= BuyMenu.FLASH_ONE
 	var dir: Vector3 = -hunter.camera.global_transform.basis.z
 	var pos: Vector3 = hunter.camera.global_position + dir * 0.6 - Vector3.UP * 0.15
 	var vel: Vector3 = dir * (PH.FIGHT_GRENADE_SPEED if fighting else PH.GRENADE_THROW_SPEED) + Vector3.UP * PH.GRENADE_THROW_UP
 	_grenade_seq += 1
-	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel, "by": hunter.peer_id}) as Node3D
-	get_tree().create_timer(PH.FIGHT_GRENADE_FUSE if fighting else PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id))
-	print("[PH] %s threw a grenade (%d left)" % [hunter.display_name, hunter.grenades_left])
+	var g := grenade_spawner.spawn({"id": _grenade_seq, "pos": pos, "vel": vel, "by": hunter.peer_id, "kind": kind}) as Node3D
+	get_tree().create_timer(PH.FIGHT_GRENADE_FUSE if fighting else PH.GRENADE_FUSE).timeout.connect(_explode_grenade.bind(g, hunter.peer_id, kind))
+	print("[PH] %s threw a %s (%d left)" % [hunter.display_name, ["grenade", "smoke grenade", "flashbang"][kind], hunter.grenades_left])
 
 
 ## Server: the grenade went off. Damage props in the radius with falloff; if the blast only
 ## caught world decoys, the thrower takes a small penalty instead.
-func _explode_grenade(g: Node3D, thrower_id: int) -> void:
+func _explode_grenade(g: Node3D, thrower_id: int, kind := 0) -> void:
 	if not multiplayer.is_server() or not is_instance_valid(g):
 		return
 	var pos := g.global_position
@@ -2793,6 +3141,12 @@ func _explode_grenade(g: Node3D, thrower_id: int) -> void:
 	if duel.holding(): # a Last Stand began while it was in the air
 		_grenade_fizzle.rpc(pos)
 		print("[PH] grenade fizzled (head start)")
+		return
+	if kind == 1:
+		_smoke_fx.rpc(pos)
+		return
+	if kind == 2:
+		_flash_fx.rpc(pos)
 		return
 	_grenade_fx.rpc(pos)
 	if gunning():
@@ -3297,8 +3651,16 @@ func _notify(kind: String) -> void:
 			if hud:
 				hud.notice("You're a hunter now. Find the rest!")
 		"sniper_empty":
+			var me: Node = local_player()
+			if me:
+				me.empty_rifle_burst()
 			if hud:
-				hud.notice("Out of rounds - the rifle is gone. You're a prop again: hide!")
+				hud.notice("Out of rounds - the rifle is gone. Run and hide!")
+			Sfx.play_ui(self, "boost", -4.0)
+		_ when kind.begins_with("vest_hit:"):
+			Sfx.play_ui(self, "break_ceramic", -5.0) # (the plates crack)
+			if hud:
+				hud.notice("Vest shattered! (%s HP left)" % kind.get_slice(":", 1))
 		"laststand_late": # whoever was found last saw the own film first: the short version
 			Sfx.play_ui(self, "laststand", -8.0)
 			_play_last_stand_music()
@@ -3352,7 +3714,7 @@ func _add_clone(owner_id: int, form: int, pos: Vector3, yaw: float, split := fal
 			tw.tween_property(vis, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		if owner_p and owner_p.prop_anim:
 			owner_p.prop_anim.squash(4.5)
-		Fx.morph_puff(self, pos, s)
+		Fx.morph_puff(self, pos, s, puff_seen(owner_p) if owner_p else 0)
 
 
 ## Server: a late joiner gets the decoy copies already standing (they were sent as one-off RPCs).
@@ -3406,6 +3768,47 @@ func _scanner_result(ids: Array) -> void:
 		var p := get_player(int(id))
 		if p:
 			p.show_scanner_glow(PH.SCANNER_TIME, from.distance_to(p.global_position) / PH.SCANNER_RANGE * PH.SCANNER_SWEEP)
+
+
+## Everybody (1.32.0): a smoke grenade went off.
+@rpc("authority", "call_local", "reliable")
+func _smoke_fx(pos: Vector3) -> void:
+	SmokeCloud.pop(self, pos)
+	play.saw("smoke", [pos])
+
+
+## Everybody (1.32.0): a flashbang went off. Who looks at it, near enough and with nothing between, goes white for a while
+## (the longer, the closer and the more straight at it); a bot too (the server marks it blind).
+@rpc("authority", "call_local", "reliable")
+func _flash_fx(pos: Vector3) -> void:
+	Sfx.play_at(self, "flashbang", pos, 3.0)
+	if DisplayServer.get_name() != "headless":
+		Fx.flash_light(self, pos)
+	var me := local_player()
+	if me and me.alive and hud:
+		var k := flash_strength(me.camera.global_position, -me.camera.global_basis.z, pos)
+		if k > 0.05:
+			hud.flashed(k)
+			Sfx.play_ui(self, "flash_ring", linear_to_db(clampf(k, 0.1, 1.0)) - 2.0)
+	if multiplayer.is_server():
+		for p in all_players():
+			if p.alive and BotLauncher.is_bot_name(p.display_name):
+				var k := flash_strength(p.camera.global_position, -p.camera.global_basis.z, pos)
+				if k > 0.05:
+					p.set_meta("blind_until", Time.get_ticks_msec() + int(k * PH.FLASH_TIME * 1000.0))
+	print("[PH] flashbang at (%.1f, %.1f, %.1f)" % [pos.x, pos.y, pos.z])
+
+
+## How much a flashbang at `pos` blinds eyes at `eye` looking along `fwd`: 0 (not at all) .. 1 (white for FLASH_TIME).
+func flash_strength(eye: Vector3, fwd: Vector3, pos: Vector3) -> float:
+	var d := eye.distance_to(pos)
+	if d > PH.FLASH_REACH:
+		return 0.0
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.15, eye, PH.LAYER_WORLD))
+	if not hit.is_empty() or SmokeCloud.blocks(pos + Vector3.UP * 0.15, eye):
+		return 0.0
+	var look := remap(clampf(fwd.dot((pos - eye) / maxf(d, 0.01)), -0.3, 0.75), -0.3, 0.75, 0.2, 1.0)
+	return look * (1.0 - smoothstep(4.0, PH.FLASH_REACH, d))
 
 
 @rpc("authority", "call_local", "reliable")

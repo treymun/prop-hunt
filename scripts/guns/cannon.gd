@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.13,
 	"pellets": 1,
 	"power": 0.75,
+	"pen": 0.88,
 }
 const LINE := "Two to drop anyone. Hold on tight"
 const FORGED := "Big Iron"

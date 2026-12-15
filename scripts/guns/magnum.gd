@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.14,
 	"pellets": 1,
 	"power": 0.7,
+	"pen": 0.8,
 }
 const LINE := "Six shots, and every one counts"
 const FORGED := "Hand of Doom"

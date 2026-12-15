@@ -2151,6 +2151,8 @@ func _use_scanner() -> void:
 # ---------------------------------------------------------------- aim / sight
 
 func _can_see(at: Vector3, target: Node) -> bool:
+	if Time.get_ticks_msec() < int(p.get_meta("blind_until", 0)) or SmokeCloud.blocks(p.camera.global_position, at): # (1.32.0)
+		return false
 	var ex: Array[RID] = [p.get_rid()]
 	if target is CollisionObject3D:
 		ex.append((target as CollisionObject3D).get_rid())

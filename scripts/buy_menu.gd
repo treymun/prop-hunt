@@ -12,8 +12,14 @@ const BUY_REACH := 16.0 # ...and m from where one started
 const FREEZE_MORE := 5.0 # s more countdown for shopping
 const HELMET := 1 # Player.gear bits
 const KIT := 2
-const SOAK := 0.45 # of a hit's damage the vest takes...
-const WEAR := 0.5 # ...and loses half of that in points
+const SMOKE := 4 # (1.32.0) a smoke grenade, one at most
+const FLASH_ONE := 8 # (1.32.0) flashbangs: gear bits 3..4 count them, two at most
+const FLASH_MASK := 24
+const MOST_FLASHES := 2
+## The vest (1.32.0): each gun goes through it by its own share (STATS "pen" of its file: the sniper all of it, a pistol about
+## half); what it stops, it loses half of in points, and a worn vest stops less.
+const PEN_GRENADE := 0.7
+const WEAR := 0.5
 const KIT_CUT := 0.55 # a defuse kit: the defuse takes this much of the time
 const MOST_FRAGS := 2
 const WIN := 3250
@@ -27,15 +33,18 @@ const DEFUSE := 300
 const KILL := 300
 static var KILL_BY: Dictionary = GunBook.kill_pays()
 const KILL_BASH := 1500
+const DECIDER := 5000 # the last round at five all: everybody has at least this (1.32.0)
 
 const CATS := ["Pistols", "SMGs & shotguns", "Rifles", "Heavy & long", "Gear"]
 ## The shelves: [id, name, price, category, gun (Arsenal) or -1, a line]
 ## The guns' rows come from scripts/guns/ (BUY); the gear stays here, in the rows no gun takes.
 const GEAR := [
-	["vest", "Kevlar vest", 650, 4, -1, "Takes almost half of every body hit"],
+	["vest", "Kevlar vest", 650, 4, -1, "Softens body hits; rifles still go through"],
 	["helmet", "Vest + helmet", 1000, 4, -1, "And the head is covered too"],
 	["frag", "Frag grenade", 300, 4, -1, "Two at most"],
 	["kit", "Defuse kit", 400, 4, -1, "Defenders: defuse almost twice as fast"],
+	["smoke", "Smoke grenade", 300, 4, -1, "A thick cloud for 16 s: cross a lane unseen"],
+	["flash", "Flashbang", 200, 4, -1, "Whites out who looks at it. Two at most"],
 ]
 static var ITEMS: Array = GunBook.buy_items(GEAR)
 
@@ -67,6 +76,10 @@ static func price(p: Node, id: String, defenders: int) -> int:
 			return -1 if p.grenades_left >= MOST_FRAGS else int(it[2])
 		"kit":
 			return -1 if p.gear & KIT or p.side != defenders else int(it[2])
+		"smoke":
+			return -1 if p.gear & SMOKE else int(it[2])
+		"flash":
+			return -1 if flashes(p) >= MOST_FLASHES else int(it[2])
 	if int(it[4]) == p.gun_a or int(it[4]) == p.gun_b:
 		return -1
 	return int(it[2])
@@ -79,7 +92,7 @@ static func why_not(p: Node, id: String, defenders: int) -> String:
 		return "?"
 	var cost := price(p, id, defenders)
 	if cost < 0:
-		return "Defenders only" if id == "kit" and p.side != defenders else ("Two at most" if id == "frag" else "You have it")
+		return "Defenders only" if id == "kit" and p.side != defenders else ("Two at most" if id == "frag" or id == "flash" else ("One at most" if id == "smoke" else "You have it"))
 	if p.cash < cost:
 		return "Not enough money"
 	return ""
@@ -104,6 +117,10 @@ static func buy(fight: Firefight, p: Node, id: String) -> bool:
 			p.grenades_left += 1
 		"kit":
 			p.gear |= KIT
+		"smoke":
+			p.gear |= SMOKE
+		"flash":
+			p.gear += FLASH_ONE
 		_:
 			if Arsenal.sidearm(gun):
 				fight.give(p, p.gun_a, gun)
@@ -111,6 +128,10 @@ static func buy(fight: Firefight, p: Node, id: String) -> bool:
 				fight.give(p, gun, p.gun_b)
 	print("[PH] bomb: %s buys the %s for $%d ($%d left)" % [p.display_name, it[1], cost, p.cash])
 	return true
+
+
+static func flashes(p: Node) -> int:
+	return (int(p.gear) & FLASH_MASK) >> 3
 
 
 static func pay(p: Node, money: int) -> void:
@@ -123,20 +144,47 @@ static func kill_pay(gun: int) -> int:
 	return int(KILL_BY.get(gun, KILL))
 
 
-## Server: what a bot buys at the start of a round, the way a sensible player would.
+## Server: what a bot buys at the start of a round, the way a sensible player would: it keeps a gun it lived through the last
+## round with (1.32.0: it used to throw a good rifle away for another), and buys something even on the first round.
 static func bot_shop(fight: Firefight, p: Node, rng: RandomNumberGenerator) -> void:
 	var rifle: String = ["ak", "carbine", "ak", "marksman", "bullpup", "battle"][rng.randi() % 6]
 	if p.cash >= 4750 + 1000 and rng.randf() < 0.18:
 		rifle = "sniper"
+	var had := shelf_of(p.gun_a) # -1 = no gun but the pistol
 	var plan: Array = []
-	if p.cash >= 3700:
+	if had >= 2 or (had == 1 and p.cash < 4500): # a rifle (or a cheaper gun on a tight budget): keep it, buy what is around it
+		plan = ["helmet", "frag", "kit"] if p.cash >= 1800 else ["vest"]
+	elif p.cash >= 3700:
 		plan = [rifle, "helmet", "frag", "kit"]
 	elif p.cash >= 2400:
 		plan = [["smg", "shotgun", "autoshot", "pdw", "double"][rng.randi() % 5], "vest", "frag"]
 	elif p.cash >= 1300 and rng.randf() < 0.5:
 		plan = ["vest", ["magnum", "mpistol", "cannon"][rng.randi() % 3]]
+	elif p.cash >= 650: # the pistol round: a vest or a better pistol
+		plan = ["vest"] if rng.randf() < 0.5 else [["cannon", "magnum", "mpistol"][rng.randi() % 3]]
 	for id: String in plan:
 		buy(fight, p, id)
+	if had != shelf_of(p.gun_a) or not plan.is_empty():
+		print("[PH] bomb: %s shopped (%s), $%d left" % [p.display_name, Arsenal.of(p.gun_a)["name"] if p.gun_a >= 0 else "pistol", p.cash])
+
+
+## The shelf a gun is sold on (CATS), -1 = not sold (or none).
+static func shelf_of(gun: int) -> int:
+	if gun < 0:
+		return -1
+	for it: Array in ITEMS:
+		if int(it[4]) == gun:
+			return int(it[3])
+	return -1
+
+
+## Share of a hit that goes through a vest or helmet (1.32.0).
+static func pen(gun: int) -> float:
+	if gun == -3 or gun == -4: # Firefight.BY_BASH, BY_BOMB (named here, the check tools could not load this file)
+		return 1.0
+	if gun < 0:
+		return PEN_GRENADE
+	return float(Arsenal.of(gun).get("pen", 0.6))
 
 
 ## 0..1 bars for the menu: damage, fire rate, reach, legs.

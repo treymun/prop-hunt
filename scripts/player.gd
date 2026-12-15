@@ -158,6 +158,8 @@ var sprayed_ack := false # local: the server confirmed a decoy shot (bot-spray t
 var _dry_notified := false
 var _ak_dry_notified := false
 var _speed_burst_left := 0.0 # owner: seconds of escape burst left
+var _seen := false # local hunter: the Last Stand sniper has a clear line to us (the heartbeat)
+var _seen_ms := 0
 var _burst_waits := 0.0 # owner: hit while frozen - s in which the first step still starts the burst
 var _shaken := 0.0 # owner: hit while frozen - s in which a movement key ends the freeze
 var _let_go := false # owner, hold-to-freeze: broken out, the key has to be pressed again
@@ -178,6 +180,9 @@ var _body_shown := false # the camera is not in our head: draw our own body
 var _scan_glow: Node3D # local-only scanner glow on this prop
 var _health_tag: Label3D # local-only health readout above a prop the local hunter hit
 var _health_tag_left := 0.0
+var _tag_look := 0.0
+var _tag_seen := true
+var _scan_ms := 0 # (1.32.0) the scanner key twice in a blink counts once
 var _heartbeat: AudioStreamPlayer # local hunter: sniper-scope proximity heartbeat
 var body: HunterBody = null # the person (hunter, Last Stand sniper, lobby), null while disguised
 var _held := -1 # the weapon last put in the body's hands
@@ -513,7 +518,7 @@ func _apply_form() -> void:
 			_show_hat()
 			if morphing:
 				prop_anim.pop()
-				Fx.morph_puff(_game(), global_position, PropLibrary.size(form))
+				Fx.morph_puff(_game(), global_position, PropLibrary.size(form), _game().puff_seen(self))
 	if body != null and team == PH.Team.HUNTER and not armed and (_held != weapon or body.forged != (is_better(weapon) and weapon >= 0)):
 		_held = weapon
 		body.set_gun(weapon, is_better(weapon) and weapon >= 0)
@@ -578,6 +583,11 @@ func _update_heartbeat() -> void:
 		var eye: Vector3 = armed_prop.global_position + Vector3.UP * 1.4
 		var to_me: Vector3 = global_position + Vector3.UP * 1.0 - eye
 		var dist := to_me.length()
+		active = dist < 70.0 and _sniper_sees_me(eye, armed_prop) # (1.32.0) not through walls, not across the map
+	if active:
+		var eye: Vector3 = armed_prop.global_position + Vector3.UP * 1.4
+		var to_me: Vector3 = global_position + Vector3.UP * 1.0 - eye
+		var dist := to_me.length()
 		if dist > 0.1:
 			var forward: Vector3 = -armed_prop.head.global_transform.basis.z
 			var angle := rad_to_deg(acos(clampf(forward.dot(to_me / dist), -1.0, 1.0)))
@@ -591,6 +601,31 @@ func _update_heartbeat() -> void:
 	elif _heartbeat.playing:
 		_heartbeat.stop()
 		print("[PH] %s: heartbeat off" % Net.local_name)
+
+
+## The heartbeat's line of sight from the sniper's scope to our chest or head, looked at four times a second.
+func _sniper_sees_me(eye: Vector3, sniper: Node) -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _seen_ms < 250:
+		return _seen
+	_seen_ms = now
+	var space := get_world_3d().direct_space_state
+	_seen = false
+	for h: float in [1.0, 1.55]:
+		var q := PhysicsRayQueryParameters3D.create(eye, global_position + Vector3.UP * h)
+		q.exclude = [get_rid(), sniper.get_rid()]
+		q.collide_with_areas = false
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or hit["collider"] is CharacterBody3D:
+			_seen = true
+			break
+	return _seen
+
+
+## The Last Stand rifle ran dry: a short burst to get away from the spot every hunter just heard (1.32.0).
+func empty_rifle_burst() -> void:
+	_speed_burst_left = PH.SNIPER_EMPTY_BURST
+	print("[PH] %s: empty rifle, running" % Net.local_name)
 
 
 ## Night mode: living hunters carry a flashlight; the beam is visible to everyone.
@@ -658,8 +693,14 @@ func _process(_delta: float) -> void:
 		print("[PH] %s: late join - spectating until the next round" % Net.local_name)
 	if _health_tag_left > 0.0:
 		_health_tag_left = maxf(_health_tag_left - _delta, 0.0)
-		if _health_tag: # (not through the LAST STAND banner)
-			_health_tag.visible = _health_tag_left > 0.0 and not _game().hud.covered()
+		if _health_tag: # (not through the LAST STAND banner, and 1.32.0: not through walls either)
+			_tag_look -= _delta
+			if _tag_look <= 0.0:
+				_tag_look = 0.1
+				var cam := get_viewport().get_camera_3d()
+				_tag_seen = cam == null or get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+					cam.global_position, _health_tag.global_position - Vector3.UP * 0.5, PH.LAYER_WORLD)).is_empty()
+			_health_tag.visible = _health_tag_left > 0.0 and not _game().hud.covered() and _tag_seen
 	if Net.args.has("stand") and is_multiplayer_authority(): # screenshot hook: x,y,z[,yaw,pitch], a second into every phase
 		_stand_left = 1.2 if _stand_phase != _game().phase else _stand_left - get_process_delta_time()
 		_stand_phase = _game().phase
@@ -773,6 +814,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				flashlight_on = true
 				flashlight_depleted = false
 				Sfx.play_ui(self, "flashlight", -8.0)
+	elif event.is_action_pressed("use") and alive and _game().switches != null and _game().switches.press(self): # (1.32.0) a switch in front of us
+		pass
 	elif gunning() and _fight_key(event):
 		pass
 	elif event.is_action_pressed("use"):
@@ -784,6 +827,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_game().mischief.throw_voice(self)
 	elif event.is_action_pressed("scanner"):
 		_use_scanner()
+	elif event.is_action_pressed("drop_bomb"):
+		if alive and _game().fight != null and _game().fight.mode == PH.Mode.BOMB:
+			_server_toss.rpc_id(1)
+	elif event.is_action_pressed("ping"):
+		if _game().pings != null:
+			_game().pings.ask(self)
+	elif event.is_action_pressed("smoke"):
+		_use_utility(1)
+	elif event.is_action_pressed("flashbang"):
+		_use_utility(2)
 	elif event.is_action_pressed("grenade"):
 		if alive:
 			_use_grenade()
@@ -834,6 +887,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_settle_drawn()
+	var mates_pass: bool = team == PH.Team.HUNTER and _game() != null and _game().fight != null and _game().fight.mode == PH.Mode.ZOMBIES
+	var mask := PH.LAYER_WORLD if mates_pass else PH.LAYER_WORLD | PH.LAYER_PLAYERS # (1.32.0) in Zombies friends slip past each other in doorways
+	if collision_mask != mask:
+		collision_mask = mask
 	_tick(delta)
 	var at := global_position + (head.position if is_multiplayer_authority() else Vector3.ZERO)
 	_seen_was = _seen_now if at.distance_squared_to(_seen_now) < 1.4 else at # (further: it was moved there, not walked)
@@ -948,6 +1005,9 @@ func _tick(delta: float) -> void:
 	var want_sprint := _wants("sprint") and not frozen and not aiming and not zoomed and not careful and not shooter
 	var sprinting := want_sprint
 	var running_start: bool = game.duel.runs(self) # the sniper's head start: nothing holds it back
+	if team == PH.Team.HUNTER and game.duel.holding(): # (1.32.0) the hunters walk while it gets away
+		want_sprint = false
+		sprinting = false
 	if not running_start and (team == PH.Team.HUNTER or team == PH.Team.PROP): # props too: no endless sprint across the map
 		if _stamina_exhausted and stamina >= PH.STAMINA_MAX * PH.STAMINA_RECOVER_AT:
 			_stamina_exhausted = false
@@ -1995,9 +2055,9 @@ func add_camera_shake(deg: float, duration := 0.14) -> void:
 	_shake_duration = maxf(_shake_duration, duration)
 
 
-## Owner: a hit prop gets a short push away from the shooter plus a shake.
+## Owner: a hit prop gets a short push away from the shooter plus a shake (not the sniper while it looks through the scope).
 func apply_knockback(dir: Vector3) -> void:
-	if team != PH.Team.PROP or not alive:
+	if team != PH.Team.PROP or not alive or (armed and zoomed):
 		return
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 0.01:
@@ -2049,7 +2109,7 @@ func _vote_map(id: int) -> void:
 	var game := _game()
 	if not game.voting():
 		return
-	if id < 0 or id >= MapBuilder.count():
+	if id < 0 or id >= game.vote_choices():
 		return
 	my_vote = id
 	game._vote_request.rpc_id(1, id)
@@ -2293,10 +2353,14 @@ func speed_burst_left() -> float:
 ## Owner: ask the server for a scan (the server decides who is in range and keeps the uses).
 func _use_scanner() -> void:
 	var game := _game()
+	if team == PH.Team.PROP and alive and not armed and game.phase == PH.Phase.HUNTING and not gunning():
+		game.jobs.skip() # (1.32.0) props have no scanner: the key skips a side job they don't fancy, once a round
+		return
 	if team != PH.Team.HUNTER or not alive or game.phase != PH.Phase.HUNTING:
 		return
-	if scanner_uses <= 0:
+	if scanner_uses <= 0 or Time.get_ticks_msec() < _scan_ms:
 		return
+	_scan_ms = Time.get_ticks_msec() + 1500
 	_server_scanner.rpc_id(1)
 	Sfx.play_ui(self, "scan", -8.0)
 
@@ -2352,6 +2416,35 @@ func _use_grenade() -> void:
 	if hands:
 		hands.throw()
 	Sfx.play_ui(self, "grenade_pin", -6.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_toss() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	var f: Node = _game().fight
+	if f != null and f.mode == PH.Mode.BOMB:
+		f.bomb.toss(self)
+
+
+## Owner (1.32.0): throw a bought smoke grenade (1) or flashbang (2).
+func _use_utility(kind: int) -> void:
+	var game := _game()
+	if team != PH.Team.HUNTER or not alive or down or game.phase != PH.Phase.HUNTING:
+		return
+	if (kind == 1 and not gear & BuyMenu.SMOKE) or (kind == 2 and BuyMenu.flashes(self) <= 0):
+		return
+	_server_utility.rpc_id(1, kind)
+	if hands:
+		hands.throw()
+	Sfx.play_ui(self, "grenade_pin", -6.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_utility(kind: int) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	_game().throw_grenade(self, kind)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -2676,17 +2769,27 @@ func server_taunt(award: bool, tier := 0, why := "") -> void:
 		award = false # hunters are blindfolded while props hide: no points for a free taunt
 		kind = "taunted %s while hiding" % size
 	var points: int = int(PH.TAUNT_TIERS[tier]["points"]) if award else 0
+	if award: # (1.32.0) a taunt is worth it where it is dangerous, and only so many a round score
+		var near: Node = game.nearest_living(global_position, PH.Team.HUNTER)
+		if near == null or near.global_position.distance_to(global_position) > PH.TAUNT_NEAR:
+			points = mini(points, 1)
+			kind += " far from the hunters"
+		if game.round_taunts(peer_id) >= PH.TAUNT_SCORED_MOST:
+			points = 0
+			kind += ", no more points this round"
 	print("[PH] %s %s (+%d)" % [display_name, kind, points])
 	if award:
 		score += points
 		taunts += 1
 		game.note_taunt(display_name)
 		game.note_round_taunt(peer_id)
-		game.jobs.taunted(self)
+		game.jobs.taunted(self, tier)
 	var kinds: Array = []
 	var bag := range(PH.TAUNT_KINDS)
-	bag.shuffle()
 	var favourite := Progress.taunt_in(wear)
+	if favourite < 0: # "Surprise me" (1.32.0): the taunts this player has won in the locker are in the mix too
+		bag.append_array(Progress.won_taunts(wear))
+	bag.shuffle()
 	if favourite >= 0: # the one from the locker comes first
 		bag.erase(favourite)
 		bag.push_front(favourite)
@@ -2722,6 +2825,10 @@ func _taunt(kinds: Array, forced: bool, tier: int = 0, why: String = "") -> void
 func server_voice_taunt() -> void:
 	last_taunt_ms = Time.get_ticks_msec()
 	_last_taunt_tier = 0
+	if _game().round_taunts(peer_id) >= PH.TAUNT_SCORED_MOST: # (it still puts the fuse out)
+		print("[PH] %s talked near a hunter (no more points this round)" % display_name)
+		_voice_taunt.rpc()
+		return
 	score += PH.SCORE_TAUNT
 	taunts += 1
 	_game().note_taunt(display_name)

@@ -60,7 +60,7 @@ var joining_official := false # the join in progress (or the game we are in) is 
 
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
-	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
+	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "smoke", "flashbang", "ping", "drop_bomb", "weapon_1", "weapon_2",
 	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "weapon_10", "buy", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
 	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "start_round", "vote_yes", "vote_no", "leave"]
 ## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
@@ -74,6 +74,7 @@ const ACTION_LABELS := {
 	"weapon_7": "Gun 7", "weapon_8": "Gun 8", "weapon_9": "Gun 9", "weapon_10": "Gun 10", "buy": "Buy menu (Bomb)",
 	"use": "Disguise / rattle (ghost)",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
+	"smoke": "Smoke grenade (Bomb)", "flashbang": "Flashbang (Bomb)", "ping": "Ping: mark a spot for your team", "drop_bomb": "Drop the bomb (Bomb)",
 	"clone": "Decoy clone (prop) / tool (hunter)", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
 	"crouch": "Crouch (hunter)", "flashlight": "Flashlight (night)", "chat": "Chat",
 	"scoreboard": "Scoreboard", "free_cam": "Change the camera (when out)", "toggle_hud": "Toggle HUD", "start_round": "Ready for the round", "vote_yes": "Vote to kick: yes", "vote_no": "Vote to kick: no",
@@ -660,6 +661,9 @@ func _register_inputs() -> void:
 	_key("lock_rotation", [KEY_R])
 	_key("scanner", [KEY_Q])
 	_key("grenade", [KEY_G])
+	_key("smoke", [KEY_H])
+	_key("flashbang", [KEY_J])
+	_key("drop_bomb", [KEY_K])
 	_key("weapon_1", [KEY_1])
 	_key("weapon_2", [KEY_2])
 	_key("weapon_3", [KEY_3])
@@ -692,6 +696,11 @@ func _register_inputs() -> void:
 		var rmb := InputEventMouseButton.new()
 		rmb.button_index = MOUSE_BUTTON_RIGHT
 		InputMap.action_add_event("spectate_prev", rmb)
+	if not InputMap.has_action("ping"): # (1.32.0) the middle mouse button
+		InputMap.add_action("ping")
+		var mmb := InputEventMouseButton.new()
+		mmb.button_index = MOUSE_BUTTON_MIDDLE
+		InputMap.action_add_event("ping", mmb)
 	if not InputMap.has_action("shoot"):
 		InputMap.add_action("shoot")
 		var mb := InputEventMouseButton.new()

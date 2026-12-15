@@ -37,6 +37,7 @@ const STATS := {
 	"sprint_out": 0.2,
 	"pellets": 9,
 	"power": 0.8,
+	"pen": 0.9,
 }
 const LINE := "One blast up close, nothing far away"
 const FORGED := "Grave Digger"

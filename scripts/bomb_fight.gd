@@ -1,11 +1,12 @@
 class_name BombFight
 extends Node3D
 ## Bomb (1.30.0): one side brings a bomb to one of two places and arms it, the other side stops them or makes it safe again.
-## One life for each round; the sides change over after three rounds; first to four. The server decides, every screen draws
-## the two marked places and the bomb itself. A child of Firefight.
+## One life for each round; the sides change over after five rounds; first to six (1.32.0: three and four were too short for
+## the money to ever reach a rifle twice). At five all everybody gets a full buy for the last round. The server decides, every
+## screen draws the two marked places and the bomb itself. A child of Firefight.
 
-const GOAL := 4
-const SWAP := 3 # rounds until the sides change over
+const GOAL := 6
+const SWAP := 5 # rounds until the sides change over
 const TIME := 100.0 # s to get the bomb down
 const FUSE := 40.0
 const ARM := 3.2 # s to plant it...
@@ -15,6 +16,7 @@ const ZONE := 2.3 # m around the marked spot
 const REACH := 1.9 # m from the bomb to work on it
 const PICK_UP := 1.3
 const BLAST := 15.0
+const SNIP_HEARD := 11.0 # m: the attackers hear wire being cut this near the bomb (1.32.0: they no longer see it through walls)
 const SYNCED := ["Fight/Bomb:round_no", "Fight/Bomb:attack", "Fight/Bomb:state", "Fight/Bomb:carrier", "Fight/Bomb:lies", "Fight/Bomb:busy",
 	"Fight/Bomb:share", "Fight/Bomb:pause"]
 
@@ -104,11 +106,14 @@ func buying() -> bool:
 
 
 ## The first round, and when the sides change: everybody starts again with the match's money and a pistol.
-func _fresh_money() -> void:
+## `decider` = the last round at five all: everybody has enough for a full buy instead (1.32.0).
+func _fresh_money(decider := false) -> void:
 	_kept.clear()
 	_losses = [0, 0, 0]
 	for p in fight.game.all_players():
 		p.cash = int(fight.game.rule("money")) if buying() else 0
+		if decider and buying():
+			p.cash = maxi(p.cash, BuyMenu.DECIDER)
 		p.armor = 0
 		p.gear = 0
 
@@ -171,11 +176,12 @@ func _next_round() -> void:
 			if p.alive and p.team == PH.Team.HUNTER:
 				_kept[p.peer_id] = [p.gun_a, p.gun_b, p.armor, p.gear, p.grenades_left]
 	if over:
-		_fresh_money()
+		_fresh_money(last)
 		attack = defend()
-		if last: # three all: a coin decides who attacks in the last one
+		if last: # five all: a coin decides who attacks in the last one, and everybody can buy what they like
 			attack = PH.RED if randi() % 2 == 0 else PH.BLUE
-		fight._call.rpc("vo_switch", "The sides change over!")
+			print("[PH] bomb: the deciding round, everybody has $%d" % BuyMenu.DECIDER)
+		fight._call.rpc("vo_switch", "The sides change over!" if not last else "Last round! Buy what you like")
 	round_no += 1
 	state = CARRIED
 	busy = 0
@@ -217,8 +223,7 @@ func _next_round() -> void:
 	_was_planted = false
 	game._set_phase(PH.Phase.HIDING, fight.ready_time() + (BuyMenu.FREEZE_MORE if buying() else 0.0))
 	print("[PH] bomb: round %d, %s attacks, %s has the bomb" % [round_no, PH.SIDE_NAMES[attack], _name(carrier)])
-	if not over:
-		_roles.rpc()
+	_roles.rpc(0.5 if not over else 1.9) # (after "switch sides" when that was said)
 
 
 func _name(id: int) -> String:
@@ -247,7 +252,7 @@ func tick(delta: float) -> void:
 		_seen_at = who.global_position
 	elif state == DROPPED:
 		for p in _living(attack):
-			if p.global_position.distance_to(lies) < PICK_UP:
+			if p.global_position.distance_to(lies) < PICK_UP and not (p.peer_id == _tossed_by and Time.get_ticks_msec() < _tossed_ms):
 				carrier = p.peer_id
 				state = CARRIED
 				print("[PH] bomb: %s picks it up" % p.display_name)
@@ -306,6 +311,7 @@ func _work(delta: float) -> void:
 		_planter = p.peer_id
 		p.score += 150
 		_was_planted = true
+		fight.work[p.peer_id] = int(fight.work.get(p.peer_id, 0)) + Progress.XP_PLANT
 		if buying():
 			BuyMenu.pay(p, BuyMenu.PLANT)
 		fight._medal.rpc_id(p.peer_id, "Planted" + ("\n+$%d" % BuyMenu.PLANT if buying() else ""), 150)
@@ -314,10 +320,12 @@ func _work(delta: float) -> void:
 	else:
 		state = SAFE
 		p.score += 250
+		fight.work[p.peer_id] = int(fight.work.get(p.peer_id, 0)) + Progress.XP_DEFUSE
 		if buying():
 			BuyMenu.pay(p, BuyMenu.DEFUSE)
 		fight._medal.rpc_id(p.peer_id, "Defused" + ("\n+$%d" % BuyMenu.DEFUSE if buying() else ""), 250)
 		print("[PH] bomb: %s makes it safe with %.1f s left" % [p.display_name, _fuse])
+		fight.game.play.note_defuse(p, lies, _fuse)
 		_cut.rpc()
 		_won(defend(), "%s defused the bomb" % p.display_name)
 
@@ -358,6 +366,32 @@ func drop(p: Node) -> void:
 	_dropped.rpc()
 
 
+## Server (1.32.0): the carrier throws the bomb a couple of metres ahead, for a friend to take (not back at once themselves).
+func toss(p: Node) -> void:
+	if state != CARRIED or p == null or p.peer_id != carrier or not p.alive or pause:
+		return
+	var ahead: Vector3 = -p.camera.global_basis.z
+	ahead = Vector3(ahead.x, 0, ahead.z).normalized() * 2.2
+	var hit: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP, p.global_position + Vector3.UP + ahead, PH.LAYER_WORLD))
+	var to: Vector3 = p.global_position + (ahead if hit.is_empty() else (hit["position"] as Vector3 - p.global_position - Vector3.UP) * 0.7)
+	_tossed_by = p.peer_id
+	_tossed_ms = Time.get_ticks_msec() + 2500
+	_seen_at = to
+	print("[PH] bomb: %s drops it" % p.display_name)
+	state = CARRIED # (drop() takes it from the carried state)
+	carrier = p.peer_id
+	lies = _floor(to, p.global_position)
+	state = DROPPED
+	carrier = 0
+	busy = 0
+	share = 0.0
+	_dropped.rpc()
+
+
+var _tossed_by := 0
+var _tossed_ms := 0
+
+
 ## Somebody went down.
 func lost(p: Node) -> void:
 	if p.peer_id == carrier:
@@ -392,7 +426,13 @@ func _won(side: int, why: String) -> void:
 		fight.red += 1
 	else:
 		fight.blue += 1
+	for q in fight.game.all_players():
+		if q.team == PH.Team.HUNTER and q.side > 0:
+			fight.work[q.peer_id] = int(fight.work.get(q.peer_id, 0)) + Progress.XP_BOMB_ROUND
 	print("[PH] bomb: %s wins round %d (%s), %d to %d" % [PH.SIDE_NAMES[side], round_no, why, fight.red, fight.blue])
+	var ours: Array = fight.game.all_players().filter(func(q: Node) -> bool: return q.team == PH.Team.HUNTER and q.side == side and q.alive)
+	if ours.size() == 1: # (1.32.0) the last one standing took the round: a clutch, worth a film
+		fight.game.play.note_clutch(ours[0], fight.game.all_players().filter(func(q: Node) -> bool: return q.team == PH.Team.HUNTER and q.side > 0 and q.side != side).size())
 	if buying(): # the round's pay: the winners well, the losers more the more they have lost in a row
 		var lose := PH.BLUE if side == PH.RED else PH.RED
 		_losses[side] = 0
@@ -445,11 +485,12 @@ func _paid(money: int, won: bool) -> void:
 		game.hud.buy.paid(money, won)
 
 
+## The start of a round: what my side has to do (1.32.0; it used to play "Attackers win the round" here).
 @rpc("authority", "call_local", "reliable")
-func _roles() -> void:
+func _roles(after: float) -> void:
 	var me: Node = fight.game.local_player()
 	if me != null and me.side > 0:
-		Sfx.play_voice(fight.game, "vo_attackers" if me.side == attack else "vo_defenders", 0.5)
+		Sfx.play_voice(fight.game, "vo_bomb_attack" if me.side == attack else "vo_bomb_defend", after)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -541,6 +582,11 @@ func _process(delta: float) -> void:
 			var p: Node = game.get_player(busy)
 			if p != null:
 				Sfx.play_at(game, "keypad", p.global_position + Vector3.UP * 0.8, -2.0)
+	elif busy != 0 and state == PLANTED: # wire being cut: only who is near hears it (no sign through walls)
+		_key_t -= delta
+		if _key_t <= 0.0:
+			_key_t = randf_range(0.55, 0.95)
+			Sfx.play_at(game, "defusing", lies + Vector3.UP * 0.3, -3.0, 3.2, true)
 
 
 func _show_bomb(delta: float) -> void:
@@ -584,7 +630,7 @@ func _paint_zones() -> void:
 	add_child(_zones)
 	for i in 2:
 		var d := Decal.new()
-		d.size = Vector3(ZONE * 2.0, 1.2, ZONE * 2.0)
+		d.size = Vector3(ZONE * 2.0, 0.36, ZONE * 2.0) # (1.32.0: 1.2 m high, it painted the letters up the sides of furniture)
 		d.texture_albedo = load("res://assets/art/site_%s.png" % ["a", "b"][i])
 		d.texture_emission = d.texture_albedo
 		d.emission_energy = 0.35
@@ -593,7 +639,7 @@ func _paint_zones() -> void:
 		d.lower_fade = 0.1
 		d.cull_mask = MapLight.DECALS_ON
 		_zones.add_child(d)
-		d.global_position = spot(i) + Vector3.UP * 0.1
+		d.global_position = spot(i) + Vector3.UP * 0.06
 
 
 # ------------------------------------------------------------------ HUD
@@ -644,9 +690,10 @@ func signs(me: Node) -> Array:
 		var p: Node = fight.game.get_player(carrier)
 		if p != null and p.alive:
 			out.append({"at": p.global_position + Vector3.UP * 2.75, "text": "Has the bomb", "color": UiTheme.RED.darkened(0.1), "letter": "!", "sub": ""})
-	elif state == PLANTED:
-		out.append({"at": lies + Vector3.UP * 0.6, "text": "The bomb", "color": UiTheme.RED, "letter": "!", "busy": true, "share": share,
-			"sub": ("being defused" if busy != 0 else ("guard it" if me.side == attack else "defuse it"))})
+	elif state == PLANTED: # (1.32.0) only the defenders see that it is being defused: the attackers have to listen for it
+		var ours: bool = me.side == defend()
+		out.append({"at": lies + Vector3.UP * 0.6, "text": "The bomb", "color": UiTheme.RED, "letter": "!", "busy": true, "share": share if ours else 0.0,
+			"sub": ("being defused" if busy != 0 and ours else ("guard it" if me.side == attack else "defuse it"))})
 	return out
 
 

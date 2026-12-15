@@ -37,6 +37,7 @@ const STATS := {
 	"sprint_out": 0.15,
 	"pellets": 1,
 	"power": 0.9,
+	"pen": 1.0,
 }
 const LINE := "Goes off where it lands. Mind yourself"
 const FORGED := "Star Breaker"

@@ -15,6 +15,8 @@ var voice_chat := true # talk to and hear players near you (1.24.0)
 var chat_volume := 1.0 # 0..1 other players' voices - the "Chat" bus
 var mic_device := "Default"
 var mic_boost := 1.0 # extra microphone loudness (0.5 .. 4)
+var voice_mode := 0 # (1.32.0) 0 hold the key to talk, 1 press it to turn talking on and off, 2 open mic (the voice itself)
+var mic_gate := 0.02 # (1.32.0) open mic: how loud (RMS) the voice must be before anything is sent
 const BUSES := ["Effects", "Voice", "Music", "Chat"] # made at start-up, all sending to Master
 var invert_y := false
 var fullscreen := false
@@ -60,6 +62,7 @@ var custom_classes: Array = Loadouts.DEFAULTS.duplicate(true) # the three of one
 var host_infection := false # infection mode (1.24.0): found props turn into hunters
 var host_night := false
 var host_low_gravity := false
+var host_sky_auto := false # (1.32.0) night now and then, sometimes rain or snow, drawn for each round
 var host_weather := PH.WEATHER_OFF # 0 off, 1 rain, 2 snow
 var host_motd := "" # message of the day shown in the lobby (host setting)
 var bot_difficulty := 1 # practice bots: 0 Easy, 1 Normal, 2 Hard (host setting)
@@ -80,6 +83,8 @@ func _ready() -> void:
 		chat_volume = clampf(float(cfg.get_value("audio", "chat_volume", chat_volume)), 0.0, 1.0)
 		mic_device = str(cfg.get_value("audio", "mic_device", mic_device))
 		mic_boost = clampf(float(cfg.get_value("audio", "mic_boost", mic_boost)), 0.5, 4.0)
+		voice_mode = clampi(int(cfg.get_value("audio", "voice_mode", voice_mode)), 0, 2)
+		mic_gate = clampf(float(cfg.get_value("audio", "mic_gate", mic_gate)), 0.005, 0.1)
 		invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 		bindings = cfg.get_value("controls", "bindings", bindings)
 		fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
@@ -138,6 +143,7 @@ func _ready() -> void:
 		host_rules = (own as Dictionary).duplicate() if own is Dictionary else {}
 		host_night = bool(cfg.get_value("host", "night", host_night))
 		host_low_gravity = bool(cfg.get_value("host", "low_gravity", host_low_gravity))
+		host_sky_auto = bool(cfg.get_value("host", "sky_auto", host_sky_auto))
 		host_weather = clampi(int(cfg.get_value("host", "weather", host_weather)), 0, 2)
 		host_motd = str(cfg.get_value("host", "motd", host_motd)).substr(0, PH.MOTD_MAX_LENGTH)
 		bot_difficulty = clampi(int(cfg.get_value("host", "bot_difficulty", bot_difficulty)), 0, 2)
@@ -178,6 +184,8 @@ func save() -> void:
 	cfg.set_value("audio", "chat_volume", chat_volume)
 	cfg.set_value("audio", "mic_device", mic_device)
 	cfg.set_value("audio", "mic_boost", mic_boost)
+	cfg.set_value("audio", "voice_mode", voice_mode)
+	cfg.set_value("audio", "mic_gate", mic_gate)
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "hunter_kit", hunter_kit)
 	cfg.set_value("network", "last_ip", last_ip)
@@ -200,6 +208,7 @@ func save() -> void:
 	cfg.set_value("host", "rules", host_rules)
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)
+	cfg.set_value("host", "sky_auto", host_sky_auto)
 	cfg.set_value("host", "weather", host_weather)
 	cfg.set_value("host", "motd", host_motd)
 	cfg.set_value("host", "bot_difficulty", bot_difficulty)
@@ -251,7 +260,7 @@ func apply_brightness() -> void:
 		if not env.has_meta("base_brightness"):
 			env.set_meta("base_brightness", env.adjustment_brightness if env.adjustment_enabled else 1.0)
 		env.adjustment_enabled = true
-		env.adjustment_brightness = float(env.get_meta("base_brightness")) * b
+		env.adjustment_brightness = float(env.get_meta("base_brightness")) * (minf(b, PH.BRIGHTNESS_NIGHT_MAX) if env.get_meta("night", false) else b)
 		count += 1
 	if count > 0 and not is_equal_approx(b, _brightness_logged):
 		_brightness_logged = b

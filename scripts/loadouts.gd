@@ -6,11 +6,12 @@ class_name Loadouts
 const RULE := 13 # MatchRules.GUNS / Arsenal.BY_RULE: "Classes"
 const NAMES := ["Assault", "Rusher", "Heavy", "Recon", "Medic"]
 const LINES := ["Steady at every range", "Quick legs, up close", "Tough, a hundred rounds", "Far eyes, quick aim", "Heals fast, heals friends"]
-const GUNS := [[Arsenal.AK, Arsenal.CARBINE], [Arsenal.SMG, Arsenal.SHOTGUN, Arsenal.AUTOSHOT], [Arsenal.LMG],
-	[Arsenal.SNIPER, Arsenal.MARKSMAN], [Arsenal.CARBINE, Arsenal.SMG]]
-const SIDEARM := [Arsenal.PISTOL, Arsenal.PISTOL, Arsenal.MAGNUM, Arsenal.MAGNUM, Arsenal.PISTOL]
-const PERKS := [["+1 grenade", "+50% spare ammo"], ["+8% speed", "Aims 15% faster"], ["+25% health", "Magnum, -6% speed"],
-	["Aims 30% faster", "Magnum"], ["Heals sooner and twice as fast", "Friends near you heal too"]]
+## (1.32.0) the newer guns are in the five classes too, not only in the custom ones
+const GUNS := [[Arsenal.AK, Arsenal.CARBINE, Arsenal.BATTLE], [Arsenal.SMG, Arsenal.PDW, Arsenal.BULLPUP, Arsenal.SHOTGUN],
+	[Arsenal.LMG, Arsenal.AUTOSHOT, Arsenal.DOUBLE], [Arsenal.SNIPER, Arsenal.MARKSMAN], [Arsenal.CARBINE, Arsenal.BULLPUP, Arsenal.SMG]]
+const SIDEARM := [Arsenal.PISTOL, Arsenal.MPISTOL, Arsenal.MAGNUM, Arsenal.CANNON, Arsenal.PISTOL]
+const PERKS := [["+1 grenade", "+50% spare ammo"], ["+8% speed", "Machine pistol, aims 15% faster"], ["+25% health", "Magnum, -6% speed"],
+	["Aims 30% faster, sprints into aim quicker", "Hand cannon"], ["Heals sooner and twice as fast", "Friends near you heal too"]]
 const COLORS := [Color(0.85, 0.27, 0.18), Color(0.95, 0.62, 0.12), Color(0.35, 0.45, 0.6), Color(0.2, 0.62, 0.4), Color(0.86, 0.2, 0.45)]
 const SPEED := [1.0, 1.08, 0.94, 1.0, 1.0]
 const HEALTH := [1.0, 1.0, 1.25, 1.0, 1.0]
@@ -23,7 +24,9 @@ const MEDIC := 4
 const CUSTOM := 3
 const FIRST_CUSTOM := 5
 const KNACKS := ["Bandolier", "Quick feet", "Armour", "Steady aim", "Field medic"] # (the five classes' knacks, by class)
-const KNACK_LINES := ["+1 grenade, +50% spare ammo", "+8% speed, aims 15% faster", "+25% health, -6% speed", "Aims 30% faster", "Heals fast, and friends near you"]
+const KNACK_LINES := ["+1 grenade, +50% spare ammo", "+8% speed, aims 15% faster", "+15% health, -6% speed (also sliding)", "Aims 30% faster, sprints into aim quicker", "Heals fast, and friends near you"]
+const CUSTOM_ARMOUR := 1.15 # (1.32.0) a custom class's Armour: less than the Heavy's +25%, which comes with its slow guns
+const SPRINT_OUT := [1.0, 1.0, 1.0, 0.7, 1.0] # (1.32.0) how long sprint-to-fire takes: Recon's steady aim is quicker there too
 static var CUSTOM_GUNS: Array = GunBook.listed("custom")
 static var SIDEARMS: Array = GunBook.listed("sidearm")
 const CUSTOM_COLOR := Color(0.22, 0.22, 0.26)
@@ -67,5 +70,7 @@ static func aim(role: int) -> float:
 	return float(AIM[role]) if valid(role) else 1.0
 
 
-static func health(role: int) -> float:
+static func health(role: int, custom := false) -> float:
+	if custom and role == 2:
+		return CUSTOM_ARMOUR
 	return float(HEALTH[role]) if valid(role) else 1.0

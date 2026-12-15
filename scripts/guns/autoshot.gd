@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.24,
 	"pellets": 8,
 	"power": 0.6,
+	"pen": 0.8,
 }
 const LINE := "As fast as you can pull it, up close"
 const FORGED := "Meat Grinder"

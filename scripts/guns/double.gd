@@ -36,6 +36,7 @@ const STATS := {
 	"sprint_out": 0.2,
 	"pellets": 10,
 	"power": 1.0,
+	"pen": 0.9,
 }
 const LINE := "Two barrels, two chances"
 const FORGED := "Twin Fangs"

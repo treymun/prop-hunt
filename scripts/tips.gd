@@ -53,6 +53,12 @@ func _enabled() -> bool:
 ## show (phase), and how it is done early.
 func _tips_for(role: String) -> Array:
 	var k := Net.key_text
+	if role == "bomb" or role == "room":
+		var more: Array = _tips_for("fight")
+		more.insert(1, {"text": ("Attackers: carry the bomb to A or B and hold %s to plant it. Defenders: hold %s on it to cut the wires" % [k.call("use"), k.call("use")])
+			if role == "bomb" else "Stand in the marked room to score. Now and then another room is marked: follow the sign",
+			"phases": [PH.Phase.HUNTING], "time": 8.0, "done": ""})
+		return more
 	if role == "fight":
 		return [
 			{"text": ("%s opens the buy menu at the start of a round. Kills and rounds pay" % k.call("buy")) if BuyMenu.on(game) else
@@ -101,7 +107,7 @@ func _tips_for(role: String) -> Array:
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "froze"},
 			{"text": "Hold %s for a closer look - the mouse wheel turns you in small steps" % k.call("spectate_prev"),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": "careful"},
-			{"text": "Hold %s for the taunt wheel - bigger taunts score more (+1, +2, +3)" % k.call("taunt"),
+			{"text": "Hold %s for the taunt wheel - bigger taunts score more, with a hunter close by" % k.call("taunt"),
 				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "taunted"},
 			{"text": "Look at a spot and press %s: a taunt comes from there, not from you" % k.call("throw_voice"),
 				"phases": [PH.Phase.HUNTING], "time": 8.0, "done": "threw"},
@@ -120,13 +126,15 @@ func _tips_for(role: String) -> Array:
 
 func _process(delta: float) -> void:
 	var me: Node = game.local_player() if game else null
+	_ghost_tip(me)
 	if me == null or not _enabled() or (not me.alive and not _current.is_empty()): # (a film of how you were found stands there now)
 		_hide_now()
 		return
 	var phase: int = game.phase
 	var key := "prop" if me.team == PH.Team.PROP else ("hunter" if me.team == PH.Team.HUNTER else "")
-	if key == "hunter" and game.gunning():
-		key = "zombies" if game.fight.mode == PH.Mode.ZOMBIES else "fight"
+	if key == "hunter" and game.gunning(): # (1.32.0) each game has its own: TDM's tips no longer hide the buy menu's in Bomb
+		var fm: int = game.fight.mode
+		key = "zombies" if fm == PH.Mode.ZOMBIES else "bomb" if fm == PH.Mode.BOMB else "room" if fm == PH.Mode.ROOM else "fight"
 	if phase == PH.Phase.HUNTING and game.last_stand_id != 0:
 		if game.duel.holding(): # the countdown stands there
 			_hide_now()
@@ -206,6 +214,23 @@ func _done(kind: String, me: Node) -> bool:
 		"grenade":
 			return me.grenades_left < int(_start["grenades"])
 	return false
+
+
+## (1.32.0) The first time a player is a ghost: what a ghost can do, once (a notice: the sticker stands over the camera).
+func _ghost_tip(me: Node) -> void:
+	if me == null or me.alive or _team_shown.has("ghost") or not _enabled() or game.mischief == null or not game.mischief.is_ghost(me):
+		return
+	_team_shown["ghost"] = true
+	if Settings.tips_done.has("ghost") and not Net.args.has("tips"):
+		return
+	var k := Net.key_text
+	game.notice("You're a ghost! %s rattles a fake, rings a bell or tips a light fake over. %s flickers the lamps. A hunter who falls for it: +1" % [
+		k.call("use"), k.call("grenade")])
+	print("[PH] %s: ghost tip" % Net.local_name)
+	if not Settings.tips_done.has("ghost"):
+		Settings.tips_done.append("ghost")
+		if not Net.args.has("name"):
+			Settings.save()
 
 
 func _finish_team() -> void:

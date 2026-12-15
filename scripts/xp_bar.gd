@@ -138,10 +138,11 @@ func _draw() -> void:
 		right = "+%d   " % (_round + Progress.XP_PLAYED) + right
 	var w := _font.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	_text(Vector2(r.end.x - w, r.position.y - 8.0), right, 16, Color(1, 1, 1, 0.95), 0, Color(0, 0, 0, 0.85))
-	for p: Array in _pops:
+	for i in _pops.size(): # (1.32.0) quick ones stack one above the other instead of on top of each other
+		var p: Array = _pops[i]
 		var k := float(p[1]) / 1.6
 		var a := 1.0 - smoothstep(0.6, 1.0, k)
-		var pos := Vector2(r.end.x - 40.0 + float(p[2]), r.position.y - 26.0 - k * 70.0)
+		var pos := Vector2(r.end.x - 40.0 + float(p[2]) * 0.4, r.position.y - 26.0 - k * 70.0 - (_pops.size() - 1 - i) * 30.0)
 		_text(pos, str(p[0]), int(lerpf(30.0, 22.0, minf(k * 3.0, 1.0))), Color(UiTheme.FLUORO, a), 1, Color(0, 0, 0, 0.75 * a))
 
 

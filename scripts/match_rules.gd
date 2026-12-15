@@ -24,6 +24,22 @@ const PACE := [0.72, 1.0, 1.25]
 const GIFTS := ["None", "Normal", "Many"]
 const GIFT_LUCK := [0.0, 1.0, 3.0]
 
+## Party presets (1.32.0): one press on the Match page sets the game, its rules (the rest back to the standard) and the world.
+const PRESETS := [
+	{"name": "Snipers & moon jumps", "line": "Free for all with sniper rifles, low gravity", "mode": 2,
+		"rules": {"guns": 4, "goal": 20}, "world": {"low_gravity": true, "night": false}},
+	{"name": "Fast chaos props", "line": "Prop hunt: quick props with lots of decoys and thrown voices", "mode": 0,
+		"rules": {"prop_speed": 120, "decoys": 4, "throws": 5, "quiet": 30}, "world": {"low_gravity": false}},
+	{"name": "Hardcore one-tap", "line": "Team deathmatch: little health, no healing, head shots only", "mode": 1,
+		"rules": {"health": 50, "heal": 0, "heads": true}, "world": {"low_gravity": false}},
+	{"name": "Zombie blitz", "line": "Zombies: fast, many, and money to spend from the start", "mode": 5,
+		"rules": {"pace": 2, "many": 150, "cash": 3000}, "world": {"low_gravity": false}},
+	{"name": "Pistol bomb", "line": "Bomb with pistols only and little money", "mode": 4,
+		"rules": {"guns": 5, "money": 400}, "world": {"low_gravity": false, "night": false}},
+	{"name": "Night of the hunt", "line": "Prop hunt at night: fakes cost hunters double, props sneak a bit faster", "mode": 0,
+		"rules": {"penalty": 200, "prop_speed": 110}, "world": {"low_gravity": false, "night": true}},
+]
+
 static var _all: Array = [] # mode -> its rules, in the order the menu shows them
 static var _by_key: Array = [] # mode -> {key: rule}
 

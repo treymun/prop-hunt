@@ -38,6 +38,7 @@ class Speaker:
 	var flat := false
 	var near_t := 0.0
 	var packets := 0
+	var began := 0 # ms (1.32.0): when this stretch of talking began
 
 
 var game: Node
@@ -51,6 +52,9 @@ var _told := false # the server knows whether we want voices
 var _open := false
 var _used := 0 # ms: the key was last down
 var _testing := false # the settings page shows the level without sending
+var _toggled := false # (1.32.0) "press to talk": talking is on
+var _sending := false # (1.32.0) the microphone is open for the game (with an open mic: even while quiet)
+var _retry_ms := 0
 var _acc := 0.0
 var _acc_n := 0
 var _acc_at := 0.0
@@ -111,6 +115,9 @@ func _set_ears(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if game == null: # (1.32.0) the main menu's microphone test: no game, nobody to send to
+		_microphone()
+		return
 	if not _told and game.local_player() != null:
 		set_ears()
 	_listen(delta)
@@ -134,21 +141,29 @@ func _process(delta: float) -> void:
 
 func _microphone() -> void:
 	var now := Time.get_ticks_msec()
-	var key: bool = Settings.voice_chat and Input.is_action_pressed("voice") and not _typing()
+	var typing := game != null and _typing()
+	var mode := Settings.voice_mode
+	if mode == 1 and Input.is_action_just_pressed("voice") and not typing:
+		_toggled = not _toggled
+	var key: bool = game != null and Settings.voice_chat and not typing and \
+		(Input.is_action_pressed("voice") if mode == 0 else (_toggled if mode == 1 else true))
 	if key or _testing:
 		_used = now
-		if not _open:
+		if not _open and now >= _retry_ms:
 			_open_mic()
-	talking = key and _open
+			if not _open:
+				_retry_ms = now + 3000 # (1.32.0: it tried again every frame, and said so in the log)
+	_sending = key and _open
+	talking = _sending and (mode != 2 or _hang > 0)
 	if not _open:
 		level = 0.0
 		return
 	var n := AudioServer.get_input_frames_available()
 	if n > 0:
 		var got := AudioServer.get_input_frames(n)
-		if talking or _testing:
+		if _sending or _testing:
 			_take(got, AudioServer.get_input_mix_rate())
-	if not talking:
+	if not _sending:
 		_wait.clear()
 		_hang = 0
 		if not _testing:
@@ -219,12 +234,12 @@ func _frame(s: PackedFloat32Array) -> void:
 		top = maxf(top, absf(v))
 	var rms := sqrt(sum / s.size())
 	level = maxf(clampf(rms * 6.0, 0.0, 1.0), level * 0.7)
-	if rms > QUIET:
+	if rms > (maxf(QUIET, Settings.mic_gate) if Settings.voice_mode == 2 else QUIET):
 		_hang = HANG
 		_peak = maxf(top, lerpf(_peak, top, 0.04)) # quick to turn down, slow to turn up
 	elif _hang > 0:
 		_hang -= 1
-	if _hang <= 0 or not talking:
+	if _hang <= 0 or not _sending:
 		return
 	var gain := clampf(0.6 / maxf(_peak, 0.02), 0.5, 6.0)
 	for i in s.size():
@@ -355,6 +370,8 @@ func _hear(id: int, flat: bool, packet: PackedByteArray) -> void:
 	if s.number >= 0 and now - s.last < 1000 and (packet[3] - s.number + 256) % 256 > 200:
 		return # an old one
 	s.number = packet[3]
+	if now - s.last > 350:
+		s.began = now
 	s.last = now
 	s.packets += 1
 	if flat != s.flat or not s.node.playing:
@@ -434,6 +451,8 @@ func heard_now() -> Array:
 			continue
 		if not s.flat and cam != null and cam.global_position.distance_to(s.node.global_position) > PH.VOICE_RANGE * 0.7:
 			continue # a faint voice is for the ears: no name gives away that somebody is near
+		if not s.flat and now - s.began < 1000:
+			continue # (1.32.0) nor does a quick whisper: a name only after a second of talking
 		out.append([Net.player_name(id), s.level])
 	return out
 

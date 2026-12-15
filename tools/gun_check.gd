@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . -s tools/gun_check.gd
 
 const STATS_NEED := ["name", "tag", "sound", "dmg", "low", "near", "far", "head", "legs", "cool", "auto", "mag", "spare", "reload",
-	"hip", "walk", "air", "aim", "bloom", "up", "side", "zoom", "ads", "move", "sprint_out", "pellets", "power"]
+	"hip", "walk", "air", "aim", "bloom", "up", "side", "zoom", "ads", "move", "sprint_out", "pellets", "power", "pen"]
 const STATS_MAY := ["scope", "act", "shells", "burst", "dead", "break"]
 const VIEW_NEED := ["hip", "hip_rot", "aim", "aim_rot", "low", "port", "kick", "kick_hz", "kick_damp", "punch", "mag_lip",
 	"mag_tilt", "mag_fall", "reload_more", "wing"]

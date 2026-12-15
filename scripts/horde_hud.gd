@@ -32,11 +32,14 @@ static func _wave(z: Horde, h: FightHud) -> void:
 	var mid := h.size.x * 0.5
 	var card := Rect2(mid - 130, 16, 260, 62)
 	h.draw_style_box(h._paper, card)
-	if z.rest > 0:
+	if z.hold > 0: # (1.32.0) at the pickup
+		h._text(Vector2(mid, 46), "Hold out!", 27, UiTheme.RED, 0, true, 1)
+		h._text(Vector2(mid, 68), "the pickup comes in %d s" % z.hold, 18, UiTheme.RED if z.hold <= 10 else UiTheme.INK_SOFT, 0, false, 1)
+	elif z.rest > 0:
 		h._text(Vector2(mid, 46), "Wave %d" % (z.wave + 1), 27, UiTheme.INK, 0, true, 1)
-		h._text(Vector2(mid, 68), "starts in %d s" % z.rest, 18, UiTheme.RED if z.rest <= 3 else UiTheme.INK_SOFT, 0, false, 1)
+		h._text(Vector2(mid, 68), ("starts in %d s" if z.way_out == 0 else "or the pickup: %d s") % z.rest, 18, UiTheme.RED if z.rest <= 3 else UiTheme.INK_SOFT, 0, false, 1)
 	else:
-		h._text(Vector2(mid, 46), "Wave %d" % z.wave, 27, UiTheme.RED if z.boss > 0 else UiTheme.INK, 0, true, 1)
+		h._text(Vector2(mid, 46), "Wave %d" % z.wave if not z.frenzy else "Wave %d: frenzy" % z.wave, 27, UiTheme.RED if z.boss > 0 or z.frenzy else UiTheme.INK, 0, true, 1)
 		h._text(Vector2(mid, 68), "%d left" % z.left, 18, UiTheme.INK_SOFT, 0, false, 1)
 	if z.boss > 0:
 		var r := Rect2(mid - 210, card.end.y + 26, 420, 14)
@@ -144,7 +147,12 @@ static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 
 ## How much of the lower left is taken (the chat goes above it).
 static func corner(z: Horde, game: Node) -> float:
-	return FightHud.PAD + 56.0 + (90.0 if not game.night else 110.0) + maxi(z._folks().size() - 1, 0) * 34.0 + 14.0
+	return FightHud.PAD + 56.0 + (90.0 if not game.night else 110.0) + _rows(z._folks().size() - 1) * 34.0 + 14.0
+
+
+## (1.32.0) 5 to 8 friends: the others stand in two columns, not halfway up the screen.
+static func _rows(others: int) -> int:
+	return maxi(others, 0) if others <= 3 else ceili(others / 2.0)
 
 
 ## The others: how they are and what they have.
@@ -153,9 +161,12 @@ static func _others(z: Horde, h: FightHud, me: Node) -> void:
 	if list.is_empty():
 		return
 	list.sort_custom(func(a: Node, b: Node) -> bool: return a.score > b.score)
-	var y: float = h.size.y - corner(z, h.game) + 14.0
-	for p: Node in list:
-		var r := Rect2(h.PAD, y, 250, 29)
+	var top: float = h.size.y - corner(z, h.game) + 14.0
+	var two := list.size() > 3
+	for n in list.size():
+		var p: Node = list[n]
+		var y := top + (n / 2 if two else n) * 34.0
+		var r := Rect2(h.PAD + (258.0 if two and n % 2 == 1 else 0.0), y, 250, 29)
 		h.draw_rect(r, Color(0.07, 0.06, 0.05, 0.55))
 		var bar := Rect2(r.position + Vector2(0, 25), Vector2(r.size.x, 4))
 		var how := ""
@@ -175,7 +186,6 @@ static func _others(z: Horde, h: FightHud, me: Node) -> void:
 			h.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(p.health) / maxf(p.max_health, 1.0), 0.0, 1.0), 4)), UiTheme.GREEN.lightened(0.2))
 		h._text(r.position + Vector2(9, 20), str(p.display_name).left(16), 18, c)
 		h._text(Vector2(r.end.x - 8, r.position.y + 20), how, 17, Color(1, 1, 1, 0.9) if p.alive and not p.down else c, 0, false, 2)
-		y += 34.0
 
 
 static func _red_edge(h: FightHud, k: float) -> void:

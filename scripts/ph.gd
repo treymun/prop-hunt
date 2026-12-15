@@ -25,6 +25,17 @@ const MODE_KEYS := ["prophunt", "tdm", "ffa", "room", "bomb", "zombies"]
 const MODE_LINES := ["Hide as a thing, or find who did", "Red against Blue, first team to the kill limit", "Everyone for themselves",
 	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the waves together. Best with 1 to 4 players"]
 const MODE_LEAST := [2, 2, 2, 2, 2, 1] # players a round needs
+## (1.32.0) Party Mix: a whole evening in one press, these five games in a row: [mode, night, its own rules, what it is called].
+## The best in each game get party points (PARTY_POINTS); the most of them at the end is the champion.
+const PARTY := [
+	[Mode.PROP_HUNT, false, {}, "Prop Hunt"],
+	[Mode.ROOM, false, {"goal": 120, "time": 6.0}, "Hold the Room"],
+	[Mode.PROP_HUNT, true, {}, "Prop Hunt at night"],
+	[Mode.BOMB, false, {"goal": 3, "swap": 2}, "Bomb"],
+	[Mode.ZOMBIES, false, {"last": 5}, "Zombies: five waves"],
+]
+const PARTY_ROUNDS := 2 # rounds of Prop Hunt in it
+const PARTY_POINTS := [5, 3, 2, 1] # first, second, third and fourth of each game
 const MODE_MOST := [16, 12, 12, 12, 12, 4] # ...and how many it is made for (practice bots stop there; friends are never turned away)
 const RED := 1
 const BLUE := 2
@@ -67,6 +78,8 @@ const FIGHT_GRENADE_NEAR := 1.6 # m: this close it is the full FIGHT_GRENADE_DAM
 const FIGHT_GRENADE_DAMAGE := 120.0
 const FIGHT_GRENADE_EDGE := 18.0 # ...and this much at the edge
 const FIGHT_GRENADE_FUSE := 1.7
+const FLASH_REACH := 16.0 # m (1.32.0): a flashbang blinds no one further off...
+const FLASH_TIME := 3.2 # ...and for at most this long (looking straight at it, close by)
 const FIGHT_GRENADE_SPEED := 15.0
 const BASH_EVERY := 0.75 # s between two blows with the gun (F)
 const BASH_RANGE := 2.1
@@ -82,6 +95,7 @@ const PERK_BOOM_SPEED := 5.5 # m/s: sliding into the dead faster than that goes 
 const PERK_BOOM_NEAR := 1.45 # ...this close to one...
 const PERK_BOOM_RADIUS := 4.6 # ...as far as this...
 const PERK_BOOM_WAIT := 2.5 # ...and again after so many seconds
+const PERK_BOOM_FADE := 8.0 # m/s each second: how fast the server forgets how fast one slid (1.32.0)
 const PERK_LEGS := 1.14
 const DOWN_SPEED := 1.1
 
@@ -113,14 +127,19 @@ const LAN_DISCOVERY_TIMEOUT := 20.0 # --discover-join gives up logging after thi
 const SPAWN_MIN_APART := 30.0 # m between a spawn pair's prop and hunter centres (tools/spawn_check.gd)
 const BRIGHTNESS_MIN := 0.6 # Settings > Video > Brightness range (1 = as the map is lit)
 const BRIGHTNESS_MAX := 1.6
+const BRIGHTNESS_NIGHT_MAX := 1.2 # (1.32.0) at night the slider stops here: it may not turn night into day
 const HIDE_TIME := 30.0
 const HUNT_TIME := 180.0 # fixed hunt time when the host turns automatic off (and the old default)
 const HUNT_TIME_FREE_PROPS := 4 # automatic hunt time: the map's own time covers this many props...
 const HUNT_TIME_PER_PROP := 10.0 # ...and each prop above that adds this many seconds
 
 
-## Automatic hunt time (1.18.0): the map's default plus HUNT_TIME_PER_PROP for each prop above 4.
+const HUNT_TIME_ONE_PROP := 0.7 # (1.32.0) one prop against one hunter: a shorter hunt, so its Last Stand comes before it drags
+
+## Automatic hunt time (1.18.0): the map's default plus HUNT_TIME_PER_PROP for each prop above 4; one prop alone gets less.
 static func auto_hunt_time(map_time: float, props: int) -> float:
+	if props == 1:
+		return roundf(map_time * HUNT_TIME_ONE_PROP)
 	return map_time + HUNT_TIME_PER_PROP * maxi(props - HUNT_TIME_FREE_PROPS, 0)
 const ROUND_OVER_TIME := 8.0
 const LOADING_CARD_MIN := 0.9 # seconds the map-change card stays up at least (then fades)
@@ -234,6 +253,10 @@ const THROW_COOLDOWN := 8.0
 const THROW_RANGE := 30.0 # m from the camera to the spot
 const HAUNT_RANGE := 18.0 # m: how near a ghost has to be
 const HAUNT_KEEP_OFF := 2.0 # m: no rattling this near to a prop that still hides
+const GHOST_TIP_KEEP_OFF := 3.0 # (1.32.0) m: a ghost tips a fake prop over only this far from any prop that still hides...
+const GHOST_TIP_TALLEST := 1.0 # ...and only a light one, no taller than this
+const GHOST_TOY_REACH := 1.6 # m from the spot a ghost rattles to a toy that rings
+const GHOST_WISP_EVERY := 0.7 # s: how often another ghost's wisp puffs (only ghosts see it)
 const HAUNT_LAMP_COOLDOWN := 18.0
 const HAUNT_LAMP_TIME := 2.8 # s the lamps flicker
 const HAUNT_LAMP_REACH := 8.0 # m from the spot to a lamp
@@ -277,7 +300,7 @@ const LAST_CALL_GAP := 6.0
 const LAST_CALL_LEAST := 100.0 # ...but not in a hunt that is shorter than this from the start
 const EAR_RANGE := 25.0 # m: a "?" outside the picture gets an arrow at its edge
 const TAUNT_KINDS := 6 # taunt sounds everybody has (Sfx "taunt0".."taunt5")
-const TAUNT_ALL := 10 # and the ones from the locker (Progress.TAUNTS)
+const TAUNT_ALL := 16 # and the ones from the locker (Progress.TAUNTS; 1.32.0: six more)
 # The taunt wheel (1.17.0): hold the taunt key, pick a size, release. Bigger taunts are louder and
 # longer (more sounds in a row, a longer "?" over the prop for hunters) and score more; the cooldown
 # after a taunt follows its size, so big ones score a little faster but give the prop away more.
@@ -297,18 +320,23 @@ const NAME_TAG_FADE_SPECTATOR := Vector2(35.0, 80.0) # spectators read the whole
 const NAME_TAG_MAX_LIFT := 4 # most tags stacked above one another before they just overlap
 const DISGUISE_RANGE := 6.0
 const UNSTUCK_COOLDOWN := 3.0
-# Prop health = PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume in m^3), clamped.
-# Crate (1 m^3) = 100, paint bucket = ~52, couch = ~112.
-const PROP_HEALTH_BASE := 40.0
-const PROP_HEALTH_PER_SIZE := 60.0
-const PROP_HEALTH_MIN := 40
-const PROP_HEALTH_MAX := 150
+# Prop health = PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * cube root of the volume in m^3, clamped (1.32.0; it was
+# 40 + 60 * square root, 40 to 150: a bottle took as many bullets as a chair). Crate (1 m^3) = 100, a mug or a bottle
+# about 20, a chair about 65, a couch about 115, a car 200. Thin flat things (a rug) a little less again.
+const PROP_HEALTH_BASE := 10.0
+const PROP_HEALTH_PER_SIZE := 90.0
+const PROP_HEALTH_MIN := 20
+const PROP_HEALTH_MAX := 200
+const PROP_HEALTH_FLAT := 0.8 # for things whose thinnest side is under PROP_FLAT_SIDE
+const PROP_FLAT_SIDE := 0.06 # m
 
 # Scoring
 const SCORE_FIND := 3 # hunter finds a prop
 const SCORE_HUNTERS_WIN := 2 # every hunter, when hunters win
 const SCORE_SURVIVE := 3 # every prop still alive at the end
 const SCORE_TAUNT := 1 # per small taunt (TAUNT_TIERS has the medium and big scores)
+const TAUNT_NEAR := 28.0 # (1.32.0) m: a taunt pays in full only with a living hunter this close; from further away 1 point...
+const TAUNT_SCORED_MOST := 5 # ...and only this many taunts score in a round (after that they still put the fuse out)
 
 # Players who walked away, and voting somebody out (1.27.0, HouseRules).
 const AWAY_AFTER := 90.0 # s without touching anything: they sit out (a warning comes at two thirds)...
@@ -323,12 +351,13 @@ const KICK_BAR := 600.0 # s before somebody who was thrown out may come back
 # One extra tool for each hunter, picked while the props hide (1.27.0, HunterKit).
 const VEST_HEALTH := 40
 const WHISTLE_USES := 2
-const WHISTLE_RANGE := 25.0
+const WHISTLE_RANGE := 18.0 # (1.32.0, was 25: it reached half the map through walls)
 const WHISTLE_COOLDOWN := 15.0
 const SENSOR_USES := 2
-const SENSOR_RANGE := 5.0
+const SENSOR_RANGE := 8.0 # (1.32.0, was 5)
 const SENSOR_REACH := 3.5 # m: how far a hunter can stick one
-const SENSOR_SPEED := 0.5 # m/s: slower than this goes unnoticed
+const SENSOR_SPEED := 0.3 # m/s: slower than this goes unnoticed (1.32.0, was 0.5: creeping props got by)
+const SENSOR_PICKUP := 2.2 # m: a hunter this near to their own sensor takes it back with the same key
 const SENSOR_PAUSE := 2.5 # s between two beeps
 
 # How a prop moves by its weight (1.27.0, PropFeel.heft: 0 = a mug, 1 = a piano). [light, heavy]
@@ -358,6 +387,10 @@ const JOBS_MOST := 3 # a round
 const SCORE_JOB := 2
 const JOB_WATCH_RANGE := 7.0
 const JOB_TAUNT_RANGE := 14.0
+const JOB_LEFT_TIME := 20.0 # (1.32.0) s a room counts as one a hunter just left
+const JOB_BEHIND := 2.0 # m behind a hunter's back
+const JOB_BIG_LIVE := 10.0 # s alive after a big taunt
+const JOB_SKIPS := 1 # side jobs a prop may skip a round
 
 # Footsteps: metres walked per step sound
 const HUNTER_STRIDE := 2.0
@@ -470,7 +503,8 @@ static func lag_rewind_ms(rtt_ms: int) -> int:
 static func prop_max_health(prop_id: int) -> int:
 	var s := PropLibrary.size(prop_id)
 	var volume := s.x * s.y * s.z
-	return clampi(roundi(PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * sqrt(volume)), PROP_HEALTH_MIN, PROP_HEALTH_MAX)
+	var flat := PROP_HEALTH_FLAT if minf(s.x, minf(s.y, s.z)) < PROP_FLAT_SIDE else 1.0
+	return clampi(roundi((PROP_HEALTH_BASE + PROP_HEALTH_PER_SIZE * pow(volume, 1.0 / 3.0)) * flat), PROP_HEALTH_MIN, PROP_HEALTH_MAX)
 
 
 ## "1 hunter", "3 hunters": counts in player-facing text (no "hunter(s)").
@@ -525,8 +559,13 @@ const SNIPER_COOLDOWN := 1.5
 const SNIPER_ZOOM_FOV := 25.0
 const SNIPER_AMMO := 5 # rounds in the Last Stand rifle; no reload
 const SNIPER_EMPTY_DISARM := 1.0 # s after the last round: the empty rifle is dropped, back to a prop
+const SNIPER_EMPTY_BURST := 1.5 # s of escape burst when it is (1.32.0: it used to stand on the spot it gave away)
 const SNIPER_REVEAL_TIME := 2.0 # hunters see where a sniper shot came from, for this long
-const SCORE_SNIPE := 2
+const CLOSE_CALL_LEAST := 2.0 # s a hunter stood right next to a prop that lived, for the Closest call card
+const LONG_SNIPE_LEAST := 12 # m, for the Longest snipe card
+const MEDIC_CREDIT := 25 # (1.32.0) points for a medic...
+const MEDIC_CREDIT_HP := 50 # ...for each this much health a friend got back near them
+const SCORE_SNIPE := 4 # (1.32.0, was 2: less than one big taunt)
 
 # Night mode: dark sky, lit lamps, and a flashlight for every hunter.
 const FLASHLIGHT_RANGE := 26.0
@@ -555,6 +594,9 @@ const WEATHER_OFF := 0
 const WEATHER_RAIN := 1
 const WEATHER_SNOW := 2
 const WEATHER_NAMES := ["off", "rain", "snow"]
+const SKY_NIGHT_CHANCE := 0.45 # (1.32.0) the sky by itself: after a day round; never two nights, so about a third of them
+const SKY_WEATHER_CHANCE := 0.2 # rain or snow (never in the first round: the draw is made after a round)
+const RAIN_INDOORS_DB := 11.0 # (1.32.0) the rain and the wind this much quieter under a roof
 const WEATHER_SKY_GREY := Color(0.42, 0.47, 0.55) # map sky colours fade into this
 const WEATHER_SKY_BLEND := 0.85 # how far the sky moves towards the grey
 const WEATHER_SUN_DAY := 0.52 # directional light energy on a rainy day (clear day maps use 1.1)

@@ -488,6 +488,20 @@ static func _flash_mat(t: String, color: Color) -> StandardMaterial3D:
 
 # ------------------------------------------------------------------ grenade
 
+## A flashbang's white light (1.32.0): a very bright lamp for a blink, the same on every setting.
+static func flash_light(parent: Node, pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.98, 0.92)
+	l.light_energy = 14.0
+	l.omni_range = 11.0
+	l.shadow_enabled = false
+	parent.add_child(l)
+	l.global_position = pos + Vector3.UP * 0.3
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.3).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(l.queue_free)
+
+
 static func explosion(parent: Node, pos: Vector3) -> void:
 	if off():
 		return
@@ -722,12 +736,35 @@ static func break_prop(parent: Node, id: int, xf: Transform3D, dir: Vector3, lab
 	return pieces
 
 
-## A puff of dust around a prop: the disguise change and a decoy copy splitting off.
-static func morph_puff(parent: Node, at: Vector3, size: Vector3) -> void:
+## A puff of dust around a prop: the disguise change and a decoy copy splitting off. `look` is the player's puff
+## from the locker (Progress.PUFFS, 1.32.0): only colours and a few bits change, never the size or how long it stays.
+static func morph_puff(parent: Node, at: Vector3, size: Vector3, look := 0) -> void:
 	var r := clampf(maxf(size.x, size.z) * 0.5, 0.12, 1.0)
+	var c := Color(0.86, 0.82, 0.74)
 	emit(parent, at + Vector3.UP * minf(size.y * 0.25, 0.4), quad("smoke"), {"amount": 9, "life": 0.45, "dir": Vector3.UP, "spread": 85.0,
 		"vel": Vector2(r * 1.5, r * 3.2), "damp": 5.0, "grav": Vector3(0, 0.3, 0), "radius": r * 0.5, "scale": Vector2(r * 0.6, r * 1.1),
-		"grow": Vector2(0.5, 1.4), "ramp": [Color(0.86, 0.82, 0.74, 0.0), Color(0.86, 0.82, 0.74, 0.5), Color(0.86, 0.82, 0.74, 0.0)]})
+		"grow": Vector2(0.5, 1.4), "ramp": [Color(c, 0.0), Color(c, 0.5 if look == 0 else 0.3), Color(c, 0.0)]})
+	if look <= 0 or look >= PUFF_BITS.size():
+		return
+	var b: Array = PUFF_BITS[look]
+	var ramp: Array = []
+	for k: Color in b[0]:
+		ramp.append(k)
+	emit(parent, at + Vector3.UP * minf(size.y * 0.4, 0.5), quad(str(b[1])), {"amount": 14, "life": 0.45, "dir": Vector3.UP, "spread": 80.0,
+		"vel": Vector2(r * 1.6, r * 3.4), "damp": 3.5, "grav": b[2], "radius": r * 0.45, "scale": Vector2(r * 0.12, r * 0.22),
+		"grow": Vector2(1.0, 0.6), "ramp": ramp})
+
+
+## Puffs (1.32.0): [colours over its short life, the little picture, gravity]. Index = Progress.PUFFS.
+const PUFF_BITS := [
+	[],
+	[[Color(1.0, 0.3, 0.45, 0.0), Color(0.2, 0.8, 1.0, 1.0), Color(1.0, 0.9, 0.2, 1.0), Color(0.5, 1.0, 0.4, 0.0)], "spark", Vector3(0, -2.0, 0)], # confetti
+	[[Color(1.0, 0.9, 0.5, 0.0), Color(1.0, 0.75, 0.3, 1.0), Color(1.0, 0.4, 0.1, 0.0)], "spark", Vector3(0, -3.5, 0)], # sparks
+	[[Color(0.9, 0.5, 0.15, 0.0), Color(0.85, 0.35, 0.1, 1.0), Color(0.6, 0.3, 0.1, 0.0)], "smoke", Vector3(0, -1.0, 0)], # leaves
+	[[Color(1, 1, 1, 0.0), Color(0.92, 0.97, 1.0, 1.0), Color(0.85, 0.92, 1.0, 0.0)], "smoke", Vector3(0, -0.6, 0)], # snowflakes
+	[[Color(0.7, 0.9, 1.0, 0.0), Color(0.75, 0.95, 1.0, 0.7), Color(0.9, 1.0, 1.0, 0.0)], "smoke", Vector3(0, 0.8, 0)], # bubbles
+	[[Color(1.0, 0.85, 0.95, 0.0), Color(1.0, 0.7, 1.0, 1.0), Color(0.7, 0.9, 1.0, 1.0), Color(1, 1, 1, 0.0)], "spark", Vector3(0, -0.8, 0)], # glitter
+]
 
 
 ## A ghost was here: a few pale wisps that curl up and are gone.

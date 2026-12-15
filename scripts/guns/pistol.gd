@@ -35,6 +35,7 @@ const STATS := {
 	"sprint_out": 0.12,
 	"pellets": 1,
 	"power": 0.3,
+	"pen": 0.55,
 }
 const LINE := "Quick to draw when the rest is empty"
 const FORGED := "Last Word"

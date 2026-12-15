@@ -103,6 +103,9 @@ func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 	stage.add_child(grenade)
 	grenade.position = Vector3(0.3, 1, 0.5)
 	Fx.explosion(stage, at)
+	var smoke := SmokeCloud.new() # (1.32.0) Bomb's smoke grenade: its puffs are a surface of their own
+	stage.add_child(smoke)
+	smoke.position = Vector3(0, 0, 1.0)
 
 
 ## Things between a prop and its camera go see-through (PropView): one of every kind of surface among them, drawn that way.

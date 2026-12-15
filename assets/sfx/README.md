@@ -47,6 +47,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `battle_distant` | Battle rifle far away (low, through walls) | 1.00 s | no |
 | `battle_rack` | Battle rifle: heavy handle pulled back and slammed home | 0.75 s | no |
 | `blast` | The planted bomb goes off | 3.79 s | no |
+| `body_slide` | A player sliding on the floor: shoes squeak, clothes rub (1.32.0) | 0.59 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
 | `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
@@ -63,6 +64,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_plant` | Prop breaking: plant or fruit (wet crunch) | 0.55 s | no |
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
+| `breaker` | Zombies: the power breaker thrown, the lights hum on (1.32.0) | 2.95 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `bullpup` | Bullpup rifle shot (13 a second, tight and punchy) | 0.60 s | no |
 | `bullpup_distant` | Bullpup rifle far away (low, through walls) | 1.00 s | no |
@@ -82,6 +84,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
 | `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
+| `defusing` | One wire snipped while the bomb is being defused (heard only close by, 1.32.0) | 0.28 s | no |
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dmr_rack` | Marksman rifle: heavy handle pulled back and let go | 0.45 s | no |
@@ -92,6 +95,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
+| `flash_ring` | Ears ringing after a flashbang close by (only the one it blinded, 1.32.0) | 2.26 s | no |
+| `flashbang` | A flashbang goes off (1.32.0) | 1.60 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `flesh` | A bullet hits a body close by (wet thump) | 0.38 s | no |
 | `forge_in` | The forge takes a gun in and hammers it (three blows: 2.0, 2.39, 2.97 s) | 4.56 s | no |
@@ -104,11 +109,13 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
 | `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
 | `ghost_rattle` | A ghost rattles a fake prop (loose object shaking on the floor) | 0.90 s | no |
+| `glass_door` | Supermarket: the sliding glass doors open, with a chime (1.32.0) | 1.46 s | no |
 | `grenade` | Grenade explosion | 0.70 s | no |
 | `grenade_bounce` | Thrown grenade hitting a floor, wall or thing (heavy metal clunk, short) | 0.30 s | no |
 | `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
+| `gym_buzzer` | School: the gym's scoreboard buzzer (1.32.0) | 1.25 s | no |
 | `headshot` | Your bullet hit a head (short bright ping) | 0.30 s | no |
 | `headshot_kill` | Your bullet killed with a headshot | 1.16 s | no |
 | `heartbeat_loop` | Hunter heartbeat while the sniper is scoped nearby | 1.00 s | **yes** |
@@ -147,6 +154,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `level_up` | A new level: a military rank-up sting (snare roll, a big brass chord, timpani; 1.31.0) | 4.60 s | no |
+| `light_switch` | A wall light switch flicked (1.32.0) | 0.25 s | no |
 | `lmg` | Machine gun shot (10 a second, deep, belt rattling) | 0.45 s | no |
 | `lmg_distant` | Machine gun shot far away (low, through walls) | 0.95 s | no |
 | `lmg_rack` | Machine gun: handle pulled back and pushed home | 0.50 s | no |
@@ -174,6 +182,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pdw` | PDW shot (16 a second, light and snappy) | 0.42 s | no |
 | `pdw_distant` | PDW far away (low, through walls) | 1.00 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
+| `ping` | A team ping: someone marked a spot (1.32.0) | 0.42 s | no |
 | `pistol` | Pistol shot | 0.42 s | no |
 | `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
 | `planks` | Barricade planks torn away | 2.72 s | no |
@@ -199,11 +208,13 @@ override file exists (also in an external `--sfx-dir` folder).
 | `shot_rack` | Automatic shotgun: handle pulled back and let go | 0.45 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
+| `shutter` | Warehouse: the loading bay's roller shutter going up or down (1.32.0) | 3.70 s | no |
 | `slide` | Pistol slide snapping forward | 0.26 s | no |
 | `slide_boom` | Ginger Boom: a slide into the dead goes off (deep purple blast) | 2.00 s | no |
 | `smg` | SMG shot (13 a second) | 0.27 s | no |
 | `smg_distant` | SMG shot far away (low, through walls) | 0.95 s | no |
 | `smg_rack` | SMG handle pulled back and let go | 0.26 s | no |
+| `smoke_pop` | A smoke grenade pops and hisses (1.32.0) | 2.95 s | no |
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
@@ -230,6 +241,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt7` | Taunt 8 (locker): cuckoo clock | 1.50 s | no |
 | `taunt8` | Taunt 9 (locker): sad trombone | 1.90 s | no |
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
+| `taunt10` | Taunt 11 (locker, 1.32.0): kazoo ta-da | 0.95 s | no |
+| `taunt11` | Taunt 12 (locker, 1.32.0): slide whistle | 0.87 s | no |
+| `taunt12` | Taunt 13 (locker, 1.32.0): screaming goat | 1.30 s | no |
+| `taunt13` | Taunt 14 (locker, 1.32.0): gong | 1.45 s | no |
+| `taunt14` | Taunt 15 (locker, 1.32.0): grumpy cat | 1.00 s | no |
+| `taunt15` | Taunt 16 (locker, 1.32.0): banjo lick | 0.62 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `topple` | A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter) | 0.60 s | no |
@@ -253,12 +270,18 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_alone` | Announcer: "You alone are left. Do try to make it interesting." | 3.72 s | no |
 | `vo_attackers` | Announcer: "Attackers win the round." | 1.55 s | no |
 | `vo_blue_wins` | Announcer: "Blue takes it!" | 1.04 s | no |
+| `vo_bomb_attack` | Announcer, a Bomb round starts on the attacking side: "Attackers... plant the bomb!" (1.32.0) | 3.07 s | no |
+| `vo_bomb_defend` | Announcer, on the defending side: "Defenders... hold A and B!" (1.32.0) | 3.24 s | no |
 | `vo_boom` | Announcer: "Boom!" | 0.82 s | no |
+| `vo_champion` | Announcer, Party Mix ends: "And your party champion is..." (1.32.0) | 2.09 s | no |
 | `vo_contested` | Announcer: "Contested!" | 0.77 s | no |
 | `vo_defenders` | Announcer: "Defenders win the round." | 1.54 s | no |
 | `vo_defused` | Announcer: "The bomb is dead. Shame." | 2.17 s | no |
 | `vo_draw` | Announcer: "A draw. How very dull." | 2.64 s | no |
+| `vo_escaped` | Announcer, Zombies: the squad got out: "You made it out!" (1.32.0) | 1.19 s | no |
+| `vo_exfil` | Announcer, Zombies: "Exfil is open. Get to the pickup!" (1.32.0) | 2.15 s | no |
 | `vo_ffa` | Announcer: "No friends in here. Everyone for themselves!" | 3.11 s | no |
+| `vo_frenzy` | Announcer, Zombies: "Frenzy wave! Here they come!" (1.32.0) | 1.83 s | no |
 | `vo_hide` | Announcer, hiding starts: "Props... go hide!" | 2.90 s | no |
 | `vo_hunt` | Announcer, hunters released: "The hunt is on!" | 2.50 s | no |
 | `vo_hunters_win` | Announcer: "Hunters win!" | 2.90 s | no |
@@ -266,9 +289,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_moved` | Announcer: "The room has moved. Run!" | 1.53 s | no |
 | `vo_nearly` | Announcer: "Nearly there. Finish it." | 1.67 s | no |
 | `vo_one_minute` | Announcer: "One minute left!" | 2.10 s | no |
+| `vo_party` | Announcer, Party Mix: "Party mix! Next game coming up!" (1.32.0) | 2.32 s | no |
 | `vo_planted` | Announcer: "The bomb is down. Tick, tock." | 3.02 s | no |
+| `vo_power` | Announcer, Zombies: "Power's on!" (1.32.0) | 0.97 s | no |
 | `vo_props_win` | Announcer: "Props win!" | 2.80 s | no |
 | `vo_red_wins` | Announcer: "Red takes it!" | 1.13 s | no |
+| `vo_room` | Announcer, Hold the Room starts: "Hold the room!" (1.32.0) | 0.83 s | no |
 | `vo_switch` | Announcer: "Switch sides!" | 0.93 s | no |
 | `vo_tdm` | Announcer: "Two teams. One room full of bullets. Begin!" | 3.90 s | no |
 | `vo_thirty` | Announcer: "Thirty seconds!" | 2.20 s | no |

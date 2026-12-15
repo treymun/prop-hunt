@@ -75,6 +75,11 @@ func _line(parent: Control, size: int, color: Color) -> Label:
 	return l
 
 
+## (1.32.0) Where the slip ends on the screen, or -1 when it is not there: the list of who talks goes under it.
+func bottom() -> float:
+	return _slip.position.y + _slip.size.y if _slip.visible else -1.0
+
+
 func _process(_delta: float) -> void:
 	var jobs: PropJobs = game.jobs
 	var j := jobs.job
@@ -82,7 +87,8 @@ func _process(_delta: float) -> void:
 	_slip.visible = not j.is_empty() and not covered
 	if _slip.visible:
 		_text.text = str(j["text"])
-		_jar.text = "%s so far" % PH.plural(jobs.jar, "point") if jobs.jar > 0 else ""
+		_jar.text = ("%s so far" % PH.plural(jobs.jar, "point") if jobs.jar > 0 else "") + ("" if jobs.skipped else
+			("   " if jobs.jar > 0 else "") + "%s: skip" % Net.key_text("scanner"))
 		var need := float(j["need"])
 		_back.visible = need > 0.0
 		_bar.size = Vector2((WIDE - 40) * clampf(float(j.get("got", 0.0)) / maxf(need, 0.1), 0.0, 1.0), 8)

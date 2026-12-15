@@ -257,8 +257,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_set_pause(not _pause.visible)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("leave"):
-		_back_to_menu(LEFT)
+	elif event.is_action_pressed("leave"): # (1.32.0) the host asks first, like the menu's button: friends are in this game too
+		_ask_leave(false)
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_set_captured(true)
@@ -295,7 +295,10 @@ func _practice() -> void:
 		game.start_practice.call_deferred(mini(Settings.practice_bots, PH.MODE_MOST[game.mode] - 1))
 
 
-## "Practice vs bots" asks what to play first; the pick stays for the next time (and for hosting).
+var _mode_then: Callable # what the mode card starts once a mode is picked: practice, or hosting (1.32.0)
+
+
+## "Practice vs bots" and "Host game" ask what to play first; the pick stays for the next time.
 func _build_practice_ask() -> void:
 	_practice_ask = _card_overlay(_menu, Vector2(760, 0))
 	var col: VBoxContainer = _practice_ask.get_meta("column")
@@ -319,7 +322,7 @@ func _build_practice_ask() -> void:
 			Settings.save()
 			_show_mode(i)
 			_practice_ask.hide()
-			_with_card(_practice))
+			_with_card(_mode_then if _mode_then.is_valid() else _practice))
 		cell.add_child(b)
 		_click(b)
 		var line := Label.new()
@@ -331,7 +334,7 @@ func _build_practice_ask() -> void:
 		line.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 		cell.add_child(line)
 	var tip := Label.new()
-	tip.text = "The map, the number of bots and how good they are: Esc > Match."
+	tip.text = "The map, the rules and the bots: Esc > Match."
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.add_theme_font_size_override("font_size", 15)
 	tip.add_theme_color_override("font_color", UiTheme.INK_SOFT)
@@ -346,6 +349,16 @@ func _build_practice_ask() -> void:
 
 
 func _ask_practice() -> void:
+	_ask_mode(_practice)
+
+
+## Host game (1.32.0): the same card first, then the game opens on that mode.
+func _ask_host() -> void:
+	_ask_mode(_host)
+
+
+func _ask_mode(then: Callable) -> void:
+	_mode_then = then
 	if _practice_ask == null:
 		_build_practice_ask()
 	_practice_ask.show()
@@ -716,6 +729,7 @@ func _build_pause_menu() -> void:
 	_host_note.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	_host_note.add_theme_font_size_override("font_size", 14)
 	_host_box.add_child(_host_note)
+	_presets(_host_box)
 	_mode_picker(_host_box)
 	var map_label := Label.new()
 	map_label.text = "Map (changes now in the lobby, otherwise next round)"
@@ -763,6 +777,7 @@ func _build_pause_menu() -> void:
 	_show_mode(Settings.host_mode)
 	_header(_host_box, "The world")
 	_host_check(_host_box, "night", "Night (dark map, lamps lit, hunter flashlights)", Settings.host_night)
+	_host_check(_host_box, "sky_auto", "The sky changes by itself (night now and then, sometimes rain or snow)", Settings.host_sky_auto)
 	_host_check(_host_box, "low_gravity", "Low gravity (moon jumps)", Settings.host_low_gravity)
 	var weather_label := Label.new()
 	weather_label.text = "Weather (rain/snow; changes apply live)"
@@ -855,6 +870,59 @@ var _mode_line: Label
 
 
 ## What is played: prop hunt or one of the shooter modes (1.30.0).
+## Party presets (1.32.0): a whole evening's mood in one press (MatchRules.PRESETS).
+func _presets(to: Control) -> void:
+	var l := Label.new()
+	l.text = "Party presets (one press sets the game, its rules and the world)"
+	to.add_child(l)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	to.add_child(grid)
+	for p: Dictionary in MatchRules.PRESETS:
+		var b := Button.new()
+		b.text = p["name"]
+		b.tooltip_text = "%s (%s)" % [p["line"], PH.MODE_NAMES[int(p["mode"])]]
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.FLUORO))
+		b.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.ORANGE))
+		b.add_theme_color_override("font_color", UiTheme.INK)
+		b.add_theme_color_override("font_hover_color", UiTheme.INK)
+		b.pressed.connect(_use_preset.bind(p))
+		grid.add_child(b)
+		_click(b)
+	var mix := Button.new() # (1.32.0) the whole evening in one press
+	mix.text = "Party Mix: five games in a row"
+	mix.tooltip_text = "%s. The best of each game get party points; the most of them wins the night." % " > ".join(PH.PARTY.map(func(e: Array) -> String: return str(e[3])))
+	mix.custom_minimum_size = Vector2(0, 44)
+	mix.add_theme_stylebox_override("normal", UiTheme.tag_box(UiTheme.ORANGE))
+	mix.add_theme_stylebox_override("hover", UiTheme.tag_box(UiTheme.FLUORO))
+	mix.add_theme_color_override("font_color", UiTheme.INK)
+	mix.add_theme_color_override("font_hover_color", UiTheme.INK)
+	mix.pressed.connect(func() -> void:
+		if game != null:
+			game.ask_party(game.party < 0)
+			print("[PH] %s: party mix %s" % [Net.local_name, "asked for" if game.party < 0 else "stopped"]))
+	to.add_child(mix)
+	_click(mix)
+
+
+func _use_preset(p: Dictionary) -> void:
+	if game == null:
+		return
+	var m := int(p["mode"])
+	_host_setting(m, "mode")
+	_host_setting(m, "standard")
+	for k: String in p["rules"]:
+		_host_setting(p["rules"][k], MatchRules.path(m, k))
+	for k: String in p["world"]:
+		_host_setting(p["world"][k], k)
+	_show_mode(m)
+	print("[PH] %s: party preset %s" % [Net.local_name, p["name"]]) # (the feed says what changed)
+
+
 func _mode_picker(to: Control) -> void:
 	var l := Label.new()
 	l.text = "What you play (from the next round)"
@@ -932,9 +1000,23 @@ func _leave_now(quit: bool) -> void:
 		_back_to_menu(LEFT)
 
 
+## The voice chat whose microphone the settings page tries: the game's, or (1.32.0) in the main menu one of its own.
+func _test_voice() -> VoiceChat:
+	if game != null:
+		return game.voice
+	if _menu_voice == null:
+		_menu_voice = VoiceChat.new()
+		_menu_voice.name = "MenuMicTest"
+		add_child(_menu_voice)
+	return _menu_voice
+
+
+var _menu_voice: VoiceChat
+
+
 ## Voice chat: on/off, loudness, which microphone, a level to try it with, and who to mute.
 func _build_voice_settings(audio: Control) -> void:
-	_header(audio, "Voice chat (hold %s to talk)" % Net.key_text("voice"))
+	_header(audio, "Voice chat (%s to talk)" % Net.key_text("voice"))
 	_check(audio, "Voice chat - talk to and hear players near you", Settings.voice_chat, func(on: bool) -> void:
 		Settings.voice_chat = on
 		if game != null:
@@ -949,6 +1031,10 @@ func _build_voice_settings(audio: Control) -> void:
 			game.voice.reset_mic())
 	_slider(audio, "Microphone boost", 0.5, 4.0, 0.1, Settings.mic_boost,
 		func(v: float) -> void: Settings.mic_boost = v, "x")
+	_option(audio, "Talk with", ["Hold the key", "Press the key: on / off", "Open mic: my voice"], Settings.voice_mode, func(i: int) -> void:
+		Settings.voice_mode = i)
+	_slider(audio, "Open mic: how loud before it sends", 0.005, 0.08, 0.005, Settings.mic_gate,
+		func(v: float) -> void: Settings.mic_gate = v)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	audio.add_child(row)
@@ -967,15 +1053,12 @@ func _build_voice_settings(audio: Control) -> void:
 	tick.wait_time = 0.05
 	bar.add_child(tick)
 	tick.timeout.connect(func() -> void:
-		if game == null:
-			return
-		bar.value = game.voice.level
-		if game.voice.mic_trouble != "":
-			try.text = game.voice.mic_trouble)
+		var v := _test_voice()
+		bar.value = v.level
+		if v.mic_trouble != "":
+			try.text = v.mic_trouble)
 	try.toggled.connect(func(on: bool) -> void:
-		if game == null:
-			return
-		game.voice.test_mic(on)
+		_test_voice().test_mic(on)
 		bar.value = 0.0
 		if on:
 			tick.start()
@@ -1474,7 +1557,7 @@ func _build_menu() -> void:
 	host_btn.text = "Host game"
 	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_btn.custom_minimum_size.y = 44
-	host_btn.pressed.connect(_with_card.bind(_host))
+	host_btn.pressed.connect(_ask_host)
 	row.add_child(host_btn)
 	_click(host_btn)
 	var join_btn := Button.new()

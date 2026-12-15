@@ -6,6 +6,8 @@ extends Node3D
 ##   plays that back with stand-ins while the real players are out of the picture.
 ##   Looks only: nobody is moved, no score changes. The round end lasts that much longer (`length`), so the
 ##   map vote has the same time as ever. RoundMoments starts it, MomentCards names it.
+##   1.32.0: the shooter games have one too, the play of the match (kills in a row, long shots, a last one alive
+##   who wins it, a defuse); Zombies not (the zombies are not recorded).
 
 const EVERY := 0.05 # s between two recorded places
 const SLOW := 0.3 # how fast time runs at the moment itself
@@ -19,6 +21,8 @@ const SHOTS := {
 	"close": [3.6, 0.0, 0.0, 0.7, -99.0],
 	"lure": [1.8, -0.12, 0.2, 1.2, -99.0],
 	"oops": [1.9, -0.2, 0.3, 0.8, -99.0],
+	"clutch": [2.4, -0.22, 0.25, 0.9, -0.4],
+	"defuse": [3.0, -0.15, 0.2, 1.4, -99.0],
 }
 
 
@@ -114,6 +118,38 @@ func note_kill(star: Node, victim: Node, how: String) -> void:
 		_pick(24.0 + minf(far, 30.0) * 0.4, "find", star, victim.peer_id, at, "found %s with the %s" % [what, how])
 
 
+## (1.32.0) A kill in a shooter game: kills close together, long shots and head shots are worth most.
+func note_fight_kill(star: Node, victim: Node, what: String, head: bool, far: float) -> void:
+	if star == null or victim == null or star == victim:
+		return
+	var now := Time.get_ticks_msec()
+	var mine := _finds.filter(func(f: Array) -> bool: return f[1] == star.peer_id and now - int(f[0]) < 4500)
+	_finds.append([now, star.peer_id, str(victim.display_name)])
+	var at: Vector3 = victim.global_position
+	if mine.size() >= 1:
+		var n := mine.size() + 1
+		var words := "Double kill" if n == 2 else "Triple kill" if n == 3 else "%d kills in a row" % n
+		_pick(46.0 + 16.0 * (n - 2) + (6.0 if head else 0.0), "double", star, victim.peer_id, at, "%s with the %s" % [words, what])
+	elif far >= 35.0:
+		_pick(32.0 + minf(far, 90.0) * 0.25 + (8.0 if head else 0.0), "snipe", star, victim.peer_id, at,
+			"%s %s from %d m with the %s" % ["head shot on" if head else "got", victim.display_name, roundi(far), what])
+	else:
+		_pick(12.0 + minf(far, 30.0) * 0.3 + (6.0 if head else 0.0), "find", star, victim.peer_id, at,
+			"%s %s with the %s" % ["head shot on" if head else "took out", victim.display_name, what])
+
+
+## (1.32.0) The last one of a side alive won the round against `n` of the others.
+func note_clutch(star: Node, n: int) -> void:
+	if star != null and n >= 2:
+		_pick(58.0 + 10.0 * n, "clutch", star, 0, star.global_position, "won it alone against %d" % n)
+
+
+## (1.32.0) The bomb was cut dead with `left` seconds on its clock.
+func note_defuse(star: Node, at: Vector3, left: float) -> void:
+	if star != null:
+		_pick(52.0 + (22.0 if left < 3.0 else 0.0), "defuse", star, 0, at, "defused the bomb with %.1f s left" % left)
+
+
 ## A prop was hit and lives.
 func note_hurt(victim: Node, hunter: Node) -> void:
 	if victim.armed or hunter == null:
@@ -190,7 +226,7 @@ static func length(kind: String) -> float:
 # ------------------------------------------------------------------ recording
 
 func _physics_process(delta: float) -> void:
-	if Fx.off() or playing() or game.gunning(): # (the shooter modes have no film)
+	if Fx.off() or playing() or (game.gunning() and game.fight.mode == PH.Mode.ZOMBIES): # (the zombies are not recorded)
 		return
 	var on: bool = game.phase == PH.Phase.HUNTING or game.phase == PH.Phase.HIDING \
 		or (not _film.is_empty() and (game.phase == PH.Phase.ROUND_OVER or game.phase == PH.Phase.MATCH_OVER))
@@ -467,7 +503,12 @@ func _act(e: Array) -> void:
 			var from := a.body.muzzle()
 			var gun := a.body.gun_kind
 			var to: Vector3 = e[3]
-			game._gun_sound(["ak", "shotgun", "sniper"][clampi(gun, 0, 2)], from, [-6.0, -3.0, 0.0][clampi(gun, 0, 2)])
+			if game.gunning() and e.size() > 5 and int(e[5]) >= 0: # (1.32.0) the gun that really fired, with its own sound
+				var g := int(e[5])
+				game._gun_sound(str(Arsenal.of(g)["sound"]), from, Firefight.LOUD[g])
+				gun = 1 if Arsenal.pellets(g) > 1 else 0
+			else:
+				game._gun_sound(["ak", "shotgun", "sniper"][clampi(gun, 0, 2)], from, [-6.0, -3.0, 0.0][clampi(gun, 0, 2)])
 			a.body.fired()
 			Fx.muzzle_flash(game, from, (to - from).normalized(), 0.42 if gun > 0 else 0.3, gun > 0)
 			for end: Vector3 in (e[4] if not (e[4] as Array).is_empty() else [to]):
@@ -507,6 +548,14 @@ func _act(e: Array) -> void:
 		"blast":
 			Sfx.play_at(game, "grenade", e[2], 2.0)
 			Fx.explosion(game, e[2])
+		"voice": # (1.32.0) a thrown voice, a ghost: the trick that fooled the hunter is in the film too
+			Sfx.play_at(game, "taunt%d" % clampi(int(e[3]), 0, PH.TAUNT_ALL - 1), (e[2] as Vector3) + Vector3.UP * 0.5, 2.0, 7.0)
+			Fx.wisp(game, (e[2] as Vector3) + Vector3.UP * 0.4)
+		"haunt":
+			Sfx.play_at(game, "ghost_lamp" if str(e[3]) == Mischief.LAMP else "ghost_rattle", e[2], 3.0, 7.0)
+			Fx.wisp(game, (e[2] as Vector3) + Vector3.UP * 0.4)
+			if str(e[3]) == Mischief.LAMP:
+				MapRooms.haunt(e[2], PH.HAUNT_LAMP_TIME * 0.5)
 
 
 # ------------------------------------------------------------------ the camera

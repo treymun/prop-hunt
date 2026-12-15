@@ -1,6 +1,8 @@
 class_name Locker
 extends VBoxContainer
 ## The Locker page of the Esc menu and the main menu (1.24.0): your level, and what it unlocked to put on.
+## 1.32.0: the rank next to the level, a mirror you can turn with the mouse and hand any gun, a try-on of what is
+## still locked (it says when it comes), the disguise puffs, and the records of your career.
 
 var _stage: SubViewport
 var _holder: Node3D
@@ -11,6 +13,11 @@ var _next: Label
 var _rows := {} # kind -> [Button, ...]
 var _shown := ""
 var _own: Array[Dictionary] = [] # the custom classes' controls (1.31.0): {name, gun, side, knack, pic, line}
+var _try := {} # (1.32.0) kind -> what is tried on, still locked (not chosen, not saved)
+var _try_line: Label
+var _records: Label
+var _gun := 0 # the gun in the mirror's hands
+var _drag := -10.0 # s since the mirror was last turned by hand (it turns by itself again after a while)
 
 
 func _init() -> void:
@@ -30,7 +37,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 8)
 	top.add_child(col)
 	_level = Label.new()
-	_level.label_settings = UiTheme.marker_settings(42)
+	_level.label_settings = UiTheme.marker_settings(42).duplicate() # (its colour follows the rank)
 	col.add_child(_level)
 	_bar = ProgressBar.new()
 	_bar.custom_minimum_size = Vector2(0, 22)
@@ -38,9 +45,25 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("fill", UiTheme.dymo_box(0, 0, UiTheme.GREEN))
 	col.add_child(_bar)
 	_next = _text(col, "")
-	_text(col, "Every round gives experience: for playing, for each point and for winning.")
-	for kind: String in ["hat", "paint", "taunt"]:
-		add_child(UiTheme.dymo_label({"hat": "Hat", "paint": "Gun paint", "taunt": "Favourite taunt"}[kind], 15))
+	_text(col, "Every round gives experience: for playing, for each point and for winning. Every game pays for its own work too: plants, defuses, time in the room, friends got up.")
+	var guns := OptionButton.new()
+	guns.custom_minimum_size.y = 34
+	for g in Arsenal.COUNT:
+		guns.add_item(Arsenal.gun_name(g), g)
+	guns.item_selected.connect(func(i: int) -> void:
+		_gun = i
+		_shown = ""
+		if _body != null:
+			_body.queue_free()
+			_body = null
+		_dress())
+	guns.tooltip_text = "The gun in the mirror's hands (drag the mirror to turn it)"
+	col.add_child(guns)
+	_try_line = _text(col, "")
+	_try_line.add_theme_color_override("font_color", UiTheme.RED)
+	_records = _text(col, "")
+	for kind: String in ["hat", "paint", "taunt", "puff"]:
+		add_child(UiTheme.dymo_label({"hat": "Hat", "paint": "Gun paint", "taunt": "Favourite taunt", "puff": "Disguise puff"}[kind], 15))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", 8)
 		flow.add_theme_constant_override("v_separation", 8)
@@ -183,13 +206,18 @@ func _text(parent: Control, text: String) -> Label:
 
 
 func _pick(kind: String, i: int) -> void:
+	_try.clear()
 	if Progress.has(kind, i):
 		Progress.choose(kind, i)
 		Progress.save()
-		if kind == "taunt" and i > 0:
-			Sfx.play_ui(self, "taunt%d" % (i - 1), -2.0)
-		else:
-			Sfx.play_ui(self, "ui_click", -3.0)
+	else: # (1.32.0) still locked: try it on, nothing is kept
+		_try[kind] = i
+	if kind == "taunt" and i > 0:
+		Sfx.play_ui(self, "taunt%d" % (i - 1), -2.0)
+	else:
+		Sfx.play_ui(self, "ui_click", -3.0)
+	if kind == "puff" and _body != null and is_instance_valid(_stage):
+		Fx.morph_puff(_holder, _holder.global_position + Vector3.UP * 0.2, Vector3(0.8, 1.7, 0.8), i)
 	refresh()
 
 
@@ -201,16 +229,23 @@ func refresh() -> void:
 	_bar.max_value = Progress.cost(at[0])
 	_bar.value = at[1]
 	_bar.tooltip_text = "%d of %d experience" % [at[1], Progress.cost(at[0])]
+	_level.text = "Level %d  ·  %s" % [at[0], Progress.rank_name(at[0])]
+	_level.label_settings.font_color = Progress.RANKS[Progress.rank_of(at[0])][2].darkened(0.35)
 	var next := Progress.next()
 	_next.text = "Everything is unlocked!" if next.is_empty() else "Level %d brings - %s" % [next[0], Progress.title(next)]
+	_try_line.text = ""
+	for kind: String in _try:
+		_try_line.text = "Trying on: %s - unlocks at level %d" % [Progress.names(kind)[int(_try[kind])], Progress.level_of(kind, int(_try[kind]))]
+	_try_line.visible = _try_line.text != ""
+	_records.text = "Records: " + Progress.record_lines(MapBuilder.map_name, MatchRules.LEVELS)
 	for kind: String in _rows:
 		for i in _rows[kind].size():
 			var b: Button = _rows[kind][i]
 			var mine := Progress.has(kind, i)
 			b.text = str(Progress.names(kind)[i]) if mine else "%s - level %d" % [Progress.names(kind)[i], Progress.level_of(kind, i)] # (what it is, and when)
-			b.tooltip_text = "" if mine else "Unlocks at level %d" % Progress.level_of(kind, i)
-			b.disabled = not mine
-			b.set_pressed_no_signal(mine and Progress.chosen(kind) == i)
+			b.tooltip_text = "" if mine else "Unlocks at level %d - press to try it on" % Progress.level_of(kind, i)
+			b.modulate = Color.WHITE if mine else Color(1, 1, 1, 0.62)
+			b.set_pressed_no_signal((mine and Progress.chosen(kind) == i and not _try.has(kind)) or int(_try.get(kind, -1)) == i)
 	_show_classes()
 	_dress()
 
@@ -223,6 +258,11 @@ func _mirror() -> Control:
 	var box := SubViewportContainer.new()
 	box.custom_minimum_size = Vector2(210, 250)
 	box.stretch = true
+	box.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	box.gui_input.connect(func(e: InputEvent) -> void: # (1.32.0) turn it by hand
+		if e is InputEventMouseMotion and (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT and _holder != null:
+			_holder.rotation.y += (e as InputEventMouseMotion).relative.x * 0.012
+			_drag = 0.0)
 	frame.add_child(box)
 	_stage = SubViewport.new()
 	_stage.own_world_3d = true
@@ -258,19 +298,23 @@ func _mirror() -> Control:
 func _dress() -> void:
 	if _holder == null:
 		return
-	var key := "%d/%d" % [Progress.hat, Progress.paint]
+	var hat := int(_try.get("hat", Progress.hat))
+	var paint := int(_try.get("paint", Progress.paint))
+	var key := "%d/%d/%d" % [hat, paint, _gun]
 	if key == _shown:
 		return
 	_shown = key
 	if _body == null:
-		_body = PropLibrary.make_hunter_visual(0, 0)
+		_body = PropLibrary.make_hunter_visual(0, _gun)
 		_body.position = Vector3(0, 0, 0)
 		_holder.add_child(_body)
-	_body.dress_up(Progress.pack())
+	_body.dress_up(Progress.level() + hat * 100 + paint * 10000)
 
 
 func _process(delta: float) -> void:
 	if _body == null or not is_visible_in_tree():
 		return
-	_holder.rotation.y += delta * 0.7
+	_drag += delta
+	if _drag > 3.0:
+		_holder.rotation.y += delta * 0.7
 	_body.step(minf(delta, 0.05), Vector3.ZERO, false, 0.0, _holder.rotation.y, false)

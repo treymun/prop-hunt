@@ -2,7 +2,7 @@ extends SceneTree
 ## Map checker (1.21.0): builds every map exactly as the game does and fails on mistakes a player
 ## would notice. Runs in the smoke suite (scenario MC) and before every export (tools/build.ps1,
 ## server/deploy.sh), so a broken doorway or a floating prop never reaches a build.
-##   godot --headless --path . -s tools/map_check.gd -- [--maps=0,2] [--list] [--only=door,reach] [--self-test]
+##   godot --headless --path . -s tools/map_check.gd -- [--maps=0,2] [--list] [--only=door,reach] [--self-test] [--shuffle=3]
 ## Prints "[PH] map check: OK (...)" or one "[PH] map check: FAIL <map> <kind>: ..." line per mistake.
 ##
 ## Openings are found from the walls themselves (a gap between two wall ends), plus the map's
@@ -39,6 +39,7 @@ var M := 0
 var map: Node3D
 var d: Dictionary
 var only := {}
+var shuffle := 0 # --shuffle=N: check the map as ClutterShuffle's draw N leaves it
 var list_openings := false
 var fails := 0
 var caught := {} # self-test: kind -> first message
@@ -64,6 +65,7 @@ func _run() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	list_openings = args.has("list")
+	shuffle = int(args.get("shuffle", "0"))
 	for k in str(args.get("only", "")).split(",", false):
 		only[k] = true
 	var maps: Array = []
@@ -93,6 +95,9 @@ func _load_map(m: int) -> void:
 	get_root().add_child(holder)
 	map = MapBuilder.build(holder, m)
 	d = MapBuilder._def(m)
+	if shuffle != 0: # (1.32.0) as a round would move the clutter about (ClutterShuffle)
+		ClutterShuffle.note(map, m)
+		print("[PH] map check: %s with the clutter of draw %d (%d things moved)" % [d["name"], shuffle, ClutterShuffle.apply(map, shuffle * 7919 + m)])
 	for i in 3:
 		await physics_frame
 	space = get_root().get_world_3d().direct_space_state

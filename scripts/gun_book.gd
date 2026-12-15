@@ -19,7 +19,7 @@ extends RefCounted
 ##   hip / walk / air: degrees the shots stray (standing, at a run, off the floor), aim: share of it with the gun at the eye.
 ##   bloom: degrees every shot adds, the most of it, back per second. up / side: what a shot does to the view (degrees).
 ##   zoom: the picture's share of the normal view when aiming. ads: s to bring it up. move: how quick one is with it.
-##   sprint_out: s from a sprint until it shoots.
+##   sprint_out: s from a sprint until it shoots. pen (1.32.0): share of a hit that goes through a vest or helmet (Bomb).
 ##   Only some have: scope (the picture fills with it), act ("pump" / "bolt": worked by hand after every shot), shells (loaded one by one),
 ##   burst: [metres, damage in the middle, at the edge] of what goes off where it hits, dead: times the damage to what should be dead already.
 ## LINE (Arsenal.LINES): its one line in the menus. FORGED (Arsenal.FORGED): its name once forged at the Gun Forge (Zombies).
