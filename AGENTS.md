@@ -198,7 +198,15 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 
 ## Required checks before you finish any change
 1. `godot --headless --path . --import` must print no `SCRIPT ERROR` / `Parse Error`.
-2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (~15 min).
+2. `powershell -ExecutionPolicy Bypass -File tools/smoke_test.ps1` must print `SMOKE TEST PASSED` (the whole test: before every release).
+   **Faster in between (1.31.1):** run only what your change touches: `tools/smoke_pick.ps1 [-Base REF] [-Why]` names the scenarios for
+   the files changed since REF (default origin/master) plus the uncommitted ones, and `smoke_test.ps1 -Only A,UP,KT` runs a list in one
+   go (one import, one sound check). `smoke_test.ps1` itself changed = everything. Add a rule to `smoke_pick.ps1` for a new script.
+   **Early endings:** a scenario's last `Wait-All` gets its checks as `$tail`; every 2 s they are tried on the logs so far, and once all
+   of them pass the games are told to quit through `--quit-file` (main.gd, the same way as `--quit-after`), then the same checks run on
+   the finished logs. Write new scenarios that way (see any of them), with at least one check that something happened: checks that
+   only say "no error" would pass at once. Anything that starts programs or changes files stays out of `$tail`.
+   The last line before the result gives each scenario's seconds ("Times ...").
    Scenario A: listen host + 1 client, two rounds, map vote to Office, the `/laststand off` command,
    the lobby MOTD reaching the client, the client's generated `--sfx-dir` sound-file override (other
    sounds must still synthesize) and the Warehouse and Office decoy-density guards (Warehouse 600-800, Office 650-850). Scenario B: dedicated server

@@ -2250,3 +2250,7 @@ everything they are checked for had happened.
   so a faster game clock would split game time from those clocks: the bots would play a different game from the players' one.
 - Times (s), before -> after: C 97 -> 27, L 88 -> 21, IN 104 -> 29, KV 113 -> 51, FF 127 -> 55, PK 89 -> 49, LB 164 -> 111,
   MR 215 -> 157, DU 311 -> 190, ZO 271 -> 204; whole test 66 min -> 46 min (2774 s, passed).
+- After that run SB, GM's and ZO's first waits got early endings too: SB 205 -> 80, GM 223 -> 176, ZO 204 -> 140 (alone).
+- Checked: compile clean; scripts parse (PowerShell parser, 0 errors); A + C (59 s, passed); the whole test (46 min, passed);
+  SB, GM, ZO, U (passed except ZO's "two bots with pistols survived wave 5 unhurt": that game ran to its own end, nothing was
+  told to quit, so bot luck like the Ginger Boom check; ZO alone again passed, 140 s).
