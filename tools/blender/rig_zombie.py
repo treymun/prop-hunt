@@ -3,8 +3,8 @@
 #
 #   blender -b --python tools/blender/rig_zombie.py -- plain.glb out.glb [preview.png] [tris=20000] [claw=1.0] [yaw=90]
 #
-# scripts/zombie_body.gd poses the bones from code; there are no animation clips. The brute is as tall as everybody here
-# and drawn larger in the game.
+# scripts/zombie_body.gd poses the first six from code; the ones of 1.33.0 play clips (scripts/zombie_moves.gd). The brute is as
+# tall as everybody here and drawn larger in the game.
 import bpy, math, sys
 from mathutils import Vector, Matrix
 
@@ -73,15 +73,85 @@ for p in body.data.polygons: p.use_smooth = True
 
 # --- our bones
 names = {g.index: g.name.split(":")[-1] for g in body.vertex_groups}
+# Tripo ties coat tails and skirts to the arms: a coat that lifts when the hands reach out. What lies far from the arm and nearer
+# the body or a leg goes with that instead (clips, 1.33.0).
+def chain(*ns):
+	return [joint[n] for n in ns if n in joint]
+TRUNK = [("Hips", chain("Hips", "Spine1")), ("Spine", chain("Spine1", "Spine2")), ("Chest", chain("Spine2", "Neck")),
+	("Neck", chain("Neck", "Head")), ("Head", chain("Head", "HeadTop_End"))]
+for s, S in (("Left", "L"), ("Right", "R")):
+	TRUNK += [("UpperLeg" + S, chain(s + "UpLeg", s + "Leg")), ("LowerLeg" + S, chain(s + "Leg", s + "Foot")), ("Foot" + S, chain(s + "Foot", s + "ToeBase"))]
+ARMS = {S: [chain(s + "Arm", s + "ForeArm"), chain(s + "ForeArm", s + "Hand"), chain(s + "Hand", s + "HandMiddle1")] for s, S in (("Left", "L"), ("Right", "R"))}
+def to_segment(p, ab):
+	if len(ab) < 2: return 9.0
+	a, b = ab
+	t = max(0.0, min(1.0, (p - a).dot(b - a) / max((b - a).length_squared, 1e-9)))
+	return (p - (a + (b - a) * t)).length
+def ease(a, b, x):
+	t = max(0.0, min(1.0, (x - a) / (b - a)))
+	return t * t * (3 - 2 * t)
+moved = 0
 W = []
+WS = []
 for v in body.data.vertices:
 	w = {}
 	for g in v.groups:
 		n = MAP.get(names[g.group])
 		if n: w[n] = w.get(n, 0.0) + g.weight
+	WS.append(w)
+for v in body.data.vertices:
+	w = WS[v.index]
+	for S in "LR":
+		on_arm = sum(w.get(n + S, 0.0) for n in ("UpperArm", "LowerArm", "Hand"))
+		if on_arm <= 0.0: continue
+		d_arm = min(to_segment(v.co, ab) for ab in ARMS[S])
+		d_body, near = min((to_segment(v.co, ab), n) for n, ab in TRUNK)
+		f = max(ease(1.0, 1.5, d_arm / max(d_body, 1e-6)) * ease(0.05, 0.09, d_arm), ease(0.13, 0.2, d_arm))
+		if f <= 0.0: continue
+		for n in ("UpperArm", "LowerArm", "Hand"):
+			if n + S in w: w[n + S] *= 1.0 - f
+		w[near] = w.get(near, 0.0) + on_arm * f
+		moved += 1
 	best = sorted(w.items(), key=lambda x: -x[1])[:4]
 	t = sum(x[1] for x in best) or 1.0
 	W.append([(n, x / t) for n, x in best])
+# Where a hand rested on the coat or the thigh in the picture the model was made from, the two grew into one surface and the
+# weights fade from hand to leg across it: a sail between them as soon as the hand leaves. Each point goes with its own limb
+# only (the one that pulls it most), and the triangles between an arm and anything else below its elbow go (above it that is
+# the shoulder). Left and right legs may share a skirt. (Butler, digger, gravekeeper: 1.33.0.)
+import bmesh
+LIMB = {}
+for S in "LR":
+	for n in ("UpperArm", "LowerArm", "Hand"): LIMB[n + S] = "arm" + S
+	for n in ("UpperLeg", "LowerLeg", "Foot"): LIMB[n + S] = "leg" + S
+ELBOW = {S: joint[s + "ForeArm"].z for s, S in (("Left", "L"), ("Right", "R"))}
+def fights(a, b, z):
+	if a == b or (a[:3] == "leg" and b[:3] == "leg"): return False
+	if a[:3] == "arm" and b[:3] == "arm": return True
+	return (a[:3] == "arm" and z < ELBOW[a[-1]]) or (b[:3] == "arm" and z < ELBOW[b[-1]]) or {a[:3], b[:3]} == {"arm", "leg"}
+own = []
+untangled = 0
+for i, ws in enumerate(W):
+	t = {}
+	for n, x in ws: t[LIMB.get(n, "trunk")] = t.get(LIMB.get(n, "trunk"), 0.0) + x
+	l = max(t.items(), key=lambda kv: kv[1])[0] if t else "trunk"
+	z = body.data.vertices[i].co.z
+	keep = [(n, x) for n, x in ws if not fights(l, LIMB.get(n, "trunk"), z)]
+	if len(keep) < len(ws):
+		untangled += 1
+		k = sum(x for _, x in keep) or 1.0
+		W[i] = [(n, x / k) for n, x in keep]
+	own.append(l)
+bm = bmesh.new(); bm.from_mesh(body.data)
+web = []
+for f in bm.faces:
+	ls = sorted({own[v.index] for v in f.verts})
+	if len(ls) < 2: continue
+	z = f.calc_center_median().z
+	if any(fights(a, b, z) for a in ls for b in ls): web.append(f)
+bmesh.ops.delete(bm, geom=web, context="FACES_ONLY")
+bm.to_mesh(body.data); bm.free()
+by_cloth = len(web)
 body.vertex_groups.clear()
 bpy.data.objects.remove(arm)
 ad = bpy.data.armatures.new("Skeleton"); rig = bpy.data.objects.new("Skeleton", ad)
@@ -102,7 +172,7 @@ body.parent = rig
 # --- textures: 2K is what one sees of somebody who comes this close
 for im in bpy.data.images:
 	if im.size[0] > 2048: im.scale(2048, 2048)
-print("ZOMBIE", DST, len(body.data.polygons), "triangles,", len(body.data.vertices), "points; ankles", [round(joint[s + "Foot"].z, 3) for s in ("Left", "Right")],
+print("ZOMBIE", DST, len(body.data.polygons), "triangles,", len(body.data.vertices), "points,", moved, "off the arms, %d points untangled, %d web triangles cut; ankles" % (untangled, by_cloth), [round(joint[s + "Foot"].z, 3) for s in ("Left", "Right")],
 	"toes", [tuple(round(c, 3) for c in joint[s + "ToeBase"] - joint[s + "Foot"]) for s in ("Left", "Right")], "shoulder", [round(c, 3) for c in joint["LeftArm"]],
 	"arm", round((joint["LeftForeArm"] - joint["LeftArm"]).length + (joint["LeftHand"] - joint["LeftForeArm"]).length, 3), "leg", round(joint["LeftUpLeg"].z, 3))
 bpy.ops.export_scene.gltf(filepath=DST, export_format="GLB", export_yup=True, export_tangents=True, export_image_format="JPEG", export_image_quality=92, export_animations=False)
