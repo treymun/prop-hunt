@@ -2212,3 +2212,6 @@ hands and aim down sights, they look poor for many of them. After that improve v
   bullpup (bots bought the bullpup and the hand cannon; 0 script errors); hunters holding each new gun in a real map (people_preview);
   every per-gun list 17 long; sfx check OK (267 sounds); full smoke test passed (51 scenarios, 0 script errors; a few bots and DU end
   with "resources still in use at exit": a sound still playing when they quit, as noted before).
+- Released 2026-12-15: v1.31.0 on GitHub (PropHunt.exe 2,022,212,648 bytes, SHA-256 24125a99...63a3, the same on GitHub), the official
+  server updated (deploy.sh; nobody had played for 7 hours), two Desktop copies joined it and played a round: 0 script errors on either
+  side. The first build was 2.19 GB, over GitHub's 2 GiB a file: the guns' bump maps now import at 3K.
