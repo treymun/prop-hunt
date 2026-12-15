@@ -2234,3 +2234,19 @@ data packs beside the program, so each file has lots of room and the update butt
   program, which then fetched its packs and loaded every file; pictures of the download card and the menu after it.
   Full smoke test: everything passed except ZO's "with a Ginger Boom nobody ever went off"; ZO alone again passed (271 s). That check
   needs a bot to sprint into zombies 2-7 m away, and with ray guns they often fall before that: bot luck, not this change.
+  Full build (`tools/build.ps1 -NoCopy`): map check, fair check, both packs, the program, and the first start from an empty folder
+  (fetched 1095 MB, 69 + 323 files load): BUILD OK. The Desktop copy stays on 1.31.0 so it can still join the official server.
+
+## Faster smoke test (2026-12-15, owner: "Just the tests are starting to become a very long time", then "Yes" to points 1-3)
+The whole test took about 66 min, and most of it was waiting: 77 games quit only when their `--quit-after` clock ran out, long after
+everything they are checked for had happened.
+- Only what a change touches: `tools/smoke_pick.ps1` names the scenarios for the changed files (`-Why` says why); `-Only` takes a
+  list (`-Only A,UP,KT`, one import and one sound check). Helper: `smoke.sh --changed`. The whole test still runs before every release.
+- Early endings: each scenario's checks after its last wait are a `$tail` block. `Wait-All` tries them on the logs every 2 s; once they
+  all pass it writes each game's `--quit-file` and the games quit (main.gd quits the way `--quit-after` does). Then the same checks run
+  again on the finished logs. No check was changed. Left as before: MN, U (they test what happens at the end), DU's and Z's inner waits,
+  waits with no check after them. The last line before the result gives each scenario's seconds.
+- Faster game time (`--time-scale`): not done. 46 game scripts time things by the wall clock (bot brain, rules, Last Stand, Zombies...),
+  so a faster game clock would split game time from those clocks: the bots would play a different game from the players' one.
+- Times (s), before -> after: C 97 -> 27, L 88 -> 21, IN 104 -> 29, KV 113 -> 51, FF 127 -> 55, PK 89 -> 49, LB 164 -> 111,
+  MR 215 -> 157, DU 311 -> 190, ZO 271 -> 204; whole test 66 min -> 46 min (2774 s, passed).
