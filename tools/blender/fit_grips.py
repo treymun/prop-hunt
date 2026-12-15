@@ -26,12 +26,12 @@ def R(yaw, pitch, roll):
 	return H.rot((0, 0, 1), yaw) @ H.rot((1, 0, 0), pitch) @ H.rot((0, 1, 0), roll)
 
 
-def load(path, want=None):
+def load(path, want=None, skip=None):
 	bpy.ops.wm.read_factory_settings(use_empty=True)
 	bpy.ops.import_scene.gltf(filepath=path)
 	V, T = [], []
 	for o in bpy.data.objects:
-		if o.type != "MESH" or (want and o.name != want):
+		if o.type != "MESH" or (want and o.name != want) or o.name == skip:
 			continue
 		b = len(V)
 		V += [tuple(o.matrix_world @ v.co) for v in o.data.vertices]
@@ -70,9 +70,12 @@ THINGS = {
 	"shell": lambda: rod(0.0125, 0.075),
 	"magnumhand": lambda: with_hand(load(ROOT + "/assets/guns/magnum.glb"), "magnum_right"),
 	"raygunhand": lambda: with_hand(load(ROOT + "/assets/guns/raygun.glb"), "raygun_right"),
+	"mpistolhand": lambda: with_hand(load(ROOT + "/assets/guns/mpistol.glb"), "mpistol_right"),
+	"cannonhand": lambda: with_hand(load(ROOT + "/assets/guns/cannon.glb"), "cannon_right"),
+	"bullpupbody": lambda: load(ROOT + "/assets/guns/bullpup.glb", skip="Mag"), # (its magazine sits right behind the grip: the palm would seat on it)
 	"loader": lambda: both(rod(0.0205, 0.008), rod(0.0095, 0.020, at=-0.013)), # six rounds on a ring (weapons.gd make_loader), from behind
 }
-for k in ("carbine", "marksman", "lmg", "magnum", "autoshot", "raygun"):
+for k in ("carbine", "marksman", "lmg", "magnum", "autoshot", "raygun", "bullpup", "battle", "pdw", "double", "mpistol", "cannon"):
 	THINGS[k] = lambda k=k: load(ROOT + "/assets/guns/%s.glb" % k)
 	THINGS[k + "mag"] = lambda k=k: load(ROOT + "/assets/guns/%s.glb" % k, "Mag")
 
@@ -461,6 +464,16 @@ def below_mag(g, at, thumb):
 	return h
 
 
+def pistol_mag(g, at, thumb):
+	"""The left hand round a pistol's magazine, as pistolmag_left."""
+	h = Hand(at, H.rot((1, 0, 0), -14) @ R(88, 8, 96))
+	seat(h, g, (-0.6, -0.75, 0.0), 0.001)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
 def handgun(g, at, trigger, thumb):
 	h = Hand(at, R(10, -10, 90))
 	seat(h, g, (-1, 0, 0), 0.002)
@@ -498,6 +511,48 @@ GRIPS.update({
 	"raygun_right": ("raygun", False, lambda g: handgun(g, (0.080, -0.164, -0.066), (0.006, 0.010, -0.037), (-0.018, 0.005, -0.016))),
 	"raygun_left": ("raygunhand", True, lambda g: other_hand(g, (0.110, -0.114, -0.070), (0.018, 0.030, -0.014))),
 	"rayguncell_left": ("raygunmag", True, lambda g: front_of_mag(g, (0.060, 0.110, -0.135), 0, (0.018, 0.064, -0.085))),
+})
+
+
+def vertical_grip(g, at, thumb):
+	"""The left hand round a short upright grip under the handguard."""
+	h = Hand(at, R(12, -6, 91))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Index", -4), ("Middle", -1), ("Ring", 1), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (25, 35, 10, 20, 15), (1, 0, 0), tries=6000, hug=0.05)
+	return h
+
+
+def stock_wrist(g, at, trigger, thumb):
+	"""The right hand round the small of a shotgun's stock, the thumb over the top."""
+	h = Hand(at, R(17, -36, 93))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -2), ("Ring", 0), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", trigger, IN_LO, IN_HI, (0, 0, 18, 40, 25), None)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (10, 20, 0, 15, 15), (0.5, 0, -1))
+	return h
+
+
+GRIPS.update({ # (1.31.0, later: the guns for the custom classes)
+	"bullpup_right": ("bullpupbody", False, lambda g: pistol_grip(g, (0.085, -0.146, -0.062), (0.008, 0.012, -0.046), (-0.030, -0.048, -0.047))),
+	"bullpup_left": ("bullpup", True, lambda g: vertical_grip(g, (0.084, 0.176, -0.086), (-0.030, 0.276, -0.051))),
+	"bullpupmag_left": ("bullpupmag", True, lambda g: front_of_mag(g, (0.070, -0.100, -0.203), 8, (0.018, -0.187, -0.163))),
+	"battle_right": ("battle", False, lambda g: pistol_grip(g, (0.081, -0.170, -0.112), (0.008, 0.012, -0.056), (-0.029, -0.046, -0.050))),
+	"battle_left": ("battle", True, lambda g: forend2(g, (0.072, 0.256, -0.087), (0.025, 0.386, 0.018))),
+	"battlemag_left": ("battlemag", True, lambda g: front_of_mag(g, (0.067, 0.157, -0.129), 3, (0.017, 0.079, -0.091))),
+	"pdw_right": ("pdw", False, lambda g: pistol_grip(g, (0.085, -0.125, -0.095), (0.008, 0.043, -0.048), (-0.030, -0.002, -0.050))),
+	"pdw_left": ("pdw", True, lambda g: vertical_grip(g, (0.084, 0.060, -0.074), (-0.030, 0.163, -0.046))),
+	"pdwmag_left": ("pdwmag", True, lambda g: front_of_mag(g, (0.072, -0.012, -0.213), -14, (0.013, -0.081, -0.179))),
+	"double_right": ("double", False, lambda g: stock_wrist(g, (0.095, -0.189, 0.012), (0.006, -0.016, -0.033), (-0.014, -0.101, 0.030))),
+	"double_left": ("double", True, lambda g: forend2(g, (0.071, 0.202, -0.084), (0.025, 0.330, 0.007))),
+	"mpistol_right": ("mpistol", False, lambda g: handgun(g, (0.080, -0.155, -0.062), (0.006, 0.015, -0.025), (-0.022, 0.020, -0.012))),
+	"mpistol_left": ("mpistolhand", True, lambda g: other_hand(g, (0.110, -0.105, -0.066), (0.022, 0.040, -0.016))),
+	"mpistolmag_left": ("mpistolmag", True, lambda g: pistol_mag(g, (0.070, -0.058, -0.233), (0.013, -0.125, -0.200))),
+	"cannon_right": ("cannon", False, lambda g: handgun(g, (0.085, -0.165, -0.066), (0.006, 0.017, -0.026), (-0.025, 0.020, -0.013))),
+	"cannon_left": ("cannonhand", True, lambda g: other_hand(g, (0.116, -0.114, -0.068), (0.022, 0.041, -0.016))),
+	"cannonmag_left": ("cannonmag", True, lambda g: pistol_mag(g, (0.071, -0.024, -0.141), (0.013, -0.092, -0.107))),
 })
 
 

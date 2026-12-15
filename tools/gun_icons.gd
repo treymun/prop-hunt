@@ -2,10 +2,10 @@ extends SceneTree
 ## Photographs every gun from the side for the shooter modes' HUD (windowed run, not --headless):
 ##   godot --path . -s tools/gun_icons.gd
 ## assets/art/gun_<kind>.png = the gun in colour on nothing, gun_<kind>_w.png = its outline filled white (kill list, ammo).
-## Kinds as in Arsenal; "g" is the grenade. Run it again after changing scripts/weapons.gd, then --import.
+## Kinds as in Arsenal; "g" is the grenade; --only=11,12 for just these. Run it again after changing scripts/weapons.gd, then --import.
 
 const BIG := Vector2i(640, 256)
-var _jobs := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "g"]
+var _jobs: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, "g"]
 var _vp: SubViewport
 var _cam: Camera3D
 var _it: Node3D
@@ -13,6 +13,9 @@ var _wait := 0
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args(): # --only=11,12: just these (1.31.0)
+		if a.begins_with("--only="):
+			_jobs = Array(a.substr(7).split(",")).map(func(k: String) -> Variant: return k if k == "g" else int(k))
 	_vp = SubViewport.new()
 	_vp.size = BIG * 2
 	_vp.transparent_bg = true

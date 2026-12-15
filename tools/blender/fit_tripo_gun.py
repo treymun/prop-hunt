@@ -379,7 +379,7 @@ if GUN in WELL:
 for n, col, metal, rough in INSIDE: # (the pistol's magazine above its floor plate sits inside the grip: only the drawing has it)
 	V, T = ref[n]
 	mid = np.array([(V[:, 0].min() + V[:, 0].max()) / 2, 0, (V[:, 2].min() + V[:, 2].max()) / 2])
-	highs["Mag"].append(flat("Fill_" + n, (V - mid) * (1 if GUN == "pistol" else [0.97, 1, 0.97]) + mid, T, col, metal, rough))
+	highs[next((k for k in highs if n.startswith(k)), "Mag")].append(flat("Fill_" + n, (V - mid) * (1 if GUN == "pistol" else [0.97, 1, 0.97]) + mid, T, col, metal, rough))
 if GUN == "sniper":
 	V, T = ref["Receiver_boltbody"]
 	bb = flat("Fill_bolt", V * [0.94, 1, 0.94], T, (0.34, 0.35, 0.37), 1.0, 0.3)
