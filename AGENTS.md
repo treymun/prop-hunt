@@ -503,7 +503,30 @@ Barrel, Cactus). Keep to it when you add something.
 - **The buy menu** (`BuyMenu`, Bomb with "guns" = Buy menu): the server owns `p.cash`, `p.armor`, `p.gear`; `BombFight.may_buy` decides (the countdown and
   `BUY_TIME` s into the round, within `BUY_REACH` of where one started). Who lives keeps what they carry (`BombFight._kept`), who fell has a pistol;
   money starts again at round 1 and at the side swap. The vest takes `SOAK` of a body hit in `Firefight.hurt` (the head only with the helmet).
-  Test: `--buy=ak,helmet` buys at each round's start, `--buy-look` opens the menu.
+  Test: `--buy=ak,helmet` buys at each round's start, `--buy-look` opens the menu (`--buy-look=pdw` points at that item).
+- **Six guns more for the custom classes (1.31.0, later):** Bullpup rifle (11, a red dot), Battle rifle (12), PDW (13, a holographic sight),
+  Double barrel (14), Machine pistol (15) and Hand cannon (16), made like the others (`gun_refs.py` draws them; Tripo; `fit_tripo_gun.py`).
+  The number keys pick from `Arsenal.SLOTS` (ten keys; the same key again gives the slot's next gun), the crate and "everybody chooses"
+  still know `PRIMARY` (every gun but the pistol). `Arsenal.SIDEARMS` (pistol, magnum, machine pistol, hand cannon) go in the other hand.
+  - *Optic sights:* `Weapons.OPTICS` (gun -> [middle of the window, size, "dot" or "holo"]) puts a pane of glass with a lit mark in the
+    first-person gun only (`add_optic`, `make(kind, false)`); the mark sits on the sight line, so `ViewGun.AIM.y` = minus its height.
+  - *The double barrel* breaks open: `Weapons.hinge(gun, open, full)` turns the `Barrels` node about `BREAK_PIN`, `break_open(s)` says how far
+    `s` s into a reload (the AK's clock). Both views load it with `HunterBody.load_break` (two shells, `Weapons.make_pair`), first person
+    with the keyed moves `ViewGun.RELOAD_BREAK`; the empties fly up and back (`game.own_casing(..., up)`). Firing throws out no case.
+  - The slide guns (pistol, machine pistol, hand cannon) share the pistol's slide code; the hand cannon's slide goes back further (meta "slide").
+  - *Hands on them:* `fit_grips.py` as for the others. The bullpup's magazine sits right behind its grip, so its right hand is fitted to
+    `bullpupbody` (the gun without `Mag`, `load(..., skip=)`): against the magazine the palm stopped short and the fingers lay flat.
+    The battle rifle and the double barrel take the left hand round the handguard (`forend2`).
+  - *Their aim:* the battle rifle's eye sits over the end of its stock (`ViewGun.AIM` z -0.33; further back the stock filled the bottom of the
+    sight picture). The double barrel's eye is above its hammers and looks down the rib to the bead (`AIM_ROT` 2 degrees up), the way the other
+    shotguns are only brought to the shoulder.
+  - *Loading the double barrel:* `HunterBody.break_grip()` is the pump's shell grip turned `BREAK_ROLL` (3/8 of a turn) round the shells, so the
+    hand feeds them from behind and below the open breech; with the plain shell grip the wrist rose high over it and the forearm filled the view.
+  - Holds in third person: `tools/people_preview.gd -- --out=DIR --shots=g:tee:290:1.3:1.6:Main_hall --gun=N` (a hunter in a real map).
+  - `fit_tripo_gun.py INSIDE` fills now go with the moving part their name starts with (`Barrels_breech` with `Barrels`), not always `Mag`.
+- **Hats on props (1.31.0):** `Hats.for_prop` lifts a model hat by how far it sinks onto a head (`MODELS[id][1]`) when the prop's top is
+  as wide as the hat's opening, so on a barrel or a box the brim rests on the top; on a chair's back it hangs as before.
+- **Locker:** a locked hat, paint or taunt reads "Viking helmet - level 14". `tools/ui_preview.gd --locker` pictures the page.
 
 ### Rules of the 1.29.0 features
 - **The taunt fuse (`TauntClock`, node `TauntClock` of the game).** The server keeps one moment per quiet prop. They are spread out and in a random order
@@ -1140,7 +1163,7 @@ Barrel, Cactus). Keep to it when you add something.
   ref.blend GUN OUT [mirror=1]` lines it up with the drawing, cuts the moving parts loose and bakes a light copy
   (`mirror=1` when Tripo built it left-handed: look where the port and the bolt are); `--import`,
   `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
-  **Six more in 1.31.0** (carbine, marksman rifle, machine gun, magnum, auto shotgun, ray gun), made the same way. For another one: a drawing in `gun_refs.py`; its rows in the tables at the top of
+  **Six more in 1.31.0** (carbine, marksman rifle, machine gun, magnum, auto shotgun, ray gun), made the same way. **And six more later in 1.31.0** (bullpup rifle, battle rifle, PDW, double barrel, machine pistol, hand cannon: gun numbers 11-16). For another one: a drawing in `gun_refs.py`; its rows in the tables at the top of
   `fit_tripo_gun.py` (`SCALE`, `MOVING`, `FILL`, `INSIDE`, `WELL`); its grips in `fit_grips.py`; a row in `Arsenal.GUNS` and one at the same place in every list by gun number in
   `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 50 MB a gun, and GitHub takes 2 GB a file.
   Last step for a new one (1.26.0): `python tools/blender/gun_steel.py ak47` takes the white blots off the steel and fills the
