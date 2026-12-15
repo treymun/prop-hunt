@@ -2297,3 +2297,38 @@ start page with topic pages. Nothing a player sees changes.
   working unattended, code style); the rest moved as it was into `docs/run.md`, `checks.md`, `architecture.md`, `networking.md`,
   `feature_rules.md`, `maps.md`, `guns.md`, `content.md`, `server.md` and `roadmap.md` (1,946 lines before, every one of them kept).
   `OPENCODE_PROMPT.md`, README and the few code comments that pointed into AGENTS.md point at the pages now.
+- Released 2026-12-15: v1.31.2 on GitHub (https://github.com/treymun/prop-hunt/releases/tag/v1.31.2), the official server updated.
+  On the way the smoke test's KT failed on this PC only: the owner's saved host settings chose Team Deathmatch, and a server
+  scenario that names no mode took them; `tools/smoke_test.ps1` now gives such servers `--mode=prophunt` (97fa2dc).
+- Checked: whole smoke test passed; KT alone passed after the fix; the server's status query answered "Warehouse Block, Lobby,
+  v1.31.2"; a copy of the project joined it, reached the lobby and built the map.
+
+## 1.32.0: the fun review (2026-12-15, owner: "After finished, do this then publish and update server")
+A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\ideas\FUN_REVIEW.md`). Most are in:
+- **Bomb:** six rounds to win, sides change after five, a full buy for a deciding round, role lines, a wire-cut sound only heard
+  near, defender-only signs, armor that each gun pierces differently, smoke and flashbang grenades, smarter bot buying. Supermarket
+  site B moved from the doors into the bakery: the attackers walked there first (27.3 m against 28.1; now 34.7 against 19.3).
+- **Lobby:** a mode card for the host, the join address, F10 asks first, a harmless test shot and taunt while waiting, a mode and
+  map vote at the end of a match, one-click presets, Party Mix (five games in a row, a champion at the end), tips by mode.
+- **Rooms:** about a third of the small clutter trades places each round (`ClutterShuffle`, which checks the room around every
+  spot: size, height and how far it reaches into its neighbours and the walls); real night indoors (`NightRooms`); the sky changes
+  by itself; rain is quieter indoors; light switches, the School gym buzzer and the Supermarket's sliding doors (`MapSwitches`).
+  The bare rooms got furniture: Warehouse first aid room and kitchenette, Office IT office and bike store, the House landing,
+  promo pallets in the Supermarket's dairy aisle; chest-high hedges on kerbs break the Playground's two long paths. Every map
+  stays within its fake-prop budget.
+- **Fairness and reward:** Last Stand fixes, fairer prop hunt scoring, ghost extras, kits and prop jobs, prop health by size, XP
+  from every mode, Locker records and puffs, the play of the round in every mode, gun balance, Hold the Room clean-up, HUD fixes,
+  pings, voice options.
+- **Zombies:** a wall gun per map, forged rounds, a power breaker (drinks and the forge need it), frenzy waves, exfil, 5-8
+  players, a fairer bleed-out. The Office IT office's new cabinet took the floor the forge bench needed; it was dropped.
+- **Fixed on the way:** one MultiplayerSynchronizer held 70 values and Godot takes at most 64, so every screen refused the round's
+  updates ("Invalid packet received"): the fight values now have their own (`FightSync`). Ginger Boom: the server keeps the fastest
+  moment of a slide, so two slides that hit in one network step still count. `tools/bomb_sites.gd` waited too few frames for the
+  walking floor and read every distance as endless and ok; it now waits and counts an unreachable place as a problem.
+- **Not done (too big or too risky for this version):** a second forge tier, moving crates, spitter and bomber zombies, the Brute's
+  own music, the Warehouse shutter, gates in Zombies, and the review's two small Zombies placements on the Playground.
+- Checked: every script loads; rules, tuning (71 cases), gun (17), duel, grenade and hit-shape checks OK; map check OK on all six
+  maps and with clutter draws 1-6; nav re-baked for maps 0-4 (all 12 Zombies things placed on each), nav check, spawn check and
+  perch check OK; bomb sites OK on all six maps. Bots played Zombies on Office (wave 6: power, frenzy, the wave-5 big one), Bomb on
+  the Supermarket (plants and a defuse) and Party Mix, 0 script errors; a filmed Zombies game on the House showed the power marker,
+  Double Points and the wave banners. Tour pictures of every dressed room.

@@ -8,6 +8,11 @@ comes in later phases. Put every tuning number in `ph.gd`. Add a smoke-test chec
 a `Check` in `tools/smoke_test.ps1`) for every gameplay rule you add, where bots can exercise it.
 
 ### Done so far
+- [x] 1.32.0: the fun review's ideas (owner: "do this then publish and update server"; the list is in WORKLOG):
+  Bomb to six with side swaps, a lobby that tells you what you are about to play, Party Mix, clutter that trades
+  places each round, real night indoors, light switches and sliding doors, Zombies power, frenzy waves and exfil,
+  furniture in the bare rooms and hedges on the Playground's long paths. Left for later: a second forge tier,
+  moving crates, spitter/bomber zombies, the Brute's own music, the Warehouse shutter, Zombies gates.
 - [x] 1.24.0: infection mode, the play of the round, ghosts, thrown voices, levels with a locker (owner: "do the 5
   cool features"), the first player on a dedicated server runs the match, voice chat by distance that counts as a
   taunt, and a server that opens again when its socket fails. Rules: "Rules of the 1.24.0 features".
