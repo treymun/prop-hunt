@@ -2332,3 +2332,7 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   perch check OK; bomb sites OK on all six maps. Bots played Zombies on Office (wave 6: power, frenzy, the wave-5 big one), Bomb on
   the Supermarket (plants and a defuse) and Party Mix, 0 script errors; a filmed Zombies game on the House showed the power marker,
   Double Points and the wave banners. Tour pictures of every dressed room.
+- The whole smoke test passed (49 scenarios, 2,590 s) after these fixes from its first run: a body crushed by the push out
+  of the map gets its bone lengths back (ragdoll check: worst 3 % on every map), the practice voice chat sends while its fake
+  microphone is open, a test switch `--taunt-near` (a taunt far from every hunter pays 1 point), the Playground hedge off the
+  shoe walk (maps 4 re-baked), and bots jump only with room over their heads.
