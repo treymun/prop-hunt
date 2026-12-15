@@ -43,6 +43,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
 | `autoshot` | Automatic shotgun shot (4 a second) | 0.60 s | no |
 | `autoshot_distant` | Automatic shotgun far away (low, through walls) | 1.00 s | no |
+| `battle` | Battle rifle shot (heavy, 7 a second) | 0.90 s | no |
+| `battle_distant` | Battle rifle far away (low, through walls) | 1.00 s | no |
+| `battle_rack` | Battle rifle: heavy handle pulled back and slammed home | 0.75 s | no |
 | `blast` | The planted bomb goes off | 3.79 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
@@ -53,17 +56,24 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
 | `break_cloth` | Prop breaking: cloth (rip, soft thump) | 0.40 s | no |
 | `break_glass` | Prop breaking: glass (shatter, tinkle) | 0.80 s | no |
+| `break_load` | Double barrel: two shells go in, it snaps shut | 1.30 s | no |
 | `break_metal` | Prop breaking: metal (clang, loose parts) | 0.70 s | no |
+| `break_open` | Double barrel: the lever clicks, it falls open, the empties fly | 1.40 s | no |
 | `break_paper` | Prop breaking: cardboard or paper (crunch, rip) | 0.45 s | no |
 | `break_plant` | Prop breaking: plant or fruit (wet crunch) | 0.55 s | no |
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
+| `bullpup` | Bullpup rifle shot (13 a second, tight and punchy) | 0.60 s | no |
+| `bullpup_distant` | Bullpup rifle far away (low, through walls) | 1.00 s | no |
 | `buy` | Something bought (cash register) | 1.43 s | no |
 | `buy_denied` | Can't buy that (two low muted buzzes) | 0.48 s | no |
 | `buy_gear` | Vest, helmet, grenade or kit bought (velcro straps, plates shifting) | 0.80 s | no |
 | `buy_gun` | A gun bought (cash register, then the rifle taken off the rack and racked) | 1.60 s | no |
 | `buy_open` | Bomb's buy menu opens (weapon case latches snap open) | 0.60 s | no |
+| `cannon` | Hand cannon shot (huge, ringing) | 1.05 s | no |
+| `cannon_distant` | Hand cannon far away (low, through walls) | 1.30 s | no |
+| `cannon_rack` | Hand cannon: the heavy slide snaps forward | 0.45 s | no |
 | `carbine` | Carbine shot (11 a second, light and sharp) | 0.40 s | no |
 | `carbine_distant` | Carbine shot far away (low, through walls) | 0.95 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
@@ -75,6 +85,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dmr_rack` | Marksman rifle: heavy handle pulled back and let go | 0.45 s | no |
+| `double` | Double barrel shot (deep boom) | 1.15 s | no |
+| `double_distant` | Double barrel far away (low, through walls) | 1.30 s | no |
 | `drink` | Drinking a can from the machine | 2.48 s | no |
 | `drum_in` | Automatic shotgun: a full drum locks in | 0.50 s | no |
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
@@ -149,6 +161,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `marksman_distant` | Marksman rifle shot far away (low, through walls) | 1.30 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
+| `mpistol` | Machine pistol shot (17 a second, sharp crack) | 0.42 s | no |
+| `mpistol_distant` | Machine pistol far away (low, through walls) | 1.00 s | no |
 | `objective` | Your team took the room / planted / defused | 1.30 s | no |
 | `objective_moved` | The room that counts has moved, or the other team scored | 1.30 s | no |
 | `pa_0` | Warehouse tannoy (a bored worker, seven lines) | 8.80 s | no |
@@ -157,6 +171,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_3` | Supermarket store announcement (very cheerful, seven lines) | 8.20 s | no |
 | `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
+| `pdw` | PDW shot (16 a second, light and snappy) | 0.42 s | no |
+| `pdw_distant` | PDW far away (low, through walls) | 1.00 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `pistol` | Pistol shot | 0.42 s | no |
 | `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
