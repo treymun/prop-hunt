@@ -92,9 +92,10 @@ film.addEventListener('error',()=>{
 async function checkRelease(){
  try{
  const response=await fetch('https://api.github.com/repos/treymun/prop-hunt/releases/latest',{credentials:'omit',referrerPolicy:'no-referrer'})
- if(!response.ok)throw Error('release unavailable')
+ if(response.status===404)throw Error('release unavailable')
+ if(!response.ok)throw Error('retry')
  const release=await response.json()
- if(!release.html_url?.startsWith(download.href+'/releases/tag/'))return
+ if(!release.html_url?.startsWith(download.href+'/releases/tag/'))throw Error('retry')
  const asset=release.assets?.find(x=>x.name==='PropHunt.exe'&&x.state==='uploaded'&&x.size>0&&x.browser_download_url?.startsWith(download.href+'/releases/download/'))
  for(const link of downloads){link.href=asset?.browser_download_url||release.html_url;link.querySelector('span').textContent='Download for Windows'}
  document.querySelector('#notes').href=release.html_url
@@ -104,17 +105,26 @@ async function checkRelease(){
  const help=document.querySelector('#getExe')
  help.textContent='Download PropHunt.exe and open it on your Windows PC.'
  if(packs.length){
-  help.textContent+=' Stay online while the game downloads the data packs on first launch.'
+  help.textContent+=' Keep your connection on for the first launch. The game downloads '+packs.length+' data packs automatically.'
   const total=asset.size+packs.reduce((sum,item)=>sum+item.size,0)
-  document.querySelector('#version').textContent=release.tag_name+'  ·  '+(total/1e9).toFixed(2)+' GB with data packs'
+  document.querySelector('#version').textContent=release.tag_name+'  ·  '+Math.round(asset.size/1e6)+' MB download  ·  '+(total/1e9).toFixed(2)+' GB total'
  }
  }
- }catch{document.querySelector('#version').textContent='Check GitHub for availability'
+ }catch(error){
+ if(error.message!=='release unavailable'){
+  for(const link of downloads){
+   link.href='https://github.com/treymun/prop-hunt/releases/latest'
+   link.querySelector('span').textContent='Get it on GitHub'
+  }
+  document.querySelector('#version').textContent='Check GitHub for the latest Windows release'
+  return
+ }
+ document.querySelector('#version').textContent='Check GitHub for availability'
  document.querySelector('#getExe').textContent='When a Windows build is available, open its release page to download PropHunt.exe.'}
 }
 checkRelease()
 
-// Choose a map and step through the three original map photos.
+// Choose a map and step through the five original map photos.
 const places=[...document.querySelectorAll('#places button')]
 const scenery=document.querySelector('#scenery')
 const views=[['Loading floor', 'Rec room', 'Storage racks', 'Break room', 'Locker room'], ['Reception', 'Arcade', 'Lounge', 'Kitchen', 'Quiet room'], ['Back patio', 'Living room', 'Playroom', 'Bedroom', 'Den'], ['Produce section', 'Checkout', 'Bakery', 'Service desk', 'Loading area'], ['Play area', 'Duck pond', 'Entrance', 'Garden', 'Basketball court'], ['Classroom', 'Gym', 'Cafeteria', 'Library', 'Lobby']]
@@ -125,13 +135,14 @@ function showMap(m,i){
  places.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(m===k)))
  scenery.parentElement.getAnimations().forEach(a=>a.cancel());if(!motion.matches)scenery.parentElement.animate([{opacity:.5,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:330})
  scenery.src='img/map'+m+'-'+view+'.webp'
- scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new Event('mapchange'))
+ scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new CustomEvent('mapchange',{detail:{map,view,name,labels:views[m]}}))
  document.querySelector('#place').textContent=name
  document.querySelector('#fraction').textContent=(view+1)+' / '+views[m].length
 }
 places.forEach((btn,i)=>btn.onclick=()=>showMap(i,map===i?view+1:0))
 document.querySelector('#prev').onclick=()=>showMap(map,view-1)
 document.querySelector('#next').onclick=()=>showMap(map,view+1)
+document.addEventListener('mapjump',e=>showMap(map,e.detail))
 
 // One short tell per round. Answers remain open for keyboard users.
 const targets=[...document.querySelectorAll('.targets button')]
@@ -206,7 +217,7 @@ function pick(i){
 }
 targets.forEach((btn,i)=>btn.onclick=()=>pick(i))
 document.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||phase!=='pick'||!['1','2','3','4'].includes(e.key))return
+ if(e.target.matches('input,select,textarea')||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||e.repeat||phase!=='pick'||!['1','2','3','4'].includes(e.key))return
  const rect=document.querySelector('.targets').getBoundingClientRect()
  if(rect.top>=0&&rect.bottom<=innerHeight)pick(+e.key-1)
 })

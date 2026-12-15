@@ -18,7 +18,7 @@
   state(true)
   song.play().catch(e=>{if(e.name!=='AbortError')song.onerror()})
  }
- drink.onchange=stop
+ drink.onchange=stop;get('enterRoom').addEventListener('click',stop)
  get('film').addEventListener('play',stop)
  get('ambience').addEventListener('click',stop)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
@@ -40,6 +40,7 @@
  }
  engage(buttons,(btn,i)=>{
   stop()
+  document.dispatchEvent(new CustomEvent('modeselected',{detail:i}))
   const photo=get('modePhoto')
   photo.src='img/mode'+i+'.webp'
   photo.alt=btn.dataset.alt
@@ -49,7 +50,7 @@
   get('brief5').textContent=btn.dataset.summary
   get('soda').hidden=i!==5
   get('together').hidden=i===5
-  animate(photo)
+  if(photo.complete)animate(photo);else photo.onload=()=>animate(photo)
  })
  engage(hats,(btn,i)=>{
   const duck=get('outfit')

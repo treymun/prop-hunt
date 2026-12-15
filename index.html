@@ -17,23 +17,27 @@
 <link rel="icon" href="box.svg">
 <link rel="preload" href="img/poster.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/PermanentMarker-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=5">
-<script src="game.js?v=5" defer></script>
-<link rel="stylesheet" href="studio.css?v=5">
-<script type="module" src="studio.js?v=5"></script>
-<link rel="stylesheet" href="modes.css?v=5">
-<script src="modes.js?v=5" defer></script>
+<link rel="stylesheet" href="style.css?v=6">
+<script src="game.js?v=6" defer></script>
+<link rel="stylesheet" href="studio.css?v=6">
+<script type="module" src="studio.js?v=6"></script>
+<link rel="stylesheet" href="modes.css?v=6">
+<script src="modes.js?v=6" defer></script>
+<link rel="stylesheet" href="finish.css?v=6">
+<script src="finish.js?v=6" defer></script>
 </head>
 
 <body>
 <a class="skip" href="#trailer">Skip to trailer</a>
-<header id="top"><nav class="wrap" aria-label="Main">
+<div id="top"></div><header id="masthead"><nav class="wrap" aria-label="Main">
 <a href="#top" class="brand"><img src="box.svg" width="56" height="51" alt="">Prop Hunt</a>
-<div class="links"><a href="#modes">Modes</a><a href="#rules">Rules</a><a href="#challenge">Play a round</a><a href="#collection">Props</a><a href="#maps">Maps</a><a href="#controls">Controls</a></div>
-<a class="navplay" href="#join">Get the game <b aria-hidden="true">↘</b></a>
+<button id="menuToggle" aria-expanded="false" aria-controls="links">Menu <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2.8"/></svg></button>
+<div class="links" id="links"><a href="#modes">Modes</a><a href="#rules">Rules</a><a href="#challenge">Play a round</a><a href="#collection">Props</a><a href="#players">Locker</a><a href="#maps">Maps</a><a href="#controls">Controls</a></div>
+<a class="navplay" href="#join">Get the game <b aria-hidden="true">↓</b></a>
 </nav></header>
 <main>
-<div class="mast"><section class="hero wrap" aria-labelledby="title">
+<div class="mast">
+<div class="printMarks" aria-hidden="true"><i></i><i></i></div><section class="hero wrap" aria-labelledby="title">
 <div class="player" id="trailer">
  <span class="tape"></span><span class="tape"></span>
  <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg" width="1920" height="1080" aria-label="Prop Hunt official trailer">
@@ -42,7 +46,8 @@
  </video>
  <div id="finish" hidden><img src="img/preview.jpg" alt=""><div class="finishActions"><button id="replay">↻ Replay</button><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div></div>
  <div class="deck" hidden>
- <div class="track"><div class="progress"></div></div>
+ <div class="track"><div class="progress"></div><div id="ticks"></div></div>
+<div id="filmTip" aria-hidden="true" hidden><div id="sample"></div><span></span></div>
  <button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8v8h5l5 4V4L7 8z" fill="currentColor"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14" stroke="currentColor" fill="none" stroke-width="2.2"/></svg>Play with sound</button>
  <button id="play" aria-label="Play muted trailer">▶</button>
  <button id="cc" aria-label="English captions" aria-pressed="false">CC</button>
@@ -51,7 +56,7 @@
  </div>
 </div>
 <div class="pitch">
- <div class="eyebrow">6 modes ✦ 6 maps</div>
+ <a class="eyebrow" href="#modes">6 modes <span>✦</span> 6 maps</a>
  <div class="logo">
  <h1 id="title"><span>Prop</span> <em>Hunt</em></h1>
  <img class="gnome sticker" src="img/prop3.webp" alt="">
@@ -59,23 +64,32 @@
  </div>
  <p>Hide as furniture. Hunt your friends.<br>Survive Zombies together.</p>
 <a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a>
- <div class="sub">Up to 16 players <i>✦</i> LAN &amp; online</div><div class="buildTag" id="version">Windows · Latest release</div>
+ <div class="buildTag" id="version">Windows · Latest release</div>
+ <a href="#challenge" class="tryLink"><svg viewBox="0 0 32 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M10 4h12q5-.2 6 6l2 8q0 5-5 2l-5-4h-8l-5 4q-5 3-5-2l2-8q1-6 6-6Z"/><path d="M6 10h8M10 6v8M20 12h2M23 9h2"/></svg>Try a round in your browser <span>→</span></a>
 </div>
 </section>
 <div class="orbit" aria-hidden="true"><canvas id="orbitCanvas"></canvas></div>
+<div class="dispatch"><div class="wrap">
+<span><svg viewBox="0 0 28 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a8 6 0 0 1 16 0v2H2ZM17 3q8 3 0 8M20 14q6 1 6 7h-5"/></svg>Up to 16 players</span>
+<span><svg viewBox="0 0 26 24"><circle cx="13" cy="12" r="10"/><ellipse cx="13" cy="12" rx="4.7" ry="10"/><path d="M3 12h20"/></svg>LAN &amp; online</span>
+<span><svg viewBox="0 0 26 24"><rect x="3" y="7" width="20" height="14" rx="3"/><path d="M13 2v5M9 12v4M17 12v4M0 12v4M26 12v4"/></svg>Solo vs bots</span>
+<span><svg viewBox="0 0 26 24"><path d="m2 6 11-5 11 5-11 5L2 6v12l11 5 11-5V6M13 11v12M7 4l11 5v5"/></svg>161 disguises</span>
+</div></div>
 </div><div class="darkband"><section id="modes" class="block wrap">
 <div class="heading"><h2>Six ways to play</h2><span class="scribble">You pick the rules.</span></div>
-<div class="switches" role="group" aria-label="Choose a game mode"><button type="button" data-index="0" aria-pressed="false" aria-controls="spotlight" data-kind="Hide &amp; seek" data-summary="You get 30 seconds to blend in. Turn into a chair, leave a copy behind and sneak away. The last prop gets to fight back." data-alt="A rubber duck hiding in a school hallway"><small>01</small>Prop Hunt</button>
-<button type="button" data-index="1" aria-pressed="false" aria-controls="spotlight" data-kind="Red vs. blue" data-summary="Pick Assault, Rusher, Heavy, Recon or Medic. Stay close to your Medic for healing. The first team to the score limit wins." data-alt="Two players facing off under red and blue lights"><small>02</small>Team Deathmatch</button>
-<button type="button" data-index="2" aria-pressed="false" aria-controls="spotlight" data-kind="No teams" data-summary="Every friend is a rival. Pick a class, race up the scoreboard and try a different class when you come back." data-alt="Three players back to back on the playground"><small>03</small>Free for All</button>
-<button type="button" data-index="3" aria-pressed="false" aria-controls="spotlight" data-kind="Rotating objective" data-summary="Get inside the marked room and keep the other team out. You have 45 seconds before the next room takes over." data-alt="Two players in a capture circle in a classroom"><small>04</small>Hold the Room</button>
-<button type="button" data-index="4" aria-pressed="false" aria-controls="spotlight" data-kind="One life per round" data-summary="Two sites, one life and a 40-second countdown. The teams swap sides after three rounds. First to four wins." data-alt="A countdown at site A"><small>05</small>Bomb</button>
-<button type="button" data-index="5" aria-pressed="true" aria-controls="spotlight" data-kind="Co-op · Best with 1–4" data-summary="Stick together as the waves get bigger. Spend points to open rooms. Help downed friends back up and listen for the singing drink machines." data-alt="Zombies charging down a green-lit school corridor"><small>06</small>Zombies</button>
+<div class="switches" role="group" aria-label="Choose a game mode"><button type="button" data-index="0" aria-pressed="false" aria-controls="spotlight" data-kind="Hide &amp; seek" data-summary="You get 30 seconds to blend in. Turn into a chair, leave a copy behind and sneak away. The last prop gets to fight back." data-alt="A rubber duck hiding in a school hallway"><small aria-hidden="true">01</small>Prop Hunt</button>
+<button type="button" data-index="1" aria-pressed="false" aria-controls="spotlight" data-kind="Red vs. blue" data-summary="Pick Assault, Rusher, Heavy, Recon or Medic. Stay close to your Medic for healing. The first team to the score limit wins." data-alt="Two players facing off under red and blue lights"><small aria-hidden="true">02</small>Team Deathmatch</button>
+<button type="button" data-index="2" aria-pressed="false" aria-controls="spotlight" data-kind="No teams" data-summary="Every friend is a rival. Pick a class, race up the scoreboard and try a different class when you come back." data-alt="Three players back to back on the playground"><small aria-hidden="true">03</small>Free for All</button>
+<button type="button" data-index="3" aria-pressed="false" aria-controls="spotlight" data-kind="Rotating objective" data-summary="Get inside the marked room and keep the other team out. You have 45 seconds before the next room takes over." data-alt="Two players in a capture circle in a classroom"><small aria-hidden="true">04</small>Hold the Room</button>
+<button type="button" data-index="4" aria-pressed="false" aria-controls="spotlight" data-kind="One life per round" data-summary="Two sites, one life and a 40-second countdown. The teams swap sides after three rounds. First to four wins." data-alt="A countdown at site A"><small aria-hidden="true">05</small>Bomb</button>
+<button type="button" data-index="5" aria-pressed="true" aria-controls="spotlight" data-kind="Co-op · Best with 1–4" data-summary="Stick together as the waves get bigger. Spend points to open rooms. Help downed friends back up and listen for the singing drink machines." data-alt="Zombies charging down a green-lit school corridor"><small aria-hidden="true">06</small>Zombies</button>
 </div>
 <div id="spotlight">
-<figure><img id="modePhoto" loading="lazy" src="img/mode5.webp" width="1100" height="619" alt="Zombies charging down a green-lit school corridor"><figcaption id="modeNo">06 / 06</figcaption></figure>
+<figure><img id="modePhoto" loading="lazy" src="img/mode5.webp" width="1100" height="619" alt="Zombies charging down a green-lit school corridor"><figcaption id="modeNo">06 / 06</figcaption>
+<video id="clip" hidden muted playsinline preload="none" aria-label="Silent trailer excerpt"></video>
+<button id="clipControl" type="button" aria-pressed="false">▶ Watch clip</button></figure>
 <div class="modeText"><div aria-live="polite" aria-atomic="true"><span id="kind">Co-op · Best with 1–4</span><h3 id="modeName">Zombies</h3><p id="brief5">Stick together as the waves get bigger. Spend points to open rooms. Help downed friends back up and listen for the singing drink machines.</p></div>
-<div id="soda"><label for="drink">Pick a jingle</label><div><select id="drink"><option value="tea">Tough Tea</option><option value="cola">Quick Cola</option><option value="shot">Double Shot</option><option value="fizz">Runner’s Fizz</option><option value="juice">Buddy Juice</option><option value="boom">Ginger Boom</option></select><button id="taste" type="button" aria-pressed="false">▶ Play</button></div><span aria-live="polite" id="sodaStatus"></span></div>
+<div id="soda"><label for="drink">Hear a drink machine</label><div><select id="drink"><option value="tea">Tough Tea</option><option value="cola">Quick Cola</option><option value="shot">Double Shot</option><option value="fizz">Runner’s Fizz</option><option value="juice">Buddy Juice</option><option value="boom">Ginger Boom</option></select><button id="taste" type="button" aria-pressed="false">▶ Play</button></div><span aria-live="polite" id="sodaStatus"></span></div>
 <a href="#join" id="together" hidden>Get the game ↗</a></div></div>
 <p class="matchLine">Flying solo? Choose <strong>Practice vs bots</strong>. Hosting? Open <strong>Esc → Match</strong> to change modes and rules.</p>
 </section></div>
@@ -102,7 +116,7 @@
 <canvas id="roomCanvas" hidden aria-label="Three-dimensional practice room"></canvas><div id="hits"></div>
 <div id="clockFace" hidden></div><div id="timerBar"></div>
 </div>
-<p class="directions" id="directions">Click the moving object or press its number.</p>
+<p class="directions" id="directions">Tap the moving prop or press its number.</p>
 </div>
 </div>
 <details id="classic"><summary>Quick play · Four props on a shelf</summary>
@@ -131,14 +145,20 @@
 <span class="eyebrow" id="catalogNumber">Disguise catalog</span>
 <h3>Pick a disguise.</h3>
 <p>Drag to turn it around. Zoom in to inspect the details.</p>
-<label for="category">Category</label>
+<div class="fields"><div><label for="category">Category</label>
 <select id="category"><option value="-1">All props</option></select>
-<label for="propSelect">Disguise</label>
-<select id="propSelect" aria-label="Choose a prop"></select>
+</div><div><label for="propSelect">Disguise</label>
+<select id="propSelect" aria-label="Choose a prop"></select></div></div>
+<button type="button" id="shelfOpen" class="browse"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 0h8v8H0zM12 0h8v8h-8zM0 12h8v8H0zM12 12h8v8h-8z"/></svg>Browse all 161 props</button>
 <div class="modelActions"><button class="action" id="randomProp">Surprise me</button><button id="morph" class="quiet">Transform ↻</button></div>
 <p id="modelFacts"></p></div>
 </div>
 </section>
+<dialog id="shelfDialog" aria-labelledby="shelfTitle"><div class="shelfHead">
+<div><h3 id="shelfTitle">Pick a disguise</h3><button class="shut" aria-label="Close prop catalog">×</button></div>
+<label for="lookup" class="visuallyHidden">Search by prop or category</label>
+<input type="search" placeholder="Search props or categories…" id="lookup" autocomplete="off" maxlength="60">
+<span id="matches" role="status"></span></div><div id="propGrid"></div></dialog>
 <section class="wrap block" id="players">
 <div class="heading"><h2>The lineup</h2><span class="scribble">Meet the crew.</span></div>
 <div class="lineup">
@@ -152,16 +172,18 @@
 <div class="heading"><h2>Six maps</h2><span class="scribble">Where are we hiding?</span></div>
 <div class="gallery">
 <figure class="mapstage">
- <div class="landscape" data-weather="day"><img id="scenery" width="960" height="540" loading="lazy" src="img/map2-1.webp" alt="House living room"><div class="weatherFX"></div></div>
- <figcaption><span id="place" aria-live="polite">House</span><div class="views">
- <button id="prev" aria-label="Previous map view">←</button><span id="fraction">2 / 5</span><button id="next" aria-label="Next map view">→</button></div></figcaption></figure>
+ <div class="landscape" data-weather="day"><img id="scenery" width="960" height="540" loading="lazy" src="img/map2-1.webp" alt="House living room"><div class="weatherFX"></div>
+<button type="button" id="expandPhoto" aria-label="Expand map photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button></div>
+ <figcaption><div><span id="place" aria-live="polite">House</span><span id="roomLabel">Living room</span></div><div class="views">
+ <button id="prev" aria-label="Previous map view">←</button><span id="fraction">2 / 5</span><button id="next" aria-label="Next map view">→</button></div></figcaption><div id="thumbs" role="group" aria-label="Choose a scene"></div></figure>
 <div id="places" role="group" aria-label="Choose a map">
 <button data-map="0" aria-pressed="false"><img loading="lazy" src="img/map0.webp" width="440" height="248" alt=""><span>Warehouse Block</span></button><button data-map="1" aria-pressed="false"><img loading="lazy" src="img/map1.webp" width="440" height="248" alt=""><span>Office</span></button><button data-map="2" aria-pressed="true"><img loading="lazy" src="img/map2.webp" width="440" height="248" alt=""><span>House</span></button><button data-map="3" aria-pressed="false"><img loading="lazy" src="img/map3.webp" width="440" height="248" alt=""><span>Supermarket</span></button><button data-map="4" aria-pressed="false"><img loading="lazy" src="img/map4.webp" width="440" height="248" alt=""><span>Playground</span></button><button data-map="5" aria-pressed="false"><img loading="lazy" src="img/map5.webp" width="440" height="248" alt=""><span>School</span></button>
 </div></div>
+<dialog id="wideMap" aria-label="Map photo viewer"><div id="wideBody"></div></dialog>
 <div id="climate"><div role="group" aria-label="Map preview lighting and weather">
 <button aria-pressed="true" data-sky="day">Day</button><button aria-pressed="false" data-sky="night">Night</button><button aria-pressed="false" data-sky="rain">Rain</button><button aria-pressed="false" data-sky="snow">Snow</button></div>
 <button id="ambience" aria-pressed="false">Ambience off</button></div>
-<p class="skyInfo">Weather preview on game photos · <span id="skyLabel">House, living room, day</span></p>
+<p class="skyInfo">Weather preview · <span id="skyLabel">House, living room, day</span></p>
 </section></div>
 <section class="wrap block" id="tips">
 <div class="heading"><h2>Dirty tricks</h2><span class="scribble">All fair game.</span></div>
@@ -172,13 +194,14 @@
 </div>
 </section>
 <section class="wrap block" id="controls"><div class="heading"><h2>Controls</h2><span class="scribble">Default keys</span></div>
+<div class="keySearch"><label for="keyFind">Find a control</label><input id="keyFind" type="search" placeholder="Try “jump” or “decoy”" maxlength="45" autocomplete="off"><span id="keyResults" role="status"></span></div>
 <div class="keys"><details><summary>Getting around</summary><dl><div><dt><kbd>W A S D</kbd></dt><dd>Move</dd></div><div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Sprint</dd></div><div><dt><kbd>Mouse</kbd></dt><dd>Look. Click the window to capture the mouse.</dd></div><div><dt><kbd>U</kbd></dt><dd>Move to the nearest free spot</dd></div><div><dt><kbd>Tab</kbd></dt><dd>Show the scoreboard</dd></div><div><dt><kbd>Y</kbd></dt><dd>Chat</dd></div><div><dt><kbd>Hold B</kbd></dt><dd>Talk to players nearby</dd></div></dl></details><details><summary>Props</summary><dl><div><dt><kbd>E</kbd></dt><dd>Become the object in view</dd></div><div><dt><kbd>Wheel</kbd></dt><dd>Cycle through nearby disguises</dd></div><div><dt><kbd>F</kbd></dt><dd>Drop a frozen decoy once per round</dd></div><div><dt><kbd>R</kbd></dt><dd>Lock or unlock rotation</dd></div><div><dt><kbd>T</kbd></dt><dd>Taunt for one point. Everyone hears it.</dd></div><div><dt><kbd>X</kbd></dt><dd>Throw your voice to the spot in view, twice per round</dd></div><div><dt><kbd>C</kbd></dt><dd>Freeze or unfreeze. Hold mode is available in Controls.</dd></div></dl></details><details><summary>Hunters</summary><dl><div><dt><kbd>1 – 4</kbd></dt><dd>Choose an extra tool while the props hide</dd></div><div><dt><kbd>F</kbd></dt><dd>Use your extra tool</dd></div><div><dt><kbd>1 / 2</kbd></dt><dd>Switch between the AK-47 and shotgun</dd></div><div><dt><kbd>Left click</kbd></dt><dd>Hold to shoot</dd></div><div><dt><kbd>R</kbd></dt><dd>Reload the AK-47</dd></div><div><dt><kbd>Q</kbd></dt><dd>Use a scanner pulse, twice per round</dd></div><div><dt><kbd>G</kbd></dt><dd>Throw a grenade, once per round</dd></div><div><dt><kbd>Ctrl</kbd></dt><dd>Crouch</dd></div><div><dt><kbd>L</kbd></dt><dd>Toggle the flashlight at night</dd></div></dl></details><details><summary>Last Stand</summary><dl><div><dt><kbd>Left click</kbd></dt><dd>Shoot</dd></div><div><dt><kbd>Right click</kbd></dt><dd>Hold to use the scope</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Steady the scoped view for up to three seconds</dd></div></dl></details><details><summary>Team modes and Free for All</summary><dl><div><dt><kbd>1 – 5</kbd></dt><dd>Pick a class before the fight or while waiting to respawn</dd></div><div><dt><kbd>6 – 8</kbd></dt><dd>Choose one of your three custom classes</dd></div><div><dt><kbd>Ctrl</kbd></dt><dd>Slide while sprinting</dd></div><div><dt><kbd>Tab</kbd></dt><dd>Check the scores</dd></div></dl></details><details><summary>Bomb and Zombies</summary><dl><div><dt><kbd>Z</kbd></dt><dd>Open the buy menu at the start of a Bomb round</dd></div><div><dt><kbd>E</kbd></dt><dd>Interact with a site, buy something or open a path</dd></div><div><dt><kbd>Hold E</kbd></dt><dd>Help a teammate back up in Zombies</dd></div></dl></details><details><summary>Spectating and voting</summary><dl><div><dt><kbd>G / E</kbd></dt><dd>As a ghost, flicker lights or rattle an object</dd></div><div><dt><kbd>Click / Right click</kbd></dt><dd>Watch the next or previous player</dd></div><div><dt><kbd>V</kbd></dt><dd>Switch between follow and free camera</dd></div><div><dt><kbd>W A S D</kbd></dt><dd>Move the free camera</dd></div><div><dt><kbd>Space / Ctrl</kbd></dt><dd>Fly up or down</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Move the free camera three times faster</dd></div><div><dt><kbd>1 – 6</kbd></dt><dd>Vote for the next map after a round</dd></div></dl></details><details><summary>Hosting and menus</summary><dl><div><dt><kbd>Enter</kbd></dt><dd>Ready up. The host can press twice to start immediately.</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Open the game menu, settings and key bindings</dd></div><div><dt><kbd>F10</kbd></dt><dd>Leave for the main menu</dd></div></dl></details>
 </div></section>
 <div class="paperband final"><section class="wrap block" id="join">
 <div><h2>Get the gang<br>together.</h2><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div>
 <ol><li id="getExe">Open <b>Assets</b> on the release page and download <b>PropHunt.exe</b>.</li>
-<li>Choose <b>Practice vs bots</b> or <b>Host game</b>. Hosts can set the mode in <b>Esc → Match</b>.</li>
-<li>Friends on your network click <b>Join</b>. Everyone presses <b>Enter</b> when ready. Use <b>Update now</b> if versions differ.</li></ol>
+<li>Play solo with <b>Practice vs bots</b>, or choose <b>Host game</b> and set the rules in <b>Esc → Match</b>.</li>
+<li>Friends on your network click <b>Join</b>. Press <b>Enter</b> when ready. If versions differ, choose <b>Update now</b>.</li></ol>
 <div class="shareRow"><button class="quiet" id="invite">Copy game link</button> <a class="online" id="notes" href="https://github.com/treymun/prop-hunt/releases">Release notes ↗</a></div><a class="online" href="https://github.com/treymun/prop-hunt#playing-over-the-internet">Playing over the internet? See the connection guide ↗</a>
 </section></div>
 <div class="secretStatus" role="status" id="secretStatus" hidden></div>

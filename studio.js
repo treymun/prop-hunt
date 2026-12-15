@@ -161,7 +161,7 @@ async function orbit(){
   prev=time
   const w=cam.aspect*2.867
   for(const [i,o] of objs.entries()){
-   const [x,y,r]=[[.966,-.34,.26],[.027,.287,.17],[.377,.369,.24]][i]
+   const [x,y,r]=[[.965,-.276,.29],[.021,.252,.184],[.405,.392,.22]][i]
    o.position.set(w*(x-.5)+dx*.123,2.867*y+Math.sin(time*.0019+i)*.029+dy*.072,.04)
    o.rotation.set(.14,yawOf(o.name)+Math.sin(time*.0012+i)*.48+dx*.36,.17*Math.cos(time*.0016+i))
    o.scale.setScalar(r/Math.max(...o.userData.dims))
@@ -189,6 +189,7 @@ async function gallery(){
   if(key)list.value=key
  }
  populate('garden_gnome')
+ document.dispatchEvent(new CustomEvent('shelfready',{detail:{items,groups}}))
  async function show(){
   const k=list.value,n=++ticket
   $('modelLoad').textContent='Loading…';$('modelLoad').hidden=false
@@ -242,7 +243,7 @@ async function gallery(){
  listen(canvas,v=>visible=v)
  function run(t){
   requestAnimationFrame(run)
-  if(!visible||!model)return
+  if(!visible||!model||document.hidden)return
   let q=stamp?clamp((t-stamp-1060)/420,0,1):1
   const u=reduce.matches?1:clamp((t-fly)/410,0,1)
   pivot.scale.setScalar((.13+.87*(1-(1-u)**3))*(reduce.matches?1:q*(1+.24*Math.sin(q*Math.PI))))
@@ -439,7 +440,7 @@ rc.addEventListener('click',e=>{
 })
 window.addEventListener('resize',()=>{if(room&&targets.length){room.fit();room.render();badges()}})
 window.addEventListener('keydown',e=>{
- if(phase==='seek'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[1-6]$/.test(e.key)&&Number(e.key)<=targets.length&&e.target.tagName!=='SELECT'){
+ if(phase==='seek'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[1-6]$/.test(e.key)&&Number(e.key)<=targets.length&&!e.target.matches('select,input,textarea')&&!document.querySelector('dialog[open]')){
   e.stopImmediatePropagation();finish(Number(e.key)-1)
  }
 },true)
