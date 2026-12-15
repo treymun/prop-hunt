@@ -54,7 +54,7 @@ func set_open(on: bool) -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if on:
-		Sfx.play_ui(self, "buy_open", -6.0)
+		Sfx.play_ui(self, "buy_open", 0.0) # (a soft file: the others are set to meet it, about -19 dB at their loudest)
 
 
 ## The server's answer to a purchase.
@@ -63,7 +63,8 @@ func answer(id: String, ok: bool) -> void:
 	if i >= 0:
 		_flash[i] = [SHAKE if not ok else 0.6, ok]
 	if ok:
-		Sfx.play_ui(self, "buy_gear" if int(BuyMenu.ITEMS[i][3]) == 3 else "buy_gun", -4.0)
+		var gear := int(BuyMenu.ITEMS[i][3]) == 3
+		Sfx.play_ui(self, "buy_gear" if gear else "buy_gun", -7.5 if gear else -3.5)
 	else:
 		Sfx.play_ui(self, "buy_denied", -6.0)
 		_say("Buying is over" if not _bomb().may_buy(_me()) else "Not now")
