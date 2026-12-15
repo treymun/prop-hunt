@@ -1165,7 +1165,7 @@ Barrel, Cactus). Keep to it when you add something.
   `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
   **Six more in 1.31.0** (carbine, marksman rifle, machine gun, magnum, auto shotgun, ray gun), made the same way. **And six more later in 1.31.0** (bullpup rifle, battle rifle, PDW, double barrel, machine pistol, hand cannon: gun numbers 11-16). For another one: a drawing in `gun_refs.py`; its rows in the tables at the top of
   `fit_tripo_gun.py` (`SCALE`, `MOVING`, `FILL`, `INSIDE`, `WELL`); its grips in `fit_grips.py`; a row in `Arsenal.GUNS` and one at the same place in every list by gun number in
-  `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 50 MB a gun, and GitHub takes 2 GB a file.
+  `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 40 MB a gun, and GitHub takes 2 GiB (2147 MB) a release file: with 17 guns 1.31.0 came to 2.19 GB, so the guns' bump maps are imported at 3K (`fix_texture_imports.py`), which made about 2.02 GB. Measure before a release: `ls -l builds/PropHunt.exe`.
   Last step for a new one (1.26.0): `python tools/blender/gun_steel.py ak47` takes the white blots off the steel and fills the
   black gaps between the pieces of the texture (they showed as dotted lines along the seams), then `--import`.
   The raw models are in `C:\PropHuntBoss\tripo`. The guns before these had 12k triangles and 2K textures without
