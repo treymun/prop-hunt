@@ -460,12 +460,21 @@ static func load_wheel(s: float, pouch: Transform3D) -> Array:
 	return [hand, pose, smoothstep(0.0, 0.13, s) * (1.0 - smoothstep(1.42, 1.66, s)), s > 0.56 and s < 1.45, rounds]
 
 
+## The left hand round the double barrel's two shells: the pump's shell grip turned half round the shells, so the hand feeds them
+## from behind the open breech instead of reaching over it.
+static func break_grip() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, BREAK_ROLL), Vector3.ZERO) * (HandPoses.GRIP["shell_left"] as Transform3D)
+
+
+const BREAK_ROLL := PI * 1.25
+
+
 ## How the left hand loads the double barrel, `s` seconds in, all in the gun's own space; `pouch` = where the next two shells are.
 ## Returns [the hand, its fingers, how much of it, are the loose shells to be seen, where, are shells in the chambers].
 static func load_break(s: float, pouch: Transform3D) -> Array:
 	var bar := Weapons.break_at(Weapons.break_open(s))
 	var fore := bar * (HandPoses.GRIP["double_left"] as Transform3D)
-	var grip: Transform3D = HandPoses.GRIP["shell_left"]
+	var grip := break_grip()
 	var nose_in := Basis(Vector3.RIGHT, -PI / 2.0) # the shell's +Y down the barrel
 	var c0: Vector3 = Weapons.CHAMBERS[0]
 	var seated := bar * Transform3D(nose_in, c0)
@@ -1159,7 +1168,7 @@ func _reload_hands(g: Transform3D, s: float) -> void:
 	var grip := mag_grip(gun_kind)
 	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
 	if gun_kind == 14:
-		var b := load_break(s, g.affine_inverse() * belt * (HandPoses.GRIP["shell_left"] as Transform3D).affine_inverse())
+		var b := load_break(s, g.affine_inverse() * belt * break_grip().affine_inverse())
 		gun_hands(g, gun_kind, 0.0, -1.0, 0.0)
 		_to_hand(0, g * (b[0] as Transform3D), b[1], smoothstep(0.0, 0.13, s) * (1.0 - smoothstep(1.42, 1.66, s)))
 		_carry_mag(b[3], g * (b[4] as Transform3D))

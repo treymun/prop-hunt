@@ -868,7 +868,7 @@ func _reload_hands(at: Transform3D, s: float) -> float:
 
 ## The double barrel: see HunterBody.load_break.
 func _break_hands(at: Transform3D, s: float) -> float:
-	var grip: Transform3D = HandPoses.GRIP["shell_left"]
+	var grip := HunterBody.break_grip()
 	var pouch := Transform3D(HunterBody.hand_basis(Vector3(0.45, 0.75, -0.5), Vector3(-0.7, 0.1, 0.7)), Vector3(-0.18, -0.46, -0.28)) * grip.affine_inverse()
 	var h := HunterBody.load_break(s, at.affine_inverse() * pouch)
 	arms.move_hand(0, at * (h[0] as Transform3D), h[1], 1.0 - smoothstep(1.60, 1.78, s))
