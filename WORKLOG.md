@@ -2138,3 +2138,8 @@ Not checked: real people.
 Last checks: the full smoke test passed but for DU, which failed by bot luck that 1.29.0 has as well (timed runs of both): the test hunter fires all the time and now and then
 finds the sniper at once or shoves it while its walk is timed, or the sniper gets both hunters within the 2.5 s of the first one's film. Such a duel is now played again (up to five times);
 no check was loosened. DU passed seven times after that; ZO, MR and GN passed on the final code. Also fixed: "every way open from the start" left ways shut on maps with more than eight.
+
+## 2026-12-15 - 1.30.0 released (Claude)
+Owner: "Once finished, do a heavy polish on all the new work then publish and update server". `fps-modes` merged into master (`be440aa`), the release v1.30.0 with
+PropHunt.exe (1,281,425,960 bytes, SHA-256 `d8fd6dec...b2dcfe2`, the same on GitHub), the official server updated and joined with two copies of the Desktop build: a prop hunt round and
+a Zombies wave (`/mode zombies`), back to prop hunt when both had left. Build checks: map check OK, Low, Medium and High the same on all six maps.
