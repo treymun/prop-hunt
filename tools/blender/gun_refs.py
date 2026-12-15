@@ -1,5 +1,5 @@
 # Draws the guns from four sides, as the pictures Tripo builds the real models from (1.23.0).
-#   blender -b --python tools/blender/gun_refs.py -- OUTDIR [ak47|shotgun|sniper|pistol|smg|carbine|marksman|lmg|magnum|autoshot|raygun ...] [size=2048] [samples=96] [quick]
+#   blender -b --python tools/blender/gun_refs.py -- OUTDIR [ak47|shotgun|sniper|pistol|smg|carbine|marksman|lmg|magnum|autoshot|raygun|bullpup|battle|pdw|double|mpistol|cannon ...] [size=2048] [samples=96] [quick]
 # Writes OUTDIR/<gun>_{front,back,left,right}.png ("front" = the gun's right side, muzzle to the right;
 # "left" = looking at the muzzle, "right" = looking at the butt, the way Tripo names the sides of a thing that
 # faces you) and OUTDIR/<gun>.blend with every part by name: fit_tripo_gun.py lines the Tripo model up with
@@ -16,7 +16,8 @@ OUT = args[0].rstrip("/\\") + "/" if args else "./"
 OPT = dict(a.split("=") for a in args[1:] if "=" in a)
 QUICK = "quick" in args
 GUNS = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045), "pistol": (1.30, 0.020), "smg": (1.32, 0.016),
-	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020)} # scale, bore height in the game
+	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020),
+	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024)} # scale, bore height in the game
 WANT = [a for a in args[1:] if a in GUNS] or list(GUNS)
 K = 0.001
 MATS = {}
@@ -1343,6 +1344,331 @@ def raygun():
 		rod("Mag_bar%d" % k, (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -96), (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -38), 1.7, "brass", 18)
 	lathe("Mag_base", [(-106, 9), (-104, 14.6), (-101, 16.4), (-94, 16.4), (-91, 14)], "brass", axis="z", at=(0, 60, 0), n=64)
 	lathe("Mag_foot", [(-112, 3), (-110.6, 5.6), (-106, 6.4), (-103, 5)], "enamel_red", axis="z", at=(0, 60, 0), n=40)
+
+
+# ------------------------------------------------------------------ the guns of 1.31.0 (custom classes)
+
+def rail_under(name, y0, y1, z, m, w=21, step=10):
+	box(name, y0, y1, z - 4.6, z, 15.6, m, 0.6)
+	n = int((y1 - y0) // step)
+	for i in range(n):
+		y = y0 + (y1 - y0 - n * step) / 2 + i * step
+		plate(name + "_t%d" % i, [(y + 0.6, z - 8.2, 0.8), (y + 6.0, z - 8.2, 0.8), (y + 6.0, z - 3.4), (y + 0.6, z - 3.4)], w, m, 0.8)
+
+
+def prism(name, y0, y1, sec, m, bevel=0.8):
+	"""A straight part along y with the cross-section sec [(x, z), ...]."""
+	n = len(sec)
+	V = [(x, y0, z) for x, z in sec] + [(x, y1, z) for x, z in sec]
+	F = [list(range(n - 1, -1, -1)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+	return obj(name, V, F, m, bevel, 3)
+
+
+def holo(y0, y1, z0, m="scope"):
+	"""A holographic sight: a square tunnel to look through on a long body, the battery in front, buttons at the back.
+	Open in the pictures: the game puts its own glass and reticle in."""
+	box("Sight_base", y0, y1, z0, z0 + 12, 30, m, 1.8)
+	box("Sight_clamp", y0 + 8, y0 + 26, z0 - 6, z0 + 4, 34, m, 1.2)
+	lathe("Sight_knob", [(0, 5.4), (3.6, 5.4), (4.6, 4.2)], "black", axis="x", at=(17, y0 + 17, z0 - 1), n=30)
+	hood = plate("Sight_hood", [(y0 + 14, z0 + 10), (y1, z0 + 10), (y1, z0 + 50, 5), (y0 + 14, z0 + 50, 5)], 38, m, 2.0)
+	cut(hood, box("win", y0, y1 + 20, z0 + 17, z0 + 44, 30, None, 0))
+	lathe("Sight_battery", [(0, 8.6), (6, 8.6), (7, 7.6)], m, axis="x", at=(19, y1 - 14, z0 + 6), n=40)
+	for i in range(3):
+		box("Sight_button%d" % i, y0 + 2, y0 + 11, z0 + 11, z0 + 16, 7, "rubber", 0.8, -9 + i * 9)
+
+
+def reflex(y0, y1, z0, m="scope"):
+	"""An open red-dot sight on a rail: a low base and a hood shaped like a window. Open in the pictures: the game
+	puts its own glass and dot in."""
+	box("Sight_base", y0, y1, z0, z0 + 8, 26, m, 1.6)
+	box("Sight_clamp", y0 + 6, y0 + 22, z0 - 6, z0 + 4, 32, m, 1.2)
+	lathe("Sight_knob", [(0, 5.0), (3.4, 5.0), (4.4, 4.0)], "black", axis="x", at=(16, y0 + 14, z0 - 1), n=30)
+	hood = plate("Sight_hood", [(y1 - 22, z0 + 6), (y1, z0 + 6), (y1, z0 + 40, 6), (y1 - 22, z0 + 40, 6)], 34, m, 1.6)
+	cut(hood, box("win", y1 - 40, y1 + 20, z0 + 12, z0 + 35, 25, None, 0))
+	box("Sight_back", y0 + 2, y1 - 22, z0 + 6, z0 + 13, 22, m, 1.0)
+	box("Sight_battery", y0 + 6, y0 + 26, z0 + 8, z0 + 18, 14, m, 1.2, 10)
+	for s in (1, -1):
+		lathe("Sight_button%d" % s, [(0, 3.2), (s * 1.4, 3.2)], "rubber", axis="x", at=(s * 17, y0 + 30, z0 + 10), n=20)
+
+
+def bullpup():
+	# one long olive shell: the stock, the action and the magazine well in one piece
+	sh = plate("Body", [(-420, 22, 8), (-404, 30, 6), (96, 30, 8), (122, 14, 10), (122, -20, 6), (40, -28, 4), (-30, -30, 3), (-60, -36, 3),
+		(-176, -40, 4), (-300, -44, 18), (-414, -100, 8), (-428, -98, 4), (-430, 16, 8)], 50, "olive", 4.6, seg=6)
+	cut(sh, box("wellhole", -168, -98, -80, -28, 30, None, 0), box("port", -250, -186, -6, 16, 20, None, 0, 24))
+	box("Body_bolt", -246, -190, -5, 15, 18, "steel", 1.4, 18)
+	for s in (1, -1):
+		shift_x(loft("Body_cheek%d" % s, [(-400, 14, 6, 12, 2.6), (-380, 18, 8, 15, 2.5), (-240, 18, 8, 15, 2.5), (-200, 14, 6, 12, 2.6)], "olive", 40, 48, upright=True), s * 24)
+		plate("Body_panel%d" % s, [(-160, -26, 4), (-20, -24, 4), (-20, 18, 4), (-160, 20, 4)], 1.6, "olive_dark", 0.7, s * 25.4)
+		for i, (y, z) in enumerate([(-130, 4), (-54, 4), (60, 4)]):
+			dome("Body_pin%d_%d" % (i, s), (s * 25.6, y, z), 3.4, "steel", s, 0.22)
+	plate("Body_pad", [(-428, -100, 4), (-430, 18, 6), (-442, 16, 6), (-440, -98, 6)], 50, "rubber", 3.0)
+	for i in range(10):
+		box("Body_padline%d" % i, -446, -436, -90 + i * 11, -88 + i * 11, 46, "dark", 0.4)
+	box("Body_release", -96, -84, -50, -36, 32, "black", 1.6) # magazine catch, behind the well
+	# the grip and its big guard, in front of the magazine
+	loft("Grip", [(-40, -30, 14.6, 25, 3.2), (-44, -50, 14.2, 21.5, 2.8), (-53, -74, 14.2, 19.5, 2.5), (-63, -101, 14.6, 20.0, 2.5), (-72, -126, 15.2, 22, 2.8), (-74, -133, 14.4, 21, 3.1)], "olive", 110, round_end=3)
+	grip_ribs("olive", 14.2, 8)
+	guard = plate("Trigger_guard", [(-14, -30), (-12, -40, 4), (-40, -112, 8), (-50, -136, 10), (-30, -146, 10), (70, -140, 14), (96, -100, 18), (104, -24)], 14, "olive", 2.2)
+	cut(guard, plate("gh", [(-2, -38, 6), (-30, -112, 8), (-34, -132, 8), (62, -132, 10), (86, -96, 14), (92, -36, 4)], 30, None, 0))
+	blade(z=-30)
+	rod("Body_safety", (-28, -8, -14), (28, -8, -14), 4.4, "black", 24) # the cross-bolt over the grip
+	for s in (1, -1):
+		lathe("Body_safetycap%d" % s, [(0, 5.6), (s * 2.0, 5.6)], "red" if s > 0 else "black", axis="x", at=(s * 28, -8, -14), n=24)
+	# a rail along the top with the red-dot sight
+	rail("Rail", -230, 104, 30, "black")
+	reflex(-150, -84, 38)
+	# barrel, its short handguard and the front grip
+	lathe("Barrel", [(118, 10.6), (126, 10.6), (127, 9.0), (360, 9.0), (361, 9.8), (380, 9.8)], "blued")
+	hg = loft("Guard", [(120, -2, 22, 26, 3.8), (124, -2, 24, 28, 3.6), (250, -2, 23, 27, 3.6), (256, -2, 20, 24, 3.8)], "olive_dark", 60, 72, upright=True)
+	for s in (1, -1):
+		for i in range(5):
+			lathe("Guard_vent%d_%d" % (i, s), [(0, 4.4), (s * 0.8, 4.4)], "dark", axis="x", at=(s * 24.2, 146 + i * 22, 6), n=24)
+	rail_under("Guard_rail", 132, 248, -28, "black")
+	loft("Fore", [(196, -40, 13, 15, 3), (200, -70, 12, 14, 2.6), (204, -104, 13, 15, 2.6), (206, -112, 12, 14, 3)], "olive", 60, 48, round_end=3)
+	box("Fore_clamp", 178, 222, -42, -28, 30, "black", 1.6)
+	for i in range(5):
+		lathe("Fore_ring%d" % i, [(-52 - i * 11, 14.6), (-55 - i * 11, 14.6)], "olive_dark", axis="z", at=(0, 202, 0), n=40)
+	lathe("Barrel_hider", [(378, 10.4), (380, 11.6), (416, 11.6), (418, 10.4)], "black", n=64)
+	for k in range(6):
+		a = math.radians(30 + 60 * k)
+		rod("Barrel_slot%d" % k, (10.8 * math.cos(a), 388, 10.8 * math.sin(a)), (10.8 * math.cos(a), 410, 10.8 * math.sin(a)), 1.8, "dark", 14)
+	lathe("Barrel_bore", [(417, 5.2), (418.8, 5.2)], "dark")
+	box("Barrel_block", 300, 330, -16, 12, 22, "blued", 2.0)
+	# the charging handle on the left, the curved magazine behind the grip
+	box("Handle_slot", 20, 100, 8, 16, 2, "dark", 0, -25.4)
+	rod("Handle_arm", (-24, 90, 12), (-44, 90, 12), 4.0, "black")
+	lathe("Handle_knob", [(-44, 6.4), (-52, 7.4), (-58, 6.4)], "black", axis="x", at=(0, 90, 12), n=32)
+	curved_mag([(-133, -34), (-132, -70), (-128, -108), (-120, -146), (-108, -182), (-102, -196)], 10.6, 27.5, (-16, -5, 5, 16), 2.0, "poly", "black")
+
+
+def battle():
+	# grey steel receiver, its dust cover, a peep sight at the back
+	rec = loft("Receiver", [(-96, 4, 13.5, 19.0, 2.8), (-92, 4, 14.4, 20.4, 2.6), (150, 4, 14.4, 20.4, 2.6), (156, 4, 13.6, 19.0, 2.8)], "park", 70, 96, upright=True)
+	cut(rec, box("port", 20, 96, -4, 14, 16, None, 0, 14))
+	box("Receiver_carrier", 18, 98, -4, 15, 18, "steel", 1.4, 4)
+	plate("Receiver_cover", [(-92, 18, 2), (146, 18, 2), (146, 26, 4), (-86, 27, 6)], 24, "park", 1.4)
+	for i in range(6):
+		box("Receiver_coverrib%d" % i, -60 + i * 26, -50 + i * 26, 25, 28, 16, "park", 0.8)
+	box("Receiver_stamp", -20, 40, -12, -4, 1, "dark", 0, 14.6)
+	ps = plate("Sight_peep", [(-90, 26), (-62, 26), (-64, 54, 4), (-86, 54, 4)], 16, "black", 1.2)
+	cut(ps, lathe("hole", [(-120, 3.0), (-40, 3.0)], None, z=46, n=28))
+	for s in (1, -1):
+		plate("Sight_peepear%d" % s, [(-92, 26), (-60, 26), (-64, 58, 5), (-88, 58, 5)], 2.6, "black", 0.8, s * 10.6)
+	# the folding charging handle on the left, the selector
+	box("Handle_slot", 60, 140, 4, 12, 2, "dark", 0, -14.8)
+	rod("Handle_arm", (-15, 128, 8), (-32, 128, 8), 3.6, "steel")
+	plate("Handle_knob", [(118, 2, 3), (140, 2, 3), (142, 16, 3), (118, 14, 3)], 7, "black", 1.4, -36)
+	lathe("Lower_selector", [(0, 7.6), (-2.6, 7.6), (-3.4, 6.6)], "steel", axis="x", at=(-15, -36, -20), n=40)
+	plate("Lower_selectorlever", [(-36, -20, 2), (-14, -12, 2), (-12, -16, 2), (-34, -26, 3)], 3.2, "steel", 0.8, -18.4)
+	# lower half, the well, the grip
+	plate("Lower", [(-94, -14), (120, -14), (120, -30, 4), (104, -40, 4), (-20, -42, 3), (-60, -38, 8), (-94, -26, 6)], 25, "park", 2.4, seg=4)
+	well = plate("Lower_well", [(30, -16), (100, -16), (100, -54, 3), (32, -54, 3)], 30, "park", 2.4, seg=4)
+	cut(well, box("wellhole", 36, 94, -90, -48, 24, None, 0))
+	plate("Lower_catch", [(100, -30, 2), (112, -30, 2), (114, -56, 3), (104, -60, 3)], 14, "black", 1.4)
+	guard = plate("Trigger_guard", [(-30, -38), (-28, -62, 6), (-16, -74, 8), (26, -72, 10), (36, -54, 6), (36, -38)], 12, "park", 1.8)
+	cut(guard, plate("gh", [(-22, -42, 3), (-21, -58, 6), (-12, -68, 6), (22, -66.4, 8), (31, -52, 5), (31, -42, 3)], 30, None, 0))
+	blade(z=-40)
+	loft("Grip", [(-40, -36, 14.6, 25, 3.2), (-44, -50, 14.2, 21.5, 2.8), (-53, -74, 14.2, 19.5, 2.5), (-63, -101, 14.6, 20.0, 2.5), (-72, -126, 15.2, 22, 2.8), (-74, -133, 14.4, 21, 3.1)], "poly", 110, round_end=3)
+	grip_ribs("poly", 14.2, 8)
+	# a long fixed stock with a cheek rest, its rubber pad
+	st = plate("Stock", [(-92, 20, 6), (-92, -30, 6), (-200, -50, 20), (-400, -92, 10), (-470, -100, 6), (-472, 30, 10), (-420, 34, 30), (-200, 30, 30)], 40, "poly", 6.0, seg=6)
+	cut(st, plate("sg", [(-330, -26, 10), (-420, -26, 10), (-420, -76, 10), (-360, -70, 12)], 60, None, 0))
+	for s in (1, -1):
+		shift_x(loft("Stock_cheek%d" % s, [(-220, 20, 6, 10, 2.6), (-240, 24, 8, 13, 2.5), (-400, 26, 8, 13, 2.5), (-420, 22, 6, 10, 2.6)], "poly", 40, 48, upright=True), s * 15)
+		lathe("Stock_swivel%d" % s, [(0, 5.4), (s * 1.6, 5.4), (s * 2.2, 4.4)], "steel", axis="x", at=(s * 20, -440, -80), n=32)
+	plate("Stock_pad", [(-470, -100, 4), (-472, 32, 6), (-486, 30, 6), (-484, -98, 6)], 42, "rubber", 3.2)
+	for i in range(10):
+		box("Stock_padline%d" % i, -490, -480, -90 + i * 12, -88 + i * 12, 38, "dark", 0.4)
+	# the handguard with long vents, the barrel, the gas block with its plug, the front sight and a long hider
+	hg = loft("Guard", [(158, -2, 24.0, 26.0, 3.2), (164, -2, 26.4, 28.4, 3.0), (390, -2, 25.4, 27.6, 3.0), (400, -2, 23.0, 25.0, 3.2)], "poly", 110, 96, upright=True)
+	for s in (1, -1):
+		for i in range(6):
+			g = loft("hv%d_%d" % (i, s), [(184 + i * 34, 4, 2.0, 3.0, 2.4), (188 + i * 34, 4, 3.4, 4.0, 2.4), (206 + i * 34, 4, 3.4, 4.0, 2.4), (210 + i * 34, 4, 2.0, 3.0, 2.4)], None, 14, 24, upright=True)
+			for v in g.data.vertices:
+				v.co.x += s * 26.6 * K
+			cut(hg, g)
+	lathe("Guard_cap", [(398, 18), (400, 22), (406, 22), (408, 18)], "park", n=64)
+	lathe("Barrel", [(400, 10.4), (560, 9.6), (561, 10.4), (590, 10.4)], "blued")
+	box("Barrel_gas", 420, 470, -14, 30, 26, "park", 2.4)
+	lathe("Barrel_plug", [(470, 8.4), (486, 8.4), (488, 7.0)], "steel", z=18, n=40)
+	lathe("Barrel_plugknob", [(0, 4.0), (-6, 4.0), (-7, 3.0)], "steel", axis="x", at=(-13, 478, 18), n=24)
+	tw = plate("Tower", [(520, -14, 3), (548, -14, 3), (548, 30, 3), (542, 56, 3), (526, 56, 3), (520, 30, 3)], 16, "black", 1.6)
+	cut(tw, plate("th", [(528, 28, 2), (540, 28, 2), (538, 52, 2), (530, 52, 2)], 40, None, 0))
+	plate("Tower_post", [(532, 36), (536, 36), (535.4, 50), (532.6, 50)], 2.6, "black", 0.3)
+	for s in (1, -1):
+		plate("Tower_ear%d" % s, [(524, 40), (544, 40), (542, 60, 3), (526, 60, 3)], 2.6, "black", 0.8, s * 7.4)
+	lathe("Barrel_hider", [(588, 11.2), (590, 12.6), (650, 12.6), (652, 11.4)], "black", n=64)
+	for k in range(8):
+		a = math.radians(22.5 + 45 * k)
+		rod("Barrel_slot%d" % k, (12.0 * math.cos(a), 598, 12.0 * math.sin(a)), (12.0 * math.cos(a), 644, 12.0 * math.sin(a)), 1.9, "dark", 14)
+	lathe("Barrel_bore", [(651, 5.8), (652.8, 5.8)], "dark")
+	rod("Barrel_sling", (-12, 505, -16), (12, 505, -16), 2.6, "steel", 20)
+	# the straight twenty-round magazine
+	plate("Mag_body", [(40, -40, 2), (94, -40, 2), (100, -150, 3), (44, -152, 3)], 26, "magsteel", 2.0)
+	for s in (1, -1):
+		plate("Mag_rib%d" % s, [(52, -64, 3), (86, -64, 3), (90, -138, 3), (56, -138, 3)], 1.6, "magsteel", 0.8, s * 13.4)
+	plate("Mag_floor", [(42, -150, 2), (102, -148, 2), (104, -158, 3), (40, -160, 3)], 30, "magsteel", 1.6)
+
+
+def pdw():
+	# a short upper with a rail all along the top, its T handle at the back
+	up = loft("Receiver", [(-80, 6, 13.6, 18.0, 3.0), (-76, 6, 14.6, 19.4, 2.8), (150, 6, 14.6, 19.4, 2.8), (156, 6, 13.6, 18.0, 3.0)], "black", 60, 96, upright=True)
+	cut(up, box("port", 10, 60, -6, 14, 16, None, 0, 14))
+	box("Receiver_bolt", 8, 62, -6, 15, 18, "steel", 1.4, 4)
+	rail("Rail", -78, 152, 24, "black")
+	plate("Handle", [(-96, 12, 2), (-80, 12), (-80, 20), (-96, 20, 2)], 40, "black", 2.0)
+	holo(-40, 40, 32)
+	# the polymer lower: the grip holds the long magazine
+	plate("Lower", [(-82, -12), (148, -12), (148, -24, 4), (120, -32, 6), (14, -34, 3), (-30, -30, 4), (-82, -26, 6)], 30, "poly", 2.8, seg=5)
+	loft("Grip", [(-6, -30, 16.0, 26, 3.4), (-12, -46, 15.6, 23.5, 3.0), (-22, -74, 15.4, 21.5, 2.8), (-32, -102, 15.8, 22, 2.8), (-40, -124, 16.4, 23, 3.0), (-42, -130, 15.6, 22, 3.1)], "poly", 100, round_end=3)
+	grip_ribs("poly", 15.4, 7, (-14, -44))
+	guard = plate("Trigger_guard", [(-4, -32), (-2, -44, 4), (6, -66, 10), (52, -68, 14), (64, -50, 8), (64, -32)], 13, "poly", 2.0)
+	cut(guard, plate("gh", [(4, -36, 3), (12, -60, 8), (48, -62, 10), (58, -48, 6), (58, -36, 3)], 30, None, 0))
+	plate("Trigger_blade", [(22, -32), (32, -32), (31, -42, 6), (34, -54, 2), (29, -55, 2), (26, -44, 6)], 7, "steel", 1.2)
+	for s in (1, -1):
+		lathe("Lower_selector%d" % s, [(0, 7.0), (s * 2.6, 7.0), (s * 3.4, 6.0)], "black", axis="x", at=(s * 15.6, -22, -20), n=40)
+		plate("Lower_selectorlever%d" % s, [(-24, -14, 2), (-6, -10, 2), (-6, -14, 2), (-24, -24, 2)], 3.2, "black", 0.8, s * 18.6)
+		dome("Lower_pin%d" % s, (s * 15.4, 130, -22), 3.4, "steel", s, 0.2)
+	plate("Mag_body", [(6, -40, 2), (-26, -40, 2), (-75, -178, 2), (-43, -178, 2)], 15, "magsteel", 1.0)
+	plate("Mag_floor", [(-39, -176, 2), (-79, -176, 2), (-81, -186, 3), (-41, -186, 3)], 20, "magsteel", 1.6)
+	box("Lower_catch", -6, 6, -48, -36, 31, "black", 1.4)
+	# the folding front grip, a short barrel and its hider
+	box("Fore_hinge", 96, 136, -40, -28, 24, "black", 1.6)
+	loft("Fore", [(112, -36, 11.5, 13, 3), (114, -60, 11, 12.5, 2.6), (116, -90, 11.5, 13, 2.6), (117, -98, 11, 12, 3)], "poly", 60, 48, round_end=3)
+	for i in range(4):
+		lathe("Fore_ring%d" % i, [(-48 - i * 11, 13.1), (-51 - i * 11, 13.1)], "dark", axis="z", at=(0, 114.6, 0), n=36)
+	lathe("Barrel", [(150, 9.0), (226, 9.0)], "blued")
+	lathe("Barrel_hider", [(224, 10.4), (226, 12.4), (262, 12.4), (264, 10.6)], "black", n=64)
+	for k in range(4):
+		a = math.radians(45 + 90 * k)
+		rod("Barrel_slot%d" % k, (11.6 * math.cos(a), 232, 11.6 * math.sin(a)), (11.6 * math.cos(a), 256, 11.6 * math.sin(a)), 2.0, "dark", 14)
+	lathe("Barrel_bore", [(263, 4.8), (264.8, 4.8)], "dark")
+	plate("Front", [(132, 24), (150, 24), (148, 36, 2), (134, 36, 2)], 12, "black", 1.0) # folded back-up sight
+	# the sliding stock: two rods and a butt plate
+	for s in (1, -1):
+		rod("Stock_rod%d" % s, (s * 9, -80, -4), (s * 9, -230, -4), 4.4, "black", 24)
+	plate("Stock", [(-226, 18, 6), (-240, 18, 6), (-244, -64, 6), (-226, -64, 6)], 40, "poly", 3.0)
+	plate("Stock_pad", [(-240, 20, 4), (-252, 20, 4), (-254, -66, 4), (-240, -66, 4)], 42, "rubber", 2.4)
+	box("Stock_latch", -100, -84, -16, 4, 26, "poly", 1.6)
+
+
+def double():
+	# two barrels side by side, a rib between them with a bead at the front, the lug underneath
+	for s in (1, -1):
+		lathe("Barrels_tube%d" % s, [(34, 12.8), (60, 12.6), (300, 11.0), (700, 10.4), (702, 9.8)], "blued", x=s * 12.0)
+		lathe("Barrels_bore%d" % s, [(701, 8.6), (702.8, 8.6)], "dark", x=s * 12.0)
+	rb = plate("Barrels_rib", [(40, 6), (700, 6), (700, 14.6, 1), (40, 15.6, 1)], 7, "blued", 0.5)
+	for i in range(80):
+		box("Barrels_ribline%d" % i, 60 + i * 8, 61 + i * 8, 14.4, 15.2, 5, "dark", 0)
+	lathe("Barrels_bead", [(0, 1.8), (2.6, 1.8), (3.0, 1.0)], "brass", axis="z", at=(0, 690, 14.6), n=20)
+	plate("Barrels_under", [(40, -6), (700, -6), (700, -12, 1), (40, -14, 1)], 7, "blued", 0.5)
+	plate("Barrels_lug", [(34, -8, 2), (100, -8, 2), (96, -34, 6), (44, -36, 4)], 16, "blued", 1.6)
+	plate("Barrels_breech", [(30, -16, 2), (44, -16, 2), (44, 18, 3), (30, 18, 3)], 46, "blued", 1.4)
+	for s in (1, -1):
+		lathe("Barrels_ejector%d" % s, [(29.4, 3.4), (30.4, 3.4)], "steel", x=s * 21, z=-9, n=20)
+	# the walnut fore-end under the barrels, checkered, its latch
+	fe = loft("Barrels_fore", [(110, -20, 18, 12, 3.0), (120, -22, 22, 15, 2.8), (300, -22, 22, 15, 2.8), (330, -20, 18, 12, 3.0)], "walnut", 80, 72, upright=True)
+	for s in (1, -1):
+		plate("Barrels_check%d" % s, [(150, -30, 4), (290, -30, 4), (290, -14, 4), (150, -14, 4)], 1.0, "stock", 0.4, s * 22.4)
+	box("Barrels_latch", 200, 222, -38, -32, 8, "steel", 1.0)
+	plate("Barrels_iron", [(100, -14, 3), (126, -14, 3), (126, -34, 3), (100, -30, 3)], 30, "nickel", 1.4)
+	# the action: polished steel with an engraved side, the hinge, the top lever, the safety
+	act = plate("Action", [(-70, 18, 4), (34, 18, 3), (34, -30, 4), (-10, -36, 6), (-60, -36, 10), (-80, -10, 8)], 48, "nickel", 2.4, seg=4)
+	for s in (1, -1):
+		plate("Action_panel%d" % s, [(-58, 10, 6), (24, 10, 4), (24, -24, 4), (-50, -28, 10)], 1.0, "steel", 0.5, s * 24.4)
+		for i in range(5):
+			box("Action_scroll%d_%d" % (i, s), -40 + i * 14, -32 + i * 14, -14 + (i % 2) * 6, -12 + (i % 2) * 6, 1.0, "dark", 0.2, s * 25.0)
+	lathe("Action_hinge", [(-26, 6.4), (26, 6.4)], "steel", axis="x", at=(0, 40, -24), n=32)
+	plate("Lever", [(-56, 18, 2), (-74, 20, 3), (-96, 28, 4), (-100, 36, 3), (-88, 36, 3), (-72, 26, 2), (-56, 26, 2)], 12, "nickel", 1.4)
+	box("Action_safety", -118, -104, 24, 30, 8, "nickel", 1.0)
+	plate("Action_tang", [(-70, 18, 2), (-130, 14, 6), (-128, 22, 4), (-70, 26, 2)], 16, "nickel", 1.0)
+	# two triggers in one long guard
+	guard = plate("Trigger_guard", [(-60, -32), (-58, -48, 6), (-44, -64, 12), (20, -64, 14), (34, -48, 8), (34, -32)], 10, "nickel", 1.5)
+	cut(guard, plate("gh", [(-52, -36, 3), (-48, -52, 8), (-38, -59, 10), (16, -59, 10), (28, -46, 6), (28, -36, 3)], 30, None, 0))
+	for i, y in enumerate((-22, 4)):
+		plate("Trigger_blade%d" % i, [(y, -34), (y + 8, -34), (y + 7, -42, 6), (y + 10, -52, 2), (y + 5, -53, 2), (y + 2, -44, 6)], 6, "nickel", 1.2)
+	# the walnut stock: a half pistol grip, checkered, a dark rubber pad
+	st = plate("Stock", [(-72, 20, 4), (-150, 14, 20), (-440, -28, 10), (-452, -36, 4), (-452, -150, 6), (-430, -150, 10), (-200, -88, 30), (-150, -90, 24), (-122, -80, 20), (-96, -44, 16), (-70, -36, 4)], 44, "walnut", 7.0, seg=6)
+	for s in (1, -1):
+		plate("Stock_check%d" % s, [(-110, -42, 8), (-160, -40, 8), (-170, -80, 8), (-126, -78, 8)], 1.0, "stock", 0.4, s * 21.6)
+	lathe("Stock_cap", [(0, 14), (-3, 14), (-4, 12)], "steel", axis="z", at=(0, -142, -90), n=36)
+	plate("Stock_pad", [(-450, -34, 6), (-452, -152, 6), (-470, -150, 6), (-468, -32, 6)], 44, "rubber", 3.2)
+	rod("Stock_swivel", (-4, -380, -141), (4, -380, -141), 5.2, "steel", 20)
+
+
+def mpistol():
+	# a steel slide with a compensator in front, a polymer frame, a long magazine far out of the grip
+	sl = loft("Slide_body", [(-66, 3, 11.6, 11.4, 4.6), (-64, 3, 12.2, 12.2, 4.4), (108, 3, 12.2, 12.2, 4.4), (112, 3, 11.4, 11.4, 4.6)], "black", 60, 96, upright=True)
+	cut(sl, box("under", -80, 130, -30, -8.6, 60, None, 0), box("port", 14, 46, -1.5, 22, 16, None, 0, 10),
+		*[plate("sr%d_%d" % (i, s), [(y, -6.6), (y + 1.1, -6.6), (y + 2.9, 10.6), (y + 1.8, 10.6)], 1.7, None, 0, s * 12.4)
+			for i, y in enumerate(np.arange(-61, -35, 2.6)) for s in (1, -1)])
+	lathe("Barrel", [(-12, 7.6), (112, 7.6)], "steel")
+	lathe("Barrel_hood", [(10, 9.3), (46, 9.3)], "steel", z=0.6)
+	comp = plate("Comp", [(110, 15, 3), (152, 15, 4), (154, -20, 4), (110, -20, 3)], 24, "black", 2.0)
+	cut(comp, *[box("cp%d" % i, 120 + i * 9, 125 + i * 9, 8, 40, 14, None, 0) for i in range(3)])
+	lathe("Comp_bore", [(153, 5.0), (155, 5.0)], "dark")
+	rs = plate("Slide_rear", [(-62, 12), (-44, 12), (-46, 16, 2), (-52, 20.4, 1), (-61, 20.4, 1)], 20, "black", 0.9)
+	cut(rs, box("notch", -70, -30, 16.4, 30, 3.8, None, 0))
+	for s in (1, -1):
+		lathe("Slide_dot%d" % s, [(-61.9, 1.1), (-61.2, 1.1)], "white", z=17.4, x=s * 5.6, n=20)
+	plate("Slide_front", [(92, 13), (106, 13), (104, 19.6, 1), (99, 20.2, 1)], 3.4, "black", 0.4)
+	lathe("Slide_dotf", [(94.6, 1.0), (96.4, 1.0)], "white", z=17.6, n=20)
+	plate("Slide_switch", [(-60, 8, 2), (-44, 8, 2), (-44, 15, 2), (-60, 15, 2)], 3, "red", 0.8, -13.6) # the fire selector
+	fr = plate("Frame", [(-66, -8.4), (100, -8.4), (100, -22.6, 4), (-4, -23, 4), (-12, -36, 8), (-40, -121, 3), (-88, -121, 4), (-85, -101, 12), (-66, -44, 16), (-70, -29, 9), (-90, -19, 3.5), (-89, -13.5, 3), (-74, -11.5, 12), (-70, -8.4, 2)], 23.6, "poly", 2.6, seg=5)
+	rail_under("Frame_rail", 44, 98, -22.6, "poly", 20)
+	for s in (1, -1):
+		plate("Grip_%d" % s, [(-21, -38, 5), (-40, -34, 8), (-62, -39, 8), (-68, -60, 30), (-85, -113, 4), (-44, -116, 4), (-26, -62, 40)], 2.0, "poly", 1.2, s * 12.4, seg=5)
+		for i in range(5):
+			box("Grip_stip%d_%d" % (i, s), -56 + i * 6, -52 + i * 6, -96, -52, 0.6, "dark", 0.2, s * 13.6)
+	guard = plate("Trigger_guard", [(-12, -21), (-7, -32, 4), (-2, -49.5, 14), (41, -49.5, 20), (46, -21)], 10.5, "poly", 1.5)
+	cut(guard, plate("gh", [(-3, -24.6, 2), (2, -45.2, 10), (36.6, -45.2, 16.5), (40.8, -24.6, 2)], 30, None, 0))
+	plate("Trigger_blade", [(2, -23), (11, -23), (10, -34, 8), (13, -43.6, 2), (8.5, -44.2, 2), (4.5, -34, 8)], 6.6, "steel", 1.2)
+	lathe("Frame_catch", [(0, 5.0), (-3.0, 5.0), (-3.8, 4.2)], "black", axis="x", at=(-11.4, -19, -31), n=36)
+	plate("Frame_stop", [(-14, -11.4, 1.5), (24, -11, 2), (30, -15, 4), (24, -19.4, 4), (2, -17, 3), (-14, -18.6, 2)], 3.4, "black", 0.9, -12.6)
+	# thirty-three rounds: the magazine hangs a hand's width out of the grip
+	plate("Mag_body", [(-22, -30, 2), (-54, -30, 2), (-111, -202), (-79, -202)], 14.6, "magsteel", 1.0)
+	for s in (1, -1):
+		plate("Mag_window%d" % s, [(-70, -130, 2), (-82, -130, 2), (-98, -180, 2), (-86, -180, 2)], 1.0, "dark", 0.3, s * 7.6)
+	plate("Mag_floor", [(-75, -200, 1), (-115, -198, 1), (-117, -208, 2), (-77, -210, 3)], 20, "poly", 1.6)
+
+
+def cannon():
+	# a golden slide and a heavy fixed barrel, three-sided on top, with a rail and a ported muzzle
+	sl = loft("Slide_body", [(-92, 6, 14.0, 16.0, 3.6), (-88, 6, 15.0, 17.0, 3.4), (34, 6, 15.0, 17.0, 3.4), (38, 6, 14.0, 16.0, 3.6)], "brass", 50, 96, upright=True)
+	cut(sl, box("port", 0, 34, 2, 26, 20, None, 0, 12),
+		*[plate("sr%d_%d" % (i, s), [(y, -6), (y + 1.4, -6), (y + 3.4, 16), (y + 2.0, 16)], 1.9, None, 0, s * 15.0)
+			for i, y in enumerate(np.arange(-86, -56, 3.2)) for s in (1, -1)])
+	bl = loft("Barrel_block", [(34, 4, 13.6, 17.0, 2.6), (38, 4, 14.6, 18.4, 2.4), (156, 4, 14.6, 18.4, 2.4), (160, 4, 13.8, 17.4, 2.6)], "brass", 50, 96, upright=True)
+	prism("Barrel_roof", 40, 156, [(-14.2, 14), (14.2, 14), (6.4, 25), (-6.4, 25)], "brass", 1.2) # three-sided on top
+	for s in (1, -1):
+		for i in range(3):
+			box("Barrel_port%d_%d" % (i, s), 138 + i * 6, 141 + i * 6, 18, 23, 2, "dark", 0.3, s * 9.6)
+	rail("Barrel_rail", 46, 150, 25, "black", 13, 9)
+	lathe("Barrel_bore", [(159, 7.4), (161, 7.4)], "dark", z=0)
+	lathe("Barrel_crown", [(157, 9.6), (160.6, 9.0)], "steel")
+	plate("Front", [(149, 24), (158, 24), (157, 41.4, 1), (151, 42, 1)], 4.6, "black", 0.4)
+	lathe("Front_dot", [(150.4, 1.2), (151.6, 1.2)], "white", z=38.6, n=20)
+	rs = plate("Slide_rear", [(-90, 22), (-68, 22), (-70, 30, 2), (-76, 46, 1), (-89, 46, 1)], 26, "black", 0.9)
+	cut(rs, box("notch", -100, -60, 41.6, 60, 4.4, None, 0))
+	for s in (1, -1):
+		lathe("Slide_dot%d" % s, [(-89.9, 1.2), (-89.2, 1.2)], "white", z=38.6, x=s * 7.2, n=20)
+		plate("Slide_safety%d" % s, [(-84, 6, 2), (-70, 6, 2), (-70, 12, 2), (-84, 14, 2)], 3.4, "black", 0.8, s * 16.6)
+	# a black frame, a wrap-around rubber grip, the exposed hammer
+	fr = plate("Frame", [(-92, -10), (130, -10), (130, -22, 4), (-2, -26, 4), (-12, -40, 8), (-46, -132, 3), (-98, -132, 4), (-94, -110, 12), (-76, -50, 16), (-80, -32, 9), (-102, -22, 3.5), (-100, -14, 3), (-92, -10, 2)], 28, "black", 3.0, seg=5)
+	for s in (1, -1):
+		plate("Grip_%d" % s, [(-20, -42, 5), (-44, -38, 8), (-70, -44, 8), (-78, -66, 30), (-95, -124, 4), (-50, -128, 4), (-30, -66, 40)], 6.6, "rubber", 2.6, s * 16.4, seg=5)
+		for i in range(6):
+			box("Grip_line%d_%d" % (i, s), -76 + i * 6, -74 + i * 6, -116, -56, 0.8, "dark", 0.2, s * 19.8)
+		screw("Frame_pin%d" % s, (s * 15, 100, -16), 2.6, "steel", s)
+	plate("Hammer", [(-90, -6), (-100, -4), (-104, 8, 5), (-116, 16, 2), (-114, 21, 2), (-102, 18, 5), (-92, 8, 3)], 8, "black", 1.1)
+	guard = plate("Trigger_guard", [(-12, -24), (-6, -36, 4), (0, -56, 14), (50, -56, 20), (56, -24)], 12, "black", 1.6)
+	cut(guard, plate("gh", [(-3, -28, 2), (4, -51, 10), (44, -51, 16.5), (50, -28, 2)], 30, None, 0))
+	plate("Trigger_blade", [(4, -26), (14, -26), (13, -38, 8), (16, -48, 2), (11, -49, 2), (7, -38, 8)], 7, "steel", 1.2)
+	lathe("Frame_catch", [(0, 5.6), (-3.0, 5.6), (-3.8, 4.8)], "steel", axis="x", at=(-14.2, -18, -36), n=36)
+	plate("Frame_stop", [(-20, -13, 1.5), (30, -12, 2), (36, -17, 4), (30, -21, 4), (-20, -20, 2)], 3.6, "black", 0.9, -14.6)
+	plate("Mag_body", [(-24, -34, 2), (-62, -34, 2), (-96, -132), (-52, -132)], 17, "magsteel", 1.0)
+	plate("Mag_floor", [(-48, -131, 1), (-100, -131, 1), (-102, -140, 2), (-50, -141, 3)], 24, "magsteel", 1.6)
 
 
 # ------------------------------------------------------------------ pictures

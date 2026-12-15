@@ -6,6 +6,7 @@
 # size is the length along `axis` (z = height, x = width). lid cuts everything above that height off as the node "Lid",
 # hinged at the back edge. tex is the size of the colour picture (the others stay 2K). most = the widest and deepest it
 # may be: it is squeezed to fit. cut throws away everything above that height, top puts another model in its place (1.31.0).
+# floor=0.14 throws away everything under that height (a helmet's face guard). tip=-90 turns it about X first.
 # part=Name:x0,x1,y0,y1,z0,z1 makes the faces in that box (after fitting; +Y is the front) a node of their own, to move in the game, with its
 # origin at the middle of the box's top (the forge's hammer, 1.31.0).
 import bpy, math, sys
@@ -23,6 +24,7 @@ for x in list(bpy.data.objects):
 bpy.context.view_layer.objects.active = o; o.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 o.data.transform(Matrix.Rotation(math.radians(float(opt("yaw", 90))), 4, "Z"))
+o.data.transform(Matrix.Rotation(math.radians(float(opt("tip", 0))), 4, "X")) # (1.31.0: a wreath made standing up lies down)
 def box(me):
 	return [min(v.co[i] for v in me.vertices) for i in range(3)], [max(v.co[i] for v in me.vertices) for i in range(3)]
 lo, hi = box(o.data)
@@ -46,6 +48,13 @@ if cut:
 	bm = bmesh.new(); bm.from_mesh(o.data)
 	bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cut), plane_no=(0, 0, 1), dist=1e-5, clear_outer=True)
 	bm.to_mesh(o.data); bm.free()
+floor = float(opt("floor", 0))
+if floor: # (1.31.0: the face guard of a helmet) everything under that height goes, and what is left stands on the floor again
+	import bmesh
+	bm = bmesh.new(); bm.from_mesh(o.data)
+	bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, floor), plane_no=(0, 0, 1), dist=1e-5, clear_inner=True)
+	bm.to_mesh(o.data); bm.free()
+	o.data.transform(Matrix.Translation((0, 0, -floor)))
 if opt("top", ""):
 	was = set(bpy.data.objects)
 	bpy.ops.import_scene.gltf(filepath=opt("top", ""))

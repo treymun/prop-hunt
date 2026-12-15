@@ -1,5 +1,5 @@
 # Turns a Tripo gun (a million triangles, made from the pictures gun_refs.py draws) into the game's gun (1.23.0).
-#   blender -b --python tools/blender/fit_tripo_gun.py -- raw.glb ref.blend ak47|shotgun|sniper|pistol|smg|carbine|marksman|lmg|magnum|autoshot|raygun OUTDIR
+#   blender -b --python tools/blender/fit_tripo_gun.py -- raw.glb ref.blend ak47|shotgun|sniper|pistol|smg|carbine|marksman|lmg|magnum|autoshot|raygun|bullpup|battle|pdw|double|mpistol|cannon OUTDIR
 #       [tris=42000] [size=4096] [mirror=1] [align]
 #   align = only line it up and write OUTDIR/<gun>_align*.png. mirror = Tripo built it left-handed (look where the
 #   port and the bolt are): swap the sides.
@@ -22,21 +22,29 @@ OPT = dict(a.split("=") for a in args[4:] if "=" in a)
 TRIS, SIZE = int(OPT.get("tris", 42000)), int(OPT.get("size", 4096))
 OUT = OUT.rstrip("/\\") + "/"
 SCALE, BORE = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045), "pistol": (1.30, 0.020), "smg": (1.32, 0.016),
-	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020)}[GUN] # (as in gun_refs.py)
+	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020),
+	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024)}[GUN] # (as in gun_refs.py)
 # node in the game: (its parts in the drawing, the smallest share of the model that is not just a crumb)
 MOVING = {"ak47": {"Mag": ("Mag_", 0.01), "Handle": ("Receiver_handle", 0.001)}, "shotgun": {"Pump": ("Pump", 0.01)}, "sniper": {"Bolt": ("Bolt_", 0.002)},
 	"pistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "smg": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0008)},
 	"carbine": {"Mag": ("Mag_", 0.01)}, "marksman": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0008)}, "lmg": {"Mag": ("Mag_", 0.002), "Handle": ("Handle_", 0.0005)},
-	"magnum": {"Mag": ("Mag_", 0.004)}, "autoshot": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)}, "raygun": {"Mag": ("Mag_", 0.004)}}[GUN]
+	"magnum": {"Mag": ("Mag_", 0.004)}, "autoshot": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)}, "raygun": {"Mag": ("Mag_", 0.004)},
+	"bullpup": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)}, "battle": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)},
+	"pdw": {"Mag": ("Mag_", 0.004), "Handle": ("Handle", 0.0005)}, "double": {"Barrels": ("Barrels_", 0.02)},
+	"mpistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "cannon": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}}[GUN]
 # hidden parts of the drawing to add: (name, colour, metal, shine)
 FILL = {"ak47": [], "shotgun": [("Tube", (0.085, 0.089, 0.098), 0.85, 0.36), ("Barrel", (0.085, 0.089, 0.098), 0.85, 0.36)],
 	"sniper": [],
 	"pistol": [("Barrel", (0.34, 0.35, 0.37), 1.0, 0.32), ("Barrel_hood", (0.34, 0.35, 0.37), 1.0, 0.32), ("Frame", (0.05, 0.052, 0.058), 0.8, 0.5)],
 	"smg": [("Barrel_tube", (0.05, 0.052, 0.058), 0.8, 0.45)], "marksman": [("Receiver", (0.13, 0.135, 0.14), 0.75, 0.5)], "lmg": [("Receiver", (0.13, 0.135, 0.14), 0.75, 0.5)],
-	"magnum": [("Frame", (0.46, 0.47, 0.49), 1.0, 0.34)]}.get(GUN, [])
+	"magnum": [("Frame", (0.46, 0.47, 0.49), 1.0, 0.34)],
+	"mpistol": [("Barrel", (0.34, 0.35, 0.37), 1.0, 0.32), ("Barrel_hood", (0.34, 0.35, 0.37), 1.0, 0.32), ("Frame", (0.05, 0.052, 0.058), 0.2, 0.6)],
+	"cannon": [("Frame", (0.05, 0.052, 0.058), 0.8, 0.5)], "double": [("Action", (0.46, 0.47, 0.49), 1.0, 0.30)]}.get(GUN, [])
 # ...and to the part that moves: what the rest of the gun hid until now
 DARK, NICKEL, BRASS = ((0.07, 0.072, 0.08), 0.9, 0.42), ((0.46, 0.47, 0.49), 1.0, 0.30), ((0.62, 0.42, 0.16), 1.0, 0.32)
-INSIDE = {"pistol": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)], "lmg": [("Mag_lid", (0.070, 0.095, 0.045), 0.3, 0.6)], "autoshot": [("Mag_neck", *DARK)], "raygun": [("Mag_cap", *BRASS)],
+INSIDE = {"pistol": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)], "mpistol": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)],
+	"cannon": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)], "pdw": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)],
+	"double": [("Barrels_breech", (0.085, 0.089, 0.098), 0.85, 0.36)], "lmg": [("Mag_lid", (0.070, 0.095, 0.045), 0.3, 0.6)], "autoshot": [("Mag_neck", *DARK)], "raygun": [("Mag_cap", *BRASS)],
 	"magnum": [("Mag_cylinder", *NICKEL), ("Mag_axis", *NICKEL), ("Mag_star", *NICKEL), ("Mag_crane", *NICKEL)] + [("Mag_head%d" % i, *BRASS) for i in range(6)]
 		+ [("Mag_primer%d" % i, (0.62, 0.26, 0.13), 1.0, 0.3) for i in range(6)]}.get(GUN, [])
 if GUN == "ak47": # seen when the handle slides away
@@ -362,7 +370,9 @@ for n, y0, y1, col, metal, rough in SWAP:
 if GUN == "ak47": # dark well where the magazine goes in, and a lid on the magazine
 	fills.append(flat("Fill_well", np.array([(x, y, -0.0405) for x in (-0.0135, 0.0135) for y in (0.024, 0.097)]), [(0, 1, 3), (0, 3, 2)], (0.01, 0.01, 0.011), 0.3, 0.8))
 WELL = {"smg": (0.0115, 0.055, 0.101, -0.050), "pistol": (0.0075, -0.086, -0.050, -0.1175), "carbine": (0.0115, 0.048, 0.104, -0.048),
-	"marksman": (0.0125, 0.047, 0.126, -0.036), "lmg": (0.0160, 0.053, 0.135, -0.036), "autoshot": (0.0165, 0.053, 0.119, -0.044), "raygun": (0.0138, 0.046, 0.074, -0.0325)} # half width, from, to, how high
+	"marksman": (0.0125, 0.047, 0.126, -0.036), "lmg": (0.0160, 0.053, 0.135, -0.036), "autoshot": (0.0165, 0.053, 0.119, -0.044), "raygun": (0.0138, 0.046, 0.074, -0.0325),
+	"bullpup": (0.0190, -0.225, -0.131, -0.022), "battle": (0.0150, 0.047, 0.119, -0.035), "pdw": (0.0085, -0.073, -0.035, -0.150),
+	"mpistol": (0.0080, -0.108, -0.069, -0.136), "cannon": (0.0100, -0.121, -0.068, -0.141)} # half width, from, to, how high
 if GUN in WELL:
 	w, y0, y1, z = WELL[GUN]
 	fills.append(flat("Fill_well", np.array([(x, y, z) for x in (-w, w) for y in (y0, y1)]), [(0, 1, 3), (0, 3, 2)], (0.01, 0.01, 0.011), 0.3, 0.8))
