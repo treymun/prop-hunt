@@ -12,7 +12,8 @@ const MOST := 24 # at once
 const START_CASH := 500
 const PISTOL_LEAST := 24 # rounds in the pocket for the pistol after each wave
 const SYNCED := ["Fight/Horde:wave", "Fight/Horde:left", "Fight/Horde:rest", "Fight/Horde:boss", "Fight/Horde:laid",
-	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box"]
+	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box", "Fight/Horde/Shop:juice",
+	"Fight/Horde/Shop:forge"]
 
 enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP, DIG}
 
@@ -28,7 +29,7 @@ const DIG_WAIT := 2.6 # s, and when they cannot jump there either they dig thems
 
 const BLEED := 35.0 # s on the floor until it is over
 const HELP := 3.2 # s to get somebody up...
-const HELP_FAST := 1.5 # ...with Buddy Juice
+const HELP_FAST := 1.6 # ...with Buddy Juice
 const HELP_REACH := 1.9
 const SELF := 7.0 # s until somebody who plays alone gets up by themselves
 
@@ -180,6 +181,7 @@ func _clean() -> void:
 	_coming.clear()
 	_down.clear()
 	_second.clear()
+	_rush.clear()
 	_been.clear()
 	_then.clear()
 	_areas.clear()
@@ -207,10 +209,16 @@ func _enter(p: Node, at: Vector3, first := false) -> void:
 	p.max_health = int(fight.game.rule("health"))
 	p.perks = 0
 	p.better = 0
+	var gun := -1
 	if first:
 		p.cash = int(Net.args.get("cash", fight.game.rule("cash")))
+		p.perks = int(Net.args.get("perks", 0)) # test hook: --perks=63 has had all six drinks
+		if Perks.has(p.perks, Perks.TOUGH):
+			p.max_health = roundi(p.max_health * PH.PERK_TOUGH)
+		if Net.args.has("gun"): # test hook: --gun=raygun comes in with one (the names of Arsenal's sounds)
+			gun = Arsenal.called(str(Net.args["gun"]))
 	p.cash = maxi(p.cash, int(fight.game.rule("cash")))
-	fight.give(p, -1, Arsenal.PISTOL)
+	fight.give(p, gun, Arsenal.PISTOL)
 	p.grenades_left = maxi(p.grenades_left, 2)
 	fight.stand(p, at, MapBuilder.open_yaw(fight.game.get_world_3d().direct_space_state, at), first)
 
@@ -404,6 +412,7 @@ func tick(delta: float) -> void:
 		_look_at_areas()
 		_come_in(false)
 	_lying(delta)
+	_slides(delta)
 	shop.tick(delta)
 	if rest > 0:
 		_rest_t -= delta
@@ -1074,7 +1083,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 		for p in standing():
 			if p != by:
 				fight._medal.rpc_id(p.peer_id, "The big one is down", _pay(p, 300))
-	_fell.rpc(z.id, z.at, dir, power, head and not big and gun != Firefight.BY_BASH, gun == Firefight.BY_GRENADE)
+	_fell.rpc(z.id, z.at, dir, power, head and not big and gun != Firefight.BY_BASH, gun == Firefight.BY_GRENADE or gun == Arsenal.RAYGUN)
 	var floor_at := z.at
 	if z.state == LEAP: # (a present must not hang in the air or lie on a rack)
 		floor_at = z.way if z.way.y < z.off.y else z.off
@@ -1119,6 +1128,72 @@ func blast(pos: Vector3, by: Node) -> void:
 		hurt(z.id, by, roundi(lerpf(full, full * 0.25, smoothstep(1.8, 6.5, d))), false, mid, (mid - pos).normalized(), 1.0, Firefight.BY_GRENADE)
 
 
+## Something small goes off (the ray gun): `most` in the middle, a quarter of it at the edge, not for those in `but`.
+func burst(pos: Vector3, by: Node, far: float, most: float, gun: int, but: Array) -> void:
+	for z: Beast in beasts.values():
+		if but.has(z.id):
+			continue
+		var mid := z.at + Vector3.UP * 0.9
+		var d := maxf(mid.distance_to(pos) - 0.45, 0.0)
+		if d < far and fight.game._blast_reaches(pos, [mid, mid + Vector3.UP * 0.5, mid - Vector3.UP * 0.5], null):
+			hurt(z.id, by, roundi(lerpf(most, most * 0.25, d / far)), false, mid, (mid - pos).normalized(), 1.0, gun)
+
+
+var _rush := {} # peer -> [where they were, how fast they go, s until the next blast]
+
+
+## Ginger Boom: who slides into the dead goes off, and nothing happens to them.
+func _slides(delta: float) -> void:
+	for p in standing():
+		if not Perks.has(p.perks, Perks.BOOM):
+			_rush.erase(p.peer_id)
+			continue
+		var at: Vector3 = p.global_position
+		var r: Array = _rush.get_or_add(p.peer_id, [at, 0.0, 0.0])
+		var went := Vector2(at.x - (r[0] as Vector3).x, at.z - (r[0] as Vector3).z).length() / maxf(delta, 0.001)
+		r[0] = at
+		r[1] = lerpf(float(r[1]), minf(went, 20.0), 1.0 - exp(-delta * 12.0)) # (over the net they come in steps)
+		r[2] = maxf(float(r[2]) - delta, 0.0)
+		if not p.crouching or float(r[2]) > 0.0 or float(r[1]) < PH.PERK_BOOM_SPEED * float(fight.game.rule("speed")) / 100.0:
+			continue
+		for z: Beast in beasts.values():
+			var off: Vector3 = z.at - at
+			if absf(off.y) < 1.5 and Vector2(off.x, off.z).length() < PH.PERK_BOOM_NEAR + (0.4 if z.kind == ZombieBody.K.BRUTE else 0.0):
+				r[2] = PH.PERK_BOOM_WAIT
+				_boom(p)
+				break
+
+
+func _boom(p: Node) -> void:
+	var pos: Vector3 = p.global_position + Vector3.UP * 0.4
+	var n := beasts.size()
+	for z: Beast in beasts.values():
+		var mid := z.at + Vector3.UP * 0.9
+		var d := maxf(mid.distance_to(pos) - 0.4, 0.0)
+		if d > PH.PERK_BOOM_RADIUS or not fight.game._blast_reaches(pos, [mid, mid + Vector3.UP * 0.5, mid - Vector3.UP * 0.5], null):
+			continue
+		var full := maxf(900.0, z.most) if z.kind != ZombieBody.K.BRUTE else maxf(400.0, z.most * 0.10)
+		hurt(z.id, p, roundi(lerpf(full, full * 0.35, smoothstep(2.0, PH.PERK_BOOM_RADIUS, d))), false, mid, (mid - pos).normalized(), 1.0, Firefight.BY_GRENADE)
+	fight.game.tumble.blast(pos)
+	_boomed.rpc(p.global_position)
+	print("[PH] horde: %s slides into them and goes off (%d of them fall)" % [p.display_name, n - beasts.size()])
+
+
+@rpc("authority", "call_local", "reliable")
+func _boomed(at: Vector3) -> void:
+	var game: Node = fight.game
+	var pos := at + Vector3.UP * 0.35
+	Sfx.play_at(game, "slide_boom", pos, 2.0, 30.0)
+	if Fx.off():
+		return
+	Fx.explosion(game, pos)
+	Fx.ring(game, at + Vector3.UP * 0.1, Color(0.78, 0.42, 1.0, 0.9), PH.PERK_BOOM_RADIUS, 0.5, 0.18)
+	Fx.light(game, pos + Vector3.UP * 0.6, Color(0.75, 0.4, 1.0), 8.0, 11.0, 0.45)
+	var me: Node = game.local_player()
+	if me != null and me.camera != null:
+		me.add_camera_shake(3.0 * clampf(1.0 - me.camera.global_position.distance_to(pos) / 16.0, 0.0, 1.0), 0.4)
+
+
 # ------------------------------------------------------------------ server: down, and up again
 
 func knocked(p: Node) -> void:
@@ -1128,7 +1203,9 @@ func knocked(p: Node) -> void:
 	fight.cancel_reload(p)
 	var alone := _folks().size() == 1
 	var own := alone and (Perks.has(p.perks, Perks.FRIEND) or not _second.has(p.peer_id))
-	if own and not Perks.has(p.perks, Perks.FRIEND):
+	if own and Perks.has(p.perks, Perks.FRIEND):
+		shop.juice += 1
+	elif own:
 		_second[p.peer_id] = true
 	_down[p.peer_id] = {"left": float(fight.game.rule("bleed")), "share": 0.0, "by": 0, "own": own, "guns": [p.gun_a, p.gun_b, p.mag_a, p.spare_a, p.mag_b, p.spare_b, p.weapon]}
 	p.deaths += 1

@@ -1,9 +1,9 @@
 extends SceneTree
 ## Films the first-person gun and arms (scripts/view_gun.gd) by themselves: one picture per shot, in one go.
 ##   godot --path . --resolution 1600x900 --position 4000,4000 -s tools/view_preview.gd -- --out=C:/dir --shots=LIST
-## LIST = name:gun:look:what:seconds, comma separated. gun ak|shotgun|sniper, look tee|tie|laststand,
+## LIST = name:gun:look:what:seconds, comma separated. gun ak|shotgun|sniper or any gun's number or sound name, look tee|tie|laststand,
 ## what idle|aim|fire|reload|empty|work|draw|sprint|wall|inspect|watch|throw|walk|crouch  (seconds = how far into it)
-## --fov=80 the world's view, --light=day|dim|dark
+## --fov=80 the world's view, --light=day|dim|dark, --forged=N the forge's skin N on the guns
 
 const GUNS := ["ak", "shotgun", "sniper"]
 const STEP := 1.0 / 120.0
@@ -12,6 +12,7 @@ var _out := ""
 var _shots: Array = []
 var _fov := 80.0
 var _light := "day"
+var _forged := -1
 var _at := -1
 var _wait := 0
 var _gun: Node3D
@@ -30,6 +31,8 @@ func _initialize() -> void:
 			_fov = float(a.substr(6))
 		elif a.begins_with("--light="):
 			_light = a.substr(8)
+		elif a.begins_with("--forged="): # the forge's skin of this number on every gun (1.31.0)
+			_forged = int(a.substr(9))
 
 
 func _build() -> void:
@@ -100,8 +103,12 @@ func _build() -> void:
 func _pose(s: PackedStringArray) -> void:
 	var g := _gun
 	var until := float(s[4])
-	g.kind = GUNS.find(s[1])
+	var k := GUNS.find(s[1]) # (or any gun by its number or its sound name: 5, carbine, raygun)
+	g.kind = k if k >= 0 else (int(s[1]) if str(s[1]).is_valid_int() else Arsenal.called(str(s[1])))
 	g.wear(s[2])
+	if _forged >= 0:
+		Weapons.skin = _forged
+		g.forged = 0xFFFF
 	g.shown = true
 	g.alert = true
 	g.clock = 154.0

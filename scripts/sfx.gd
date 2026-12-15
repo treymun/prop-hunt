@@ -165,6 +165,35 @@ const CATALOG := {
 	"headshot": ["Your bullet hit a head (short bright ping)", 0.3, false],
 	"headshot_kill": ["Your bullet killed with a headshot", 1.16, false],
 	"flesh": ["A bullet hits a body close by (wet thump)", 0.38, false],
+	# six more guns (1.31.0)
+	"carbine": ["Carbine shot (11 a second, light and sharp)", 0.40, false],
+	"marksman": ["Marksman rifle shot (heavy, dry)", 0.80, false],
+	"lmg": ["Machine gun shot (10 a second, deep, belt rattling)", 0.45, false],
+	"magnum": ["Magnum revolver shot (huge)", 0.95, false],
+	"autoshot": ["Automatic shotgun shot (4 a second)", 0.60, false],
+	"raygun": ["Ray gun shot (1950s science fiction zap)", 0.70, false],
+	"carbine_distant": ["Carbine shot far away (low, through walls)", 0.95, false],
+	"marksman_distant": ["Marksman rifle shot far away (low, through walls)", 1.3, false],
+	"lmg_distant": ["Machine gun shot far away (low, through walls)", 0.95, false],
+	"magnum_distant": ["Magnum shot far away (low, through walls)", 1.2, false],
+	"autoshot_distant": ["Automatic shotgun far away (low, through walls)", 1.0, false],
+	"raygun_distant": ["Ray gun far away (low, through walls)", 0.95, false],
+	"ray_hit": ["The ray gun's light bursts where it hits", 0.90, false],
+	"bolt_catch": ["Carbine: a slap on the catch, the bolt flies home", 0.30, false],
+	"dmr_rack": ["Marksman rifle: heavy handle pulled back and let go", 0.45, false],
+	"box_out": ["Machine gun: the ammunition box comes off, belt rattles", 0.70, false],
+	"box_in": ["Machine gun: a full box clicks on, belt laid in", 0.80, false],
+	"lmg_rack": ["Machine gun: handle pulled back and pushed home", 0.50, false],
+	"wheel_open": ["Magnum: the cylinder swings out", 0.30, false],
+	"wheel_cases": ["Magnum: six empty cases fall out", 0.90, false],
+	"wheel_load": ["Magnum: six rounds go in at once", 0.40, false],
+	"wheel_close": ["Magnum: the cylinder snaps shut", 0.30, false],
+	"drum_out": ["Automatic shotgun: the drum comes off", 0.45, false],
+	"drum_in": ["Automatic shotgun: a full drum locks in", 0.50, false],
+	"shot_rack": ["Automatic shotgun: handle pulled back and let go", 0.45, false],
+	"cell_out": ["Ray gun: the glass cell comes out, power runs down", 0.60, false],
+	"cell_in": ["Ray gun: a new cell twists in", 0.45, false],
+	"ray_charge": ["Ray gun: it charges up again (rising hum)", 0.90, false],
 	# the FPS modes: the bomb, the moving room
 	"bomb_beep": ["The planted bomb beeps (faster and faster)", 0.34, false],
 	"keypad": ["One key on the bomb's keypad while it is being armed", 0.18, false],
@@ -185,7 +214,25 @@ const CATALOG := {
 	"denied": ["Not enough points", 0.58, false],
 	"chest": ["Weapon crate: lid creaks open, music box plays while the guns roll", 4.55, false],
 	"drink": ["Drinking a can from the machine", 2.48, false],
-	"upgrade": ["Workbench improving a gun", 3.67, false],
+	"upgrade": ["Workbench improving a gun (before the forge, 1.31.0)", 3.67, false],
+	"forge_in": ["The forge takes a gun in and hammers it (three blows: 2.0, 2.39, 2.97 s)", 4.56, false],
+	"forge_out": ["The forge gives the gun back, glowing", 2.0, false],
+	"forge_tune": ["The forge's tune while it works", 6.0, false],
+	"hum_forge_loop": ["The forge humming", 7.0, true],
+	"forged_zap": ["Crackle with the shots of a gun out of the forge", 0.48, false],
+	"slide_boom": ["Ginger Boom: a slide into the dead goes off (deep purple blast)", 2.0, false],
+	"jingle_tea": ["Song of the Tough Tea machine (sung, plays from the machine now and then)", 25.0, false],
+	"jingle_cola": ["Song of the Quick Cola machine", 25.0, false],
+	"jingle_fizz": ["Song of the Runner's Fizz machine", 25.0, false],
+	"jingle_juice": ["Song of the Buddy Juice machine", 25.0, false],
+	"jingle_shot": ["Song of the Double Shot machine", 25.0, false],
+	"jingle_boom": ["Song of the Ginger Boom machine", 25.0, false],
+	"sting_tea": ["Last line of the Tough Tea song (after buying one)", 5.0, false],
+	"sting_cola": ["Last line of the Quick Cola song", 5.0, false],
+	"sting_fizz": ["Last line of the Runner's Fizz song", 5.0, false],
+	"sting_juice": ["Last line of the Buddy Juice song", 5.0, false],
+	"sting_shot": ["Last line of the Double Shot song", 5.0, false],
+	"sting_boom": ["Last line of the Ginger Boom song", 5.0, false],
 	"powerup": ["A power-up was picked up", 0.8, false],
 	"wave_start": ["Zombies: a new wave begins", 4.6, false],
 	"wave_end": ["Zombies: the wave was survived", 4.2, false],
@@ -236,6 +283,10 @@ const CATALOG := {
 const SUDDEN := ["die", "break_wood", "break_cloth", "break_paper", "break_glass", "break_ceramic", "break_plant", "break_plastic", "break_metal",
 	"hit", "kill", "hurt", "ui_card", "ak", "ak_distant", "shotgun", "shotgun_distant", "pump", "grenade", "grenade_bounce", "pistol", "pistol_distant", "smg", "smg_distant",
 	"shell_in", "slide", "smg_rack", "headshot", "headshot_kill", "flesh", "mag_out", "mag_in", "bolt"]
+## ...and only where the new guns may turn up (Firefight.guns_about).
+const SUDDEN_GUNS := ["carbine", "carbine_distant", "marksman", "marksman_distant", "lmg", "lmg_distant", "magnum", "magnum_distant", "autoshot", "autoshot_distant",
+	"raygun", "raygun_distant", "ray_hit", "bolt_catch", "dmr_rack", "box_out", "box_in", "lmg_rack", "wheel_open", "wheel_cases", "wheel_load", "wheel_close",
+	"drum_out", "drum_in", "shot_rack", "cell_out", "cell_in", "ray_charge"]
 
 static var _cache := {}
 static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist
@@ -436,6 +487,11 @@ static func bus(bus_name: String) -> StringName:
 ## Loads what is heard in the moment a prop is found, while the map loads (Fx.warm).
 static func ready_for_fight() -> void:
 	for kind: String in SUDDEN:
+		stream(kind)
+
+
+static func ready_for_guns() -> void:
+	for kind: String in SUDDEN_GUNS:
 		stream(kind)
 
 

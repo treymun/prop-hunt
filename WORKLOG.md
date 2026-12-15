@@ -2143,3 +2143,17 @@ no check was loosened. DU passed seven times after that; ZO, MR and GN passed on
 Owner: "Once finished, do a heavy polish on all the new work then publish and update server". `fps-modes` merged into master (`be440aa`), the release v1.30.0 with
 PropHunt.exe (1,281,425,960 bytes, SHA-256 `d8fd6dec...b2dcfe2`, the same on GitHub), the official server updated and joined with two copies of the Desktop build: a prop hunt round and
 a Zombies wave (`/mode zombies`), back to prop hunt when both had left. Build checks: map check OK, Low, Medium and High the same on all six maps.
+
+## 2026-12-15 - 1.31.0 in the works: new drink machines, six new guns, the Gun Forge (Claude; on the branch `guns-and-perks`, not released)
+Owner: "redo the perk machines in zombies as high detailed and unique models in Tripo? Then use ElevenLabs to make perk jingles for them", "add at least 6 more guns, they
+should be high quality models from Tripo and use ElevenLabs for sound", "make the upgrade machine like a pack a punch like cod zombies ... give the guns unique skins
+just like cod zombies that move and glow".
+- **Drink machines:** six Tripo models (`assets/fps/drink_*.glb`), each with its name on its own plate (`HordeShop.PLATES`, measured), its own jingle and sting from
+  ElevenLabs. Shop things stand at least 1.8 m apart (`nav_bake.CLEAR`); House's Quick Cola got more rooms to choose from.
+- **Six new guns** (Tripo H3.5, 4K, `fit_tripo_gun.py` + `gun_steel.py`): Carbine, Marksman rifle, Machine gun, Magnum, Auto shotgun and a Ray gun, each
+  with ElevenLabs shots and reloads, hand poses fitted with `fit_grips.py`, in the crate, on the walls and in every shooter mode.
+- **The Gun Forge** takes the workbench's place (`assets/fps/forge.glb`, Tripo, its hammer a node of its own): the gun goes in, the hammer comes down three times
+  with sparks to `forge_in`'s blows, it comes out floating in the map's skin and waits 15 s. Sounds `forge_in`, `forge_out`, `forge_tune`, `hum_forge_loop`,
+  `forged_zap` (ElevenLabs). Forged guns get a name of their own (`Arsenal.FORGED`, orange on the HUD) and crackle when they fire.
+- **Skins:** `Weapons.FORGE_SHADER`, one per map: molten cracks, racing circuits, ghost smoke, prism chrome, bubbling acid, a nebula with lightning.
+- The old workbench and drink machine models are gone from the repo (nothing used them).

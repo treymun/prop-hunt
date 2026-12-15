@@ -68,12 +68,22 @@ THINGS = {
 	"smg": lambda: load(ROOT + "/assets/guns/smg.glb"),
 	"smgmag": lambda: load(ROOT + "/assets/guns/smg.glb", "Mag"),
 	"shell": lambda: rod(0.0125, 0.075),
+	"magnumhand": lambda: with_hand(load(ROOT + "/assets/guns/magnum.glb"), "magnum_right"),
+	"raygunhand": lambda: with_hand(load(ROOT + "/assets/guns/raygun.glb"), "raygun_right"),
+	"loader": lambda: both(rod(0.0205, 0.008), rod(0.0095, 0.020, at=-0.013)), # six rounds on a ring (weapons.gd make_loader), from behind
 }
+for k in ("carbine", "marksman", "lmg", "magnum", "autoshot", "raygun"):
+	THINGS[k] = lambda k=k: load(ROOT + "/assets/guns/%s.glb" % k)
+	THINGS[k + "mag"] = lambda k=k: load(ROOT + "/assets/guns/%s.glb" % k, "Mag")
 
 
-def rod(r, length, n=24):
+def both(a, b):
+	return np.concatenate([a[0], b[0]]), list(a[1]) + [tuple(i + len(a[0]) for i in t) for t in b[1]]
+
+
+def rod(r, length, n=24, at=0.0):
 	"""A cartridge lying along the barrel."""
-	V = [(r * math.cos(a * TAU / n), y, r * math.sin(a * TAU / n)) for y in (-length / 2, length / 2) for a in range(n)]
+	V = [(r * math.cos(a * TAU / n), y + at, r * math.sin(a * TAU / n)) for y in (-length / 2, length / 2) for a in range(n)]
 	T = [t for a in range(n) for t in ((a, (a + 1) % n, a + n), ((a + 1) % n, (a + 1) % n + n, a + n))]
 	for k in (0, n):
 		T += [(k, k + i, k + i + 1) for i in range(1, n - 1)]
@@ -399,6 +409,123 @@ def shell_left(g):
 	reach(h, g, "Middle", (-0.006, -0.010, -0.012), IN_LO, IN_HI, (0, 0, 38, 48, 25), None, hug=0)
 	reach(h, g, "Thumb", (0.004, 0.002, 0.0125), TH_LO, TH_HI, (0, 10, 0, 15, 15), None, hug=0)
 	for f, b in (("Ring", (52, 64, 36)), ("Little", (58, 70, 40))):
+		h.pose[f] = [0, 0, *b]
+	return h
+
+
+# ------------------------------------------------------------------ the six guns of 1.31.0
+
+def pistol_grip(g, at, trigger, thumb):
+	"""The right hand on a rifle's pistol grip."""
+	h = Hand(at, R(12, -9, 91))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", trigger, IN_LO, IN_HI, (0, 0, 14, 45, 30), None, tries=6000)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (25, 35, 10, 20, 15), (1, 0, 0), tries=6000, hug=0.05)
+	return h
+
+
+def forend(g, at, thumb):
+	"""The left hand under a rifle's handguard."""
+	h = across(at, 42, 6, 148, ACROSS)
+	seat(h, g, (-0.45, 0, 0.9), 0.002)
+	under(h, g)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0))
+	return h
+
+
+def front_of_mag(g, at, lean, thumb):
+	"""The left hand round a box magazine, its palm on the front edge."""
+	h = Hand(at, H.rot((1, 0, 0), lean) @ R(93, -4, 96))
+	seat(h, g, (-0.6, -0.7, 0.0), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+def below_mag(g, at, thumb):
+	"""The left hand under a magazine too wide to grasp: a box of belt, a drum."""
+	h = Hand(at, R(50, 4, 148))
+	seat(h, g, (-0.35, 0, 0.94), 0.002)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (-10, 10, -10, 12, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+def handgun(g, at, trigger, thumb):
+	h = Hand(at, R(10, -10, 90))
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -3), ("Ring", 0), ("Little", 2)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", trigger, IN_LO, IN_HI, (0, 0, 14, 45, 30), None, tries=6000)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (5, 20, 5, 10, 10), (1, 0, 0), tries=6000, hug=0.05)
+	return h
+
+
+def other_hand(g, at, thumb):
+	"""The left hand round the right one."""
+	h = Hand(at, R(30, -24, 92))
+	seat(h, g, (-1, 0, 0), 0.001)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Thumb", thumb, TH_LO, TH_HI, (0, 10, 0, 10, 10), (-1, 0, 0), tries=6000)
+	return h
+
+
+GRIPS.update({
+	"carbine_right": ("carbine", False, lambda g: pistol_grip(g, (0.085, -0.170, -0.101), (0.008, 0.012, -0.061), (-0.030, -0.048, -0.055))),
+	"carbine_left": ("carbine", True, lambda g: forend(g, (0.084, 0.215, -0.095), (0.041, 0.350, 0.004))),
+	"carbinemag_left": ("carbinemag", True, lambda g: front_of_mag(g, (0.070, 0.172, -0.205), 8, (0.018, 0.085, -0.165))),
+	"marksman_left": ("marksman", True, lambda g: forend(g, (0.084, 0.250, -0.088), (0.036, 0.385, 0.010))),
+	"marksmanmag_left": ("marksmanmag", True, lambda g: front_of_mag(g, (0.070, 0.182, -0.150), 3, (0.018, 0.095, -0.110))),
+	"lmg_right": ("lmg", False, lambda g: pistol_grip(g, (0.085, -0.166, -0.098), (0.008, 0.012, -0.057), (-0.032, -0.046, -0.052))),
+	"lmg_left": ("lmg", True, lambda g: forend(g, (0.086, 0.275, -0.100), (0.040, 0.410, -0.002))),
+	"lmgmag_left": ("lmgmag", True, lambda g: below_mag(g, (0.085, 0.060, -0.255), (0.057, 0.155, -0.130))),
+	"magnum_right": ("magnum", False, lambda g: handgun(g, (0.080, -0.153, -0.066), (0.006, 0.011, -0.041), (-0.018, -0.020, -0.020))),
+	"magnum_left": ("magnumhand", True, lambda g: other_hand(g, (0.110, -0.103, -0.070), (0.018, 0.030, -0.024))),
+	"autoshot_right": ("autoshot", False, lambda g: pistol_grip(g, (0.085, -0.168, -0.100), (0.008, 0.012, -0.056), (-0.032, -0.046, -0.054))),
+	"autoshot_left": ("autoshot", True, lambda g: forend(g, (0.086, 0.240, -0.098), (0.038, 0.372, -0.002))),
+	"autoshotmag_left": ("autoshotmag", True, lambda g: below_mag(g, (0.085, 0.035, -0.250), (0.046, 0.150, -0.120))),
+	"raygun_right": ("raygun", False, lambda g: handgun(g, (0.080, -0.164, -0.066), (0.006, 0.010, -0.037), (-0.018, 0.005, -0.016))),
+	"raygun_left": ("raygunhand", True, lambda g: other_hand(g, (0.110, -0.114, -0.070), (0.018, 0.030, -0.014))),
+	"rayguncell_left": ("raygunmag", True, lambda g: front_of_mag(g, (0.060, 0.110, -0.135), 0, (0.018, 0.064, -0.085))),
+})
+
+
+@grip("marksman_right", "marksman")
+def marksman_right(g):
+	h = Hand((0.095, -0.185, -0.004), R(17, -32, 93)) # the wrist of a rifle stock
+	seat(h, g, (-1, 0, 0), 0.002)
+	for f, s in (("Middle", -2), ("Ring", 0), ("Little", 3)):
+		wrap(h, g, f, s)
+	reach(h, g, "Index", (0.006, 0.010, -0.042), IN_LO, IN_HI, (0, 0, 18, 40, 25), None)
+	reach(h, g, "Thumb", (0.034, -0.070, -0.004), TH_LO, TH_HI, (0, 15, 0, 10, 10), (-1, 0, 0), tries=6000) # along the side: over the top it hid the sights
+	return h
+
+
+@grip("wheel_left", "magnum", True)
+def wheel_left(g):
+	"""The magnum's cylinder lies in this hand when it is open, and the palm pushes it shut."""
+	h = Hand((0.100, -0.080, 0.004), R(24, -6, 92))
+	seat(h, g, (-1, 0, 0), 0.001)
+	for f, s in (("Index", -3), ("Middle", -1), ("Ring", 1), ("Little", 4)):
+		wrap(h, g, f, s, (4, 8, 4))
+	reach(h, g, "Thumb", (0.021, 0.006, 0.030), TH_LO, TH_HI, (-10, 10, -5, 10, 10), (-0.7, 0, -0.7), tries=6000)
+	return h
+
+
+@grip("loader_left", "loader", True)
+def loader_left(g):
+	"""Six rounds on their ring between the thumb and two fingers, held from behind."""
+	Q = R(0, -12, 14)
+	h = Hand(-Q @ (np.array((-0.026, 0.106, -0.034)) * SCALE), Q)
+	reach(h, g, "Index", (-0.002, 0.000, 0.0205), IN_LO, IN_HI, (0, 0, 30, 45, 25), None, hug=0)
+	reach(h, g, "Middle", (0.017, 0.000, 0.0115), IN_LO, IN_HI, (0, 0, 34, 48, 25), None, hug=0)
+	reach(h, g, "Thumb", (-0.013, 0.000, -0.0158), TH_LO, TH_HI, (0, 10, 0, 15, 15), None, hug=0)
+	for f, b in (("Ring", (50, 62, 36)), ("Little", (56, 68, 40))):
 		h.pose[f] = [0, 0, *b]
 	return h
 

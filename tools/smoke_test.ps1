@@ -93,6 +93,7 @@
 #               Room: points, the room moves on. Bomb: a bomb is planted, rounds are won, the fight has a winner.
 #   Scenario ZO: Zombies (1.30.0) - waves are beaten, points are spent, a way is opened; somebody who goes down is picked up or bleeds out,
 #               the big one comes in wave 5 and the game ends when everybody is down; another player joins in the middle.
+#               All six drinks with ray guns beat wave 6; a bot gives its gun to the Gun Forge and takes it back forged (1.31.0).
 #   Scenario D (optional, -Only D [-Map n], default map 0): 12-bot dedicated server, two rounds, frame-time samples.
 #   Scenario SB: a player's PC, then the server, freezes for 9 s over every map it loads; nobody is dropped (1.28.0).
 #   Scenario UP: the menu's update button (1.28.0) against a pretend GitHub on this PC: a download that breaks off twice goes on
@@ -1723,7 +1724,17 @@ if ($Only -eq "" -or $Only -eq "ZO") {
     $t = Read-Log $c[0]
     Check ($t -match "(?s)Bot 1 goes down.*Bot 1 is up again \(alone\)") "ZO: nothing got up onto the rack, or somebody alone did not get up by themselves"
     Check ($t -match "(?s)is up again.*goes down.*fight over: ") "ZO: going down a second time did not end a game played alone"
-    foreach ($r in ($a + $b + $c + @($late))) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ZO: $($r.Name) had script errors" }
+    # all six drinks and the ray gun: a Ginger Boom goes off in a crowd, and the double bullets and small blasts do their work
+    $d = Start-Fight "ZO_drinks" "zombies" 3 2 110 @("--wave=6", "--perks=63", "--gun=raygun", "--quit-after-rounds=1")
+    # the Gun Forge (1.31.0): a bot with every drink and points to spare gives it its gun, waits and takes it back forged
+    $e = Start-Fight "ZO_forge" "zombies" 1 1 100 @("--wave=2", "--perks=63", "--gun=raygun", "--cash=9000", "--doors=255")
+    Wait-All ($d + $e) 120
+    Show @($d[0], $e[0])
+    $t = Read-Log $d[0]
+    Check ($t -match "slides into them and goes off") "ZO: with a Ginger Boom nobody ever went off"
+    Check ($t -match "horde: wave 6 is over") "ZO: six drinks and two ray guns did not beat wave 6"
+    Check ((Read-Log $e[0]) -match "horde: Bot.1 takes the \w[\w ]+ out of the forge") "ZO: the bot never took its gun out of the forge"
+    foreach ($r in ($a + $b + $c + $d + $e + @($late))) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ZO: $($r.Name) had script errors" }
 }
 
 # ---------------- Scenario D (optional): dedicated server performance with 12 bots

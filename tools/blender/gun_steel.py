@@ -1,6 +1,6 @@
 """Cleans the textures inside the gun models (1.26.0), in place. Plain python with numpy and Pillow, no Blender:
 
-    python tools/blender/gun_steel.py [ak47 shotgun sniper]
+    python tools/blender/gun_steel.py [ak47 shotgun sniper ...]
 
 - Bare steel came out of the generator nearly white: it looked like paint blots on the rivets and round the
   sights. Bright grey is pressed down to light steel; wood and dark metal stay as they are.
@@ -19,6 +19,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUNS = os.path.join(HERE, "..", "..", "assets", "guns")
+SHINY = ("magnum", "raygun")  # nickel and brass are meant to be bright
 KNEE, SLOPE = 0.38, 0.22  # brightness from which steel is pressed down, and how much of the rest is left
 
 
@@ -70,7 +71,7 @@ def clean(name):
         a = colour if key == "basecolor" else load(key)
         step = used.shape[0] // a.shape[0]  # (the roughness picture is smaller)
         mine = known if step == 1 else used.reshape(a.shape[0], step, a.shape[1], step).all((1, 3))
-        a = fill(steel(a) if key == "basecolor" else a, mine)
+        a = fill(steel(a) if key == "basecolor" and name not in SHINY else a, mine)
         out = io.BytesIO()
         Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out, "JPEG", quality=93, subsampling=0)
         views[pics[key]] = out.getvalue()

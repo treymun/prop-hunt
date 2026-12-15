@@ -311,7 +311,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `foliage.gd` (`Foliage`) | Procedural trees and bushes (quality pass 5): tapered trunk, branches, noise-displaced leaf clumps with vertex-colour shading; all of a map's foliage batched into one bark and one leaf mesh. `MapBuilder._tree` keeps the trunk collision |
 | `props.gd` (`PropLibrary`) | Disguisable props: collision shape/size + multi-part look (`parts`); cached meshes/materials; optional per-part `mat` surface kind; `HUNTER_MODELS` (GLB character models) and `make_human_visual`; `id_of(name)` lookup so parallel map work never depends on a numeric id |
 | `materials.gd` (`Materials`) | Shared procedural surface library: 15 kinds (concrete, plaster, wood_floor, wood, tile, vinyl, carpet, grass, asphalt, metal, painted_metal, painted, glass, fabric, dirt) as cached `StandardMaterial3D`s with generated 128px textures, world/object triplanar UVs, optional normal maps, colour tinting and a quality level (Low = flat colours, Medium = textures + 55% normals, High = full normals); `refresh()` drops caches when the player changes quality |
-| `weapons.gd` (`Weapons`) | Detailed gun models from primitive parts: `make_ak47()` / `make_shotgun()` (hunters), `make_sniper()` (Last Stand); materials (blued steel, wood, polymer, shell, glass); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
+| `weapons.gd` (`Weapons`) | The gun models by gun number (`Arsenal`): `make(kind, world)`, their moving parts (`HANDLES`, the magnum's cylinder `wheel`, its loader), `keep(kinds)` loads only the ones this match can have (1.31.0); the old ones also from primitive parts (`--no-gun-models`); each has a `Muzzle` marker. Preview: `godot --path . -s tools/gun_preview.gd -- --out=X.png [--view=ak|sniper|shotgun|hunter]` |
 | `sfx.gd` (`Sfx`) | Sound slots (`Sfx.CATALOG`): `<name>.ogg/.wav/.mp3` overrides from `assets/sfx/` (variations `_1`..`_8`) or the synthesized fallback; loops `*_loop` files; `--sfx-dir` test hook; `tools/sfx_list.gd` lists/checks the slots |
 | `fx.gd` (`Fx`), `fx_bits.gd` (`FxBits`) | Client-side effects (1.22.0): explosion, muzzle flash, tracers, disguise puff, cracks, scanner pulse; loose bits that fall and bounce without any collision body. `Fx.off()` = headless: nothing is made |
 | `warm_up.gd` (`WarmUp`) | What first shows up in the middle of a fight, drawn once behind the loading card (1.29.0), so no picture waits for the graphics card then |
@@ -342,10 +342,11 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `tumble.gd` (`Tumble`), `ragdoll.gd` (`Ragdoll`) | Shot fakes that fall over, the same on every screen; limp bodies, looks only (1.27.0) |
 | `mirrors.gd` (`Mirrors`), `scenery.gd` (`Scenery`) | Mirrors that show the room; van, skips, lamps, stalls and the like with a proper shape (1.27.0) |
 | `firefight.gd` (`Firefight`, `game.fight`) | The shooter modes (1.30.0): sides, damage, health that comes back, spawns, points, results. Team Deathmatch and Free for All; its children `room_fight.gd`, `bomb_fight.gd` and `horde.gd` add their own rules |
-| `gunner.gd` (`Gunner`), `arsenal.gd` (`Arsenal`) | A shooter at their own screen (trigger, recoil, spread, aiming, gun changes, reload, run and slide) while `game.gunning()`; what the five guns do there |
+| `gunner.gd` (`Gunner`), `arsenal.gd` (`Arsenal`) | A shooter at their own screen (trigger, recoil, spread, aiming, gun changes, reload, run and slide) while `game.gunning()`; what the eleven guns do there (one row each in `GUNS`; the numbers are sent, so only ever append) |
 | `fight_hud.gd` (`FightHud`), `horde_hud.gd` (`HordeHud`) | What one sees in those modes, drawn in one go: score, kill feed, health and gun, praise, gun choice, signs, results; the zombie extras |
 | `fight_brain.gd` (`FightBrain`), `horde_bot.gd` (`HordeBot`), `nav_book.gd` (`NavBook`) | The practice bots there; the floors baked by `tools/nav_bake.gd` |
-| `horde_shop.gd`, `horde_plan.gd`, `horde_gloom.gd`, `perks.gd`, `zombie_body.gd` | Zombies: boards, wall guns, crate, workbench, drinks, presents; where they go on each map; the dark; the drinks; the bodies |
+| `horde_shop.gd`, `horde_plan.gd`, `horde_gloom.gd`, `perks.gd`, `zombie_body.gd` | Zombies: boards, wall guns, crate, the Gun Forge (was the workbench), six drinks with a machine and a tune each, presents; where they go on each map; the dark; the drinks; the bodies |
+| `machine_fx.gd` | Zombies: the show round each drink machine and the Gun Forge (a turning ring of light on the floor, motes, the drink's own effect, lightning, the burst when somebody buys); windows only, the same on every quality |
 | `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
@@ -455,7 +456,19 @@ Barrel, Cactus). Keep to it when you add something.
   - *Shadows:* a thing that moves and throws a shadow makes every lamp near it draw its whole shadow again, each frame. With 20 of them that cost half the frame rate,
     whatever `shadow_caster_mask` says. Zombies, and people while zombies are played, throw none; a soft `Decal` lies under them instead, the same on every quality level.
   - *Shop things* are put at the walls by the bake (`nav_bake._things`, from `HordePlan.THINGS`): never type their places by hand, name a room (and a point to be near).
-    `--horde-look=DIR` photographs every one of them, then closes.
+    Two of them never stand closer than `nav_bake.CLEAR` (1.8 m; a machine once stood inside the workbench): when a thing finds no place it says
+    "NO PLACE FOR": give it another room. `--horde-look=DIR` photographs every one of them (the camera stops in front of a wall), then closes.
+  - *Drink machines (1.31.0)* are six Tripo models, `assets/fps/drink_<key>.glb`, made with `tools/blender/fit_thing.py` (size 1.92 high, 60k triangles,
+    `tex=4096`, `most=0.92,0.98`; Ginger Boom: `cut=1.578 top=topper.glb top_size=0.46 top_at=0.059,-0.004,1.566` swaps the bomb on top). Each one's
+    name is written on its own blank plate: `HordeShop.PLATES` holds where the plate is, measured on the model (front picture + rays), never guessed.
+  - *The Gun Forge (1.31.0)* takes the place of the workbench (still `HordePlan.BENCH`, 4000): you give it your gun, it is gone from your hands, the forge hammers
+    it (`FORGE_WORK` s) and holds it out for `FORGE_WAIT` s; take it or the forge keeps it. Synced as `HordeShop.forge` = [whose, gun, 0 at work / 1 done];
+    `_run_forge` shows it on every screen. Model: `assets/fps/forge.glb` (`fit_thing.py size=1.8 axis=x tris=80000 tex=4096 most=1.8,0.9
+    part=Press:-0.19,0.31,-0.05,0.25,0.815,1.10`: the hammer is its own node). `FORGE_SLOT`, `FORGE_FRONT`, `FORGE_PLATE`, `FORGE_ORBS` are measured on it;
+    `FORGE_HITS` are the three blows in `forge_in.ogg` (change the sound, measure them again). Bots use it too (`FORGE_PATIENCE`).
+  - *Forged guns* wear the map's skin (`Weapons.SKINS`, `Weapons.skin` = map number): one shader, `Weapons.FORGE_SHADER`, moving and glowing (molten cracks,
+    circuits, ghost smoke, prism chrome, acid, a nebula with lightning), on the view gun, the body's gun and the crate. They have their own names
+    (`Arsenal.FORGED`, orange on the HUD) and crackle (`forged_zap`, at most every 140 ms). `--forged=N` in `tools/view_preview.gd` shows skin N.
   - *The dark* (`HordeGloom`) changes exposure, a few stuttering lamps and the strongest lamps of small rooms (`LAMP_MOST`), never anything that belongs to
     one quality level, so that Low, Medium and High show the same. It puts everything back when the mode ends; a new map starts from its own light.
   - *No safe spots:* whoever stands where no way leads (a rack, a container, a car) gets jumped at (`LEAP`: `_out_of_reach`, `_leap`, `_fly`; which jumps work says
@@ -1103,6 +1116,9 @@ Barrel, Cactus). Keep to it when you add something.
   ref.blend GUN OUT [mirror=1]` lines it up with the drawing, cuts the moving parts loose and bakes a light copy
   (`mirror=1` when Tripo built it left-handed: look where the port and the bolt are); `--import`,
   `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
+  **Six more in 1.31.0** (carbine, marksman rifle, machine gun, magnum, auto shotgun, ray gun), made the same way. For another one: a drawing in `gun_refs.py`; its rows in the tables at the top of
+  `fit_tripo_gun.py` (`SCALE`, `MOVING`, `FILL`, `INSIDE`, `WELL`); its grips in `fit_grips.py`; a row in `Arsenal.GUNS` and one at the same place in every list by gun number in
+  `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 50 MB a gun, and GitHub takes 2 GB a file.
   Last step for a new one (1.26.0): `python tools/blender/gun_steel.py ak47` takes the white blots off the steel and fills the
   black gaps between the pieces of the texture (they showed as dotted lines along the seams), then `--import`.
   The raw models are in `C:\PropHuntBoss\tripo`. The guns before these had 12k triangles and 2K textures without

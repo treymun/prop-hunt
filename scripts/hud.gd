@@ -1761,9 +1761,9 @@ func _process(_delta: float) -> void:
 	_cross.player = seen
 	_cross.wide = me.watch.spread() if eyes != null else -1.0
 	_cross.on = seen.alive and (me.team == PH.Team.HUNTER or seen.armed) and not _blind.visible and not _scope.visible \
-		and (me.ads_amount() < 0.5 or (me.weapon == 1 and not me.armed)) and not game.duel.holding()
+		and (me.ads_amount() < 0.5 or (Arsenal.pellets(me.weapon) > 1 and not me.armed)) and not game.duel.holding()
 	if fighting:
-		_cross.on = _cross.on and phase == PH.Phase.HUNTING and (me.weapon != Arsenal.SNIPER or me.ads_amount() < 0.05)
+		_cross.on = _cross.on and phase == PH.Phase.HUNTING and (not Arsenal.scoped(me.weapon) or me.ads_amount() < 0.05)
 	_picks.player = me
 	_picks.on = me.alive and me.is_prop_now() and not show_board and not me.taunt_wheel_open
 	_dmg_view.visible = not _dmg_marks.is_empty() and me.alive

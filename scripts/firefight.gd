@@ -307,18 +307,30 @@ func _line_up(players: Array) -> void:
 		place(p, best, MapBuilder.open_yaw(space, best), true)
 
 
+## The guns that may turn up in the mode that is on or comes next (WarmUp, Weapons.keep).
+func guns_about() -> Array:
+	var now: int = mode if mode != 0 else game.mode
+	if now == 0:
+		return Arsenal.PROP_HUNT
+	var all: int = Arsenal.BY_RULE[clampi(int(game.rule("guns")), 0, Arsenal.BY_RULE.size() - 1)] if now != PH.Mode.ZOMBIES else -1
+	var out: Array = [Arsenal.PISTOL] + ([all] if all >= 0 and all != Arsenal.PISTOL else [])
+	if all < 0:
+		out += Arsenal.PRIMARY
+	for g: int in Arsenal.PROP_HUNT: # (practice before the round, and the Last Stand rifle)
+		if not out.has(g):
+			out.append(g)
+	return out
+
+
 ## Put a player into the fight at `at` (feet + 1 m).
 func place(p: Node, at: Vector3, yaw: float, first := false) -> void:
 	p.max_health = int(game.rule("health"))
-	var all := int(game.rule("guns")) # 0: everybody chooses, then one gun for all (Arsenal.PRIMARY, the pistol), or a surprise
-	if all == 0:
-		give(p, int(_picks.get(p.peer_id, Arsenal.AK)), Arsenal.PISTOL)
-	elif all <= Arsenal.PRIMARY.size():
-		give(p, Arsenal.PRIMARY[all - 1], Arsenal.PISTOL)
-	elif all == Arsenal.PRIMARY.size() + 1:
-		give(p, -1, Arsenal.PISTOL)
-	else:
-		give(p, Arsenal.PRIMARY[randi() % Arsenal.PRIMARY.size()], Arsenal.PISTOL)
+	var all: int = Arsenal.BY_RULE[clampi(int(game.rule("guns")), 0, Arsenal.BY_RULE.size() - 1)]
+	if all == -1:
+		all = int(_picks.get(p.peer_id, Arsenal.AK))
+	elif all == -2:
+		all = Arsenal.any()
+	give(p, all if all != Arsenal.PISTOL else -1, Arsenal.PISTOL)
 	p.grenades_left = int(game.rule("grenades"))
 	stand(p, at, yaw, first)
 
@@ -449,7 +461,8 @@ func tick(delta: float) -> void:
 ## Health comes back when nothing has hit for a while.
 func _mend(p: Node, delta: float, now: int) -> void:
 	var how := int(game.rule("heal"))
-	if how == 0 or p.health >= p.max_health or p.down or now - int(_hit_ms.get(p.peer_id, 0)) < int(MatchRules.HEAL_WAIT[how] * 1000.0):
+	var wait: float = MatchRules.HEAL_WAIT[how] * (PH.PERK_FRIEND_HEAL if Perks.has(p.perks, Perks.FRIEND) else 1.0)
+	if how == 0 or p.health >= p.max_health or p.down or now - int(_hit_ms.get(p.peer_id, 0)) < int(wait * 1000.0):
 		return
 	var owed: float = float(_heal.get(p.peer_id, 0.0)) + float(MatchRules.HEAL_RATE[how]) * delta * p.max_health / 100.0
 	if owed >= 5.0: # (in steps: it is synced)
@@ -608,12 +621,14 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 	if mag <= 0:
 		return
 	if p.reloading:
-		if gun != Arsenal.SHOTGUN:
+		if not Arsenal.by_shell(gun):
 			return
 		cancel_reload(p) # (the shells that are in are in)
 	var g := Arsenal.of(gun)
 	var now := Time.get_ticks_msec()
-	var cool := float(g["cool"]) * (PH.PERK_QUICK_FIRE if Perks.has(p.perks, Perks.QUICK) else 1.0)
+	var double := Perks.has(p.perks, Perks.DOUBLE)
+	var many := Arsenal.pellets(gun) > 1
+	var cool := float(g["cool"]) * (PH.PERK_DOUBLE_FIRE if double else 1.0)
 	var next := int(_next_ms.get([p.peer_id, gun], 0)) # (each gun by itself: the pistol need not wait for the sniper rifle's bolt)
 	if now < next - int(minf(PH.SHOT_JITTER_SLACK, cool * 0.5) * 1000.0):
 		return
@@ -625,8 +640,10 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 	if origin.distance_to(eye) > PH.MAX_SHOT_ORIGIN_OFFSET:
 		origin = eye
 	var ways := PackedVector3Array([dir])
-	if gun == Arsenal.SHOTGUN:
-		ways = _pellets(dir, float(g["hip"]))
+	if many:
+		ways = _pellets(dir, float(g["hip"]), Arsenal.pellets(gun))
+	if double and not g.has("burst"): # two for the price of one
+		ways.append_array(_pellets(dir, float(g["hip"]), ways.size()) if many else _pellets(dir, PH.PERK_DOUBLE_WIDE, 2).slice(1))
 	var back := rewind(p)
 	var ends := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -642,7 +659,7 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 		if r.has("who"):
 			var v: Node = r["who"]
 			var dist := origin.distance_to(r["at"])
-			var head: bool = r["head"] and (gun != Arsenal.SHOTGUN or dist < 8.0)
+			var head: bool = r["head"] and (not many or dist < 8.0)
 			var dmg := Arsenal.damage(gun, dist, head, r["high"], 1.1 if v.crouching else 1.78, p.is_better(gun))
 			var s: Array = struck.get_or_add(v, [0, false, r["at"]])
 			s[0] += dmg if head or not heads else 0
@@ -653,14 +670,14 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			var dist := origin.distance_to(r["at"])
 			var s: Array = beasts.get_or_add(id, [0, false, r["at"]])
 			if r["head"] or not heads:
-				s[0] += Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun))
+				s[0] += roundi(Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun)) * float(g.get("dead", 1.0)))
 			s[1] = s[1] or r["head"]
 			what = "z"
 		elif r.has("thing"):
 			var c: Object = r["thing"]
 			what = game._impact_group(c, r["at"])
 			if c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
-				game.tumble.shot(c, r["at"], way * Tumble.BULLET * (0.4 if gun == Arsenal.SHOTGUN else 1.0))
+				game.tumble.shot(c, r["at"], way * Tumble.BULLET * (0.4 if many else 1.0))
 		stuff.append(what)
 	_fx.rpc(p.peer_id, gun, ends, normals, stuff)
 	for v: Node in struck:
@@ -669,12 +686,30 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 	for id: int in beasts:
 		var s: Array = beasts[id]
 		horde.hurt(id, p, s[0], s[1], s[2], dir, float(g["power"]), gun)
+	if g.has("burst"):
+		_burst(p, ends[0] - dir * 0.12, gun, struck.keys(), beasts.keys())
 
 
-static func _pellets(dir: Vector3, spread: float) -> PackedVector3Array:
+## The ray gun's shot goes off where it lands: everybody near has their share, whoever it hit has had theirs.
+func _burst(p: Node, at: Vector3, gun: int, had: Array, dead: Array) -> void:
+	var g := Arsenal.of(gun)
+	var b: Array = g["burst"]
+	var times := 2.0 if p.is_better(gun) else 1.0
+	for q in game.all_players():
+		if not q.alive or had.has(q) or (q != p and not hurts(p, q)) or (q == p and Perks.has(p.perks, Perks.BOOM)):
+			continue
+		var middle: Vector3 = q.global_position + Vector3.UP * (0.6 if q.crouching else 0.95)
+		var d := maxf(at.distance_to(middle) - 0.35, 0.0)
+		if d < float(b[0]) and game._blast_reaches(at, [middle, middle + Vector3.UP * 0.6, middle - Vector3.UP * 0.5], null):
+			hurt(q, p, roundi(lerpf(float(b[1]), float(b[2]), d / float(b[0])) * times), {"gun": gun, "dir": (middle - at).normalized(), "power": 0.8, "at": middle, "how": "blast", "far": p.global_position.distance_to(middle)})
+	if mode == PH.Mode.ZOMBIES:
+		horde.burst(at, p, float(b[0]), float(b[1]) * float(g.get("dead", 1.0)) * times, gun, dead)
+
+
+## Where the pellets of one shot go (the first one is dead on).
+static func _pellets(dir: Vector3, spread: float, n: int) -> PackedVector3Array:
 	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	var out := PackedVector3Array([dir])
-	var n := int(Arsenal.of(Arsenal.SHOTGUN)["pellets"])
 	var turn := randf() * TAU
 	for i in n - 1: # two rings: never all in one corner
 		var a := turn + TAU * i / (n - 1)
@@ -893,6 +928,8 @@ func blast(pos: Vector3, by: Node) -> void:
 			continue
 		var dmg := lerpf(PH.FIGHT_GRENADE_DAMAGE, PH.FIGHT_GRENADE_EDGE, clampf((d - PH.FIGHT_GRENADE_NEAR) / (PH.FIGHT_GRENADE_RADIUS - PH.FIGHT_GRENADE_NEAR), 0.0, 1.0))
 		if q == by:
+			if Perks.has(q.perks, Perks.BOOM):
+				continue
 			dmg *= 0.6 if mode != PH.Mode.ZOMBIES else 0.25
 		hurt(q, by, roundi(dmg), {"gun": BY_GRENADE, "dir": (middle - pos).normalized(), "power": 1.0, "how": "blast"})
 	if mode == PH.Mode.ZOMBIES:
@@ -910,7 +947,7 @@ func start_reload(p: Node) -> void:
 	p.reloading = true
 	var seq := int(_load.get(p.peer_id, 0)) + 1
 	_load[p.peer_id] = seq
-	get_tree().create_timer(p.reload_takes() * (1.0 if gun != Arsenal.SHOTGUN else 1.15)).timeout.connect(_loaded.bind(p.peer_id, gun, seq))
+	get_tree().create_timer(p.reload_takes() * (1.0 if not Arsenal.by_shell(gun) else 1.15)).timeout.connect(_loaded.bind(p.peer_id, gun, seq))
 
 
 func cancel_reload(p: Node) -> void:
@@ -925,9 +962,10 @@ func _loaded(id: int, gun: int, seq: int) -> void:
 		return
 	var mag: int = p.mag_of(gun)
 	var spare: int = p.spare_of(gun)
-	var take := mini(p.mag_full(gun) - mag, spare) if gun != Arsenal.SHOTGUN else mini(1, spare)
+	var one := Arsenal.by_shell(gun)
+	var take := mini(p.mag_full(gun) - mag, spare) if not one else mini(1, spare)
 	p.set_rounds(gun, mag + take, spare - (take if int(game.rule("ammo")) == 0 else 0))
-	if gun == Arsenal.SHOTGUN and mag + take < p.mag_full(gun) and spare - take > 0:
+	if one and mag + take < p.mag_full(gun) and spare - take > 0:
 		get_tree().create_timer(p.reload_takes()).timeout.connect(_loaded.bind(id, gun, seq))
 		return
 	p.reloading = false
@@ -960,28 +998,56 @@ func use_pressed(p: Node) -> void:
 ## Our own shot, at once: flash, noise, the streak and what it does to the map (game.own_shot, for all the guns).
 func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 	var gun: int = p.weapon
-	var big := gun == Arsenal.SHOTGUN or gun == Arsenal.SNIPER
+	var big := loud(gun)
 	var muzzle: Vector3 = p.muzzle_position()
 	game._gun_sound(str(Arsenal.of(gun)["sound"]), origin, LOUD[gun])
+	_zap(p, gun, origin)
 	game._flash_close(muzzle, dir, big, p.ads_amount())
 	var shown := false
 	if mode == PH.Mode.ZOMBIES:
 		horde.look()
-	if gun != Arsenal.SHOTGUN:
+	if Arsenal.pellets(gun) == 1:
 		var r := ray(p, origin, dir, [])
-		Fx.tracer(game, muzzle, r["at"], TRACER[gun], 0.02 if gun == Arsenal.SNIPER else 0.011, 0.5 if gun == Arsenal.SNIPER else 0.0)
+		_trail(p, muzzle, r["at"], gun)
 		var near_one := false
 		for q in game.all_players(): # (the server will say whether that was somebody)
 			if q.alive and foes(p, q) and not LagComp.ray_person(origin, dir, q.global_position, q.crouching, 1.15).is_empty():
 				near_one = true
-		if r.has("thing") and not near_one:
+		if gun == Arsenal.RAYGUN:
+			GunFx.ray_burst(game, r["at"], r["normal"], RAY_BETTER if p.is_better(gun) else TRACER[gun], muzzle.distance_to(r["at"]) / GunFx.RAY_SPEED)
+		elif r.has("thing") and not near_one:
 			shown = true
 			GunFx.impact(game, r["at"], r["normal"], game._impact_group(r["thing"], r["at"]))
 	_own.append([Time.get_ticks_msec(), shown])
 
 
-const LOUD := [-6.0, -3.0, 0.0, -5.0, -7.0]
-const TRACER := [Color(1.0, 0.8, 0.35), Color(1.0, 0.75, 0.32), Color(1.0, 0.35, 0.25), Color(1.0, 0.85, 0.5), Color(1.0, 0.85, 0.45)]
+const LOUD := [-6.0, -3.0, 0.0, -5.0, -7.0, -6.5, -2.5, -5.0, -2.0, -4.0, -4.0]
+const TRACER := [Color(1.0, 0.8, 0.35), Color(1.0, 0.75, 0.32), Color(1.0, 0.35, 0.25), Color(1.0, 0.85, 0.5), Color(1.0, 0.85, 0.45), Color(1.0, 0.84, 0.45),
+	Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.28), Color(1.0, 0.85, 0.5), Color(1.0, 0.75, 0.32), Color(0.35, 1.0, 0.45)]
+const RAY_BETTER := Color(1.0, 0.25, 0.20) # the ray gun after the workbench
+var _zapped := {} # peer -> ms: when a gun of theirs out of the forge last crackled
+
+
+## A gun out of the forge crackles with its shots (not with every one of a fast gun: that would be one long hiss).
+func _zap(p: Node, gun: int, at: Vector3) -> void:
+	if not p.is_better(gun) or Time.get_ticks_msec() - int(_zapped.get(p.peer_id, -1000)) < 140:
+		return
+	_zapped[p.peer_id] = Time.get_ticks_msec()
+	Sfx.play_at(game, "forged_zap", at, LOUD[gun] - 8.0, 5.0)
+
+
+## A shot that is seen and heard more than most.
+static func loud(gun: int) -> bool:
+	return float(Arsenal.of(gun)["power"]) >= 0.55
+
+
+## What flies from the muzzle to where it hits.
+func _trail(p: Node, from: Vector3, to: Vector3, gun: int) -> void:
+	if gun == Arsenal.RAYGUN:
+		GunFx.ray(game, from, to, RAY_BETTER if p.is_better(gun) else TRACER[gun])
+		return
+	var slow := gun == Arsenal.SNIPER
+	Fx.tracer(game, from, to, TRACER[gun], 0.02 if slow else (0.008 if Arsenal.pellets(gun) > 1 else 0.011), 0.5 if slow else 0.0)
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -990,11 +1056,12 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 	if p == null or ends.is_empty():
 		return
 	game._log_shot(id, p.head.global_position, ends[0], "!" in stuff)
-	game.play.saw("shot", [id, ends[0], Array(ends) if gun == Arsenal.SHOTGUN else []])
+	var many := Arsenal.pellets(gun) > 1
+	game.play.saw("shot", [id, ends[0], Array(ends) if many else []])
 	if DisplayServer.get_name() == "headless":
 		return
 	var eye: Vector3 = p.head.global_position
-	var big := gun == Arsenal.SHOTGUN or gun == Arsenal.SNIPER
+	var big := loud(gun)
 	var ours := false
 	var shown := false
 	if p.is_multiplayer_authority():
@@ -1007,21 +1074,26 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 	p.gun_fired()
 	if not ours:
 		game._gun_sound(str(Arsenal.of(gun)["sound"]), eye, LOUD[gun])
-		Fx.muzzle_flash(game, from, (ends[0] - from).normalized(), 0.42 if big else 0.3, big)
+		_zap(p, gun, eye)
 		p.work_sound()
-		game._gun_smoke(from, 6 if big else 2)
-		game._eject_casing(p, Color(0.72, 0.16, 0.12) if gun == Arsenal.SHOTGUN else Color(0.85, 0.66, 0.3), 0.4, gun == Arsenal.SHOTGUN)
+		if gun != Arsenal.RAYGUN: # (no powder in that one)
+			Fx.muzzle_flash(game, from, (ends[0] - from).normalized(), 0.42 if big else 0.3, big)
+			game._gun_smoke(from, 6 if big else 2)
+			if gun != Arsenal.MAGNUM: # (its cases stay in the cylinder)
+				game._eject_casing(p, Color(0.72, 0.16, 0.12) if many else Color(0.85, 0.66, 0.3), 0.4, many)
 		_flyby(eye, ends[0])
 	for i in ends.size():
-		if not ours or gun == Arsenal.SHOTGUN:
-			Fx.tracer(game, from, ends[i], TRACER[gun], 0.02 if gun == Arsenal.SNIPER else (0.008 if gun == Arsenal.SHOTGUN else 0.011), 0.5 if gun == Arsenal.SNIPER else 0.0)
+		if not ours or many or i > 0:
+			_trail(p, from, ends[i], gun)
+		if gun == Arsenal.RAYGUN and not ours:
+			GunFx.ray_burst(game, ends[i], normals[i], RAY_BETTER if p.is_better(gun) else TRACER[gun], from.distance_to(ends[i]) / GunFx.RAY_SPEED)
 		MapSounds.shot(game, eye, ends[i])
 		var what := stuff[i]
 		if what == "!" or what == "z":
 			_flesh(ends[i], normals[i], what == "z", i == 0)
 			if what == "z":
 				horde.struck_at(ends[i], -normals[i])
-		elif what != "" and not shown:
+		elif what != "" and gun != Arsenal.RAYGUN and (not shown or i > 0):
 			GunFx.impact(game, ends[i], normals[i], what, i == 0)
 
 

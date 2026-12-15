@@ -5,6 +5,7 @@ extends RefCounted
 ## and legs it uses.
 
 const LIKES := [Arsenal.AK, Arsenal.SMG, Arsenal.SHOTGUN]
+const FORGE_PATIENCE := 4.0 # s: waiting by the forge for the gun
 
 var h: Horde
 var b: FightBrain
@@ -24,6 +25,7 @@ var _nade_t := 8.0
 var _dry := false # hardly a round left in any gun
 var _post := Vector3.INF
 var _post_t := 0.0
+var _dive_t := 0.0 # > 2.6: sliding, else s until the next one
 
 
 func _init(horde: Horde, brain: FightBrain) -> void:
@@ -111,9 +113,10 @@ func _shoot(s: Horde.Seen, delta: float) -> void:
 	b._aim_off = b._spread_noise(delta, d, s.vel.length() * 0.25) * 0.8
 	b._aim(at + s.vel * 0.04, delta, FightBrain.TURN[b.skill] * 1.1)
 	var gun: int = p.weapon
-	b.aim = d > 9.0 and gun != Arsenal.SHOTGUN
+	var many := Arsenal.pellets(gun) > 1
+	b.aim = d > 9.0 and not many
 	var reach := atan(0.30 / maxf(d, 0.5)) + deg_to_rad(p.spread_deg()) * 0.35
-	if gun == Arsenal.SHOTGUN:
+	if many:
 		reach = atan(0.55 / maxf(d, 0.5)) + 0.03
 	if d < PH.BASH_RANGE and b._bash_t <= 0.0 and (p.rounds_left() <= 0 or p.reloading):
 		b._bash_t = 0.9
@@ -121,7 +124,7 @@ func _shoot(s: Horde.Seen, delta: float) -> void:
 		return
 	b._bash_t = maxf(b._bash_t - delta, 0.0)
 	b._rest = maxf(b._rest - delta, 0.0)
-	if b._rest > 0.0 or _at_t < [0.5, 0.3, 0.16][b.skill] or b._aim_error(at) > reach * 1.6 or (gun == Arsenal.SHOTGUN and d > 12.0):
+	if b._rest > 0.0 or _at_t < [0.5, 0.3, 0.16][b.skill] or b._aim_error(at) > reach * 1.6 or (many and d > 12.0) or (Arsenal.of(gun).has("burst") and d < 2.6 and not Perks.has(p.perks, Perks.BOOM)):
 		return
 	b.shoot = true
 	b._pull += delta
@@ -130,7 +133,7 @@ func _shoot(s: Horde.Seen, delta: float) -> void:
 			b._pull = 0.0
 			b._rest = b._rng.randf_range(0.12, 0.3)
 	else:
-		b._rest = [0.24, 0.13, 0.06][b.skill] if gun == Arsenal.PISTOL else 0.05
+		b._rest = [0.24, 0.13, 0.06][b.skill] if float(Arsenal.of(gun)["cool"]) < 0.3 else 0.05
 
 
 func _turn_to_sound(delta: float) -> void:
@@ -232,6 +235,34 @@ func _run(delta: float) -> void:
 	var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * _way
 	p._bot_move = Vector2(local.x, local.z)
 	b.sprint = _at == 0 or p.reloading
+	if Perks.has(p.perks, Perks.BOOM): # right through them, on its knees
+		_dive(delta)
+
+
+## With a Ginger Boom: a run at the nearest crowd, and a slide into it.
+func _dive(delta: float) -> void:
+	_dive_t -= delta
+	if _dive_t > 0.0:
+		b.crouch = _dive_t > 2.6
+		if b.crouch:
+			p._bot_move = Vector2(0, -1)
+		return
+	var best := Vector3.INF
+	var near := 7.0
+	for s: Horde.Seen in h.seen.values():
+		var d: float = s.at.distance_to(p.global_position)
+		if d > 2.2 and d < near and b._clear(b._eye(), s.at + Vector3.UP * 1.2, [p.get_rid()]):
+			near = d
+			best = s.at
+	if best == Vector3.INF:
+		return
+	b._look_at(best + Vector3.UP * 1.1, delta, 1.0)
+	p._bot_move = Vector2(0, -1)
+	b.sprint = true
+	b.shoot = false
+	b.aim = false
+	if near < 4.2 and p.gunner.sprinting:
+		_dive_t = 3.4
 
 
 func _fetch(delta: float, game: Node, near: float) -> bool:
@@ -291,8 +322,15 @@ func _shop(delta: float, game: Node, near: float) -> bool:
 	if s.near(p) == _errand and _press_t <= 0.0:
 		_press_t = 0.5
 		var o := s._offer(p, kind, i)
+		var bought := false
 		if o[2] and p.cash >= int(o[0]):
 			s.use_pressed(p)
+			bought = true
+		# (who gave the forge a gun waits by it till it comes out again)
+		var mine: bool = kind == HordeShop.BENCH and (bought and s.forge.is_empty() or not s.forge.is_empty() and s.forge[0] == p.peer_id)
+		if mine:
+			_errand_t = maxf(_errand_t, FORGE_PATIENCE)
+		elif bought:
 			if kind != HordeShop.BOX or not s.box.is_empty():
 				_errand = []
 		elif kind != HordeShop.BOX or s.box.is_empty() or s.box[0] != p.peer_id:
@@ -329,6 +367,8 @@ func _can_reach(i: int) -> bool:
 
 func _wish() -> Array:
 	var cash: int = p.cash
+	if not h.shop.forge.is_empty() and h.shop.forge[0] == p.peer_id and _can_reach(_thing(HordePlan.BENCH)): # (its gun is in the forge)
+		return [HordeShop.BENCH, _thing(HordePlan.BENCH)]
 	var main: int = p.gun_a if p.gun_a != Arsenal.PISTOL and p.gun_a >= 0 else (p.gun_b if p.gun_b != Arsenal.PISTOL else -1)
 	if main < 0: # a real gun first
 		var best := -1
@@ -348,11 +388,14 @@ func _wish() -> Array:
 				return [HordeShop.GUN, i]
 			if cash >= int(HordePlan.PRICES[HordePlan.CRATE]) and h.shop.box.is_empty() and _can_reach(_thing(HordePlan.CRATE)):
 				return [HordeShop.BOX, _thing(HordePlan.CRATE)]
-		for n: int in [Perks.TOUGH, Perks.QUICK, Perks.FRIEND, Perks.LEGS]:
+		for n: int in [Perks.TOUGH, Perks.QUICK, Perks.DOUBLE, Perks.FRIEND, Perks.LEGS, Perks.BOOM]:
 			var i := _thing(HordePlan.DRINK + n)
-			if not Perks.has(p.perks, n) and cash >= int(Perks.LIST[n][2]) and _can_reach(i):
+			if i < 0:
+				continue
+			var o := h.shop._offer(p, HordeShop.DRINK, i)
+			if bool(o[2]) and cash >= int(o[0]) and _can_reach(i):
 				return [HordeShop.DRINK, i]
-		if cash >= int(HordePlan.PRICES[HordePlan.BENCH]) and not p.is_better(main) and p.weapon == main and _can_reach(_thing(HordePlan.BENCH)):
+		if cash >= int(HordePlan.PRICES[HordePlan.BENCH]) and not p.is_better(main) and p.weapon == main and h.shop.forge.is_empty() and _can_reach(_thing(HordePlan.BENCH)):
 			return [HordeShop.BENCH, _thing(HordePlan.BENCH)]
 	# a way to somewhere new (the people decide where to when they are there to do it)
 	var plan := h.shop._plan()

@@ -244,24 +244,26 @@ func _fight(delta: float, game: Node) -> void:
 	var ready: bool = _foe_t > REACT[skill] * (0.6 if d < 7.0 else 1.0)
 	# the gun for the distance
 	var left: int = p.rounds_left()
+	var many := Arsenal.pellets(gun) > 1
+	var scoped := Arsenal.scoped(gun)
 	if left <= 0 and d < 13.0 and gun != Arsenal.PISTOL and p.mag_of(Arsenal.PISTOL) > 0:
 		p.gunner.take(Arsenal.PISTOL)
-	elif gun == Arsenal.SNIPER and d < 6.5 and p.mag_of(Arsenal.PISTOL) > 0:
+	elif scoped and d < 6.5 and p.mag_of(Arsenal.PISTOL) > 0:
 		p.gunner.take(Arsenal.PISTOL)
-	elif gun == Arsenal.PISTOL and d > 12.0 and p.gun_a >= 0 and p.mag_of(p.gun_a) > 0 and p.gun_a != Arsenal.SHOTGUN:
+	elif gun == Arsenal.PISTOL and d > 12.0 and p.gun_a >= 0 and p.mag_of(p.gun_a) > 0 and Arsenal.pellets(p.gun_a) == 1:
 		p.gunner.take(p.gun_a)
-	aim = d > (7.0 if gun != Arsenal.SNIPER else 4.0) and gun != Arsenal.SHOTGUN and (d > 11.0 or _foe_t > 0.5)
+	aim = d > (7.0 if not scoped else 4.0) and not many and (d > 11.0 or _foe_t > 0.5)
 	# the trigger
 	if d < PH.BASH_RANGE * 0.85 and _bash_t <= 0.0 and ready and (left <= 0 or _rng.randf() < 0.02 + 0.02 * skill):
 		_bash_t = 1.2
 		p.gunner.bash()
 	var reach := atan(0.34 / maxf(d, 0.5)) + deg_to_rad(p.spread_deg()) * 0.4
-	if gun == Arsenal.SHOTGUN:
+	if many:
 		reach = atan(0.6 / maxf(d, 0.5)) + 0.03
 	if _rest > 0.0:
 		_rest -= delta
-	elif ready and off < reach * 1.5 and _foe_gone < 0.2 and not (gun == Arsenal.SHOTGUN and d > 13.0) \
-			and not (gun == Arsenal.SNIPER and d > 4.0 and p.gunner.ads < 0.97) and not _mate_in_the_way(d):
+	elif ready and off < reach * 1.5 and _foe_gone < 0.2 and not (many and d > 13.0) and not (g.has("burst") and d < 3.4) \
+			and not (scoped and d > 4.0 and p.gunner.ads < 0.97) and not _mate_in_the_way(d):
 		shoot = true
 		_pull += delta
 		var burst := 0.55 if d > 22.0 else (0.9 if d > 12.0 else 2.5)
@@ -269,7 +271,7 @@ func _fight(delta: float, game: Node) -> void:
 			_pull = 0.0
 			_rest = _rng.randf_range(0.18, 0.4)
 		elif not bool(g["auto"]):
-			_rest = [0.22, 0.12, 0.04][skill] if gun == Arsenal.PISTOL else 0.05
+			_rest = [0.22, 0.12, 0.04][skill] if float(g["cool"]) < 0.3 else 0.05
 	else:
 		_pull = 0.0
 	# the legs
@@ -277,7 +279,7 @@ func _fight(delta: float, game: Node) -> void:
 	if _side_t <= 0.0:
 		_side_t = _rng.randf_range(0.45, 1.25)
 		_side = -_side if _rng.randf() < 0.75 else _side
-	var like: float = [15.0, 4.5, 28.0, 10.0, 7.5][gun]
+	var like: float = [15.0, 4.5, 28.0, 10.0, 7.5, 18.0, 25.0, 14.0, 10.0, 5.0, 11.0][gun]
 	var hurt: bool = p.health < 38 and _foe.health > p.health and skill > 0
 	if hurt and _hide_t <= 0.0 and _goal == Vector3.INF:
 		var cover := _cover_from_eye(_foe.global_position + Vector3.UP * 1.5)
@@ -292,7 +294,7 @@ func _fight(delta: float, game: Node) -> void:
 	to.y = 0.0
 	var way := to.normalized()
 	var side := Vector3(-way.z, 0, way.x) * _side
-	var go := side * (1.0 if gun != Arsenal.SNIPER or not aim else 0.35)
+	var go := side * (1.0 if not scoped or not aim else 0.35)
 	if d > like * 1.35:
 		go += way * 0.9
 	elif d < like * 0.55:

@@ -103,7 +103,7 @@ the clients go back to the main menu with a "Lost connection" message.
 | | |
 |---|---|
 | Left / right click | shoot / aim |
-| 1-4 | before a fight and while you are out: your gun for the next life (AK-47, SMG, shotgun, sniper rifle) - in the fight: 1 / 2 your guns |
+| 1-0 | before a fight and while you are out: your gun for the next life (AK-47, carbine, SMG, machine gun, shotgun, auto shotgun, marksman rifle, sniper rifle, magnum, ray gun) - in the fight: 1 / 2 your guns |
 | Q / mouse wheel | the other gun |
 | R | reload |
 | F | hit with the gun - from behind one blow is enough |
@@ -122,9 +122,11 @@ the clients go back to the main menu with a "Lost connection" message.
 - You start with a pistol and 500 points. Every hit and every kill pays, heads and blows with the gun most of all.
 - **Boards** block the ways to other rooms. Pay once and everybody can go through.
 - **Guns** hang on the walls (800 to 1600 points); at the same place you buy rounds for half of that (more once the gun is improved). The **crate** (950) gives you any gun, sometimes a
-  better one. The **workbench** (4000) makes the gun in your hands twice as strong.
-- **Drinks:** Tough Tea (twice the health), Quick Cola (faster reloads and shots), Runner's Fizz (faster legs), Buddy Juice (quick revives, and one for yourself
-  when you are alone). They last until you go down.
+  better one. The **Gun Forge** (4000) takes the gun in your hands, hammers it and gives it back twice as strong, with a new name and a moving, glowing skin
+  of its own on every map: come back for it within 15 s.
+- **Drinks**, each from its own singing machine, four at once at most, until you go down: **Tough Tea** (2500: two and a half times the health), **Quick Cola** (3000: reload
+  twice as fast), **Double Shot** (2000: every shot is two, and they come a third faster), **Runner's Fizz** (2000: faster legs), **Buddy Juice** (1500: quicker revives and
+  healing; alone it costs 500 and gets you up again, three times at most), **Ginger Boom** (2000: your own blasts do nothing to you, and a slide into the dead goes off).
 - **Green presents** that the dead leave behind: full ammo, one shot kills, double points, boom, all well again. Run through them.
 - Down? You can still shoot with the pistol. A friend holds E next to you to get you up. After 35 seconds you are out until the wave is beaten.
 - Watch out for the runners, for the nurse whose scream drives the others wild, and for what comes every fifth wave.

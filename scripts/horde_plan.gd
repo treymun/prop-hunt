@@ -27,24 +27,30 @@ const DOORS := [
 		[Vector3(-13, 0, 20), 2.0, "x", 1000, "the school yard"], [Vector3(24, 0, 0), 4.0, "z", 1000, "the school yard"]],
 ]
 
-const CRATE := 10
-const BENCH := 11
-const DRINK := 20 # + Perks
+const CRATE := 90 # (below it: the guns, Arsenal)
+const BENCH := 91
+const DRINK := 100 # + Perks
 
 ## [what (a gun's number: it hangs on the wall; CRATE, BENCH, DRINK + n), the room, near where (Vector3, optional)].
 const THINGS := [
 	[[4, "Rec corridor"], [1, "Tool crib"], [0, "Packing bay"], [2, "Loading dock"], [CRATE, "Main hall", Vector3(0, 0, 29)], [BENCH, "Storage room"],
-		[DRINK, "Break room"], [DRINK + 1, "Meeting room"], [DRINK + 2, "Hunter staging"], [DRINK + 3, "Rec corridor"]],
+		[DRINK, "Break room"], [DRINK + 1, "Meeting room"], [DRINK + 2, "Hunter staging"], [DRINK + 3, "Rec corridor"],
+		[DRINK + 4, "PPE store|Cleaner's store|Packing bay"], [DRINK + 5, "Drivers' room|Shift office|First aid room"]],
 	[[4, "West corridor"], [1, "East corridor"], [0, "Cubicle farm"], [2, "Lounge"], [CRATE, "Cubicle farm"], [BENCH, "IT office"],
-		[DRINK, "Break room"], [DRINK + 1, "Games room"], [DRINK + 2, "Locker room"], [DRINK + 3, "Reception"]],
+		[DRINK, "Break room"], [DRINK + 1, "Games room"], [DRINK + 2, "Locker room"], [DRINK + 3, "Reception"],
+		[DRINK + 4, "Library|Records room"], [DRINK + 5, "Server room|Records room"]],
 	[[4, "Hallway"], [1, "Garage|Mudroom|Storage room"], [0, "Living room|Home office|Den"], [2, "Upstairs landing"], [CRATE, "Back garden", Vector3(-4, 0, -10.6)], [BENCH, "Front garden", Vector3(5, 0, 17.6)],
-		[DRINK, "Kitchen|Utility room|Dining room|Garden"], [DRINK + 1, "Family room|Main bedroom"], [DRINK + 2, "Back garden", Vector3(6, 0, -10.6)], [DRINK + 3, "Garage|Hallway"]],
+		[DRINK, "Kitchen|Utility room|Dining room|Garden"], [DRINK + 1, "Family room|Main bedroom|Games room|Spare bedroom"], [DRINK + 2, "Back garden", Vector3(6, 0, -10.6)], [DRINK + 3, "Garage|Hallway"],
+		[DRINK + 4, "Den|Home office|Snug|Playroom"], [DRINK + 5, "Home cinema|Teen bedroom|Study"]],
 	[[4, "Bakery & deli", Vector3(21.7, 1.45, -2.4)], [1, "Produce"], [0, "Storage room|Staff room|Manager's office"], [2, "Car park", Vector3(4.5, 0, 18.4)], [CRATE, "Dairy aisle"], [BENCH, "Service alley", Vector3(2, 0, -18.6)],
-		[DRINK, "Staff room"], [DRINK + 1, "Manager's office"], [DRINK + 2, "Car park", Vector3(12, 0, 18.6)], [DRINK + 3, "Bakery & deli", Vector3(17, 0, -11.6)]],
+		[DRINK, "Staff room"], [DRINK + 1, "Manager's office"], [DRINK + 2, "Car park", Vector3(12, 0, 18.6)], [DRINK + 3, "Bakery & deli", Vector3(17, 0, -11.6)],
+		[DRINK + 4, "Customer service|Dairy aisle"], [DRINK + 5, "Storage room|Freezer aisle"]],
 	[[4, "North lawn"], [1, "Toilet block"], [0, "Maintenance yard"], [2, "Picnic lawn"], [CRATE, "Garden beds", Vector3(-19.5, 0, 21.8), 0.0], [BENCH, "Maintenance yard"],
-		[DRINK, "Toilet block"], [DRINK + 1, "Sports court", Vector3(20.4, 0, 1.2), 0.0], [DRINK + 2, "Duck pond", Vector3(14.6, 0, 24.5), 0.0], [DRINK + 3, "North lawn"]],
+		[DRINK, "Toilet block"], [DRINK + 1, "Sports court", Vector3(20.4, 0, 1.2), 0.0], [DRINK + 2, "Duck pond", Vector3(14.6, 0, 24.5), 0.0], [DRINK + 3, "North lawn"],
+		[DRINK + 4, "Picnic lawn|Family picnic"], [DRINK + 5, "Maintenance yard|Rose garden"]],
 	[[4, "Hallway"], [1, "Girls' toilets"], [0, "Cafeteria"], [2, "Classroom B"], [CRATE, "Gym"], [BENCH, "Library|Computer lab|Art room|Classroom A"],
-		[DRINK, "Staff room"], [DRINK + 1, "Gym"], [DRINK + 2, "School yard", Vector3(0, 0, 20.6)], [DRINK + 3, "Entrance lobby|Hallway"]],
+		[DRINK, "Staff room"], [DRINK + 1, "Gym"], [DRINK + 2, "School yard", Vector3(0, 0, 20.6)], [DRINK + 3, "Entrance lobby|Hallway"],
+		[DRINK + 4, "Computer lab|Music room|Classroom A"], [DRINK + 5, "Cafeteria|Kitchen|Science prep"]],
 ]
 
 ## Gaps between furniture a person squeezes through but the walking floor is too coarse for: [one side, the other], found with
@@ -63,7 +69,7 @@ const GAPS := [
 ]
 const LEAP_FAR := 6.5 # m the dead jump onto whatever somebody is hiding on...
 const LEAP_HIGH := 4.2 # ...and how high
-const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.9, 0.8)}
+const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.66, 0.86)} # (BENCH: the forge, 1.31.0)
 const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, CRATE: 950, BENCH: 4000}
 
 

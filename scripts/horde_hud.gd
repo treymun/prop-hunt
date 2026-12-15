@@ -114,7 +114,7 @@ static func _drinks(h: FightHud, me: Node) -> void:
 		x += 42.0
 
 
-## What the drink does, as a small drawing: a heart, two arrows, a shoe, two heads.
+## What the drink does, as a small drawing: a heart, two arrows, a shoe, two heads, two bullets, a blast.
 static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 	match which:
 		Perks.TOUGH:
@@ -130,6 +130,16 @@ static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 			for k: float in [-5.0, 5.0]:
 				h.draw_circle(c + Vector2(k, -4), 3.2, ink)
 				h.draw_rect(Rect2(c + Vector2(k - 4, 0), Vector2(8, 7)), ink)
+		Perks.DOUBLE:
+			for k: float in [-4.6, 4.6]:
+				h.draw_circle(c + Vector2(k, -3.6), 3.0, ink)
+				h.draw_rect(Rect2(c + Vector2(k - 3, -3.6), Vector2(6, 7.6)), ink)
+				h.draw_rect(Rect2(c + Vector2(k - 3.6, 5.2), Vector2(7.2, 2.6)), ink)
+		Perks.BOOM:
+			var star := PackedVector2Array()
+			for k in 16:
+				star.append(c + Vector2.from_angle(TAU * k / 16.0) * (9.5 if k % 2 == 0 else 4.8))
+			h.draw_colored_polygon(star, ink)
 
 
 ## How much of the lower left is taken (the chat goes above it).

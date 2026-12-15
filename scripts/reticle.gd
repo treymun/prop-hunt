@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		var fast: bool = Vector2(p.velocity.x, p.velocity.z).length() > 7.0 and p._since_shot > 0.45
 		if fight and p.gunner != null:
 			fast = p.gunner.sprinting
-		_takes = PH.AK_RELOAD_TIME if not fight else p.reload_takes() * (1.0 if p.weapon != Arsenal.SHOTGUN else float(maxi(p.mag_full(p.weapon) - p.mag_of(p.weapon), 1)))
+		_takes = PH.AK_RELOAD_TIME if not fight else p.reload_takes() * (1.0 if not Arsenal.by_shell(p.weapon) else float(maxi(p.mag_full(p.weapon) - p.mag_of(p.weapon), 1)))
 		_solid = lerpf(_solid, 0.0 if p.reloading else (0.35 if fast else 1.0), 1.0 - exp(-delta * 12.0))
 		_reload = minf(_reload + delta, _takes) if p.reloading and _reload >= 0.0 else (0.0 if p.reloading else -1.0)
 	var busy := on or _hit >= 0.0
@@ -105,7 +105,7 @@ func _draw() -> void:
 		draw_circle(c, 2.2 * maxf(big, 0.8), OUTLINE)
 		draw_circle(c, 1.4 * maxf(big, 0.8), color)
 		if _solid > 0.02:
-			if demo == 1 or (there and p.weapon == 1 and not armed):
+			if demo == 1 or (there and Arsenal.pellets(p.weapon) > 1 and not armed):
 				for i in 4: # the ring the pellets stay in
 					var t := i * PI * 0.5 + PI * 0.25
 					draw_arc(c, _gap, t - 0.42, t + 0.42, 18, Color(OUTLINE, OUTLINE.a * _solid), w + 2.0, true)

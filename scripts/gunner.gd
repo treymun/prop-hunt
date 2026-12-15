@@ -29,7 +29,7 @@ var _ready_ms := {} # gun that was put away -> when its next shot is due
 func _init(player: Node, g: Node) -> void:
 	p = player
 	game = g
-	pick = clampi(Settings.fight_gun, 0, Arsenal.COUNT - 1)
+	pick = Settings.fight_gun if Arsenal.PRIMARY.has(Settings.fight_gun) else Arsenal.AK
 	if Net.args.has("gun"): # test hook: --gun=sniper
 		for i in Arsenal.COUNT:
 			if str(Arsenal.of(i)["sound"]) == str(Net.args["gun"]):
@@ -54,6 +54,11 @@ func fresh() -> void:
 
 func stats() -> Dictionary:
 	return Arsenal.of(p.weapon)
+
+
+## Shots and changes follow faster on each other.
+func _double() -> bool:
+	return Perks.has(p.perks, Perks.DOUBLE)
 
 
 func _quick() -> bool:
@@ -97,7 +102,7 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 	elif p.crouching:
 		speed *= 0.55
 	if ads > 0.0:
-		speed *= lerpf(1.0, 0.45 if p.weapon == Arsenal.SNIPER else 0.62, ads)
+		speed *= lerpf(1.0, 0.45 if Arsenal.scoped(p.weapon) else 0.62, ads)
 	if game.fight.mode == PH.Mode.ZOMBIES: # (nobody walks through the dead)
 		return game.fight.horde.round_them(p, dir * speed)
 	return dir * speed
@@ -148,9 +153,10 @@ func tick(delta: float) -> void:
 	if not pull:
 		_let_go = true
 	var left := rounds_left()
-	var busy: bool = p.reloading and p.weapon != Arsenal.SHOTGUN
+	var one := Arsenal.by_shell(p.weapon)
+	var busy: bool = p.reloading and not one
 	if pull and live and (bool(g["auto"]) or _let_go or p.brain != null):
-		if left > 0 and not busy and p._fire_cd <= 0.0 and _ready_in <= 0.0 and _bashing <= 0.0 and (_asked <= 0.0 or p.weapon == Arsenal.SHOTGUN):
+		if left > 0 and not busy and p._fire_cd <= 0.0 and _ready_in <= 0.0 and _bashing <= 0.0 and (_asked <= 0.0 or one):
 			_fire(g)
 			_let_go = false
 		elif left <= 0 and not p.reloading and _asked <= 0.0 and p._fire_cd <= 0.0:
@@ -168,7 +174,7 @@ func tick(delta: float) -> void:
 	if eye != p.aiming:
 		p.aiming = eye
 		Sfx.play_ui(p, "ads", -10.0)
-	var scope: bool = p.weapon == Arsenal.SNIPER and eye and ads > 0.86
+	var scope: bool = Arsenal.scoped(p.weapon) and eye and ads > 0.86
 	if scope != p.zoomed:
 		p.zoomed = scope
 		if scope:
@@ -176,13 +182,13 @@ func tick(delta: float) -> void:
 
 
 func _fire(g: Dictionary) -> void:
-	p._fire_cd = float(g["cool"]) * (PH.PERK_QUICK_FIRE if _quick() else 1.0)
+	p._fire_cd = float(g["cool"]) * (PH.PERK_DOUBLE_FIRE if _double() else 1.0)
 	var gun: int = p.weapon
 	var eased := amount()
 	var b: Basis = p.camera.global_transform.basis
 	var origin: Vector3 = p.camera.global_position
 	var dir := -b.z
-	if gun != Arsenal.SHOTGUN: # (where its pellets go the server rolls)
+	if Arsenal.pellets(gun) == 1: # (where pellets go the server rolls)
 		var cone := tan(deg_to_rad(spread_deg()))
 		var ang := randf() * TAU
 		var r := sqrt(randf()) * cone
@@ -202,7 +208,7 @@ func _fire(g: Dictionary) -> void:
 	if p.hands:
 		p.hands.fired()
 		p.work_sound()
-		if rounds_left() <= 5 and gun != Arsenal.SNIPER and gun != Arsenal.SHOTGUN:
+		if rounds_left() <= 5 and int(g["mag"]) > 8 and Arsenal.pellets(gun) == 1:
 			Sfx.play_ui(p, "dry", -15.0)
 	if DisplayServer.get_name() != "headless":
 		game.fight.own_shot(p, origin, dir)
@@ -222,7 +228,7 @@ func _fall_back() -> void:
 ## The spread cone now, in degrees.
 func spread_deg() -> float:
 	var g := stats()
-	if p.weapon == Arsenal.SHOTGUN:
+	if Arsenal.pellets(p.weapon) > 1:
 		return float(g["hip"]) * lerpf(1.0, float(g["aim"]), amount())
 	var s := float(g["hip"])
 	s += float(g["walk"]) * clampf(Vector2(p.velocity.x, p.velocity.z).length() / PH.FIGHT_SPRINT, 0.0, 1.0)
@@ -230,7 +236,7 @@ func spread_deg() -> float:
 		s += float(g["air"])
 	if p.crouching:
 		s *= 0.75
-	if p.weapon == Arsenal.SNIPER: # dead straight only once the eye is at the scope
+	if Arsenal.scoped(p.weapon): # dead straight only once the eye is at the scope
 		return s * (1.0 - smoothstep(0.75, 0.97, ads))
 	return s * lerpf(1.0, float(g["aim"]), amount()) + _bloom * lerpf(1.0, 0.45, amount())
 
@@ -268,7 +274,7 @@ func view(delta: float) -> float:
 	ads = move_toward(ads, 1.0 if p.aiming else 0.0, delta / takes)
 	if p.zoomed:
 		return Settings.fov * float(g["zoom"])
-	var fov := lerpf(Settings.fov, Settings.fov * (0.8 if p.weapon == Arsenal.SNIPER else float(g["zoom"])), amount())
+	var fov := lerpf(Settings.fov, Settings.fov * (0.8 if Arsenal.scoped(p.weapon) else float(g["zoom"])), amount())
 	return fov + (4.0 if sprinting and not p.down else 0.0)
 
 

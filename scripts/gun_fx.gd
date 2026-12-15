@@ -20,6 +20,91 @@ static var _hole_tex := {}
 static var _cases := {} # false = cartridge case, true = shotgun shell
 
 
+const RAY_SPEED := 85.0 # m/s: how fast the ray gun's light is seen to fly (what it does is decided at once)
+
+
+## The ray gun's shot: a glowing bolt with rings round it that flies to where it hits.
+static func ray(parent: Node, from: Vector3, to: Vector3, color: Color) -> void:
+	if Fx.off():
+		return
+	var long := from.distance_to(to)
+	if long < 0.5:
+		return
+	var way := (to - from) / long
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.99 else Vector3.UP), from)
+	for part: Array in [["core", 0.030, 0.46, color.lerp(Color.WHITE, 0.72), 5.0], ["glow", 0.085, 0.70, color, 1.6]]:
+		var mi := MeshInstance3D.new()
+		var c := CapsuleMesh.new()
+		c.radius = part[1]
+		c.height = part[2]
+		c.radial_segments = 16
+		c.rings = 4
+		mi.mesh = c
+		mi.rotation.x = PI * 0.5
+		mi.material_override = _light_stuff(part[3], part[4], part[0] == "glow")
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	for i in 3:
+		var ring := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.075 + i * 0.022
+		t.outer_radius = t.inner_radius + 0.014
+		t.rings = 24
+		t.ring_segments = 8
+		ring.mesh = t
+		ring.rotation.x = PI * 0.5
+		ring.position.z = 0.10 + i * 0.15
+		ring.material_override = _light_stuff(color, 2.4 - i * 0.6, true)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring)
+	var l := OmniLight3D.new()
+	l.light_color = color
+	l.light_energy = 2.6
+	l.omni_range = 4.5
+	root.add_child(l)
+	var tw := root.create_tween()
+	tw.tween_property(root, "global_position", to, long / RAY_SPEED)
+	tw.tween_callback(root.queue_free)
+
+
+## ...and what it does there, after `wait` s.
+static func ray_burst(parent: Node, at: Vector3, normal: Vector3, color: Color, wait: float) -> void:
+	var go := func() -> void:
+		Sfx.play_at(parent, "ray_hit", at, -2.0, 14.0)
+		if Fx.off():
+			return
+		var p := at + normal * 0.08
+		Fx.light(parent, p + normal * 0.25, color, 7.0, 7.0, 0.32)
+		Fx.ring(parent, p, Color(color, 0.85), 1.5, 0.34, 0.16)
+		Fx.emit(parent, p, Fx.bit_mesh("spark"), {"amount": 22, "life": 0.45, "dir": normal, "spread": 80.0, "vel": Vector2(2.0, 8.0), "align": true,
+			"ramp": [color.lerp(Color.WHITE, 0.7) * 2.0, color * 1.6, Color(color, 0.0)]})
+		Fx.emit(parent, p, Fx.quad("smoke"), {"amount": 7, "life": 0.7, "dir": normal, "spread": 70.0, "vel": Vector2(0.4, 2.0), "damp": 2.2, "grav": Vector3(0, 0.6, 0),
+			"scale": Vector2(0.35, 0.75), "grow": Vector2(0.5, 1.8), "exact": true, "ramp": [Color(color, 0.55), Color(color.darkened(0.35), 0.30), Color(color.darkened(0.5), 0.0)]})
+	if wait < 0.02:
+		go.call()
+	else:
+		parent.get_tree().create_timer(wait).timeout.connect(go)
+
+
+static var _lights := {}
+
+
+static func _light_stuff(color: Color, strength: float, soft: bool) -> StandardMaterial3D:
+	var key := [color, strength, soft]
+	if not _lights.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(color.r * strength, color.g * strength, color.b * strength, 0.5 if soft else 1.0)
+		m.disable_fog = true
+		if soft:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_lights[key] = m
+	return _lights[key]
+
+
 static func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 

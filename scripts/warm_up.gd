@@ -9,10 +9,11 @@ extends SubViewport
 const SIDE := 96 # pixels
 const PICTURES := 4 # how many are drawn of it
 
-static var _done := "" # the graphics settings it was done for
+static var _done := "" # the graphics settings and guns it was done for
 static var _kinds := {} # what may go see-through: the kinds of surface seen so far
 
 var _all := false
+var _guns: Array = []
 var _n := 0
 
 
@@ -21,8 +22,14 @@ static func run(game: Node3D) -> void:
 	if Fx.off() or Net.args.has("no-warm-up"):
 		return
 	var real := game.get_viewport()
+	var guns: Array = game.fight.guns_about()
+	Weapons.keep(guns)
 	var key := str([Materials.quality(), real.msaa_3d, real.use_hdr_2d])
+	if guns.size() > Arsenal.PROP_HUNT.size():
+		key += " and all guns"
+		Sfx.ready_for_guns()
 	var w := WarmUp.new()
+	w._guns = guns
 	w.name = "WarmUp"
 	w._all = key != _done
 	if w._all:
@@ -56,7 +63,7 @@ func _ready() -> void:
 		queue_free()
 
 
-static func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
+func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 	# a fallen body fades away, and somebody half see-through is another surface than the person before
 	for i in 3:
 		var b := PropLibrary.make_lobby_visual(i)
@@ -69,7 +76,7 @@ static func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 		stage.add_child(hat)
 		hat.position = Vector3(signf(which - 2) * 0.3, 1.7, 0.5)
 	for which in 2:
-		for g: Node3D in range(Arsenal.COUNT).map(func(k: int) -> Node3D: return Weapons.make(k, true)):
+		for g: Node3D in _guns.map(func(k: int) -> Node3D: return Weapons.make(k, true)):
 			stage.add_child(g)
 			g.position = Vector3(which - 0.5, 0.9, 0.5)
 			Weapons.paint(g, which)
@@ -77,8 +84,9 @@ static func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 		var gun := ViewGun.new()
 		cam.add_child(gun)
 		gun.dress(which)
-		for g: Node3D in gun.guns:
-			g.visible = true
+		for k: int in _guns:
+			gun.have(k)
+			gun.guns[k].visible = true
 		if which == 0: # in everybody's hands
 			for look: String in ["tee", "tie", "laststand"]:
 				var arms := ViewArms.make_arms(look)

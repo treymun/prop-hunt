@@ -83,8 +83,15 @@ func _check_catalog() -> void:
 					for mat in PropFeel.MATERIALS.keys() + ["metal"]: # metal = in no list
 						used["break_" + str(mat)] = true
 				elif kind == "_distant": # game._gun_sound: kind + "_distant"
-					for g in ["ak", "shotgun", "sniper"]:
-						used[g + "_distant"] = true
+					for g: Dictionary in Arsenal.GUNS:
+						used[str(g["sound"]) + "_distant"] = true
+						used[str(g["sound"])] = true
+					for list: Array in Arsenal.FOLEY: # (player.reloading plays them from there)
+						for step: Array in list:
+							used[str(step[1])] = true
+				elif kind == "jingle_" or kind == "sting_": # HordeShop: + Perks.key
+					for d: Array in Perks.LIST:
+						used[kind + str(d[4])] = true
 				else:
 					used[kind] = true
 	for g in PH.STEP_SURFACE.values(): # player._footsteps builds "step_" + group

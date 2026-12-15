@@ -230,10 +230,61 @@ const BOLT_AXIS := Vector3(0, 0.045, 0) # the bolt turns about the middle of the
 const BOLT_KNOB := Vector3(0.065, 0.0095, 0.034) # the middle of the knob, bolt closed
 const AK_HANDLE := Vector3(0.057, 0.0256, -0.125) # the middle of the AK's charging handle
 const AK_RACK := 0.07 # how far it comes back
-const SMG_HANDLE := Vector3(-0.036, 0.052, -0.408) # the submachine gun's, up front on the left
-const SMG_RACK := 0.062
 const SLIDE_TRAVEL := 0.046 # the pistol's slide
-const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG"] # by gun number (Arsenal)
+const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG", "Carbine", "Marksman", "LMG", "Magnum", "AutoShot", "RayGun"] # by gun number (Arsenal)
+const MUZZLES := [AK47_MUZZLE, SHOTGUN_MUZZLE, SNIPER_MUZZLE, PISTOL_MUZZLE, SMG_MUZZLE, Vector3(0, 0.014, -0.660), Vector3(0, 0.030, -0.805),
+	Vector3(0, 0.021, -0.837), Vector3(0, 0.026, -0.265), Vector3(0, 0.018, -0.637), Vector3(0, 0.020, -0.328)]
+## Charging handles, by gun number: [the middle of the knob, how far it comes back, whose hand pulls it (1 = the right one), does it fly back with every shot].
+const HANDLES := {0: [AK_HANDLE, AK_RACK, 1, true], 4: [Vector3(-0.036, 0.052, -0.408), 0.062, 0, false], 6: [Vector3(0.052, 0.0377, -0.1178), 0.070, 1, true],
+	7: [Vector3(0.0507, 0.016, -0.0507), 0.082, 1, false], 9: [Vector3(-0.0538, 0.0321, -0.1587), 0.092, 0, false]}
+## The magnum's cylinder swings out to the left about this line, so far (radians); and its middle.
+const WHEEL_PIN := Vector3(-0.0121, -0.0196, 0.0)
+const WHEEL_OUT := 1.66
+const WHEEL_AXIS := Vector3(0.0, 0.0099, 0.0158) # where the rounds go in
+
+
+## Does this gun's handle fly back with every shot?
+static func flies(kind: int) -> bool:
+	return not HANDLES.has(kind) or bool(HANDLES[kind][3])
+
+
+## Open the magnum: 0 = closed, 1 = the cylinder hangs out to the left.
+static func wheel_at(open: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, WHEEL_PIN) * Transform3D(Basis(Vector3.BACK, WHEEL_OUT * open), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -WHEEL_PIN)
+
+
+## ...and how far it is open `s` seconds into a reload (on the AK's clock, -1 = none).
+static func wheel_open(s: float) -> float:
+	return smoothstep(0.13, 0.27, s) * (1.0 - smoothstep(1.25, 1.39, s))
+
+
+static func wheel(gun: Node3D, open: float, hollow := false) -> void:
+	var m := gun.get_node_or_null("Mag") as Node3D
+	if m == null:
+		return
+	m.transform = wheel_at(open)
+	var holes := m.get_node_or_null("Holes") as Node3D
+	if hollow and holes == null: # six dark holes where the brass was
+		holes = Node3D.new()
+		holes.name = "Holes"
+		m.add_child(holes)
+		for i in 6:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.0086
+			c.bottom_radius = 0.0086
+			c.height = 0.0008
+			c.radial_segments = 24
+			c.rings = 1
+			var mi := MeshInstance3D.new()
+			mi.mesh = c
+			mi.position = WHEEL_AXIS + Vector3(cos(TAU * i / 6.0), sin(TAU * i / 6.0), 0.0) * 0.0161 + Vector3(0, 0, 0.0006)
+			mi.rotation.x = PI * 0.5
+			mi.material_override = material("black")
+			holes.add_child(mi)
+		if gun.get_parent() is ViewGun:
+			ViewGun.join(holes)
+	if holes:
+		holes.visible = hollow
 
 
 ## Slide the pump, the bolt or the charging handle: `k` 0 = closed, 1 = all the way back.
@@ -246,7 +297,7 @@ static func work(gun: Node3D, k: float) -> void:
 		bolt.transform = bolt_at(k)
 	var handle := gun.get_node_or_null("Handle") as Node3D
 	if handle:
-		handle.position.z = (SMG_RACK if gun.name.begins_with("SMG") else AK_RACK) * k
+		handle.position.z = float(gun.get_meta("rack", AK_RACK)) * k
 	var slide := gun.get_node_or_null("Slide") as Node3D
 	if slide:
 		slide.position.z = SLIDE_TRAVEL * k
@@ -263,6 +314,8 @@ static func make_ak_mag() -> Node3D:
 
 
 static func make_mag(kind: int) -> Node3D:
+	if kind == 8:
+		return make_loader()
 	var root := Node3D.new()
 	root.name = "ReloadMag"
 	var gun := make(kind, false)
@@ -273,7 +326,7 @@ static func make_mag(kind: int) -> Node3D:
 		gun.free()
 		return root
 	gun.free()
-	for p: Array in [AK47, SHOTGUN, SNIPER, PISTOL, SMG][kind]:
+	for p: Array in _parts(kind):
 		if p[4] != "mag":
 			continue
 		var mi := MeshInstance3D.new()
@@ -305,38 +358,90 @@ static func make_shell() -> Node3D:
 	return root
 
 
+## Six rounds for the magnum in a ring, as the loading hand holds them: the bullets towards -Z, the ring's middle at the origin.
+static func make_loader() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Loader"
+	var bits: Array = [[0.0205, 0.0205, 0.008, Vector3(0, 0, 0.0), "black"], [0.0085, 0.0100, 0.016, Vector3(0, 0, 0.012), "black"], [0.0105, 0.0085, 0.004, Vector3(0, 0, 0.021), "steel"]]
+	for i in 6:
+		var at := Vector3(cos(TAU * i / 6.0), sin(TAU * i / 6.0), 0.0) * 0.0161
+		bits += [[0.0074, 0.0074, 0.040, at + Vector3(0, 0, -0.022), "brass"], [0.0042, 0.0072, 0.012, at + Vector3(0, 0, -0.048), "copper"]]
+	for b: Array in bits:
+		var c := CylinderMesh.new()
+		c.top_radius = b[0]
+		c.bottom_radius = b[1]
+		c.height = b[2]
+		c.radial_segments = 20
+		c.rings = 1
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.position = b[3]
+		mi.rotation.x = -PI * 0.5
+		mi.material_override = material(b[4])
+		root.add_child(mi)
+	return root
+
+
+static func _parts(kind: int) -> Array:
+	return [AK47, SHOTGUN, SNIPER, PISTOL, SMG][kind if kind < 5 else 0]
+
+
 static func make(kind: int, world: bool) -> Node3D:
-	match kind:
-		1: return make_shotgun(world)
-		2: return make_sniper(world)
-		3: return make_pistol(world)
-		4: return make_smg(world)
-	return make_ak47(world)
-
-
-static func make_pistol(world: bool) -> Node3D:
-	return _build("Pistol", PISTOL, PISTOL_MUZZLE, world)
-
-
-static func make_smg(world: bool) -> Node3D:
-	return _build("SMG", SMG, SMG_MUZZLE, world)
+	var gun := _build(NAMES[kind], _parts(kind), MUZZLES[kind], world)
+	if HANDLES.has(kind):
+		gun.set_meta("rack", HANDLES[kind][1])
+	return gun
 
 
 static func make_ak47(world: bool) -> Node3D:
-	return _build("AK47", AK47, AK47_MUZZLE, world)
+	return make(0, world)
 
 
 static func make_sniper(world: bool) -> Node3D:
-	return _build("Sniper", SNIPER, SNIPER_MUZZLE, world)
+	return make(2, world)
 
 
 static func make_shotgun(world: bool) -> Node3D:
-	return _build("Shotgun", SHOTGUN, SHOTGUN_MUZZLE, world)
+	return make(1, world)
 
 
 ## Tripo gun models (fitted to this gun space by tools/blender/fit_tripo_gun.py) replace the primitive
 ## parts when present. `--no-gun-models` forces the primitive look (for comparison shots).
 const GUN_MODEL_DIR := "res://assets/guns/"
+static var _about: Array = []
+static var _kept := {} # path -> its scene (null = on its way): the guns this mode needs (1.31.0)
+
+
+## Have these guns at hand and let go of all others: eleven of them with their pictures are a lot to carry about for nothing.
+## They come in the background; who needs one sooner waits for it.
+static func keep(kinds: Array) -> void:
+	_about = kinds
+	if DisplayServer.get_name() == "headless":
+		return
+	var paths := kinds.map(func(k: int) -> String: return GUN_MODEL_DIR + str(NAMES[k]).to_lower() + ".glb")
+	for path: String in _kept.keys():
+		if not path in paths:
+			_scene(path) # (a load that is still running has to be fetched, or it stays in memory)
+			_kept.erase(path)
+	for path: String in paths:
+		if not _kept.has(path) and ResourceLoader.exists(path):
+			_kept[path] = null
+			ResourceLoader.load_threaded_request(path)
+
+
+## May this gun turn up now? (ViewGun lets go of the others.)
+static func about(kind: int) -> bool:
+	return _about.is_empty() or _about.has(kind)
+
+
+static func _scene(path: String) -> PackedScene:
+	if not _kept.has(path):
+		return load(path) as PackedScene
+	if _kept[path] == null:
+		_kept[path] = ResourceLoader.load_threaded_get(path)
+		if _kept[path] == null:
+			_kept[path] = load(path)
+	return _kept[path]
 
 
 ## world = true: a copy other players see (casts shadows). false: first-person view model.
@@ -345,7 +450,7 @@ static func _build(gun_name: String, parts: Array, muzzle: Vector3, world: bool)
 	root.name = gun_name
 	var path := GUN_MODEL_DIR + gun_name.to_lower() + ".glb"
 	if not OS.get_cmdline_user_args().has("--no-gun-models") and ResourceLoader.exists(path):
-		var scene := (load(path) as PackedScene).instantiate()
+		var scene := _scene(path).instantiate()
 		for c in scene.get_children():
 			for n in [c] + c.find_children("*", "", true, false):
 				n.owner = null
@@ -462,12 +567,175 @@ void fragment() {
 	EMISSION = glow + (kind == 7 ? c * 0.05 : vec3(0.0));
 	NORMAL_MAP = texture(bumps, UV).rgb;
 }"
+## What the forge (HordeShop) does to a gun's looks (1.31.0): a skin that moves and glows, one for each map, as in the zombie
+## games this mode plays like. Drawn the same on every quality level. The gun's own texture shows through as wear.
+const SKINS := ["Molten core", "Overclock", "Ghost lantern", "Prism", "Acid bath", "Event horizon"]
+static var skin := 0 # the map's: HordeShop sets it when it builds the map
+const FORGE_SHADER := "shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform int skin = 0;
+uniform float fov_override = 0.0; // the first-person copy has its own lens (ViewGun)
+uniform float z_clip_scale = 1.0;
+varying vec3 at;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+vec3 hash3(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+float noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+	float s = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		s += a * noise(p);
+		p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+		a *= 0.5;
+	}
+	return s / 0.9375;
+}
+vec2 cells(vec3 p, float t) { // the nearest and the second nearest of points that drift about
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int z = -1; z <= 1; z++) {
+				vec3 o = vec3(float(x), float(y), float(z));
+				vec3 c = o + 0.5 + 0.38 * sin(t + 6.2831 * hash3(i + o)) - f;
+				float d = dot(c, c);
+				if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+			}
+		}
+	}
+	return vec2(sqrt(d1), sqrt(d2));
+}
+vec3 rainbow(float h) { return 0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }
+float ridge(float n, float w) { return 1.0 - smoothstep(0.0, w, abs(n - 0.5)); }
+void vertex() {
+	at = VERTEX;
+	if (fov_override > 0.0) {
+		float aspect = PROJECTION_MATRIX[1][1] / PROJECTION_MATRIX[0][0];
+		float f = sign(PROJECTION_MATRIX[1][1]) / tan(fov_override * PI / 360.0);
+		PROJECTION_MATRIX[0][0] = f / aspect;
+		PROJECTION_MATRIX[1][1] = f;
+	}
+	Z_CLIP_SCALE = z_clip_scale;
+}
+void fragment() {
+	vec3 own = texture(tex, UV).rgb;
+	float light = dot(own, vec3(0.3, 0.59, 0.11));
+	float worn = clamp(0.6 + light * 2.2, 0.55, 1.3); // dark corners and scratches of the real gun
+	float t = TIME;
+	vec3 p = at * 9.0;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	vec3 c = vec3(0.05);
+	vec3 e = vec3(0.0);
+	vec3 hue = vec3(1.0);
+	float metal = 0.6;
+	float rough = 0.3;
+	if (skin == 1) { // Overclock: black glass, circuits with light racing along them to the muzzle
+		vec3 q = p * 2.0;
+		vec3 id = floor(q);
+		vec3 f = fract(q);
+		float hy = hash(vec3(id.x, id.y, floor(q.z * 0.5)));
+		float hz = hash(vec3(id.x + 7.0, floor(q.y * 0.5), id.z));
+		float hx = hash(vec3(id.x + 3.0, floor(q.y * 0.5) + 5.0, floor(q.z * 0.5)));
+		float ly = (1.0 - smoothstep(0.05, 0.1, abs(f.y - 0.5))) * step(0.35, hy);
+		float lz = (1.0 - smoothstep(0.05, 0.1, abs(f.z - 0.5))) * step(0.55, hz);
+		float lx = (1.0 - smoothstep(0.05, 0.1, abs(f.x - 0.5))) * step(0.6, hx);
+		float pad = (1.0 - smoothstep(0.12, 0.17, length(f.yz - 0.5))) * step(0.72, hash(id + 3.0));
+		float lines = max(max(max(ly, lz), lx), pad);
+		float run = pow(fract(-q.z * 0.12 - t * 0.8 + hy * 4.0), 12.0);
+		float blink = step(0.5, fract(t * 1.3 + hash(id) * 9.0));
+		hue = vec3(0.1, 0.7, 1.0);
+		c = mix(vec3(0.008, 0.01, 0.016), vec3(0.03, 0.06, 0.08), lines);
+		e = mix(vec3(0.02, 0.55, 1.0), vec3(1.0, 0.15, 0.85), step(0.86, hz)) * lines * (0.7 + run * 6.0) + vec3(0.3, 1.0, 1.0) * pad * blink * 1.2;
+		metal = 0.75;
+		rough = 0.22;
+	} else if (skin == 2) { // Ghost lantern: green spirit smoke rising over dark metal
+		vec3 w = p * 1.1 + vec3(0.0, -t * 0.55, t * 0.25);
+		float n1 = fbm(w);
+		float n2 = fbm(w * 1.8 + n1 * 2.8 + vec3(t * 0.2, 0.0, 0.0));
+		float wisp = smoothstep(0.58, 0.8, n2);
+		float flick = 0.8 + 0.2 * sin(t * 6.0 + n1 * 11.0);
+		hue = vec3(0.2, 0.9, 0.6);
+		c = mix(vec3(0.01, 0.02, 0.022), vec3(0.03, 0.07, 0.06), n1);
+		e = mix(vec3(0.03, 0.6, 0.35), vec3(0.65, 1.0, 0.85), wisp * wisp) * wisp * 2.2 * flick + vec3(0.02, 0.16, 0.1) * smoothstep(0.45, 0.7, n2) * (0.6 + 0.4 * sin(t * 1.7));
+		metal = 0.55;
+		rough = 0.32;
+	} else if (skin == 3) { // Prism: chrome with oil-slick colours that turn with the light, a shine running over it, glitter
+		float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float n = fbm(p * 0.7);
+		vec3 rb = rainbow(fres * 1.6 + at.z * 1.8 + at.y * 1.2 - t * 0.12 + n * 0.8);
+		float sweep = pow(1.0 - abs(fract(at.z * 1.2 + at.y * 0.8 - t * 0.35) * 2.0 - 1.0), 18.0);
+		vec3 sq = at * 70.0;
+		vec3 sid = floor(sq);
+		float spark = step(0.975, hash(sid)) * (1.0 - smoothstep(0.1, 0.45, length(fract(sq) - 0.5))) * pow(0.5 + 0.5 * sin(t * 5.0 + hash(sid + 1.0) * 60.0), 6.0);
+		hue = rb * 0.6;
+		c = mix(vec3(0.42, 0.43, 0.48), rb, 0.2 + 0.5 * fres);
+		e = rb * (0.07 + 0.12 * fres + sweep * 1.4) + vec3(1.0) * spark * 3.0;
+		metal = 1.0;
+		rough = 0.14;
+	} else if (skin == 4) { // Acid bath: bubbling green cells
+		vec2 v = cells(p * 1.5 + vec3(0.0, t * 0.35, 0.0), t * 1.3);
+		float edge = 1.0 - smoothstep(0.02, 0.12, v.y - v.x);
+		float blob = 1.0 - smoothstep(0.0, 0.55, v.x);
+		float bub = 0.5 + 0.5 * sin(t * 3.0 + hash(floor(p * 1.5)) * 20.0);
+		hue = vec3(0.45, 1.0, 0.1);
+		c = mix(vec3(0.02, 0.04, 0.01), vec3(0.12, 0.2, 0.02), blob);
+		e = vec3(0.35, 1.0, 0.06) * (edge * 1.1 + pow(blob, 5.0) * 0.9 * bub) + vec3(0.9, 1.0, 0.3) * pow(edge, 4.0) * 0.6;
+		metal = 0.25;
+		rough = 0.28;
+	} else if (skin == 5) { // Event horizon: a purple night sky that drifts, stars that twinkle, streaks of light
+		vec3 w = p * 0.6;
+		float a = fbm(w + vec3(t * 0.06, 0.0, -t * 0.1));
+		float b = fbm(w * 2.2 + a * 3.2 - vec3(0.0, t * 0.12, 0.0));
+		vec3 neb = mix(vec3(0.02, 0.0, 0.06), vec3(0.32, 0.04, 0.55), smoothstep(0.35, 0.75, b));
+		neb = mix(neb, vec3(0.06, 0.22, 0.8), smoothstep(0.58, 0.78, a) * 0.7);
+		vec3 sq = at * 85.0;
+		vec3 sid = floor(sq);
+		float sh = hash(sid);
+		float star = step(0.98, sh) * (1.0 - smoothstep(0.05, 0.4, length(fract(sq) - 0.5))) * max(0.45 + 0.55 * sin(t * 3.5 + sh * 90.0), 0.0);
+		float streak = pow(ridge(fbm(w * 1.6 - vec3(0.0, 0.0, t * 0.45)), 0.03), 2.0);
+		hue = vec3(0.5, 0.2, 1.0);
+		c = neb * 0.35;
+		e = neb * (0.2 + 0.7 * smoothstep(0.4, 0.8, b)) * 0.8 + vec3(1.0, 0.92, 1.0) * star * 6.0 + vec3(0.75, 0.3, 1.0) * streak * 1.4;
+		metal = 0.7;
+		rough = 0.25;
+	} else { // Molten core: plates of black crust, lava glowing and running in the cracks between them
+		vec3 warp = vec3(fbm(p * 1.3), fbm(p * 1.3 + 4.0), fbm(p * 1.3 + 8.0));
+		vec2 v = cells(p * 1.4 + warp * 0.6, t * 0.15);
+		float crack = 1.0 - smoothstep(0.0, 0.08, v.y - v.x);
+		float flow = fbm(p * 2.5 - vec3(t * 0.2, t * 0.1, -t * 0.6));
+		float heat = (0.55 + 0.45 * flow) * (0.85 + 0.15 * sin(t * 2.2 + v.x * 9.0));
+		float ember = smoothstep(0.62, 0.8, fbm(p * 1.4 + vec3(0.0, t * 0.3, 0.0))) * 0.25;
+		hue = vec3(1.0, 0.3, 0.04);
+		c = mix(vec3(0.03, 0.025, 0.025), vec3(0.08, 0.05, 0.04), v.x) * (1.0 - crack);
+		e = mix(vec3(0.8, 0.08, 0.0), vec3(1.0, 0.65, 0.15), crack * heat) * crack * 3.0 * heat + vec3(0.6, 0.12, 0.0) * ember;
+		metal = 0.3;
+		rough = 0.6;
+	}
+	ALBEDO = c * worn;
+	METALLIC = metal;
+	ROUGHNESS = clamp(rough + (texture(orm, UV).g - 0.5) * 0.25, 0.06, 1.0);
+	EMISSION = e + hue * rim * 0.35;
+	NORMAL_MAP = texture(bumps, UV).rgb;
+}"
 static var _paints := {} # [material, paint] -> ShaderMaterial
 
 
-static func paint(gun: Node3D, which: int) -> void:
+## forged >= 0: the forge's skin of that number instead of the locker's paint.
+static func paint(gun: Node3D, which: int, forged := -1) -> void:
 	if gun == null or DisplayServer.get_name() == "headless":
 		return
+	if forged >= 0:
+		which = 100 + clampi(forged, 0, SKINS.size() - 1)
 	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue
@@ -480,11 +748,12 @@ static func paint(gun: Node3D, which: int) -> void:
 		var key := [src, which]
 		if not _paints.has(key):
 			var m := ShaderMaterial.new()
-			m.shader = Fx.shader("gun_paint", PAINT_SHADER)
+			m.shader = Fx.shader("gun_paint", PAINT_SHADER) if which < 100 else Fx.shader("gun_forged", FORGE_SHADER)
 			m.set_shader_parameter("tex", src.albedo_texture)
 			m.set_shader_parameter("orm", src.roughness_texture)
 			m.set_shader_parameter("bumps", src.normal_texture)
 			m.set_shader_parameter("kind", which)
+			m.set_shader_parameter("skin", which - 100)
 			_paints[key] = m
 		mi.material_override = _paints[key]
 

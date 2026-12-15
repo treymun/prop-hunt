@@ -61,7 +61,7 @@ var joining_official := false # the join in progress (or the game we are in) is 
 # Actions the player can rebind in the Esc controls panel, with menu labels.
 const REBIND_ACTIONS := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint",
 	"shoot", "spectate_prev", "use", "lock_rotation", "scanner", "grenade", "weapon_1", "weapon_2",
-	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
+	"weapon_3", "weapon_4", "weapon_5", "weapon_6", "weapon_7", "weapon_8", "weapon_9", "weapon_10", "clone", "taunt", "throw_voice", "voice", "unstuck", "freeze", "crouch",
 	"flashlight", "chat", "scoreboard", "free_cam", "toggle_hud", "start_round", "vote_yes", "vote_no", "leave"]
 ## Saved bindings are ints: a physical keycode (> 0), or minus a mouse button index (< 0), so
 ## shoot, aim and any other action can sit on a mouse button (Mouse 4/5, wheel...).
@@ -69,8 +69,9 @@ const ACTION_LABELS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left",
 	"move_right": "Move right", "jump": "Jump", "sprint": "Sprint",
 	"shoot": "Shoot / next spectator", "spectate_prev": "Aim, zoom / careful mode (prop)",
-	"weapon_1": "Weapon 1 (AK) / tool 1 / map 1", "weapon_2": "Weapon 2 (shotgun) / tool 2 / map 2",
-	"weapon_3": "Tool 3 / vote map 3", "weapon_4": "Tool 4 / vote map 4", "weapon_5": "Vote map 5", "weapon_6": "Vote map 6",
+	"weapon_1": "Weapon 1 / gun 1 / map 1", "weapon_2": "Weapon 2 / gun 2 / map 2",
+	"weapon_3": "Tool 3 / gun 3 / map 3", "weapon_4": "Tool 4 / gun 4 / map 4", "weapon_5": "Gun 5 / map 5", "weapon_6": "Gun 6 / map 6",
+	"weapon_7": "Gun 7", "weapon_8": "Gun 8", "weapon_9": "Gun 9", "weapon_10": "Gun 10",
 	"use": "Disguise / rattle (ghost)",
 	"lock_rotation": "Lock rotation / reload", "scanner": "Hunter scanner", "grenade": "Grenade / flicker lamps (ghost)",
 	"clone": "Decoy clone (prop) / tool (hunter)", "taunt": "Taunt", "throw_voice": "Throw your voice (prop)", "voice": "Talk (hold)", "unstuck": "Unstuck", "freeze": "Freeze in place (prop)",
@@ -665,6 +666,10 @@ func _register_inputs() -> void:
 	_key("weapon_4", [KEY_4])
 	_key("weapon_5", [KEY_5])
 	_key("weapon_6", [KEY_6])
+	_key("weapon_7", [KEY_7])
+	_key("weapon_8", [KEY_8])
+	_key("weapon_9", [KEY_9])
+	_key("weapon_10", [KEY_0])
 	_key("clone", [KEY_F])
 	_key("taunt", [KEY_T])
 	_key("throw_voice", [KEY_X])

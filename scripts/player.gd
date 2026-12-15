@@ -511,9 +511,9 @@ func _apply_form() -> void:
 			if morphing:
 				prop_anim.pop()
 				Fx.morph_puff(_game(), global_position, PropLibrary.size(form))
-	if body != null and team == PH.Team.HUNTER and not armed and _held != weapon:
+	if body != null and team == PH.Team.HUNTER and not armed and (_held != weapon or body.forged != (is_better(weapon) and weapon >= 0)):
 		_held = weapon
-		body.set_gun(weapon)
+		body.set_gun(weapon, is_better(weapon) and weapon >= 0)
 		if not is_multiplayer_authority():
 			print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, Arsenal.gun_name(weapon).to_lower() if weapon > 0 else "AK-47"])
 	if form < 0:
@@ -798,6 +798,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_number(4)
 	elif event.is_action_pressed("weapon_6"):
 		_number(5)
+	elif event.is_action_pressed("weapon_7"):
+		_number(6)
+	elif event.is_action_pressed("weapon_8"):
+		_number(7)
+	elif event.is_action_pressed("weapon_9"):
+		_number(8)
+	elif event.is_action_pressed("weapon_10"):
+		_number(9)
 	elif event.is_action_pressed("lock_rotation"):
 		if is_prop_now():
 			rotation_locked = not rotation_locked # props: lock/unlock facing
@@ -1791,7 +1799,7 @@ func _frame_gun(delta: float) -> void:
 		flashlight.light_cull_mask &= ~ViewGun.LAYER
 	var h := hands
 	var fight: bool = game.gunning()
-	h.shown = with_gun and not _body_shown and camera.fov > (PH.SNIPER_ZOOM_FOV + 12.0 if armed else (Settings.fov * 0.3 + 12.0 if fight and weapon == Arsenal.SNIPER else 0.0))
+	h.shown = with_gun and not _body_shown and camera.fov > (PH.SNIPER_ZOOM_FOV + 12.0 if armed else (Settings.fov * 0.3 + 12.0 if fight and Arsenal.scoped(weapon) else 0.0))
 	h.away = _gun_away
 	if team == PH.Team.PROP: # (from the start of the round, for the same reason)
 		h.wear(ViewArms.look_of(PropLibrary.character_scene(-1)))
@@ -1811,6 +1819,8 @@ func _frame_gun(delta: float) -> void:
 	h.on_floor = is_on_floor()
 	h.sprint = h.speed > lerpf(WALK_SPEED, SPRINT_SPEED, 0.5) if not fight else gunner.sprinting and gunner.slide <= 0.0 and h.speed > 3.0
 	h.empty = fight and rounds_left() <= 0
+	h.better = fight and is_better(weapon)
+	h.forged = better if fight else 0
 	h.crouch = crouching
 	h.aim = ads_amount()
 	h.look = Vector2(head.rotation.x, head.rotation.y)
@@ -1823,7 +1833,7 @@ func _frame_gun(delta: float) -> void:
 	h.frame(delta)
 	while not h.cases.is_empty() and float(h.cases[0][0]) <= 0.0:
 		var c: Array = h.cases.pop_front()
-		game.own_casing(self, h.port(), h.lens_scale(), int(c[1]) == ViewGun.SHOTGUN)
+		game.own_casing(self, h.port(), h.lens_scale(), Arsenal.pellets(int(c[1])) > 1)
 
 
 ## Owner/HUD: rounds in the gun as the player knows it, shots the server has not counted yet included (-1 = no count).
@@ -1908,7 +1918,7 @@ func throwing_hand() -> Vector3:
 func _update_scope_sway(delta: float) -> void:
 	var base := Vector3.ZERO
 	var fight := gunning()
-	if not (armed or (fight and weapon == Arsenal.SNIPER)) or not alive:
+	if not (armed or (fight and Arsenal.scoped(weapon))) or not alive:
 		_steady_left = PH.SCOPE_STEADY_TIME
 		_steadying = false
 		_sway_scale = 1.0
@@ -2141,15 +2151,15 @@ func _shoot() -> void:
 
 ## Everyone hears the shotgun pumped and the rifle's bolt worked after a shot.
 func work_sound() -> void:
-	if weapon != Arsenal.SHOTGUN and weapon != Arsenal.SNIPER and not armed:
+	var act := "bolt" if armed else Arsenal.act(weapon)
+	if act == "":
 		return
-	var rifle := armed or weapon == Arsenal.SNIPER
 	var held := weapon
 	var tw := create_tween()
 	tw.tween_interval(0.2)
 	tw.tween_callback(func() -> void:
 		if alive and weapon == held and (armed or held != 0):
-			Sfx.play_at(self, "rifle_bolt" if rifle else "pump", global_position + Vector3.UP * 1.2, -5.0))
+			Sfx.play_at(self, "rifle_bolt" if act == "bolt" else "pump", global_position + Vector3.UP * 1.2, -5.0))
 
 
 ## Everyone: a visible jolt when this prop is hit (dir = shooter -> prop).
@@ -2862,7 +2872,7 @@ func _count_round(gun: int, was: int, now: int) -> void:
 	if gun != weapon:
 		return
 	_unseen = maxi(_unseen - maxi(was - now, 0), 0)
-	if reloading and gun == Arsenal.SHOTGUN and now > was and is_inside_tree():
+	if reloading and Arsenal.by_shell(gun) and now > was and is_inside_tree():
 		Sfx.play_at(self, "shell_in", global_position + Vector3.UP * 1.2, -3.0)
 
 
@@ -2873,7 +2883,7 @@ func _show_reload(on: bool) -> void:
 	if _reload_snd and _reload_snd.is_valid():
 		_reload_snd.kill()
 	_reload_snd = null
-	if weapon == Arsenal.SHOTGUN:
+	if Arsenal.by_shell(weapon):
 		if not on and alive:
 			Sfx.play_at(self, "pump", global_position + Vector3.UP * 1.2, -5.0)
 		return
@@ -2881,12 +2891,13 @@ func _show_reload(on: bool) -> void:
 		return
 	var empty := mag_of(weapon) <= 0
 	var k := reload_takes() / PH.AK_RELOAD_TIME
-	var last := str(["bolt", "", "rifle_bolt", "slide", "smg_rack"][weapon])
 	_reload_snd = create_tween()
-	for step: Array in [[0.22, "mag_out", -2.0], [0.88, "mag_in", -1.0], [0.40, last, -1.0]]:
-		if str(step[1]) == last and not empty:
+	var gone := 0.0
+	for step: Array in Arsenal.FOLEY[weapon]:
+		if step.size() > 3 and not empty: # (only when the last round is gone)
 			continue
-		_reload_snd.tween_interval(float(step[0]) * k)
+		_reload_snd.tween_interval((float(step[0]) - gone) * k)
+		gone = float(step[0])
 		_reload_snd.tween_callback(func() -> void:
 			Sfx.play_at(self, str(step[1]), global_position + Vector3.UP * 1.2, float(step[2])))
 

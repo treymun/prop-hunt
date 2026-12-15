@@ -13,7 +13,8 @@ const HEAL := ["Never", "Slowly", "Normal", "Quickly"]
 const HEAL_WAIT := [0.0, 7.0, 4.5, 2.0] # s without a hit (Normal = PH.FIGHT_HEAL_WAIT)...
 const HEAL_RATE := [0.0, 22.0, 45.0, 90.0] # ...and then this much a second (Normal = PH.FIGHT_HEAL)
 const AMMO := ["Normal", "Never runs out", "Never runs out, no reloading"]
-const GUNS := ["Everybody chooses", "AK-47", "SMG", "Shotgun", "Sniper rifle", "Pistol", "A surprise every time"]
+const GUNS := ["Everybody chooses", "AK-47", "SMG", "Shotgun", "Sniper rifle", "Pistol", "A surprise every time", "Carbine", "Marksman rifle", "Machine gun",
+	"Magnum", "Auto shotgun", "Ray gun"] # (Arsenal.BY_RULE; saved as a number: only append)
 const LEVELS := ["Easy", "Normal", "Hard", "Nightmare"]
 const LEVEL_HEALTH := [0.65, 1.0, 1.45, 2.1] # of the dead...
 const LEVEL_CLAWS := [0.6, 1.0, 1.35, 1.8] # ...and what they do to you
@@ -87,7 +88,7 @@ static func _make() -> void:
 			_num("many", "How many there are", 100, 50, 200, 10, " %"), _pick("pace", "How fast they are", 1, PACES),
 			_yes("brutes", "A big one every fifth wave", true), _num("rest", "Pause between two waves", Horde.BREAK, 3, 60, 1, " s"),
 			_num("cash", "Points to start with", Horde.START_CASH, 0, 20000, 500), _num("pay", "Points for hits and kills", 100, 50, 300, 25, " %"),
-			_yes("doors", "Every way is open from the start"), _pick("gifts", "Presents", 1, GIFTS),
+			_yes("doors", "Every way is open from the start"), _pick("gifts", "Presents", 1, GIFTS), _num("drinks", "Drinks one can hold at once", 4, 0, 6, 1, "", "none"),
 			_num("bleed", "Time to help somebody up", Horde.BLEED, 10, 90, 5, " s")] + shared,
 	]
 	for list: Array in _all:

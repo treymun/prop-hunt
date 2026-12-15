@@ -393,7 +393,7 @@ func _draw_gun(me: Node, f: Firefight) -> void:
 	var r := Rect2(size.x - PAD - 318, size.y - PAD - 92, 318, 92)
 	draw_style_box(_paper, r)
 	_pic(_pics[gun], Rect2(r.position + Vector2(10, 10), Vector2(150, 50)), Color.WHITE, true)
-	_text(r.position + Vector2(14, 82), Arsenal.gun_name(gun), 19, UiTheme.INK_SOFT)
+	_text(r.position + Vector2(14, 82), Arsenal.forged_name(gun) if me.is_better(gun) else Arsenal.gun_name(gun), 19, UiTheme.ORANGE if me.is_better(gun) else UiTheme.INK_SOFT)
 	var mag: int = me.rounds_left()
 	var full: int = me.mag_full(gun)
 	var spare: int = me.spare_of(gun)
@@ -403,12 +403,12 @@ func _draw_gun(me: Node, f: Firefight) -> void:
 	var sw := _text(Vector2(right, r.position.y + 58), "/ %d" % spare, 25, UiTheme.INK_SOFT if spare > 0 else UiTheme.RED, 0, false, 2)
 	_text(Vector2(right - sw - 10, r.position.y + 58 - _ammo_jolt * 2.0), str(mag), 48 + roundi(_ammo_jolt * 3.0), c, 0, true, 2)
 	# one tick for every round left
-	var n := mini(full, 60)
+	var n := full if full <= 60 else 50 # (a belt: one for every two or three)
 	var wide := 144.0
 	var step := wide / n
 	for i in n:
 		var x := right - wide + i * step
-		draw_rect(Rect2(x, r.position.y + 70, maxf(step - 1.4, 1.2), 9), Color(c, 0.85) if i < mag else Color(UiTheme.INK, 0.14))
+		draw_rect(Rect2(x, r.position.y + 70, maxf(step - 1.4, 1.2), 9), Color(c, 0.85) if i * full < mag * n else Color(UiTheme.INK, 0.14))
 	if me.is_better(gun):
 		_text(r.position + Vector2(150, 24), "+", 30, UiTheme.ORANGE, 0, true)
 	# the other gun and the grenades, above
@@ -571,23 +571,24 @@ func _draw_dead(me: Node, f: Firefight) -> void:
 
 func _draw_choice(me: Node) -> void:
 	var n := Arsenal.PRIMARY.size()
-	var w := 208.0
-	var gap := 14.0
-	var x := size.x * 0.5 - (n * w + (n - 1) * gap) * 0.5
-	var y := size.y - 218.0
+	var row := ceili(n / 2.0) # two rows
+	var w := minf(218.0, (size.x - 2.0 * PAD - (row - 1) * 12.0) / row)
+	var gap := 12.0
+	var x := size.x * 0.5 - (row * w + (row - 1) * gap) * 0.5
+	var y := size.y - 330.0
 	var now: int = me.gunner.pick if me.gunner != null else 0
 	_text(Vector2(size.x * 0.5, y - 16), "Your gun", 25, UiTheme.PAPER, 7, true, 1)
 	for i in n:
 		var gun: int = Arsenal.PRIMARY[i]
 		var on := gun == now
-		var r := Rect2(x + i * (w + gap), y - (9.0 if on else 0.0), w, 124)
+		var r := Rect2(x + (i % row) * (w + gap), y + floori(float(i) / row) * 136.0 - (5.0 if on else 0.0), w, 124)
 		draw_style_box(_paper, r)
 		if on:
 			draw_rect(r.grow(1.0), UiTheme.FLUORO, false, 5.0)
 		_pic(_pics[gun], Rect2(r.position + Vector2(16, 26), Vector2(w - 32, 46)), Color(1, 1, 1, 1.0 if on else 0.8), true)
-		_key(r.position + Vector2(8, 7), str(i + 1), 15)
+		_key(r.position + Vector2(8, 7), Net.key_text("weapon_%d" % (i + 1)), 15)
 		_text(r.position + Vector2(w * 0.5, 93), Arsenal.gun_name(gun), 21, UiTheme.RED if on else UiTheme.INK, 0, true, 1)
-		_text(r.position + Vector2(w * 0.5, 112), Arsenal.LINES[gun], 14, UiTheme.INK_SOFT, 0, false, 1)
+		_text(r.position + Vector2(w * 0.5, 112), Arsenal.LINES[gun], roundi(14.0 * minf(1.0, (w - 14.0) / maxf(_wide(Arsenal.LINES[gun], 14), 1.0))), UiTheme.INK_SOFT, 0, false, 1)
 
 
 func _draw_prompt(ask: Array) -> void:

@@ -7,6 +7,7 @@ extends SceneTree
 
 const APART := 3.2 # m between two spots
 const STEP := 0.8
+const CLEAR := 1.8 # m at least between two shop things
 
 var _human := CapsuleShape3D.new()
 
@@ -226,8 +227,12 @@ func _things(m: int) -> Array:
 			for c: Array in _wall_places(m, r[0], 3.2 if low > 2.0 else 0.0, int(want[0])):
 				var at: Vector3 = c[0]
 				var w := (-at.distance_to(want[2]) if want.size() > 2 else float(c[2])) - order * 40.0 - float(c[3])
+				var squeezed := false
 				for t: Vector3 in taken:
 					w -= maxf(5.0 - t.distance_to(at), 0.0) * 4.0
+					squeezed = squeezed or Vector2(t.x - at.x, t.z - at.z).length() < CLEAR
+				if squeezed: # (two things in one spot: a machine stood in the workbench, 1.31.0)
+					continue
 				if w > worth:
 					worth = w
 					best = c

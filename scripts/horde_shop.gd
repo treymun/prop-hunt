@@ -6,6 +6,17 @@ extends Node3D
 
 const ROLL := 3.3 # s the crate takes to choose...
 const WAITS := 9.0 # ...and how long the gun waits to be taken
+const FORGE_WORK := 5.0 # s the forge works on a gun...
+const FORGE_WAIT := 15.0 # ...and how long it holds it out before it takes it back for good
+## The forge (Tripo model, measured on its front and with rays, 1.31.0): the top of the tray in its chamber the gun stands on, where
+## the gun floats when it comes out, its name plate [middle, how wide and high], the two glass orbs on its coils. Its hammer is the node
+## "Press" (fit_thing.py part=): it rises a little and slams down FORGE_SLAM.
+const FORGE_SLOT := Vector3(0.07, 0.60, 0.02)
+const FORGE_FRONT := Vector3(0.07, 0.86, -0.66)
+const FORGE_SLAM := 0.035
+const FORGE_PLATE := [Vector3(0.05, 1.24, -0.16), Vector2(0.48, 0.11)]
+const FORGE_ORBS := [Vector3(0.72, 1.565, -0.16), Vector3(-0.58, 1.545, -0.14)]
+const FORGE_HITS := [2.0, 2.39, 2.97] # s into its work: the hammer comes down (where forge_in has its three blows)
 const REACH := 1.95
 const BOON := 25.0 # s a present works
 const LIES := 26.0 # s it lies there
@@ -15,6 +26,8 @@ const MOST_DROPS := 4 # in one wave
 enum {DOOR, GUN, BOX, BENCH, DRINK}
 enum Gift {AMMO, SKULL, MONEY, NUKE, KIT}
 const GIFTS := [["Full ammo", "ammo", "vo_z_ammo", 0.78], ["One shot kills", "skull", "vo_z_kill", 1.15], ["Double points", "money", "vo_z_points", 1.1], ["Boom", "bomb", "vo_z_nuke", 1.1], ["All well again", "kit", "vo_z_fix", 1.1]]
+const SONG_WAIT := Vector2(30.0, 75.0) # s between two songs of the drink machines...
+const SONG_NEAR := 13.0 # ...and somebody has to be this near to one
 const WOODS := [Color(0.56, 0.42, 0.27), Color(0.46, 0.34, 0.22), Color(0.62, 0.50, 0.35)]
 
 var horde: Horde
@@ -22,14 +35,19 @@ var open := 0 # synced, bits: the ways that are free
 var insta := 0 # synced: s one shot is enough
 var twice := 0 # synced: s points count double
 var box := PackedInt32Array() # synced: the crate is open: [whose it is, which gun, better, may be taken]
+var forge := PackedInt32Array() # synced: the forge has somebody's gun: [whose, which gun, 1 = it is out and may be taken]
+var juice := 0 # synced: how often the Buddy Juice got up who plays alone
 
 # server
 var _insta_t := 0.0
 var _twice_t := 0.0
 var _box_t := 0.0
+var _forge_t := 0.0
 var _gifts := {} # id -> [kind, place, s left]
 var _gift_ids := 0
 var _made := 0 # in this wave
+var _song_t := 20.0
+var _song_last := -1
 var _link_made := 0
 # every screen
 var _built_for: Node = null
@@ -44,12 +62,33 @@ var _lid_angle := 0.0
 var _box_guns: Array = []
 var _box_t_here := 0.0
 var _box_light: OmniLight3D
+var _forge: Node3D # the forge (every screen)
+var _forge_gun: Node3D # the gun going in or coming out
+var _forge_shown := PackedInt32Array() # what the forge was doing a frame ago
+var _forge_here := 0.0 # s since then
+var _forge_light: OmniLight3D
+var _forge_hum: AudioStreamPlayer3D
+var _forge_body: Node3D # its model (it jumps when the hammer comes down)
+var _forge_press: Node3D # its hammer
+var _press_y := 0.0 # ...where it rests
+var _forge_lift := 0.0 # half the height of the gun in it
+var _forge_orbs: Array = [] # [glow material, lamp]
 var _t := 0.0
 var _looked := false
+var _song: AudioStreamPlayer3D # the machine that sings
+var _song_at := -1 # which of the things it is
+var _lights: Array = [] # what glows on the machines: [its materials, their strength, which drink, lamp, its strength, its MachineFx]
+var _fx := {} # thing -> its MachineFx (the drink machines and the forge)
+var _forge_fx: MachineFx
 
 
 func _plan() -> Array:
 	return HordePlan.DOORS[clampi(horde.fight.game.map_id, 0, HordePlan.DOORS.size() - 1)]
+
+
+## The Buddy Juice runs out for who plays alone.
+func empty(which: int) -> bool:
+	return which == Perks.FRIEND and juice >= PH.PERK_FRIEND_ALONE and horde._folks().size() == 1
 
 
 func is_open(i: int) -> bool:
@@ -65,8 +104,11 @@ func begin() -> void:
 	_insta_t = 0.0
 	_twice_t = 0.0
 	box = PackedInt32Array()
+	forge = PackedInt32Array()
 	_gifts.clear()
 	_made = 0
+	juice = 0
+	_song_t = SONG_WAIT.x * 0.5
 	_build()
 
 
@@ -75,6 +117,7 @@ func stop() -> void:
 	insta = 0
 	twice = 0
 	box = PackedInt32Array()
+	forge = PackedInt32Array()
 	_gifts.clear()
 	_clear()
 
@@ -96,6 +139,23 @@ func tick(delta: float) -> void:
 			box = PackedInt32Array([box[0], box[1], box[2], 1])
 		elif _box_t >= ROLL + WAITS or horde.fight.game.get_player(box[0]) == null:
 			box = PackedInt32Array()
+	if not forge.is_empty():
+		_forge_t += delta
+		var who: Node = horde.fight.game.get_player(forge[0])
+		if who != null and who.down and forge[2] == 1: # (it waits for somebody who is down)
+			_forge_t = minf(_forge_t, FORGE_WORK + 2.0)
+		if who == null:
+			forge = PackedInt32Array()
+		elif forge[2] == 0 and _forge_t >= FORGE_WORK:
+			forge = PackedInt32Array([forge[0], forge[1], 1])
+		elif _forge_t >= FORGE_WORK + FORGE_WAIT:
+			print("[PH] horde: the forge takes the %s back from %s" % [Arsenal.forged_name(forge[1]), who.display_name])
+			horde.fight.game._feed.rpc("The forge took %s's %s back" % [who.display_name, Arsenal.forged_name(forge[1])])
+			forge = PackedInt32Array()
+	_song_t -= delta
+	if _song_t <= 0.0:
+		_song_t = 4.0
+		_sing()
 	for id: int in _gifts.keys():
 		var g: Array = _gifts[id]
 		g[2] = float(g[2]) - delta
@@ -110,6 +170,57 @@ func tick(delta: float) -> void:
 				_took.rpc(id, p.peer_id)
 				_unwrap(g[0], p)
 				break
+
+
+## Now and then one of the machines sings to whoever stands near.
+func _sing() -> void:
+	var may: Array = []
+	for i in _things.size():
+		if int(_things[i][0]) < HordePlan.DRINK or i == _song_last or empty(int(_things[i][0]) - HordePlan.DRINK):
+			continue
+		for p in horde._folks():
+			var off: Vector3 = p.global_position - (_things[i][1] as Vector3)
+			if p.alive and off.length() < SONG_NEAR and absf(off.y) < 2.0:
+				may.append(i)
+				break
+	if may.is_empty():
+		return
+	_song_last = may[randi() % may.size()]
+	_song_t = 27.0 + randf_range(SONG_WAIT.x, SONG_WAIT.y)
+	_jingle.rpc(_song_last)
+
+
+@rpc("authority", "call_local", "reliable")
+func _jingle(i: int) -> void:
+	if Fx.off() or i < 0 or i >= _things.size():
+		return
+	_hush(0.3)
+	_song = AudioStreamPlayer3D.new()
+	_song.stream = Sfx.stream("jingle_" + Perks.key(clampi(int(_things[i][0]) - HordePlan.DRINK, 0, Perks.COUNT - 1)))
+	_song.bus = Sfx.bus("Effects")
+	_song.volume_db = -3.0
+	_song.unit_size = 4.0
+	_song.max_distance = 34.0
+	_song.attenuation_filter_cutoff_hz = 9000.0 # (from a little loudspeaker)
+	_song.position = (_things[i][1] as Vector3) + Vector3.UP * 1.5
+	add_child(_song)
+	_song.play()
+	_song.finished.connect(_hush.bind(0.01))
+	_song_at = i
+
+
+## The song ends (within `time` s).
+func _hush(time: float) -> void:
+	if _song == null or not is_instance_valid(_song):
+		_song = null
+		_song_at = -1
+		return
+	var old := _song
+	_song = null
+	_song_at = -1
+	var tw := old.create_tween()
+	tw.tween_property(old, "volume_db", -50.0, time)
+	tw.tween_callback(old.queue_free)
 
 
 ## The areas one can walk to, from the start through the free ways.
@@ -169,15 +280,31 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				return [0, "Take the %s%s" % [Arsenal.gun_name(box[1]), " (improved)" if box[2] == 1 else ""], true]
 			return [HordePlan.PRICES[HordePlan.CRATE], "A gun from the crate, whatever comes", true]
 		BENCH:
+			if not forge.is_empty():
+				if forge[0] != p.peer_id:
+					var who: Node = horde.fight.game.get_player(forge[0])
+					return [0, "The forge is at work on %s's gun" % (who.display_name if who != null else "somebody"), false]
+				if forge[2] == 0:
+					return [0, "The forge is at work on your %s" % Arsenal.gun_name(forge[1]), false]
+				return [0, "Take the %s" % Arsenal.forged_name(forge[1]), true]
 			var gun: int = p.weapon
+			if gun < 0:
+				return [0, "", false]
 			if p.is_better(gun):
-				return [0, "Your %s is as good as it gets" % Arsenal.gun_name(gun), false]
-			return [HordePlan.PRICES[HordePlan.BENCH], "Improve your %s: twice the damage" % Arsenal.gun_name(gun), true]
+				return [0, "Your %s is as good as it gets" % Arsenal.forged_name(gun), false]
+			return [HordePlan.PRICES[HordePlan.BENCH], "Forge your %s into the %s" % [Arsenal.gun_name(gun), Arsenal.forged_name(gun)], true]
 		DRINK:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
 			if Perks.has(p.perks, n):
 				return [0, "You have had a %s" % Perks.title(n), false]
-			return [int(Perks.LIST[n][2]), "%s: %s" % [Perks.title(n), str(Perks.LIST[n][1]).to_lower()], true]
+			if empty(n):
+				return [0, "The %s is all gone" % Perks.title(n), false]
+			var most := int(horde.fight.game.rule("drinks"))
+			if Perks.count(p.perks) >= most:
+				return [0, "No drinks in this game" if most == 0 else "%d drinks are all you can hold" % most if most > 1 else "One drink is all you can hold", false]
+			var alone := n == Perks.FRIEND and horde._folks().size() == 1
+			return [int(Perks.LIST[n][2]) if not alone else PH.PERK_FRIEND_CHEAP,
+				"%s: %s" % [Perks.title(n), "gets you up again by itself" if alone else str(Perks.LIST[n][1]).to_lower()], true]
 	return [0, "", false]
 
 
@@ -277,16 +404,39 @@ func _buy(kind: int, i: int) -> void:
 				give_gun(p, box[1], box[2] == 1)
 				box = PackedInt32Array()
 		BENCH:
-			give_gun(p, p.weapon, true)
+			if forge.is_empty():
+				_forge_in(p)
+			else:
+				give_gun(p, forge[1], true)
+				print("[PH] horde: %s takes the %s out of the forge" % [p.display_name, Arsenal.forged_name(forge[1])])
+				forge = PackedInt32Array()
 		DRINK:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
 			p.perks = Perks.with(p.perks, n)
 			if n == Perks.TOUGH:
-				p.max_health = int(horde.fight.game.rule("health")) * 2
+				p.max_health = roundi(int(horde.fight.game.rule("health")) * PH.PERK_TOUGH)
 				p.health = p.max_health
 	if kind != DOOR:
 		print("[PH] horde: %s buys %s" % [p.display_name, o[1]])
 	_sold.rpc(kind, i)
+
+
+## The gun in the hands goes into the forge. Who has another gun holds that one meanwhile; who has only this one keeps it in
+## the hands until the forge gives it back.
+func _forge_in(p: Node) -> void:
+	var gun: int = p.weapon
+	forge = PackedInt32Array([p.peer_id, gun, 0])
+	_forge_t = 0.0
+	var other: int = p.gun_b if p.slot_of(gun) == 0 else p.gun_a
+	if other < 0 or other == gun:
+		return
+	horde.fight.cancel_reload(p)
+	if p.slot_of(gun) == 0:
+		p.gun_a = -1
+	else:
+		p.gun_b = -1
+	p.weapon = other
+	p.take_guns.rpc_id(p.peer_id, p.gun_a, p.gun_b, other)
 
 
 func _free_way(i: int) -> void:
@@ -300,12 +450,11 @@ func _free_way(i: int) -> void:
 
 
 func _roll(p: Node) -> void:
-	var may := []
-	for g: int in Arsenal.PRIMARY:
-		if p.slot_of(g) < 0:
-			may.append(g)
 	_box_t = 0.0
-	box = PackedInt32Array([p.peer_id, may[randi() % may.size()], int(randf() < 0.28), 0])
+	var gun := Arsenal.any([p.gun_a, p.gun_b])
+	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called
+		gun = maxi(Arsenal.called(str(Net.args["box"])), 0)
+	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.28), 0])
 
 
 ## A gun into somebody's hands (full). Somebody who has it already gets it better or filled up.
@@ -465,15 +614,17 @@ func _sold(kind: int, i: int) -> void:
 			if not box.is_empty() and box[3] == 0 or _box_t_here <= 0.0:
 				Sfx.play_at(game, "chest", at, 0.0, 8.0)
 			Sfx.play_at(game, "buy", at, -5.0)
-		BENCH:
-			Sfx.play_at(game, "upgrade", at, 0.0, 8.0)
-			if not Fx.off():
-				for k in 4:
-					get_tree().create_timer(0.15 + k * 0.45).timeout.connect(func() -> void:
-						Fx.emit(game, at + Vector3(randf_range(-0.4, 0.4), 0.0, randf_range(-0.15, 0.15)), Fx.bit_mesh("chip"), {"amount": 14, "life": 0.5, "dir": Vector3.UP, "spread": 70.0,
-							"vel": Vector2(1.5, 5.0), "scale": Vector2(0.3, 0.7), "ramp": [Color(3.0, 2.2, 0.9), Color(1.6, 0.6, 0.1, 0.0)]}))
+		BENCH: # (the forge's own sounds come with what it does: _run_forge)
+			Sfx.play_at(game, "buy", at, -5.0)
+			if _fx.has(i):
+				(_fx[i] as MachineFx).bought()
 		DRINK:
 			Sfx.play_at(game, "drink", at, 0.0, 6.0)
+			if _fx.has(i):
+				(_fx[i] as MachineFx).bought()
+			_hush(0.5)
+			var tune := "sting_" + Perks.key(clampi(int(_things[i][0]) - HordePlan.DRINK, 0, Perks.COUNT - 1))
+			get_tree().create_timer(1.2).timeout.connect(func() -> void: Sfx.play_at(game, tune, at, -2.0, 5.0))
 
 
 # ------------------------------------------------------------------ every screen: building it
@@ -489,9 +640,22 @@ func _clear() -> void:
 	_flying.clear()
 	_shown.clear()
 	_box_guns.clear()
+	_lights.clear()
+	_fx.clear()
+	_forge_fx = null
+	_song = null
+	_song_at = -1
 	_lid = null
 	_box_light = null
 	_box_t_here = 0.0
+	_forge = null
+	_forge_gun = null
+	_forge_light = null
+	_forge_hum = null
+	_forge_body = null
+	_forge_press = null
+	_forge_orbs.clear()
+	_forge_shown = PackedInt32Array()
 
 
 func _build() -> void:
@@ -500,6 +664,7 @@ func _build() -> void:
 		return
 	_clear()
 	_built_for = game._map
+	Weapons.skin = clampi(game.map_id, 0, Weapons.SKINS.size() - 1) # (what the forge's guns wear on this map)
 	horde._lay_floor()
 	var nm := HordePlan.floor_of(game.map_id)
 	if nm == null:
@@ -566,6 +731,22 @@ func _process(delta: float) -> void:
 		n.scale = Vector3.ONE * minf(float(s[3]) * 4.0, 1.0)
 		n.visible = float(s[3]) < LIES - 6.0 or fmod(float(s[3]), 0.5 if float(s[3]) < LIES - 2.5 else 0.24) > 0.1
 	_run_box(delta)
+	_run_forge(delta)
+	_glow()
+
+
+## The machines' light breathes, beats with the song of the one that sings, and is out where nothing is left.
+func _glow() -> void:
+	for l: Array in _lights:
+		var k := 0.92 + 0.08 * sin(_t * 2.1 + float(l[2]) * 1.7)
+		if _song_at >= 0 and int(_things[_song_at][0]) - HordePlan.DRINK == int(l[2]):
+			k = 1.15 + 0.45 * absf(sin(_t * 6.4))
+		if empty(l[2]):
+			k = 0.04
+		for mat: BaseMaterial3D in l[0]:
+			mat.emission_energy_multiplier = float(l[1]) * k
+		(l[3] as OmniLight3D).light_energy = float(l[4]) * k
+		(l[5] as MachineFx).beat = k
 
 
 func _link(i: int) -> void:
@@ -753,9 +934,7 @@ func _stand(t: Array) -> Node3D:
 	elif what == HordePlan.CRATE:
 		_set_crate(n)
 	elif what == HordePlan.BENCH:
-		n.add_child(_model("bench"))
-		n.add_child(_lamp(Vector3(0, 1.7, -0.5), Color(1.0, 0.72, 0.35), 1.1, 3.4))
-		n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 2.06, 0.1)), str(HordePlan.PRICES[what]), "make your gun better", 0.62))
+		_set_forge(n)
 	else:
 		_set_machine(n, what - HordePlan.DRINK)
 	return n
@@ -838,7 +1017,7 @@ func _set_crate(n: Node3D) -> void:
 	_lid = m.find_child("Lid*", true, false) as Node3D
 	_box_light = _lamp(Vector3(0, 1.05, -0.55), Color(0.45, 0.8, 1.0), 1.1, 4.0)
 	n.add_child(_box_light)
-	for g: int in Arsenal.PRIMARY:
+	for g: int in Arsenal.PRIMARY: # (every gun there is may come up out of it)
 		var hold := Node3D.new()
 		var gun := Weapons.make(g, true)
 		var b := _box_of(gun)
@@ -849,6 +1028,148 @@ func _set_crate(n: Node3D) -> void:
 		n.add_child(hold)
 		_box_guns.append([g, hold])
 	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.06), Vector3(0.0, 0.33, -0.405)), str(HordePlan.PRICES[HordePlan.CRATE]), "a gun, whatever comes", 0.46))
+
+
+func _set_forge(n: Node3D) -> void:
+	_forge = n
+	_forge_body = _model("forge")
+	n.add_child(_forge_body)
+	_forge_press = _forge_body.find_child("Press", true, false) as Node3D
+	if _forge_press != null:
+		_press_y = _forge_press.position.y
+	_forge_light = _lamp(FORGE_SLOT + Vector3(0, 0.2, -0.4), Color(0.62, 0.3, 1.0), 0.55, 2.6)
+	n.add_child(_forge_light)
+	for at: Vector3 in FORGE_ORBS: # (the glass balls on top of the coils glow and crackle)
+		var glows: Array = []
+		for r: float in [0.092, 0.045]: # (a glow over the glass and a hot core in it)
+			var ball := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = r
+			sm.height = r * 2.0
+			ball.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.albedo_color = Color(0.72, 0.42, 1.0, 0.5) if r > 0.05 else Color(1.0, 0.86, 1.0, 0.9)
+			ball.material_override = m
+			ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ball.position = at
+			n.add_child(ball)
+			glows.append(m)
+		var l := _lamp(at, Color(0.66, 0.36, 1.0), 0.3, 1.4)
+		n.add_child(l)
+		_forge_orbs.append([glows[0], glows[1], l])
+	_forge_fx = MachineFx.new()
+	n.add_child(_forge_fx)
+	_forge_fx.model = _forge_body
+	_forge_fx.orbs = FORGE_ORBS.duplicate()
+	_forge_fx.chamber = FORGE_SLOT + Vector3(0, 0.08, 0)
+	_forge_fx.setup("forge", Color(0.62, 0.3, 1.0))
+	_fx[_nodes.size()] = _forge_fx
+	_plate(n, ["Gun Forge", FORGE_PLATE[0], FORGE_PLATE[1], Color(0.96, 0.8, 0.42), 0.0])
+	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI), Vector3(0.05, 0.30, -0.375)), str(HordePlan.PRICES[HordePlan.BENCH]), "a better gun", 0.34))
+	_forge_hum = AudioStreamPlayer3D.new()
+	_forge_hum.stream = Sfx.stream("hum_forge_loop")
+	_forge_hum.bus = Sfx.bus("Effects")
+	_forge_hum.volume_db = -15.0
+	_forge_hum.unit_size = 2.5
+	_forge_hum.max_distance = 14.0
+	_forge_hum.position = Vector3(0, 0.9, -0.3)
+	_forge_hum.autoplay = true
+	n.add_child(_forge_hum)
+
+
+## The forge on every screen, from what it is doing (synced): the gun slides in onto the tray under the hammer, which comes down
+## three times with sparks; it slides out again wearing the map's skin and waits, and sinks back if nobody takes it.
+func _run_forge(delta: float) -> void:
+	if _forge == null:
+		return
+	var game: Node = horde.fight.game
+	var mouth: Vector3 = _forge.to_global(FORGE_SLOT + Vector3(0, 0.08, -0.1))
+	if forge != _forge_shown:
+		var was := _forge_shown
+		_forge_shown = forge.duplicate()
+		_forge_here = 0.0
+		if _forge_gun != null:
+			_forge_gun.queue_free()
+			_forge_gun = null
+		if not forge.is_empty():
+			var hold := Node3D.new()
+			var g := Weapons.make(forge[1], true)
+			if forge[2] == 1:
+				Weapons.paint(g, 0, Weapons.skin)
+			var b := _box_of(g)
+			hold.add_child(g)
+			g.position = -b.get_center()
+			# standing on the tray, muzzle to the left and its side to whoever stands at the forge; long ones made to fit the chamber
+			var k := minf(0.86 / maxf(b.size.z, 0.01), 1.0)
+			hold.basis = Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)).scaled(Vector3.ONE * k)
+			_forge_lift = b.size.y * k * 0.5
+			_forge.add_child(hold)
+			_forge_gun = hold
+			if forge[2] == 0:
+				Sfx.play_at(game, "forge_in", mouth, 0.0, 7.0)
+				Sfx.play_at(game, "forge_tune", mouth, -3.0, 7.0)
+			else:
+				Sfx.play_at(game, "forge_out", mouth, 0.0, 7.0)
+				_sparks(mouth, 34, Color(2.6, 1.8, 3.6))
+		elif not was.is_empty() and was[2] == 1:
+			var who: Node = game.get_player(was[0])
+			if who != null and who.is_better(was[1]): # (taken: the light it leaves behind)
+				_sparks(_forge.to_global(FORGE_FRONT), 18, Color(2.4, 1.6, 3.2))
+	_forge_here += delta
+	var k := _forge_here
+	var glow := 0.9 + 0.1 * sin(_t * 1.8)
+	var hit := 0.0
+	var press := 0.0 # the hammer: up a little before each blow, down at it, back after
+	var busy := not forge.is_empty() and forge[2] == 0
+	if busy:
+		for h: float in FORGE_HITS:
+			if k >= h and k - delta < h:
+				_sparks(mouth + Vector3.UP * 0.1, 26, Color(3.0, 1.8, 0.7))
+				_forge_fx.strike()
+			if k >= h:
+				hit = maxf(hit, 1.0 - clampf((k - h) / 0.3, 0.0, 1.0))
+			if k >= h - 0.3 and k < h:
+				press = maxf(press, smoothstep(h - 0.3, h - 0.04, k) * 0.7)
+			elif k >= h and k < h + 0.45:
+				press = minf(press, -1.0 + smoothstep(h + 0.06, h + 0.45, k))
+		glow = 1.3 + 0.5 * absf(sin(_t * 9.0)) + hit * 3.0
+	elif not forge.is_empty():
+		glow = 2.2 + 0.4 * sin(_t * 3.0)
+	_forge_light.light_energy = glow * 0.5 # (any more and the whole room goes purple)
+	_forge_fx.busy = busy
+	_forge_fx.hit = hit
+	_forge_fx.beat = 0.8 + 0.25 * glow
+	_forge_fx.gun_at = _forge_gun.position if _forge_gun != null and not busy and _forge_gun.visible else Vector3.INF
+	_forge_body.position = Vector3(0, -0.012 * hit * hit, 0) # (the whole thing jumps under the blow)
+	if _forge_press != null:
+		_forge_press.position.y = _press_y + FORGE_SLAM * press
+	for o: Array in _forge_orbs:
+		var i := float(_forge_orbs.find(o))
+		var crackle := 0.8 + 0.2 * sin(_t * 3.1 + i * 2.0) + 0.12 * sin(_t * 17.0 + i) + (0.5 * absf(sin(_t * 23.0 + i)) if busy or hit > 0.0 else 0.0)
+		(o[0] as StandardMaterial3D).albedo_color.a = 0.42 * crackle
+		(o[1] as StandardMaterial3D).albedo_color.a = 0.8 * crackle
+		(o[2] as OmniLight3D).light_energy = 0.3 * crackle
+	if _forge_gun != null:
+		var front := FORGE_FRONT
+		var out := 0.0 # 0 = on the tray, 1 = floating in front
+		if busy:
+			out = 1.0 - smoothstep(0.1, 1.0, k) # in it goes
+		else:
+			var late := clampf((k - FORGE_WAIT + 2.0) / 2.0, 0.0, 1.0) # ...out it comes, and back in when nobody came for it
+			out = smoothstep(0.0, 0.8, k) * (1.0 - smoothstep(0.0, 1.0, late))
+			_forge_gun.visible = late < 0.98
+		_forge_gun.position = (FORGE_SLOT + Vector3.UP * _forge_lift).lerp(front, out) + Vector3(0, hit * 0.015 + sin(_t * 2.2) * 0.015 * out, 0)
+		_forge_gun.rotation.y = PI * 0.5 + sin(_t * 1.3) * 0.22 * out # (it turns a little this way and that, to show itself off)
+
+
+func _sparks(at: Vector3, many: int, hot: Color) -> void:
+	if Fx.off():
+		return
+	Fx.emit(horde.fight.game, at, Fx.bit_mesh("chip"), {"amount": many, "life": 0.55, "dir": Vector3.UP, "spread": 75.0,
+		"vel": Vector2(1.2, 4.2), "scale": Vector2(0.25, 0.6), "ramp": [hot, Color(hot.r * 0.5, hot.g * 0.3, hot.b * 0.5, 0.0)]})
 
 
 func _run_box(delta: float) -> void:
@@ -867,7 +1188,11 @@ func _run_box(delta: float) -> void:
 			show = Arsenal.PRIMARY[floori(22.0 * (1.0 - pow(1.0 - k, 2.2))) % Arsenal.PRIMARY.size()] if k < 0.96 else box[1]
 	for g: Array in _box_guns:
 		var h: Node3D = g[1]
+		var was_visible := h.visible
 		h.visible = int(g[0]) == show
+		if h.visible and not was_visible or h.visible and on and box[3] == 1 and h.get_meta("forged", false) != (box[2] == 1):
+			h.set_meta("forged", on and box[3] == 1 and box[2] == 1)
+			Weapons.paint(h.get_child(0) as Node3D, 0, Weapons.skin if bool(h.get_meta("forged")) else -1)
 		if h.visible:
 			var up := smoothstep(0.0, ROLL * 0.85, _box_t_here) if box[3] == 0 else 1.0 - clampf((_box_t_here - ROLL - 1.5) / WAITS, 0.0, 1.0) * 0.45
 			h.position = Vector3(0, 0.35 + 0.95 * up + sin(_t * 2.2) * 0.02, 0)
@@ -883,32 +1208,74 @@ func _lid_way() -> float:
 
 
 static var _tins := {}
+const GLOW := 0.16
+## What is written on each machine's blank plate (measured on the models, 1.31.0): [text ("price" = what it costs), the middle,
+## how wide and high it may be, ink, degrees it leans back].
+const PLATES := [
+	[["Tough Tea", Vector3(0.0, 1.224, -0.268), Vector2(0.38, 0.15), Color(0.45, 0.06, 0.04), 0.0]],
+	[["Quick Cola", Vector3(0.0, 1.455, -0.249), Vector2(0.42, 0.15), Color(0.08, 0.26, 0.12), 0.0]],
+	[["Runner's Fizz", Vector3(0.02, 1.468, -0.204), Vector2(0.50, 0.09), Color(0.55, 0.22, 0.04), 0.0]],
+	[["Buddy\nJuice", Vector3(-0.10, 0.405, -0.289), Vector2(0.38, 0.36), Color(0.08, 0.30, 0.62), 0.0]],
+	[["Double Shot", Vector3(0.02, 1.490, -0.192), Vector2(0.42, 0.11), Color(0.30, 0.12, 0.04), 0.0]],
+	[["Ginger Boom", Vector3(0.10, 1.428, -0.316), Vector2(0.40, 0.09), Color(0.24, 0.06, 0.34), 0.0]],
+]
 
 
+## Every drink has a machine of its own (assets/fps/drink_KEY.glb) that glows a little by itself, so it is found in the dark.
 func _set_machine(n: Node3D, which: int) -> void:
 	var c: Color = Perks.LIST[which][3]
-	var m := _model("machine")
+	var m := _model("drink_" + Perks.key(which))
 	n.add_child(m)
+	if not _tins.has(which):
+		_tins[which] = {}
 	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
-		if not _tins.has(which):
-			var mat := (mi.mesh.surface_get_material(0) as BaseMaterial3D).duplicate() as BaseMaterial3D
-			mat.albedo_color = c.lerp(Color.WHITE, 0.12)
-			_tins[which] = mat
-		mi.material_override = _tins[which]
-	n.add_child(_lamp(Vector3(0, 1.25, -0.85), c.lightened(0.25), 1.3, 3.2))
-	var title := Label3D.new()
-	title.text = Perks.title(which)
-	title.font = UiTheme.marker()
-	title.font_size = 80
-	title.pixel_size = 0.86 / maxf(UiTheme.marker().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 80).x, 1.0)
-	title.outline_size = 18
-	title.modulate = Color(1.0, 0.97, 0.88)
-	title.outline_modulate = c.darkened(0.55)
-	title.rotation.y = PI
-	title.position = Vector3(0, 2.03, -0.3)
-	title.visibility_range_end = 30.0
-	n.add_child(title)
-	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, 0.04), Vector3(0.0, 0.42, -0.50)), str(Perks.LIST[which][2]), str(Perks.LIST[which][1]).to_lower() if which != Perks.FRIEND else "quick revives", 0.44))
+		for i in mi.mesh.get_surface_count():
+			var old := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if not _tins[which].has(old): # (all machines of one kind share these, so they light up together)
+				var mat := old.duplicate() as BaseMaterial3D
+				mat.emission_enabled = true
+				mat.emission = Color.BLACK
+				mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+				mat.emission_texture = mat.albedo_texture
+				_tins[which][old] = mat
+			mi.set_surface_override_material(i, _tins[which][old])
+	var lamp := _lamp(Vector3(0, 1.25, -0.95), c.lightened(0.25), 1.4, 3.6)
+	n.add_child(lamp)
+	var fx := MachineFx.new()
+	n.add_child(fx)
+	fx.model = m
+	fx.setup(Perks.key(which), c)
+	_fx[_nodes.size()] = fx # (_build appends this thing's node right after)
+	_lights.append([_tins[which].values(), GLOW, which, lamp, 1.4, fx])
+	for s: Array in PLATES[which]: # [what, where its middle is, how wide and high it may be, ink, tilt back in degrees, double line]
+		_plate(n, s, str(Perks.LIST[which][2]))
+
+
+## Writing on a machine's blank plate: [text ("price" = the price), its middle, how wide and high it may be, ink, degrees it leans back].
+func _plate(n: Node3D, s: Array, price := "") -> void:
+	var text := str(s[0])
+	if text == "price":
+		text = price
+	var font := UiTheme.marker()
+	var l := Label3D.new()
+	l.text = text
+	l.font = font
+	l.font_size = 96
+	l.line_spacing = -34.0
+	var space: Vector2 = s[2]
+	var lines := text.split("\n")
+	var wide := 1.0
+	for line in lines:
+		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x)
+	l.pixel_size = minf(space.x / wide, space.y / (lines.size() * 100.0))
+	l.modulate = s[3]
+	l.outline_size = 0
+	l.shaded = true
+	l.double_sided = false
+	l.rotation = Vector3(deg_to_rad(float(s[4])), PI, 0)
+	l.position = s[1]
+	l.visibility_range_end = 30.0
+	n.add_child(l)
 
 
 func signs() -> Array:
@@ -937,8 +1304,13 @@ func _look_at_all(dir: String) -> void:
 			var x: Transform3D = ((_doors[i]["planks"] as Array)[0] as Array)[0]
 			for s: float in [1.0]:
 				spots.append(["door%d" % i, x.origin * Vector3(1, 0, 1) + Vector3.UP * (x.origin.y - 0.2 if x.origin.y > 1.0 else 1.3) + x.basis.z.normalized() * 2.4 * s, x.origin])
+	var space := get_viewport().world_3d.direct_space_state
 	for q: Array in spots:
-		cam.look_at_from_position(q[1], q[2])
+		var eye: Vector3 = q[1]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create((q[2] as Vector3) + Vector3.UP * 0.6, eye)) # (in a narrow corridor the wall is nearer)
+		if not hit.is_empty():
+			eye = (hit["position"] as Vector3).move_toward((q[2] as Vector3) + Vector3.UP * 0.6, 0.25)
+		cam.look_at_from_position(eye, q[2])
 		cam.make_current()
 		for k in 12:
 			await get_tree().process_frame
@@ -953,4 +1325,15 @@ func _look_at_all(dir: String) -> void:
 		await get_tree().create_timer(0.7).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/z_gifts%d.jpg" % [dir, k], 0.9)
+	if _forge != null: # the forge at work on the carbine, from in front and up close (1.31.0)
+		forge = PackedInt32Array([game.local_player().peer_id, maxi(Arsenal.called("carbine"), 0), 0])
+		_forge_t = 0.0
+		var t0 := Time.get_ticks_msec()
+		for q: Array in [["in", 0.7, 2.6], ["hit", 2.02, 2.6], ["work", 3.4, 1.7], ["out", 6.3, 2.6], ["close", 6.8, 1.15]]:
+			while Time.get_ticks_msec() - t0 < int(float(q[1]) * 1000.0):
+				await get_tree().process_frame
+			cam.look_at_from_position(_forge.to_global(Vector3(0.35 * float(q[2]) / 2.6, 0.85 + 0.25 * float(q[2]) / 2.6, -float(q[2]))), _forge.to_global(Vector3(0, 0.78, -0.2)))
+			cam.make_current()
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/z_forge_%s.jpg" % [dir, q[0]], 0.9)
 	get_tree().quit()

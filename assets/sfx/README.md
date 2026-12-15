@@ -41,10 +41,15 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ak_distant` | AK-47 shot heard from far away (thin crack and boom) | 0.90 s | no |
 | `amb_indoor_loop` | Indoor room tone (soft air conditioning hum) | 2.00 s | **yes** |
 | `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
+| `autoshot` | Automatic shotgun shot (4 a second) | 0.60 s | no |
+| `autoshot_distant` | Automatic shotgun far away (low, through walls) | 1.00 s | no |
 | `blast` | The planted bomb goes off | 3.79 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
+| `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
 | `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `box_in` | Machine gun: a full box clicks on, belt laid in | 0.80 s | no |
+| `box_out` | Machine gun: the ammunition box comes off, belt rattles | 0.70 s | no |
 | `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
 | `break_cloth` | Prop breaking: cloth (rip, soft thump) | 0.40 s | no |
 | `break_glass` | Prop breaking: glass (shatter, tinkle) | 0.80 s | no |
@@ -55,16 +60,27 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `buy` | Something bought (cash register) | 1.43 s | no |
+| `carbine` | Carbine shot (11 a second, light and sharp) | 0.40 s | no |
+| `carbine_distant` | Carbine shot far away (low, through walls) | 0.95 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
+| `cell_in` | Ray gun: a new cell twists in | 0.45 s | no |
+| `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
+| `dmr_rack` | Marksman rifle: heavy handle pulled back and let go | 0.45 s | no |
 | `drink` | Drinking a can from the machine | 2.48 s | no |
+| `drum_in` | Automatic shotgun: a full drum locks in | 0.50 s | no |
+| `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `flesh` | A bullet hits a body close by (wet thump) | 0.38 s | no |
+| `forge_in` | The forge takes a gun in and hammers it (three blows: 2.0, 2.39, 2.97 s) | 4.56 s | no |
+| `forge_out` | The forge gives the gun back, glowing | 2.00 s | no |
+| `forge_tune` | The forge's tune while it works | 6.00 s | no |
+| `forged_zap` | Crackle with the shots of a gun out of the forge | 0.48 s | no |
 | `fuse_loop` | Taunt fuse: your own cord burns (soft fizz with crackles; only you hear it) | 3.00 s | **yes** |
 | `fuse_out` | Taunt fuse: put out in time (short falling hiss) | 0.50 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
@@ -84,6 +100,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `horn` | Hunt start horn | 0.50 s | no |
 | `hum_boiler_loop` | Boiler and warm pipes | 9.20 s | **yes** |
 | `hum_clock_loop` | Wall clock ticking, one tick a second | 6.00 s | **yes** |
+| `hum_forge_loop` | The forge humming | 7.00 s | **yes** |
 | `hum_fridge_loop` | Cold aisle: fridges humming | 7.20 s | **yes** |
 | `hum_server_loop` | Server room: fans | 7.20 s | **yes** |
 | `hum_vent_loop` | Kitchen extractor fan | 7.20 s | **yes** |
@@ -101,17 +118,30 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `infected` | Infection mode: a found prop turns into a hunter (sick gurgle, rising sting) | 0.90 s | no |
+| `jingle_boom` | Song of the Ginger Boom machine | 25.00 s | no |
+| `jingle_cola` | Song of the Quick Cola machine | 25.00 s | no |
+| `jingle_fizz` | Song of the Runner's Fizz machine | 25.00 s | no |
+| `jingle_juice` | Song of the Buddy Juice machine | 25.00 s | no |
+| `jingle_shot` | Song of the Double Shot machine | 25.00 s | no |
+| `jingle_tea` | Song of the Tough Tea machine (sung, plays from the machine now and then) | 25.00 s | no |
 | `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `level_up` | A new level after a round (bright rising chime) | 1.20 s | no |
+| `lmg` | Machine gun shot (10 a second, deep, belt rattling) | 0.45 s | no |
+| `lmg_distant` | Machine gun shot far away (low, through walls) | 0.95 s | no |
+| `lmg_rack` | Machine gun: handle pulled back and pushed home | 0.50 s | no |
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
 | `lured` | A hunter fell for your thrown voice or haunting (sneaky plucked run up) | 0.80 s | no |
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
+| `magnum` | Magnum revolver shot (huge) | 0.95 s | no |
+| `magnum_distant` | Magnum shot far away (low, through walls) | 1.20 s | no |
+| `marksman` | Marksman rifle shot (heavy, dry) | 0.80 s | no |
+| `marksman_distant` | Marksman rifle shot far away (low, through walls) | 1.30 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
 | `objective` | Your team took the room / planted / defused | 1.30 s | no |
@@ -130,6 +160,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
+| `ray_charge` | Ray gun: it charges up again (rising hum) | 0.90 s | no |
+| `ray_hit` | The ray gun's light bursts where it hits | 0.90 s | no |
+| `raygun` | Ray gun shot (1950s science fiction zap) | 0.70 s | no |
+| `raygun_distant` | Ray gun far away (low, through walls) | 0.95 s | no |
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
 | `rifle_bolt` | Last Stand rifle: the bolt worked after a shot (up, back, home, down) | 0.95 s | no |
@@ -141,9 +175,11 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sensor_place` | A motion sensor is stuck to a surface (small plastic puck, adhesive pat, switch click) | 0.35 s | no |
 | `shell_in` | One shell pushed into the shotgun | 0.40 s | no |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
+| `shot_rack` | Automatic shotgun: handle pulled back and let go | 0.45 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
 | `slide` | Pistol slide snapping forward | 0.26 s | no |
+| `slide_boom` | Ginger Boom: a slide into the dead goes off (deep purple blast) | 2.00 s | no |
 | `smg` | SMG shot (13 a second) | 0.27 s | no |
 | `smg_distant` | SMG shot far away (low, through walls) | 0.95 s | no |
 | `smg_rack` | SMG handle pulled back and let go | 0.26 s | no |
@@ -156,6 +192,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `step_metal` | Hunter footstep on metal (decks, plates, racks) | 0.14 s | no |
 | `step_tile` | Hunter footstep on tile, vinyl or a hard painted floor | 0.09 s | no |
 | `step_wood` | Hunter footstep on a wooden floor | 0.10 s | no |
+| `sting_boom` | Last line of the Ginger Boom song | 5.00 s | no |
+| `sting_cola` | Last line of the Quick Cola song | 5.00 s | no |
+| `sting_fizz` | Last line of the Runner's Fizz song | 5.00 s | no |
+| `sting_juice` | Last line of the Buddy Juice song | 5.00 s | no |
+| `sting_shot` | Last line of the Double Shot song | 5.00 s | no |
+| `sting_tea` | Last line of the Tough Tea song (after buying one) | 5.00 s | no |
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |
@@ -186,7 +228,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ui_hover` | Pointer moves onto a menu button (paper brush) | 0.14 s | no |
 | `ui_open` | Settings/help card opens (masking tape rip) | 0.44 s | no |
 | `ui_tab` | Settings tab change (paper flick) | 0.25 s | no |
-| `upgrade` | Workbench improving a gun | 3.67 s | no |
+| `upgrade` | Workbench improving a gun (before the forge, 1.31.0) | 3.67 s | no |
 | `vo_alone` | Announcer: "You alone are left. Do try to make it interesting." | 3.72 s | no |
 | `vo_attackers` | Announcer: "Attackers win the round." | 1.55 s | no |
 | `vo_blue_wins` | Announcer: "Blue takes it!" | 1.04 s | no |
@@ -224,6 +266,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `wave_end` | Zombies: the wave was survived | 4.20 s | no |
 | `wave_start` | Zombies: a new wave begins | 4.60 s | no |
 | `weapon_switch` | Hunter swaps weapon (sling rattle, gun handling clack) | 0.30 s | no |
+| `wheel_cases` | Magnum: six empty cases fall out | 0.90 s | no |
+| `wheel_close` | Magnum: the cylinder snaps shut | 0.30 s | no |
+| `wheel_load` | Magnum: six rounds go in at once | 0.40 s | no |
+| `wheel_open` | Magnum: the cylinder swings out | 0.30 s | no |
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 | `z_claw` | Zombie claws swing through the air | 0.36 s | no |

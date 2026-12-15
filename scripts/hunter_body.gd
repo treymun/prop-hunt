@@ -21,10 +21,12 @@ const COUNT := 21
 const FINGER_NAMES := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const CROUCH_DROP := 0.5
 ## Where each gun hangs on the GunMount (which was made for the AK).
-const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(0, -0.012, 0.045)]
-const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg"] # the hands on each gun (HandPoses)
-const MAG_HOLD := ["mag_left", "shell_left", "pistolmag_left", "pistolmag_left", "smgmag_left"] # and on its magazine
-const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8]
+const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(0, -0.012, 0.045),
+	Vector3(0, -0.004, 0.02), Vector3(0, -0.018, 0.0), Vector3(0, 0.0, 0.01), Vector3(-0.075, 0.030, -0.17), Vector3(0, 0.0, 0.02), Vector3(-0.075, 0.030, -0.17)]
+const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg", "carbine", "marksman", "lmg", "magnum", "autoshot", "raygun"] # the hands on each gun (HandPoses)
+const MAG_HOLD := ["mag_left", "shell_left", "pistolmag_left", "pistolmag_left", "smgmag_left",
+	"carbinemag_left", "marksmanmag_left", "lmgmag_left", "loader_left", "autoshotmag_left", "rayguncell_left"] # and on its magazine
+const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8, 0.95, 2.2, 1.0, 2.9, 2.1, 1.7]
 const RAISE_TIME := 0.3 # a new gun comes up from the hip
 const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05
@@ -139,6 +141,7 @@ var mesh: MeshInstance3D
 var gun: Node3D # what the hands hold (null = empty hands)
 var hat := 0 # Progress.HATS
 var gun_paint := 0 # Progress.PAINTS
+var forged := false # the gun in the hands came out of the forge: it wears the forge's skin (1.31.0)
 var gun_kind := -1 # 0 AK, 1 shotgun, 2 sniper rifle
 var mount: Node3D # the gun hangs here
 var _bone := PackedInt32Array()
@@ -347,23 +350,24 @@ static func _person_material(mi: MeshInstance3D, c: Color, dyed: bool) -> Materi
 ## What this player put on in the locker (Progress).
 func dress_up(wear: int) -> void:
 	gun_paint = Progress.paint_in(wear)
-	Weapons.paint(gun, gun_paint)
+	Weapons.paint(gun, gun_paint, Weapons.skin if forged else -1)
 	if Progress.hat_in(wear) != hat:
 		hat = Progress.hat_in(wear)
 		Hats.on_person(self, sk, mesh, hat)
 
 
-func set_gun(kind: int) -> void:
-	if kind == gun_kind:
+func set_gun(kind: int, from_forge := false) -> void:
+	if kind == gun_kind and from_forge == forged:
 		return
 	gun_kind = kind
+	forged = from_forge
 	if gun:
 		gun.queue_free()
 		gun = null
 	if kind >= 0:
 		gun = Weapons.make(kind, true)
 		gun.position = HELD_AT[kind]
-		Weapons.paint(gun, gun_paint)
+		Weapons.paint(gun, gun_paint, Weapons.skin if forged else -1)
 		mount.add_child(gun)
 		MapWeather.dry(gun)
 	_raise = 0.0
@@ -386,14 +390,14 @@ func muzzle() -> Vector3:
 func fired() -> void:
 	_since_fire = 0.0
 	_kick_v += float(SHOT_KICK[maxi(gun_kind, 0)])
-	if gun_kind == 1 or gun_kind == 2:
+	if Arsenal.act(maxi(gun_kind, 0)) != "":
 		_pump = 0.0
 
 
 ## `takes`: seconds for a magazine, or for one shell of the shotgun.
 func reload(takes := PH.AK_RELOAD_TIME) -> void:
 	_reload_time = takes
-	_loading = gun_kind == 1
+	_loading = gun_kind >= 0 and Arsenal.by_shell(gun_kind)
 	_reload = -1.0 if _loading else 0.0
 	_shell_t = 0.0
 
@@ -416,12 +420,41 @@ static func mag_grip(kind: int) -> Transform3D:
 	return t if kind != 2 else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.072, -0.195)) * t # (the rifle's short magazine sits up front)
 
 
-## The LEFT hand on the submachine gun's charging handle, `back` 0..1 pulled: the right hand's grip on a bolt, mirrored.
-static func smg_handle(back: float) -> Transform3D:
+## The hand on a gun's charging handle (Weapons.HANDLES), `back` 0..1 pulled: the grip on the rifle's bolt, for a left hand mirrored.
+static func on_handle(kind: int, back: float) -> Transform3D:
+	var h: Array = Weapons.HANDLES[kind]
 	var g: Transform3D = HandPoses.GRIP["bolt_right"]
 	var k := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
+	var at: Vector3 = (h[0] as Vector3) + Vector3(0, 0, float(h[1]) * back)
+	if int(h[2]) == 1:
+		return Transform3D(g.basis, at + g.origin - k)
 	var flip := Basis.from_scale(Vector3(-1, 1, 1))
-	return Transform3D(flip * g.basis * flip, Weapons.SMG_HANDLE + flip * (g.origin - k) + Vector3(0, 0, Weapons.SMG_RACK * back))
+	return Transform3D(flip * g.basis * flip, at + flip * (g.origin - k))
+
+
+## How the left hand loads the magnum, `s` seconds in, all in the gun's own space; `pouch` = where the next six rounds hang.
+## Returns [the hand, its fingers, how much of it, are the loose rounds to be seen, where].
+static func load_wheel(s: float, pouch: Transform3D) -> Array:
+	var w := Weapons.wheel_at(Weapons.wheel_open(s))
+	var on_wheel := w * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.014) * smoothstep(0.34, 0.40, s) * (1.0 - smoothstep(0.42, 0.50, s))) * (HandPoses.GRIP["wheel_left"] as Transform3D)
+	var ring: Transform3D = HandPoses.GRIP["loader_left"]
+	var seat := w * Transform3D(Basis.IDENTITY, Weapons.WHEEL_AXIS)
+	var rounds := pouch.interpolate_with(seat * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.085)), smoothstep(0.60, 0.90, s)).interpolate_with(seat, smoothstep(0.90, 1.04, s))
+	var hand := on_wheel
+	if s > 0.46:
+		hand = on_wheel.interpolate_with(pouch * ring, smoothstep(0.46, 0.62, s))
+	if s > 0.60:
+		hand = rounds * ring
+	if s > 1.08: # off it, round the cylinder, and shut
+		hand = (seat * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03) * smoothstep(1.08, 1.15, s)) * ring).interpolate_with(on_wheel, smoothstep(1.12, 1.25, s))
+	var pose := fingers("wheel_left").duplicate()
+	var by := smoothstep(0.48, 0.60, s) * (1.0 - smoothstep(1.08, 1.20, s))
+	for i in 25:
+		pose[i] = lerpf(pose[i], fingers("loader_left")[i], by)
+	if s > 1.10: # the empty ring falls away
+		var t := s - 1.10
+		rounds = seat * Transform3D(Basis(Vector3(1, 0.3, 0).normalized(), t * 9.0), Vector3(-0.10 * t, -4.9 * t * t, 0.03 + 0.12 * t))
+	return [hand, pose, smoothstep(0.0, 0.13, s) * (1.0 - smoothstep(1.42, 1.66, s)), s > 0.56 and s < 1.45, rounds]
 
 
 func throw() -> void:
@@ -986,10 +1019,10 @@ func _gun_arms(breathe: float, left: float) -> void:
 			Weapons.work(gun, pm)
 		3:
 			Weapons.work(gun, ak_slide(-1.0, _since_fire))
-		4:
-			Weapons.work(gun, rack(rs))
+		8:
+			Weapons.wheel(gun, Weapons.wheel_open(rs), rs > 0.40 and rs < 1.04)
 		_:
-			Weapons.work(gun, ak_slide(rs, _since_fire))
+			Weapons.work(gun, ak_slide(rs, _since_fire) if Weapons.flies(gun_kind) else rack(rs))
 	# Hands: each in its own grip on the gun, unless it is busy.
 	var at_gun := mount.transform * gun.transform
 	if rs >= 0.0:
@@ -1076,10 +1109,10 @@ func _hold_ball(on: bool) -> void:
 ## Third person: the magazine in the left hand instead of in the gun.
 func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
 	var own := gun.get_node_or_null("Mag") as Node3D if gun else null
-	if own:
+	if own and gun_kind != 8: # (the magnum's stays: its cylinder)
 		own.visible = not on
 	if on and _loose_mag == null:
-		_loose_mag = Weapons.make_shell() if gun_kind == 1 else Weapons.make_mag(maxi(gun_kind, 0))
+		_loose_mag = Weapons.make_shell() if _loading else Weapons.make_mag(maxi(gun_kind, 0))
 		add_child(_loose_mag)
 		MapWeather.dry(_loose_mag)
 	if _loose_mag:
@@ -1091,6 +1124,12 @@ func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
 func _reload_hands(g: Transform3D, s: float) -> void:
 	var grip := mag_grip(gun_kind)
 	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
+	if gun_kind == 8:
+		var h := load_wheel(s, g.affine_inverse() * belt * grip.affine_inverse())
+		gun_hands(g, gun_kind, 0.0, -1.0, 0.0)
+		_to_hand(0, g * (h[0] as Transform3D), h[1], h[2])
+		_carry_mag(h[3], g * (h[4] as Transform3D))
+		return
 	var down := g * Transform3D(Basis.from_euler(Vector3(0.35, 0, 0)), Vector3(-0.02, -0.22, 0.06)) * grip
 	var t := g * grip
 	t = t.interpolate_with(down, smoothstep(0.24, 0.42, s))
@@ -1128,13 +1167,8 @@ func reload_hands(g: Transform3D, s: float, t: Transform3D) -> void:
 	gun_hands(g, kind, 0.0, -1.0, 0.0)
 	_to_hand(0, t, fingers(MAG_HOLD[kind]), smoothstep(0.0, 0.17, s) * (1.0 - smoothstep(1.16, 1.4, s)))
 	var pull := rack(s)
-	if kind == 4:
-		_to_hand(0, g * smg_handle(pull), fingers("bolt_right"), smoothstep(1.18, 1.42, s) * (1.0 - smoothstep(1.58, 1.78, s)))
-	if kind != 0:
-		return
-	var k0 := Weapons.bolt_at(0.0) * Weapons.BOLT_KNOB
-	var rack := g * Transform3D(Basis.IDENTITY, Weapons.AK_HANDLE - k0 + Vector3(0, 0, Weapons.AK_RACK * pull)) * (HandPoses.GRIP["bolt_right"] as Transform3D)
-	_to_hand(1, rack, fingers("bolt_right"), smoothstep(1.16, 1.4, s) * (1.0 - smoothstep(1.6, 1.78, s)))
+	if Weapons.HANDLES.has(kind):
+		_to_hand(int(Weapons.HANDLES[kind][2]), g * on_handle(kind, pull), fingers("bolt_right"), smoothstep(1.18, 1.42, s) * (1.0 - smoothstep(1.58, 1.78, s)))
 
 
 ## Empty hands (the lobby): arms hang and swing; now and then one waves or rests on the hip.
@@ -1368,7 +1402,7 @@ func fall_copy(game: Node3D, dir: Vector3, fade_at := 3.6, power := 0.0) -> Hunt
 	last_fall = Time.get_ticks_msec()
 	if gun:
 		var g := Weapons.make(gun_kind, true)
-		Weapons.paint(g, gun_paint)
+		Weapons.paint(g, gun_paint, Weapons.skin if forged else -1)
 		FxBits.of(game).add(g, gun.global_transform.orthonormalized(), dir.normalized() * (0.5 + power) + dir.normalized().cross(Vector3.UP) * (1.1 if randf() < 0.5 else -1.1) + Vector3.UP * 0.5,
 			5.0, 0.035, 0.22, 3.0, true)
 	return b
