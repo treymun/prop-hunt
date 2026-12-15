@@ -351,6 +351,7 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `horde_shop.gd`, `horde_plan.gd`, `horde_gloom.gd`, `perks.gd`, `zombie_body.gd` | Zombies: boards, wall guns, crate, the Gun Forge (was the workbench), six drinks with a machine and a tune each, presents; where they go on each map; the dark; the drinks; the bodies |
 | `machine_fx.gd` | Zombies: the show round each drink machine and the Gun Forge (a turning ring of light on the floor, motes, the drink's own effect, lightning, the burst when somebody buys); windows only, the same on every quality |
 | `updater.gd` (`Updater`), `update_card.gd` (`UpdateCard`) | The menu's update button: asks GitHub for the newest release, fetches it, checks it, changes places with it (1.28.0) |
+| `data_packs.gd` (autoload `Packs`), `pack_screen.gd` (`PackScreen`) | The guns and the props as data packs beside the program: opened first, fetched before the menu when missing (1.31.1) |
 | `ph.gd` (`PH`) | Enums (Team, Phase) and ALL tuning constants |
 
 ### Screens and cameras (1.25.0)
@@ -666,6 +667,23 @@ Barrel, Cactus). Keep to it when you add something.
   - The part that has come so far lies beside the program as `PropHunt-<version>-<hash>.part`, so a broken download goes on, also
     tomorrow. (Godot's `HTTPRequest` deletes the file when a connection breaks, hence the loop of our own in `_fetch`.)
   - Windows lets a running program be renamed but not removed: ours becomes `<name>.old.exe`, and the new one clears it away.
+- **The game is three files (1.31.1): `PropHunt.exe` and the data packs `PropHunt_guns.pck` (`assets/guns`) and `PropHunt_props.pck`
+  (`assets/props`).** GitHub takes under 2 GiB a release file (1.31.0 came to 2.02 GB in one). All three go on every release.
+  - `data_packs.gd` is the FIRST autoload (`Packs`): it opens the packs beside the program before any other script runs, so no other code
+    knows they are separate. Keep it first, and keep `preload()` of anything in a pack folder out of every script (load() it).
+  - `res://packs.json` (written by `tools/build.ps1` just before it exports the program; in .gitignore) names each pack with its size and
+    SHA-256. A pack is opened only when those match and `<name>.sha256` beside it says so (written once it was checked). Runs from the
+    project folder and the Linux server have those files inside: `Packs` sees the first file of each folder there and does nothing.
+  - Missing or different packs: `PackScreen` (main.gd, before the menu) fetches them from this version's release (`vX.Y.Z/<name>`) with the
+    `Updater`'s downloader, checks them and opens them, then the menu comes up as usual. Players updating from 1.31.0 or older get the
+    new program from the old button and then this; so does anybody who downloads only `PropHunt.exe`.
+  - A pack's resource IDs live in the pack's own `.godot/uid_cache.bin`, which the program's copy hides: `Packs._add_ids` reads them out
+    of the pack file. Without that every model warns "invalid UID" (the build's first-start test fails on that line).
+  - An unchanged pack exports byte for byte the same, so it is not fetched again. A folder that grows towards 2 GiB gets a pack of its
+    own: a preset in `export_presets.cfg` (copy "Pack guns": its exclude list is everything but its folder), a line in `$packs` in
+    `tools/build.ps1`, and its folder added to the "Windows Desktop" preset's exclude list. The build stops on a file of 2 GiB or more.
+  - `tools/build.ps1` tests a first start: the program alone in an empty folder fetches both packs from `tools/release_server.gd --dir`,
+    and `--pack-check` loads every file in them.
 
 - **Loading takes as long as it takes.** A game that builds a map says nothing until it is done, and ENet drops whoever is silent for 5 s:
   players with slow PCs were thrown out while loading, and everybody when the server was slow. Both ends now wait 45 s while a map may be
@@ -1165,7 +1183,7 @@ Barrel, Cactus). Keep to it when you add something.
   `tools/fix_texture_imports.py`, `--import`. Moving nodes: `Mag` and `Handle` (AK), `Pump` (shotgun), `Bolt` (sniper).
   **Six more in 1.31.0** (carbine, marksman rifle, machine gun, magnum, auto shotgun, ray gun), made the same way. **And six more later in 1.31.0** (bullpup rifle, battle rifle, PDW, double barrel, machine pistol, hand cannon: gun numbers 11-16). For another one: a drawing in `gun_refs.py`; its rows in the tables at the top of
   `fit_tripo_gun.py` (`SCALE`, `MOVING`, `FILL`, `INSIDE`, `WELL`); its grips in `fit_grips.py`; a row in `Arsenal.GUNS` and one at the same place in every list by gun number in
-  `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 40 MB a gun, and GitHub takes 2 GiB (2147 MB) a release file: with 17 guns 1.31.0 came to 2.19 GB, so the guns' bump maps are imported at 3K (`fix_texture_imports.py`), which made about 2.02 GB. Measure before a release: `ls -l builds/PropHunt.exe`.
+  `weapons.gd`, `view_gun.gd` and `hunter_body.gd`; its sounds in `Sfx.CATALOG`; its picture with `tools/gun_icons.gd`. Keep an eye on the size: about 40 MB a gun. GitHub takes under 2 GiB a release file, so since 1.31.1 the guns are a data pack of their own (`PropHunt_guns.pck`, see "The game is three files"); the build stops on a file that is too big. (1.31.0 imported the guns' bump maps at 3K to fit in one file; they stay so.)
   Last step for a new one (1.26.0): `python tools/blender/gun_steel.py ak47` takes the white blots off the steel and fills the
   black gaps between the pieces of the texture (they showed as dotted lines along the seams), then `--import`.
   The raw models are in `C:\PropHuntBoss\tripo`. The guns before these had 12k triangles and 2K textures without

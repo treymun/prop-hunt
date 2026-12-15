@@ -2215,3 +2215,22 @@ hands and aim down sights, they look poor for many of them. After that improve v
 - Released 2026-12-15: v1.31.0 on GitHub (PropHunt.exe 2,022,212,648 bytes, SHA-256 24125a99...63a3, the same on GitHub), the official
   server updated (deploy.sh; nobody had played for 7 hours), two Desktop copies joined it and played a round: 0 script errors on either
   side. The first build was 2.19 GB, over GitHub's 2 GiB a file: the guns' bump maps now import at 3K.
+
+## 1.31.1: the game in three files (2026-12-15, owner: "How can I raise the 2gb limit", then "Yes" to splitting it)
+GitHub takes under 2 GiB a release file and no plan raises that; 1.31.0 had about 125 MB left (three guns). Now the guns and the props are
+data packs beside the program, so each file has lots of room and the update button still works from every older version.
+- `PropHunt.exe` (834 MB) + `PropHunt_guns.pck` (690 MB) + `PropHunt_props.pck` (405 MB). Export presets "Pack guns"/"Pack props"; the
+  "Windows Desktop" preset leaves those folders out. An unchanged pack exports byte for byte the same (checked twice), so updates fetch
+  only packs that changed.
+- `data_packs.gd`, the first autoload (`Packs`): opens the packs named in `packs.json` (written by the build) when their size and checked
+  SHA-256 match; reads each pack's own resource IDs out of the pack file (otherwise every model warned "invalid UID").
+- `pack_screen.gd`: missing packs are fetched before the menu with the update button's downloader (`Updater.part_file`), with a card on
+  the cardboard: how much, MB/s, time left, Try again / Download page / Quit. Then the menu comes up as usual, no restart.
+- `tools/release_server.gd --dir`: serves packs by name. `tools/build.ps1`: exports the packs, writes `packs.json`, exports the program,
+  stops on any file of 2 GiB or more, then starts the program alone in an empty folder: it must fetch both packs, and `--pack-check`
+  must load every file (69 guns, 323 props) without an unknown UID.
+- Checked: compile clean; first start from an empty folder (build test) fetched, checked and loaded everything; a team deathmatch between
+  two bots on the built program with its packs (0 errors, guns fired); a 1.31.0 copy updated itself through the old button to the new
+  program, which then fetched its packs and loaded every file; pictures of the download card and the menu after it.
+  Full smoke test: everything passed except ZO's "with a Ginger Boom nobody ever went off"; ZO alone again passed (271 s). That check
+  needs a bot to sprint into zombies 2-7 m away, and with ray guns they often fall before that: bot luck, not this change.
