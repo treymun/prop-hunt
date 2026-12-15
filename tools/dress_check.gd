@@ -10,8 +10,9 @@ const SPAWN_CLEAR := 2.0
 
 
 func _initialize() -> void:
-	var bases := [MapBuilder._def_warehouse(), MapBuilder._def_office(), MapBuilder._def_house(),
-		MapBuilder._def_supermarket(), MapBuilder._def_playground(), MapBuilder._def_school()]
+	var bases := []
+	for i in MapBuilder.MAP_FILES.size():
+		bases.append(MapBuilder.base_def(i))
 	var total := 0
 	for m in bases.size():
 		var base: Dictionary = bases[m]
