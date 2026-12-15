@@ -2,16 +2,59 @@
 # Since 1.31.1 the build is three files: PropHunt.exe and the data packs PropHunt_guns.pck and PropHunt_props.pck (all three go on the release).
 # A map mistake (a blocked doorway, a floating prop, a room nobody can reach...) stops the build,
 # and so does a map that shows more on one graphics setting than on another (1.28.0, tools/fair_check.gd).
-#   powershell -ExecutionPolicy Bypass -File tools/build.ps1 [-NoCopy] [-Godot path] [-Desktop folder]
+# Since 1.31.2 the two map checks and the packs are skipped when nothing they read changed since they last passed (a stamp in
+# builds\stamps: every file's path, size and time, and the Godot program). -Full runs both checks anyway: every release build uses it.
+# A pack whose files did not change keeps its bytes even then, so players who have it download nothing; -Repack exports them anyway.
+#   powershell -ExecutionPolicy Bypass -File tools/build.ps1 [-Full] [-Repack] [-NoCopy] [-Godot path] [-Desktop folder]
 param(
     [string]$Godot = "",
     [string]$Desktop = "C:\Users\treym\OneDrive\Desktop\Prop Hunt",
-    [switch]$NoCopy
+    [switch]$NoCopy,
+    [switch]$Full,
+    [switch]$Repack
 )
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Godot) { $Godot = "C:\Users\treym\OneDrive\Desktop\Tools\Godot_v4.7.2-stable_win64_console.exe" }
+$started = Get-Date
 
+# ---- skipping what did not change (1.31.2)
+$stamps = Join-Path $root "builds\stamps"
+New-Item -ItemType Directory -Force $stamps | Out-Null
+$godotId = Get-Item $Godot | ForEach-Object { "godot|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" }
+## A fingerprint of these files and folders (minus paths matching $skip): path, size and time of every file, and $extra.
+function Get-Print([string[]]$parts, [string]$skip, [string]$extra) {
+    $lines = [Collections.Generic.List[string]]::new()
+    foreach ($part in $parts) {
+        $base = Join-Path $root $part
+        $files = if (Test-Path $base -PathType Leaf) { @(Get-Item $base) } else { @(Get-ChildItem $base -Recurse -File -Force) }
+        foreach ($i in $files) {
+            $rel = $i.FullName.Substring($root.Length + 1)
+            if ($skip -and $rel -match $skip) { continue }
+            $lines.Add("$rel|$($i.Length)|$($i.LastWriteTimeUtc.Ticks)")
+        }
+    }
+    $lines.Sort([StringComparer]::Ordinal)
+    $text = ($lines -join "`n") + "`n" + $extra + "`n" + $godotId
+    $bytes = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
+    return ([BitConverter]::ToString($bytes) -replace "-", "").ToLower() + " ($($lines.Count) files)"
+}
+## Does step $name's stamp hold this fingerprint (it passed with exactly these files)?
+function Test-Same([string]$name, [string]$print) {
+    $file = Join-Path $stamps "$name.txt"
+    return (Test-Path $file) -and ((Get-Content $file -Raw).Trim() -eq $print)
+}
+function Set-Stamp([string]$name, [string]$print) { [IO.File]::WriteAllText((Join-Path $stamps "$name.txt"), "$print`n") }
+function Clear-Stamp([string]$name) { Remove-Item (Join-Path $stamps "$name.txt") -ErrorAction SilentlyContinue }
+# What the map checks read: the game and its art (people stand in the fair check's pictures, so the guns too), without the sounds;
+# project.godot without its version line (every release changes that).
+$godotText = (Get-Content (Join-Path $root "project.godot") | Where-Object { $_ -notmatch '^config/version=' }) -join "`n"
+$mapPrint = Get-Print @("assets", "scripts", "scenes", "tools\map_check.gd", "tools\fair_check.gd") '^assets\\sfx\\' $godotText
+
+if (-not $Full -and (Test-Same "map_check" $mapPrint)) {
+    Write-Host "Map check: skipped, nothing it reads changed since it last passed (-Full runs it anyway)."
+} else {
 Write-Host "Checking the maps (about a minute)..."
+Clear-Stamp "map_check"
 $out = cmd /c "`"$Godot`" --headless --path `"$root`" -s tools/map_check.gd 2>&1"
 $code = $LASTEXITCODE
 $out | Select-String "map check:|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
@@ -20,7 +63,13 @@ if ($code -ne 0 -or -not ($out -match "map check: OK \(6 maps") -or ($out -match
     Write-Host "BUILD STOPPED: fix the map mistakes above first."
     exit 1
 }
+Set-Stamp "map_check" $mapPrint
+}
 
+if (-not $Full -and (Test-Same "fair_check" $mapPrint)) {
+    Write-Host "Fair check: skipped, nothing it reads changed since it last passed (-Full runs it anyway)."
+} else {
+Clear-Stamp "fair_check"
 Write-Host "Comparing Low, Medium and High on every map (about a minute and a half, in windows outside the screen)..."
 $dir = Join-Path ([IO.Path]::GetTempPath()) "prophunt_fair_$PID"
 New-Item -ItemType Directory -Force $dir | Out-Null
@@ -46,6 +95,8 @@ if (-not $fair) {
     exit 1
 }
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+Set-Stamp "fair_check" $mapPrint
+}
 
 # 1.31.1: GitHub takes at most 2 GiB a release file, so the guns and the props are data packs of their own beside the
 # program (scripts/data_packs.gd). The packs go first: the program carries packs.json, which names them with their SHA-256.
@@ -56,19 +107,31 @@ $packs = @(
     @{ name = "PropHunt_props.pck"; preset = "Pack props"; folder = "assets\props"; what = "props" }
 )
 $list = @()
+$presets = [regex]::Split((Get-Content (Join-Path $root "export_presets.cfg") -Raw), '(?m)^(?=\[preset\.)')
 foreach ($k in $packs) {
     $file = Join-Path $root "builds\$($k.name)"
-    Remove-Item $file, "$file.sha256" -ErrorAction SilentlyContinue
-    cmd /c "`"$Godot`" --headless --path `"$root`" --export-pack `"$($k.preset)`" `"$file`" 2>&1" | Select-String "ERROR" | ForEach-Object { Write-Host $_.Line }
-    if (-not (Test-Path $file)) {
-        Write-Host "BUILD FAILED: the export did not write $file"
-        exit 1
+    # The pack's folder and its export settings; an unchanged pack keeps its bytes, so players who have it fetch nothing.
+    $num = ($presets | Where-Object { $_ -match "(?m)^name=`"$($k.preset)`"" } | ForEach-Object { [regex]::Match($_, '^\[preset\.(\d+)').Groups[1].Value })
+    $print = Get-Print @($k.folder) "" (($presets | Where-Object { $_ -match "^\[preset\.$num[\].]" }) -join "")
+    $sha = if (Test-Path "$file.sha256") { (Get-Content "$file.sha256" -Raw).Trim() } else { "" }
+    if (-not $Repack -and (Test-Same $k.name $print) -and (Test-Path $file) -and $sha -and (Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -eq $sha) {
+        Write-Host ("{0}: unchanged since it was last exported, kept ({1:N0} MB)" -f $k.name, ((Get-Item $file).Length / 1MB))
+    } else {
+        Clear-Stamp $k.name
+        Remove-Item $file, "$file.sha256" -ErrorAction SilentlyContinue
+        cmd /c "`"$Godot`" --headless --path `"$root`" --export-pack `"$($k.preset)`" `"$file`" 2>&1" | Select-String "ERROR" | ForEach-Object { Write-Host $_.Line }
+        if (-not (Test-Path $file)) {
+            Write-Host "BUILD FAILED: the export did not write $file"
+            exit 1
+        }
+        $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+        [IO.File]::WriteAllText("$file.sha256", "$sha`n")
+        Set-Stamp $k.name $print
+        Write-Host ("Exported {0} ({1:N0} MB)" -f $k.name, ((Get-Item $file).Length / 1MB))
     }
-    $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-    [IO.File]::WriteAllText("$file.sha256", "$sha`n")
     $probe = (Get-ChildItem (Join-Path $root $k.folder) -Filter *.glb | Sort-Object Name | Select-Object -First 1).Name
     $list += [ordered]@{ name = $k.name; size = (Get-Item $file).Length; sha = $sha; probe = "res://" + $k.folder.Replace("\", "/") + "/" + $probe; what = $k.what }
-    Write-Host ("Exported {0} ({1:N0} MB)" -f $k.name, ((Get-Item $file).Length / 1MB))
+    $k.probe = $probe
 }
 $manifest = [ordered]@{ version = $version; packs = $list } | ConvertTo-Json -Depth 4
 [IO.File]::WriteAllText((Join-Path $root "packs.json"), $manifest, (New-Object Text.UTF8Encoding $false))
@@ -96,6 +159,12 @@ Write-Host "Starting the program alone in an empty folder: it fetches its packs 
 $t = Join-Path ([IO.Path]::GetTempPath()) "prophunt_packs_$PID"
 New-Item -ItemType Directory -Force $t | Out-Null
 Copy-Item $exe $t
+# ...beside an old loose copy of the files the program asks for first (the Desktop folder had one, 1.31.1): Godot reads res:// from
+# the program's folder too, and that copy must not pass for the packs.
+foreach ($k in $packs) {
+    New-Item -ItemType Directory -Force (Join-Path $t $k.folder) | Out-Null
+    foreach ($f in $k.probe, "$($k.probe).import") { Copy-Item (Join-Path $root "$($k.folder)\$f") (Join-Path $t $k.folder) }
+}
 $port = Get-Random -Minimum 7600 -Maximum 7900
 $srvLog = Join-Path $t "server.log"
 $srv = Start-Process $Godot -PassThru -WindowStyle Hidden -RedirectStandardOutput $srvLog -RedirectStandardError "$srvLog.err" `
@@ -134,13 +203,17 @@ if (-not $NoCopy) {
     foreach ($f in @("PropHunt.exe") + @($packs | ForEach-Object { $_.name; "$($_.name).sha256" })) {
         $from = Join-Path $root "builds\$f"
         $copy = Join-Path $Desktop $f
+        $want = (Get-FileHash $from).Hash
+        if ($f -like "*.pck" -and (Test-Path $copy) -and (Get-Item $copy).Length -eq (Get-Item $from).Length -and (Get-FileHash $copy).Hash -eq $want) {
+            continue # (an unchanged pack is not copied again)
+        }
         Copy-Item $from $copy -Force
-        if ((Get-FileHash $from).Hash -ne (Get-FileHash $copy).Hash) {
+        if ((Get-FileHash $copy).Hash -ne $want) {
             Write-Host "BUILD FAILED: the Desktop copy of $f does not match (is the game running?)"
             exit 1
         }
     }
     Write-Host "Updated $Desktop (the program and its packs)"
 }
-Write-Host "BUILD OK"
+Write-Host ("BUILD OK ({0:N0} s)" -f ((Get-Date) - $started).TotalSeconds)
 exit 0
