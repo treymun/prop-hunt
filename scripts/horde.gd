@@ -1829,7 +1829,10 @@ func struck_at(at: Vector3, way: Vector3) -> void:
 			near = d
 			best = s
 	if best != null and best.body != null:
-		best.body.flinch(way)
+		if at.y - best.at.y > ZombieBody.TALL[best.body.kind] * best.body.size * 0.83:
+			best.body.flinch_head(way) # (it snaps back)
+		else:
+			best.body.flinch(way)
 
 
 ## Owner: the speed somebody can have with the dead in the way.
