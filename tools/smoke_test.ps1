@@ -433,21 +433,29 @@ if ($Only -eq "" -or $Only -eq "DU") {
     if (-not $p.HasExited) { $p.Kill() }
     Check ((Read-Log @{ Log = $log }) -match "duel check: OK") "DU: the rules of the duel are wrong (see DU_sums.log)"
     # a quiet duel: the head start, the clock, the room call, walking with the eye at the scope
-    $port = 31600 + (Get-Random -Maximum 90)
-    $s = Start-Godot "DU_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=3", "--ratio=3",
-        "--hide-time=4", "--hunt-time=60", "--first-hunter=Hunter", "--duel=3,3,20,20", "--duel-last=Ada", "--call-quiet=4", "--quit-after=40")
-    Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=45")
-    $h = Start-Godot "DU_hunter" (@("--name=Hunter", "--early-hack") + $opts)
-    $a = Start-Godot "DU_ada" (@("--name=Ada", "--bot-hold-fire", "--bot-zoom", "--armed-walk-test") + $opts)
-    # (Pat has a small window: what one sees through the sniper's eyes, and after the camera key, is only there with a picture)
-    $log = Join-Path $logs "DU_pat.log"
-    $p = Start-Process -FilePath $Godot -ArgumentList (@("--path", $root, "--resolution", "640x360", "--position", "40,40", "--audio-driver", "Dummy", "--",
-        "--name=Pat", "--bot-freeze", "--bot-view", "--graphics=low") + $opts) -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
-    $b = @{ Name = "DU_pat"; Proc = $p; Log = $log }
-    Wait-All @($s, $h, $a, $b) 50
-    Show @($s, $h, $a, $b)
-    $st = Read-Log $s
+    # (the hunter fires all the time and now and then meets Ada at once; then the duel is over before any call is due, or a hit shoves Ada while its walk is timed: it is played again)
+    foreach ($try in 1..5) {
+        $port = 31600 + (Get-Random -Maximum 90)
+        $s = Start-Godot "DU_server" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=3", "--ratio=3",
+            "--hide-time=4", "--hunt-time=60", "--first-hunter=Hunter", "--duel=3,3,20,20", "--duel-last=Ada", "--call-quiet=4", "--quit-after=40")
+        Start-Sleep -Seconds 2
+        $opts = @("--join=127.0.0.1", "--port=$port", "--bot", "--no-taunt", "--quit-on-disconnect", "--quit-after=45")
+        $h = Start-Godot "DU_hunter" (@("--name=Hunter", "--early-hack") + $opts)
+        $a = Start-Godot "DU_ada" (@("--name=Ada", "--bot-hold-fire", "--bot-zoom", "--armed-walk-test") + $opts)
+        # (Pat has a small window: what one sees through the sniper's eyes, and after the camera key, is only there with a picture)
+        $log = Join-Path $logs "DU_pat.log"
+        $p = Start-Process -FilePath $Godot -ArgumentList (@("--path", $root, "--resolution", "640x360", "--position", "40,40", "--audio-driver", "Dummy", "--",
+            "--name=Pat", "--bot-freeze", "--bot-view", "--graphics=low") + $opts) -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+        $b = @{ Name = "DU_pat"; Proc = $p; Log = $log }
+        Wait-All @($s, $h, $a, $b) 50
+        Show @($s, $h, $a, $b)
+        $st = Read-Log $s
+        $m = [regex]::Match($st, "duel: over after ([\d.]+) s")
+        $shoved = (Read-Log $a) -match "Ada: (hit knockback|speed burst)" # (a hit pushes the prop, and it bursts away: no walk to time)
+        if ((-not $m.Success -or [double]$m.Groups[1].Value -ge 6.0) -and -not $shoved) { break }
+        foreach ($r in @($s, $h, $a, $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "DU: $($r.Name) had script errors" }
+        if ($try -lt 5) { Write-Host "DU: the quiet duel was over after $($m.Groups[1].Value) s or Ada was hit (shoved $shoved), once more" }
+    }
     $begin = $st.IndexOf("s head start for Ada, then 60 s on the clock")
     $fight = $st.IndexOf("last stand: the head start is over")
     Check ($begin -gt 0) "DU: no head start, or the clock was not raised to 60 s"
@@ -466,17 +474,31 @@ if ($Only -eq "" -or $Only -eq "DU") {
     Check ((Read-Log $b) -match "Pat: after the camera key: its body in the picture true, its rifle in front of us false") "DU: after the camera key the sniper is gone or its rifle still hangs in the picture"
     foreach ($r in @($s, $h, $a, $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "DU: $($r.Name) had script errors" }
     # a shot that hits: the film for the hunter, and who may look through the sniper's eyes
-    $port = 31700 + (Get-Random -Maximum 90)
-    $s = Start-Godot "DU_server2" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=4", "--ratio=2",
-        "--hide-time=8", "--hunt-time=90", "--first-hunter=Gus", "--duel=3,3,20,20", "--duel-last=Ada", "--duel-face=9", "--quit-after-rounds=1", "--quit-after=110")
-    Start-Sleep -Seconds 2
-    $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=115")
-    $a = Start-Godot "DU_sniper" (@("--name=Ada", "--practice-bot", "--bot-skill=2") + $opts)
-    $cl = @()
-    foreach ($n in @("Gus", "Hal", "Pat")) { $cl += Start-Godot "DU_$n" (@("--name=$n", "--bot", "--bot-hold-fire", "--bot-freecam") + $opts) }
-    Wait-All (@($s, $a) + $cl) 120
-    Show (@($s, $a) + $cl)
-    $st = Read-Log $s
+    # (it films the first hunter for 2.5 s; when the sniper gets the other one within that time, the round is over before anybody watches, and it is played again)
+    foreach ($try in 1..5) {
+        $port = 31700 + (Get-Random -Maximum 90)
+        $s = Start-Godot "DU_server2" @("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=1", "--autostart=4", "--ratio=2",
+            "--hide-time=8", "--hunt-time=90", "--first-hunter=Gus", "--duel=3,3,20,20", "--duel-last=Ada", "--duel-face=9", "--quit-after-rounds=1", "--quit-after=110")
+        Start-Sleep -Seconds 2
+        $opts = @("--join=127.0.0.1", "--port=$port", "--no-taunt", "--quit-on-disconnect", "--quit-after=115")
+        $a = Start-Godot "DU_sniper" (@("--name=Ada", "--practice-bot", "--bot-skill=2") + $opts)
+        $cl = @()
+        foreach ($n in @("Gus", "Hal", "Pat")) { $cl += Start-Godot "DU_$n" (@("--name=$n", "--bot", "--bot-hold-fire", "--bot-freecam") + $opts) }
+        Wait-Text $s "Ada sniped (Gus|Hal|Pat)!" 100
+        $hit = Get-Date
+        Wait-Text $s "duel: over after" 80
+        $between = ((Get-Date) - $hit).TotalSeconds
+        Wait-All (@($s, $a) + $cl) 60
+        Show (@($s, $a) + $cl)
+        $st = Read-Log $s
+        if ($between -ge 3.2) { break }
+        $m = [regex]::Match($st, "Ada sniped (Gus|Hal|Pat)!")
+        foreach ($c in $cl) {
+            if ($m.Success -and $c.Name -eq "DU_$($m.Groups[1].Value)") { Check ((Read-Log $c) -notmatch "watching through the sniper's eyes|free cam on") "DU: $($c.Name), an out hunter, looked through the sniper's eyes or flew around" }
+        }
+        foreach ($r in (@($s, $a) + $cl)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "DU: $($r.Name) had script errors" }
+        if ($try -lt 5) { Write-Host ("DU: both hunters were out within {0:n1} s, once more" -f $between) }
+    }
     $m = [regex]::Match($st, "Ada sniped (Gus|Hal|Pat)!")
     Check $m.Success "DU: the practice bot never hit a hunter that stood in front of it"
     Check ($st -match "Ada: sniper shot 1/5") "DU: the practice bot never fired the rifle"

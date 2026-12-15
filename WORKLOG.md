@@ -2135,3 +2135,6 @@ Owner: "can you give more options for the person changing match settings? like m
 - **Found while looking at films of the modes:** the line with your side got lost on bright walls (it has its colour behind it now), "Hold the ..." lay over the name of the mode, "Red wins" over who shot you.
 Checked: each mode with changed rules in bot games, a server with two people in the chat (the first may, the second may not, values are kept in their limits, all back when everybody left), films of all five modes.
 Not checked: real people.
+Last checks: the full smoke test passed but for DU, which failed by bot luck that 1.29.0 has as well (timed runs of both): the test hunter fires all the time and now and then
+finds the sniper at once or shoves it while its walk is timed, or the sniper gets both hunters within the 2.5 s of the first one's film. Such a duel is now played again (up to five times);
+no check was loosened. DU passed seven times after that; ZO, MR and GN passed on the final code. Also fixed: "every way open from the start" left ways shut on maps with more than eight.
