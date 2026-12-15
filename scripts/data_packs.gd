@@ -29,7 +29,7 @@ func _init() -> void:
 	version = str(d.get("version", ""))
 	dir = OS.get_executable_path().get_base_dir()
 	for p: Variant in d["packs"]:
-		if not p is Dictionary or ResourceLoader.exists(str(p.get("probe", ""))): # (inside already: the project, the server)
+		if not p is Dictionary or _inside(str(p.get("probe", ""))): # (inside already: the project, the server)
 			continue
 		if not open(p):
 			missing.append(p)
@@ -37,6 +37,19 @@ func _init() -> void:
 		print("[PH] packs: opened %s" % ", ".join(opened))
 	if not missing.is_empty():
 		print("[PH] packs: %d to fetch (%d MB)" % [missing.size(), Updater.mb(bytes_missing())])
+
+
+## Is this model inside the program already (the project folder, the Linux server)? Its imported file must be there: Godot also
+## reads res:// paths from loose files beside the program, and a folder holding an old copy of the game's assets/ (the owner's
+## Desktop had one, with .import files) made 1.31.1 think its packs were open when they were not.
+static func _inside(probe: String) -> bool:
+	if probe == "" or not FileAccess.file_exists(probe + ".import"):
+		return false
+	var cfg := ConfigFile.new()
+	if cfg.load(probe + ".import") != OK:
+		return false
+	var to := str(cfg.get_value("remap", "path", ""))
+	return to.begins_with("res://.godot/") and FileAccess.file_exists(to)
 
 
 func path_of(p: Dictionary) -> String:
@@ -53,7 +66,7 @@ func open(p: Dictionary) -> bool:
 	if f == null or f.get_length() != int(p["size"]):
 		return false
 	f.close()
-	if not ProjectSettings.load_resource_pack(path, false) or not ResourceLoader.exists(str(p["probe"])):
+	if not ProjectSettings.load_resource_pack(path, false) or not _inside(str(p["probe"])):
 		print("[PH] packs: %s would not open" % p["name"])
 		return false
 	_add_ids(path)

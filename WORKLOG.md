@@ -2265,3 +2265,12 @@ The owner thought about a 4 GB VPS, then kept the 1.8 GB one. `prophunt.service`
   has systemd 255 (takes `MemoryMax=75%`) and 1845 MB, so it keeps trimming. Whole smoke test: everything passed except T
   ("jumped 0.85 m high": that run did not end early, the bot hit something over its head; T alone passed 3 of 3: 1.10, 1.08,
   1.10 m) and ZO's Ginger Boom (bot luck as before; ZO alone passed). 48 min, 42 waits ended early.
+- Released 2026-12-15 (owner: "Just do it without server upgrade"): v1.31.1 on GitHub at 35266e0 with PropHunt.exe (SHA-256
+  4e4768ef...), PropHunt_guns.pck (008ec3bf...) and PropHunt_props.pck (09cd5359...), each the same on GitHub; the official
+  server updated (nobody online; "1845 MB of memory, one map's prop models at a time", MemoryMax 1384 MiB). Two Desktop copies
+  joined it and played a round and a map change, 0 errors. A 1.30.0 copy updated itself from the real release and its new
+  program fetched both packs from GitHub; every file loads (69 + 323).
+- Found on the way: the owner's Desktop folder held an old copy of the game's `assets/` (with .import files, from 2026-12-10).
+  Godot also reads res:// paths from loose files beside the program, so the probe "existed", the packs were never opened and
+  every prop failed to load. Renamed that folder "old assets (not used)" (nothing deleted). `data_packs.gd` now asks for the
+  probe's imported file (`_inside`), which loose files do not have; ships with the next version.
