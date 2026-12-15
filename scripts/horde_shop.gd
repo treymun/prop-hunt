@@ -25,7 +25,7 @@ const MOST_DROPS := 4 # in one wave
 
 enum {DOOR, GUN, BOX, BENCH, DRINK}
 enum Gift {AMMO, SKULL, MONEY, NUKE, KIT}
-const GIFTS := [["Full ammo", "ammo", "vo_z_ammo", 0.78], ["One shot kills", "skull", "vo_z_kill", 1.15], ["Double points", "money", "vo_z_points", 1.1], ["Boom", "bomb", "vo_z_nuke", 1.1], ["All well again", "kit", "vo_z_fix", 1.1]]
+const GIFTS := [["Full ammo", "ammo", "vo_zz_ammo", 0.78], ["One shot kills", "skull", "vo_zz_kill", 1.15], ["Double points", "money", "vo_zz_points", 1.1], ["Boom", "bomb", "vo_zz_nuke", 1.1], ["All well again", "kit", "vo_zz_fix", 1.1]]
 const SONG_WAIT := Vector2(30.0, 75.0) # s between two songs of the drink machines...
 const SONG_NEAR := 13.0 # ...and somebody has to be this near to one
 const WOODS := [Color(0.56, 0.42, 0.27), Color(0.46, 0.34, 0.22), Color(0.62, 0.50, 0.35)]
@@ -1447,6 +1447,6 @@ func _powered(who: String) -> void:
 	_show_power()
 	if _breaker != null:
 		Sfx.play_at(game, "breaker", _breaker.global_position, 0.0, 9.0)
-	Sfx.play_voice(game, "vo_power", 0.8)
+	Sfx.play_voice(game, "vo_zz_power", 0.8)
 	if game.hud:
 		game.hud.fight.banner("%s turned the power on" % who, UiTheme.FLUORO)

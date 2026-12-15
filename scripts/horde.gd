@@ -174,7 +174,7 @@ func begin() -> void:
 	_rest_t = 1.5
 	rest = 2
 	game._set_phase(PH.Phase.HIDING, fight.ready_time())
-	fight._call.rpc("vo_z_start", "")
+	fight._call.rpc("vo_zz_start", "")
 
 
 ## How many waves they have seen (not the number on the wall: they may have begun further on).
@@ -1577,7 +1577,8 @@ func _fell(id: int, at: Vector3, dir: Vector3, power: float, popped: bool, blown
 @rpc("authority", "call_local", "reliable")
 func _wave_on(n: int, big: bool) -> void:
 	Sfx.play_ui(fight.game, "wave_start", -5.0)
-	Sfx.play_voice(fight.game, "vo_z_boss" if big else "vo_z_wave", 1.3)
+	if big: # (1.33.0: the Zombies announcer keeps quiet at a new wave; the round sting says it)
+		Sfx.play_voice(fight.game, "vo_zz_boss", 1.3)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		MapRooms.haunt(cam.global_position, 2.6 if big else 1.4)
@@ -1587,9 +1588,7 @@ func _wave_on(n: int, big: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _wave_off() -> void:
-	Sfx.play_ui(fight.game, "wave_end", -5.0)
-	if randf() < 0.75:
-		Sfx.play_voice(fight.game, "vo_z_alive", 1.0)
+	Sfx.play_ui(fight.game, "wave_end", -5.0) # (1.33.0: no announcer line here any more, as in the games it follows)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1603,7 +1602,7 @@ func _went_down(id: int) -> void:
 	if p == me:
 		Sfx.play_ui(game, "lose", -9.0)
 	else:
-		Sfx.play_voice(game, "vo_z_down", 0.3)
+		Sfx.play_voice(game, "vo_zz_down", 0.3)
 		if game.hud:
 			game.hud.fight.banner("%s is down!" % p.display_name, UiTheme.RED)
 

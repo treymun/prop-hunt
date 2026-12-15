@@ -1315,7 +1315,7 @@ func _ended(side: int, who: int, text: String) -> void:
 		game.hud.fight.ended("You made it", text + horde.record(), UiTheme.GREEN)
 		return
 	if mode == PH.Mode.ZOMBIES:
-		Sfx.play_voice(game, "vo_z_over", 0.3)
+		Sfx.play_voice(game, "vo_zz_over", 0.3)
 		Sfx.play_ui(game, "lose", -7.0)
 		game.hud.fight.ended("Overrun", text + horde.record(), UiTheme.RED)
 		return

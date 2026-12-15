@@ -309,6 +309,33 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_z_points` | Announcer, power-up: "Double pay!" | 1.22 s | no |
 | `vo_z_start` | Announcer: "They are waking up. Stay together." | 2.68 s | no |
 | `vo_z_wave` | Announcer, a new wave: "Here they come." / "Another wave. Another helping." | 1.16 s | no |
+| `vo_zz_ammo` | Zombies announcer (1.33.0), power-up: "Full ammo!" | 4.10 s | no |
+| `vo_zz_boards` | Zombies announcer (1.33.0), power-up, every window boarded: "Boarded up!" | 2.96 s | no |
+| `vo_zz_boss` | Zombies announcer (1.33.0), a boss comes: "Something wicked... comes this way." | 5.40 s | no |
+| `vo_zz_boss_dead` | Zombies announcer (1.33.0), a boss dies: "It falls." | 3.24 s | no |
+| `vo_zz_boss_harbor` | Zombies announcer (1.33.0), Harborlight Pier's boss comes: "The Diver... rises." | 4.50 s | no |
+| `vo_zz_boss_manor` | Zombies announcer (1.33.0), Blackhollow Manor's boss comes: "The Gravekeeper... walks." | 4.80 s | no |
+| `vo_zz_boss_metro` | Zombies announcer (1.33.0), Station 9 Metro's boss comes: "The Juggernaut... is loose." | 4.70 s | no |
+| `vo_zz_down` | Zombies announcer (1.33.0), a player is down: "One of you... has fallen." | 4.40 s | no |
+| `vo_zz_escaped` | Zombies announcer (1.33.0), exfil made: "You live... for now." | 4.50 s | no |
+| `vo_zz_exfil` | Zombies announcer (1.33.0), exfil can be called: "Your way out is ready. Leave... if you can." | 6.50 s | no |
+| `vo_zz_exfil_fail` | Zombies announcer (1.33.0), exfil failed: "Nobody leaves." | 3.77 s | no |
+| `vo_zz_exfil_go` | Zombies announcer (1.33.0), exfil called: "Run." | 2.71 s | no |
+| `vo_zz_fix` | Zombies announcer (1.33.0), power-up: "All well again!" | 3.37 s | no |
+| `vo_zz_forge` | Zombies announcer (1.33.0), the Gun Forge wakes: "The forge... awakens." | 4.60 s | no |
+| `vo_zz_kill` | Zombies announcer (1.33.0), power-up: "One shot kills!" | 4.10 s | no |
+| `vo_zz_lock` | Zombies announcer (1.33.0), a boss locked a machine: "Pay... or go without." | 4.40 s | no |
+| `vo_zz_nuke` | Zombies announcer (1.33.0), power-up: "Boom!" | 2.86 s | no |
+| `vo_zz_over` | Zombies announcer (1.33.0), the game is lost: "Game over." | 3.43 s | no |
+| `vo_zz_points` | Zombies announcer (1.33.0), power-up: "Double points!" | 3.41 s | no |
+| `vo_zz_power` | Zombies announcer (1.33.0), the power is turned on: "The power... returns." | 4.50 s | no |
+| `vo_zz_quest` | Zombies announcer (1.33.0), the map's main quest is done: "Well done... take everything." | 4.80 s | no |
+| `vo_zz_sale` | Zombies announcer (1.33.0), power-up, the crate everywhere and cheap: "Clearance sale!" | 3.28 s | no |
+| `vo_zz_special_harbor` | Zombies announcer (1.33.0), Harborlight Pier's special round: "The fog... has teeth." | 4.90 s | no |
+| `vo_zz_special_manor` | Zombies announcer (1.33.0), Blackhollow Manor's special round: "The crypt... opens." | 4.60 s | no |
+| `vo_zz_special_metro` | Zombies announcer (1.33.0), Station 9 Metro's special round: "The line... is live." | 4.70 s | no |
+| `vo_zz_start` | Zombies announcer (1.33.0), a game starts: "They are coming... stay together." | 5.00 s | no |
+| `vo_zz_tip` | Zombies announcer (1.33.0), power-up, points for everyone: "Tip jar!" | 2.93 s | no |
 | `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
 | `wave_end` | Zombies: the wave was survived | 4.20 s | no |
 | `wave_start` | Zombies: a new wave begins | 4.60 s | no |
