@@ -2157,3 +2157,23 @@ just like cod zombies that move and glow".
   `forged_zap` (ElevenLabs). Forged guns get a name of their own (`Arsenal.FORGED`, orange on the HUD) and crackle when they fire.
 - **Skins:** `Weapons.FORGE_SHADER`, one per map: molten cracks, racing circuits, ghost smoke, prism chrome, bubbling acid, a nebula with lightning.
 - The old workbench and drink machine models are gone from the repo (nothing used them).
+- **Machines (1.31.0, later):** every drink machine and the Gun Forge has a show of its own (`machine_fx.gd`): a turning ring of light on the floor, an aura,
+  motes and crackles in its colour.
+
+## 2026-12-15 - 1.31.0: hats, paints, levels, classes and the buy menu (Claude; branch `guns-and-perks`)
+Owner: "improving skins overall in the game, like hats and gun skins you gain from leveling ... more unique and cool", "showing the player receiving xp in the
+game and making levels more clear", "Add a class system for the game modes that need it and for the bomb game mode ... like cs where you have a buy menu".
+- **Hats:** 16 hats are Tripo models now, 8 new ones (pirate, samurai, jester, graduation cap, laurel, centurion, devil horns, inferno crown) up to level 50;
+  the halo, horns and inferno crown glow, smoulder and burn.
+- **Gun paints:** 8 new moving paints (levels 26 to 48), all drawn by one shader.
+- **Levels:** six ranks with emblems, an experience bar at the bottom while you play ("+10 XP Kill" as it comes), a big level-up over everything with what it
+  brought, the emblem on the scoreboard and on the card after a round. Shooter modes and Zombies pay by kills, assists and waves.
+- **Classes** in Team Deathmatch, Free for All and Hold the Room: Assault, Rusher, Heavy, Recon, Medic, each with two or three guns, a sidearm and a knack.
+  Bots pick one too.
+- **Bomb's buy menu:** money from kills (more for SMGs and shotguns), rounds (more after losses in a row), plants and defuses; guns, vest, helmet, grenades,
+  defuse kit; who lives keeps it. Bots shop. Sounds from ElevenLabs: `xp_tick`, `level_up`, `class_pick`, `buy_open`, `buy_gun`, `buy_gear`, `buy_denied`.
+- Also: the yellow tips no longer lie on the gun or class cards, the loudspeaker lines not on the experience bar, a rule error at start-up is gone.
+- Level-up sound: a military rank-up sting (ElevenLabs Music: snare roll, a big brass chord, timpani), 4.6 s.
+- Checked: full smoke test (all scenarios but RU, whose prop never settled before the round ended, and passed when run again);
+  GM and RU again after the custom classes: pass, bots get a class ("fight: Bot 2 is a Medic with the SMG").
+

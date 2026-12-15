@@ -4,10 +4,10 @@ A multiplayer game made with Godot 4.7, for a group of friends or on your own wi
 
 - **Prop Hunt** - props disguise themselves as objects on the map; hunters have a few minutes to find and shoot them.
   Shooting a real, innocent object hurts the hunter.
-- **Team Deathmatch** - Red against Blue, first team to the kill limit.
+- **Team Deathmatch** - Red against Blue, first team to the kill limit. Pick a class: Assault, Rusher, Heavy, Recon or Medic.
 - **Free for All** - everyone for themselves.
 - **Hold the Room** - one room counts at a time. Keep the others out of it; after 45 seconds it is another room's turn.
-- **Bomb** - one life a round. One side plants the bomb at A or B, the other stops them or makes it safe.
+- **Bomb** - one life a round. One side plants the bomb at A or B, the other stops them or makes it safe. Earn money and buy your guns and armor.
 - **Zombies** - you and your friends against wave after wave (best with one to four). Earn points, buy guns, open ways, drink something strange.
 
 The host picks the mode under **Esc > Match** (or types `/mode zombies`). **Practice vs bots** asks what you want to play.
@@ -103,7 +103,8 @@ the clients go back to the main menu with a "Lost connection" message.
 | | |
 |---|---|
 | Left / right click | shoot / aim |
-| 1-0 | before a fight and while you are out: your gun for the next life (AK-47, carbine, SMG, machine gun, shotgun, auto shotgun, marksman rifle, sniper rifle, magnum, ray gun) - in the fight: 1 / 2 your guns |
+| 1-5 | before a fight and while you are out: your class for the next life (press again for its other gun) - in the fight: 1 / 2 your guns |
+| Z | Bomb: the buy menu, at the start of a round near where you start |
 | Q / mouse wheel | the other gun |
 | R | reload |
 | F | hit with the gun - from behind one blow is enough |
@@ -116,7 +117,13 @@ the clients go back to the main menu with a "Lost connection" message.
 - Everybody has 100 health. It comes back when nobody has hit you for a few seconds. Heads count more, legs less.
 - You come back after 3.5 seconds, out of sight of the others, and cannot be hurt for a moment or until you shoot. In **Bomb** you have one life a round.
 - Standing still, crouching, aiming and short bursts make your shots go where you point.
+- **Classes** (Team Deathmatch, Free for All, Hold the Room): **Assault** (AK-47 or carbine, an extra grenade and ammo), **Rusher** (SMG or shotguns, quicker legs
+  and aim), **Heavy** (machine gun, more health), **Recon** (sniper or marksman rifle, steady aim), **Medic** (carbine or SMG, heals fast and heals friends near).
+  Make three classes of your own in the **Locker**: a name, any main gun, a sidearm and one class's knack. Keys 6, 7 and 8 pick them.
+  The host can also let everybody pick any gun under Esc > Match.
 - **Bomb:** first side to four rounds wins; after three rounds the sides swap. Whoever carries the bomb drops it when they go down. Once it is planted, its fuse burns 40 seconds.
+  Everybody starts with $800 and a pistol. Kills, plants, defuses and every round pay (more after a loss in a row); spend it with **Z** in the first seconds of a
+  round: guns, a vest and helmet, grenades, a defuse kit. Live through a round and you keep what you carry; the money starts again when the sides swap.
 
 ## Zombies
 - You start with a pistol and 500 points. Every hit and every kill pays, heads and blows with the gun most of all.
@@ -160,7 +167,8 @@ the clients go back to the main menu with a "Lost connection" message.
   lobby everybody hears everybody. A hiding prop that a hunter can hear scores like a small taunt. Esc > Audio has
   the volume and a microphone test, or turns it off.
 - **Play of the round:** after each round everybody sees a short film of its best moment.
-- **Levels:** every round gives experience. New levels unlock hats, gun paints and taunts, worn from the **Locker** (main
+- **Levels:** every round gives experience, and the bar at the bottom shows it coming in. Fifty levels in six ranks (Rookie, Veteran, Elite,
+  Master, Legend, Mythic), each with its emblem. New levels unlock hats (18, some of them glow or burn), moving gun paints and taunts, worn from the **Locker** (main
   menu or Esc). They change looks and sounds only, and hunters never see a hiding prop's hat.
 - The host can turn on **Night** (Esc menu or `/night on`) on any map: the sky goes dark, the map lamps
   glow and extra lamp posts light the paths, and every hunter carries a flashlight. The flashlight

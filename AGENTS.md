@@ -332,6 +332,9 @@ dedicated server. Its address, SSH key and admin password live only on the owner
 | `voice_chat.gd` (`VoiceChat`), `voice_hud.gd` | Voice chat by distance (hold B): microphone, ADPCM packets, who hears whom, the talker list on the HUD |
 | `play_of_round.gd` (`PlayOfRound`) | The film of the best moment after each round: recorder, choice, stand-ins, cameras |
 | `progress.gd` (`Progress`), `locker.gd` (`Locker`), `level_card.gd` (`LevelCard`), `hats.gd` (`Hats`) | Levels that carry over (`user://progress.cfg`), the Locker tab, the card after a round, the hats |
+| `level_badge.gd` (`LevelBadge`), `xp_bar.gd` (`XpBar`) | 1.31.0: the rank emblem drawn for a level (`LevelBadge.draw`, also on the scoreboard and the level card), and the experience bar at the bottom while one plays (what this round has earned so far, "+N XP" as it comes, the big level-up over everything) |
+| `loadouts.gd` (`Loadouts`) | 1.31.0: the five classes of the shooter modes (rule "guns" = `Loadouts.RULE`): their guns, sidearm and knacks (speed, health, aiming, ammo, grenades, the medic's healing) |
+| `buy_menu.gd` (`BuyMenu`), `buy_menu_hud.gd` (`BuyHud`) | 1.31.0: Bomb's money and what it buys (rule "guns" = `MatchRules.BUY`, the standard there): prices, pay, armor, the bots' shopping; the menu on the "buy" key (Z) and the money over the health |
 | `hit_shape.gd` (`HitShape`), `grenade.gd` (`Grenade`) | What a bullet and a grenade really meet (1.27.0): fine grids of every prop, a grenade that bounces and stops |
 | `round_rules.gd` (`RoundRules`), `prop_jobs.gd` (`PropJobs`), `job_card.gd` (`JobCard`) | Fair match length and the lone hunter's way back; points for daring and side jobs with their slip on the HUD (1.27.0) |
 | `hunter_kit.gd` (`HunterKit`), `kit_board.gd` (`KitBoard`) | The one extra tool of each hunter and the row it is picked from (1.27.0) |
@@ -480,6 +483,27 @@ Barrel, Cactus). Keep to it when you add something.
 - **Test switches:** `--mode=tdm|ffa|room|bomb|zombies`, `--goal=N`, `--fight-time=S`, `--ready-time=S`, `--side=red|blue`, `--spawn-pair=N`, `--wave=N`, `--cash=N`, `--doors=255`,
   `--horde-trace` (frame times every 4 s; on a server where every zombie and person is), `--gloom-trace`, `--start-at=X,Y,Z` (Zombies: everybody begins there),
   `--bot-stands` (Zombies bot: shoots but never walks), `--open-help=PAGE`, `--ask-practice`.
+
+### Rules of the 1.31.0 features
+- **Hats** (`Hats.MODELS`: id -> [glb, sink, yaw, y-scale]) are Tripo models in `assets/hats/hat_<name>.glb`, fitted with
+  `tools/blender/fit_thing.py` (`floor=H` cuts what hangs under the brim, `tip=DEG` stands a flat one up). Only the propeller cap (5) and the halo (10) are still
+  built in code. `Hats.FX` gives some a glow of their own (one additive shader, `FX_SHADER`: sparkles, embers, flames), the same on every quality.
+  Look at them: `godot --path . --resolution 1200x800 -s tools/hat_preview.gd -- --out=DIR --hats=1,2,18` (five views each).
+- **Gun paints** 8 to 15 are moving ones in `Weapons.PAINT_SHADER`. All of them on one sheet: `tools/gun_preview.gd -- --out=X.png --view=paints`.
+  `Progress.HATS`, `PAINTS` and `UNLOCKS` only ever grow; the level 50 one is the Inferno crown.
+- **Levels and ranks:** `Progress.RANKS` (Rookie 1, Veteran 10, Elite 20, Master 30, Legend 40, Mythic 50), each with an emblem (`LevelBadge`). The shooter
+  modes pay `Progress.fight_worth(kills, assists)`, Zombies `wave_worth(waves)`; `XpBar._worth` must count the same as the server or the bar lies.
+  Test: `--xp=N` turns levels on in a test run and starts at N.
+- **Classes** (`Loadouts`) are the standard of Team Deathmatch, Free for All and Hold the Room. The server keeps each one's pick (`Firefight._roles`,
+  `ask_role`) and gives the kit in `_kit`; `p.role` is synced (-1 = no class). Speed and aiming read `Loadouts.speed/aim(p.role)` on every screen.
+  1.31.0: **custom classes**, three of one's own on the keys 6-8 (`Settings.fight_role` 5..7, `Loadouts.slot`), made in the Locker
+  (`Locker._classes`) and saved in `Settings.custom_classes` as [name, main gun, sidearm, knack]. The owner sends one with `Firefight.ask_custom`;
+  the server checks it with `Loadouts.custom_ok` (only `CUSTOM_GUNS`, `SIDEARMS`, a knack 0..4) and stores [knack, gun, sidearm, name] in `_roles`.
+  `p.role` is the knack (the class whose knack it is), so every knack works the same as in that class. Bots keep to the five.
+- **The buy menu** (`BuyMenu`, Bomb with "guns" = Buy menu): the server owns `p.cash`, `p.armor`, `p.gear`; `BombFight.may_buy` decides (the countdown and
+  `BUY_TIME` s into the round, within `BUY_REACH` of where one started). Who lives keeps what they carry (`BombFight._kept`), who fell has a pistol;
+  money starts again at round 1 and at the side swap. The vest takes `SOAK` of a body hit in `Firefight.hurt` (the head only with the helmet).
+  Test: `--buy=ak,helmet` buys at each round's start, `--buy-look` opens the menu.
 
 ### Rules of the 1.29.0 features
 - **The taunt fuse (`TauntClock`, node `TauntClock` of the game).** The server keeps one moment per quiet prop. They are spread out and in a random order
