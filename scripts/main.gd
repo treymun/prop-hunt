@@ -145,6 +145,15 @@ func _ready() -> void:
 			_back_to_menu(Net.official_down_text(true) if Net.joining_official else "Lost connection to the host."))
 	if Net.args.has("quit-after"):
 		get_tree().create_timer(float(Net.args["quit-after"])).timeout.connect(_quit)
+	if Net.args.has("quit-file"): # (tools/smoke_test.ps1, 1.31.1) the test has seen all it checks: quit as --quit-after would
+		var watch := Timer.new()
+		watch.wait_time = 0.5
+		add_child(watch)
+		watch.timeout.connect(func() -> void:
+			if FileAccess.file_exists(str(Net.args["quit-file"])):
+				watch.stop()
+				_quit())
+		watch.start()
 	if Net.args.has("screenshot"): # --screenshot-delay=5 or a list like 4,8,12 (files get _1, _2, ... added)
 		var delays := str(Net.args.get("screenshot-delay", "5")).split(",")
 		var path := str(Net.args["screenshot"])
