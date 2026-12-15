@@ -1289,6 +1289,24 @@ static func def() -> Dictionary:
 		[towels, 24.85, 0.9, 14.03, -0.9], [26, 25.22, 0.0, 11.4, 270.0], [14, 23.4, 0.0, 12.5, 201.9], [54, 21.45, 0.0, 13.95, 90.0],
 		[6, 25.0, 0.0, 10.55, 0.9]
 	])
+	# (1.32.0) the First aid room was mostly bare floor: a lamp by the couch, a medicine fridge with towels, a laundry basket,
+	# a filing cabinet for the notes (the map stays within its 800 fake props)
+	var id_of := PropLibrary.id_of
+	_put(fixed, [
+		[id_of.call("Floor Lamp"), 23.65, 0.0, 10.45, 20.0],
+		[id_of.call("Mini Fridge"), 23.6, 0.0, 14.02, 180.0], [towels, 23.6, 0.86, 14.02, 6.0], [id_of.call("Laundry Basket"), 22.7, 0.0, 13.98, 12.0],
+		[id_of.call("Filing Cabinet"), 25.17, 0.0, 12.6, 270.0]
+	])
+	# (1.32.0) the Kitchenette's open floor: a bin by the door, the deliveries along the wall, the floor being mopped, a cool
+	# box and a carton by the water, a toaster and a kettle on the counter
+	_put(fixed, [
+		[id_of.call("Recycle Bin"), 18.75, 0.0, 21.76, 0.0],
+		[id_of.call("Milk Crates"), 17.92, 0.0, 23.72, 90.0], [id_of.call("Soda Crate"), 17.86, 0.0, 24.36, 90.0],
+		[id_of.call("Wet Floor Sign"), 19.4, 0.0, 23.3, -25.0],
+		[id_of.call("Mop Bucket"), 21.0, 0.0, 23.6, 30.0], [id_of.call("Cooler"), 22.52, 0.0, 23.3, 270.0],
+		[id_of.call("Cardboard Box"), 22.48, 0.0, 24.32, 4.0],
+		[id_of.call("Toaster"), 18.85, 0.92, 29.42, 180.0], [id_of.call("Kettle"), 22.66, 0.92, 29.4, 200.0]
+	])
 	# Drivers' room: drinks machine, coffee counter, a table for four, coats
 	_put(fixed, [
 		[55, 27.0, 0.0, 13.85, 180.0], [53, 26.05, 0.92, 13.85, 90.0], [mug, 26.0, 0.92, 13.3, -70.6], [mug, 26.1, 0.92, 13.05, 27.9],

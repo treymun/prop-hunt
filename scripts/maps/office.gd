@@ -532,6 +532,14 @@ static func def() -> Dictionary:
 		[tool_cart, 23.2, 0.0, 12.6, 270.0], [47, 19.0, 0.0, 13.4, 1.3], [47, 19.0, 0.6, 13.4, -3.5], [47, 19.8, 0.0, 13.45, -3.3],
 		[135, 21.0, 0.0, 13.4, 0.0], [22, 23.35, 0.0, 10.6, 270.0]
 	])
+	# (1.32.0) the IT office's open carpet: a repair island with a screen and tools, a second rack, a trolley (the
+	# map stays within its 850 fake props)
+	var id_of := PropLibrary.id_of
+	_put(fixed, [
+		[id_of.call("Dining Table"), 19.0, 0.0, 11.4, 0.0], [18, 18.55, 0.8, 11.18, 180.0], [id_of.call("Toolbox"), 19.45, 0.8, 11.2, 4.0],
+		[14, 18.55, 0.0, 10.45, 12.0], [22, 23.35, 0.0, 11.33, 270.0],
+		[id_of.call("Projector Cart"), 15.2, 0.0, 12.9, 10.0] # (the north wall by the door stays clear: the Zombies bench stands there)
+	])
 	# Server room: two rows of racks either side of a 1.2 m cold aisle
 	_put(fixed, [
 		[22, 18.2, 0.0, 16.4, 90.0], [22, 18.2, 0.0, 17.2, 90.0], [22, 18.2, 0.0, 18.0, 90.0], [22, 18.2, 0.0, 18.8, 90.0],
@@ -577,6 +585,11 @@ static func def() -> Dictionary:
 		[sports_bag, 0.4, 0.0, 17.6, 17.4], [sports_bag, 1.5, 0.0, 18.9, 88.7], [scooter, 0.5, 0.0, 23.3, 100.0], [bicycle, -5.0, 0.0, 19.3, -4.0],
 		[bicycle, -5.02, 0.0, 20.35, 0.6], [bicycle, -5.0, 0.0, 21.4, 3.6], [47, 1.52, 0.0, 20.35, 270.7], [47, 1.52, 0.0, 21.15, 270.4],
 		[47, 1.49, 0.6, 20.4, 274.9]
+	])
+	# (1.32.0) the Bike store's middle and east side: a repair bench with a bike on the stand and a toolbox, two tyres, a cone
+	_put(fixed, [
+		[id_of.call("Workbench"), -1.6, 0.0, 19.4, 0.0], [bicycle, -1.5, 0.0, 20.6, 8.0], [50, -0.45, 0.0, 19.25, 80.0],
+		[id_of.call("Tire"), 0.65, 0.0, 20.0, 0.0], [id_of.call("Tire"), 0.62, 0.3, 20.03, 30.0], [3, -0.6, 0.0, 21.75, 0.0]
 	])
 	# Wellness room: mats, bean bags, plants and soft light
 	_put(fixed, [

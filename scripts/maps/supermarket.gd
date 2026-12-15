@@ -1104,6 +1104,11 @@ static func def() -> Dictionary:
 			[-23.0, -10.0, 1.1, 0], [-23.0, 2.2, 0.75, 2], [23.0, -16.6, 1.1, 1], [23.0, 4.6, 0.8, 0], # side alleys
 			[-8.3, -19.2, 0.9, 2], [11.6, -19.3, 1.1, 0], [12.9, -19.3, 0.6, 1]]: # behind the store
 		_pallet_load(blocks, panels, Vector2(float(pl[0]), float(pl[1])), float(pl[2]), int(pl[3]))
+	# (1.32.0) the Dairy aisle's open floor in front of the coolers: three promo pallets (structure), goods on two of them
+	for pl: Array in [[-13.6, -2.5, 0.9, 1], [-13.6, 3.6, 0.6, 2], [-18.9, -2.4, 0.75, 0]]:
+		_pallet_load(blocks, panels, Vector2(float(pl[0]), float(pl[1])), float(pl[2]), int(pl[3]))
+	_put(fixed, [[PropLibrary.id_of("Juice Bottles"), -13.6, 1.05, -2.5, 10.0], [water_pack, -13.55, 0.75, 3.6, -6.0],
+		[96, -18.9, 0.9, -2.4, 84.0], [PropLibrary.id_of("Wet Floor Sign"), -20.35, 0.0, 4.4, 70.0]])
 	# promotion bins: checkout front, bakery and dairy, each with its own goods heaped on top
 	for pb: Array in [[0.0, 10.3, 1.3, 0.8, chips, Color(0.62, 0.16, 0.12)], [-7.6, 10.4, 1.3, 0.8, pasta, Color(0.16, 0.36, 0.5)],
 			[7.6, 10.4, 1.3, 0.8, juice, Color(0.2, 0.42, 0.24)], [14.9, 5.5, 2.0, 0.9, loaf, Color(0.5, 0.34, 0.2)],

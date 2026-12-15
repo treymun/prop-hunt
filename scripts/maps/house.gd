@@ -1364,7 +1364,9 @@ static func def() -> Dictionary:
 		[4, 7.0, 0.0, -17.6, 0.0], [tricycle, -11.6, 0.0, 19.0, 40.0], [4, -13.2, 0.0, 18.8, 0.0], [bench, -18.4, 0.0, 19.6, 200.0],
 		[pot_plant, -19.6, 0.0, 19.3, 8.0], [pot_plant, -17.2, 0.0, 20.1, -12.0], [gnome, -17.5, 0.0, 18.2, 30.0],
 		# Upstairs landing: coat rack and shoes on the wall between the family room and main bedroom doors
-		[coat_rack, 1.52, 3.4, 3.4, 270.0], [shoes, 1.55, 3.4, 4.0, 257.0], [shoes, 1.5, 3.4, 4.45, 290.0], [umbrella, 1.55, 3.4, 2.75, 270.0]
+		[coat_rack, 1.52, 3.4, 3.4, 270.0], [shoes, 1.55, 3.4, 4.0, 257.0], [shoes, 1.5, 3.4, 4.45, 290.0], [umbrella, 1.55, 3.4, 2.75, 270.0],
+		# (1.32.0) the bare end of the landing: the washing on its way and a vacuum somebody left out
+		[PropLibrary.id_of("Laundry Basket"), 1.44, 3.4, 5.0, 8.0], [PropLibrary.id_of("Vacuum"), 1.6, 3.4, 5.6, 262.0]
 	])
 	_off_seats(fixed)
 
