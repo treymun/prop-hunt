@@ -888,7 +888,7 @@ static func def() -> Dictionary:
 	# (1.32.0) chest-high hedges staggered along the two long paths across the park, which could be seen down end to end:
 	# cover to break a chase round, at 1.2 m still low enough to see a hunter's head over
 	for hg: Vector4 in [Vector4(-19.0, -0.8, 4.0, 0.6), Vector4(-8.5, 1.2, 4.0, 0.6), Vector4(8.0, -0.9, 4.0, 0.6),
-			Vector4(18.0, 1.0, 4.0, 0.6), Vector4(1.0, -14.0, 0.6, 4.0), Vector4(-1.2, -7.0, 0.6, 4.0), Vector4(1.2, 7.0, 0.6, 4.0),
+			Vector4(18.0, 1.0, 4.0, 0.6), Vector4(1.0, -14.0, 0.6, 4.0), Vector4(-1.2, -7.0, 0.6, 4.0), Vector4(1.2, 8.6, 0.6, 3.2),
 			Vector4(-1.2, 13.5, 0.6, 3.0)]:
 		blocks.append({"r": hg, "h": 1.2, "color": hedge, "mat": "grass"})
 		blocks.append({"r": Vector4(hg.x, hg.y, hg.z + 0.24, hg.w + 0.24), "h": 0.28, "color": Color(0.58, 0.55, 0.5), "mat": "concrete"}) # its kerb

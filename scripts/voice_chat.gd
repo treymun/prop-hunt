@@ -256,6 +256,7 @@ func _frame(s: PackedFloat32Array) -> void:
 func _fake_mic(delta: float) -> void:
 	var when := str(Net.args.get("voice-when", "hunt"))
 	talking = game.phase == (PH.Phase.LOBBY if when == "lobby" else PH.Phase.HUNTING)
+	_sending = talking # (1.32.0: _frame sends only while the microphone is open for the game)
 	if not talking:
 		_fake_left = 1.0
 		level = 0.0

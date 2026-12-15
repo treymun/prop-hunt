@@ -76,7 +76,8 @@ Part of the project guide: start at [AGENTS.md](../AGENTS.md). Moved here from A
     `--shot-delay=MS` (hold each shot back MS before sending, like a slow link) and `--lag-shots=N`; smoke Z).
   - Taunts and tips (1.17.0): `--bot-taunt=3,2,1` (prop bot taunts those sizes in turn, then once too
     early; smoke X), `--taunt-wheel=N` (hold the taunt wheel open on size N, for screenshots), `--tips`
-    (show the first-time tips even if already seen; bots never get them otherwise).
+    (show the first-time tips even if already seen; bots never get them otherwise). `--taunt-near=M` (1.32.0, server: a taunt pays in full
+    with a living hunter within M m instead of `PH.TAUNT_NEAR`; smoke X uses 999).
   - Lobby, network, rounds (1.18.0): `--lobby-countdown=S` (dedicated lobby countdown before every round; without it 25 s before the first
     round of a match and 10 s between rounds, cut to 5 s once full; the smoke script passes 2 to every dedicated server that sets none), `--net-stats`
     (server: log KB/s sent/received every 5 s while hunting), `--input-sync-hz=N` (input/position sync

@@ -1481,8 +1481,9 @@ func _wants(action: String) -> bool:
 			# --bot-scan-near holds fire until it has walked into scanner range (visual test hook);
 			# --bot-seek hunters hold fire until the prop is in clear view.
 			return not Net.args.has("bot-scan-near") and (_seek_sees or not Net.args.has("bot-seek") or team != PH.Team.HUNTER)
-		if action == "jump":
-			return Net.args.has("bot-jump") and _bot_jump.z == 0.0
+		if action == "jump": # (1.32.0) only with room overhead: the test measures the jump, not the ceiling where it spawned
+			return Net.args.has("bot-jump") and _bot_jump.z == 0.0 and _bot_jump.y < 0.0 and get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.4, global_position + Vector3.UP * (PH.JUMP_HEIGHT + 2.4), PH.LAYER_WORLD)).is_empty()
 		return false
 	if action == "shoot" and Net.args.has("hold-fire"): # test hook: the local hunter sprays
 		return true
@@ -2771,7 +2772,8 @@ func server_taunt(award: bool, tier := 0, why := "") -> void:
 	var points: int = int(PH.TAUNT_TIERS[tier]["points"]) if award else 0
 	if award: # (1.32.0) a taunt is worth it where it is dangerous, and only so many a round score
 		var near: Node = game.nearest_living(global_position, PH.Team.HUNTER)
-		if near == null or near.global_position.distance_to(global_position) > PH.TAUNT_NEAR:
+		var reach := float(Net.args.get("taunt-near", PH.TAUNT_NEAR)) # (test switch: smoke X scores the sizes, not the distance)
+		if near == null or near.global_position.distance_to(global_position) > reach:
 			points = mini(points, 1)
 			kind += " far from the hunters"
 		if game.round_taunts(peer_id) >= PH.TAUNT_SCORED_MOST:

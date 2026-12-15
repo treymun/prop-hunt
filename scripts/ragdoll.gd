@@ -115,6 +115,9 @@ func _once(guide: PackedVector3Array, lean: float) -> void:
 		_hinge(P.HIP_R, P.KNEE_R, P.ANK_R)
 		if k == 2 or k == 4:
 			_out_of_the_map()
+	for l: Array in _links: # (1.32.0) the push out of the map comes last and could crush a bone: the bones get their length back
+		if float(l[4]) >= 1.0:
+			_pull(l)
 	if _held >= 4: # lying on something: it settles for good instead of creeping off it centimetre by centimetre
 		var stick := smoothstep(SETTLE, SETTLE + 1.2, age)
 		for i in COUNT:

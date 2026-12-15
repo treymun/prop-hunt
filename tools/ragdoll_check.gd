@@ -81,9 +81,13 @@ func _run() -> void:
 			if touching < 3:
 				loose += 1
 				print("[PH]   hangs in the air at %s" % c[0])
+			var worst := 0.0
 			for l: Array in doll._links:
 				if float(l[4]) >= 1.0:
-					long = maxf(long, absf(doll.at[l[0]].distance_to(doll.at[l[1]]) / float(l[3]) - 1.0))
+					worst = maxf(worst, absf(doll.at[l[0]].distance_to(doll.at[l[1]]) / float(l[3]) - 1.0))
+			if worst > 0.2: # (1.32.0) say where, as for the other faults
+				print("[PH]   bones off by %.0f %% at %s" % [worst * 100.0, c[0]])
+			long = maxf(long, worst)
 		took.sort()
 		var n := took.size()
 		print("[PH] %-18s %d bodies: still after %.1f s (slowest %.1f, %d cut short), %d in something, %d in the air, bones off by %.0f %% at most, %.2f ms a frame" % [

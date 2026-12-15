@@ -1057,7 +1057,8 @@ if (Want "X") {
     Check ($gt -match "gun check: OK \(\d+ guns\)") "X: gun check failed (see X_guns.log): $(($gt -split "`n" | Select-String 'gun check: ' | Select-Object -First 4) -join '; ')"
     $port = 29800 + (Get-Random -Maximum 150)
     $s = Start-Godot "X_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--hide-time=4",
-        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=64", "--map=0", "--spawn-pair=0")
+        "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=64", "--map=0", "--spawn-pair=0",
+        "--taunt-near=999") # (1.32.0) a taunt far from every hunter pays 1 point: here every size must pay its own
     Start-Sleep -Seconds 3
     $opts = @("--join=127.0.0.1", "--port=$port", "--tips", "--occlusion-log", "--quit-on-disconnect", "--quit-after=62")
     $h = Start-Godot "X_hunter" (@("--name=Watcher") + $opts) # no --bot: stands still, never shoots
