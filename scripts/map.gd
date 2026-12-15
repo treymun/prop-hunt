@@ -114,6 +114,28 @@ static func map_name(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)]["name"])
 
 
+## (1.33.0) The games a map is made for, from its "modes" (a map without them is a Prop Hunt map). The menus, the lobby and
+## the votes offer only those maps for a game; --map= (the tests, the tools) still reaches any map in any game.
+static func made_for(id: int) -> Array:
+	return defs()[clampi(id, 0, count() - 1)].get("modes", [PH.Mode.PROP_HUNT])
+
+
+## The maps made for `mode`, in map order (all of them while no map is made for it).
+static func maps_for_mode(mode: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in count():
+		if made_for(i).has(mode):
+			out.append(i)
+	if out.is_empty():
+		for i in count():
+			out.append(i)
+	return out
+
+
+static func fits(id: int, mode: int) -> bool:
+	return maps_for_mode(mode).has(id)
+
+
 static func desc(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)].get("desc", ""))
 

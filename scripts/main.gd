@@ -736,19 +736,18 @@ func _build_pause_menu() -> void:
 	_host_box.add_child(map_label)
 	_map_pick = OptionButton.new()
 	_map_pick.custom_minimum_size.y = 40
-	for i in MapBuilder.count():
-		_map_pick.add_item(MapBuilder.map_name(i), i)
 	_map_pick.item_selected.connect(func(i: int) -> void:
 		Sfx.play_ui(self, "ui_click", -3.0)
-		_host_setting(i, "map")
-		_map_desc.text = MapBuilder.desc(i))
+		var id := _map_pick.get_item_id(i)
+		_host_setting(id, "map")
+		_map_desc.text = MapBuilder.desc(id))
 	_host_box.add_child(_map_pick)
 	_map_desc = Label.new()
 	_map_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_map_desc.add_theme_color_override("font_color", UiTheme.INK_SOFT)
 	_map_desc.add_theme_font_size_override("font_size", 14)
-	_map_desc.text = MapBuilder.desc(Settings.host_map)
 	_host_box.add_child(_map_desc)
+	_fill_maps(Settings.host_mode, Settings.host_map)
 	for m in PH.MODE_NAMES.size(): # what each mode lets them change; only the chosen one's is there
 		var b := VBoxContainer.new()
 		b.add_theme_constant_override("separation", 8)
@@ -950,6 +949,21 @@ func _show_mode(i: int) -> void:
 		_mode_line.text = PH.MODE_LINES[i]
 	for m in _mode_boxes.size():
 		_mode_boxes[m].visible = m == i
+	if _map_pick != null and _map_pick.selected >= 0:
+		_fill_maps(i, _map_pick.get_selected_id())
+
+
+## (1.33.0) The maps made for game `m` in the map list, `id` chosen (the first of them when it is not one of them).
+func _fill_maps(m: int, id: int) -> void:
+	if _map_pick == null:
+		return
+	_map_pick.clear()
+	for i in MapBuilder.maps_for_mode(m):
+		_map_pick.add_item(MapBuilder.map_name(i), i)
+	var at := maxi(_map_pick.get_item_index(id), 0)
+	_map_pick.select(at)
+	if _map_desc != null:
+		_map_desc.text = MapBuilder.desc(_map_pick.get_item_id(at))
 
 
 ## "Leave and end the game for everyone?" - only a host with other players in the game is asked.
@@ -1461,10 +1475,9 @@ func _refresh_host_box() -> void:
 	_motd_box.visible = game.match_host.mine_all()
 	_host_note.visible = not game.match_host.mine_all()
 	_host_note.text = "You were here first, so you run this match. When you leave, the next player takes over."
-	_map_pick.select(game.map_id)
 	_show_mode(game.mode)
+	_fill_maps(game.mode, game.map_id)
 	_show_rules()
-	_map_desc.text = MapBuilder.desc(game.map_id)
 	for key: String in _host_checks:
 		_host_checks[key].set_pressed_no_signal(bool(game.get(MatchHost.KEYS[key]["var"])))
 	_weather_pick.select(game.weather)

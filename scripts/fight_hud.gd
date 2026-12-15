@@ -880,7 +880,7 @@ class MapVote extends Control:
 			draw_rect(r, Color(UiTheme.INK, 0.55 if mine else 0.2), false, 2.0)
 			draw_string(UiTheme.marker(), r.position + Vector2(10, 37), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UiTheme.RED)
 			if games.is_empty():
-				draw_string(font, r.position + Vector2(36, 26), MapBuilder.map_name(i), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, UiTheme.INK)
+				draw_string(font, r.position + Vector2(36, 26), MapBuilder.map_name(game.vote_map(i)), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 19, UiTheme.INK)
 				draw_string(font, r.position + Vector2(36, 47), PH.plural(votes, "vote") if votes > 0 else "next map?", HORIZONTAL_ALIGNMENT_LEFT, w - 40, 15, UiTheme.INK_SOFT)
 			else: # (1.32.0) the end of a match: a game and its map
 				var g: Array = games[i]

@@ -229,7 +229,7 @@ func think(delta: float, game: Node) -> void:
 		if not keep:
 			_reset_round_state()
 		if _phase == PH.Phase.ROUND_OVER and _rng.randf() < 0.5:
-			p._vote_map(_rng.randi() % MapBuilder.count())
+			p._vote_map(_rng.randi() % maxi(game.vote_choices(), 1))
 	if game.phase == PH.Phase.HUNTING and p.team == PH.Team.PROP:
 		_mischief(delta, game)
 	if game.phase == PH.Phase.LOBBY or (game.phase == PH.Phase.ROUND_OVER and p.team == PH.Team.HUNTER):

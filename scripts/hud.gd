@@ -1760,9 +1760,9 @@ func _process(_delta: float) -> void:
 		and not show_board and moments.show_vote()
 	if _vote.visible:
 		var vote_lines := PackedStringArray(["NEXT MAP  -  press %s to vote" % _vote_keys()])
-		for i in mini(6, MapBuilder.count()):
+		for i in game.vote_choices():
 			var n := int(game.vote_counts.get(i, 0))
-			var line := "[%d] %s: %d - %s" % [i + 1, MapBuilder.map_name(i), n, MapBuilder.desc(i)]
+			var line := "[%d] %s: %d - %s" % [i + 1, MapBuilder.map_name(game.vote_map(i)), n, MapBuilder.desc(game.vote_map(i))]
 			if me.my_vote == i:
 				line += "  <- your vote"
 			vote_lines.append(line)
