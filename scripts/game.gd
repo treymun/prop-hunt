@@ -555,7 +555,9 @@ func _build_map() -> void:
 	# Dedicated servers hold one map's prop models at a time (1.17.0): the old map is freed at once
 	# (not at the end of the frame) and its models dropped before the new map loads. Holding every
 	# map's models took the hosted server to ~1.3 GB and its 1.8 GB VPS killed it.
-	var lean := Net.dedicated and not Net.args.has("keep-all-models")
+	# --keep-models-from=MB (1.31.1, server/prophunt.service): a server with at least that much memory keeps
+	# them all (about 240 MB more; going back to a map then reads no model files).
+	var lean := Net.dedicated and not Net.args.has("keep-all-models") and not _roomy_server()
 	var freed := 0
 	if _map:
 		remove_child(_map)
@@ -592,6 +594,20 @@ func _build_map() -> void:
 	Settings.apply_brightness()
 	if Net.args.has("mem-report"):
 		get_tree().create_timer(3.0).timeout.connect(_mem_report)
+
+
+## --keep-models-from=MB: does this machine have at least MB of memory? (Asked once; the answer is logged.)
+var _roomy := -1
+func _roomy_server() -> bool:
+	if _roomy < 0:
+		_roomy = 0
+		if Net.args.has("keep-models-from"):
+			var have := int(OS.get_memory_info().get("physical", 0) / 1048576.0)
+			var need := int(str(Net.args["keep-models-from"]))
+			_roomy = 1 if have >= need else 0
+			print("[PH] %s: %d MB of memory, %s" % [Net.local_name, have,
+				"keeping every map's prop models" if _roomy == 1 else "one map's prop models at a time (under %d MB)" % need])
+	return _roomy == 1
 
 
 ## --mem-report: memory and cache sizes after each map build (the hosted server's memory checks).

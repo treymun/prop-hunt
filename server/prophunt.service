@@ -14,7 +14,7 @@ EnvironmentFile=-/etc/prophunt/admin.env
 # the server uses it rather than the game's default 24565, which the panel would block.
 # --status-port: answers the menu's small "is it online" queries (UDP 47198, also passed by the panel).
 # No --allow-bots: /bots stays refused. --no-lan: no LAN beacon broadcasts from a VPS.
-ExecStart=/usr/bin/stdbuf -oL /opt/prophunt/prophunt_server.x86_64 --headless -- --dedicated --port=47197 --status-port=47198 --no-lan --autostart=2 --motd=Welcome_to_Prop_Hunt!_A_round_starts_when_2_players_are_in.
+ExecStart=/usr/bin/stdbuf -oL /opt/prophunt/prophunt_server.x86_64 --headless -- --dedicated --port=47197 --status-port=47198 --no-lan --keep-models-from=3000 --autostart=2 --motd=Welcome_to_Prop_Hunt!_A_round_starts_when_2_players_are_in.
 Restart=always
 RestartSec=5
 Nice=-5
@@ -23,8 +23,9 @@ ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/opt/prophunt
 PrivateTmp=true
-# 1.8 GB box with no swap: keep the rest of the system alive if the game ever runs away.
-MemoryMax=1400M
+# No swap: keep the rest of the system alive if the game ever runs away. 75% of the box: 1.4 GB on the
+# 1.8 GB VPS, about 2.9 GB on the 4 GB one (1.31.1; --keep-models-from=3000 above keeps every map's models there).
+MemoryMax=75%
 
 [Install]
 WantedBy=multi-user.target

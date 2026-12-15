@@ -2254,3 +2254,14 @@ everything they are checked for had happened.
 - Checked: compile clean; scripts parse (PowerShell parser, 0 errors); A + C (59 s, passed); the whole test (46 min, passed);
   SB, GM, ZO, U (passed except ZO's "two bots with pistols survived wave 5 unhurt": that game ran to its own end, nothing was
   told to quit, so bot luck like the Ginger Boom check; ZO alone again passed, 140 s).
+
+## 1.31.1: the official server sized by its box (2026-12-15)
+The owner thought about a 4 GB VPS, then kept the 1.8 GB one. `prophunt.service` now has `MemoryMax=75%` and
+`--keep-models-from=3000`: a box with 3000 MB or more keeps every map's prop models, a smaller one trims per map as since
+1.17.0. Nothing to change if the box ever grows.
+- Measured on this PC with `--map-cycle` (14 changes): keeping all levels off at ~610 MB static / 800 MB peak, trimming at
+  ~360-500 MB / 560 MB; map changes only ~5% quicker with all kept (the build, not the models, is the slow part).
+- Checked: compile clean; `--keep-models-from=3000` keeps (15538 MB here), `=999999` trims ("released N prop models"); the VPS
+  has systemd 255 (takes `MemoryMax=75%`) and 1845 MB, so it keeps trimming. Whole smoke test: everything passed except T
+  ("jumped 0.85 m high": that run did not end early, the bot hit something over its head; T alone passed 3 of 3: 1.10, 1.08,
+  1.10 m) and ZO's Ginger Boom (bot luck as before; ZO alone passed). 48 min, 42 waits ended early.

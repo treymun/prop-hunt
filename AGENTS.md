@@ -184,6 +184,13 @@ dedicated server. Its address, SSH key and admin password live only on the owner
   the 1400 MiB `MemoryMax`. Headroom is thin (~140 MB).
   More RAM (4 GB, 2 vCores) is still the comfortable size. Do not shrink visuals to fit: the owner chose
   quality over a smaller server.
+- **Sized by the box (1.31.1):** the VPS stays at 1.8 GB for now (owner, 2026-12-15); if it ever grows, nothing needs
+  changing: `prophunt.service` has
+  `MemoryMax=75%` (1.4 GB on the 1.8 GB box, about 2.9 GB on the 4 GB one) and passes `--keep-models-from=3000`:
+  a server with at least 3000 MB of memory keeps every map's prop models (logged at the first map: "N MB of
+  memory, keeping every map's prop models"), a smaller one trims per map as above. Measured on this PC
+  (`--map-cycle`, 14 changes): keeping them all levels off at ~610 MB static, 800 MB peak, against ~360-500 MB /
+  560 MB trimmed, and makes map changes only ~5% quicker: the map build itself is the slow part, not the models.
 - **A failed socket (1.25.0):** Godot's own `ENetMultiplayerPeer` closes for good after one failed send or
   receive, and everybody is thrown out. `net_peer.gd` (`NetPeer`) takes its place for hosts, servers and
   clients: same messages on the wire, but a failed send is logged ("a send or receive failed ... carrying on")
