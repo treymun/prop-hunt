@@ -194,6 +194,23 @@ const CATALOG := {
 	"cell_out": ["Ray gun: the glass cell comes out, power runs down", 0.60, false],
 	"cell_in": ["Ray gun: a new cell twists in", 0.45, false],
 	"ray_charge": ["Ray gun: it charges up again (rising hum)", 0.90, false],
+	# six guns more for the custom classes (1.31.0)
+	"bullpup": ["Bullpup rifle shot (13 a second, tight and punchy)", 0.60, false],
+	"battle": ["Battle rifle shot (heavy, 7 a second)", 0.90, false],
+	"pdw": ["PDW shot (16 a second, light and snappy)", 0.42, false],
+	"double": ["Double barrel shot (deep boom)", 1.15, false],
+	"mpistol": ["Machine pistol shot (17 a second, sharp crack)", 0.42, false],
+	"cannon": ["Hand cannon shot (huge, ringing)", 1.05, false],
+	"bullpup_distant": ["Bullpup rifle far away (low, through walls)", 1.0, false],
+	"battle_distant": ["Battle rifle far away (low, through walls)", 1.0, false],
+	"pdw_distant": ["PDW far away (low, through walls)", 1.0, false],
+	"double_distant": ["Double barrel far away (low, through walls)", 1.3, false],
+	"mpistol_distant": ["Machine pistol far away (low, through walls)", 1.0, false],
+	"cannon_distant": ["Hand cannon far away (low, through walls)", 1.3, false],
+	"battle_rack": ["Battle rifle: heavy handle pulled back and slammed home", 0.75, false],
+	"cannon_rack": ["Hand cannon: the heavy slide snaps forward", 0.45, false],
+	"break_open": ["Double barrel: the lever clicks, it falls open, the empties fly", 1.40, false],
+	"break_load": ["Double barrel: two shells go in, it snaps shut", 1.30, false],
 	# the FPS modes: the bomb, the moving room
 	"bomb_beep": ["The planted bomb beeps (faster and faster)", 0.34, false],
 	"keypad": ["One key on the bomb's keypad while it is being armed", 0.18, false],
@@ -292,7 +309,8 @@ const SUDDEN := ["die", "break_wood", "break_cloth", "break_paper", "break_glass
 ## ...and only where the new guns may turn up (Firefight.guns_about).
 const SUDDEN_GUNS := ["carbine", "carbine_distant", "marksman", "marksman_distant", "lmg", "lmg_distant", "magnum", "magnum_distant", "autoshot", "autoshot_distant",
 	"raygun", "raygun_distant", "ray_hit", "bolt_catch", "dmr_rack", "box_out", "box_in", "lmg_rack", "wheel_open", "wheel_cases", "wheel_load", "wheel_close",
-	"drum_out", "drum_in", "shot_rack", "cell_out", "cell_in", "ray_charge"]
+	"drum_out", "drum_in", "shot_rack", "cell_out", "cell_in", "ray_charge", "bullpup", "bullpup_distant", "battle", "battle_distant", "pdw", "pdw_distant",
+	"double", "double_distant", "mpistol", "mpistol_distant", "cannon", "cannon_distant", "battle_rack", "cannon_rack", "break_open", "break_load"]
 
 static var _cache := {}
 static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist

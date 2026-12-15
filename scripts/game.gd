@@ -3549,9 +3549,9 @@ func _shown_already(shooter: Node) -> Variant:
 
 
 ## The case leaves our own gun: `at` is where the port is drawn, `big` how much the picture enlarges there.
-func own_casing(shooter: Node, at: Vector3, big: float, shell: bool) -> void:
+func own_casing(shooter: Node, at: Vector3, big: float, shell: bool, up := false) -> void:
 	var b: Basis = shooter.camera.global_basis
-	GunFx.casing(self, at, b.x * 1.15 + b.y * 0.75 + b.z * 0.25, Color(0.72, 0.16, 0.12) if shell else Color(0.85, 0.66, 0.3), shell, big * 0.62, shooter.velocity)
+	GunFx.casing(self, at, (b.x * 1.15 + b.y * 0.75 + b.z * 0.25) if not up else (b.x * 0.25 + b.y * 1.35 + b.z * 0.85), Color(0.72, 0.16, 0.12) if shell else Color(0.85, 0.66, 0.3), shell, big * 0.62, shooter.velocity)
 	var floor_at: Vector3 = shooter.global_position + b.x * 0.6
 	var tw := create_tween()
 	tw.tween_interval(0.45)

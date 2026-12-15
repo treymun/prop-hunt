@@ -14,7 +14,7 @@ const HEAL_WAIT := [0.0, 7.0, 4.5, 2.0] # s without a hit (Normal = PH.FIGHT_HEA
 const HEAL_RATE := [0.0, 22.0, 45.0, 90.0] # ...and then this much a second (Normal = PH.FIGHT_HEAL)
 const AMMO := ["Normal", "Never runs out", "Never runs out, no reloading"]
 const GUNS := ["Everybody chooses", "AK-47", "SMG", "Shotgun", "Sniper rifle", "Pistol", "A surprise every time", "Carbine", "Marksman rifle", "Machine gun",
-	"Magnum", "Auto shotgun", "Ray gun", "Classes", "Buy menu"] # (Arsenal.BY_RULE; saved as a number: only append)
+	"Magnum", "Auto shotgun", "Ray gun", "Classes", "Buy menu", "Bullpup", "Battle rifle", "PDW", "Double barrel", "Machine pistol", "Hand cannon"] # (Arsenal.BY_RULE; saved as a number: only append)
 const BUY := 14 # "Buy menu": Bomb's standard (BuyMenu); "Classes" (Loadouts.RULE) is the other shooter modes' (1.31.0)
 const LEVELS := ["Easy", "Normal", "Hard", "Nightmare"]
 const LEVEL_HEALTH := [0.65, 1.0, 1.45, 2.1] # of the dead...

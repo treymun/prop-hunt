@@ -15,9 +15,18 @@ const LMG := 7
 const MAGNUM := 8
 const AUTOSHOT := 9
 const RAYGUN := 10
-const COUNT := 11
-const PRIMARY := [AK, CARBINE, SMG, LMG, SHOTGUN, AUTOSHOT, MARKSMAN, SNIPER, MAGNUM, RAYGUN] # what the number keys pick, and what the crate may hold
-const BY_RULE := [-1, AK, SMG, SHOTGUN, SNIPER, PISTOL, -2, CARBINE, MARKSMAN, LMG, MAGNUM, AUTOSHOT, RAYGUN, -3, -4] # the match rule "guns" (MatchRules.GUNS): -1 everybody chooses, -2 a surprise, -3 classes (Loadouts), -4 the buy menu (BuyMenu)
+const BULLPUP := 11 # (from here on 1.31.0: more guns for the custom classes)
+const BATTLE := 12
+const PDW := 13
+const DOUBLE := 14
+const MPISTOL := 15
+const CANNON := 16
+const COUNT := 17
+## What the number keys pick (1.31.0: a key's guns in turn when pressed again), and every gun the crate may hold.
+const SLOTS := [[AK, BULLPUP], [CARBINE, BATTLE], [SMG, PDW], [LMG], [SHOTGUN, DOUBLE], [AUTOSHOT], [MARKSMAN], [SNIPER], [MAGNUM, CANNON, MPISTOL], [RAYGUN]]
+const PRIMARY := [AK, CARBINE, SMG, LMG, SHOTGUN, AUTOSHOT, MARKSMAN, SNIPER, MAGNUM, RAYGUN, BULLPUP, BATTLE, PDW, DOUBLE, CANNON, MPISTOL]
+const SIDEARMS := [PISTOL, MAGNUM, MPISTOL, CANNON] # carried in the other hand; the one gun for a player who is down
+const BY_RULE := [-1, AK, SMG, SHOTGUN, SNIPER, PISTOL, -2, CARBINE, MARKSMAN, LMG, MAGNUM, AUTOSHOT, RAYGUN, -3, -4, BULLPUP, BATTLE, PDW, DOUBLE, MPISTOL, CANNON] # the match rule "guns" (MatchRules.GUNS): -1 everybody chooses, -2 a surprise, -3 classes (Loadouts), -4 the buy menu (BuyMenu)
 const PROP_HUNT := [AK, SHOTGUN, SNIPER] # all that prop hunt ever shows
 
 ## dmg: to the body, up close; from `near` to `far` metres it falls to `low`. head: times that for a head. legs: times that below the hips.
@@ -62,6 +71,24 @@ const GUNS := [
 	{"name": "Ray gun", "tag": "RAY GUN", "sound": "raygun", "dmg": 42, "low": 42, "near": 200.0, "far": 201.0, "head": 1.0, "legs": 1.0, "cool": 0.30, "auto": false,
 		"burst": [2.6, 34, 8], "dead": 20.0, "mag": 20, "spare": 100, "reload": 2.3, "hip": 1.2, "walk": 1.2, "air": 3.0, "aim": 0.10, "bloom": [0.5, 2.0, 6.0], "up": 1.0, "side": 0.30,
 		"zoom": 0.80, "ads": 0.14, "move": 1.02, "sprint_out": 0.15, "pellets": 1, "power": 0.9},
+	{"name": "Bullpup rifle", "tag": "BULLPUP", "sound": "bullpup", "dmg": 25, "low": 18, "near": 22.0, "far": 44.0, "head": 1.6, "legs": 0.88, "cool": 0.085, "auto": true,
+		"mag": 30, "spare": 120, "reload": 2.1, "hip": 1.3, "walk": 1.3, "air": 3.8, "aim": 0.08, "bloom": [0.18, 2.0, 7.5], "up": 0.44, "side": 0.26,
+		"zoom": 0.74, "ads": 0.145, "move": 0.97, "sprint_out": 0.17, "pellets": 1, "power": 0.25},
+	{"name": "Battle rifle", "tag": "BATTLE RIFLE", "sound": "battle", "dmg": 40, "low": 34, "near": 34.0, "far": 70.0, "head": 1.6, "legs": 0.85, "cool": 0.15, "auto": true,
+		"dead": 1.2, "mag": 20, "spare": 80, "reload": 2.35, "hip": 2.2, "walk": 2.0, "air": 4.6, "aim": 0.06, "bloom": [0.35, 2.6, 6.5], "up": 0.95, "side": 0.42,
+		"zoom": 0.70, "ads": 0.20, "move": 0.92, "sprint_out": 0.22, "pellets": 1, "power": 0.45},
+	{"name": "PDW", "tag": "PDW", "sound": "pdw", "dmg": 19, "low": 12, "near": 10.0, "far": 24.0, "head": 1.45, "legs": 0.9, "cool": 0.062, "auto": true,
+		"mag": 40, "spare": 160, "reload": 1.9, "hip": 1.2, "walk": 0.6, "air": 2.8, "aim": 0.26, "bloom": [0.12, 1.8, 8.5], "up": 0.26, "side": 0.22,
+		"zoom": 0.84, "ads": 0.11, "move": 1.05, "sprint_out": 0.12, "pellets": 1, "power": 0.18},
+	{"name": "Double barrel", "tag": "DOUBLE BARREL", "sound": "double", "dmg": 16, "low": 3, "near": 7.0, "far": 20.0, "head": 1.25, "legs": 1.0, "cool": 0.22, "auto": false,
+		"break": true, "mag": 2, "spare": 28, "reload": 2.3, "hip": 3.0, "walk": 0.0, "air": 0.0, "aim": 0.8, "bloom": [0.0, 0.0, 1.0], "up": 3.2, "side": 0.40,
+		"zoom": 0.86, "ads": 0.16, "move": 0.98, "sprint_out": 0.20, "pellets": 10, "power": 1.0},
+	{"name": "Machine pistol", "tag": "MACHINE PISTOL", "sound": "mpistol", "dmg": 18, "low": 11, "near": 9.0, "far": 22.0, "head": 1.5, "legs": 0.9, "cool": 0.058, "auto": true,
+		"mag": 20, "spare": 80, "reload": 1.6, "hip": 1.4, "walk": 1.0, "air": 3.2, "aim": 0.22, "bloom": [0.2, 2.4, 9.0], "up": 0.38, "side": 0.34,
+		"zoom": 0.84, "ads": 0.11, "move": 1.05, "sprint_out": 0.11, "pellets": 1, "power": 0.2},
+	{"name": "Hand cannon", "tag": "HAND CANNON", "sound": "cannon", "dmg": 58, "low": 40, "near": 14.0, "far": 36.0, "head": 1.8, "legs": 0.8, "cool": 0.34, "auto": false,
+		"dead": 1.6, "mag": 7, "spare": 35, "reload": 1.9, "hip": 1.6, "walk": 1.4, "air": 4.2, "aim": 0.08, "bloom": [1.4, 3.6, 5.0], "up": 3.6, "side": 0.60,
+		"zoom": 0.78, "ads": 0.14, "move": 1.02, "sprint_out": 0.13, "pellets": 1, "power": 0.75},
 ]
 ## What a reload sounds like: [s on the AK's clock (PH.AK_RELOAD_TIME), sound, dB, true = only after the last round].
 const FOLEY := [
@@ -76,10 +103,18 @@ const FOLEY := [
 	[[0.17, "wheel_open", -2.0], [0.40, "wheel_cases", -3.0], [1.04, "wheel_load", -2.0], [1.40, "wheel_close", -1.0]],
 	[[0.22, "drum_out", -1.0], [1.10, "drum_in", 0.0], [1.46, "shot_rack", -1.0, true]],
 	[[0.22, "cell_out", -2.0], [1.10, "cell_in", -1.0], [1.36, "ray_charge", -3.0]],
+	[[0.22, "mag_out", -2.0], [1.10, "mag_in", -1.0], [1.50, "bolt", -1.0, true]],
+	[[0.22, "mag_out", -1.0], [1.10, "mag_in", 0.0], [1.46, "battle_rack", -1.0, true]],
+	[[0.22, "mag_out", -2.0], [1.10, "mag_in", -1.0], [1.50, "smg_rack", -1.0, true]],
+	[[0.14, "break_open", -1.0], [0.92, "break_load", -1.0]],
+	[[0.22, "mag_out", -2.0], [1.10, "mag_in", -1.0], [1.50, "slide", -1.0, true]],
+	[[0.22, "mag_out", -1.0], [1.10, "mag_in", 0.0], [1.48, "cannon_rack", -1.0, true]],
 ]
 const LINES := ["Steady and strong at any range", "One blast up close, nothing far away", "One shot to the chest is enough", "Quick to draw when the rest is empty", "Fast and light, best close by",
 	"Fast, calm and true a long way off", "Two to the chest, one to the head", "A hundred rounds and slow feet", "Six shots, and every one counts",
-	"As fast as you can pull it, up close", "Goes off where it lands. Mind yourself"]
+	"As fast as you can pull it, up close", "Goes off where it lands. Mind yourself",
+	"Short, quick and hungry up close", "Three to the chest, if you can hold it down", "Forty rounds and quick feet", "Two barrels, two chances",
+	"A sidearm that never stops", "Two to drop anyone. Hold on tight"]
 
 
 static func of(gun: int) -> Dictionary:
@@ -102,6 +137,16 @@ static func pellets(gun: int) -> int:
 ## "pump", "bolt" or "": worked by hand after every shot.
 static func act(gun: int) -> String:
 	return str(of(gun).get("act", ""))
+
+
+## Broken open to load (the double barrel): both shells at once.
+static func breaks(gun: int) -> bool:
+	return bool(of(gun).get("break", false))
+
+
+## Carried in the other hand (Loadouts, a player who is down).
+static func sidearm(gun: int) -> bool:
+	return SIDEARMS.has(gun)
 
 
 ## Worth looking down the sights of (a shotgun is only brought up to the shoulder).
@@ -133,7 +178,7 @@ static func gun_name(gun: int) -> String:
 
 ## What each gun (by its number) is called once it has come out of the forge in the zombie mode (1.31.0).
 const FORGED := ["Red Tempest", "Grave Digger", "Long Goodbye", "Last Word", "Hornet Swarm", "Storm Caller", "Judge and Jury",
-	"Iron Monsoon", "Hand of Doom", "Meat Grinder", "Star Breaker"]
+	"Iron Monsoon", "Hand of Doom", "Meat Grinder", "Star Breaker", "Wasp Nest", "Thunderclap", "Buzz Saw", "Twin Fangs", "Spitfire", "Big Iron"]
 
 
 static func forged_name(gun: int) -> String:

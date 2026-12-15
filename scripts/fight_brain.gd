@@ -283,7 +283,7 @@ func _fight(delta: float, game: Node) -> void:
 	if _side_t <= 0.0:
 		_side_t = _rng.randf_range(0.45, 1.25)
 		_side = -_side if _rng.randf() < 0.75 else _side
-	var like: float = [15.0, 4.5, 28.0, 10.0, 7.5, 18.0, 25.0, 14.0, 10.0, 5.0, 11.0][gun]
+	var like: float = [15.0, 4.5, 28.0, 10.0, 7.5, 18.0, 25.0, 14.0, 10.0, 5.0, 11.0, 13.0, 22.0, 7.0, 4.0, 7.0, 10.0][gun]
 	var hurt: bool = p.health < 38 and _foe.health > p.health and skill > 0
 	if hurt and _hide_t <= 0.0 and _goal == Vector3.INF:
 		var cover := _cover_from_eye(_foe.global_position + Vector3.UP * 1.5)

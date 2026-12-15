@@ -231,16 +231,75 @@ const BOLT_KNOB := Vector3(0.065, 0.0095, 0.034) # the middle of the knob, bolt 
 const AK_HANDLE := Vector3(0.057, 0.0256, -0.125) # the middle of the AK's charging handle
 const AK_RACK := 0.07 # how far it comes back
 const SLIDE_TRAVEL := 0.046 # the pistol's slide
-const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG", "Carbine", "Marksman", "LMG", "Magnum", "AutoShot", "RayGun"] # by gun number (Arsenal)
+const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG", "Carbine", "Marksman", "LMG", "Magnum", "AutoShot", "RayGun", "Bullpup", "Battle", "PDW", "Double", "MPistol", "Cannon"] # by gun number (Arsenal)
 const MUZZLES := [AK47_MUZZLE, SHOTGUN_MUZZLE, SNIPER_MUZZLE, PISTOL_MUZZLE, SMG_MUZZLE, Vector3(0, 0.014, -0.660), Vector3(0, 0.030, -0.805),
-	Vector3(0, 0.021, -0.837), Vector3(0, 0.026, -0.265), Vector3(0, 0.018, -0.637), Vector3(0, 0.020, -0.328)]
+	Vector3(0, 0.021, -0.837), Vector3(0, 0.026, -0.265), Vector3(0, 0.018, -0.637), Vector3(0, 0.020, -0.328),
+	Vector3(0, 0.016, -0.560), Vector3(0, 0.016, -0.835), Vector3(0, 0.016, -0.354), Vector3(0, 0.030, -0.885), Vector3(0, 0.020, -0.200), Vector3(0, 0.024, -0.2125)]
 ## Charging handles, by gun number: [the middle of the knob, how far it comes back, whose hand pulls it (1 = the right one), does it fly back with every shot].
 const HANDLES := {0: [AK_HANDLE, AK_RACK, 1, true], 4: [Vector3(-0.036, 0.052, -0.408), 0.062, 0, false], 6: [Vector3(0.052, 0.0377, -0.1178), 0.070, 1, true],
-	7: [Vector3(0.0507, 0.016, -0.0507), 0.082, 1, false], 9: [Vector3(-0.0538, 0.0321, -0.1587), 0.092, 0, false]}
+	7: [Vector3(0.0507, 0.016, -0.0507), 0.082, 1, false], 9: [Vector3(-0.0538, 0.0321, -0.1587), 0.092, 0, false],
+	11: [Vector3(-0.0697, 0.0321, -0.1206), 0.094, 0, false], 12: [Vector3(-0.046, 0.0275, -0.164), 0.087, 0, false], 13: [Vector3(0.0, 0.0374, 0.118), 0.050, 1, false]}
 ## The magnum's cylinder swings out to the left about this line, so far (radians); and its middle.
 const WHEEL_PIN := Vector3(-0.0121, -0.0196, 0.0)
 const WHEEL_OUT := 1.66
 const WHEEL_AXIS := Vector3(0.0, 0.0099, 0.0158) # where the rounds go in
+
+
+## Optic sights, by gun number: [the middle of the window (gun space), its width and height, "dot" or "holo"]. The glass is
+## drawn on the sight's line, so the dot sits in the middle of the screen whenever the gun is at the eye (ViewGun.AIM).
+const OPTICS := {11: [Vector3(0.0, 0.0984, 0.1273), Vector2(0.030, 0.029), "dot"], 13: [Vector3(0.0, 0.0998, -0.0402), Vector2(0.037, 0.034), "holo"]}
+static var _reticles := {}
+
+
+## The glass and the lit mark of an optic sight.
+static func _reticle(kind: String) -> Texture2D:
+	if _reticles.has(kind):
+		return _reticles[kind]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var p := (Vector2(x + 0.5, y + 0.5) - c) / (n * 0.5) # -1..1
+			var d := p.length()
+			var a := 0.0 # the lit mark
+			if kind == "holo": # a ring with a dot in it, four short ticks
+				a = maxf(exp(-pow((d - 0.42) / 0.024, 2.0)), exp(-pow(d / 0.038, 2.0)))
+				if (absf(p.x) < 0.02 and absf(p.y) > 0.50 and absf(p.y) < 0.64) or (absf(p.y) < 0.02 and absf(p.x) > 0.50 and absf(p.x) < 0.64):
+					a = maxf(a, 0.9)
+			else: # one dot, its glow round it
+				a = maxf(exp(-pow(d / 0.05, 2.0)), 0.30 * exp(-pow(d / 0.12, 2.0)))
+			var t := 0.07 + 0.10 * smoothstep(0.80, 1.0, maxf(absf(p.x), absf(p.y))) # the coated glass, darker at its edges
+			var o := a + t * (1.0 - a)
+			var lit := Color(1.0, 0.13, 0.08) if kind != "holo" else Color(1.0, 0.20, 0.14)
+			var tint := Color(0.55, 0.80, 0.72)
+			var rgb := (Color(lit.r * a, lit.g * a, lit.b * a) + Color(tint.r, tint.g, tint.b) * (t * (1.0 - a))) / maxf(o, 0.001)
+			img.set_pixel(x, y, Color(rgb.r, rgb.g, rgb.b, o))
+	var tex := ImageTexture.create_from_image(img)
+	_reticles[kind] = tex
+	return tex
+
+
+static func add_optic(gun: Node3D, kind: int) -> void:
+	if not OPTICS.has(kind) or gun.get_node_or_null("Optic") != null:
+		return
+	var o: Array = OPTICS[kind]
+	var q := QuadMesh.new()
+	q.size = o[1] as Vector2
+	var mi := MeshInstance3D.new()
+	mi.name = "Optic"
+	mi.mesh = q
+	mi.position = o[0]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _reticle(str(o[2]))
+	m.albedo_color = Color(1.6, 1.6, 1.6) # (the dot glows a little over its own colour)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 2
+	mi.material_override = m
+	gun.add_child(mi)
 
 
 ## Does this gun's handle fly back with every shot?
@@ -251,6 +310,62 @@ static func flies(kind: int) -> bool:
 ## Open the magnum: 0 = closed, 1 = the cylinder hangs out to the left.
 static func wheel_at(open: float) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, WHEEL_PIN) * Transform3D(Basis(Vector3.BACK, WHEEL_OUT * open), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -WHEEL_PIN)
+
+
+## The double barrel's barrels turn down about this line, so far (radians) (1.31.0).
+const BREAK_PIN := Vector3(0.0, -0.0002, -0.0504)
+const BREAK_OUT := 0.66
+const CHAMBERS := [Vector3(-0.0151, 0.030, -0.072), Vector3(0.0151, 0.030, -0.072)] # a shell all the way in, in the barrels' space
+
+
+static func break_at(open: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, BREAK_PIN) * Transform3D(Basis(Vector3.RIGHT, -BREAK_OUT * open), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -BREAK_PIN)
+
+
+## ...and how far they are open `s` seconds into a reload (on the AK's clock, -1 = none).
+static func break_open(s: float) -> float:
+	return smoothstep(0.20, 0.30, s) * (1.0 - smoothstep(1.42, 1.50, s))
+
+
+## Open the double barrel this far; `full`: shells in it, their brass to be seen while it is open.
+static func hinge(gun: Node3D, open: float, full: bool) -> void:
+	var b := gun.get_node_or_null("Barrels") as Node3D
+	if b == null:
+		return
+	b.transform = break_at(open)
+	var heads := b.get_node_or_null("Heads") as Node3D
+	if heads == null:
+		heads = Node3D.new()
+		heads.name = "Heads"
+		b.add_child(heads)
+		for at: Vector3 in CHAMBERS:
+			for part: Array in [[0.0122, 0.0016, 0.0367, "brass"], [0.0040, 0.0006, 0.0358, "copper"]]:
+				var c := CylinderMesh.new()
+				c.top_radius = part[0]
+				c.bottom_radius = part[0]
+				c.height = part[1]
+				c.radial_segments = 24
+				c.rings = 1
+				var mi := MeshInstance3D.new()
+				mi.mesh = c
+				mi.position = Vector3(at.x, at.y, -float(part[2]))
+				mi.rotation.x = PI * 0.5
+				mi.material_override = material(part[3])
+				heads.add_child(mi)
+		if gun.get_parent() is ViewGun:
+			ViewGun.join(heads)
+	heads.visible = full and open > 0.02
+
+
+## Two shells side by side, as the loading hand holds them (the first one's middle at the origin, the bullets... the shot towards +Y).
+static func make_pair() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Pair"
+	for i in 2:
+		var s := make_shell()
+		s.position.x = 0.0302 * i
+		root.add_child(s)
+	return root
 
 
 ## ...and how far it is open `s` seconds into a reload (on the AK's clock, -1 = none).
@@ -300,7 +415,7 @@ static func work(gun: Node3D, k: float) -> void:
 		handle.position.z = float(gun.get_meta("rack", AK_RACK)) * k
 	var slide := gun.get_node_or_null("Slide") as Node3D
 	if slide:
-		slide.position.z = SLIDE_TRAVEL * k
+		slide.position.z = float(gun.get_meta("slide", SLIDE_TRAVEL)) * k
 
 
 static func bolt_at(k: float) -> Transform3D:
@@ -316,6 +431,8 @@ static func make_ak_mag() -> Node3D:
 static func make_mag(kind: int) -> Node3D:
 	if kind == 8:
 		return make_loader()
+	if kind == 14:
+		return make_pair()
 	var root := Node3D.new()
 	root.name = "ReloadMag"
 	var gun := make(kind, false)
@@ -390,6 +507,10 @@ static func make(kind: int, world: bool) -> Node3D:
 	var gun := _build(NAMES[kind], _parts(kind), MUZZLES[kind], world)
 	if HANDLES.has(kind):
 		gun.set_meta("rack", HANDLES[kind][1])
+	if kind == 16:
+		gun.set_meta("slide", 0.056)
+	if not world:
+		add_optic(gun, kind)
 	return gun
 
 

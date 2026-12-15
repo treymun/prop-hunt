@@ -1836,7 +1836,7 @@ func _frame_gun(delta: float) -> void:
 	h.frame(delta)
 	while not h.cases.is_empty() and float(h.cases[0][0]) <= 0.0:
 		var c: Array = h.cases.pop_front()
-		game.own_casing(self, h.port(), h.lens_scale(), Arsenal.pellets(int(c[1])) > 1)
+		game.own_casing(self, h.port(), h.lens_scale(), Arsenal.pellets(int(c[1])) > 1, int(c[1]) == Arsenal.DOUBLE)
 
 
 ## Owner/HUD: rounds in the gun as the player knows it, shots the server has not counted yet included (-1 = no count).

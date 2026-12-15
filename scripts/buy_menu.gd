@@ -25,25 +25,31 @@ const PLANT_TEAM := 800 # the attackers planted, and lost all the same
 const PLANT := 300
 const DEFUSE := 300
 const KILL := 300
-const KILL_BY := {Arsenal.SMG: 600, Arsenal.SHOTGUN: 900, Arsenal.AUTOSHOT: 900, Arsenal.SNIPER: 100}
+const KILL_BY := {Arsenal.SMG: 600, Arsenal.PDW: 600, Arsenal.SHOTGUN: 900, Arsenal.DOUBLE: 900, Arsenal.AUTOSHOT: 900, Arsenal.SNIPER: 100}
 const KILL_BASH := 1500
 
-const CATS := ["Pistols & SMGs", "Shotguns & heavy", "Rifles", "Gear"]
+const CATS := ["Pistols", "SMGs & shotguns", "Rifles", "Heavy & long", "Gear"]
 ## The shelves: [id, name, price, category, gun (Arsenal) or -1, a line]
 const ITEMS := [
 	["magnum", "Magnum", 700, 0, Arsenal.MAGNUM, "Six heavy rounds. Replaces the pistol"],
-	["smg", "SMG", 1250, 0, Arsenal.SMG, "Fast and light. Pays double for kills"],
+	["mpistol", "Machine pistol", 500, 0, Arsenal.MPISTOL, "Full auto in one hand. Replaces the pistol"],
+	["cannon", "Hand cannon", 800, 0, Arsenal.CANNON, "Two to drop anyone. Replaces the pistol"],
+	["smg", "SMG", 1250, 1, Arsenal.SMG, "Fast and light. Pays double for kills"],
+	["pdw", "PDW", 1400, 1, Arsenal.PDW, "Forty rounds, quick feet. Pays double"],
 	["shotgun", "Shotgun", 1100, 1, Arsenal.SHOTGUN, "One pump, one body. Kills pay $900"],
-	["autoshot", "Auto shotgun", 1900, 1, Arsenal.AUTOSHOT, "Shells as fast as you pull"],
-	["lmg", "Machine gun", 5000, 1, Arsenal.LMG, "A hundred rounds, slow legs"],
+	["double", "Double barrel", 1300, 1, Arsenal.DOUBLE, "Two blasts, then reload. Kills pay $900"],
 	["ak", "AK-47", 2700, 2, Arsenal.AK, "One headshot does it"],
+	["bullpup", "Bullpup rifle", 2850, 2, Arsenal.BULLPUP, "Short and quick, best up close"],
 	["carbine", "Carbine", 2900, 2, Arsenal.CARBINE, "Calm, true and quick"],
-	["marksman", "Marksman rifle", 3300, 2, Arsenal.MARKSMAN, "Two to the chest"],
-	["sniper", "Sniper rifle", 4750, 2, Arsenal.SNIPER, "One shot. Kills pay $100"],
-	["vest", "Kevlar vest", 650, 3, -1, "Takes almost half of every body hit"],
-	["helmet", "Vest + helmet", 1000, 3, -1, "And the head is covered too"],
-	["frag", "Frag grenade", 300, 3, -1, "Two at most"],
-	["kit", "Defuse kit", 400, 3, -1, "Defenders: defuse almost twice as fast"],
+	["battle", "Battle rifle", 3500, 2, Arsenal.BATTLE, "Three to the chest, heavy kick"],
+	["autoshot", "Auto shotgun", 1900, 3, Arsenal.AUTOSHOT, "Shells as fast as you pull"],
+	["lmg", "Machine gun", 5000, 3, Arsenal.LMG, "A hundred rounds, slow legs"],
+	["marksman", "Marksman rifle", 3300, 3, Arsenal.MARKSMAN, "Two to the chest"],
+	["sniper", "Sniper rifle", 4750, 3, Arsenal.SNIPER, "One shot. Kills pay $100"],
+	["vest", "Kevlar vest", 650, 4, -1, "Takes almost half of every body hit"],
+	["helmet", "Vest + helmet", 1000, 4, -1, "And the head is covered too"],
+	["frag", "Frag grenade", 300, 4, -1, "Two at most"],
+	["kit", "Defuse kit", 400, 4, -1, "Defenders: defuse almost twice as fast"],
 ]
 
 
@@ -112,7 +118,7 @@ static func buy(fight: Firefight, p: Node, id: String) -> bool:
 		"kit":
 			p.gear |= KIT
 		_:
-			if gun == Arsenal.MAGNUM:
+			if Arsenal.sidearm(gun):
 				fight.give(p, p.gun_a, gun)
 			else:
 				fight.give(p, gun, p.gun_b)
@@ -132,16 +138,16 @@ static func kill_pay(gun: int) -> int:
 
 ## Server: what a bot buys at the start of a round, the way a sensible player would.
 static func bot_shop(fight: Firefight, p: Node, rng: RandomNumberGenerator) -> void:
-	var rifle: String = ["ak", "carbine", "ak", "marksman"][rng.randi() % 4]
+	var rifle: String = ["ak", "carbine", "ak", "marksman", "bullpup", "battle"][rng.randi() % 6]
 	if p.cash >= 4750 + 1000 and rng.randf() < 0.18:
 		rifle = "sniper"
 	var plan: Array = []
 	if p.cash >= 3700:
 		plan = [rifle, "helmet", "frag", "kit"]
 	elif p.cash >= 2400:
-		plan = [["smg", "shotgun", "autoshot"][rng.randi() % 3], "vest", "frag"]
+		plan = [["smg", "shotgun", "autoshot", "pdw", "double"][rng.randi() % 5], "vest", "frag"]
 	elif p.cash >= 1300 and rng.randf() < 0.5:
-		plan = ["vest", "magnum"]
+		plan = ["vest", ["magnum", "mpistol", "cannon"][rng.randi() % 3]]
 	for id: String in plan:
 		buy(fight, p, id)
 

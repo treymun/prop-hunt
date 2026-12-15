@@ -355,8 +355,10 @@ func number(i: int) -> void:
 		if Loadouts.on(game):
 			if i < Loadouts.FIRST_CUSTOM + Loadouts.CUSTOM:
 				choose_role(i)
-		elif i < Arsenal.PRIMARY.size():
-			choose(Arsenal.PRIMARY[i])
+		elif i < Arsenal.SLOTS.size():
+			var slot: Array = Arsenal.SLOTS[i]
+			var at := slot.find(pick)
+			choose(int(slot[(at + 1) % slot.size()]) if at >= 0 else int(slot[0]))
 		return
 	if i == 0:
 		take(p.gun_a)

@@ -24,10 +24,11 @@ const CUSTOM := 3
 const FIRST_CUSTOM := 5
 const KNACKS := ["Bandolier", "Quick feet", "Armour", "Steady aim", "Field medic"] # (the five classes' knacks, by class)
 const KNACK_LINES := ["+1 grenade, +50% spare ammo", "+8% speed, aims 15% faster", "+25% health, -6% speed", "Aims 30% faster", "Heals fast, and friends near you"]
-const CUSTOM_GUNS := [Arsenal.AK, Arsenal.CARBINE, Arsenal.SMG, Arsenal.LMG, Arsenal.SHOTGUN, Arsenal.AUTOSHOT, Arsenal.MARKSMAN, Arsenal.SNIPER]
-const SIDEARMS := [Arsenal.PISTOL, Arsenal.MAGNUM]
+const CUSTOM_GUNS := [Arsenal.AK, Arsenal.BULLPUP, Arsenal.CARBINE, Arsenal.BATTLE, Arsenal.SMG, Arsenal.PDW, Arsenal.LMG, Arsenal.SHOTGUN, Arsenal.DOUBLE,
+	Arsenal.AUTOSHOT, Arsenal.MARKSMAN, Arsenal.SNIPER]
+const SIDEARMS := [Arsenal.PISTOL, Arsenal.MAGNUM, Arsenal.MPISTOL, Arsenal.CANNON]
 const CUSTOM_COLOR := Color(0.22, 0.22, 0.26)
-const DEFAULTS := [["Custom 1", Arsenal.AK, Arsenal.PISTOL, 1], ["Custom 2", Arsenal.SMG, Arsenal.MAGNUM, 0], ["Custom 3", Arsenal.MARKSMAN, Arsenal.PISTOL, 2]]
+const DEFAULTS := [["Custom 1", Arsenal.BULLPUP, Arsenal.MPISTOL, 1], ["Custom 2", Arsenal.BATTLE, Arsenal.CANNON, 0], ["Custom 3", Arsenal.PDW, Arsenal.PISTOL, 4]]
 const MEDIC_REACH := 9.0 # m: friends this near a medic heal like one
 const HEAL_WAIT := 0.5 # a medic's (and the friends') wait before health comes back...
 const HEAL_RATE := 2.0 # ...and how much faster it comes

@@ -232,7 +232,7 @@ static func _code(p: Node) -> int:
 		form = 1 if p.armed else p.current_form() + 2
 	elif p.team != PH.Team.HUNTER:
 		return 0
-	return form | (int(p.alive) << 10) | (int(p.crouching) << 11) | (int(p.reloading) << 12) | (clampi(p.weapon, 0, 15) << 13) | (maxi(p.look, 0) << 17)
+	return form | (int(p.alive) << 10) | (int(p.crouching) << 11) | (int(p.reloading) << 12) | (clampi(p.weapon, 0, 31) << 13) | (maxi(p.look, 0) << 18)
 
 
 func _clock() -> float:
@@ -439,7 +439,7 @@ func _make_actor(id: int, code: int) -> Actor:
 		a.anim.setup(form, game, game.tin_label(id, form))
 		a.anim.wear_hat(Progress.hat_in(_wear(id)))
 	else:
-		a.body = PropLibrary.make_laststand_visual() if form == -1 else PropLibrary.make_hunter_visual(code >> 17, (code >> 13) & 15)
+		a.body = PropLibrary.make_laststand_visual() if form == -1 else PropLibrary.make_hunter_visual(code >> 18, (code >> 13) & 31)
 		a.root.add_child(a.body)
 		a.body.dress_up(_wear(id))
 	if id == _film["star"] or id == _film["foe"]:

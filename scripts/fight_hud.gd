@@ -573,7 +573,7 @@ func _draw_choice(me: Node) -> void:
 	if Loadouts.on(game):
 		_draw_classes(me)
 		return
-	var n := Arsenal.PRIMARY.size()
+	var n := Arsenal.SLOTS.size()
 	var row := ceili(n / 2.0) # two rows
 	var w := minf(218.0, (size.x - 2.0 * PAD - (row - 1) * 12.0) / row)
 	var gap := 12.0
@@ -582,8 +582,9 @@ func _draw_choice(me: Node) -> void:
 	var now: int = me.gunner.pick if me.gunner != null else 0
 	_text(Vector2(size.x * 0.5, y - 16), "Your gun", 25, UiTheme.PAPER, 7, true, 1)
 	for i in n:
-		var gun: int = Arsenal.PRIMARY[i]
-		var on := gun == now
+		var slot: Array = Arsenal.SLOTS[i]
+		var on := slot.has(now)
+		var gun: int = now if on else int(slot[0])
 		var r := Rect2(x + (i % row) * (w + gap), y + floori(float(i) / row) * 136.0 - (5.0 if on else 0.0), w, 124)
 		draw_style_box(_paper, r)
 		if on:
@@ -592,6 +593,11 @@ func _draw_choice(me: Node) -> void:
 		_key(r.position + Vector2(8, 7), Net.key_text("weapon_%d" % (i + 1)), 15)
 		_text(r.position + Vector2(w * 0.5, 93), Arsenal.gun_name(gun), 21, UiTheme.RED if on else UiTheme.INK, 0, true, 1)
 		_text(r.position + Vector2(w * 0.5, 112), Arsenal.LINES[gun], roundi(14.0 * minf(1.0, (w - 14.0) / maxf(_wide(Arsenal.LINES[gun], 14), 1.0))), UiTheme.INK_SOFT, 0, false, 1)
+		if slot.size() > 1: # dots: how many guns the key has, and which one
+			for k in slot.size():
+				var at := r.position + Vector2(w - 14.0 - (slot.size() - 1 - k) * 12.0, 14.0)
+				draw_circle(at, 4.5 if int(slot[k]) == gun else 3.0, UiTheme.RED if int(slot[k]) == gun else Color(UiTheme.INK, 0.3))
+	_text(Vector2(size.x * 0.5, y + 2 * 136.0 + 14.0), "Number keys pick a gun. Press the key again for its other guns.", 17, Color(UiTheme.PAPER, 0.85), 5, false, 1)
 
 
 ## The classes (Loadouts): a card each, the five and then the three of one's own (1.31.0), the one we want raised; a class's key

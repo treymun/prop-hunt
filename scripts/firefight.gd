@@ -1099,9 +1099,10 @@ func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 	_own.append([Time.get_ticks_msec(), shown])
 
 
-const LOUD := [-6.0, -3.0, 0.0, -5.0, -7.0, -6.5, -2.5, -5.0, -2.0, -4.0, -4.0]
+const LOUD := [-6.0, -3.0, 0.0, -5.0, -7.0, -6.5, -2.5, -5.0, -2.0, -4.0, -4.0, -9.5, -3.5, -12.5, -2.0, -11.0, -2.5]
 const TRACER := [Color(1.0, 0.8, 0.35), Color(1.0, 0.75, 0.32), Color(1.0, 0.35, 0.25), Color(1.0, 0.85, 0.5), Color(1.0, 0.85, 0.45), Color(1.0, 0.84, 0.45),
-	Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.28), Color(1.0, 0.85, 0.5), Color(1.0, 0.75, 0.32), Color(0.35, 1.0, 0.45)]
+	Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.28), Color(1.0, 0.85, 0.5), Color(1.0, 0.75, 0.32), Color(0.35, 1.0, 0.45),
+	Color(1.0, 0.82, 0.40), Color(1.0, 0.66, 0.30), Color(1.0, 0.86, 0.48), Color(1.0, 0.75, 0.32), Color(1.0, 0.85, 0.5), Color(1.0, 0.70, 0.30)]
 const RAY_BETTER := Color(1.0, 0.25, 0.20) # the ray gun after the workbench
 var _zapped := {} # peer -> ms: when a gun of theirs out of the forge last crackled
 

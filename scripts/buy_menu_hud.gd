@@ -63,7 +63,7 @@ func answer(id: String, ok: bool) -> void:
 	if i >= 0:
 		_flash[i] = [SHAKE if not ok else 0.6, ok]
 	if ok:
-		var gear := int(BuyMenu.ITEMS[i][3]) == 3
+		var gear := int(BuyMenu.ITEMS[i][4]) < 0 # (no gun: vest, helmet, grenades, kit)
 		Sfx.play_ui(self, "buy_gear" if gear else "buy_gun", -7.5 if gear else -3.5)
 	else:
 		Sfx.play_ui(self, "buy_denied", -6.0)
@@ -126,7 +126,7 @@ func _input(event: InputEvent) -> void:
 		_cat = -1
 		get_viewport().set_input_as_handled()
 		return
-	for k in 4:
+	for k in BuyMenu.CATS.size():
 		if event.is_action_pressed("weapon_%d" % (k + 1)):
 			if _cat < 0:
 				_cat = k
@@ -174,12 +174,13 @@ func _process(delta: float) -> void:
 			_paid = []
 	var me := _me()
 	if me != null and _on() and _bomb().may_buy(me) and _tested != _bomb().round_no: # test hooks: --buy=ak,helmet buys at every round's start,
-		_tested = _bomb().round_no # --buy-look opens the menu and points at the AK
+		_tested = _bomb().round_no # --buy-look opens the menu and points at the AK (--buy-look=pdw: at that)
 		for id in str(Net.args.get("buy", "")).split(",", false):
 			_bomb().ask_buy(id)
 		if Net.args.has("buy-look"):
 			set_open(true)
-			_hover = _index("ak")
+			var look := str(Net.args["buy-look"])
+			_hover = _index(look) if _index(look) >= 0 else _index("ak")
 	if open and (me == null or not _on() or not _bomb().may_buy(me)):
 		set_open(false)
 		if me != null and me.alive:

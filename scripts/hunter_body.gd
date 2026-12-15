@@ -22,11 +22,14 @@ const FINGER_NAMES := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const CROUCH_DROP := 0.5
 ## Where each gun hangs on the GunMount (which was made for the AK).
 const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(0, -0.012, 0.045),
-	Vector3(0, -0.004, 0.02), Vector3(0, -0.018, 0.0), Vector3(0, 0.0, 0.01), Vector3(-0.075, 0.030, -0.17), Vector3(0, 0.0, 0.02), Vector3(-0.075, 0.030, -0.17)]
-const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg", "carbine", "marksman", "lmg", "magnum", "autoshot", "raygun"] # the hands on each gun (HandPoses)
+	Vector3(0, -0.004, 0.02), Vector3(0, -0.018, 0.0), Vector3(0, 0.0, 0.01), Vector3(-0.075, 0.030, -0.17), Vector3(0, 0.0, 0.02), Vector3(-0.075, 0.030, -0.17),
+	Vector3(0, -0.004, 0.02), Vector3(0, -0.004, 0.02), Vector3(0, -0.012, 0.08), Vector3(0, -0.042, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(-0.075, 0.030, -0.17)]
+const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg", "carbine", "marksman", "lmg", "magnum", "autoshot", "raygun",
+	"bullpup", "battle", "pdw", "double", "mpistol", "cannon"] # the hands on each gun (HandPoses)
 const MAG_HOLD := ["mag_left", "shell_left", "pistolmag_left", "pistolmag_left", "smgmag_left",
-	"carbinemag_left", "marksmanmag_left", "lmgmag_left", "loader_left", "autoshotmag_left", "rayguncell_left"] # and on its magazine
-const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8, 0.95, 2.2, 1.0, 2.9, 2.1, 1.7]
+	"carbinemag_left", "marksmanmag_left", "lmgmag_left", "loader_left", "autoshotmag_left", "rayguncell_left",
+	"bullpupmag_left", "battlemag_left", "pdwmag_left", "shell_left", "mpistolmag_left", "cannonmag_left"] # and on its magazine
+const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8, 0.95, 2.2, 1.0, 2.9, 2.1, 1.7, 0.95, 2.0, 0.8, 3.2, 1.4, 3.0]
 const RAISE_TIME := 0.3 # a new gun comes up from the hip
 const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05
@@ -455,6 +458,33 @@ static func load_wheel(s: float, pouch: Transform3D) -> Array:
 		var t := s - 1.10
 		rounds = seat * Transform3D(Basis(Vector3(1, 0.3, 0).normalized(), t * 9.0), Vector3(-0.10 * t, -4.9 * t * t, 0.03 + 0.12 * t))
 	return [hand, pose, smoothstep(0.0, 0.13, s) * (1.0 - smoothstep(1.42, 1.66, s)), s > 0.56 and s < 1.45, rounds]
+
+
+## How the left hand loads the double barrel, `s` seconds in, all in the gun's own space; `pouch` = where the next two shells are.
+## Returns [the hand, its fingers, how much of it, are the loose shells to be seen, where, are shells in the chambers].
+static func load_break(s: float, pouch: Transform3D) -> Array:
+	var bar := Weapons.break_at(Weapons.break_open(s))
+	var fore := bar * (HandPoses.GRIP["double_left"] as Transform3D)
+	var grip: Transform3D = HandPoses.GRIP["shell_left"]
+	var nose_in := Basis(Vector3.RIGHT, -PI / 2.0) # the shell's +Y down the barrel
+	var c0: Vector3 = Weapons.CHAMBERS[0]
+	var seated := bar * Transform3D(nose_in, c0)
+	var over := bar * Transform3D(nose_in, c0 + Vector3(0, 0.012, 0.075))
+	var shells := pouch.interpolate_with(over, smoothstep(0.62, 0.86, s))
+	shells = shells.interpolate_with(seated * Transform3D(Basis.IDENTITY, Vector3(0, -0.045, 0)), smoothstep(0.84, 0.94, s)) # (the shell's -Y is towards us)
+	shells = shells.interpolate_with(seated, smoothstep(1.08, 1.19, s))
+	var hand := fore
+	if s > 0.34:
+		hand = fore.interpolate_with(pouch * grip, smoothstep(0.34, 0.60, s))
+	if s > 0.60:
+		hand = shells * grip
+	if s > 1.19: # off the brass, back under the barrels, and they swing up
+		hand = (seated * Transform3D(Basis.IDENTITY, Vector3(0, -0.03, 0.0) * smoothstep(1.19, 1.25, s)) * grip).interpolate_with(fore, smoothstep(1.22, 1.40, s))
+	var pose := fingers("double_left").duplicate()
+	var by := smoothstep(0.40, 0.58, s) * (1.0 - smoothstep(1.20, 1.32, s))
+	for i in 25:
+		pose[i] = lerpf(pose[i], fingers("shell_left")[i], by)
+	return [hand, pose, 1.0, s > 0.56 and s < 1.19, shells, s < 0.32 or s >= 1.19]
 
 
 func throw() -> void:
@@ -1021,6 +1051,10 @@ func _gun_arms(breathe: float, left: float) -> void:
 			Weapons.work(gun, ak_slide(-1.0, _since_fire))
 		8:
 			Weapons.wheel(gun, Weapons.wheel_open(rs), rs > 0.40 and rs < 1.04)
+		14:
+			Weapons.hinge(gun, Weapons.break_open(rs), rs < 0.32 or rs >= 1.19)
+		15, 16:
+			Weapons.work(gun, ak_slide(-1.0, _since_fire))
 		_:
 			Weapons.work(gun, ak_slide(rs, _since_fire) if Weapons.flies(gun_kind) else rack(rs))
 	# Hands: each in its own grip on the gun, unless it is busy.
@@ -1124,6 +1158,12 @@ func _carry_mag(on: bool, at := Transform3D.IDENTITY) -> void:
 func _reload_hands(g: Transform3D, s: float) -> void:
 	var grip := mag_grip(gun_kind)
 	var belt := _d[B.HIPS] * Transform3D(hand_basis(Vector3(0.1, -1.0, -0.1), Vector3(-1.0, 0, -0.2)), Vector3(-0.25, 0.99, -0.1))
+	if gun_kind == 14:
+		var b := load_break(s, g.affine_inverse() * belt * (HandPoses.GRIP["shell_left"] as Transform3D).affine_inverse())
+		gun_hands(g, gun_kind, 0.0, -1.0, 0.0)
+		_to_hand(0, g * (b[0] as Transform3D), b[1], smoothstep(0.0, 0.13, s) * (1.0 - smoothstep(1.42, 1.66, s)))
+		_carry_mag(b[3], g * (b[4] as Transform3D))
+		return
 	if gun_kind == 8:
 		var h := load_wheel(s, g.affine_inverse() * belt * grip.affine_inverse())
 		gun_hands(g, gun_kind, 0.0, -1.0, 0.0)
