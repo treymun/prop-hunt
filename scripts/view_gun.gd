@@ -29,41 +29,22 @@ const MPISTOL := 15
 const CANNON := 16
 const FOV := 54.0 # degrees, upright
 ## Guns held by the wrist of the stock (no pistol grip): how far out and up the right elbow goes (ViewArms.reach).
-const WING := {6: Vector3(0.7, -0.3, 0.1)}
+static var WING: Dictionary = GunBook.keyed("VIEW", "wing")
 const LAYER := 1 << 11 # drawn on its own layer: the torch in our hand does not shine on the hand that holds it
 const CLIP := 0.45 # the gun is drawn this much nearer in depth, so it does not sink into a wall
 ## Where each gun is held, and where it sits with the eye behind its sights.
-const HIP := [Vector3(0.138, -0.143, -0.445), Vector3(0.14, -0.167, -0.46), Vector3(0.144, -0.19, -0.5), Vector3(0.11, -0.105, -0.47), Vector3(0.13, -0.146, -0.44),
-	Vector3(0.134, -0.14, -0.44), Vector3(0.138, -0.148, -0.49), Vector3(0.146, -0.16, -0.44), Vector3(0.114, -0.111, -0.46), Vector3(0.142, -0.152, -0.45),
-	Vector3(0.116, -0.105, -0.45),
-	Vector3(0.134, -0.138, -0.43), Vector3(0.138, -0.146, -0.48), Vector3(0.128, -0.144, -0.43), Vector3(0.14, -0.163, -0.45), Vector3(0.112, -0.107, -0.46),
-	Vector3(0.114, -0.111, -0.45)]
-const HIP_ROT := [Vector3(0.6, 3.4, -2.0), Vector3(1.9, 3.4, -3.0), Vector3(0.6, 3.0, -2.0), Vector3(1.2, 4.2, -3.0), Vector3(0.6, 3.6, -2.5),
-	Vector3(0.6, 3.5, -2.2), Vector3(0.6, 3.1, -2.0), Vector3(0.4, 3.4, -3.0), Vector3(1.4, 4.2, -3.0), Vector3(1.4, 3.5, -3.0), Vector3(1.2, 4.6, -3.5),
-	Vector3(0.6, 3.5, -2.2), Vector3(0.6, 3.1, -2.0), Vector3(0.6, 3.6, -2.5), Vector3(1.9, 3.4, -3.0), Vector3(1.2, 4.2, -3.0), Vector3(1.4, 4.2, -3.0)]
-const AIM := [Vector3(0, -0.0885, -0.39), Vector3(0.01, -0.112, -0.265), Vector3(0, -0.125, -0.3), Vector3(0, -0.0448, -0.5), Vector3(0, -0.109, -0.37),
-	Vector3(0, -0.1073, -0.37), Vector3(0, -0.074, -0.47), Vector3(0, -0.081, -0.39), Vector3(0, -0.0686, -0.48), Vector3(0.004, -0.09, -0.39),
-	Vector3(0, -0.0621, -0.44), Vector3(0, -0.0984, -0.37), Vector3(0, -0.0774, -0.33), Vector3(0, -0.0998, -0.37), Vector3(0.004, -0.088, -0.28),
-	Vector3(0, -0.0445, -0.46), Vector3(0, -0.075, -0.48)]
-const AIM_ROT := [Vector3.ZERO, Vector3(2.6, 1.2, -1.5), Vector3.ZERO, Vector3.ZERO, Vector3(2.1, 0.35, 0),
-	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(1.6, 0.6, -0.8), Vector3.ZERO,
-	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(2.0, 0.0, 0.0), Vector3.ZERO, Vector3.ZERO] # (the shotguns are only brought up to the shoulder; the double barrel's eye sits above its hammers, looking down the rib)
-const LOW := [Vector3(-0.030, -0.052, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.02, -0.045, 0.04), Vector3(-0.020, -0.040, 0.06), Vector3(-0.028, -0.050, 0.035),
-	Vector3(-0.030, -0.052, 0.035), Vector3(-0.022, -0.046, 0.04), Vector3(-0.032, -0.058, 0.04), Vector3(-0.020, -0.040, 0.06), Vector3(-0.030, -0.054, 0.035), Vector3(-0.020, -0.040, 0.06),
-	Vector3(-0.030, -0.052, 0.035), Vector3(-0.022, -0.046, 0.04), Vector3(-0.028, -0.050, 0.035), Vector3(-0.030, -0.052, 0.035), Vector3(-0.020, -0.040, 0.06), Vector3(-0.020, -0.040, 0.06)] # sprinting
+static var HIP: Array = GunBook.part("VIEW", "hip")
+static var HIP_ROT: Array = GunBook.part("VIEW", "hip_rot")
+static var AIM: Array = GunBook.part("VIEW", "aim")
+static var AIM_ROT: Array = GunBook.part("VIEW", "aim_rot") # (the shotguns are only brought up to the shoulder; the double barrel's eye sits above its hammers, looking down the rib)
+static var LOW: Array = GunBook.part("VIEW", "low") # sprinting
 const LOW_ROT := Vector3(-11.0, 31.0, 13.0)
-const PORT := [Vector3(0.026, 0.024, -0.045), Vector3(0.031, 0.013, -0.055), Vector3(0.030, 0.048, 0.0), Vector3(0.014, 0.036, -0.03), Vector3(0.030, 0.045, -0.10),
-	Vector3(0.022, 0.019, -0.075), Vector3(0.020, 0.048, -0.062), Vector3(0.027, 0.017, -0.116), Vector3(-0.045, 0.00, 0.012), Vector3(0.032, 0.022, -0.113), Vector3.ZERO,
-	Vector3(0.032, 0.023, 0.29), Vector3(0.018, 0.022, -0.074), Vector3(0.019, 0.021, -0.047), Vector3(0.0, 0.032, -0.055), Vector3(0.013, 0.033, -0.039), Vector3(0.016, 0.0425, -0.022)] # cases come out here
+static var PORT: Array = GunBook.part("VIEW", "port") # cases come out here
 ## The kick of one shot: metres back and up, degrees up / to the side / about the barrel (the last two to either side).
-const KICK := [[0.021, 0.0015, 1.5, 0.5, 1.5], [0.060, 0.010, 8.5, 1.2, 3.2], [0.075, 0.014, 10.0, 1.2, 3.6], [0.030, 0.005, 5.2, 0.9, 2.2], [0.013, 0.001, 0.95, 0.45, 1.2],
-	[0.015, 0.0012, 1.15, 0.45, 1.3], [0.040, 0.006, 4.4, 0.8, 2.2], [0.020, 0.0016, 1.3, 0.85, 1.7], [0.050, 0.010, 11.0, 1.4, 3.8], [0.042, 0.007, 4.8, 1.3, 2.8], [0.030, 0.006, 5.0, 0.7, 1.8],
-	[0.016, 0.0013, 1.25, 0.5, 1.4], [0.032, 0.004, 3.2, 0.9, 2.2], [0.012, 0.001, 0.9, 0.45, 1.1], [0.070, 0.012, 10.0, 1.4, 3.6], [0.022, 0.003, 3.0, 1.0, 2.0], [0.055, 0.011, 12.0, 1.5, 4.0]]
-const KICK_HZ := [6.4, 3.3, 2.9, 5.4, 7.6, 7.0, 4.2, 5.8, 3.8, 4.6, 4.4, 6.8, 4.8, 7.8, 3.0, 6.6, 3.6] # how quickly the arms take it up again
-const KICK_DAMP := [0.62, 0.60, 0.66, 0.62, 0.62, 0.62, 0.62, 0.60, 0.60, 0.60, 0.66, 0.62, 0.62, 0.62, 0.60, 0.62, 0.60]
-const PUNCH := [[0.16, 0.10, 0.22], [0.9, 0.35, 0.7], [1.15, 0.4, 0.8], [0.34, 0.14, 0.3], [0.10, 0.07, 0.14],
-	[0.13, 0.08, 0.18], [0.50, 0.20, 0.45], [0.17, 0.13, 0.24], [0.80, 0.28, 0.65], [0.55, 0.28, 0.55], [0.36, 0.12, 0.30],
-	[0.14, 0.09, 0.20], [0.38, 0.18, 0.36], [0.09, 0.07, 0.13], [1.05, 0.40, 0.80], [0.18, 0.12, 0.22], [0.90, 0.30, 0.70]] # what a shot does to the camera
+static var KICK: Array = GunBook.part("VIEW", "kick")
+static var KICK_HZ: Array = GunBook.part("VIEW", "kick_hz") # how quickly the arms take it up again
+static var KICK_DAMP: Array = GunBook.part("VIEW", "kick_damp")
+static var PUNCH: Array = GunBook.part("VIEW", "punch") # what a shot does to the camera
 const FINGER_TIME := 2.2 # s after a shot the finger goes back to lie along the gun
 
 const SWAP_DOWN := 0.14
@@ -102,20 +83,11 @@ const WATCH := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.38, Vector3(0.026, -0.045,
 const SHELLS := [Vector3(-0.060, 0.095, -0.015), Vector3(12.0, 18.0, -80.0)]
 const SHELL_PORT := Vector3(0.0, -0.030, -0.035)
 ## The magazine turns out of the gun about its front lip, then drops away along `MAG_FALL`.
-const MAG_LIP := [Vector3(0, -0.036, -0.118), Vector3.ZERO, Vector3(0, -0.020, -0.165), Vector3(0, -0.020, 0.030), Vector3(0, -0.045, -0.165),
-	Vector3(0, -0.029, -0.142), Vector3(0, 0.004, -0.157), Vector3(0, -0.036, -0.190), Vector3.ZERO, Vector3(0, -0.028, -0.151), Vector3(0, -0.027, -0.078),
-	Vector3(0, -0.030, 0.141), Vector3(0, -0.035, -0.120), Vector3(0, -0.038, -0.008), Vector3.ZERO, Vector3(0, -0.019, 0.029), Vector3(0, -0.021, 0.032)]
-const MAG_TILT := [0.50, 0.0, 0.28, 0.0, 0.10, 0.08, 0.42, 0.10, 0.0, 0.07, 0.0, 0.10, 0.08, 0.0, 0.0, 0.0, 0.0] # radians
-const MAG_FALL := [Vector3(-0.004, -0.085, 0.012), Vector3.ZERO, Vector3(-0.004, -0.085, 0.0), Vector3(-0.002, -0.170, 0.052), Vector3(-0.004, -0.215, 0.022),
-	Vector3(-0.004, -0.200, 0.016), Vector3(-0.004, -0.100, 0.010), Vector3(-0.060, -0.140, 0.000), Vector3.ZERO, Vector3(-0.004, -0.215, 0.014), Vector3(-0.002, -0.150, 0.0),
-	Vector3(-0.004, -0.200, 0.016), Vector3(-0.004, -0.200, 0.016), Vector3(-0.002, -0.200, 0.070), Vector3.ZERO, Vector3(-0.002, -0.210, 0.070), Vector3(-0.002, -0.170, 0.060)]
+static var MAG_LIP: Array = GunBook.part("VIEW", "mag_lip")
+static var MAG_TILT: Array = GunBook.part("VIEW", "mag_tilt") # radians
+static var MAG_FALL: Array = GunBook.part("VIEW", "mag_fall")
 ## A little more than the AK's moves: the pistol comes up in front of the eye, the rifle stays low.
-const RELOAD_MORE := [[Vector3.ZERO, Vector3.ZERO], [Vector3.ZERO, Vector3.ZERO], [Vector3(-0.01, 0.03, 0.03), Vector3(2, 4, -4)],
-	[Vector3(-0.028, 0.030, 0.075), Vector3(9, 5, 2)], [Vector3(-0.006, 0.022, 0.0), Vector3(1, 2, -3)],
-	[Vector3(-0.004, 0.014, 0.0), Vector3(1, 2, -2)], [Vector3(-0.004, 0.014, 0.02), Vector3(1, 2, -3)], [Vector3(-0.016, 0.040, 0.015), Vector3(3, 5, -10)],
-	[Vector3.ZERO, Vector3.ZERO], [Vector3(-0.010, 0.036, 0.0), Vector3(2, 3, -6)], [Vector3(-0.030, 0.034, 0.070), Vector3(8, 6, 0)],
-	[Vector3(-0.004, 0.014, 0.0), Vector3(1, 2, -2)], [Vector3(-0.004, 0.014, 0.02), Vector3(1, 2, -3)], [Vector3(-0.006, 0.022, 0.0), Vector3(1, 2, -3)],
-	[Vector3.ZERO, Vector3.ZERO], [Vector3(-0.028, 0.030, 0.075), Vector3(9, 5, 2)], [Vector3(-0.028, 0.030, 0.075), Vector3(9, 5, 2)]]
+static var RELOAD_MORE: Array = GunBook.part("VIEW", "reload_more")
 ## The double barrel: canted and lifted so the barrels can fall, the empties fly, two shells go in, a flick of the wrists shuts it.
 const RELOAD_BREAK := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.020, 0.024, 0.030), Vector3(6, 10, -18)],
 	[0.27, Vector3(-0.030, 0.046, 0.046), Vector3(15, 14, -26)], [0.33, Vector3(-0.031, 0.052, 0.044), Vector3(19, 14, -27)],

@@ -4,7 +4,7 @@ extends RefCounted
 ## friends up, picks up presents, and between two waves it buys guns, rounds, drinks and ways. Held by FightBrain, whose eyes, hands
 ## and legs it uses.
 
-const LIKES := [Arsenal.AK, Arsenal.SMG, Arsenal.SHOTGUN]
+static var LIKES: Array = GunBook.listed("zombie_bots")
 const FORGE_PATIENCE := 4.0 # s: waiting by the forge for the gun
 
 var h: Horde

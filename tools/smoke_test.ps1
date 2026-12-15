@@ -1043,6 +1043,14 @@ if (Want "X") {
     if (-not $p.HasExited) { $p.Kill() }
     $xt = Get-Content $log -Raw -ErrorAction SilentlyContinue
     Check ($xt -match "tuning check: OK") "X: tuning check failed (see X_tuning.log): $(($xt -split "`n" | Select-String 'FAIL') -join '; ')"
+    # every gun file of scripts/guns/ complete, in its own place, with its model, grips and sounds (1.31.2, tools/gun_check.gd)
+    $glog = Join-Path $logs "X_guns.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", $root, "-s", "tools/gun_check.gd") `
+        -RedirectStandardOutput $glog -RedirectStandardError "$glog.err" -PassThru -NoNewWindow
+    $p.WaitForExit(60000) | Out-Null
+    if (-not $p.HasExited) { $p.Kill() }
+    $gt = Get-Content $glog -Raw -ErrorAction SilentlyContinue
+    Check ($gt -match "gun check: OK \(\d+ guns\)") "X: gun check failed (see X_guns.log): $(($gt -split "`n" | Select-String 'gun check: ' | Select-Object -First 4) -join '; ')"
     $port = 29800 + (Get-Random -Maximum 150)
     $s = Start-Godot "X_server" @("--dedicated", "--name=Server", "--port=$port", "--autostart=2", "--hide-time=4",
         "--hunt-time=40", "--first-hunter=Watcher", "--last-stand=0", "--quit-after=64", "--map=0", "--spawn-pair=0")

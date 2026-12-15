@@ -21,15 +21,10 @@ const COUNT := 21
 const FINGER_NAMES := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const CROUCH_DROP := 0.5
 ## Where each gun hangs on the GunMount (which was made for the AK).
-const HELD_AT := [Vector3.ZERO, Vector3(0, -0.042, 0.0), Vector3(0, -0.03, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(0, -0.012, 0.045),
-	Vector3(0, -0.004, 0.02), Vector3(0, -0.018, 0.0), Vector3(0, 0.0, 0.01), Vector3(-0.075, 0.030, -0.17), Vector3(0, 0.0, 0.02), Vector3(-0.075, 0.030, -0.17),
-	Vector3(0, -0.004, 0.02), Vector3(0, -0.004, 0.02), Vector3(0, -0.012, 0.08), Vector3(0, -0.042, 0.0), Vector3(-0.075, 0.035, -0.17), Vector3(-0.075, 0.030, -0.17)]
-const HOLD := ["ak", "shotgun", "sniper", "pistol", "smg", "carbine", "marksman", "lmg", "magnum", "autoshot", "raygun",
-	"bullpup", "battle", "pdw", "double", "mpistol", "cannon"] # the hands on each gun (HandPoses)
-const MAG_HOLD := ["mag_left", "shell_left", "pistolmag_left", "pistolmag_left", "smgmag_left",
-	"carbinemag_left", "marksmanmag_left", "lmgmag_left", "loader_left", "autoshotmag_left", "rayguncell_left",
-	"bullpupmag_left", "battlemag_left", "pdwmag_left", "shell_left", "mpistolmag_left", "cannonmag_left"] # and on its magazine
-const SHOT_KICK := [1.1, 3.0, 3.4, 1.9, 0.8, 0.95, 2.2, 1.0, 2.9, 2.1, 1.7, 0.95, 2.0, 0.8, 3.2, 1.4, 3.0]
+static var HELD_AT: Array = GunBook.part("BODY", "held_at")
+static var HOLD: Array = GunBook.part("BODY", "hold") # the hands on each gun (HandPoses)
+static var MAG_HOLD: Array = GunBook.part("BODY", "mag_hold") # and on its magazine
+static var SHOT_KICK: Array = GunBook.part("BODY", "shot_kick")
 const RAISE_TIME := 0.3 # a new gun comes up from the hip
 const PUMP_TIME := 0.5
 const BOLT_TIME := 1.05

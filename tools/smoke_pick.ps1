@@ -1,6 +1,6 @@
 # Which smoke scenarios a change needs (1.31.1). Takes the files changed since -Base (default origin/master, what was last pushed)
 # plus the ones not committed yet, and prints the scenarios they touch as a list for smoke_test.ps1 -Only (or "ALL").
-# Between releases run only those; the whole smoke test still runs before every release (AGENTS.md "Required checks").
+# Between releases run only those; the whole smoke test still runs before every release (docs/checks.md).
 #   powershell -ExecutionPolicy Bypass -File tools/smoke_pick.ps1 [-Base REF] [-Why]     -Why: which file asked for what
 #   (smoke_test.ps1 -Changed REF does this by itself in a git checkout)
 param(
@@ -30,7 +30,8 @@ $rules = @(
     @('^scripts/(taunt_clock|taunt_wheel|fuse_strip|tips|mischief|heard_marks)\.gd$', 'X,FU,MI,T'),
     @('^scripts/(spectator|watch_tag|match_watch|moment_cards|round_moments|play_of_round)\.gd$', 'E,R,RL,IN,DU'),
     @('^scripts/(hunter_kit|kit_board|grenade|grenade_look)\.gd$', 'KT,C,G'),
-    @('^scripts/(weapons|view_gun|view_arms|reticle|gun_fx|hand_poses|hunter_body|arsenal|gunner|loadouts)\.gd$|^assets/(guns|fps|arms|hunters)/', 'G,RL,C,Z,GM,ZO'),
+    @('^scripts/(weapons|view_gun|view_arms|reticle|gun_fx|hand_poses|hunter_body|arsenal|gunner|loadouts|gun_book)\.gd$|^scripts/guns/|^assets/(guns|fps|arms|hunters)/', 'G,RL,C,Z,GM,ZO,X'),
+    @('^scripts/maps/', 'A,B,H,I,J,MC,GN'),
     @('^scripts/(firefight|fight_brain|fight_hud|bomb_fight|buy_menu|buy_menu_hud|match_rules)\.gd$', 'GM,MR'),
     @('^scripts/(horde[a-z_]*|perks|zombie_body|machine_fx|nav_book)\.gd$|^assets/zombies/', 'ZO'),
     @('^scripts/lag_comp\.gd$', 'Z,Q'),

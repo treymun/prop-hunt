@@ -25,32 +25,19 @@ const PLANT_TEAM := 800 # the attackers planted, and lost all the same
 const PLANT := 300
 const DEFUSE := 300
 const KILL := 300
-const KILL_BY := {Arsenal.SMG: 600, Arsenal.PDW: 600, Arsenal.SHOTGUN: 900, Arsenal.DOUBLE: 900, Arsenal.AUTOSHOT: 900, Arsenal.SNIPER: 100}
+static var KILL_BY: Dictionary = GunBook.kill_pays()
 const KILL_BASH := 1500
 
 const CATS := ["Pistols", "SMGs & shotguns", "Rifles", "Heavy & long", "Gear"]
 ## The shelves: [id, name, price, category, gun (Arsenal) or -1, a line]
-const ITEMS := [
-	["magnum", "Magnum", 700, 0, Arsenal.MAGNUM, "Six heavy rounds. Replaces the pistol"],
-	["mpistol", "Machine pistol", 500, 0, Arsenal.MPISTOL, "Full auto in one hand. Replaces the pistol"],
-	["cannon", "Hand cannon", 800, 0, Arsenal.CANNON, "Two to drop anyone. Replaces the pistol"],
-	["smg", "SMG", 1250, 1, Arsenal.SMG, "Fast and light. Pays double for kills"],
-	["pdw", "PDW", 1400, 1, Arsenal.PDW, "Forty rounds, quick feet. Pays double"],
-	["shotgun", "Shotgun", 1100, 1, Arsenal.SHOTGUN, "One pump, one body. Kills pay $900"],
-	["double", "Double barrel", 1300, 1, Arsenal.DOUBLE, "Two blasts, then reload. Kills pay $900"],
-	["ak", "AK-47", 2700, 2, Arsenal.AK, "One headshot does it"],
-	["bullpup", "Bullpup rifle", 2850, 2, Arsenal.BULLPUP, "Short and quick, best up close"],
-	["carbine", "Carbine", 2900, 2, Arsenal.CARBINE, "Calm, true and quick"],
-	["battle", "Battle rifle", 3500, 2, Arsenal.BATTLE, "Three to the chest, heavy kick"],
-	["autoshot", "Auto shotgun", 1900, 3, Arsenal.AUTOSHOT, "Shells as fast as you pull"],
-	["lmg", "Machine gun", 5000, 3, Arsenal.LMG, "A hundred rounds, slow legs"],
-	["marksman", "Marksman rifle", 3300, 3, Arsenal.MARKSMAN, "Two to the chest"],
-	["sniper", "Sniper rifle", 4750, 3, Arsenal.SNIPER, "One shot. Kills pay $100"],
+## The guns' rows come from scripts/guns/ (BUY); the gear stays here, in the rows no gun takes.
+const GEAR := [
 	["vest", "Kevlar vest", 650, 4, -1, "Takes almost half of every body hit"],
 	["helmet", "Vest + helmet", 1000, 4, -1, "And the head is covered too"],
 	["frag", "Frag grenade", 300, 4, -1, "Two at most"],
 	["kit", "Defuse kit", 400, 4, -1, "Defenders: defuse almost twice as fast"],
 ]
+static var ITEMS: Array = GunBook.buy_items(GEAR)
 
 
 static func on(game: Node) -> bool:

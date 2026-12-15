@@ -231,14 +231,10 @@ const BOLT_KNOB := Vector3(0.065, 0.0095, 0.034) # the middle of the knob, bolt 
 const AK_HANDLE := Vector3(0.057, 0.0256, -0.125) # the middle of the AK's charging handle
 const AK_RACK := 0.07 # how far it comes back
 const SLIDE_TRAVEL := 0.046 # the pistol's slide
-const NAMES := ["AK47", "Shotgun", "Sniper", "Pistol", "SMG", "Carbine", "Marksman", "LMG", "Magnum", "AutoShot", "RayGun", "Bullpup", "Battle", "PDW", "Double", "MPistol", "Cannon"] # by gun number (Arsenal)
-const MUZZLES := [AK47_MUZZLE, SHOTGUN_MUZZLE, SNIPER_MUZZLE, PISTOL_MUZZLE, SMG_MUZZLE, Vector3(0, 0.014, -0.660), Vector3(0, 0.030, -0.805),
-	Vector3(0, 0.021, -0.837), Vector3(0, 0.026, -0.265), Vector3(0, 0.018, -0.637), Vector3(0, 0.020, -0.328),
-	Vector3(0, 0.016, -0.560), Vector3(0, 0.016, -0.835), Vector3(0, 0.016, -0.354), Vector3(0, 0.030, -0.885), Vector3(0, 0.020, -0.200), Vector3(0, 0.024, -0.2125)]
+static var NAMES: Array = GunBook.column("MODEL") # by gun number (Arsenal)
+static var MUZZLES: Array = GunBook.column("MUZZLE")
 ## Charging handles, by gun number: [the middle of the knob, how far it comes back, whose hand pulls it (1 = the right one), does it fly back with every shot].
-const HANDLES := {0: [AK_HANDLE, AK_RACK, 1, true], 4: [Vector3(-0.036, 0.052, -0.408), 0.062, 0, false], 6: [Vector3(0.052, 0.0377, -0.1178), 0.070, 1, true],
-	7: [Vector3(0.0507, 0.016, -0.0507), 0.082, 1, false], 9: [Vector3(-0.0538, 0.0321, -0.1587), 0.092, 0, false],
-	11: [Vector3(-0.0697, 0.0321, -0.1206), 0.094, 0, false], 12: [Vector3(-0.046, 0.0275, -0.164), 0.087, 0, false], 13: [Vector3(0.0, 0.0374, 0.118), 0.050, 1, false]}
+static var HANDLES: Dictionary = GunBook.keyed("HANDLE")
 ## The magnum's cylinder swings out to the left about this line, so far (radians); and its middle.
 const WHEEL_PIN := Vector3(-0.0121, -0.0196, 0.0)
 const WHEEL_OUT := 1.66
@@ -247,7 +243,7 @@ const WHEEL_AXIS := Vector3(0.0, 0.0099, 0.0158) # where the rounds go in
 
 ## Optic sights, by gun number: [the middle of the window (gun space), its width and height, "dot" or "holo"]. The glass is
 ## drawn on the sight's line, so the dot sits in the middle of the screen whenever the gun is at the eye (ViewGun.AIM).
-const OPTICS := {11: [Vector3(0.0, 0.0984, 0.1273), Vector2(0.030, 0.029), "dot"], 13: [Vector3(0.0, 0.0998, -0.0402), Vector2(0.037, 0.034), "holo"]}
+static var OPTICS: Dictionary = GunBook.keyed("OPTIC")
 static var _reticles := {}
 
 
