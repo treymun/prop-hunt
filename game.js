@@ -98,8 +98,17 @@ async function checkRelease(){
  const asset=release.assets?.find(x=>x.name==='PropHunt.exe'&&x.state==='uploaded'&&x.size>0&&x.browser_download_url?.startsWith(download.href+'/releases/download/'))
  for(const link of downloads){link.href=asset?.browser_download_url||release.html_url;link.querySelector('span').textContent='Download for Windows'}
  document.querySelector('#notes').href=release.html_url
- document.querySelector('#version').textContent=[release.tag_name,asset&&Math.round(asset.size/1000000)+' MB',asset?'Windows .exe':'Windows'].filter(Boolean).join('  ·  ')
- if(asset)document.querySelector('#getExe').textContent='Download PropHunt.exe and open it on your Windows PC.'
+ document.querySelector('#version').textContent=[release.tag_name,asset&&(asset.size>=1e9?(asset.size/1e9).toFixed(2)+' GB':Math.round(asset.size/1e6)+' MB'),asset?'Windows .exe':'Windows'].filter(Boolean).join('  ·  ')
+ if(asset){
+ const packs=release.assets.filter(item=>/^PropHunt_[a-z0-9_-]+[.]pck$/i.test(item.name)&&item.state==='uploaded'&&item.size>0)
+ const help=document.querySelector('#getExe')
+ help.textContent='Download PropHunt.exe and open it on your Windows PC.'
+ if(packs.length){
+  help.textContent+=' Stay online while the game downloads the data packs on first launch.'
+  const total=asset.size+packs.reduce((sum,item)=>sum+item.size,0)
+  document.querySelector('#version').textContent=release.tag_name+'  ·  '+(total/1e9).toFixed(2)+' GB with data packs'
+ }
+ }
  }catch{document.querySelector('#version').textContent='Check GitHub for availability'
  document.querySelector('#getExe').textContent='When a Windows build is available, open its release page to download PropHunt.exe.'}
 }
@@ -108,17 +117,17 @@ checkRelease()
 // Choose a map and step through the three original map photos.
 const places=[...document.querySelectorAll('#places button')]
 const scenery=document.querySelector('#scenery')
-const views=[['Loading floor','Break room','Cafeteria'],['Cubicles','Lounge','Dining area'],['Back patio','Living room','Garden'],['Checkout','Produce section','Aisles'],['Play area','Basketball court','Picnic area'],['Classroom','Gym','Cafeteria']]
+const views=[['Loading floor', 'Rec room', 'Storage racks', 'Break room', 'Locker room'], ['Reception', 'Arcade', 'Lounge', 'Kitchen', 'Quiet room'], ['Back patio', 'Living room', 'Playroom', 'Bedroom', 'Den'], ['Produce section', 'Checkout', 'Bakery', 'Service desk', 'Loading area'], ['Play area', 'Duck pond', 'Entrance', 'Garden', 'Basketball court'], ['Classroom', 'Gym', 'Cafeteria', 'Library', 'Lobby']]
 let map=2,view=1
 function showMap(m,i){
- map=m;view=(i+3)%3
+ map=m;view=(i+views[m].length)%views[m].length
  const name=places[m].textContent
  places.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(m===k)))
  scenery.parentElement.getAnimations().forEach(a=>a.cancel());if(!motion.matches)scenery.parentElement.animate([{opacity:.5,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:330})
  scenery.src='img/map'+m+'-'+view+'.webp'
  scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new Event('mapchange'))
  document.querySelector('#place').textContent=name
- document.querySelector('#fraction').textContent=(view+1)+' / 3'
+ document.querySelector('#fraction').textContent=(view+1)+' / '+views[m].length
 }
 places.forEach((btn,i)=>btn.onclick=()=>showMap(i,map===i?view+1:0))
 document.querySelector('#prev').onclick=()=>showMap(map,view-1)

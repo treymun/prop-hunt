@@ -1,0 +1,60 @@
+.links{gap:clamp(14px,2.2vw,39px)}
+#modes h2{color:var(--paper)}
+.switches{display:grid;grid-template-columns:.96fr 1.4fr 1fr 1.18fr .72fr .86fr;gap:.4em;margin-block:1.9em 1.45em}
+.switches button,#hatRack button,#taste{font-size:.9em;text-transform:uppercase;line-height:1.2;letter-spacing:.017em;background:#38312c;border:2px solid #71614f;min-height:46px;padding:.68em .2em}
+.switches small{font-size:.75em;margin-right:.45em;color:#e2b880}
+.switches button:is(:hover,[aria-pressed=true]),#taste,#hatRack button:is(:hover,[aria-pressed=true]){background:var(--yellow);border-color:var(--yellow);color:var(--ink);box-shadow:2px 4px #110b09}
+.switches button:is(:hover,[aria-pressed=true]) small{color:#613c1b}
+.switches button[aria-pressed=true],#hatRack button[aria-pressed=true]{transform:rotate(-2deg) translateY(-3px)}
+#spotlight{display:grid;grid-template-columns:59% 37%;gap:4%;align-items:center}
+#spotlight figure,.hatShot{position:relative;background:#191514;box-shadow:var(--shadow);transform:rotate(-1deg);border:clamp(4px,.55vw,9px) solid var(--paper)}
+#spotlight figure:before,.hatShot:before{position:absolute;content:'';background:#efddaaca;width:20%;height:8%;top:-4%;left:40%;transform:rotate(-3deg);z-index:1}
+#modePhoto,#outfit{display:block;width:100%;height:auto}
+#modeNo{position:absolute;bottom:5%;left:4%;background:var(--yellow);color:var(--ink);padding:.31em .74em;transform:rotate(-3deg);font-size:.92em}
+.modeText{padding:3% 2% 3% 0}
+#kind,#soda label{display:block;letter-spacing:.09em;text-transform:uppercase;font-size:.84em}
+#kind{color:var(--yellow)}
+#modeName{font-size:clamp(40px,4vw,68px);margin:.16em 0 .31em;line-height:1.05;transform:rotate(-2deg)}
+#brief5{font-size:1.1em;line-height:1.25}
+#together,#soda{display:block;margin-top:1.15em}
+#together{display:inline-block;color:var(--yellow)}
+#soda label{font-size:.77em;color:#ebc58d;margin-bottom:.43em}
+#soda>div{display:flex;gap:.4em}
+#drink{font:inherit;background:var(--paper);color:var(--ink);border:none;padding:.35em .55em;min-width:0;width:min(62%,12em);border-radius:0}
+#taste{padding:.45em 1em;min-width:5.5em}
+#taste[aria-pressed=true]{background:#ff9575;border-color:#ff9575}
+.matchLine{margin-top:2em;border-top:2px dashed #faf2d540;text-align:center;padding-top:1.14em;color:#e2cfb4}
+.matchLine strong{font-weight:400;color:var(--yellow)}
+.fitting{display:grid;grid-template-columns:29% 65%;gap:6%;align-items:center;background:var(--grain) var(--paper);background-blend-mode:soft-light;box-shadow:var(--shadow);padding:3% 5%;width:94%;margin:7% auto 1%;position:relative}
+.hatShot{transform:rotate(-4deg);border-color:#fffdf1}
+.hatShot:before{width:49%;left:25%}
+.fitting .eyebrow{font-size:.78em;transform:rotate(-2deg)}
+.fitting h3{margin:.38em 0;font-size:clamp(30px,2.48vw,41px);line-height:1.09}
+#hatRack{display:flex;gap:.38em;margin:1em 0;color:var(--paper)}
+#hatRack button{padding:.5em .94em;border-color:var(--ink)}
+.buildNote{border-top:2px dashed #79502366;padding-top:.8em;color:#623820;font-size:.93em}
+@media(max-width:1100px){
+.switches small{display:none}.switches button{font-size:1.52vw}
+#spotlight{grid-template-columns:55% 42%;gap:3%}#brief5{font-size:1em}.modeText{padding:0}
+}
+@media(max-width:830px){
+.switches{grid-template-columns:repeat(3,1fr);gap:7px;margin:1.24em 0 1.55em}
+.switches button{font-size:clamp(14px,2.3vw,18px)}
+#spotlight{display:block}#spotlight figure{width:96%;margin:auto}
+.modeText{margin:1.62em auto 0;width:96%}#modeName{font-size:clamp(32px,6vw,49px)}
+#soda{margin-top:.92em}.matchLine{margin-top:1.45em;font-size:.93em}
+.fitting{width:100%;gap:4%;grid-template-columns:28% 68%;padding:5% 3%}
+#hatRack button{flex:1;font-size:.85em;padding:.33em}
+.links{gap:5px}
+}
+@media(max-width:590px){
+.links a{font-size:clamp(13px,3.45vw,17px)}
+#modes .scribble,#rules .scribble{display:none}
+#modes h2,#rules h2{font-size:clamp(32px,8.8vw,42px)}
+.switches{grid-template-columns:1fr 1.28fr 1fr}
+.switches button{font-size:clamp(13px,3.44vw,17px);letter-spacing:0}
+.fitting{margin-top:17%;padding:8% 6%;display:block}
+.hatShot{width:66%;margin:0 auto 10%}
+#hatRack{gap:4px}#hatRack button{font-size:.79em}
+#modeNo{font-size:.79em}
+}
