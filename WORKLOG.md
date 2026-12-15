@@ -2336,3 +2336,7 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   of the map gets its bone lengths back (ragdoll check: worst 3 % on every map), the practice voice chat sends while its fake
   microphone is open, a test switch `--taunt-near` (a taunt far from every hunter pays 1 point), the Playground hedge off the
   shoe walk (maps 4 re-baked), and bots jump only with room over their heads.
+- The build's fair check then found night rooms brighter on one setting (House, School: High up to 1.31 times; Warehouse: High
+  darker behind the toilet stalls and in the main hall): the weaker night sky of 1.32.0 had stopped hiding High's bounce light and
+  lamp shadows. At night on maps of rooms only: lamps by setting 0.95 / 1 / 0.98 (EVEN_LAMPS_NIGHT), High's sky light 1.8 times,
+  its bounce light 0.45 (0.8 by day) and its lamp shadows 0.6 dark (0.85). Fair check OK on all six maps at night.

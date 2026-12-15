@@ -1043,7 +1043,7 @@ static func _environment(map: Node3D, d: Dictionary, night := false) -> void:
 	env.ssil_enabled = q >= 2
 	if q >= 2:
 		env.ssil_radius = 3.0
-		env.ssil_intensity = 0.8
+		env.ssil_intensity = 0.8 if not night or MapLight.look(_build_id).has("open") else MapLight.NIGHT_BOUNCE # (1.32.0, tools/fair_check.gd)
 		env.ssil_sharpness = 0.98
 		env.ssil_normal_rejection = 1.0
 	env.glow_enabled = q >= 1

@@ -31,6 +31,12 @@ const LOOKS := [
 ## [Low, Medium, High] lamps and light from everywhere, so that a room is as bright for everyone. Measured: tools/fair_check.gd.
 const EVEN_LAMPS: Array[float] = [0.9, 1.0, 1.12]
 const EVEN_AIR: Array[float] = [0.97, 1.0, 1.08]
+## (1.32.0) The same at night on a map of rooms, where little light from the sky fills the corners any more (NIGHT_AIR_ROOMS):
+## High's bounce light then made small lit rooms brighter, and its lamp shadows left what stands behind a partition darker.
+const EVEN_LAMPS_NIGHT: Array[float] = [0.95, 1.0, 0.98]
+const NIGHT_AIR_EVEN: Array[float] = [1.0, 1.0, 1.8] # (times NIGHT_AIR_ROOMS)
+const NIGHT_BOUNCE := 0.45 # High's bounce light at night (0.8 by day)...
+const NIGHT_SHADOW := 0.6 # ...and how dark its lamps' shadows are (0.85 by day)
 const ROOM := 40.0 # m2: a room this small needs all of it...
 const HALL := 250.0 # ...and one this big hardly any: its corners are far away
 const LAMP_SPECULAR := 0.22 # lamps hang close to ceilings and drew white streaks on them
@@ -71,20 +77,22 @@ static func _small(map_id: int, at: Vector3) -> float:
 static func place(light: OmniLight3D, map_id: int, night: bool, ceiling: float, outside := false) -> void:
 	var l := look(map_id)
 	light.light_color = light.light_color * (l["tint"] as Color)
-	var even := 1.0 if outside or l.has("open") else lerpf(1.0, EVEN_LAMPS[Materials.quality()], _small(map_id, light.position))
+	var table: Array[float] = EVEN_LAMPS_NIGHT if night else EVEN_LAMPS
+	var even := 1.0 if outside or l.has("open") else lerpf(1.0, table[Materials.quality()], _small(map_id, light.position))
 	light.light_energy *= float(l["lamp_night"] if night else l["lamp_day"]) * even
 	light.set_meta("even", even)
 	light.light_specular = LAMP_SPECULAR
 	light.omni_attenuation = FADE
 	light.position.y = minf(light.position.y, ceiling - CEILING_GAP)
 	light.set_meta("room_lamp", true)
+	light.set_meta("night", night)
 
 
 static func ambient(env: Environment, map_id: int, night: bool) -> void:
 	var l := look(map_id)
 	env.ambient_light_color = l["ambient"] if not night else (l["ambient"] as Color).lerp(Color(0.5, 0.62, 1.0), 0.6)
 	var even: float = 1.0 if l.has("open") else EVEN_AIR[Materials.quality()]
-	env.ambient_light_energy = float(l["night"]) * even + (NIGHT_AIR if l.has("open") else NIGHT_AIR_ROOMS) if night else float(l["day"]) * even
+	env.ambient_light_energy = float(l["night"]) * even + (NIGHT_AIR if l.has("open") else NIGHT_AIR_ROOMS * NIGHT_AIR_EVEN[Materials.quality()]) if night else float(l["day"]) * even
 	env.ambient_light_sky_contribution = float(l["sky"]) if not night else 0.15
 
 
@@ -147,7 +155,7 @@ static func finish(map: Node3D, d: Dictionary, _map_id: int) -> void:
 				l.shadow_bias = 0.06
 				l.shadow_normal_bias = 1.6
 				l.shadow_blur = 1.6
-				l.shadow_opacity = 0.85
+				l.shadow_opacity = NIGHT_SHADOW if l.get_meta("night", false) and not look(_map_id).has("open") else 0.85
 				l.distance_fade_enabled = true
 				l.distance_fade_begin = 34.0
 				l.distance_fade_length = 8.0
