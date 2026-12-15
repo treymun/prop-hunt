@@ -35,10 +35,14 @@ func _run() -> void:
 		var r := NavigationRegion3D.new()
 		r.navigation_mesh = nm
 		holder.add_child(r)
-		for i in 3:
-			await physics_frame
+		await physics_frame
 		var map := r.get_navigation_map()
 		var p: Array = places[m]
+		# the server takes some frames to sync the map and then the region's floor: before that every query answers zero
+		var n := 0
+		while (NavigationServer3D.map_get_iteration_id(map) == 0 or NavigationServer3D.map_get_closest_point(map, p[1]) == Vector3.ZERO) and n < 600:
+			await physics_frame
+			n += 1
 		var att: Vector3 = p[0]
 		var dfn: Vector3 = p[1]
 		print("[PH] map %d %s: the two starts are %.1f m apart on foot" % [m, MapBuilder.map_name(m), _walk(map, att, dfn)])
@@ -48,11 +52,11 @@ func _run() -> void:
 			var site: Array = list[i]
 			var a := _walk(map, att, site[1])
 			var d := _walk(map, dfn, site[1])
-			var ok := d + AHEAD <= a
+			var ok := is_finite(a) and is_finite(d) and d + AHEAD <= a # (a place nobody can walk to is no ok, 1.32.0)
 			if i < 2 and not ok:
 				bad += 1
 			print("[PH]   %s %-20s attackers %5.1f m, defenders %5.1f m  %s" % ["AB"[i] if i < 2 else "?", site[0], a, d,
-				"ok" if ok else "DEFENDERS LATE"])
+				"ok" if ok else ("CANNOT WALK THERE" if not (is_finite(a) and is_finite(d)) else "DEFENDERS LATE")])
 		holder.queue_free()
 		await process_frame
 	print("[PH] bomb sites: OK" if bad == 0 else "[PH] bomb sites: %d problems" % bad)

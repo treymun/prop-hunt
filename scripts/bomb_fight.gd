@@ -27,7 +27,7 @@ const PLACES := [
 	[Vector3(-7.5, 1, 24.5), Vector3(6.5, 1, -11.5), ["Storage room", Vector3(-12.3, 0, -19.8)], ["Loading dock", Vector3(24.7, 0, -1.3)]],
 	[Vector3(0, 1, -20), Vector3(-5, 1, 12), ["Break room", Vector3(-20.8, 0, 13.7)], ["IT office", Vector3(16.7, 0, 11.7)]],
 	[Vector3(-21.5, 1, -17.5), Vector3(-1.5, 1, -11.5), ["Living room", Vector3(3.8, 0, -2.8)], ["Garage", Vector3(-0.3, 0, 13.7)]],
-	[Vector3(0, 1, 21.8), Vector3(2, 1, -14), ["Storage room", Vector3(-16.3, 0, -12.8)], ["Bakery & deli", Vector3(18.2, 0, 5.2)]],
+	[Vector3(0, 1, 21.8), Vector3(2, 1, -14), ["Storage room", Vector3(-16.3, 0, -12.8)], ["Bakery & deli", Vector3(17.0, 0, -6.0)]], # (1.32.0: was by the doors at 18.2, 5.2, which the attackers reached first)
 	[Vector3(-23.5, 1, -1.5), Vector3(10, 1, 7), ["Rose garden", Vector3(12.8, 0, -7.7)], ["Sports court", Vector3(23.3, 0, 12.2)]],
 	[Vector3(20.5, 1, 0.5), Vector3(-14.5, 1, 0), ["Classroom A", Vector3(-15.5, 0, -12.0)], ["Cafeteria", Vector3(-11.8, 0, 10.7)]],
 ]
