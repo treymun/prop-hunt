@@ -1,5 +1,5 @@
 # Makes the Windows build (1.21.0): checks every map, exports, then updates the Desktop copy.
-# Since 1.31.1 the build is three files: PropHunt.exe and the data packs PropHunt_guns.pck and PropHunt_props.pck (all three go on the release).
+# Since 1.31.1 the build is PropHunt.exe plus data packs: PropHunt_guns.pck, PropHunt_props.pck and (1.33.0) PropHunt_maps.pck (all go on the release).
 # A map mistake (a blocked doorway, a floating prop, a room nobody can reach...) stops the build,
 # and so does a map that shows more on one graphics setting than on another (1.28.0, tools/fair_check.gd).
 # Since 1.31.2 the two map checks and the packs are skipped when nothing they read changed since they last passed (a stamp in
@@ -104,7 +104,8 @@ $limit = 2147483648 # (GitHub: every release file under 2 GiB)
 $version = (Select-String -Path (Join-Path $root "project.godot") -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
 $packs = @(
     @{ name = "PropHunt_guns.pck"; preset = "Pack guns"; folder = "assets\guns"; what = "guns" },
-    @{ name = "PropHunt_props.pck"; preset = "Pack props"; folder = "assets\props"; what = "props" }
+    @{ name = "PropHunt_props.pck"; preset = "Pack props"; folder = "assets\props"; what = "props" },
+    @{ name = "PropHunt_maps.pck"; preset = "Pack maps"; folder = "assets\maps"; what = "map models"; filter = "*.jpg" } # (1.33.0: the seven new maps took the program past 2 GiB)
 )
 $list = @()
 $presets = [regex]::Split((Get-Content (Join-Path $root "export_presets.cfg") -Raw), '(?m)^(?=\[preset\.)')
@@ -129,7 +130,7 @@ foreach ($k in $packs) {
         Set-Stamp $k.name $print
         Write-Host ("Exported {0} ({1:N0} MB)" -f $k.name, ((Get-Item $file).Length / 1MB))
     }
-    $probe = (Get-ChildItem (Join-Path $root $k.folder) -Filter *.glb | Sort-Object Name | Select-Object -First 1).Name
+    $probe = (Get-ChildItem (Join-Path $root $k.folder) -Filter $(if ($k.filter) { $k.filter } else { "*.glb" }) | Sort-Object Name | Select-Object -First 1).Name # (a file at the folder's top)
     $list += [ordered]@{ name = $k.name; size = (Get-Item $file).Length; sha = $sha; probe = "res://" + $k.folder.Replace("\", "/") + "/" + $probe; what = $k.what }
     $k.probe = $probe
 }
