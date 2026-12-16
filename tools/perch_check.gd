@@ -1,7 +1,8 @@
 extends SceneTree
 ## No safe spots in Zombies (1.30.0): walks, climbs and jumps all over every map like a player, and asks at each place whether a zombie
 ## gets there: on foot, by a blow from below, by a leap (Horde._out_of_reach, HordePlan.way_up) or through the floor (HordePlan.beside). Prints the places where it does not.
-##   godot --headless --path . -s tools/perch_check.gd -- [--maps=0,5] [--list] [--ways]
+##   godot --headless --path . -s tools/perch_check.gd -- [--maps=0,5] [--list] [--ways] [--classic]
+## --classic (1.35.1): the Classic rules of the maps made for Zombies: no leaps, only a climb (HordePlan.CLIMB_FAR, CLIMB_HIGH), never out of the floor.
 ## --ways: rooms only a person gets into, through a gap too narrow for the walking floor, and where a link would help (HordePlan.GAPS).
 
 const CELL := 0.4
@@ -9,6 +10,7 @@ const UP := 1.05 # m a player jumps up (PH.JUMP_HEIGHT, a little less)
 const SMALL := 6 # fewer places than this next to each other are no problem: nobody stays balanced there for long
 
 var _slim := CapsuleShape3D.new()
+var _classic := false
 
 
 func _initialize() -> void:
@@ -23,6 +25,7 @@ func _run() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var bad := 0
+	_classic = args.has("classic")
 	for s in str(args.get("maps", "0,1,2,3,4,5")).split(","):
 		bad += await _map(int(s), args.has("list"), args.has("ways"))
 	print("[PH] perch check: %s" % ("OK" if bad == 0 else "FAIL, %d safe spots" % bad))
@@ -96,10 +99,10 @@ func _map(m: int, all: bool, ways: bool) -> int:
 		var flat := Vector2(gap.x, gap.z).length()
 		if flat <= 1.05 and gap.y <= 1.7 and gap.y >= -1.5 and _clear(space, end, at):
 			continue
-		if flat <= HordePlan.LEAP_FAR and gap.y <= HordePlan.LEAP_HIGH and _leaps(space, nav, end, at):
+		if flat <= (HordePlan.CLIMB_FAR if _classic else HordePlan.LEAP_FAR) and gap.y <= (HordePlan.CLIMB_HIGH if _classic else HordePlan.LEAP_HIGH) and _leaps(space, nav, end, at):
 			jumps += 1
 			continue
-		if HordePlan.beside(space, at) != Vector3.INF:
+		if not _classic and not HordePlan.windowed(m) and HordePlan.beside(space, at) != Vector3.INF:
 			digs += 1
 			continue
 		safe.append(at)
