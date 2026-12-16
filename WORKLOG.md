@@ -2513,3 +2513,20 @@ improvement on EVERY score streak". Extra credits allowed on top of the caps: Tr
 - Smoke: the full test failed P, RU, KV, LB, SB and ZO because it read the owner's saved host settings (mode 5, changed in-game
   today); with APPDATA on a scratch folder P, RU, KV, LB and SB pass. ZO's Ginger Boom check failed four times by bot luck (Zombies
   runs the same code as 1.34.0: the shield soak is off outside the streak modes); it passed on the 1.34.0 scripts and then on 1.35.0.
+
+## 2026-12-16 - 1.35.1: a thorough mistake hunt on the shooter and Zombies maps (Claude)
+Owner, after 1.35.0 was published: "can you look through all the non prop hunt maps looking for mistakes and stuff that doesn't make
+sense and fix them. Be very thourough". Every room of maps 6-12 toured and photographed, then the fixes photographed again.
+- **Walls cut short on the Zombies maps**: ZKit.run (non-exact) put whole wall pieces into the map's "walls", which MapBuilder builds
+  at the map's wall_h, so the Metro's Turbine Hall and platforms, the Harbor's cannery and lighthouse and the Manor's tower stopped at
+  the low rooms' height with sky above. `ZKit.base_h` (set by manor/metro/harbor) adds the rest as a solid on top.
+- **Pictures in the sky**: MapDetail hung frames on the map's own boundary on every map; on the open shooter maps (Skyline Deck's
+  railings) they floated in the air. `_faces(d, edge)`: the boundary only counts on the prop hunt maps.
+- **Prop hunt jokes** off maps 7-12: MapArt SUITS (no wash-your-hands, feed-the-ducks, duck and gnome portraits) and MapBoards SUITS
+  and stickies for maps 6-12 (no missing chair, lost cat, learn to stand still).
+- **Water**: the Sawmill's creek was never drawn (map.gd skipped every water tint when MapLife was there: only the park has its own
+  pond). Water tints and marks now use the pond's shader (`MapLife.still_water`); the Manor's Flooded Crypt has real water.
+- **Plaza**: stone courses under the four terrace flights (they were thin slabs in the air); the wine cellar's ceiling plaster and
+  oak beams. **Dockyard**: the gate's guard booth (door, windows, sill, lamp, sign), the pump houses' doors and vents, the harbour
+  master's lockers, cabinets, tide board, screens and lamps. **Manor**: the crypt's two pedestals moulded. **Skyline**: the plain
+  white block on the helipad is the fire point.
