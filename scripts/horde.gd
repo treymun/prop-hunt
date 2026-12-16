@@ -53,6 +53,10 @@ const KILL_HEAD := 100
 const KILL_BASH := 130
 const HELPED := 100
 const STATIC_NEAR := 3.0 # (1.33.0) m Static Soda's shock reaches
+const VORTEX_PULL := 1.1 # (1.33.0) s the Tidebreaker's whirlpool drags them in before it bursts (the Maelstrom: longer, and twice)...
+const VORTEX_REACH := 4.2 # ...from this far...
+const VORTEX_SPEED := 4.5 # ...this fast (m/s)
+const SHATTER_NEAR := 3.0 # (1.33.0) m: a frozen one this near a breaking one breaks too (Absolute Zero)
 
 
 class Beast:
@@ -88,6 +92,8 @@ class Beast:
 	var armour := 0 # (1.33.0) a boss's: most of a blow that misses the weak spot goes into it first
 	var lost := 0 # (1.33.0) ZombieBody.Lost: what has come off
 	var win := -1 # (1.33.0) the window it comes in by (HordeWindows)
+	var frozen := 0.0 # (1.33.0) s it stands frozen (the Cryo-Blaster): no step, no blow
+	var brittle := false # (1.33.0) frozen by Absolute Zero (the Cryo-Blaster forged): when it breaks, the frozen ones beside it break too
 
 
 class Seen:
@@ -109,6 +115,8 @@ class Seen:
 	var legless := false # (1.33.0)
 
 
+var _told := {} # (1.33.0) server: the wonder weapons' effects already written to the log once (tests look for them)
+var _vortices: Array = [] # (1.33.0) server: the Tidebreaker's whirlpools [{at, t, blasts, better, by}]
 var fight: Firefight
 var shop: HordeShop
 var windows: HordeWindows # (1.33.0) the new maps' windows
@@ -661,6 +669,8 @@ func _move(dt: float) -> void:
 	var all := beasts.values()
 	for z: Beast in all:
 		_live(z, dt, nav, space, people)
+	if not _vortices.is_empty():
+		_pull(dt, nav)
 	for i in all.size(): # they do not stand in each other
 		var a: Beast = all[i]
 		if a.state in AWAY or a.perch > 0.0:
@@ -739,6 +749,9 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 	z.cool = maxf(z.cool - dt, 0.0)
 	z.perch = maxf(z.perch - dt, 0.0)
 	z.skill_t = maxf(z.skill_t - dt, 0.0)
+	if z.frozen > 0.0:
+		z.frozen -= dt
+		return
 	if z.state in [OUTSIDE, TEAR, CLIMB] and windows.live(z, dt, people): # (1.33.0) out there, at a window, climbing in
 		return
 	var p: Node = fight.game.get_player(z.prey)
@@ -1229,7 +1242,7 @@ func _limbs(z: Beast, dmg: int, head: bool, at: Vector3, gun: int) -> void:
 	if z.kind < ZombieBody.FIRST_CLIP or ZombieBody.ROLE[z.kind] != ZombieBody.Role.PLAIN or z.state in [RISE, DIG, LEAP]:
 		return
 	var low := at != Vector3.ZERO and at.y - z.at.y < 0.8
-	var blast := gun == Firefight.BY_GRENADE or gun == Arsenal.RAYGUN or gun == Arsenal.CANNON
+	var blast := gun == Firefight.BY_GRENADE or gun == Arsenal.RAYGUN or gun == Arsenal.CANNON or gun == Arsenal.TIDE
 	var was := z.lost
 	if z.lost & ZombieBody.Lost.LEGS == 0 and z.hp < z.most * 0.7 and z.state == WALK:
 		if (blast and randf() < 0.45) or (low and dmg >= z.most * 0.3 and randf() < 0.25):
@@ -1240,6 +1253,145 @@ func _limbs(z: Beast, dmg: int, head: bool, at: Vector3, gun: int) -> void:
 		z.lost |= ZombieBody.Lost.ARM_L if randf() < 0.5 else ZombieBody.Lost.ARM_R
 	if z.lost != was:
 		_limb.rpc(z.id, z.lost, at)
+
+
+## (1.33.0) What a wonder weapon does besides its hit (server). The Stormcaller Coil's bolt jumps on from where it landed to the
+## nearest one, and on again (5 jumps, 9 forged); the Cryo-Blaster freezes what it hits and the ones close to it (they break
+## when they die); the Tidebreaker throws everything in front of it back, the near ones dead.
+func wonder(p: Node, from: Vector3, dir: Vector3, at: Vector3, gun: int, hit: Array) -> void:
+	var better: bool = p.is_better(gun)
+	match gun:
+		Arsenal.COIL:
+			var done := hit.duplicate()
+			var last := at
+			var path := PackedVector3Array([at])
+			for i in 9 if better else 5:
+				var best: Beast = null
+				var near := 7.5 if better else 6.0
+				for q: Beast in beasts.values():
+					if q.state in AWAY or done.has(q.id):
+						continue
+					var d := (q.at + Vector3.UP * 1.1).distance_to(last)
+					if d < near:
+						near = d
+						best = q
+				if best == null:
+					break
+				done.append(best.id)
+				last = best.at + Vector3.UP * 1.1
+				path.append(last)
+				var big := ZombieBody.is_boss(best.kind)
+				hurt(best.id, p, roundi(best.most * (0.05 if big else 1.0)) + 60, false, last, (last - path[path.size() - 2]).normalized(), 0.6, gun)
+				if better and beasts.has(best.id): # (the Tempest Sovereign: what lives through it stands stunned a moment)
+					best.frozen = maxf(best.frozen, 1.2 if not big else 0.4)
+			if path.size() > 1:
+				_bolt.rpc(path, better)
+				_note("coil", "the Stormcaller's arc jumps through %d" % (path.size() - 1))
+		Arsenal.CRYO:
+			var ids := PackedInt32Array()
+			for q: Beast in beasts.values():
+				if q.state in AWAY or ZombieBody.is_boss(q.kind):
+					continue
+				if hit.has(q.id) or (q.at + Vector3.UP).distance_to(at) < (2.4 if better else 1.6):
+					q.frozen = maxf(q.frozen, 3.5 if better else 2.5)
+					q.brittle = q.brittle or better
+					ids.append(q.id)
+			if not ids.is_empty():
+				_frost.rpc(ids, 3.5 if better else 2.5)
+				_note("cryo", "the Cryo-Blaster freezes %d" % ids.size())
+		Arsenal.TIDE: # a ball of sea water: where it lands it turns into a whirlpool that drags them in, then bursts
+			var c := at - dir * 0.35
+			var pull := VORTEX_PULL * (1.75 if better else 1.0)
+			_vortices.append({"at": c, "t": pull, "blasts": 2 if better else 1, "better": better, "by": p.peer_id})
+			_whirl.rpc(c, pull, better)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _bolt(path: PackedVector3Array, better: bool) -> void:
+	GunFx.bolt(fight.game, path, Arsenal.ray_color(Arsenal.COIL, better), 0.2)
+	Sfx.play_at(fight.game, "coil_hit", path[path.size() - 1], -2.0, 12.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _frost(ids: PackedInt32Array, t: float) -> void:
+	for id in ids:
+		var s: Seen = seen.get(id)
+		if s != null and s.body != null:
+			s.body.freeze(t)
+			Sfx.play_at(fight.game, "frost_hit", s.at + Vector3.UP, -6.0, 8.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _whirl(at: Vector3, life: float, better: bool) -> void:
+	GunFx.vortex(fight.game, at, life, VORTEX_REACH * (1.3 if better else 1.0), better)
+	Sfx.play_at(fight.game, "tide_hit", at, -8.0, 10.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _burst(at: Vector3, better: bool) -> void:
+	Sfx.play_at(fight.game, "tide_hit", at, 2.0, 18.0)
+	if Fx.off():
+		return
+	var reach := VORTEX_REACH * (1.3 if better else 1.0)
+	Fx.emit(fight.game, at, Fx.bit_mesh("drop"), {"amount": 70, "life": 1.0, "dir": Vector3.UP, "spread": 80.0, "vel": Vector2(4.0, 10.0),
+		"grav": Vector3(0, -9.8, 0), "ramp": [Color(0.8, 0.97, 1.0), Color(0.35, 0.8, 0.85, 0.0)]})
+	Fx.emit(fight.game, at + Vector3.DOWN * 0.6, Fx.quad("smoke"), {"amount": 10, "life": 0.9, "dir": Vector3.UP, "spread": 90.0, "vel": Vector2(1.5, reach * 1.2), "damp": 2.5,
+		"scale": Vector2(0.7, 1.3), "grow": Vector2(1.0, 2.0), "exact": true, "ramp": [Color(0.85, 0.97, 1.0, 0.6), Color(0.6, 0.9, 0.95, 0.0)]})
+	Fx.light(fight.game, at, Color(0.4, 0.95, 0.9), 4.0, reach * 2.0, 0.25)
+	var me: Node = fight.game.local_player()
+	if me != null and me.camera != null:
+		me.add_camera_shake(2.4 * clampf(1.0 - me.camera.global_position.distance_to(at) / (reach * 3.0), 0.0, 1.0), 0.3)
+
+
+func _note(key: String, what: String) -> void:
+	if not _told.has(key):
+		_told[key] = true
+		print("[PH] horde: %s" % what)
+
+
+## (1.33.0) Server: the Tidebreaker's whirlpools drag the ones near them in (along the walking floor, never through a wall), then burst.
+func _pull(dt: float, nav: RID) -> void:
+	for v: Dictionary in _vortices.duplicate():
+		var c: Vector3 = v["at"]
+		var reach := VORTEX_REACH * (1.3 if v["better"] else 1.0)
+		v["t"] = float(v["t"]) - dt
+		if float(v["t"]) > 0.0:
+			for q: Beast in beasts.values():
+				if q.state in AWAY or q.state in [OUTSIDE, TEAR, CLIMB] or q.perch > 0.0 or ZombieBody.is_boss(q.kind):
+					continue
+				var to := Vector3(c.x - q.at.x, 0, c.z - q.at.z)
+				var d := to.length()
+				if d > reach or d < 0.5 or absf(c.y - (q.at.y + 0.8)) > 2.2:
+					continue
+				var step := minf(VORTEX_SPEED * dt * lerpf(1.4, 0.7, d / reach), d - 0.45)
+				var want := q.at + to / d * step + to.cross(Vector3.UP).normalized() * step * 0.5 # (round and in)
+				var on := NavigationServer3D.map_get_closest_point(nav, want)
+				if Vector2(on.x - want.x, on.z - want.z).length() < 0.3:
+					q.at = Vector3(want.x, on.y, want.z)
+				q.slow = maxf(q.slow, 0.4)
+				q.go = Vector3.ZERO
+			continue
+		var by: Node = fight.game.get_player(int(v["by"]))
+		var blast := reach + 0.8
+		for q: Beast in beasts.values().duplicate():
+			if q.state in AWAY:
+				continue
+			var d := (q.at + Vector3.UP).distance_to(c)
+			if d > blast or not fight.game._blast_reaches(c, [q.at + Vector3.UP], null):
+				continue
+			var big := ZombieBody.is_boss(q.kind)
+			var out := Vector3(q.at.x - c.x, 0.4, q.at.z - c.z).normalized()
+			if by != null:
+				hurt(q.id, by, roundi(q.most * lerpf(1.2, 0.7, d / blast) * (0.06 if big else 1.0)) + 90, false, q.at + Vector3.UP, out, 3.0, Arsenal.TIDE)
+			if beasts.has(q.id) and not big:
+				q.slow = 1.4
+		_burst.rpc(c, v["better"])
+		_note("tide", "the Tidebreaker's whirlpool bursts")
+		v["blasts"] = int(v["blasts"]) - 1
+		if int(v["blasts"]) > 0: # (the Maelstrom: a second pull, then a second burst)
+			v["t"] = VORTEX_PULL * 0.6
+		else:
+			_vortices.erase(v)
 
 
 ## (1.33.0) A shock jumps from `z` to the ones around it (a gun forged twice).
@@ -1337,6 +1489,12 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 			if p != by:
 				fight._medal.rpc_id(p.peer_id, "The big one is down", _pay(p, 300))
 	_fell.rpc(z.id, z.at, dir, power, head and not big and gun != Firefight.BY_BASH, gun == Firefight.BY_GRENADE or gun == Arsenal.RAYGUN)
+	if z.brittle and z.frozen > 0.0: # (1.33.0) Absolute Zero: the break runs on through the frozen ones beside it
+		for q: Beast in beasts.values().duplicate():
+			if beasts.has(q.id) and q.frozen > 0.0 and q.at.distance_to(z.at) < SHATTER_NEAR and not ZombieBody.is_boss(q.kind):
+				q.brittle = true
+				_note("shatter", "Absolute Zero: the break runs on")
+				kill(q, by, false, (q.at - z.at).normalized(), 0.8, Arsenal.CRYO)
 	var floor_at := z.at
 	if z.state == LEAP: # (a present must not hang in the air or lie on a rack)
 		floor_at = z.way if z.way.y < z.off.y else z.off
@@ -1625,6 +1783,18 @@ func _bleed_out(p: Node) -> void:
 func record() -> String:
 	if not fight.game.now_rules.is_empty(): # (only a game by the standard rules counts)
 		return ""
+	var id: int = fight.game.map_id
+	if not HordePlan.kit(id).is_empty(): # (1.33.0) the maps made for it keep their own best round
+		var was := int(Settings.best_waves.get(id, 0))
+		Settings.best_wave = maxi(Settings.best_wave, wave)
+		if wave <= was:
+			if not Net.args.has("name"):
+				Settings.save()
+			return ". Your best on %s is round %d" % [MapBuilder.map_name(id), was]
+		Settings.best_waves[id] = wave
+		if not Net.args.has("name"):
+			Settings.save()
+		return "" if was == 0 else ", your best on %s yet" % MapBuilder.map_name(id)
 	if wave <= Settings.best_wave:
 		return ". Your best is wave %d" % Settings.best_wave
 	var first := Settings.best_wave == 0
@@ -1817,6 +1987,17 @@ func _fell(id: int, at: Vector3, dir: Vector3, power: float, popped: bool, blown
 	Sfx.play_at(game, "z_die" if not popped else "headshot_kill", at + Vector3.UP * 1.3, -2.0 if not popped else -6.0, 6.0)
 	if s == null:
 		return
+	if s.body != null and s.body.frost > 0.0 and not ZombieBody.is_boss(s.kind): # (1.33.0) frozen: it breaks like glass
+		Sfx.play_at(game, "frost_shatter", at + Vector3.UP, 0.0, 10.0)
+		if not Fx.off():
+			for h: float in [0.4, 1.0, 1.5]:
+				Fx.emit(game, at + Vector3.UP * h, Fx.bit_mesh("shard"), {"amount": 22, "life": 1.1, "dir": Vector3.UP, "spread": 90.0, "vel": Vector2(1.5, 5.5),
+					"grav": Vector3(0, -9.8, 0), "ramp": [Color(0.85, 0.95, 1.0), Color(0.55, 0.8, 0.95, 0.0)]})
+			Fx.emit(game, at + Vector3.UP, Fx.quad("smoke"), {"amount": 8, "life": 1.0, "spread": 90.0, "vel": Vector2(0.4, 1.6), "damp": 2.0, "scale": Vector2(0.4, 0.8),
+				"grow": Vector2(0.6, 1.8), "exact": true, "ramp": [Color(0.9, 0.97, 1.0, 0.5), Color(0.8, 0.92, 1.0, 0.0)]})
+		if s.root != null:
+			s.root.queue_free()
+		return
 	if s.body != null:
 		var big := ZombieBody.is_boss(s.kind)
 		var green := Color(0.30, 0.42, 0.10)
@@ -1835,6 +2016,9 @@ func _fell(id: int, at: Vector3, dir: Vector3, power: float, popped: bool, blown
 func _wave_on(n: int, big: bool) -> void:
 	Sfx.play_ui(fight.game, "wave_start", -5.0)
 	var k := HordePlan.kit(fight.game.map_id)
+	if n == 1 and k.has("intro"): # (1.33.0) the map's name, place and date typed in the corner
+		HordeHud.intro_at = Time.get_ticks_msec() + 700
+		get_tree().create_timer(0.7).timeout.connect(func() -> void: Sfx.play_ui(fight.game, "intro_type", -4.0))
 	if big and not k.is_empty(): # (1.33.0) a map's boss: a warning first, its own line
 		Sfx.play_ui(fight.game, "boss_warn", -2.0)
 		var line := "vo_zz_boss_%s" % k.get("key", "")

@@ -286,6 +286,12 @@ func rising() -> bool:
 
 ## One frame. `vel` in the body's own axes, in metres.
 func walk(delta: float, vel: Vector3, yaw: float) -> void:
+	if frost > 0.0: # (1.33.0) frozen by the Cryo-Blaster: it stands as it was, iced over
+		frost -= delta
+		if frost <= 0.0:
+			for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+				m.material_overlay = null
+		return
 	_jerk_t -= delta
 	if _jerk_t <= 0.0: # a twitch now and then
 		_jerk_t = randf_range(0.3, 2.4)
@@ -498,6 +504,33 @@ const LOST_BIT := {B.LAL: 2, B.LAR: 4, B.LLL: 8, B.LLR: 8}
 enum Lost { HEAD = 1, ARM_L = 2, ARM_R = 4, LEGS = 8 }
 
 var lost := 0 # Lost: what was shot off
+var frost := 0.0 # (1.33.0) s it stays frozen (the Cryo-Blaster)
+static var _ice: ShaderMaterial
+
+
+## (1.33.0) Frozen where it stands for `t` s: a coat of ice over it (the pose holds, see walk).
+func freeze(t: float) -> void:
+	var was := frost > 0.0
+	frost = maxf(frost, t)
+	if was:
+		return
+	if _ice == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = mix(vec3(0.62, 0.82, 0.95), vec3(0.95, 0.99, 1.0), rim);
+	ALPHA = 0.55 + rim * 0.4;
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.9;
+	EMISSION = vec3(0.25, 0.5, 0.7) * rim;
+}"""
+		_ice = ShaderMaterial.new()
+		_ice.shader = sh
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if m.visible and not m.name.begins_with("Eye"):
+			m.material_overlay = _ice
 var _pick := 0 # picks its own clips among the ones of its kind
 var _moves: ZombieMoves
 var _k: Array[Quaternion] = [] # the model's fixed turn for each bone (ZombieMoves.turns_of)

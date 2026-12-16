@@ -88,9 +88,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
 | `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
+| `coil` | Zombies (1.33.0): Stormcaller Coil shot (thunder crack, tesla crackle) | 1.90 s | no |
+| `coil_distant` | Zombies (1.33.0): Stormcaller Coil far away | 1.80 s | no |
+| `coil_hit` | Zombies (1.33.0): the Coil's lightning strikes one of them | 1.25 s | no |
 | `crate_land` | Zombies (1.33.0): the crate lands at its new spot | 2.00 s | no |
 | `crate_leave` | Zombies (1.33.0): the crate laughs and flies off (the Chair joke) | 5.10 s | no |
 | `crate_tune` | Zombies (1.33.0): the crate's music box tune as it leaves for another spot | 5.80 s | no |
+| `cryo` | Zombies (1.33.0): Cryo-Blaster pulse (icy hiss, frost shimmer) | 0.63 s | no |
+| `cryo_distant` | Zombies (1.33.0): Cryo-Blaster far away | 0.78 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
 | `defusing` | One wire snipped while the bomb is being defused (heard only close by, 1.32.0) | 0.28 s | no |
 | `denied` | Not enough points | 0.58 s | no |
@@ -112,6 +117,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `forge_out` | The forge gives the gun back, glowing | 2.00 s | no |
 | `forge_tune` | The forge's tune while it works | 6.00 s | no |
 | `forged_zap` | Crackle with the shots of a gun out of the forge | 0.48 s | no |
+| `frost_hit` | Zombies (1.33.0): one of them freezes over (Cryo-Blaster) | 1.25 s | no |
+| `frost_shatter` | Zombies (1.33.0): a frozen one breaks like glass | 2.40 s | no |
 | `fuse_loop` | Taunt fuse: your own cord burns (soft fizz with crackles; only you hear it) | 3.00 s | **yes** |
 | `fuse_out` | Taunt fuse: put out in time (short falling hiss) | 0.50 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
@@ -207,6 +214,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `powerup` | A power-up was picked up | 0.80 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
+| `radio_manor_1` | Zombies (1.33.0): Blackhollow Manor radio log 1, Edmund Blackhollow on the bell and the three lanterns (old recording) | 22.05 s | no |
+| `radio_manor_2` | Zombies (1.33.0): Blackhollow Manor radio log 2, Agnes the housekeeper on the breaker and the Gravekeeper (old recording) | 19.94 s | no |
+| `radio_manor_3` | Zombies (1.33.0): Blackhollow Manor radio log 3, Edmund on the Soul Lanterns and the hidden forge (old recording) | 20.08 s | no |
+| `radio_manor_4` | Zombies (1.33.0): Blackhollow Manor radio log 4, Edmund's last words: ring the three handbells (old recording) | 19.85 s | no |
 | `radio_on` | Zombies (1.33.0): a radio log switched on | 1.20 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `ray_charge` | Ray gun: it charges up again (rising hum) | 0.90 s | no |
@@ -276,6 +287,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt8` | Taunt 9 (locker): sad trombone | 1.90 s | no |
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
+| `tide` | Zombies (1.33.0): Tidebreaker Cannon blast (sea water whoomp) | 1.80 s | no |
+| `tide_distant` | Zombies (1.33.0): Tidebreaker Cannon far away | 1.60 s | no |
+| `tide_hit` | Zombies (1.33.0): the Tidebreaker's wave hits | 1.50 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `topple` | A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter) | 0.60 s | no |
 | `topple_soft` | A shot prop falls over: something soft hits the floor (cushion, cardboard, bag; dull thump) | 0.45 s | no |

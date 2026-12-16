@@ -8,6 +8,8 @@ static var _cash_last := 0
 static var _jump := 0.0
 static var _ms := 0
 static var _fall := 0.0 # 0..1: the red around the picture
+static var intro_at := -1 # (1.33.0) ms when the map's intro starts typing (-1 = none)
+const INTRO_CPS := 26.0 # letters a second (the typing sound lasts as long)
 
 
 static func draw(z: Horde, h: FightHud, me: Node) -> void:
@@ -27,6 +29,8 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 		if not HordePlan.kit(z.fight.game.map_id).is_empty(): # (1.33.0) the maps made for it
 			_tally(z, h)
 			_quest(z, h, me)
+	if intro_at >= 0:
+		_intro(z, h)
 	if me.down and me.alive:
 		_lying(z, h, me)
 
@@ -176,6 +180,39 @@ static func _tally(z: Horde, h: FightHud) -> void:
 			h.draw_line(Vector2(at.x - 8, at.y + 34), Vector2(at.x + 60, at.y + 10), ink, 6.0)
 	else:
 		h._text(at + Vector2(0, 46), str(n), 58, ink, 8, true)
+
+
+## (1.33.0) The map's intro, as the games it follows open: its name, then where and when, then a line, typed one letter at a time.
+static func _intro(z: Horde, h: FightHud) -> void:
+	var lines: Array = HordePlan.kit(z.fight.game.map_id).get("intro", [])
+	var t := (Time.get_ticks_msec() - intro_at) / 1000.0
+	if lines.is_empty() or z.fight.game.phase != PH.Phase.HUNTING:
+		intro_at = -1
+		return
+	if t < 0.0:
+		return
+	var total := 0
+	for l: Variant in lines:
+		total += str(l).length()
+	var fade := clampf((t - total / INTRO_CPS - 4.5) / 1.2, 0.0, 1.0)
+	if fade >= 1.0:
+		intro_at = -1
+		return
+	var left := int(t * INTRO_CPS)
+	var at := Vector2(h.PAD + 10, h.size.y * 0.56)
+	for i in lines.size():
+		var s := str(lines[i])
+		var px := 34 if i == 0 else 21
+		var ink := Color(0.93, 0.9, 0.82, 1.0 - fade) if i == 0 else Color(0.8, 0.76, 0.68, 1.0 - fade)
+		var shown := s.substr(0, clampi(left, 0, s.length()))
+		var w := h._text(at, shown, px, ink, 6 if i == 0 else 5)
+		var typing := left >= 0 and (left < s.length() or i == lines.size() - 1)
+		if typing and fmod(t, 0.8) < 0.5: # the cursor
+			h._text(at + Vector2(w + 2, 0), "_", px, ink, 5)
+		left -= s.length()
+		if left < 0:
+			break
+		at.y += px + (14 if i == 0 else 8)
 
 
 ## (1.33.0) What is under way on the map: the buildable's parts, the handbells, the ritual, our shield, the gun on our back.

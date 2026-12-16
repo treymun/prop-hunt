@@ -1902,7 +1902,7 @@ func fight_over(text: String) -> void:
 	vote_options = _next_games() if party < 0 else []
 	_over_t = 0.0
 	_over_film = play.choose(0.0) if fight.mode != PH.Mode.ZOMBIES else 0.0 # (1.32.0) the play of the match
-	if _over_film > 0.0:
+	if _over_film > 0.0 or (fight.mode == PH.Mode.ZOMBIES and not HordePlan.kit(map_id).get("fly", []).is_empty()): # (1.33.0: or the fly-over)
 		_film_only.rpc()
 	_set_phase(PH.Phase.MATCH_OVER, float(Net.args.get("over-time", PH.FIGHT_OVER_TIME)) + _over_film)
 

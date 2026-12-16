@@ -184,6 +184,16 @@ const CATALOG := {
 	"magnum_distant": ["Magnum shot far away (low, through walls)", 1.2, false],
 	"autoshot_distant": ["Automatic shotgun far away (low, through walls)", 1.0, false],
 	"raygun_distant": ["Ray gun far away (low, through walls)", 0.95, false],
+	"coil": ["Zombies (1.33.0): Stormcaller Coil shot (thunder crack, tesla crackle)", 1.90, false],
+	"coil_distant": ["Zombies (1.33.0): Stormcaller Coil far away", 1.80, false],
+	"coil_hit": ["Zombies (1.33.0): the Coil's lightning strikes one of them", 1.25, false],
+	"cryo": ["Zombies (1.33.0): Cryo-Blaster pulse (icy hiss, frost shimmer)", 0.63, false],
+	"cryo_distant": ["Zombies (1.33.0): Cryo-Blaster far away", 0.78, false],
+	"frost_hit": ["Zombies (1.33.0): one of them freezes over (Cryo-Blaster)", 1.25, false],
+	"frost_shatter": ["Zombies (1.33.0): a frozen one breaks like glass", 2.40, false],
+	"tide": ["Zombies (1.33.0): Tidebreaker Cannon blast (sea water whoomp)", 1.80, false],
+	"tide_distant": ["Zombies (1.33.0): Tidebreaker Cannon far away", 1.60, false],
+	"tide_hit": ["Zombies (1.33.0): the Tidebreaker's wave hits", 1.50, false],
 	"ray_hit": ["The ray gun's light bursts where it hits", 0.90, false],
 	"bolt_catch": ["Carbine: a slap on the catch, the bolt flies home", 0.30, false],
 	"dmr_rack": ["Marksman rifle: heavy handle pulled back and let go", 0.45, false],
@@ -361,6 +371,10 @@ const CATALOG := {
 	"flare": ["Zombies (1.33.0): the exfil flare lit", 5.85, false],
 	"zap_reload": ["Zombies (1.33.0): Static Soda's shock when an empty gun is reloaded", 1.22, false],
 	"radio_on": ["Zombies (1.33.0): a radio log switched on", 1.20, false],
+	"radio_manor_1": ["Zombies (1.33.0): Blackhollow Manor radio log 1, Edmund Blackhollow on the bell and the three lanterns (old recording)", 22.05, false],
+	"radio_manor_2": ["Zombies (1.33.0): Blackhollow Manor radio log 2, Agnes the housekeeper on the breaker and the Gravekeeper (old recording)", 19.94, false],
+	"radio_manor_3": ["Zombies (1.33.0): Blackhollow Manor radio log 3, Edmund on the Soul Lanterns and the hidden forge (old recording)", 20.08, false],
+	"radio_manor_4": ["Zombies (1.33.0): Blackhollow Manor radio log 4, Edmund's last words: ring the three handbells (old recording)", 19.85, false],
 	# music / ambience (looping)
 	"boss_manor_loop": ["Zombies (1.33.0): boss music on Blackhollow Manor (organ, choir, drums)", 39.95, true],
 	"boss_metro_loop": ["Zombies (1.33.0): boss music on Station 9 Metro (industrial)", 34.52, true],
@@ -395,7 +409,8 @@ const SUDDEN := ["die", "break_wood", "break_cloth", "break_paper", "break_glass
 const SUDDEN_GUNS := ["carbine", "carbine_distant", "marksman", "marksman_distant", "lmg", "lmg_distant", "magnum", "magnum_distant", "autoshot", "autoshot_distant",
 	"raygun", "raygun_distant", "ray_hit", "bolt_catch", "dmr_rack", "box_out", "box_in", "lmg_rack", "wheel_open", "wheel_cases", "wheel_load", "wheel_close",
 	"drum_out", "drum_in", "shot_rack", "cell_out", "cell_in", "ray_charge", "bullpup", "bullpup_distant", "battle", "battle_distant", "pdw", "pdw_distant",
-	"double", "double_distant", "mpistol", "mpistol_distant", "cannon", "cannon_distant", "battle_rack", "cannon_rack", "break_open", "break_load"]
+	"double", "double_distant", "mpistol", "mpistol_distant", "cannon", "cannon_distant", "battle_rack", "cannon_rack", "break_open", "break_load",
+	"coil", "coil_distant", "coil_hit", "cryo", "cryo_distant", "frost_hit", "frost_shatter", "tide", "tide_distant", "tide_hit"]
 
 static var _cache := {}
 static var _variants := {} # kind -> [AudioStream, ...] when several variation files exist

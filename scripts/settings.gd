@@ -55,6 +55,7 @@ var host_found_join := false # found props come back as hunters (1.18.0, off by 
 var host_rules := {} # what was changed about the modes (MatchRules, 1.30.0): "tdm/health" -> value; read through MatchRules.cleaned
 var host_mode := 0 # what is played (PH.Mode, 1.30.0): 0 = prop hunt
 var best_wave := 0 # how far we got in the zombie mode
+var best_waves := {} # (1.33.0) the same per map made for it: map id -> wave
 var fight_gun := 0 # the main gun in the shooter modes (an Arsenal number)
 var fight_role := 0 # the class (Loadouts, 1.31.0)...
 var fight_role_gun := [0, 0, 0, 0, 0] # ...and which of each class's guns
@@ -127,6 +128,10 @@ func _ready() -> void:
 		host_infection = bool(cfg.get_value("host", "infection", host_infection))
 		host_mode = clampi(int(cfg.get_value("host", "mode", host_mode)), 0, PH.MODE_NAMES.size() - 1)
 		best_wave = maxi(int(cfg.get_value("player", "best_wave", best_wave)), 0)
+		var bw: Variant = cfg.get_value("player", "best_waves", {})
+		if bw is Dictionary:
+			for k: Variant in bw:
+				best_waves[int(k)] = maxi(int(bw[k]), 0)
 		fight_gun = clampi(int(cfg.get_value("player", "fight_gun", fight_gun)), 0, Arsenal.COUNT - 1)
 		fight_role = clampi(int(cfg.get_value("player", "fight_role", fight_role)), 0, Loadouts.FIRST_CUSTOM + Loadouts.CUSTOM - 1)
 		var cc: Variant = cfg.get_value("player", "custom_classes", custom_classes)
@@ -201,6 +206,7 @@ func save() -> void:
 	cfg.set_value("host", "infection", host_infection)
 	cfg.set_value("host", "mode", host_mode)
 	cfg.set_value("player", "best_wave", best_wave)
+	cfg.set_value("player", "best_waves", best_waves)
 	cfg.set_value("player", "fight_gun", fight_gun)
 	cfg.set_value("player", "fight_role", fight_role)
 	cfg.set_value("player", "fight_role_gun", fight_role_gun)

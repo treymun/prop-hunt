@@ -179,6 +179,13 @@ static func tex(key: String) -> Texture2D:
 		t = _paint(48, func(x: float, y: float) -> Color:
 			var a := clampf(1.0 - sqrt(x * x + y * y), 0.0, 1.0)
 			return Color(1, 1, 1, a * a))
+	elif key.begins_with("wstar"): # (1.33.0) the same star in white: the wonder weapons' flashes take their own colour from it
+		var w := tex(key.substr(1)).get_image()
+		for yy in w.get_height():
+			for xx in w.get_width():
+				var c := w.get_pixel(xx, yy)
+				w.set_pixel(xx, yy, Color(1, 1, 1, c.a))
+		t = ImageTexture.create_from_image(w)
 	elif key.begins_with("star"):
 		var i := int(key.substr(4))
 		var spikes: int = [5, 6, 4, 7][i]

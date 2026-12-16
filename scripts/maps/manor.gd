@@ -176,7 +176,7 @@ static func def() -> Dictionary:
 
 	c = Color(0.05, 0.06, 0.1)
 	var kit := {
-		"key": "manor", "models": MD,
+		"key": "manor", "models": MD, "wonder": Arsenal.COIL,
 		"start": Vector3(0, 0, 13),
 		"windows": p.windows,
 		"doors": p.doors,
@@ -231,6 +231,14 @@ static func def() -> Dictionary:
 		"boss_name": "the Gravekeeper",
 		"special_light": Color(0.55, 0.9, 0.55),
 		"intro": ["BLACKHOLLOW MANOR", "Hollow Fen, 1931", "The last night of the Blackhollow line"],
+		# the end of a game: the camera glides over these behind the results ([from, to, look at])
+		"fly": [
+			[Vector3(0, 2.3, 17.2), Vector3(0, 2.7, 11.5), Vector3(0, 1.4, -2.0)],
+			[Vector3(-8.6, 3.2, 6.6), Vector3(-3.0, 3.4, 6.6), Vector3(4.0, 0.6, -4.0)],
+			[Vector3(-8.0, 10.0, -9.0), Vector3(8.0, 10.5, -9.0), Vector3(0, 0, -22.0)],
+			[Vector3(-12.0, 2.7, 12.6), Vector3(-12.0, 2.9, 5.0), Vector3(-24.0, 1.0, -2.0)],
+			[Vector3(-5.0, 3.0, -12.0), Vector3(5.0, 3.6, -14.0), Vector3(0, 11.0, -30.0)],
+		],
 	}
 
 	return {

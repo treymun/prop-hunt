@@ -17,7 +17,8 @@ OPT = dict(a.split("=") for a in args[1:] if "=" in a)
 QUICK = "quick" in args
 GUNS = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045), "pistol": (1.30, 0.020), "smg": (1.32, 0.016),
 	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020),
-	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024)} # scale, bore height in the game
+	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024),
+	"coil": (1.30, 0.020), "cryo": (1.30, 0.020), "tide": (1.30, 0.020)} # scale, bore height in the game (1.33.0: the three wonder weapons, on the ray gun's grip)
 WANT = [a for a in args[1:] if a in GUNS] or list(GUNS)
 K = 0.001
 MATS = {}
@@ -193,16 +194,19 @@ def mat(key):
 		b.inputs["Base Color"].default_value = (0.62, 0.26, 0.13, 1)
 		b.inputs["Metallic"].default_value = 1.0
 		b.inputs["Roughness"].default_value = 0.30
-	elif key in ("enamel_red", "enamel_cream", "green"): # paint over metal, chipped at the edges
-		c0 = {"enamel_red": (0.36, 0.018, 0.014), "enamel_cream": (0.70, 0.60, 0.40), "green": (0.070, 0.095, 0.045)}[key]
+	elif key in ("enamel_red", "enamel_cream", "green", "enamel_white", "enamel_blue", "verdigris"): # paint over metal, chipped at the edges
+		c0 = {"enamel_red": (0.36, 0.018, 0.014), "enamel_cream": (0.70, 0.60, 0.40), "green": (0.070, 0.095, 0.045),
+			"enamel_white": (0.74, 0.76, 0.78), "enamel_blue": (0.020, 0.075, 0.30), "verdigris": (0.13, 0.36, 0.30)}[key]
 		big = noise(18)
 		c = mix(ramp(big.outputs[0], [(0.35, (0, 0, 0)), (0.7, (1, 1, 1))]).outputs[0], c0, tuple(min(1, v * 1.25) for v in c0))
 		chips = mix(0.8, edges(1.5), noise(70).outputs[0], "MULTIPLY")
 		paint(mix(chips, c, (0.30, 0.28, 0.25)), 0.55)
-		b.inputs["Roughness"].default_value = 0.24 if key != "green" else 0.52
-	elif key == "glow": # lit from within
+		b.inputs["Roughness"].default_value = 0.24 if key not in ("green", "verdigris") else 0.52
+	elif key in ("glow", "glow_blue", "glow_cyan", "glow_sea"): # lit from within
 		n = noise(60, detail=4.0)
-		g = ramp(n.outputs[0], [(0.35, (0.05, 0.42, 0.06)), (0.65, (0.35, 1.0, 0.22))]).outputs[0]
+		lo, hi = {"glow": ((0.05, 0.42, 0.06), (0.35, 1.0, 0.22)), "glow_blue": ((0.06, 0.16, 0.85), (0.50, 0.70, 1.0)),
+			"glow_cyan": ((0.10, 0.62, 0.85), (0.70, 1.0, 1.0)), "glow_sea": ((0.02, 0.36, 0.40), (0.30, 0.95, 0.82))}[key]
+		g = ramp(n.outputs[0], [(0.35, lo), (0.65, hi)]).outputs[0]
 		L.new(g, b.inputs["Base Color"])
 		L.new(g, b.inputs["Emission Color"])
 		b.inputs["Emission Strength"].default_value = 0.6
@@ -1344,6 +1348,174 @@ def raygun():
 		rod("Mag_bar%d" % k, (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -96), (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -38), 1.7, "brass", 18)
 	lathe("Mag_base", [(-106, 9), (-104, 14.6), (-101, 16.4), (-94, 16.4), (-91, 14)], "brass", axis="z", at=(0, 60, 0), n=64)
 	lathe("Mag_foot", [(-112, 3), (-110.6, 5.6), (-106, 6.4), (-103, 5)], "enamel_red", axis="z", at=(0, 60, 0), n=40)
+
+
+# ------------------------------------------------------------------ the wonder weapons of 1.33.0 (Zombies only)
+# Each keeps the ray gun's frame, guard, grip and cell exactly where they are (only their materials differ), so the ray gun's
+# hand grips (HandPoses "raygun", "rayguncell_left") hold them; the body, the chamber and the barrel are their own.
+
+def ray_lower(frame, guard, trigger, spine, panel, line, medal, foot):
+	plate("Frame", [(-54, -12), (70, -12), (72, -24, 4), (40, -32, 6), (-30, -34, 6), (-50, -30, 8)], 19, frame, 2.2, seg=4)
+	g = plate("Trigger_guard", [(-22, -30), (-20, -46, 8), (-4, -68, 16), (26, -66, 16), (38, -46, 10), (38, -26)], 11, guard, 1.8)
+	cut(g, plate("gh", [(-16, -36, 3), (-14.4, -45, 7), (-1, -62.6, 12), (24, -61, 12), (32.4, -45, 8), (32.6, -35, 3)], 30, None, 0))
+	plate("Trigger_blade", [(-3, -32), (8, -32), (6, -42, 8), (10, -54, 3), (5, -57, 2), (0, -44, 8)], 8, trigger, 1.6)
+	plate("Grip_spine", [(-24, -32, 4), (-56, -20, 8), (-74, -16, 4), (-68, -44, 14), (-94, -122, 4), (-52, -126, 5), (-38, -70, 20)], 13, spine, 2.6, seg=5)
+	for s in (1, -1):
+		plate("Grip_%d" % s, [(-28, -38, 6), (-58, -28, 10), (-66, -46, 14), (-88, -116, 6), (-56, -119, 6), (-42, -72, 20)], 10, panel, 4.2, s * 9.4, seg=6)
+		for i in range(5):
+			t = i / 4
+			y, z = -52 - 20 * t, -56 - 48 * t
+			shift_x(loft("Grip_line%d_%d" % (i, s), [(y - 10, z + 3.6, 0.8, 1.0, 2), (y, z, 1.3, 1.4, 2), (y + 11, z - 4, 0.8, 1.0, 2)], line, 12, 16), s * 14.2)
+		lathe("Grip_medal%d" % s, [(0, 5.0), (s * 1.4, 5.0), (s * 1.9, 4.2)], medal, axis="x", at=(s * 13.6, -46, -42), n=40)
+	plate("Grip_foot", [(-96, -119, 3), (-50, -123, 3), (-50, -132, 5), (-98, -128, 5)], 22, foot, 2.0)
+	lathe("Frame_socket", [(-34, 15.4), (-24, 16.4), (-10, 16.4)], frame, axis="z", at=(0, 60, 0), n=64)
+
+
+def ray_cell(cap, glass, bar, base, tip):
+	lathe("Mag_cap", [(-44, 13.4), (-42, 15.0), (-35, 15.0), (-30, 12)], cap, axis="z", at=(0, 60, 0), n=64)
+	lathe("Mag_jar", [(-92, 12.4), (-89, 13.8), (-46, 13.8), (-43, 12.6)], glass, axis="z", at=(0, 60, 0), n=64)
+	for k in range(3):
+		a = math.tau * k / 3 + 0.52
+		rod("Mag_bar%d" % k, (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -96), (15.0 * math.cos(a), 60 + 15.0 * math.sin(a), -38), 1.7, bar, 18)
+	lathe("Mag_base", [(-106, 9), (-104, 14.6), (-101, 16.4), (-94, 16.4), (-91, 14)], base, axis="z", at=(0, 60, 0), n=64)
+	lathe("Mag_foot", [(-112, 3), (-110.6, 5.6), (-106, 6.4), (-103, 5)], tip, axis="z", at=(0, 60, 0), n=40)
+
+
+def ray_sights(m, bead):
+	ns = plate("Sight", [(-4, 22), (12, 22), (9, 35, 1.5), (0, 35, 1.5)], 13, m, 0.9)
+	cut(ns, box("notch", -50, 40, 29.6, 50, 4.2, None, 0))
+	plate("Front_stem", [(145, 17), (150, 17), (149, 30), (146.4, 30)], 2.6, m, 0.4)
+	lathe("Front_bead", [(30.0, 0.5), (30.8, 2.0), (32.4, 2.7), (34, 2.0), (34.8, 0.5)], bead, axis="z", at=(0, 147.6, 0), n=24)
+
+
+def coil():
+	"""Stormcaller Coil (Blackhollow Manor): wrought iron and walnut, copper windings round a blue core, a forked emitter."""
+	loft("Body", [(-70, 4, 4, 5, 3), (-64, 4, 12.5, 13.5, 3), (-44, 4, 19.5, 21, 4), (-10, 3, 21.5, 24, 4), (36, 2, 20.5, 22.5, 4), (66, 1, 17, 18, 3), (84, 1, 14.4, 14.8, 3)], "blued", 110, 96, upright=True)
+	for s in (1, -1):
+		plate("Body_cheek%d" % s, [(-38, -6, 5), (-12, 12, 8), (40, 12, 8), (62, 4, 5), (58, -8, 4), (-34, -10, 4)], 4.4, "walnut", 1.4, s * 18.6)
+		for i, y in enumerate((-30, -2, 26, 52)):
+			dome("Body_rivet%d_%d" % (i, s), (s * 20.7, y, -12 if i % 2 == 0 else 14), 2.4, "brass", s, 0.7)
+		lathe("Body_dial%d" % s, [(0, 10.5), (s * 3.6, 10.5), (s * 4.6, 9.2)], "brass", axis="x", at=(s * 20.4, -22, 3), n=64)
+		lathe("Body_dialface%d" % s, [(0, 8.0), (s * 4.9, 8.0)], "enamel_cream", axis="x", at=(s * 20.4, -22, 3), n=64)
+		plate("Body_needle%d" % s, [(-23, 1), (-21.8, 1), (-17, 8), (-18, 8.4)], 1.0, "blued", 0.1, s * 25.5)
+	# a crest along the back like a church roof: three iron spires on a brass ridge
+	plate("Fin_ridge", [(-66, 14, 3), (-8, 20, 3), (-8, 26, 2), (-66, 22, 3)], 6.0, "brass", 1.2)
+	for i, (y, h) in enumerate(((-58, 40), (-42, 46), (-26, 38))):
+		plate("Fin_spire%d" % i, [(y - 7, 20), (y + 7, 20), (y + 3, h - 8), (y, h), (y - 3, h - 8)], 4.0, "blued", 0.8)
+		lathe("Fin_knob%d" % i, [(h - 1, 0.5), (h, 2.6), (h + 3, 3.2), (h + 6, 2.4), (h + 7, 0.5)], "brass", axis="z", at=(0, y, 0), n=28)
+	lathe("Body_tail", [(-74, 6), (-72, 9.4), (-64, 10.5), (-62, 9)], "brass", z=4, n=56)
+	lathe("Body_tailknob", [(-82, 2), (-80, 5.4), (-76, 6.2), (-73, 4)], "blued", z=4, n=40)
+	# the coil: copper windings in four bands over a blue core, iron collars and bars
+	lathe("Tube_collar0", [(80, 15), (82, 19.4), (90, 19.4), (92, 16)], "blued", n=72)
+	lathe("Tube_core", [(90, 10.0), (144, 10.0)], "glow_blue", n=56)
+	for b in range(4):
+		for i in range(3):
+			y = 93 + b * 13 + i * 3.2
+			lathe("Tube_wind%d_%d" % (b, i), [(y, 11.0), (y + 0.5, 14.2), (y + 2.6, 14.2), (y + 3.1, 11.0)], "copper", n=64)
+	for k in range(3):
+		a = math.tau * k / 3 + math.pi / 2
+		rod("Tube_bar%d" % k, (17.4 * math.cos(a), 86, 17.4 * math.sin(a)), (17.4 * math.cos(a), 148, 17.4 * math.sin(a)), 2.0, "blued", 18)
+	lathe("Tube_collar1", [(142, 16), (144, 19.4), (152, 19.4), (154, 14)], "blued", n=72)
+	# the emitter: a short iron neck, two brass rings, two copper prongs that open apart, a ball on each and the orb between
+	lathe("Barrel", [(150, 10), (190, 8.2)], "blued", n=56)
+	lathe("Barrel_ring0", [(160, 5), (161, 15.5), (166, 15.5), (167, 5)], "brass", n=72)
+	lathe("Barrel_ring1", [(176, 5), (177, 13.5), (181, 13.5), (182, 5)], "brass", n=72)
+	lathe("Barrel_fork", [(186, 7), (188, 12), (194, 12), (196, 8)], "brass", n=56)
+	for s in (1, -1):
+		rod("Barrel_prong%d" % s, (s * 6, 192, 0), (s * 15, 238, 1.5), 3.0, "copper", 24, 2.2)
+		lathe("Barrel_tip%d" % s, [(234.6, 0.5), (236, 4.0), (240, 5.4), (244, 4.0), (245.4, 0.5)], "brass", x=s * 15, z=1.5, n=40)
+	lathe("Barrel_orb", [(222, 0.6), (224, 6.4), (229, 8.6), (234, 6.4), (236, 0.6)], "glow_blue", n=48)
+	lathe("Barrel_needle", [(194, 2.2), (224, 1.6)], "copper", n=20)
+	ray_sights("brass", "enamel_cream")
+	ray_lower("blued", "brass", "brass", "blued", "walnut", "brass", "brass", "blued")
+	ray_cell("brass", "glow_blue", "copper", "blued", "brass")
+	for i in range(5): # copper wire wound round the cell's glass
+		lathe("Mag_wind%d" % i, [(-86 + i * 8, 13.9), (-85 + i * 8, 14.5), (-83 + i * 8, 14.5), (-82 + i * 8, 13.9)], "copper", axis="z", at=(0, 60, 0), n=64)
+
+
+def cryo():
+	"""Cryo-Blaster (Station 9 Metro): white enamel and blue, a side tank, a frosted chamber of cooling fins, a wide nozzle."""
+	loft("Body", [(-70, 4, 4, 5, 4), (-64, 4, 12.5, 13.5, 5), (-44, 4, 19.5, 21, 6), (-10, 3, 21.5, 24, 6), (36, 2, 20.5, 22.5, 6), (66, 1, 17, 18, 5), (84, 1, 14.4, 14.8, 4)], "enamel_white", 110, 96, upright=True)
+	for s in (1, -1):
+		plate("Body_flash%d" % s, [(-30, 4, 2), (60, 4, 2), (70, -2, 2), (60, -8, 2), (-30, -8, 2)], 5.0, "enamel_blue", 1.0, s * 19.2)
+		for i in range(4):
+			box("Body_vent%d_%d" % (i, s), 20 + i * 9, 25 + i * 9, 8, 18, 3.0, "dark", 0.6, s * 19.8)
+		lathe("Body_dial%d" % s, [(0, 10.5), (s * 3.6, 10.5), (s * 4.6, 9.2)], "steel", axis="x", at=(s * 20.4, -24, 4), n=64)
+		lathe("Body_dialface%d" % s, [(0, 8.0), (s * 4.9, 8.0)], "glow_cyan", axis="x", at=(s * 20.4, -24, 4), n=64)
+	# the coolant tank on the left, held by two straps, and its hose into the chamber
+	lathe("Fin_tank", [(-50, 4), (-48, 7.6), (-44, 9.0), (18, 9.0), (22, 7.6), (24, 4)], "enamel_blue", x=-30, z=4, n=56)
+	for y in (-36, 6):
+		lathe("Fin_strap%d" % (0 if y < 0 else 1), [(y, 9.2), (y + 0.6, 10.0), (y + 5.4, 10.0), (y + 6, 9.2)], "steel", x=-30, z=4, n=56)
+		box("Fin_clamp%d" % (0 if y < 0 else 1), y, y + 6, -1, 9, 12, "steel", 0.8, -22)
+	lathe("Fin_valve", [(24, 3.2), (30, 3.2), (31, 5.6), (35, 5.6), (36, 2.4)], "steel", x=-30, z=4, n=32)
+	rod("Fin_hose", (-30, 36, 4), (-17, 88, 2), 2.8, "rubber", 20)
+	rod("Fin_pipe0", (10, -40, 24), (10, 84, 17), 2.2, "steel", 18)
+	rod("Fin_pipe1", (-10, -40, 24), (-10, 84, 17), 2.2, "steel", 18)
+	lathe("Body_tail", [(-74, 6), (-72, 9.4), (-64, 10.5), (-62, 9)], "steel", z=4, n=56)
+	lathe("Body_tailknob", [(-82, 2), (-80, 5.4), (-76, 6.2), (-73, 4)], "enamel_blue", z=4, n=40)
+	# the chamber: steel cooling fins over a glowing core
+	lathe("Tube_collar0", [(80, 15), (82, 19.4), (90, 19.4), (92, 16)], "steel", n=72)
+	lathe("Tube_core", [(90, 10.5), (144, 10.5)], "glow_cyan", n=56)
+	for i in range(8):
+		y = 94 + i * 6.2
+		lathe("Tube_fin%d" % i, [(y, 10.6), (y + 0.4, 18.4), (y + 2.2, 18.4), (y + 2.6, 10.6)], "steel", n=72)
+	lathe("Tube_collar1", [(142, 16), (144, 19.4), (152, 19.4), (154, 14)], "steel", n=72)
+	# the nozzle opens like a bell, a lit ring inside
+	lathe("Barrel", [(150, 10), (198, 9)], "park", n=56)
+	for i in range(3):
+		lathe("Barrel_ring%d" % i, [(160 + i * 11, 4), (161 + i * 11, 13.5), (166 + i * 11, 13.5), (167 + i * 11, 4)], "enamel_blue" if i == 1 else "steel", n=72)
+	lathe("Barrel_bell", [(194, 9), (204, 11.5), (220, 17), (232, 21.5), (235, 21.8), (234, 19.6), (222, 14.6), (206, 9.6)], "enamel_white", n=88)
+	lathe("Barrel_glow", [(222, 0.5), (223, 13.6), (225, 13.6), (226, 0.5)], "glow_cyan", n=64)
+	ray_sights("steel", "glow_cyan")
+	ray_lower("park", "steel", "enamel_blue", "park", "rubber", "steel", "enamel_blue", "steel")
+	ray_cell("steel", "glow_cyan", "steel", "park", "enamel_blue")
+
+
+def tide():
+	"""Tidebreaker Cannon (Harborlight Pier): a brass diving-bell body with portholes, a valve wheel, a glass chamber of sea water,
+	a short cannon mouth in green-patinated copper with barnacles, walnut grips."""
+	loft("Body", [(-70, 4, 4, 5, 2), (-64, 4, 13.5, 14.5, 2), (-44, 4, 21, 22.5, 2), (-10, 2, 23.5, 25.5, 2), (34, 1, 22.5, 24, 2), (66, 0, 18, 19, 2), (84, 0, 15.4, 15.8, 2)], "brass", 110, 96, upright=True)
+	for s in (1, -1):
+		for j, y in enumerate((-22, 30)):
+			lathe("Body_port%d_%d" % (j, s), [(-s * 3.0, 12.6), (s * 2.6, 12.6), (s * 3.4, 11.6), (s * 3.4, 8.0), (s * 2.6, 7.4)], "brass", axis="x", at=(s * 22.2, y, 2), n=64)
+			lathe("Body_portglass%d_%d" % (j, s), [(-s * 3.0, 7.6), (s * 2.2, 7.6)], "glow_sea", axis="x", at=(s * 22.2, y, 2), n=64)
+			for k in range(8):
+				a = math.tau * k / 8
+				dome("Body_bolt%d_%d_%d" % (j, k, s), (s * 25.6, y + 9.8 * math.cos(a), 2 + 9.8 * math.sin(a)), 1.4, "verdigris", s, 0.6)
+	# the valve wheel on top: a ring of twelve bars on four spokes and a hub
+	rod("Fin_stem", (0, -40, 22), (0, -40, 30), 2.6, "verdigris", 20)
+	for k in range(12):
+		a0, a1 = math.tau * k / 12, math.tau * (k + 1) / 12
+		rod("Fin_rim%d" % k, (13 * math.cos(a0), -40 + 13 * math.sin(a0), 30), (13 * math.cos(a1), -40 + 13 * math.sin(a1), 30), 1.7, "brass", 14)
+	for k in range(4):
+		a = math.tau * k / 4 + math.pi / 4
+		rod("Fin_spoke%d" % k, (0, -40, 30), (13 * math.cos(a), -40 + 13 * math.sin(a), 30), 1.3, "brass", 12)
+	lathe("Fin_hub", [(28, 0.5), (29, 4.0), (32, 4.0), (33, 0.5)], "verdigris", axis="z", at=(0, -40, 0), n=32)
+	lathe("Body_tail", [(-74, 6), (-72, 9.4), (-64, 10.5), (-62, 9)], "verdigris", z=4, n=56)
+	lathe("Body_tailknob", [(-82, 2), (-80, 5.4), (-76, 6.2), (-73, 4)], "brass", z=4, n=40)
+	# the chamber of sea water between brass collars bound with rope
+	lathe("Tube_collar0", [(80, 16), (82, 20.0), (90, 20.0), (92, 17)], "brass", n=72)
+	lathe("Tube_glass", [(90, 14.0), (92, 16.4), (142, 16.4), (144, 14.0)], "glow_sea", n=72)
+	for k in range(4):
+		a = math.tau * k / 4 + math.pi / 4
+		rod("Tube_bar%d" % k, (18.4 * math.cos(a), 86, 18.4 * math.sin(a)), (18.4 * math.cos(a), 148, 18.4 * math.sin(a)), 2.0, "brass", 18)
+	lathe("Tube_collar1", [(142, 17), (144, 20.0), (152, 20.0), (154, 15)], "brass", n=72)
+	for y in (76, 156):
+		for i in range(3):
+			lathe("Tube_rope%d_%d" % (y, i), [(y + i * 2.4, 16.0), (y + 0.4 + i * 2.4, 17.6), (y + 2.0 + i * 2.4, 17.6), (y + 2.4 + i * 2.4, 16.0)], "tan", n=48)
+	# the cannon's mouth: patinated copper with brass bands, barnacles on it
+	lathe("Barrel", [(150, 13), (206, 12)], "verdigris", n=64)
+	for i, y in enumerate((166, 186)):
+		lathe("Barrel_band%d" % i, [(y, 11), (y + 1, 14.4), (y + 6, 14.4), (y + 7, 11)], "brass", n=72)
+	lathe("Barrel_mouth", [(202, 12), (208, 15), (214, 20.5), (219, 23.0), (221, 22.6), (219, 19.8), (212, 14.4), (206, 10.6)], "brass", n=88)
+	lathe("Barrel_bore", [(214, 0.5), (215, 10.4)], "dark", n=48)
+	for k, (y, a) in enumerate(((158, 0.9), (172, 2.6), (194, 4.2), (180, 5.4), (200, 1.9))):
+		at = (12.6 * math.cos(a), y, 12.6 * math.sin(a))
+		lathe("Barrel_barnacle%d" % k, [(0, 3.2), (1.6, 2.8), (2.6, 1.6), (2.8, 0.6)], "enamel_cream", axis="x", at=at, n=16) if abs(math.cos(a)) > 0.5 else \
+			lathe("Barrel_barnacle%d" % k, [(0, 3.2), (1.6, 2.8), (2.6, 1.6), (2.8, 0.6)], "enamel_cream", axis="z", at=at, n=16)
+	ray_sights("brass", "enamel_cream")
+	ray_lower("verdigris", "brass", "brass", "verdigris", "walnut", "brass", "brass", "brass")
+	ray_cell("brass", "glow_sea", "brass", "verdigris", "brass")
 
 
 # ------------------------------------------------------------------ the guns of 1.31.0 (custom classes)

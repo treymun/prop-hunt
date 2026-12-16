@@ -23,18 +23,26 @@ static var _cases := {} # false = cartridge case, true = shotgun shell
 const RAY_SPEED := 85.0 # m/s: how fast the ray gun's light is seen to fly (what it does is decided at once)
 
 
-## The ray gun's shot: a glowing bolt with rings round it that flies to where it hits.
-static func ray(parent: Node, from: Vector3, to: Vector3, color: Color) -> void:
+## The ray gun's shot: a glowing bolt with rings round it that flies to where it hits. (1.33.0) The wonder weapons' own:
+## the Stormcaller's lightning is there at once, the Cryo-Blaster's beam of frost, the Tidebreaker's slug of sea water.
+static func ray(parent: Node, from: Vector3, to: Vector3, color: Color, gun := Arsenal.RAYGUN) -> void:
 	if Fx.off():
 		return
 	var long := from.distance_to(to)
 	if long < 0.5:
 		return
+	if gun == Arsenal.COIL:
+		bolt(parent, PackedVector3Array([from, to]), color, 0.16)
+		return
+	if gun == Arsenal.CRYO:
+		_beam(parent, from, to, color)
+		return
 	var way := (to - from) / long
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.99 else Vector3.UP), from)
-	for part: Array in [["core", 0.030, 0.46, color.lerp(Color.WHITE, 0.72), 5.0], ["glow", 0.085, 0.70, color, 1.6]]:
+	var fat := 2.2 if gun == Arsenal.TIDE else 1.0
+	for part: Array in [["core", 0.030 * fat, 0.46 * fat, color.lerp(Color.WHITE, 0.72), 5.0], ["glow", 0.085 * fat, 0.70 * fat, color, 1.6]]:
 		var mi := MeshInstance3D.new()
 		var c := CapsuleMesh.new()
 		c.radius = part[1]
@@ -46,7 +54,10 @@ static func ray(parent: Node, from: Vector3, to: Vector3, color: Color) -> void:
 		mi.material_override = _light_stuff(part[3], part[4], part[0] == "glow")
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
-	for i in 3:
+	if gun == Arsenal.TIDE: # spray all the way
+		Fx.emit(parent, from + way * 0.3, Fx.bit_mesh("drop"), {"amount": 26, "life": 0.5, "dir": way, "spread": 14.0, "vel": Vector2(8.0, 18.0),
+			"grav": Vector3(0, -9.0, 0), "ramp": [Color(0.75, 0.95, 1.0), Color(0.3, 0.75, 0.8, 0.0)]})
+	for i in 3 if gun != Arsenal.TIDE else 0:
 		var ring := MeshInstance3D.new()
 		var t := TorusMesh.new()
 		t.inner_radius = 0.075 + i * 0.022
@@ -70,12 +81,26 @@ static func ray(parent: Node, from: Vector3, to: Vector3, color: Color) -> void:
 
 
 ## ...and what it does there, after `wait` s.
-static func ray_burst(parent: Node, at: Vector3, normal: Vector3, color: Color, wait: float) -> void:
+static func ray_burst(parent: Node, at: Vector3, normal: Vector3, color: Color, wait: float, gun := Arsenal.RAYGUN) -> void:
 	var go := func() -> void:
-		Sfx.play_at(parent, "ray_hit", at, -2.0, 14.0)
+		Sfx.play_at(parent, {Arsenal.COIL: "coil_hit", Arsenal.CRYO: "frost_hit", Arsenal.TIDE: "tide_hit"}.get(gun, "ray_hit"), at, -2.0, 14.0)
 		if Fx.off():
 			return
 		var p := at + normal * 0.08
+		if gun == Arsenal.CRYO: # ice flies off, a puff of cold
+			Fx.light(parent, p + normal * 0.25, color, 4.0, 5.0, 0.25)
+			Fx.emit(parent, p, Fx.bit_mesh("shard"), {"amount": 14, "life": 0.7, "dir": normal, "spread": 70.0, "vel": Vector2(1.5, 5.0), "grav": Vector3(0, -9.0, 0),
+				"ramp": [Color(0.9, 0.98, 1.0), Color(0.6, 0.85, 1.0, 0.0)]})
+			Fx.emit(parent, p, Fx.quad("smoke"), {"amount": 5, "life": 0.9, "dir": normal, "spread": 60.0, "vel": Vector2(0.3, 1.2), "damp": 2.0, "scale": Vector2(0.3, 0.6),
+				"grow": Vector2(0.6, 1.6), "exact": true, "ramp": [Color(0.85, 0.95, 1.0, 0.5), Color(0.8, 0.9, 1.0, 0.0)]})
+			return
+		if gun == Arsenal.TIDE: # a splash
+			Fx.ring(parent, p, Color(0.6, 0.95, 1.0, 0.8), 2.2, 0.4, 0.2)
+			Fx.emit(parent, p, Fx.bit_mesh("drop"), {"amount": 40, "life": 0.8, "dir": normal, "spread": 85.0, "vel": Vector2(2.0, 7.0), "grav": Vector3(0, -9.8, 0),
+				"ramp": [Color(0.8, 0.97, 1.0), Color(0.35, 0.8, 0.85, 0.0)]})
+			Fx.emit(parent, p, Fx.quad("smoke"), {"amount": 8, "life": 0.8, "dir": normal, "spread": 75.0, "vel": Vector2(0.8, 3.0), "damp": 2.4, "grav": Vector3(0, -1.0, 0),
+				"scale": Vector2(0.4, 0.8), "grow": Vector2(0.6, 1.8), "exact": true, "ramp": [Color(0.85, 0.97, 1.0, 0.6), Color(0.6, 0.9, 0.95, 0.0)]})
+			return
 		Fx.light(parent, p + normal * 0.25, color, 7.0, 7.0, 0.32)
 		Fx.ring(parent, p, Color(color, 0.85), 1.5, 0.34, 0.16)
 		Fx.emit(parent, p, Fx.bit_mesh("spark"), {"amount": 22, "life": 0.45, "dir": normal, "spread": 80.0, "vel": Vector2(2.0, 8.0), "align": true,
@@ -86,6 +111,117 @@ static func ray_burst(parent: Node, at: Vector3, normal: Vector3, color: Color, 
 		go.call()
 	else:
 		parent.get_tree().create_timer(wait).timeout.connect(go)
+
+
+## (1.33.0) Lightning along `path` (one bolt from point to point, with a fork or two), there for `life` s.
+static func bolt(parent: Node, path: PackedVector3Array, color: Color, life := 0.14) -> void:
+	if Fx.off() or path.size() < 2:
+		return
+	var mi := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for k in path.size() - 1:
+		var a := path[k]
+		var b := path[k + 1]
+		var n := clampi(int(a.distance_to(b) / 0.35), 4, 40)
+		var last := a
+		for s in range(1, n + 1):
+			var j := 0.0 if s == n else 0.22
+			var nxt := a.lerp(b, float(s) / n) + Vector3(randf_range(-j, j), randf_range(-j, j), randf_range(-j, j))
+			im.surface_add_vertex(last)
+			im.surface_add_vertex(nxt)
+			if randf() < 0.12: # a fork that dies out
+				var f := nxt
+				for q in 3:
+					var g := f + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.2), randf_range(-0.3, 0.3))
+					im.surface_add_vertex(f)
+					im.surface_add_vertex(g)
+					f = g
+			last = nxt
+	im.surface_end()
+	mi.mesh = im
+	mi.material_override = _light_stuff(color.lerp(Color.WHITE, 0.5), 3.0, true)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	for k in path.size():
+		if k > 0 or path.size() == 2:
+			Fx.light(parent, path[k], color, 3.0, 4.0, life + 0.1)
+	parent.get_tree().create_timer(life).timeout.connect(mi.queue_free)
+
+
+## (1.33.0) The Cryo-Blaster's beam: a pale stream that thins out, frost motes along it.
+static func _beam(parent: Node, from: Vector3, to: Vector3, color: Color) -> void:
+	var long := from.distance_to(to)
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.018
+	c.bottom_radius = 0.05
+	c.height = long
+	c.radial_segments = 10
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = _light_stuff(color, 1.8, true)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	var way := (to - from) / long
+	mi.global_transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.99 else Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5), (from + to) * 0.5)
+	for k: float in [0.25, 0.5, 0.75]:
+		Fx.emit(parent, from.lerp(to, k), Fx.quad("smoke"), {"amount": 2, "life": 0.6, "vel": Vector2(0.1, 0.4), "scale": Vector2(0.08, 0.16),
+			"grow": Vector2(0.4, 1.0), "exact": true, "ramp": [Color(0.85, 0.97, 1.0, 0.45), Color(0.8, 0.95, 1.0, 0.0)]})
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(0.2, 1.0, 0.2), 0.09)
+	tw.tween_callback(mi.queue_free)
+
+
+## (1.33.0) The Tidebreaker's whirlpool: a ball of sea water spinning where it landed, a ring of spray turning round it and drawing in.
+static func vortex(parent: Node, at: Vector3, life: float, reach: float, better: bool) -> void:
+	if _headless():
+		return
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.global_position = at
+	var tint := Color(0.25, 1.0, 0.82) if not better else Color(0.2, 0.7, 1.0)
+	var orb := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.32
+	ball.height = 0.64
+	ball.radial_segments = 20
+	ball.rings = 10
+	orb.mesh = ball
+	orb.material_override = _light_stuff(tint, 1.6, true)
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(orb)
+	var spin := Node3D.new()
+	root.add_child(spin)
+	for k in 3: # three rings of spray, tilted a little, each turning
+		var ring := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.88
+		t.outer_radius = 1.0
+		t.rings = 32
+		t.ring_segments = 6
+		ring.mesh = t
+		ring.material_override = _light_stuff(tint.lerp(Color(0.85, 0.97, 1.0), 0.4), 0.9 - k * 0.2, true)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.scale = Vector3.ONE * reach * (1.0 - k * 0.25)
+		ring.rotation = Vector3(0.15 * (k - 1), k * 1.1, 0.1 * k)
+		ring.position.y = -0.5 + k * 0.25
+		spin.add_child(ring)
+	var tw := root.create_tween().set_parallel(true)
+	tw.tween_property(spin, "rotation:y", -TAU * life * 1.8, life)
+	tw.tween_property(spin, "scale", Vector3(0.25, 0.6, 0.25), life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(orb, "scale", Vector3.ONE * 1.9, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+	if Fx.off():
+		return
+	var steps := maxi(roundi(life / 0.25), 2)
+	for i in steps: # spray thrown off the rim, falling inward
+		var mist := root.create_tween()
+		mist.tween_interval(i * life / steps)
+		mist.tween_callback(func() -> void:
+			if is_instance_valid(root):
+				Fx.emit(parent, at + Vector3.DOWN * 0.5, Fx.bit_mesh("drop"), {"amount": 14, "life": 0.5, "dir": Vector3.UP, "spread": 70.0, "vel": Vector2(1.0, 3.5),
+					"radius": reach * (1.0 - 0.6 * float(i) / steps), "grav": Vector3(0, -6.0, 0), "ramp": [Color(0.8, 0.97, 1.0), Color(0.35, 0.8, 0.85, 0.0)]}))
 
 
 static var _lights := {}

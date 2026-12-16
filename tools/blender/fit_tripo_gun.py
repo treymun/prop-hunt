@@ -23,7 +23,9 @@ TRIS, SIZE = int(OPT.get("tris", 42000)), int(OPT.get("size", 4096))
 OUT = OUT.rstrip("/\\") + "/"
 SCALE, BORE = {"ak47": (1.41, 0.012), "shotgun": (1.257, 0.030), "sniper": (1.28, 0.045), "pistol": (1.30, 0.020), "smg": (1.32, 0.016),
 	"carbine": (1.34, 0.014), "marksman": (1.28, 0.030), "lmg": (1.30, 0.016), "magnum": (1.34, 0.026), "autoshot": (1.28, 0.018), "raygun": (1.30, 0.020),
-	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024)}[GUN] # (as in gun_refs.py)
+	"bullpup": (1.34, 0.016), "battle": (1.28, 0.016), "pdw": (1.34, 0.016), "double": (1.26, 0.030), "mpistol": (1.30, 0.020), "cannon": (1.32, 0.024),
+	"coil": (1.30, 0.020), "cryo": (1.30, 0.020), "tide": (1.30, 0.020)}[GUN] # (as in gun_refs.py)
+RAYLIKE = ("raygun", "coil", "cryo", "tide") # (1.33.0: the wonder weapons are built on the ray gun's frame, grip and cell)
 # node in the game: (its parts in the drawing, the smallest share of the model that is not just a crumb)
 MOVING = {"ak47": {"Mag": ("Mag_", 0.01), "Handle": ("Receiver_handle", 0.001)}, "shotgun": {"Pump": ("Pump", 0.01)}, "sniper": {"Bolt": ("Bolt_", 0.002)},
 	"pistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "smg": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0008)},
@@ -31,7 +33,8 @@ MOVING = {"ak47": {"Mag": ("Mag_", 0.01), "Handle": ("Receiver_handle", 0.001)},
 	"magnum": {"Mag": ("Mag_", 0.004)}, "autoshot": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)}, "raygun": {"Mag": ("Mag_", 0.004)},
 	"bullpup": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)}, "battle": {"Mag": ("Mag_", 0.01), "Handle": ("Handle_", 0.0005)},
 	"pdw": {"Mag": ("Mag_", 0.004), "Handle": ("Handle", 0.0005)}, "double": {"Barrels": ("Barrels_", 0.02)},
-	"mpistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "cannon": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}}[GUN]
+	"mpistol": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)}, "cannon": {"Slide": ("Slide_", 0.01), "Mag": ("Mag_", 0.002)},
+	"coil": {"Mag": ("Mag_", 0.004)}, "cryo": {"Mag": ("Mag_", 0.004)}, "tide": {"Mag": ("Mag_", 0.004)}}[GUN]
 # hidden parts of the drawing to add: (name, colour, metal, shine)
 FILL = {"ak47": [], "shotgun": [("Tube", (0.085, 0.089, 0.098), 0.85, 0.36), ("Barrel", (0.085, 0.089, 0.098), 0.85, 0.36)],
 	"sniper": [],
@@ -45,6 +48,7 @@ DARK, NICKEL, BRASS = ((0.07, 0.072, 0.08), 0.9, 0.42), ((0.46, 0.47, 0.49), 1.0
 INSIDE = {"pistol": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)], "mpistol": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)],
 	"cannon": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)], "pdw": [("Mag_body", (0.10, 0.105, 0.115), 1.0, 0.36)],
 	"double": [("Barrels_breech", (0.085, 0.089, 0.098), 0.85, 0.36)], "lmg": [("Mag_lid", (0.070, 0.095, 0.045), 0.3, 0.6)], "autoshot": [("Mag_neck", *DARK)], "raygun": [("Mag_cap", *BRASS)],
+	"coil": [("Mag_cap", *BRASS)], "cryo": [("Mag_cap", *NICKEL)], "tide": [("Mag_cap", *BRASS)],
 	"magnum": [("Mag_cylinder", *NICKEL), ("Mag_axis", *NICKEL), ("Mag_star", *NICKEL), ("Mag_crane", *NICKEL)] + [("Mag_head%d" % i, *BRASS) for i in range(6)]
 		+ [("Mag_primer%d" % i, (0.62, 0.26, 0.13), 1.0, 0.3) for i in range(6)]}.get(GUN, [])
 if GUN == "ak47": # seen when the handle slides away
@@ -371,6 +375,7 @@ if GUN == "ak47": # dark well where the magazine goes in, and a lid on the magaz
 	fills.append(flat("Fill_well", np.array([(x, y, -0.0405) for x in (-0.0135, 0.0135) for y in (0.024, 0.097)]), [(0, 1, 3), (0, 3, 2)], (0.01, 0.01, 0.011), 0.3, 0.8))
 WELL = {"smg": (0.0115, 0.055, 0.101, -0.050), "pistol": (0.0075, -0.086, -0.050, -0.1175), "carbine": (0.0115, 0.048, 0.104, -0.048),
 	"marksman": (0.0125, 0.047, 0.126, -0.036), "lmg": (0.0160, 0.053, 0.135, -0.036), "autoshot": (0.0165, 0.053, 0.119, -0.044), "raygun": (0.0138, 0.046, 0.074, -0.0325),
+	"coil": (0.0138, 0.046, 0.074, -0.0325), "cryo": (0.0138, 0.046, 0.074, -0.0325), "tide": (0.0138, 0.046, 0.074, -0.0325),
 	"bullpup": (0.0190, -0.225, -0.131, -0.022), "battle": (0.0150, 0.047, 0.119, -0.035), "pdw": (0.0085, -0.073, -0.035, -0.150),
 	"mpistol": (0.0080, -0.108, -0.069, -0.136), "cannon": (0.0100, -0.121, -0.068, -0.141)} # half width, from, to, how high
 if GUN in WELL:
@@ -576,7 +581,7 @@ col = full[..., :3] * (1 - grey) + lum * np.array([0.985, 1.0, 1.03], np.float32
 dark = {"ak47": 1.1, "shotgun": 1.15, "sniper": 0.68, "pistol": 1.0, "smg": 1.0}.get(GUN, 1.0) # on the sRGB values (the game has little to reflect: a true black goes flat)
 steel = np.clip(m2 * 1.4 - 0.2, 0, 1)
 # wood and paint come out too bright and too colourful: (value, saturation)
-val, vivid = {"ak47": (0.80, 0.88), "shotgun": (0.88, 0.95), "sniper": (0.78, 0.78), "pistol": (0.86, 0.9), "smg": (0.95, 0.95), "marksman": (0.82, 0.88), "magnum": (0.82, 0.88), "raygun": (0.96, 1.0)}.get(GUN, (0.92, 0.93))
+val, vivid = {"ak47": (0.80, 0.88), "shotgun": (0.88, 0.95), "sniper": (0.78, 0.78), "pistol": (0.86, 0.9), "smg": (0.95, 0.95), "marksman": (0.82, 0.88), "magnum": (0.82, 0.88), "raygun": (0.96, 1.0), "coil": (0.94, 0.98), "cryo": (0.97, 1.0), "tide": (0.96, 1.0)}.get(GUN, (0.92, 0.93))
 soft = (lum + (col - lum) * vivid) * val
 soft = col * steel + soft * (1 - steel)
 tint = np.clip((sat - 0.02) / 0.06, 0, 1) # greys stay as they are
@@ -585,18 +590,29 @@ full[..., :3] = col * (1 - steel * (1 - dark))
 base.pixels.foreach_set(np.clip(full, 0, 1).ravel())
 # blued steel has a soft sheen: as smooth as Tripo made it, the whole side flashed white in the sun
 steel = np.clip(orm[..., 2] * 2 - 0.4, 0, 1)
-orm[..., 1] = orm[..., 1] * (1 - steel) + (0.6 + (orm[..., 1] - 0.36) * 0.8).clip(0.5, 1) * steel if GUN not in ("magnum", "raygun") else orm[..., 1].clip(0.30, 1) # (those two are polished)
+orm[..., 1] = orm[..., 1] * (1 - steel) + (0.6 + (orm[..., 1] - 0.36) * 0.8).clip(0.5, 1) * steel if GUN not in ("magnum", "raygun", "coil", "tide") else orm[..., 1].clip(0.30, 1) # (those are polished)
 orm[..., 2] *= 0.55 # half of what it shows is its own dark grey, so it still reads as steel in the shade
 log("metal", orm[..., 2].mean().round(3), "rough", orm[..., 1].mean().round(3))
 oi = bpy.data.images.new("orm", SIZE // 2, SIZE // 2, alpha=False)
 oi.colorspace_settings.name = "Non-Color"
 oi.pixels.foreach_set(orm.ravel())
 imgs = {"basecolor": base, "normal": nor, "orm": oi}
-if GUN == "raygun": # the green glass is lit from within
+if GUN in RAYLIKE: # the glass is lit from within: green (the ray gun), blue (the Coil), cyan (the Cryo-Blaster), sea green (the Tidebreaker)
 	c = full[::4, ::4, :3]
-	lit = np.clip((c[..., 1] - np.maximum(c[..., 0], c[..., 2]) - 0.16) * 6, 0, 1) * np.clip(c[..., 1] * 2 - 0.3, 0, 1)
+	r, g, b = c[..., 0], c[..., 1], c[..., 2]
+	if GUN == "raygun":
+		lit = np.clip((g - np.maximum(r, b) - 0.16) * 6, 0, 1) * np.clip(g * 2 - 0.3, 0, 1)
+	elif GUN == "coil": # (Tripo paints its core a pale ice blue: bright, and blue a little over red)
+		lit = np.clip((b - r - 0.04) * 10, 0, 1) * np.clip(b * 2.5 - 1.4, 0, 1)
+	elif GUN == "cryo": # the ice-blue glass (not the white enamel, the steel or the deep blue flash)
+		lit = np.clip((np.minimum(g, b) - r - 0.1) * 6, 0, 1) * np.clip((np.minimum(g, b) - 0.72) * 6, 0, 1)
+	else: # the Tidebreaker's bright sea glass (not the duller verdigris of its barrel)
+		lit = np.clip((np.minimum(g, b) - r - 0.28) * 6, 0, 1) * np.clip((np.minimum(g, b) - 0.8) * 9, 0, 1)
 	px = np.ones((*lit.shape, 4), np.float32)
 	px[..., :3] = c * lit[..., None]
+	GLOW = {"coil": (0.32, 0.6, 1.0), "cryo": (0.45, 0.92, 1.0), "tide": (0.25, 1.0, 0.82)} # they glow stronger than they are painted
+	if GUN in GLOW:
+		px[..., :3] = np.array(GLOW[GUN], np.float32) * lit[..., None]
 	log("glass", round(float(lit.mean()) * 100, 2), "% of the picture")
 	ei = bpy.data.images.new("glow", lit.shape[1], lit.shape[0], alpha=False)
 	ei.pixels.foreach_set(px.ravel())

@@ -31,10 +31,12 @@ const SALE := 30.0 # s the crate costs next to nothing (Clearance sale)...
 const SALE_PRICE := 10 # ...this
 const ROLLS := Vector2i(5, 9) # (1.33.0) the crate moves on after so many rolls, on the maps that give it other spots
 const TWICE := 2500 # a second forging: the gun's rounds shock
+const WONDER_ODDS := 0.09 # (1.33.0) the crate's chance of the map's wonder weapon
 const SONG_WAIT := Vector2(30.0, 75.0) # s between two songs of the drink machines...
 const SONG_NEAR := 13.0 # ...and somebody has to be this near to one
 const WOODS := [Color(0.56, 0.42, 0.27), Color(0.46, 0.34, 0.22), Color(0.62, 0.50, 0.35)]
 
+var _box_turn := -1 # (the --box test hook's turn)
 var horde: Horde
 var open := 0 # synced, bits: the ways that are free
 var insta := 0 # synced: s one shot is enough
@@ -518,13 +520,18 @@ func _free_way(i: int) -> void:
 func _roll(p: Node) -> void:
 	_box_t = 0.0
 	var gun := Arsenal.any([p.gun_a, p.gun_b])
+	var wonder := int(HordePlan.kit(horde.fight.game.map_id).get("wonder", -1)) # (1.33.0) the map's wonder weapon, now and then
+	if wonder >= 0 and wonder != p.gun_a and wonder != p.gun_b and (not _thirds.has(p.peer_id) or int(_thirds[p.peer_id][0]) != wonder) and randf() < WONDER_ODDS:
+		gun = wonder
 	_rolls -= 1
 	if _rolls <= 0 and sale == 0 and (HordePlan.kit(horde.fight.game.map_id).get("crates", []) as Array).size() > 1 and not Net.args.has("box"): # (1.33.0)
 		box = PackedInt32Array([p.peer_id, -2, 0, 0])
 		return
-	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called
-		gun = maxi(Arsenal.called(str(Net.args["box"])), 0)
-	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work)
+	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called (1.33.0: --box=coil,cryo,tide takes turns)
+		var names := str(Net.args["box"]).split(",")
+		_box_turn += 1
+		gun = maxi(Arsenal.called(names[_box_turn % names.size()]), 0)
+	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08 or Net.args.has("box-forged")), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work; --box-forged: always, a test hook)
 
 
 ## (1.33.0) Server: the drink is gone (they went down): so is the gun on their back.

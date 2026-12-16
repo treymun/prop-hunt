@@ -27,6 +27,8 @@ const PDW := 13
 const DOUBLE := 14
 const MPISTOL := 15
 const CANNON := 16
+const COIL := 17 # (1.33.0: the wonder weapons, on the ray gun's frame)
+const TIDE := 19
 const FOV := 54.0 # degrees, upright
 ## Guns held by the wrist of the stock (no pistol grip): how far out and up the right elbow goes (ViewArms.reach).
 static var WING: Dictionary = GunBook.keyed("VIEW", "wing")
@@ -393,10 +395,10 @@ func fired() -> void:
 	_punch.v += Vector3(hit[0], randf_range(-1.0, 1.0) * float(hit[1]), randf_range(-1.0, 1.0) * float(hit[2])) * (1.0 - aim * 0.35) * 40.0
 	_since = 0.0
 	_closed = 0.0
-	_heat += [1.0, 4.0, 5.0, 1.2, 0.8, 0.9, 2.6, 1.0, 4.0, 2.6, 0.0, 0.9, 2.4, 0.8, 4.5, 1.0, 3.6][i]
+	_heat += [1.0, 4.0, 5.0, 1.2, 0.8, 0.9, 2.6, 1.0, 4.0, 2.6, 0.0, 0.9, 2.4, 0.8, 4.5, 1.0, 3.6, 0.0, 0.0, 0.0][i]
 	if Arsenal.act(i) != "":
 		_work = 0.0
-	if i != MAGNUM and i != RAYGUN and i != DOUBLE: # (they keep their brass until they are loaded, the ray gun has none)
+	if i != MAGNUM and not Arsenal.is_ray(i) and i != DOUBLE: # (they keep their brass until they are loaded, the ray guns have none)
 		cases.append([[0.015, 0.22, 0.46, 0.012, 0.010, 0.012, 0.020, 0.012, 0.0, 0.020, 0.0, 0.012, 0.020, 0.010, 0.0, 0.012, 0.012][i], i])
 	_light_flash(i)
 
@@ -718,7 +720,7 @@ func _action() -> Array:
 			elif _out == MAGNUM: # the brass goes out with a push, and it snaps shut
 				moves.append([Vector3(0, -0.012, 0.004) * _bump(_act_t, 0.40, 0.12), Vector3(4.0, 0, 0) * _bump(_act_t, 0.40, 0.12)])
 				moves.append([Vector3(0.004, 0.004, 0) * _bump(_act_t, 1.395, 0.14), Vector3(0, 0, 5.0) * _bump(_act_t, 1.395, 0.14)])
-			elif _out == RAYGUN: # it wakes up again
+			elif Arsenal.is_ray(_out): # it wakes up again
 				moves.append([Vector3(0, 0.0015, 0) * sin(_act_t * 150.0) * _bump(_act_t, 1.42, 0.40), Vector3(0.5, 0.2, 0.6) * sin(_act_t * 170.0) * _bump(_act_t, 1.42, 0.40)])
 		"inspect":
 			moves.append(_key(INSPECT, _act_t))
@@ -796,7 +798,7 @@ func _off_trigger() -> PackedFloat32Array:
 	var f := HunterBody.fingers(str(HunterBody.HOLD[_out]) + "_right").duplicate()
 	f[5] = -7.0 if _out == SHOTGUN else -9.0
 	f[6] = 2.0
-	f[7] = [-7.0, -6.0, -4.0, -6.0, -7.0, -7.0, -5.0, -7.0, -6.0, -7.0, -6.0, -7.0, -5.0, -7.0, -6.0, -6.0, -6.0][_out]
+	f[7] = [-7.0, -6.0, -4.0, -6.0, -7.0, -7.0, -5.0, -7.0, -6.0, -7.0, -6.0, -7.0, -5.0, -7.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0][_out]
 	f[8] = 9.0
 	f[9] = 5.0
 	return f
@@ -925,11 +927,11 @@ func _show_flash(on: bool) -> void:
 func _light_flash(i: int) -> void:
 	if Fx.off():
 		return
-	_flash_left = [0.034, 0.050, 0.055, 0.036, 0.028, 0.030, 0.046, 0.032, 0.054, 0.044, 0.060, 0.030, 0.048, 0.028, 0.058, 0.034, 0.056][i]
+	_flash_left = [0.034, 0.050, 0.055, 0.036, 0.028, 0.030, 0.046, 0.032, 0.054, 0.044, 0.060, 0.030, 0.048, 0.028, 0.058, 0.034, 0.056, 0.070, 0.040, 0.080][i]
 	for f in _flash:
-		(f.material_override as StandardMaterial3D).albedo_texture = Fx.tex("star%d" % (randi() % 4))
-		(f.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.62) if i != RAYGUN else (Color(0.95, 0.40, 1.0) if better else Color(0.40, 1.0, 0.35))
-	var big: float = [0.24, 0.46, 0.44, 0.22, 0.19, 0.22, 0.34, 0.27, 0.42, 0.40, 0.30, 0.22, 0.36, 0.19, 0.50, 0.24, 0.44][i] * randf_range(0.8, 1.2) * lerpf(1.0, 0.55, aim)
+		(f.material_override as StandardMaterial3D).albedo_texture = Fx.tex(("wstar%d" if Arsenal.wonder(i) else "star%d") % (randi() % 4)) # (a wonder weapon's flash is its own colour)
+		(f.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.86, 0.62) if not Arsenal.is_ray(i) else (Arsenal.ray_color(i, better))
+	var big: float = [0.24, 0.46, 0.44, 0.22, 0.19, 0.22, 0.34, 0.27, 0.42, 0.40, 0.30, 0.22, 0.36, 0.19, 0.50, 0.24, 0.44, 0.36, 0.22, 0.48][i] * randf_range(0.8, 1.2) * lerpf(1.0, 0.55, aim)
 	_flash[0].set_meta("size", Vector3(big, big, 1))
 	_flash[1].set_meta("size", Vector3(big * 0.6, big * 0.6, 1))
 	_flash[2].set_meta("size", Vector3(big * 1.5, big * 0.42, 1))
