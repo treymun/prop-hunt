@@ -1,5 +1,25 @@
 # Rules of each version's features
-Part of the project guide: start at [AGENTS.md](../AGENTS.md). Moved here from AGENTS.md in 1.31.2, as they were (newest is not always first: 1.34, 1.24, 1.30, 1.31, 1.29, 1.28, 1.27).
+Part of the project guide: start at [AGENTS.md](../AGENTS.md). Moved here from AGENTS.md in 1.31.2, as they were (newest is not always first: 1.35, 1.34, 1.24, 1.30, 1.31, 1.29, 1.28, 1.27).
+
+### Rules of the 1.35.0 features (five more score streaks, the shooter maps laid out again)
+- **The new streaks** (appended to `Streaks` lists, ids 7-11): Smoke Screen 450 (five canisters land in a wall across the way one
+  faces; `SmokeCloud` on every peer, the server too, so bots and shots see the same smoke), Shield Drone 700 (follows its owner's
+  shoulder and takes half of every hit until its 260 health is gone; one each; pops when the owner dies; `Streaks.soak` from
+  `Firefight.hurt`), Gun Run 1100 (mark a line the way one faces; a jet strafes it: 30 rounds laid down the line, each blast cast
+  down from the sky so roofs stop it), EMP 1300 (a generator charges 2.2 s, then knocks out every enemy streak in the world but
+  crates, wipes their marks and shells, and for 20 s blanks the enemy's corner map and streak cards and stops them calling any in),
+  Guard Dogs 1000 (two robot dogs on the navmesh that keep near their owner and bite enemies within 16 m; 140 health each; 45 s).
+- **Fair:** the EMP stops the enemy's streaks only, never guns or the HUD's health and ammo; the smoke is the same on Low, Medium and
+  High (`"exact"` counts). Dog bites and gun-run rounds are streak kills (they do not fill the bar).
+- New rpcs are on the Streaks node only (`_can`, `_shielded`, `_bite`, `_emped`, `_strafe`); none in net.gd. `--bot` behaviour is
+  unchanged; practice bots call the new ones in like the old ones (the gun run and mortar marks go on the nearest foes).
+- **Tools:** `tools/run_tool.gd` runs a tool that needs the game's autoloads (`-s` scripts compile before them): `godot --path .
+  -s tools/run_tool.gd -- --tool=res://tools/streak_preview.gd`; `streak_preview`, `streak_icons` (`--only=7,8`) and `streak_reel`
+  go through it. Smoke scenario ST also calls in all five new ones.
+- **Shooter maps** (Old Town Plaza, Cargo Dockyard: Bomb, Counter-Strike flow; Skyline Deck, Sawmill Crossing: team fights, CoD flow):
+  each site has three ways in (its main, a short or connector from mid, the defenders' own), chokes are doors and gaps with
+  corners, not long straight streets; defenders still reach both sites first (`tools/bomb_sites.gd`). Room names that overlap
+  go most specific first (`MapBuilder.room_at` takes the first that holds a spot).
 
 ### Rules of the 1.34.0 features (score streaks)
 - **Where:** Team Deathmatch, Free for All and Hold the Room only (`Streaks.on_in`), and only while the match rule `streaks` is on (in the
