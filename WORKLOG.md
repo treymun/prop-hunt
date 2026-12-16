@@ -2530,3 +2530,5 @@ sense and fix them. Be very thourough". Every room of maps 6-12 toured and photo
   oak beams. **Dockyard**: the gate's guard booth (door, windows, sill, lamp, sign), the pump houses' doors and vents, the harbour
   master's lockers, cabinets, tide board, screens and lamps. **Manor**: the crypt's two pedestals moulded. **Skyline**: the plain
   white block on the helipad is the fire point.
+Checked: map check OK (maps 6-12, one sign turned round after the first run), nav rebaked 6-10, z-fight 0.00 m2 on 6-12, spawn,
+perch and dress checks OK, smoke MC,O,GN,H,I,J,K,A,B passed (GN after the Dockyard's rebake), re-photographed every fix.
