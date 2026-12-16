@@ -738,6 +738,8 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 				game.tumble.shot(c, r["at"], way * Tumble.BULLET * (0.4 if many else 1.0))
 		stuff.append(what)
 	_fx.rpc(p.peer_id, gun, ends, normals, stuff)
+	if horde.quest != null and horde._on():
+		horde.quest.shot(p, origin, ends) # (1.33.0, Harbor) the shooting gallery's targets
 	for v: Node in struck:
 		var s: Array = struck[v]
 		hurt(v, p, s[0], {"gun": gun, "head": s[1], "at": s[2], "dir": dir, "power": float(g["power"]), "far": origin.distance_to(s[2])})

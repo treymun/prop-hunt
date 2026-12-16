@@ -24,6 +24,8 @@ var _power_k := -1.0 # (1.33.0) the maps made for it: 0 = backup lighting, 1 = t
 var _tint_k := 0.0 # ...and the special round's light
 var _amb_base := Color.WHITE
 var _fog_base := Color.WHITE
+var _fog_d := 0.0 # (1.33.0) the map's own fog
+var _fog_on := false
 
 
 func step(delta: float, game: Node, on: bool) -> void:
@@ -59,6 +61,10 @@ func step(delta: float, game: Node, on: bool) -> void:
 		_tint_k = move_toward(_tint_k, 1.0 if hz.frenzy and hz.rest == 0 else 0.0, delta / 2.0)
 		var tint: Color = HordePlan.kit(game.map_id).get("special_light", Color.WHITE)
 		_env.ambient_light_color = _amb_base.lerp(tint, 0.6 * _tint_k)
+		var thick := float(HordePlan.kit(game.map_id).get("special_fog", 0.0)) # (Harbor) the siren fog rolls in thick
+		if thick > 0.0:
+			_env.fog_enabled = _fog_on or _tint_k > 0.0
+			_env.fog_density = lerpf(_fog_d, thick, _tint_k)
 		if _env.fog_enabled:
 			_env.fog_light_color = _fog_base.lerp(tint, 0.6 * _tint_k)
 	_made = _base.x * lerpf(1.0, dark, s)
@@ -95,6 +101,9 @@ func step(delta: float, game: Node, on: bool) -> void:
 		_env.ambient_light_energy = _base.z
 		_env.ambient_light_color = _amb_base
 		_env.fog_light_color = _fog_base
+		if float(HordePlan.kit(game.map_id).get("special_fog", 0.0)) > 0.0:
+			_env.fog_density = _fog_d
+			_env.fog_enabled = _fog_on
 		_drop(game)
 
 
@@ -168,6 +177,8 @@ func _take(map: Node) -> void:
 	if _env != null:
 		_amb_base = _env.ambient_light_color
 		_fog_base = _env.fog_light_color
+		_fog_d = _env.fog_density
+		_fog_on = _env.fog_enabled
 	_power_k = -1.0
 	_tint_k = 0.0
 	for l: OmniLight3D in map.find_children("*", "OmniLight3D", true, false):

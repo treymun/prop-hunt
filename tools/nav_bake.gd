@@ -82,7 +82,7 @@ func _spots(m: int) -> PackedVector3Array:
 	var nav := world.navigation_map
 	var home := NavigationServer3D.map_get_closest_point(nav, (d["hunter_spawn"] as Vector3) - Vector3.UP)
 	var found: Array = []
-	var half := 31.0
+	var half := float(d.get("spot_half", 31.0)) # (1.33.0) the bigger maps reach further
 	var levels := [0.0, 4.4] if m == 2 else [0.0]
 	for level: float in levels:
 		var x := -half

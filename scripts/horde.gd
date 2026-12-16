@@ -1080,14 +1080,15 @@ func _smash(z: Beast, people: Array) -> void:
 	_landed.rpc(at, true)
 	if z.kind >= ZombieBody.FIRST_CLIP and randf() < 0.45: # (1.33.0) a map's boss smashes the machine it slams beside
 		quest.slam(at)
+	var reach := 2.5 if z.kind != ZombieBody.K.DIVER else 5.0 # (1.33.0) the Deep-Sea Diver's anchor sends a shockwave along the boards
 	for p in people:
 		var d: Vector3 = p.global_position - at
 		var far := Vector2(d.x, d.z).length()
-		if far < 2.5 and d.y < 1.2 and d.y > -1.5:
-			var dmg := quest.shield_takes(p, z.at, roundi(lerpf(75.0, 35.0, far / 2.5)))
+		if far < reach and d.y < 1.2 and d.y > -1.5:
+			var dmg := quest.shield_takes(p, z.at, roundi(lerpf(75.0, 35.0, far / reach)))
 			if dmg > 0:
 				fight.hurt(p, null, _claws(dmg), {"dir": Vector3(d.x, 0, d.z).normalized(), "how": "claw", "gun": -1})
-			_shoved.rpc_id(p.peer_id, (p.global_position - z.at).slide(Vector3.UP).normalized() * 10.0)
+			_shoved.rpc_id(p.peer_id, (p.global_position - z.at).slide(Vector3.UP).normalized() * (10.0 if reach < 3.0 else 14.0))
 
 
 ## (1.33.0) Close to its prey with one of its own in the way: it steps round, to the side with more room, so they close in from all

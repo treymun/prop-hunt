@@ -1707,6 +1707,9 @@ func _powered(who: String) -> void:
 	_show_power()
 	if _breaker != null:
 		Sfx.play_at(game, "breaker", _breaker.global_position, 0.0, 9.0)
+	var noise := str(HordePlan.kit(game.map_id).get("power", {}).get("sound", "")) # (one of: generator) (Harbor: the generator cranks up)
+	if noise != "" and _breaker != null:
+		Sfx.play_at(game, noise, _breaker.global_position, 4.0, 40.0)
 	Sfx.play_voice(game, "vo_zz_power", 0.8)
 	if game.hud:
 		game.hud.fight.banner("%s turned the power on" % who, UiTheme.FLUORO)

@@ -28,7 +28,9 @@ const S_TURRET_Y := 23
 const S_TURRET_Z := 24
 const S_TURRET_BY := 25 # the peer carrying it (0 = nobody, -1 = used this wave)
 const S_SWITCH := 26 # (Metro) bits: the track switches thrown
-const COUNT := 27
+const S_STALL := 27 # (Harbor) s of the shooting gallery's round left
+const S_STALL_HIT := 28 # bits: its targets knocked down this round
+const COUNT := 29
 
 const REACH := 1.7 # m to use something
 const SHIELD_HP := 1500
@@ -45,8 +47,12 @@ const TURRET_EVERY := 0.11 # s between its shots
 const PUDDLE_EVERY := 2.5 # s (the Hazmat boss) between the burning puddles it leaves
 const PUDDLE_LASTS := 6.0
 const PUDDLE_R := 1.6
+const STALL_TIME := 20 # s (Harbor) a round of the shooting gallery
+const STALL_PAY := 50 # points a target
+const STALL_ALL := 500 # more for all of them
+const STALL_REACH := 0.3 # m: a shot this close to a target knocks it down
 
-enum {POWER, PART, BENCH, TRAP, LOG, SONG, BELL, HEART, SHUTTLE, LIFT, SWITCH}
+enum {POWER, PART, BENCH, TRAP, LOG, SONG, BELL, HEART, SHUTTLE, LIFT, SWITCH, STALL}
 
 var horde: Horde
 var state := PackedInt32Array() # synced
@@ -105,6 +111,17 @@ var _steam_t := 0.0
 var _bolt_t := 0.0
 var _backs := {} # peer -> the shield node on their back
 var _souls: Array = [] # [node, from, to, s]
+var _stall_t := 0.0 # (Harbor) s into the shooting gallery's round (server and every screen)
+var _stall_sec := 0.0 # (server) the round's second
+var _targets: Array = [] # (every screen) the gallery's targets
+var _carousel: Node3D # (Harbor) the carousel trap's model...
+var _spin := 0.0 # ...and how fast it turns
+var _trap_snd := [0.0, 0.0] # s until a running trap's sound plays again
+var _beam: Node3D # (Harbor) the lighthouse beam's turning head
+var _beam_light: SpotLight3D
+var _beam_glow: OmniLight3D
+var _beam_k := 0.0
+var _cable: MeshInstance3D
 
 
 func kit() -> Dictionary:
@@ -151,7 +168,7 @@ func lanterns_full() -> bool:
 	var q: Dictionary = kit().get("forge_quest", {})
 	if q.is_empty():
 		return true
-	if str(q.get("kind", "lanterns")) == "lift": # (Metro) the lift is down (or a rule opened every door)
+	if str(q.get("kind", "lanterns")) in ["lift", "beam"]: # (Metro) the lift is down, (Harbor) the beam is lit (or a rule opened every door)
 		return get_at(S_LIFT) >= 99 or horde.shop.is_open(int(q["door"]))
 	for i in (q["at"] as Array).size():
 		if get_at(S_SOUL + i) < int(q["kills"]):
@@ -192,6 +209,7 @@ func tick(delta: float) -> void:
 	_ride(delta)
 	_turret_fire(delta)
 	_hazmat(delta)
+	_stall(delta)
 	if Net.args.has("quest-test"):
 		_test(delta)
 	if get_at(S_SONG_T) > 0:
@@ -364,6 +382,8 @@ func _ride(delta: float) -> void:
 	var at := a.lerp(b, _ease(1.0 - _ride_left / ride))
 	var along := (b - a).normalized()
 	for z: Horde.Beast in horde.beasts.values():
+		if not bool(sh.get("mow", true)):
+			break
 		if z.state in Horde.AWAY or z.hp <= 0:
 			continue
 		var d := z.at - at
@@ -376,6 +396,54 @@ func _ride(delta: float) -> void:
 	if state[S_RIDE] <= 0:
 		state[S_STOP] = 1 - _ride_from
 		print("[PH] horde: the shuttle is at stop %d" % state[S_STOP])
+
+
+## (Harbor) The shooting gallery's round: its seconds, then what it paid.
+func _stall(delta: float) -> void:
+	if get_at(S_STALL) <= 0:
+		return
+	_stall_t += delta
+	_stall_sec += delta
+	if _stall_sec < 1.0:
+		return
+	_stall_sec = 0.0
+	state[S_STALL] -= 1
+	if state[S_STALL] <= 0:
+		var n := 0
+		for i in (kit()["stall"]["targets"] as Array).size():
+			n += int(get_at(S_STALL_HIT) & (1 << i) != 0)
+		_stall_over.rpc(n)
+		print("[PH] horde: the shooting gallery's round is over (%d down)" % n)
+
+
+## Where target `i` of the gallery is `t` s into a round (every screen works it out the same way).
+func target_at(i: int, t: float) -> Vector3:
+	var st: Dictionary = kit()["stall"]
+	var base: Vector3 = st["targets"][i]
+	var along: Vector3 = st.get("along", Vector3.RIGHT)
+	return base + along * sin(t * (1.1 + 0.3 * (i % 3)) + i * 1.7) * float(st.get("swing", 0.8))
+
+
+## Server (Firefight.shot): a shot went from `from` to each of `ends`: does it knock a target of the gallery down?
+func shot(p: Node, from: Vector3, ends: PackedVector3Array) -> void:
+	if state.size() < COUNT or get_at(S_STALL) <= 0:
+		return
+	var targets: Array = kit()["stall"]["targets"]
+	for to: Vector3 in ends:
+		for i in targets.size():
+			if get_at(S_STALL_HIT) & (1 << i) != 0:
+				continue
+			var at := target_at(i, _stall_t)
+			if at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, to)) > STALL_REACH:
+				continue
+			state[S_STALL_HIT] |= 1 << i
+			var all := get_at(S_STALL_HIT) == (1 << targets.size()) - 1
+			var got := horde._pay(p, STALL_PAY + (STALL_ALL if all else 0))
+			_stall_hit.rpc(i, p.display_name, got, all)
+			if all:
+				state[S_STALL] = 0
+				print("[PH] horde: %s knocks every target down" % p.display_name)
+			break
 
 
 ## Test hook (--quest-test): goes through a map's power, forge lift, shuttle, turret and main quest by itself, a few seconds apart.
@@ -397,8 +465,11 @@ func _test(delta: float) -> void:
 				state[S_LOCKDOWN] = LOCKDOWN
 				_lock_by = "Test"
 				_breaker_thrown.rpc(1, "Test", true)
+			elif k.has("power") and horde.shop.power != 1: # (Harbor) one switch: the power is on
+				horde.shop.power = 1
+				horde.shop._powered.rpc("Test")
 		2:
-			if str(k.get("forge_quest", {}).get("kind", "")) == "lift" and horde.shop.power == 1:
+			if str(k.get("forge_quest", {}).get("kind", "")) in ["lift", "beam"] and horde.shop.power == 1:
 				state[S_LIFT] = LIFT_DOWN
 				_lift_call.rpc("Test")
 		3:
@@ -421,6 +492,14 @@ func _test(delta: float) -> void:
 				_turret_owner = p.peer_id
 				_turret_wave = horde.wave
 				_turret_up.rpc(where, "Test")
+			for i in mini((k.get("traps", []) as Array).size(), 2): # every trap once
+				_trap_t[i] = float(k["traps"][i]["lasts"])
+				_trap_on.rpc(i)
+			if k.has("stall"): # a round of the shooting gallery
+				state[S_STALL] = STALL_TIME
+				state[S_STALL_HIT] = 0
+				_stall_t = 0.0
+				_stall_on.rpc("Test")
 		5:
 			state[S_BELLS] = 7
 			state[S_SWITCH] = (1 << (k.get("quest", {}).get("switches", []) as Array).size()) - 1
@@ -615,6 +694,8 @@ func _spots() -> Array:
 	var fq: Dictionary = k.get("forge_quest", {})
 	if fq.has("console"):
 		out.append([LIFT, 0, (fq["console"][0] as Vector3) + Vector3.UP * 1.0])
+	if k.has("stall"):
+		out.append([STALL, 0, k["stall"]["at"]])
 	return out
 
 
@@ -710,24 +791,26 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			return [0, "Pick up a %s" % str(k["quest"].get("item", "handbell")), true]
 		SWITCH:
 			var q: Dictionary = k["quest"]
+			var sw := str(q.get("switch_name", "track switch"))
 			if get_at(S_SWITCH) & (1 << i) != 0:
-				return [0, "The track switch is thrown", false]
+				return [0, str(q.get("switch_done", "The %s is thrown" % sw)), false]
 			var fuses := get_at(S_BELLS)
 			var got := (fuses & 1) + (fuses >> 1 & 1) + (fuses >> 2 & 1)
 			if got < 3:
-				return [0, "A track switch: its box wants 3 %ss (%d found)" % [q.get("item", "fuse"), got], false]
+				return [0, "%s: it wants 3 %ss (%d found)" % [sw.capitalize(), q.get("item", "fuse"), got], false]
 			if not power:
-				return [0, "A track switch: no power yet", false]
-			return [0, "Throw the track switch", true]
+				return [0, "%s: no power yet" % sw.capitalize(), false]
+			return [0, str(q.get("switch_use", "Throw the %s" % sw)), true]
 		SHUTTLE:
 			var sh: Dictionary = k["shuttle"]
+			var noun := str(sh.get("noun", "shuttle"))
 			if not power:
-				return [0, "The shuttle: no power yet", false]
+				return [0, "The %s: no power yet" % noun, false]
 			if get_at(S_RIDE) > 0:
-				return [0, "The shuttle is running", false]
+				return [0, "The %s is running" % noun, false]
 			if get_at(S_STOP) != i:
-				return [0, "Call the shuttle", true]
-			return [int(sh.get("price", 500)), "Ride the shuttle to %s" % str(sh["names"][1 - i]), true]
+				return [0, "Call the %s" % noun, true]
+			return [int(sh.get("price", 500)), "Ride the %s to %s" % [noun, str(sh["names"][1 - i])], true]
 		LIFT:
 			var fq: Dictionary = k["forge_quest"]
 			if lanterns_full():
@@ -735,13 +818,23 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			if not power:
 				return [0, "%s: no power yet" % fq["console"][2], false]
 			if get_at(S_LIFT) > 0:
-				return [0, "The lift is coming down: %d s" % get_at(S_LIFT), false]
-			return [0, "Bring the freight lift down", true]
+				return [0, str(fq.get("busy", "The lift is coming down: %d s")) % get_at(S_LIFT), false]
+			return [0, str(fq.get("use", "Bring the freight lift down")), true]
+		STALL:
+			var st: Dictionary = k["stall"]
+			if not power:
+				return [0, "%s: no power yet" % st.get("name", "The shooting gallery"), false]
+			if get_at(S_STALL) > 0:
+				var down := 0
+				for b in (st["targets"] as Array).size():
+					down += int(get_at(S_STALL_HIT) & (1 << b) != 0)
+				return [0, "%s: %d s, %d of %d down" % [st.get("name", "The shooting gallery"), get_at(S_STALL), down, (st["targets"] as Array).size()], false]
+			return [int(st.get("price", 250)), "%s: %d s, %d a target" % [st.get("name", "The shooting gallery"), STALL_TIME, STALL_PAY], true]
 		HEART:
 			var q: Dictionary = k["quest"]
 			match get_at(S_STAGE):
 				1:
-					return [0, "Hold out at the belltower: %d s" % get_at(S_HOLD), false]
+					return [0, str(q.get("hold_hud", "Hold out at the belltower: %d s")) % get_at(S_HOLD), false]
 				2:
 					return [0, "", false]
 			var bells := get_at(S_BELLS)
@@ -750,7 +843,7 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				return [0, "%s: %d of 3 %ss" % [q["name"], have, q.get("item", "handbell")], false]
 			var sw: Array = q.get("switches", [])
 			if not sw.is_empty() and get_at(S_SWITCH) != (1 << sw.size()) - 1:
-				return [0, "%s: throw the track switches first" % q["name"], false]
+				return [0, "%s: %s first" % [q["name"], str(q.get("switch_first", "throw the track switches"))], false]
 			if not power:
 				return [0, "%s: no power yet" % q["name"], false]
 			if horde.rest > 0:
@@ -888,6 +981,13 @@ func _use(kind: int, i: int) -> void:
 			_lift_t = 0.0
 			_lift_call.rpc(p.display_name)
 			print("[PH] horde: %s calls the forge's lift" % p.display_name)
+		STALL:
+			state[S_STALL] = STALL_TIME
+			state[S_STALL_HIT] = 0
+			_stall_t = 0.0
+			_stall_sec = 0.0
+			_stall_on.rpc(p.display_name)
+			print("[PH] horde: %s plays the shooting gallery" % p.display_name)
 
 
 ## (Metro) Owner -> server: set the turret we carry down before us.
@@ -978,10 +1078,11 @@ func _breaker_thrown(i: int, who: String, last: bool) -> void:
 @rpc("authority", "call_local", "reliable")
 func _lift_call(who: String) -> void:
 	var q: Dictionary = kit()["forge_quest"]
-	var cage: Vector3 = q["cage"]
-	Sfx.play_at(horde.fight.game, "lift", cage, 4.0, 30.0)
+	var cage: Vector3 = q.get("cage", q.get("lamp", Vector3.ZERO))
+	var noise := str(q.get("call_sound", "lift")) # (one of: lift, beam_on)
+	Sfx.play_at(horde.fight.game, noise, cage, 4.0, 40.0)
 	if horde.fight.game.hud:
-		horde.fight.game.hud.fight.banner("%s called the freight lift down" % who, Color(0.62, 0.3, 1.0))
+		horde.fight.game.hud.fight.banner(str(q.get("call", "%s called the freight lift down")) % who, Color(0.62, 0.3, 1.0))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -998,7 +1099,7 @@ func _ride_go(from: int, empty: bool) -> void:
 		_riding = true
 		_ride_off = me.global_position - _car_from
 	if game.hud and not empty:
-		game.hud.fight.banner("The shuttle leaves for %s" % str(sh["names"][1 - from]), Color(1.0, 0.8, 0.2))
+		game.hud.fight.banner("The %s leaves for %s" % [str(sh.get("noun", "shuttle")), str(sh["names"][1 - from])], Color(1.0, 0.8, 0.2))
 
 
 ## Is `at` on the shuttle standing at `stop`?
@@ -1006,7 +1107,38 @@ func _on_car(at: Vector3, stop: Vector3) -> bool:
 	var sh: Dictionary = kit()["shuttle"]
 	var along := ((sh["stops"][1] as Vector3) - (sh["stops"][0] as Vector3)).normalized()
 	var d := at - stop
-	return absf(d.dot(along)) < 4.6 and absf(d.cross(along).y) < 1.9 and absf(d.y) < 1.5
+	var flat := Vector3(along.x, 0, along.z).normalized()
+	return absf(d.dot(flat)) < float(sh.get("half", 4.6)) and absf(d.cross(flat).y) < float(sh.get("wide", 1.9)) and absf(d.y) < 1.5
+
+
+@rpc("authority", "call_local", "reliable")
+func _stall_on(who: String) -> void:
+	_stall_t = 0.0
+	var st: Dictionary = kit()["stall"]
+	var booth: Vector3 = st["at"]
+	Sfx.play_at(horde.fight.game, "toy_bell", booth, 2.0, 20.0)
+	if horde.fight.game.hud:
+		horde.fight.game.hud.fight.banner("%s steps up to the shooting gallery" % who, Color(1.0, 0.75, 0.3))
+
+
+@rpc("authority", "call_local", "reliable")
+func _stall_hit(i: int, who: String, got: int, all: bool) -> void:
+	var at := target_at(i, _stall_t)
+	Sfx.play_at(horde.fight.game, "stall_hit", at, 2.0, 25.0)
+	var game: Node = horde.fight.game
+	if game.hud and all:
+		game.hud.fight.banner("%s knocks every target down: +%d" % [who, got], Color(1.0, 0.85, 0.3))
+	elif game.hud and game.local_player() != null and game.local_player().display_name == who:
+		game.hud.fight.medal("Target down", got)
+
+
+@rpc("authority", "call_local", "reliable")
+func _stall_over(n: int) -> void:
+	var st: Dictionary = kit()["stall"]
+	var booth: Vector3 = st["at"]
+	Sfx.play_at(horde.fight.game, "toy_bell", booth, -2.0, 20.0)
+	if horde.fight.game.hud:
+		horde.fight.game.hud.fight.banner("The shooting gallery: %d of %d down" % [n, (st["targets"] as Array).size()], Color(1.0, 0.75, 0.3))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1175,6 +1307,13 @@ func _trap_on(i: int) -> void:
 		Sfx.play_at(game, "steam", mid, 4.0, 22.0)
 	elif str(t["kind"]) == "rail":
 		Sfx.play_at(game, "rail_arc", mid, 4.0, 26.0)
+	elif str(t["kind"]) == "carousel":
+		Sfx.play_at(game, "carousel", mid, 4.0, 30.0)
+		_trap_snd[i] = 4.4
+	elif str(t["kind"]) == "foghorn":
+		Sfx.play_at(game, "foghorn", t.get("horn", mid), 6.0, 60.0)
+		_trap_snd[i] = 3.2
+		_blast(t)
 	else:
 		Sfx.play_at(game, "flash_ring", mid, -2.0, 12.0)
 
@@ -1280,6 +1419,7 @@ func _process(delta: float) -> void:
 	_look_backs()
 	_look_power(delta)
 	_look_metro(delta)
+	_look_harbor(delta)
 	for s: Array in _souls.duplicate():
 		s[3] = float(s[3]) + delta
 		var k := clampf(float(s[3]) / SOUL_FLIGHT, 0.0, 1.0)
@@ -1509,8 +1649,9 @@ func _look_metro(delta: float) -> void:
 		if arm != null:
 			arm.rotation.z = lerpf(arm.rotation.z, -0.7 if thrown else 0.7, 1.0 - exp(-delta * 8.0))
 	for h: AudioStreamPlayer3D in _hums:
-		if h.playing != (horde.shop.power == 1):
-			h.playing = horde.shop.power == 1
+		var on := horde.shop.power == 1 or bool(h.get_meta("always", false))
+		if h.playing != on:
+			h.playing = on
 	var traps: Array = k.get("traps", [])
 	for i in mini(traps.size(), 2):
 		if str(traps[i]["kind"]) == "steam" and get_at(S_TRAP + i * 2) > 0 and not Fx.off():
@@ -1548,6 +1689,14 @@ func _clear() -> void:
 	_turret_head = null
 	_lift_node = null
 	_lift_y = 1.0
+	_targets.clear()
+	_carousel = null
+	_spin = 0.0
+	_beam = null
+	_beam_light = null
+	_beam_glow = null
+	_beam_k = 0.0
+	_cable = null
 	if _chandelier != null and is_instance_valid(_chandelier):
 		_chandelier.position.y = _chandelier_y
 	_chandelier = null
@@ -1586,6 +1735,7 @@ func _build() -> void:
 		a.max_distance = 40.0
 		add_child(a)
 		a.global_position = h[0]
+		a.set_meta("always", h.size() > 3 and bool(h[3])) # (Harbor) the sea, with the power or without it
 		_hums.append(a)
 	var q: Dictionary = k.get("forge_quest", {})
 	if not q.is_empty():
@@ -1593,7 +1743,8 @@ func _build() -> void:
 			_make_lantern(i, q["at"][i], md)
 		if q.has("console"):
 			_make_console(q["console"][0], float(q["console"][1]), str(q["console"][2]).to_upper(), Color(0.62, 0.3, 1.0))
-			_make_cage(q["cage"])
+			if q.has("cage"):
+				_make_cage(q["cage"])
 	if k.has("build"):
 		var b: Dictionary = k["build"]
 		var parts: Array = b["parts"]
@@ -1620,6 +1771,8 @@ func _build() -> void:
 					_plate_part(n)
 				"strap":
 					_strap_part(n)
+				"ring":
+					_ring_part(n)
 			n.add_child(_pick_glow(Color(0.35, 0.95, 1.0)))
 			_nodes["part:%d" % i] = n
 		var bench := Node3D.new()
@@ -1698,11 +1851,26 @@ func _build() -> void:
 			_make_track_switch(i, qq["switches"][i], md)
 	if k.has("shuttle"):
 		var sh: Dictionary = k["shuttle"]
-		_make_car(sh)
+		if str(sh.get("kind", "car")) == "pulley":
+			_make_pulley(sh)
+		else:
+			_make_car(sh)
 		for i in (sh["consoles"] as Array).size():
-			_make_console(sh["consoles"][i][0], float(sh["consoles"][i][1]), "SHUTTLE", Color(1.0, 0.8, 0.2))
+			_make_console(sh["consoles"][i][0], float(sh["consoles"][i][1]), str(sh.get("noun", "shuttle")).to_upper(), Color(1.0, 0.8, 0.2))
+	if k.has("stall"):
+		for i in (k["stall"]["targets"] as Array).size():
+			var tg := _make_target(i)
+			add_child(tg)
+			tg.global_position = target_at(i, 0.0)
+			tg.rotation.y = float(k["stall"].get("yaw", 0.0))
+			tg.visible = false
+			_targets.append(tg)
 	var models := game._map.get_node_or_null("Models") as Node3D
 	if models != null:
+		_carousel = models.get_node_or_null("TrapCarousel") as Node3D
+		var lamp := models.get_node_or_null("BeamLamp") as Node3D
+		if lamp != null:
+			_make_beam(lamp)
 		_chandelier = models.get_node_or_null("TrapChandelier") as Node3D
 		if _chandelier != null:
 			_chandelier_y = _chandelier.position.y
@@ -1904,12 +2072,45 @@ func _shield_look(ghost := false) -> Node3D:
 		for x: float in [-0.24, 0.24]:
 			for y: float in [-0.36, 0.36]:
 				_bit(Vector3(0.025, 0.025, 0.015), Vector3(x, y, -0.02), rim, n)
+		var own := str(kit().get("build", {}).get("model", ""))
+		if own != "": # (Harbor) a shield of its own: the model in place of the iron plate's front
+			var sm := _glb(str(kit().get("models", "")) + own + ".glb")
+			if sm != null:
+				for c in n.get_children():
+					c.queue_free()
+				sm.position = Vector3(0, -0.43, 0)
+				sm.scale = Vector3.ONE * 0.86
+				n.add_child(sm)
+				return n
 		var lan := _glb(str(kit().get("models", "res://assets/maps/manor/")) + "lantern.glb")
 		if lan != null:
 			lan.position = Vector3(0, 0.08, -0.07)
 			lan.scale = Vector3.ONE * 0.75
 			n.add_child(lan)
 	return n
+
+
+## (Harbor) A life ring lying flat: red and white quarters, a grab rope round it.
+func _ring_part(n: Node3D) -> void:
+	var t := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.2
+	tm.outer_radius = 0.32
+	tm.rings = 24
+	tm.ring_segments = 10
+	t.mesh = tm
+	t.material_override = Materials.surface("painted", Color(0.85, 0.12, 0.08), false)
+	t.position = Vector3(0, 0.06, 0)
+	n.add_child(t)
+	var white := Materials.surface("painted", Color(0.92, 0.92, 0.88), false)
+	for k in 4: # its white quarters
+		var band := _bit(Vector3(0.13, 0.125, 0.135), Vector3(cos(k * PI * 0.5 + 0.4) * 0.26, 0.06, sin(k * PI * 0.5 + 0.4) * 0.26), white, n)
+		band.rotation.y = -(k * PI * 0.5 + 0.4)
+	var rope := Materials.surface("fabric", Color(0.75, 0.68, 0.5), false)
+	for k in 8:
+		var a := k * PI * 0.25
+		var r := _bit(Vector3(0.2, 0.025, 0.025), Vector3(cos(a) * 0.335, 0.07, sin(a) * 0.335), rope, n)
+		r.rotation.y = -a + PI * 0.5
 
 
 func _plate_part(n: Node3D) -> void:
@@ -2101,3 +2302,162 @@ func _make_car(sh: Dictionary) -> void:
 	_car_sound.max_distance = 70.0
 	_car_sound.position = Vector3(0, 1.0, 0)
 	_car.add_child(_car_sound)
+
+
+# ------------------------------------------------------------------ (Harbor) looks
+
+
+func _look_harbor(delta: float) -> void:
+	var k := kit()
+	var game: Node = horde.fight.game
+	# the shooting gallery's targets: up and swinging through a round, knocked flat when hit
+	if k.has("stall"):
+		var on := get_at(S_STALL) > 0
+		if on:
+			_stall_t += delta if not multiplayer.is_server() else 0.0
+		for i in _targets.size():
+			var tg: Node3D = _targets[i]
+			var down := get_at(S_STALL_HIT) & (1 << i) != 0
+			tg.visible = on or tg.rotation.x > -1.45 # (hidden once it has fallen flat after a round)
+			tg.global_position = target_at(i, _stall_t)
+			tg.rotation.x = lerpf(tg.rotation.x, -1.5 if (down or not on) else 0.0, 1.0 - exp(-delta * 12.0))
+	# the traps: the carousel turns, the foghorn sounds again and again
+	var traps: Array = k.get("traps", [])
+	for i in mini(traps.size(), 2):
+		var t: Dictionary = traps[i]
+		var on := get_at(S_TRAP + i * 2) > 0
+		if str(t["kind"]) == "carousel":
+			_spin = move_toward(_spin, 3.2 if on else 0.0, delta * (1.4 if on else 0.6))
+			if _carousel != null:
+				_carousel.rotation.y += _spin * delta
+		if not on or str(t["kind"]) not in ["carousel", "foghorn"]:
+			continue
+		_trap_snd[i] = float(_trap_snd[i]) - delta
+		if float(_trap_snd[i]) <= 0.0:
+			var r: Rect2 = t["zone"]
+			var mid := Vector3(r.get_center().x, float(t["y"]) + 1.0, r.get_center().y)
+			if str(t["kind"]) == "carousel":
+				_trap_snd[i] = 4.4
+				Sfx.play_at(game, "carousel", mid, 4.0, 30.0)
+			else:
+				_trap_snd[i] = 3.2
+				Sfx.play_at(game, "foghorn", t.get("horn", mid), 6.0, 60.0)
+				_blast(t)
+	# the lighthouse: the lamp warms while it is lit, then the beam sweeps the bay
+	var fq: Dictionary = k.get("forge_quest", {})
+	if _beam != null and str(fq.get("kind", "")) == "beam":
+		var v := get_at(S_LIFT)
+		var lit := v >= 99 or horde.shop.is_open(int(fq["door"]))
+		var want := 1.0 if lit else (0.0 if v <= 0 else 0.25 + 0.15 * sin(_t * 30.0))
+		_beam_k = move_toward(_beam_k, want, delta * 0.8)
+		_beam.rotation.y += delta * 0.9 * _beam_k
+		_beam.visible = _beam_k > 0.02
+		if _beam_light != null:
+			_beam_light.light_energy = 14.0 * _beam_k
+		if _beam_glow != null:
+			_beam_glow.light_energy = 3.0 * _beam_k
+
+
+## (Harbor) The foghorn's blast rolls over its zone: a ring of mist.
+func _blast(t: Dictionary) -> void:
+	if Fx.off():
+		return
+	var r: Rect2 = t["zone"]
+	for n in 8:
+		var at := Vector3(randf_range(r.position.x, r.end.x), float(t["y"]) + randf_range(0.3, 1.4), randf_range(r.position.y, r.end.y))
+		Fx.smoke(horde.fight.game, at, 3, 1.4, Color(0.85, 0.9, 0.95, 0.4), 1.2, 0.6, 3.5)
+
+
+## (Harbor) One of the shooting gallery's targets: a tin duck on a stick, painted, with a red and white bullseye on its side.
+func _make_target(i: int) -> Node3D:
+	var n := Node3D.new()
+	var tin := Materials.surface("painted_metal", [Color(0.9, 0.72, 0.12), Color(0.85, 0.85, 0.82), Color(0.2, 0.5, 0.75)][i % 3], false)
+	var red := Materials.surface("painted", Color(0.8, 0.1, 0.08), false)
+	var white := Materials.surface("painted", Color(0.92, 0.92, 0.9), false)
+	_bit(Vector3(0.03, 0.28, 0.03), Vector3(0, -0.14, 0), Materials.surface("dark_steel", Color(0.15, 0.15, 0.15), false), n)
+	_bit(Vector3(0.36, 0.2, 0.03), Vector3(0, 0.1, 0), tin, n) # its body
+	_bit(Vector3(0.14, 0.13, 0.03), Vector3(0.13, 0.26, 0), tin, n) # its head
+	_bit(Vector3(0.08, 0.04, 0.03), Vector3(0.23, 0.25, 0), Materials.surface("painted", Color(0.95, 0.5, 0.1), false), n) # its bill
+	_bit(Vector3(0.16, 0.16, 0.035), Vector3(-0.04, 0.1, 0), white, n)
+	_bit(Vector3(0.1, 0.1, 0.04), Vector3(-0.04, 0.1, 0), red, n)
+	_bit(Vector3(0.04, 0.04, 0.045), Vector3(-0.04, 0.1, 0), white, n)
+	return n
+
+
+## (Harbor) The pulley lift: a steel cage basket hung from a cable stretched between its two stops.
+func _make_pulley(sh: Dictionary) -> void:
+	_car = Node3D.new()
+	_car.name = "Pulley"
+	add_child(_car)
+	var a: Vector3 = sh["stops"][0]
+	var b: Vector3 = sh["stops"][1]
+	_car.global_position = a
+	var steel := Materials.surface("painted_metal", Color(0.55, 0.12, 0.08), false)
+	var dark := Materials.surface("dark_steel", Color(0.13, 0.13, 0.14), false)
+	var wood := Materials.surface("boards", Color(0.36, 0.27, 0.18), false)
+	_bit(Vector3(1.9, 0.08, 1.9), Vector3(0, 0.04, 0), wood, _car) # its floor
+	for x: float in [-0.92, 0.92]:
+		for z: float in [-0.92, 0.92]:
+			_bit(Vector3(0.07, 2.3, 0.07), Vector3(x, 1.15, z), steel, _car)
+	for y: float in [1.05, 2.3]:
+		for side: float in [-0.92, 0.92]:
+			_bit(Vector3(1.9, 0.06, 0.06), Vector3(0, y, side), steel, _car)
+			_bit(Vector3(0.06, 0.06, 1.9), Vector3(side, y, 0), steel, _car)
+	_bit(Vector3(0.1, 0.9, 0.1), Vector3(0, 2.75, 0), dark, _car) # the hanger
+	_bit(Vector3(0.5, 0.22, 0.3), Vector3(0, 3.25, 0), dark, _car) # the pulley block on the cable
+	var l := _small_lamp(Color(1.0, 0.8, 0.5), 1.2, 6.0)
+	l.position = Vector3(0, 2.2, 0)
+	_car.add_child(l)
+	# the cable itself, from stop to stop, at the pulley block's height
+	var from := a + Vector3.UP * 3.3
+	var to := b + Vector3.UP * 3.3
+	_cable = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.05, 0.05, from.distance_to(to))
+	_cable.mesh = bm
+	_cable.material_override = Materials.surface("dark_steel", Color(0.18, 0.18, 0.19), false)
+	add_child(_cable)
+	_cable.look_at_from_position((from + to) * 0.5, to, Vector3.UP)
+	_car_sound = AudioStreamPlayer3D.new()
+	var run := str(sh.get("sound", "zipline")) # (one of: zipline)
+	_car_sound.stream = Sfx.stream(run)
+	_car_sound.bus = Sfx.bus("Effects")
+	_car_sound.volume_db = 2.0
+	_car_sound.unit_size = 8.0
+	_car_sound.max_distance = 60.0
+	_car_sound.position = Vector3(0, 2.0, 0)
+	_car.add_child(_car_sound)
+
+
+## (Harbor) The lighthouse lamp's beam: a turning head with a long spot light and a faint cone, a glow in the lens.
+func _make_beam(lamp: Node3D) -> void:
+	_beam = Node3D.new()
+	add_child(_beam)
+	_beam.global_position = lamp.global_position + Vector3.UP * 1.2
+	_beam.visible = false
+	for side: float in [0.0, PI]: # two beams back to back, as a Fresnel lens throws them
+		var arm := Node3D.new()
+		arm.rotation.y = side
+		_beam.add_child(arm)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.4
+		cm.bottom_radius = 4.5
+		cm.height = 60.0
+		cone.mesh = cm
+		cone.material_override = _glow_mat(Color(1.0, 0.92, 0.7, 0.06))
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone.rotation.x = -PI * 0.5
+		cone.position = Vector3(0, -1.5, -30.5)
+		arm.add_child(cone)
+		if side == 0.0:
+			_beam_light = SpotLight3D.new()
+			_beam_light.light_color = Color(1.0, 0.92, 0.75)
+			_beam_light.spot_range = 70.0
+			_beam_light.spot_angle = 9.0
+			_beam_light.light_energy = 0.0
+			_beam_light.rotation.x = -0.05
+			arm.add_child(_beam_light)
+	_beam_glow = _small_lamp(Color(1.0, 0.9, 0.7), 0.0, 14.0)
+	add_child(_beam_glow)
+	_beam_glow.global_position = lamp.global_position + Vector3.UP * 1.2
