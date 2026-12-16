@@ -2345,3 +2345,32 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   three files matched the local ones (the first upload timed out on the guns pack; it went up again one file at a time).
 - The official server runs 1.32.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
   got the welcome and played into round 1 on the Warehouse, 0 errors.
+
+## 1.33.0: seven maps made for their modes (in progress; owner: "After finished do this then publish and update", the brief in MAPS_PROMPT.md)
+- **Each game offers its own maps** (fe18cbf): `MapBuilder.maps_for_mode`, the map picker, lobby and vote show a mode's own maps;
+  a Match Rule lets the classic six back in.
+- **Fifteen new zombies** (23418e7, c786a7c, a8c240c): butler to diver (3 for each Zombies map, 3 special-round creatures, 3
+  bosses), Tripo image-to-model from concept pictures, rigged on the people's bones, with their own clips (walks, slash, hits,
+  deaths, the legless crawl made by hand). A Zombies announcer of its own (53b4fee, 27 lines, a designed voice).
+- **Shared Zombies pieces** (f8e6f85, 1d09780, 31daa9b): windows with planks, limbs and boss armour, music per map, the power
+  switch, the forge quest, the buildable, two traps per map, radio logs, the song, the main quest, the boss smash, the moving crate.
+- **Blackhollow Manor** (5fcb2fa, map 6, Zombies only): eight rooms, 23 Tripo furniture models, two new drinks.
+- **Wonder weapons (guns 17-19, Zombies only, 856bb8b):** the Stormcaller Coil (Manor: lightning jumps through 5, 9 forged as the
+  Tempest Sovereign, which also stuns what lives through it), the Cryo-Blaster (Station 9: freezes them 2.5 s, 3.5 s forged as
+  Absolute Zero; a frozen one breaks like glass, and under Absolute Zero the break runs on through the frozen ones within 3 m) and
+  the Tidebreaker Cannon (Harborlight: a ball of sea water that turns into a whirlpool where it lands, drags them in along the
+  walking floor for 1.1 s, then bursts; the Maelstrom pulls longer and bursts twice). Only in their own map's crate. Drawn first
+  (`tools/blender/gun_refs.py`), modelled from the drawings with Tripo (multiview, HD, 4K), fitted with `fit_tripo_gun.py` (each one's
+  glow: electric blue, ice blue, sea glass), steel pass, icons. Their muzzle flash uses a white star (`Fx.tex("wstar")`) so the
+  gun's own colour shows (the warm star turned the Coil's blue green). `Firefight.ray_color` moved to `Arsenal` so the `-s` tools
+  (view_preview) still compile. Ten new sound names (18 files).
+- **Map intro, best round, fly-over:** the map's name, place and date typed at wave 1; each map keeps its best round
+  (Settings.best_waves); at the end the camera glides over the map (kit "fly").
+- **Radio logs:** the Manor's four logs voiced (ElevenLabs v4, two voices) and made to sound like an old radio
+  (`C:\PropHuntBoss\elevenlabs\process_radio.py`, outside the repo).
+- **New power-up models:** Clearance sale (a price tag), Boarded up (planks and a hammer), Tip jar (Tripo, fitted to 0.36-0.46 m).
+- Test hook `--box-forged`: the crate's guns come forged.
+- Checked: import and start with 0 script errors; gun check OK (20 guns); first-person pictures of all three (idle, aim, fire,
+  reload, inspect); sfx check OK (366); a bot game on the Manor at wave 7 with forged wonder weapons logged the arc, the freeze,
+  the whirlpool burst and the shatter chain, to wave 12, 0 script errors; smoke ZO passed.
+- Credits so far: ElevenLabs about 15,321 of 40,000; Tripo 3,775 of 6,000 (ledgers in C:\PropHuntBoss).
