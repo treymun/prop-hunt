@@ -70,12 +70,43 @@ const GAPS := [
 const LEAP_FAR := 6.5 # m the dead jump onto whatever somebody is hiding on...
 const LEAP_HIGH := 4.2 # ...and how high
 const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.66, 0.86)} # (BENCH: the forge, 1.31.0)
-const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, 6: 1500, 9: 1500, 11: 1400, 12: 1600, 13: 900, 14: 1100, CRATE: 950, BENCH: 4000}
+const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, 6: 1500, 9: 1500, 11: 1400, 12: 1600, 13: 900, 14: 1100, CRATE: 950, BENCH: 4000,
+	5: 1200, 15: 500} # (1.33.0: the carbine and the machine pistol hang on the new maps' walls)
 ## (1.32.0) every map's wall has a gun of its own: map -> {the gun of THINGS: the one that hangs there instead}. (The baked
 ## floor keeps where things hang; only what hangs there changes, so nothing has to be baked again.)
 const WALL := {0: {1: Arsenal.AUTOSHOT}, 1: {0: Arsenal.BULLPUP}, 2: {1: Arsenal.DOUBLE}, 3: {4: Arsenal.PDW}, 4: {2: Arsenal.MARKSMAN}, 5: {0: Arsenal.BATTLE}}
 const FORGED_ROUNDS := 2500 # (1.32.0) a forged gun's rounds, bought at the forge...
 const FORGED_ROUNDS_CRATE := 3000 # ...or a forged gun only the crate has
+
+
+## (1.33.0) The maps made for Zombies keep all of it in their own file, under "zombies" (a Dictionary with "start", "doors",
+## "things", "gaps" as above, and the new maps' windows, power, crate spots and the rest: see scripts/maps/manor.gd). The six
+## first maps keep the tables above.
+static func kit(map_id: int) -> Dictionary:
+	if map_id < START.size():
+		return {}
+	return MapBuilder.defs()[clampi(map_id, 0, MapBuilder.count() - 1)].get("zombies", {})
+
+
+static func start(map_id: int) -> Vector3:
+	return START[map_id] if map_id < START.size() else kit(map_id).get("start", Vector3.ZERO)
+
+
+static func doors(map_id: int) -> Array:
+	return DOORS[map_id] if map_id < DOORS.size() else kit(map_id).get("doors", [])
+
+
+static func things(map_id: int) -> Array:
+	return THINGS[map_id] if map_id < THINGS.size() else kit(map_id).get("things", [])
+
+
+static func gaps(map_id: int) -> Array:
+	return GAPS[map_id] if map_id < GAPS.size() else kit(map_id).get("gaps", [])
+
+
+## Made for it (1.33.0): the dead come in through the windows, never out of the floor.
+static func windowed(map_id: int) -> bool:
+	return not (kit(map_id).get("windows", []) as Array).is_empty()
 
 
 static func wall_gun(map_id: int, what: int) -> int:
@@ -126,7 +157,7 @@ static func way_up(space: PhysicsDirectSpaceState3D, at: Vector3, feet: Vector3)
 
 ## In one of the gaps? The nearest point on its line (INF = no).
 static func in_gap(map_id: int, at: Vector3) -> Vector3:
-	for g: Array in GAPS[clampi(map_id, 0, GAPS.size() - 1)]:
+	for g: Array in gaps(map_id):
 		var on := Geometry3D.get_closest_point_to_segment(at, g[0], g[1])
 		if absf(on.y - at.y) < 0.8 and Vector2(on.x - at.x, on.z - at.z).length() < 0.5:
 			return on

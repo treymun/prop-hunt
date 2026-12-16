@@ -30,6 +30,14 @@ const PLACES := [
 	[Vector3(0, 1, 21.8), Vector3(2, 1, -14), ["Storage room", Vector3(-16.3, 0, -12.8)], ["Bakery & deli", Vector3(17.0, 0, -6.0)]], # (1.32.0: was by the doors at 18.2, 5.2, which the attackers reached first)
 	[Vector3(-23.5, 1, -1.5), Vector3(10, 1, 7), ["Rose garden", Vector3(12.8, 0, -7.7)], ["Sports court", Vector3(23.3, 0, 12.2)]],
 	[Vector3(20.5, 1, 0.5), Vector3(-14.5, 1, 0), ["Classroom A", Vector3(-15.5, 0, -12.0)], ["Cafeteria", Vector3(-11.8, 0, 10.7)]],
+	# (1.33.0) maps 6-8 are Zombies maps (no Bomb in the menus: these rows only keep the numbers in step, for --map tests)
+	[Vector3(0, 1, 16), Vector3(0, 1, 16), ["Front hall", Vector3(1.5, 0, 16)], ["Front hall", Vector3(-1.5, 0, 16)]],
+	[Vector3(0, 1, 15), Vector3(0, 1, 15), ["Concourse", Vector3(1.5, 0, 15)], ["Concourse", Vector3(-1.5, 0, 15)]],
+	[Vector3(0, 1, 31), Vector3(0, 1, 31), ["Gatehouse", Vector3(1.5, 0, 31)], ["Gatehouse", Vector3(-1.5, 0, 31)]],
+	[Vector3(0, 1, 32), Vector3(0, 1, -29), ["Customs Warehouse", Vector3(-31.0, 0, -20.0)], ["Fuel Pier", Vector3(31.0, 0, -20.0)]],
+	[Vector3(0, 1, 32), Vector3(0, 1, -31), ["Fountain Square", Vector3(-25.0, 0, -16.0)], ["Market Courtyard", Vector3(25.0, 0, -16.0)]],
+	[Vector3(-30, 1, -24), Vector3(30, 1, 24), ["Helipad", Vector3(-1.5, 1.2, 0)], ["Helipad", Vector3(1.5, 1.2, 0)]], # (11, 12: no Bomb; rows keep the numbers)
+	[Vector3(-6, 1, -33), Vector3(6, 1, 33), ["Covered Bridge", Vector3(0, 0.35, -1.5)], ["Covered Bridge", Vector3(0, 0.35, 1.5)]],
 ]
 
 var fight: Firefight

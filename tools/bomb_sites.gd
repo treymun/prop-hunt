@@ -25,6 +25,9 @@ func _run() -> void:
 	var bad := 0
 	for s in str(args.get("maps", ",".join(range(places.size()).map(func(i: int) -> String: return str(i))))).split(","):
 		var m := int(s)
+		var modes: Array = MapBuilder.defs()[m].get("modes", [])
+		if not args.has("maps") and not modes.is_empty() and not PH.Mode.BOMB in modes:
+			continue # (1.33.0) a map made for other games only (Zombies)
 		var nm := NavBook.load_mesh(m)
 		if nm == null:
 			print("[PH] bomb sites: no walking map for map %d" % m)

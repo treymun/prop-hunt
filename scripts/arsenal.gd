@@ -21,7 +21,10 @@ const PDW := 13
 const DOUBLE := 14
 const MPISTOL := 15
 const CANNON := 16
-const COUNT := 17
+const COIL := 17 # (from here on 1.33.0: the wonder weapons, one for each Zombies map, nowhere else)
+const CRYO := 18
+const TIDE := 19
+const COUNT := 20
 ## What the number keys pick (1.31.0: a key's guns in turn when pressed again), and every gun the crate may hold.
 static var SLOTS: Array = GunBook.slots()
 static var PRIMARY: Array = GunBook.listed("primary")
@@ -90,6 +93,30 @@ static func called(what: String) -> int:
 		if str(of(g)["sound"]) == what:
 			return g
 	return -1
+
+
+## (1.33.0) The light a ray gun or wonder weapon shoots, and the forged one's own (Firefight and the first-person gun ask here).
+const RAY_BETTER := Color(1.0, 0.25, 0.20) # the ray gun after the workbench
+const WONDER_BETTER := {COIL: Color(0.78, 0.35, 1.0), CRYO: Color(0.85, 0.7, 1.0), TIDE: Color(0.15, 0.45, 1.0)}
+static var _tracer: Array = []
+
+
+static func ray_color(gun: int, better: bool) -> Color:
+	if not better:
+		if _tracer.is_empty():
+			_tracer = GunBook.part("SHOT", "tracer")
+		return _tracer[gun]
+	return RAY_BETTER if gun == RAYGUN else WONDER_BETTER.get(gun, RAY_BETTER)
+
+
+## (1.33.0) One of the three wonder weapons (Zombies only: in no list of the other modes, only in the crate of its own map).
+static func wonder(gun: int) -> bool:
+	return gun >= COIL and gun <= TIDE
+
+
+## Shoots light, not bullets (no flash, no smoke, no brass, a bolt that is seen to fly): the ray gun and the wonder weapons.
+static func is_ray(gun: int) -> bool:
+	return gun == RAYGUN or wonder(gun)
 
 
 static func gun_name(gun: int) -> String:

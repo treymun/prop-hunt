@@ -257,6 +257,21 @@ func bash() -> void:
 	if p.hands:
 		p.hands.bash()
 	Sfx.play_ui(p, "boost", -12.0)
+	if game.fight.mode == PH.Mode.ZOMBIES: # (1.33.0) the knife lunges at one of them a little way off
+		var eye: Vector3 = p.head.global_position
+		var way: Vector3 = -p.head.global_basis.z
+		var flat := Vector2(way.x, way.z).normalized()
+		var best := 3.3
+		var to_best := Vector3.ZERO
+		for s: Horde.Seen in game.fight.horde.seen.values():
+			var to: Vector3 = s.at + Vector3.UP * 1.1 - eye
+			var d := Vector2(to.x, to.z).length()
+			if d > 1.2 and d < best and absf(to.y) < 1.4 and Vector2(to.x, to.z).normalized().dot(flat) > 0.82:
+				best = d
+				to_best = to
+		if to_best != Vector3.ZERO:
+			p._knockback = Vector3(to_best.x, 0, to_best.z).normalized() * clampf(best * 3.4, 5.0, 10.0)
+			Sfx.play_ui(p, "knife_lunge", -4.0)
 	p._server_bash.rpc_id(1)
 
 
@@ -346,6 +361,9 @@ func take(gun: int) -> void:
 
 
 func other() -> void:
+	if game.fight.mode == PH.Mode.ZOMBIES and p.weapon == p.gun_b and int(p.get_meta("third", -1)) >= 0: # (1.33.0) Third Hand Tonic: the gun on the back
+		game.fight.horde.shop._swap_third.rpc_id(1)
+		return
 	take(p.gun_b if p.weapon == p.gun_a else p.gun_a)
 
 

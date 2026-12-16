@@ -1218,7 +1218,7 @@ if (Want "O") {
     $p.WaitForExit(600000) | Out-Null
     if (-not $p.HasExited) { $p.Kill() }
     $st = Get-Content $log -Raw -ErrorAction SilentlyContinue
-    Check ($st -match "spawn check: OK \((\d+) pairs on 6 maps\)") "O: spawn check failed (see O_spawns.log): $(($st -split "`n" | Select-String 'FAIL') -join '; ')"
+    Check ($st -match "spawn check: OK \((\d+) pairs on 13 maps\)") "O: spawn check failed (see O_spawns.log): $(($st -split "`n" | Select-String 'FAIL') -join '; ')"
     Check ($st -notmatch "SCRIPT ERROR") "O: spawn check had script errors"
     # 1.15.0 polish: a hunter walking into a pair of shoes on the Playground steps over them
     # (before the step-up the capsule stopped dead at x 2.23).
@@ -1340,7 +1340,7 @@ if (Want "MI") {
         Check ($st -match "Ghosty refused: voice again too soon") "MI: a second thrown voice was accepted at once"
         Check (([regex]::Matches($st, "Ghosty threw its voice")).Count -eq 1) "MI: more than one voice was thrown"
         Check ($st -match "ghost Ghosty: lamps") "MI: the ghost could not make the lamps flicker"
-        Check ($st -match "ghost Ghosty: rattle \(fake prop\)") "MI: the ghost could not rattle a fake prop"
+        Check ($st -match "ghost Ghosty: rattle \((tips a )?fake prop\)") "MI: the ghost could not rattle a fake prop" # (1.32.0: a rattle may tip it over)
         Check ((Read-Log @{ Log = $log }) -match "broke into ([5-9]|[1-3]\d) pieces") "MI: the found prop did not break into its pieces on the screen (see MI_ghost.log)"
         foreach ($c in $cl) {
             $t = Read-Log $c

@@ -4,12 +4,20 @@ extends HunterBody
 ## leg that drags, a crooked neck and arms that reach for whoever is in front. Horde tells it where to go; it climbs out
 ## of the floor, claws, screams and goes limp when it is put down.
 
-enum K { MAN, WOMAN, PYJAMA, NURSE, RUNNER, BRUTE }
-const FILES := ["man", "woman", "pyjama", "nurse", "runner", "brute"]
-const TALL := [1.78, 1.68, 1.80, 1.66, 1.78, 2.35] # m
+## The first six are posed from code (1.30.0). The ones of the new maps (1.33.0) play clips (ZombieMoves): three of them for each
+## map, then that map's special-round creature and its boss.
+enum K { MAN, WOMAN, PYJAMA, NURSE, RUNNER, BRUTE,
+	BUTLER, DIGGER, MOURNER, CRAWLER, GRAVEKEEPER, COMMUTER, TRACKMAN, ENGINEER, SPARK, HAZMAT, CANNERY, FISHER, BARKER, WRETCH, DIVER }
+const FILES := ["man", "woman", "pyjama", "nurse", "runner", "brute",
+	"butler", "digger", "mourner", "crawler", "gravekeeper", "commuter", "trackman", "engineer", "spark", "hazmat", "cannery", "fisher",
+	"barker", "wretch", "diver"]
+const TALL := [1.78, 1.68, 1.80, 1.66, 1.78, 2.35, 1.80, 1.76, 1.70, 1.80, 2.45, 1.78, 1.82, 1.80, 1.82, 2.40, 1.76, 1.80, 1.78, 1.86, 2.45] # m
+const FIRST_CLIP := K.BUTLER
+enum Role { PLAIN, SPECIAL, BOSS }
+const ROLE := [0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 2, 0, 0, 0, 1, 2, 0, 0, 0, 1, 2]
 const FILE_TALL := 1.8
 const JOINTS := 17 # (no twist bones, no fingers)
-const STOOP := [[0.16, 0.34], [0.14, 0.30], [0.26, 0.42], [0.12, 0.24], [0.30, 0.38], [0.20, 0.26]] # how far the back bends (radians)
+const STOOP := [[0.16, 0.34], [0.14, 0.30], [0.26, 0.42], [0.12, 0.24], [0.30, 0.38], [0.20, 0.26]] # how far the back bends (radians; code poses only)
 const CLAW := 0.8 # s
 const SMASH := 1.25
 const RISE := 1.7
@@ -22,6 +30,34 @@ const LIMP_FAR := 14.0 # m: and so do those nobody sees well
 const EYES := [Vector4(0.030, 0.112, 0.0355, 0.0), Vector4(0.056, 0.095, 0.0355, 0.011), Vector4(0.048, 0.098, 0.0365, 0.0),
 	Vector4(0.040, 0.102, 0.0345, 0.010), Vector4(0.048, 0.089, 0.0335, 0.0), Vector4(0.024, 0.113, 0.0345, 0.004)]
 const EYE := 0.0095
+## The ones that play clips: each eye on its own (their faces are not all straight), beside, up and forward of the head's joint
+## (forward is -z), in the model's own metres. Set on close-ups of each model with the face's surface found by a ray.
+const EYE_AT := [
+	[Vector3(0.0375, 0.0515, -0.0613), Vector3(-0.0325, 0.0505, -0.0602)], # butler
+	[Vector3(0.0475, 0.0675, -0.0929), Vector3(-0.0250, 0.0665, -0.0966)], # digger
+	[Vector3(0.0235, 0.0480, -0.0918), Vector3(-0.0460, 0.0480, -0.0960)], # mourner
+	[Vector3(0.0350, 0.0620, -0.1078), Vector3(-0.0450, 0.0610, -0.1049)], # crawler
+	[Vector3(0.0375, 0.0130, -0.0931), Vector3(-0.0225, 0.0130, -0.1029)], # gravekeeper (in the mask's eye holes)
+	[Vector3(0.0475, 0.0375, -0.1100), Vector3(-0.0250, 0.0375, -0.1144)], # commuter
+	[Vector3(0.0250, 0.0500, -0.0913), Vector3(-0.0450, 0.0460, -0.0847)], # trackman
+	[Vector3(0.0468, 0.0472, -0.0772), Vector3(-0.0153, 0.0553, -0.0764)], # engineer
+	[Vector3(0.0250, 0.0515, -0.1009), Vector3(-0.0450, 0.0410, -0.0975)], # spark
+	[Vector3(0.0505, -0.0330, -0.1890), Vector3(-0.0475, -0.0280, -0.1891)], # hazmat (on the mask's glasses)
+	[Vector3(0.0350, 0.0435, -0.0999), Vector3(-0.0340, 0.0450, -0.0964)], # cannery
+	[Vector3(0.0400, 0.0700, -0.1050), Vector3(-0.0325, 0.0700, -0.1037)], # fisher
+	[Vector3(0.0598, 0.0660, -0.1041), Vector3(-0.0052, 0.0783, -0.1106)], # barker
+	[Vector3(0.0325, 0.0435, -0.1100), Vector3(-0.0275, 0.0420, -0.1100)], # wretch (behind the hair)
+	[Vector3(0.0320, 0.0800, -0.1508), Vector3(-0.0320, 0.0800, -0.1490)], # diver (on the helmet's window)
+]
+const ORANGE := Color(1.0, 0.72, 0.15)
+const EYE_COLOR := [ORANGE, ORANGE, ORANGE, Color(0.45, 1.0, 0.35), Color(1.0, 0.30, 0.10), Color(1.0, 0.12, 0.06),
+	ORANGE, ORANGE, ORANGE, Color(1.0, 0.16, 0.06), Color(1.0, 0.32, 0.08), ORANGE, ORANGE, ORANGE, Color(0.55, 0.85, 1.0),
+	Color(0.78, 1.0, 0.22), ORANGE, ORANGE, ORANGE, Color(0.5, 1.0, 0.3), Color(1.0, 0.48, 0.1)]
+
+
+## The big ones (the brute, and each new map's boss): their own health bar, charge, slam and room.
+static func is_boss(k: int) -> bool:
+	return ROLE[k] == Role.BOSS
 
 
 static var _scenes := {}
@@ -57,7 +93,7 @@ var _is_limp := false
 static func size_of(what: int, seed_of: int) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_of * 7919 + 13
-	return float(TALL[what]) / FILE_TALL * (rng.randf_range(0.95, 1.04) if what != K.BRUTE else 1.0)
+	return float(TALL[what]) / FILE_TALL * (rng.randf_range(0.95, 1.04) if what != K.BRUTE and ROLE[what] != Role.BOSS else 1.0)
 
 
 static func make_zombie(what: int, seed_of: int) -> ZombieBody:
@@ -72,6 +108,13 @@ static func make_zombie(what: int, seed_of: int) -> ZombieBody:
 	rng.randf() # (the size was the first roll)
 	b._seed = rng.randf() * 40.0
 	b._t = b._seed
+	if what >= FIRST_CLIP:
+		b._pick = rng.randi()
+		var m0: Node = (_scenes[what] as PackedScene).instantiate()
+		b.add_child(m0)
+		b._bind(m0)
+		b.scale = Vector3.ONE * b.size
+		return b
 	b._stoop = rng.randf_range(STOOP[what][0], STOOP[what][1])
 	b._tilt = rng.randf_range(0.10, 0.34) * (1.0 if rng.randf() < 0.5 else -1.0) * (1.0 if what != K.BRUTE else 0.35)
 	b._bad = rng.randi() % 2
@@ -113,6 +156,8 @@ func _bind(m: Node) -> void:
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (see HordeGloom.patch)
 	_dress(_skin(kind, mesh))
 	_light_eyes()
+	if kind >= FIRST_CLIP:
+		_start_clips()
 
 
 static func _skin(what: int, mi: MeshInstance3D) -> Material:
@@ -142,20 +187,21 @@ func _light_eyes() -> void:
 	var hook := BoneAttachment3D.new()
 	hook.bone_name = NAMES[B.HEAD]
 	sk.add_child(hook)
-	var e: Vector4 = EYES[kind]
+	var e: Vector4 = EYES[kind] if kind < FIRST_CLIP else Vector4.ZERO
 	var to_bone := _rest[B.HEAD].affine_inverse()
 	for s: float in [-1.0, 1.0]:
 		var ball3 := MeshInstance3D.new()
 		ball3.mesh = _eye_mesh
 		ball3.material_override = _glow(_eye_color())
 		ball3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ball3.transform = to_bone * Transform3D(Basis.from_scale(Vector3(EYE * 1.2, EYE * 0.75, EYE)), _j[B.HEAD] + Vector3(s * e.z + e.w, e.x, -e.y))
+		var at := Vector3(s * e.z + e.w, e.x, -e.y) if kind < FIRST_CLIP else (EYE_AT[kind - FIRST_CLIP][0 if s > 0.0 else 1] as Vector3)
+		ball3.transform = to_bone * Transform3D(Basis.from_scale(Vector3(EYE * 1.2, EYE * 0.75, EYE)), _j[B.HEAD] + at)
 		ball3.name = "Eye"
 		hook.add_child(ball3)
 
 
 func _eye_color() -> Color:
-	return [Color(1.0, 0.72, 0.15), Color(1.0, 0.72, 0.15), Color(1.0, 0.72, 0.15), Color(0.45, 1.0, 0.35), Color(1.0, 0.30, 0.10), Color(1.0, 0.12, 0.06)][kind]
+	return EYE_COLOR[kind]
 
 
 static func _glow(c: Color) -> StandardMaterial3D:
@@ -184,10 +230,45 @@ func claw(arm: int, both := false) -> void:
 	_claw = 0.0
 	_claw_arm = arm
 	_both = both
+	if kind >= FIRST_CLIP:
+		if both and ROLE[kind] == Role.BOSS:
+			play("boss_slam", arm == 0, false, SMASH * 1.6)
+		else:
+			play("preset_slash", arm == 0, false, CLAW * 1.5) # (motion capture: the blow lands two thirds in, at CLAW)
 
 
 func howl() -> void:
 	_howl = 0.0
+	if kind >= FIRST_CLIP:
+		play("boss_roar" if ROLE[kind] == Role.BOSS else "scream2", false, false, SCREAM * 1.3)
+
+
+## A shot: the jolt the people have, and the clip zombies also flinch over their walk (not at every pellet; bosses shrug it off).
+func flinch(dir: Vector3) -> void:
+	super.flinch(dir)
+	_hit_clip(dir, false)
+
+
+## A shot in the head: it snaps back.
+func flinch_head(dir: Vector3) -> void:
+	super.flinch(dir)
+	_hit_clip(dir, true)
+
+
+func _hit_clip(dir: Vector3, head: bool) -> void:
+	if kind < FIRST_CLIP or _moves == null or ROLE[kind] == Role.BOSS or _dead >= 0.0 or lost & Lost.LEGS or _hit_t < 0.7:
+		return
+	var now := playing()
+	if now != "" and not now.begins_with("preset_hit"):
+		return # (a blow or a scream goes on)
+	_hit_t = 0.0
+	if head:
+		play("preset_hit_head", false, false, _moves.length(_moves.find("preset_hit_head")) / 1.25)
+	elif absf(dir.x) > 0.7 * Vector2(dir.x, dir.z).length():
+		play("preset_hit_side", dir.x < 0.0, false, _moves.length(_moves.find("preset_hit_side")) / 1.2)
+	else:
+		var c := "preset_hit_body" if (_pick + int(_t * 3.0)) % 2 == 0 else "preset_hit_stomach"
+		play(c, (_pick / 2) % 2 == 1, false, _moves.length(_moves.find(c)) / 1.2)
 
 
 func climb_out() -> void:
@@ -205,6 +286,12 @@ func rising() -> bool:
 
 ## One frame. `vel` in the body's own axes, in metres.
 func walk(delta: float, vel: Vector3, yaw: float) -> void:
+	if frost > 0.0: # (1.33.0) frozen by the Cryo-Blaster: it stands as it was, iced over
+		frost -= delta
+		if frost <= 0.0:
+			for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+				m.material_overlay = null
+		return
 	_jerk_t -= delta
 	if _jerk_t <= 0.0: # a twitch now and then
 		_jerk_t = randf_range(0.3, 2.4)
@@ -223,6 +310,9 @@ func walk(delta: float, vel: Vector3, yaw: float) -> void:
 		position.y = -(1.0 - smoothstep(0.0, 0.86, _up)) * float(TALL[kind]) * 0.98
 	elif position.y != 0.0:
 		position.y = 0.0
+	if kind >= FIRST_CLIP:
+		_clip_walk(delta, vel / size)
+		return
 	step(delta, vel / size, false, 0.0, yaw, false)
 
 
@@ -334,6 +424,10 @@ func _apply() -> void:
 		sk.set_bone_pose(_bone[i], (g[p].affine_inverse() * t if p >= 0 else t).orthonormalized())
 	if _popped:
 		sk.set_bone_pose_scale(_bone[B.HEAD], Vector3.ONE * 0.01)
+	if lost != 0: # (what was shot off shrinks into the joint it hung from)
+		for b: int in [B.LAL, B.LAR, B.LLL, B.LLR]:
+			if lost & int(LOST_BIT[b]) != 0:
+				sk.set_bone_pose_scale(_bone[b], Vector3.ONE * 0.01)
 
 
 # ------------------------------------------------------------------ put down
@@ -351,6 +445,8 @@ func fall(game: Node3D, dir: Vector3, power: float, headless: bool) -> void:
 	_plan_fall(Vector3(dir.x, 0, dir.z), power)
 	_dead = 0.0
 	_fade_at = 3.4 if kind != K.BRUTE else 6.0
+	if kind >= FIRST_CLIP:
+		_pick_death(dir, power)
 	for e in sk.find_children("Eye*", "MeshInstance3D", true, false):
 		e.visible = false
 	_apply()
@@ -378,7 +474,7 @@ func _go_limp(s: float, delta: float) -> void:
 
 ## Lying still: nothing to work out any more until it fades.
 func _process(delta: float) -> void:
-	if _dead > 0.0 and _dead < _fade_at and (_doll != null and _doll.still or _dead > 2.6 and _doll == null):
+	if _dead > 0.0 and _dead < _fade_at and (_doll != null and _doll.still or _dead > 2.6 and _doll == null and _death < 0 or _death >= 0 and _dead > _death_len + 0.4):
 		_dead += delta * pace
 		return
 	super._process(delta)
@@ -388,3 +484,299 @@ func _exit_tree() -> void:
 	if _doll != null:
 		_doll = null
 		_limp_now -= 1
+
+
+# ------------------------------------------------------------------ clips (the zombies of the new maps, 1.33.0)
+
+const QUICK := 2.6 # m/s: from here on it runs ...
+const QUICKEST := 4.6 # ... and from here on it sprints
+const BOSS_QUICK := 3.4 # (the big ones only walk or charge)
+const GAIT_HOLD := 0.6 # s a gait is kept at least: no flicking between two
+const FADE := 0.3 # s from one gait into another
+const ACT_IN := 0.12 # s a move of its own fades in ...
+const ACT_OUT := 0.2 # ... and out
+const TURN := 1.2 # radians the body turns towards where it goes (the walk clips go straight ahead)
+## How much of a move of its own each bone takes while it walks: the arms and the back do it, the legs keep walking.
+const UPPER := [0.0, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
+## Each bone's partner on the other side (a mirrored move: the other hand does it).
+const SWAP := [0, 1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 5, 6, 7, 8, 9, 10]
+const LOST_BIT := {B.LAL: 2, B.LAR: 4, B.LLL: 8, B.LLR: 8}
+enum Lost { HEAD = 1, ARM_L = 2, ARM_R = 4, LEGS = 8 }
+
+var lost := 0 # Lost: what was shot off
+var frost := 0.0 # (1.33.0) s it stays frozen (the Cryo-Blaster)
+static var _ice: ShaderMaterial
+
+
+## (1.33.0) Frozen where it stands for `t` s: a coat of ice over it (the pose holds, see walk).
+func freeze(t: float) -> void:
+	var was := frost > 0.0
+	frost = maxf(frost, t)
+	if was:
+		return
+	if _ice == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = mix(vec3(0.62, 0.82, 0.95), vec3(0.95, 0.99, 1.0), rim);
+	ALPHA = 0.55 + rim * 0.4;
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.9;
+	EMISSION = vec3(0.25, 0.5, 0.7) * rim;
+}"""
+		_ice = ShaderMaterial.new()
+		_ice.shader = sh
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if m.visible and not m.name.begins_with("Eye"):
+			m.material_overlay = _ice
+var _pick := 0 # picks its own clips among the ones of its kind
+var _moves: ZombieMoves
+var _k: Array[Quaternion] = [] # the model's fixed turn for each bone (ZombieMoves.turns_of)
+var _hh := 0.9 # model metres from the ankles up to the hips: the clips count in these
+var _ank := 0.08
+var _gait := -1 # 0 slow, 1 quick, 2 as fast as it goes
+var _held := 0.0
+var _g := -1 # the walk clip now ...
+var _g_t := 0.0
+var _gw := -1 # ... and the one it comes from
+var _gw_t := 0.0
+var _fade := 1.0
+var _idle := -1
+var _idle_t := 0.0
+var _idle_rate := 1.0
+var _aim := 0.0 # how far the body is turned towards where it goes
+var _act := -1 # a move of its own
+var _act_t := 0.0
+var _act_rate := 1.0
+var _act_flip := false
+var _act_keep := false
+var _act_whole := false
+var _act_w := 0.0
+var _hit_t := 9.0 # seconds since it last flinched with a clip
+var _death := -1
+var _death_flip := false
+var _death_len := 0.0
+var _live_q: Array[Quaternion] = [] # the last pose standing: a death clip starts from it
+var _live_p := Vector3.ZERO
+var _qa: Array[Quaternion] = []
+var _qb: Array[Quaternion] = []
+var _qc: Array[Quaternion] = []
+var _qd: Array[Quaternion] = []
+
+
+func _start_clips() -> void:
+	_moves = ZombieMoves.all()
+	_k = _moves.turns_of(FILES[kind])
+	_ank = (_j[B.FL].y + _j[B.FR].y) * 0.5
+	_hh = _j[B.HIPS].y - _ank
+	for a: Array[Quaternion] in [_qa, _qb, _qc, _qd, _live_q]:
+		a.resize(JOINTS)
+		a.fill(Quaternion.IDENTITY)
+	_idle = _moves.find("idle")
+	_idle_rate = 1.0
+	if kind == K.CRAWLER:
+		_idle = _moves.find("crawler_pounce")
+		_idle_rate = 0.0
+	elif ROLE[kind] == Role.BOSS:
+		_idle = _moves.find("boss_roar")
+		_idle_rate = 0.0
+	_idle_t = fposmod(_seed, 4.0) if _idle_rate > 0.0 else 0.0 # (a held first frame: later ones have gone somewhere)
+	_clip_walk(0.0, Vector3.ZERO)
+
+
+## The loops it walks with: slowly, quickly, as fast as it goes (its own pick among them).
+func _gaits() -> Array:
+	if lost & Lost.LEGS:
+		return [["crawl_hand"], ["crawl_hand"], ["crawl_hand"]] # (made by hand: tools of the zombie art, make_crawl.py)
+	match kind:
+		K.CRAWLER:
+			return [["crawler_gallop"], ["gallop2"], ["gallop2"]]
+		K.SPARK:
+			return [["shamble_c"], ["spark_run"], ["spark_run"]]
+		K.WRETCH:
+			return [["wretch2"], ["wretch2"], ["wretch2"]]
+	if ROLE[kind] == Role.BOSS:
+		return [["boss_walk"], ["boss_charge"], ["boss_charge"]]
+	return [["shamble_a", "shamble_b", "shamble_c"], ["run"], ["sprint_a", "sprint_b"]]
+
+
+## A move of its own over the walk. `flip`: the other side does it. `keep`: the body goes where the clip goes (otherwise the
+## server moves it and the clip's own travel is taken out). `takes`: seconds (0 = the clip's own length).
+func play(clip: String, flip := false, keep := false, takes := 0.0, whole := false) -> void:
+	if _moves == null:
+		return
+	var c := _moves.find(clip)
+	if c < 0:
+		return
+	_act = c
+	_act_t = 0.0
+	_act_rate = _moves.length(c) / takes if takes > 0.0 else 1.0
+	_act_flip = flip
+	_act_keep = keep
+	_act_whole = whole
+
+
+func playing() -> String:
+	return _moves.names[_act] if _act >= 0 else ""
+
+
+func _want_gait(fast: float) -> int:
+	var up := [QUICK, QUICKEST] if ROLE[kind] != Role.BOSS else [BOSS_QUICK, 999.0]
+	var g := 0
+	for i in 2:
+		if fast > float(up[i]) + (0.25 if _gait <= i else -0.25):
+			g = i + 1
+	return g
+
+
+func _clip_walk(delta: float, vel: Vector3) -> void:
+	_t += delta
+	_hit_t += delta
+	_held += delta
+	_move = _move.lerp(Vector3(vel.x, 0, vel.z), 1.0 - exp(-delta * 9.0)) if delta > 0.0 else _move
+	var speed := _move.length() # model metres a second
+	_walk = move_toward(_walk, clampf((speed - 0.12) / 0.5, 0.0, 1.0), delta * 4.0)
+	_flinch = _flinch.lerp(Vector3.ZERO, 1.0 - exp(-delta * 9.0))
+	var want := clampf(atan2(-_move.x, -_move.z), -TURN, TURN) if speed > 0.4 else 0.0
+	_aim = lerp_angle(_aim, want, 1.0 - exp(-delta * 6.0))
+	# which walk: a new one fades in from the one before, in step with it
+	var g := _want_gait(speed * size)
+	if g != _gait and (_held >= GAIT_HOLD or _gait < 0):
+		_gait = g
+		_held = 0.0
+	var names: Array = _gaits()[_gait]
+	var c := _moves.find(str(names[_pick % names.size()]))
+	if c != _g:
+		if _g >= 0:
+			_gw = _g
+			_gw_t = _g_t
+			_fade = 0.0
+			_g_t = _gw_t / _moves.length(_gw) * _moves.length(c)
+		_g = c
+	var ground := _moves.ground[_g] * _hh
+	var rate := clampf(speed / ground, 0.55, 1.8) if ground > 0.1 else 1.0
+	_g_t += delta * rate
+	if _gw >= 0:
+		_gw_t += delta * rate
+		_fade = minf(_fade + delta / FADE, 1.0)
+		if _fade >= 1.0:
+			_gw = -1
+	_idle_t += delta * _idle_rate
+	if _act >= 0:
+		_act_t += delta * _act_rate
+		var left := _moves.length(_act) - _act_t
+		_act_w = minf(minf(_act_t / ACT_IN, left / ACT_OUT), 1.0)
+		if left <= 0.0:
+			_act = -1
+	_clip_pose()
+	_apply()
+
+
+## Clip `c` at `t` into `q` as the model's own bones (the fixed turns on), mirrored if `flip`; returns where the hips are.
+func _sample(c: int, t: float, q: Array[Quaternion], flip: bool) -> Vector3:
+	var p := _moves.sample(c, t, q)
+	for i in JOINTS:
+		q[i] = q[i] * _k[i]
+	if flip:
+		_qd.assign(q)
+		for i in JOINTS:
+			var o: Quaternion = _qd[SWAP[i]]
+			q[i] = Quaternion(o.x, -o.y, -o.z, o.w)
+		p.x = -p.x
+	return p
+
+
+func _clip_pose() -> void:
+	# the walk, from standing still to full stride
+	var p := _sample(_g, _g_t, _qa, false)
+	if _gw >= 0:
+		var pw := _sample(_gw, _gw_t, _qb, false)
+		var f := smoothstep(0.0, 1.0, _fade)
+		for i in JOINTS:
+			_qa[i] = _qb[i].slerp(_qa[i], f)
+		p = pw.lerp(p, f)
+	var w := smoothstep(0.0, 1.0, _walk)
+	if w < 0.999 and _idle >= 0:
+		var pi := _sample(_idle, _idle_t, _qb, false)
+		for i in JOINTS:
+			_qa[i] = _qb[i].slerp(_qa[i], w)
+		p = pi.lerp(p, w)
+	# a move of its own: the whole body standing, the arms and back while it walks
+	if _act >= 0 and _act_w > 0.0:
+		var pa := _sample(_act, _act_t, _qc, _act_flip)
+		if not _act_keep:
+			var mv: Vector3 = _moves.travel[_act] * clampf(_act_t / _moves.length(_act), 0.0, 1.0)
+			pa -= Vector3(mv.x if not _act_flip else -mv.x, 0.0, mv.z)
+		var aw := smoothstep(0.0, 1.0, _act_w)
+		var legs := aw * (1.0 if _act_whole else 1.0 - w)
+		for i in JOINTS:
+			_qa[i] = _qa[i].slerp(_qc[i], aw * lerpf(1.0, float(UPPER[i]), 0.0 if _act_whole else w))
+		p = p.lerp(pa, legs)
+	_live_q.assign(_qa)
+	_live_p = p
+	_build(_qa, p, _aim, true)
+
+
+## The deltas from bone orientations `q` (model space) and the hips `p` (hip heights), turned `turn` about the up axis.
+func _build(q: Array[Quaternion], p: Vector3, turn: float, jolt: bool) -> void:
+	var r := Quaternion(Vector3.UP, turn)
+	var hips := r * Vector3(_j[B.HIPS].x + p.x * _hh, 0.0, _j[B.HIPS].z + p.z * _hh)
+	hips.y = _ank + p.y * _hh
+	var shot := Quaternion.from_euler(Vector3(_flinch.z * 0.32, 0.0, -_flinch.x * 0.26)) if jolt and _flinch.length() > 0.01 else Quaternion.IDENTITY
+	for i in JOINTS:
+		var o := r * q[i]
+		if i == B.CHEST or i == B.NECK or i == B.HEAD:
+			o = shot * o
+		var at := hips if i == 0 else _d[PARENTS[i]] * _j[i]
+		_d[i] = Transform3D(Basis(o), at) * Transform3D(Basis.IDENTITY, -_j[i])
+
+
+## How it dies: a clip where there is room for it, otherwise the fall the people have (and the limp body after it).
+func _pick_death(dir: Vector3, power: float) -> void:
+	_death = -1
+	var l := global_basis.inverse() * Vector3(dir.x, 0.0, dir.z)
+	l = Quaternion(Vector3.UP, -_aim) * (l.normalized() if l.length() > 0.001 else Vector3.ZERO)
+	var pick := ""
+	var flip := false
+	if ROLE[kind] == Role.BOSS:
+		pick = "boss_death"
+		flip = l.x < 0.0
+	elif power > 0.7 or lost & Lost.LEGS:
+		return
+	elif absf(l.x) > 0.6:
+		pick = "death_side"
+		flip = l.x < 0.0
+	elif l.z > 0.2:
+		pick = ["death_back", "death_front", "death_side", "preset_fall"][_pick % 4]
+		flip = (_pick / 4) % 2 == 1
+	if pick == "":
+		return
+	var c := _moves.find(pick)
+	if c < 0:
+		return
+	var mv: Vector3 = _moves.travel[c]
+	var way := global_basis.orthonormalized() * (Quaternion(Vector3.UP, _aim) * Vector3(mv.x if not flip else -mv.x, 0.0, mv.z))
+	var need := Vector2(mv.x, mv.z).length() * _hh * size + 0.9 * size
+	if _room(way.normalized()) < minf(need, LIES + 1.05) and ROLE[kind] != Role.BOSS:
+		if flip == false and pick != "death_side" and _room((global_basis.orthonormalized() * Vector3(-mv.x, 0.0, mv.z)).normalized()) >= minf(need, LIES + 1.05):
+			flip = true
+		else:
+			return
+	_death = c
+	_death_flip = flip
+	_death_len = _moves.length(c)
+	_fade_at = maxf(_fade_at, _death_len + 1.4)
+
+
+func _fall_pose(delta: float) -> void:
+	if _death < 0:
+		super._fall_pose(delta)
+		return
+	var p := _sample(_death, _dead, _qa, _death_flip)
+	var w := smoothstep(0.0, 0.25, _dead)
+	for i in JOINTS:
+		_qa[i] = _live_q[i].slerp(_qa[i], w)
+	_build(_qa, _live_p.lerp(p, w), _aim, false)
+	_apply()

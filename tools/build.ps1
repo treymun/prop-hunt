@@ -1,5 +1,5 @@
 # Makes the Windows build (1.21.0): checks every map, exports, then updates the Desktop copy.
-# Since 1.31.1 the build is three files: PropHunt.exe and the data packs PropHunt_guns.pck and PropHunt_props.pck (all three go on the release).
+# Since 1.31.1 the build is PropHunt.exe plus data packs: PropHunt_guns.pck, PropHunt_props.pck and (1.33.0) PropHunt_maps.pck (all go on the release).
 # A map mistake (a blocked doorway, a floating prop, a room nobody can reach...) stops the build,
 # and so does a map that shows more on one graphics setting than on another (1.28.0, tools/fair_check.gd).
 # Since 1.31.2 the two map checks and the packs are skipped when nothing they read changed since they last passed (a stamp in
@@ -59,7 +59,7 @@ $out = cmd /c "`"$Godot`" --headless --path `"$root`" -s tools/map_check.gd 2>&1
 $code = $LASTEXITCODE
 $out | Select-String "map check:|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
 # The line, not only the exit code: a checker that crashed halfway must stop the build too.
-if ($code -ne 0 -or -not ($out -match "map check: OK \(6 maps") -or ($out -match "SCRIPT ERROR")) {
+if ($code -ne 0 -or -not ($out -match "map check: OK \(13 maps") -or ($out -match "SCRIPT ERROR")) {
     Write-Host "BUILD STOPPED: fix the map mistakes above first."
     exit 1
 }
@@ -75,7 +75,7 @@ $dir = Join-Path ([IO.Path]::GetTempPath()) "prophunt_fair_$PID"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $was = $env:APPDATA
 $env:APPDATA = $dir # (never the player's own settings)
-$runs = foreach ($m in "0,3", "1,4", "2,5") { # the two slowest maps apart
+$runs = foreach ($m in "0,3,6,9,12", "1,4,7,10", "2,5,8,11") { # the two slowest maps apart (1.33.0: and the seven new ones)
     $log = Join-Path $dir ("fair_" + $m.Replace(",", "_") + ".log")
     $p = Start-Process $Godot -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
         -ArgumentList "--path `"$root`" --windowed --resolution 960x540 --position 4000,4000 -s tools/fair_check.gd -- --maps=$m --out=`"$dir\pictures`""
@@ -85,10 +85,10 @@ $runs = foreach ($m in "0,3", "1,4", "2,5") { # the two slowest maps apart
 $env:APPDATA = $was
 $fair = $true
 foreach ($r in $runs) {
-    if (-not $r.p.WaitForExit(600000)) { Stop-Process -Id $r.p.Id -Force -ErrorAction SilentlyContinue }
+    if (-not $r.p.WaitForExit(1500000)) { Stop-Process -Id $r.p.Id -Force -ErrorAction SilentlyContinue }
     $out = @(Get-Content $r.log -ErrorAction SilentlyContinue) + @(Get-Content "$($r.log).err" -ErrorAction SilentlyContinue)
     $out | Select-String "fair check: (UNFAIR|OK|cannot)|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
-    if ($r.p.ExitCode -ne 0 -or -not ($out -match "fair check: OK \(2 maps") -or ($out -match "SCRIPT ERROR")) { $fair = $false }
+    if ($r.p.ExitCode -ne 0 -or -not ($out -match "fair check: OK \([45] maps") -or ($out -match "SCRIPT ERROR")) { $fair = $false }
 }
 if (-not $fair) {
     Write-Host "BUILD STOPPED: the graphics settings do not show the same things (pictures in $dir\pictures)."
@@ -104,7 +104,8 @@ $limit = 2147483648 # (GitHub: every release file under 2 GiB)
 $version = (Select-String -Path (Join-Path $root "project.godot") -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
 $packs = @(
     @{ name = "PropHunt_guns.pck"; preset = "Pack guns"; folder = "assets\guns"; what = "guns" },
-    @{ name = "PropHunt_props.pck"; preset = "Pack props"; folder = "assets\props"; what = "props" }
+    @{ name = "PropHunt_props.pck"; preset = "Pack props"; folder = "assets\props"; what = "props" },
+    @{ name = "PropHunt_maps.pck"; preset = "Pack maps"; folder = "assets\maps"; what = "map models"; filter = "*.jpg" } # (1.33.0: the seven new maps took the program past 2 GiB)
 )
 $list = @()
 $presets = [regex]::Split((Get-Content (Join-Path $root "export_presets.cfg") -Raw), '(?m)^(?=\[preset\.)')
@@ -129,7 +130,7 @@ foreach ($k in $packs) {
         Set-Stamp $k.name $print
         Write-Host ("Exported {0} ({1:N0} MB)" -f $k.name, ((Get-Item $file).Length / 1MB))
     }
-    $probe = (Get-ChildItem (Join-Path $root $k.folder) -Filter *.glb | Sort-Object Name | Select-Object -First 1).Name
+    $probe = (Get-ChildItem (Join-Path $root $k.folder) -Filter $(if ($k.filter) { $k.filter } else { "*.glb" }) | Sort-Object Name | Select-Object -First 1).Name # (a file at the folder's top)
     $list += [ordered]@{ name = $k.name; size = (Get-Item $file).Length; sha = $sha; probe = "res://" + $k.folder.Replace("\", "/") + "/" + $probe; what = $k.what }
     $k.probe = $probe
 }

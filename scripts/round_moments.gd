@@ -41,6 +41,10 @@ var _winner_names := PackedStringArray()
 var _played := false # this round's play of the round has been shown
 var _tried := false # (no room for that shot: the tour goes on)
 var _film_only := false # (1.32.0) a shooter game: only the play of the match, then the results
+var _fly: Array = [] # (1.33.0) the end of a Zombies game on a map made for it: the camera glides over it behind the results ([from, to, look] each)
+var _fly_t := 0.0
+var _fly_i := -1
+const FLY_LEG := 7.0 # s over each
 
 
 # ------------------------------------------------------------------ what the HUD may show
@@ -120,6 +124,9 @@ func begin(spots: Array, film_only := false) -> void:
 	if Fx.off(): # nobody is watching this screen
 		return
 	_film_only = film_only
+	_fly = HordePlan.kit(game.map_id).get("fly", []) if film_only and game.fight.mode == PH.Mode.ZOMBIES else []
+	_fly_t = 0.0
+	_fly_i = -1
 	_spots = spots.filter(func(s: Array) -> bool: return s.size() >= 10)
 	_spots.sort_custom(func(a: Array, b: Array) -> bool: return worth(a) > worth(b))
 	_t = 0.0
@@ -166,6 +173,8 @@ func end() -> void:
 	_drop_stand_in()
 	_drop_crowd()
 	_spots = []
+	_fly = []
+	_fly_i = -1
 	_stop = -1
 	_cut = 0.0
 	if _slow:
@@ -202,8 +211,12 @@ func _process(delta: float) -> void:
 		if not game.play.step(delta):
 			for m: Array in _marks:
 				(m[0] as Node3D).visible = true
-			if _film_only:
+			if _film_only and _fly.is_empty():
 				end()
+		return
+	if _film_only and not _fly.is_empty() and _t >= head_time(): # (1.33.0) the fly-over behind the results
+		_t += delta
+		_fly_over(delta)
 		return
 	if _film_only and (_played or _t > head_time() + 1.5): # (no film came: the results have the screen)
 		end()
@@ -258,6 +271,34 @@ func _tour(delta: float) -> void:
 	_cam.look_at(_look - Vector3.UP * far * 0.06, Vector3.UP) # a little low: the name strip is at the bottom
 	if _lamp:
 		_lamp.global_position = _look + d * minf(free, far) * 0.6 + Vector3.UP * 0.5
+
+
+## (1.33.0) The end of a Zombies game: slow glides over the map's places, a dip to dark between them, while the results are read.
+func _fly_over(delta: float) -> void:
+	_fly_t += delta
+	var i := int(_fly_t / FLY_LEG) % _fly.size()
+	var f := smoothstep(0.0, 1.0, fmod(_fly_t, FLY_LEG) / FLY_LEG)
+	if _cam == null:
+		var now := get_viewport().get_camera_3d()
+		if now != null and now.has_meta("debug"): # --camera screenshots keep their own view
+			return
+		_cam = Camera3D.new()
+		_cam.fov = 58.0
+		_cam.near = 0.08
+		add_child(_cam)
+		var me: Node = game.local_player()
+		if me:
+			me.end_kill_cam()
+			me.show_own_body()
+		_cam.make_current()
+	if i != _fly_i:
+		_fly_i = i
+		_cut = 1.0
+	var leg: Array = _fly[i]
+	_cam.global_position = (leg[0] as Vector3).lerp(leg[1], f)
+	_cam.look_at(leg[2], Vector3.UP)
+	if fmod(_fly_t, FLY_LEG) > FLY_LEG - 0.25: # dark again just before the cut
+		_cut = maxf(_cut, (fmod(_fly_t, FLY_LEG) - (FLY_LEG - 0.25)) / 0.25)
 
 
 func _go_to(i: int, seconds: float) -> void:

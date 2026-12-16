@@ -58,6 +58,9 @@ const FILES := [
 	preload("res://scripts/guns/double.gd"),
 	preload("res://scripts/guns/mpistol.gd"),
 	preload("res://scripts/guns/cannon.gd"),
+	preload("res://scripts/guns/coil.gd"), # (1.33.0: the wonder weapons)
+	preload("res://scripts/guns/cryo.gd"),
+	preload("res://scripts/guns/tide.gd"),
 ]
 ## The match rule "guns" values that are not one gun (Arsenal.BY_RULE): their place there and the number they stand for.
 const RULE_SPECIAL := {0: -1, 6: -2, 13: -3, 14: -4}

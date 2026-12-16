@@ -39,19 +39,28 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ads` | Raising a rifle to the shoulder (cloth and gear rustle) | 0.25 s | no |
 | `ak` | AK-47 shot (each hunter bullet) | 0.11 s | no |
 | `ak_distant` | AK-47 shot heard from far away (thin crack and boom) | 0.90 s | no |
+| `amb_dock_loop` | Outdoor ambience (1.33.0), Cargo Dockyard: water at the quay, gulls, a far ship horn and crane | 26.90 s | **yes** |
 | `amb_indoor_loop` | Indoor room tone (soft air conditioning hum) | 2.00 s | **yes** |
+| `amb_mill_loop` | Outdoor ambience (1.33.0), Sawmill Crossing: the creek over stones, pines, birds, a far saw | 26.90 s | **yes** |
 | `amb_outdoor_loop` | Outdoor ambience (breeze, birds, distant traffic) | 2.00 s | **yes** |
+| `amb_plaza_loop` | Outdoor ambience (1.33.0), Old Town Plaza: the fountain, pigeons, swallows, a far church bell | 26.90 s | **yes** |
+| `amb_roof_loop` | Outdoor ambience (1.33.0), Skyline Deck: rooftop wind, air conditioning fans, the city far below | 26.90 s | **yes** |
 | `autoshot` | Automatic shotgun shot (4 a second) | 0.60 s | no |
 | `autoshot_distant` | Automatic shotgun far away (low, through walls) | 1.00 s | no |
 | `battle` | Battle rifle shot (heavy, 7 a second) | 0.90 s | no |
 | `battle_distant` | Battle rifle far away (low, through walls) | 1.00 s | no |
 | `battle_rack` | Battle rifle: heavy handle pulled back and slammed home | 0.75 s | no |
+| `beam_on` | Zombies (1.33.0), Harbor: the lighthouse lamp lit, the beam swinging out | 2.37 s | no |
 | `blast` | The planted bomb goes off | 3.79 s | no |
 | `body_slide` | A player sliding on the floor: shoes squeak, clothes rub (1.32.0) | 0.59 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
 | `bomb_beep` | The planted bomb beeps (faster and faster) | 0.34 s | no |
 | `boost` | Prop adrenaline speed-burst whoosh | 0.28 s | no |
+| `boss_harbor_loop` | Zombies (1.33.0): boss music on Harborlight Pier (nautical brass and choir) | 45.01 s | **yes** |
+| `boss_manor_loop` | Zombies (1.33.0): boss music on Blackhollow Manor (organ, choir, drums) | 39.95 s | **yes** |
+| `boss_metro_loop` | Zombies (1.33.0): boss music on Station 9 Metro (industrial) | 34.52 s | **yes** |
+| `boss_warn` | Zombies (1.33.0): a boss is coming (the warning before it shows) | 6.50 s | no |
 | `box_in` | Machine gun: a full box clicks on, belt laid in | 0.80 s | no |
 | `box_out` | Machine gun: the ammunition box comes off, belt rattles | 0.70 s | no |
 | `break_ceramic` | Prop breaking: clay or ceramic (crack, pieces) | 0.60 s | no |
@@ -65,6 +74,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `break_plastic` | Prop breaking: plastic (snap, hollow pieces) | 0.60 s | no |
 | `break_wood` | Prop breaking: wood (crack, splinters, planks) | 0.75 s | no |
 | `breaker` | Zombies: the power breaker thrown, the lights hum on (1.32.0) | 2.95 s | no |
+| `build` | Zombies (1.33.0): the buildable put together at its bench | 3.50 s | no |
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `bullpup` | Bullpup rifle shot (13 a second, tight and punchy) | 0.60 s | no |
 | `bullpup_distant` | Bullpup rifle far away (low, through walls) | 1.00 s | no |
@@ -78,11 +88,20 @@ override file exists (also in an external `--sfx-dir` folder).
 | `cannon_rack` | Hand cannon: the heavy slide snaps forward | 0.45 s | no |
 | `carbine` | Carbine shot (11 a second, light and sharp) | 0.40 s | no |
 | `carbine_distant` | Carbine shot far away (low, through walls) | 0.95 s | no |
+| `carousel` | Zombies (1.33.0), Harbor: the carousel trap's organ and whirl | 4.60 s | no |
 | `casing` | Spent brass casing bouncing on the floor | 0.35 s | no |
 | `cell_in` | Ray gun: a new cell twists in | 0.45 s | no |
 | `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
 | `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
+| `coil` | Zombies (1.33.0): Stormcaller Coil shot (thunder crack, tesla crackle) | 1.90 s | no |
+| `coil_distant` | Zombies (1.33.0): Stormcaller Coil far away | 1.80 s | no |
+| `coil_hit` | Zombies (1.33.0): the Coil's lightning strikes one of them | 1.25 s | no |
+| `crate_land` | Zombies (1.33.0): the crate lands at its new spot | 2.00 s | no |
+| `crate_leave` | Zombies (1.33.0): the crate laughs and flies off (the Chair joke) | 5.10 s | no |
+| `crate_tune` | Zombies (1.33.0): the crate's music box tune as it leaves for another spot | 5.80 s | no |
+| `cryo` | Zombies (1.33.0): Cryo-Blaster pulse (icy hiss, frost shimmer) | 0.63 s | no |
+| `cryo_distant` | Zombies (1.33.0): Cryo-Blaster far away | 0.78 s | no |
 | `defuse` | The bomb is cut dead (snip, power runs down) | 1.36 s | no |
 | `defusing` | One wire snipped while the bomb is being defused (heard only close by, 1.32.0) | 0.28 s | no |
 | `denied` | Not enough points | 0.58 s | no |
@@ -95,16 +114,21 @@ override file exists (also in an external `--sfx-dir` folder).
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
+| `flare` | Zombies (1.33.0): the exfil flare lit | 5.85 s | no |
 | `flash_ring` | Ears ringing after a flashbang close by (only the one it blinded, 1.32.0) | 2.26 s | no |
 | `flashbang` | A flashbang goes off (1.32.0) | 1.60 s | no |
 | `flashlight` | Flashlight switch click | 0.05 s | no |
 | `flesh` | A bullet hits a body close by (wet thump) | 0.38 s | no |
+| `foghorn` | Zombies (1.33.0), Harbor: the foghorn trap's blast | 2.20 s | no |
 | `forge_in` | The forge takes a gun in and hammers it (three blows: 2.0, 2.39, 2.97 s) | 4.56 s | no |
 | `forge_out` | The forge gives the gun back, glowing | 2.00 s | no |
 | `forge_tune` | The forge's tune while it works | 6.00 s | no |
 | `forged_zap` | Crackle with the shots of a gun out of the forge | 0.48 s | no |
+| `frost_hit` | Zombies (1.33.0): one of them freezes over (Cryo-Blaster) | 1.25 s | no |
+| `frost_shatter` | Zombies (1.33.0): a frozen one breaks like glass | 2.40 s | no |
 | `fuse_loop` | Taunt fuse: your own cord burns (soft fizz with crackles; only you hear it) | 3.00 s | **yes** |
 | `fuse_out` | Taunt fuse: put out in time (short falling hiss) | 0.50 s | no |
+| `generator` | Zombies (1.33.0), Harbor: the cannery generator cranking into life | 6.00 s | no |
 | `ghost_door` | A ghost rattles a door (handle and latch shaken hard) | 1.20 s | no |
 | `ghost_knock` | A ghost knocks on a wall (three hollow knocks) | 0.90 s | no |
 | `ghost_lamp` | A ghost makes a lamp flicker (electric buzz, crackle, relay clicks) | 2.60 s | no |
@@ -126,7 +150,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `hum_clock_loop` | Wall clock ticking, one tick a second | 6.00 s | **yes** |
 | `hum_forge_loop` | The forge humming | 7.00 s | **yes** |
 | `hum_fridge_loop` | Cold aisle: fridges humming | 7.20 s | **yes** |
+| `hum_generator_loop` | Zombies (1.33.0), Harbor: the cannery generator running (once the power is on) | 6.40 s | **yes** |
+| `hum_sea_loop` | Zombies (1.33.0), Harbor: waves under the boards and a buoy bell far out | 8.40 s | **yes** |
 | `hum_server_loop` | Server room: fans | 7.20 s | **yes** |
+| `hum_turbine_loop` | Zombies (1.33.0), Metro: the Turbine Hall's turbine running (once the power is on) | 7.40 s | **yes** |
 | `hum_vent_loop` | Kitchen extractor fan | 7.20 s | **yes** |
 | `hum_water_loop` | Water lapping and trickling (pond) | 9.20 s | **yes** |
 | `hunt_intensity_loop` | Last 30 s of a hunt: layer under the music (clock ticks, low rumble) | 2.00 s | **yes** |
@@ -142,18 +169,24 @@ override file exists (also in an external `--sfx-dir` folder).
 | `impact_water` | Bullet hitting water (plop, short splash) | 0.35 s | no |
 | `impact_wood` | Bullet hitting wood (thunk, splinter) | 0.25 s | no |
 | `infected` | Infection mode: a found prop turns into a hunter (sick gurgle, rising sting) | 0.90 s | no |
+| `intro_type` | Zombies (1.33.0): the map's name and date typed in the corner at the start | 2.75 s | no |
 | `jingle_boom` | Song of the Ginger Boom machine | 25.00 s | no |
 | `jingle_cola` | Song of the Quick Cola machine | 25.00 s | no |
 | `jingle_fizz` | Song of the Runner's Fizz machine | 25.00 s | no |
 | `jingle_juice` | Song of the Buddy Juice machine | 25.00 s | no |
 | `jingle_shot` | Song of the Double Shot machine | 25.00 s | no |
+| `jingle_static` | Song of the Static Soda machine (1.33.0) | 27.00 s | no |
 | `jingle_tea` | Song of the Tough Tea machine (sung, plays from the machine now and then) | 25.00 s | no |
+| `jingle_tonic` | Song of the Third Hand Tonic machine (1.33.0) | 27.00 s | no |
 | `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
+| `klaxon` | Zombies (1.33.0), Metro: the lockdown klaxon | 1.96 s | no |
+| `knife_lunge` | Zombies (1.33.0): knife lunge at a zombie | 1.00 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `level_up` | A new level: a military rank-up sting (snare roll, a big brass chord, timpani; 1.31.0) | 4.60 s | no |
+| `lift` | Zombies (1.33.0), Metro: the freight lift coming down its shaft | 4.48 s | no |
 | `light_switch` | A wall light switch flicked (1.32.0) | 0.25 s | no |
 | `lmg` | Machine gun shot (10 a second, deep, belt rattling) | 0.45 s | no |
 | `lmg_distant` | Machine gun shot far away (low, through walls) | 0.95 s | no |
@@ -161,6 +194,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `lobby_loop` | Calm lobby background music | 8.00 s | **yes** |
 | `lose` | Round/match loss jingle | 0.76 s | no |
 | `lured` | A hunter fell for your thrown voice or haunting (sneaky plucked run up) | 0.80 s | no |
+| `machine_lock` | Zombies (1.33.0): a boss chains up a drink machine, the crate or the forge | 3.60 s | no |
+| `machine_unlock` | Zombies (1.33.0): somebody paid and the chains come off | 3.55 s | no |
 | `mag_in` | AK reload: magazine pushed in and clicking home | 0.30 s | no |
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `magnum` | Magnum revolver shot (huge) | 0.95 s | no |
@@ -179,16 +214,33 @@ override file exists (also in an external `--sfx-dir` folder).
 | `pa_3` | Supermarket store announcement (very cheerful, seven lines) | 8.20 s | no |
 | `pa_4` | Park keeper on a megaphone (weary, kind, seven lines) | 7.30 s | no |
 | `pa_5` | Head teacher on the school loudspeaker (dry, seven lines) | 8.80 s | no |
+| `part_pick` | Zombies (1.33.0): a part for the buildable picked up | 1.00 s | no |
 | `pdw` | PDW shot (16 a second, light and snappy) | 0.42 s | no |
 | `pdw_distant` | PDW far away (low, through walls) | 1.00 s | no |
 | `penalty` | Hunter shot a fake prop: soft wrong-answer buzz (not the hurt thud) | 0.40 s | no |
 | `ping` | A team ping: someone marked a spot (1.32.0) | 0.42 s | no |
 | `pistol` | Pistol shot | 0.42 s | no |
 | `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
+| `plank_fix` | Zombies (1.33.0): a plank nailed back across a window | 0.75 s | no |
+| `plank_tear` | Zombies (1.33.0): a zombie rips a plank off a window | 1.20 s | no |
 | `planks` | Barricade planks torn away | 2.72 s | no |
 | `powerup` | A power-up was picked up | 0.80 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
+| `radio_harbor_1` | Zombies (1.33.0): Harborlight Pier radio log 1, Angus Reid: the generator, then light the lamp (old recording) | 20.81 s | no |
+| `radio_harbor_2` | Zombies (1.33.0): Harborlight Pier radio log 2, Mae Calloway: the carousel, the foghorn and the shooting gallery (old recording) | 21.38 s | no |
+| `radio_harbor_3` | Zombies (1.33.0): Harborlight Pier radio log 3, Angus Reid: the Diver's anchor and the fog (old recording) | 22.29 s | no |
+| `radio_harbor_4` | Zombies (1.33.0): Harborlight Pier radio log 4, Mae Calloway: three prisms, the lens, hold the tug's radio (old recording) | 17.07 s | no |
+| `radio_manor_1` | Zombies (1.33.0): Blackhollow Manor radio log 1, Edmund Blackhollow on the bell and the three lanterns (old recording) | 22.05 s | no |
+| `radio_manor_2` | Zombies (1.33.0): Blackhollow Manor radio log 2, Agnes the housekeeper on the breaker and the Gravekeeper (old recording) | 19.94 s | no |
+| `radio_manor_3` | Zombies (1.33.0): Blackhollow Manor radio log 3, Edmund on the Soul Lanterns and the hidden forge (old recording) | 20.08 s | no |
+| `radio_manor_4` | Zombies (1.33.0): Blackhollow Manor radio log 4, Edmund's last words: ring the three handbells (old recording) | 19.85 s | no |
+| `radio_metro_1` | Zombies (1.33.0): Station 9 Metro radio log 1, Ray Dunn: two breakers, then the lockdown (old recording) | 23.34 s | no |
+| `radio_metro_2` | Zombies (1.33.0): Station 9 Metro radio log 2, Lena Kowal: the shuttle and the freight lift (old recording) | 19.00 s | no |
+| `radio_metro_3` | Zombies (1.33.0): Station 9 Metro radio log 3, Ray Dunn: the Hazmat suit and its visor (old recording) | 19.33 s | no |
+| `radio_metro_4` | Zombies (1.33.0): Station 9 Metro radio log 4, Lena Kowal: three fuses, two switches, hold the Turbine Hall (old recording) | 19.98 s | no |
+| `radio_on` | Zombies (1.33.0): a radio log switched on | 1.20 s | no |
+| `rail_arc` | Zombies (1.33.0), Metro: the third rail trap arcing | 4.00 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `ray_charge` | Ray gun: it charges up again (rising hum) | 0.90 s | no |
 | `ray_hit` | The ray gun's light bursts where it hits | 0.90 s | no |
@@ -197,6 +249,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
 | `rifle_bolt` | Last Stand rifle: the bolt worked after a shot (up, back, home, down) | 0.95 s | no |
+| `sale_loop` | Zombies (1.33.0): Clearance sale (Fire Sale) tune played from the crate spots | 18.46 s | **yes** |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
 | `scrape` | Prop dragging/scraping footstep | 0.14 s | no |
@@ -209,6 +262,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
 | `shutter` | Warehouse: the loading bay's roller shutter going up or down (1.32.0) | 3.70 s | no |
+| `shuttle` | Zombies (1.33.0), Metro: the maintenance shuttle's horn and run along the track | 4.47 s | no |
 | `slide` | Pistol slide snapping forward | 0.26 s | no |
 | `slide_boom` | Ginger Boom: a slide into the dead goes off (deep purple blast) | 2.00 s | no |
 | `smg` | SMG shot (13 a second) | 0.27 s | no |
@@ -218,6 +272,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
+| `song_harbor` | Zombies (1.33.0): Harborlight Pier song, "Drown the Light" (find the 3 ship bells) | 110.00 s | no |
+| `song_manor` | Zombies (1.33.0): Blackhollow Manor song, "Lantern Light" (find the 3 gramophones) | 110.00 s | no |
+| `song_metro` | Zombies (1.33.0): Station 9 Metro song, "Last Train Out" (find the 3 payphones) | 110.00 s | no |
+| `special_harbor_loop` | Zombies (1.33.0): special round music on Harborlight Pier (siren fog) | 24.50 s | **yes** |
+| `special_manor_loop` | Zombies (1.33.0): special round music on Blackhollow Manor (frantic strings) | 35.40 s | **yes** |
+| `special_metro_loop` | Zombies (1.33.0): special round music on Station 9 Metro (electric) | 28.73 s | **yes** |
+| `stall_hit` | Zombies (1.33.0), Harbor: a tin duck knocked down at the shooting gallery | 0.45 s | no |
+| `steam` | Zombies (1.33.0), Metro: the steam vent trap bursts open | 3.37 s | no |
 | `step` | Hunter footstep | 0.07 s | no |
 | `step_carpet` | Hunter footstep on carpet or a rug (soft) | 0.10 s | no |
 | `step_grass` | Hunter footstep on grass or dirt | 0.12 s | no |
@@ -229,10 +291,18 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sting_fizz` | Last line of the Runner's Fizz song | 5.00 s | no |
 | `sting_juice` | Last line of the Buddy Juice song | 5.00 s | no |
 | `sting_shot` | Last line of the Double Shot song | 5.00 s | no |
+| `sting_static` | Last line of the Static Soda song (after buying one) | 4.50 s | no |
 | `sting_tea` | Last line of the Tough Tea song (after buying one) | 5.00 s | no |
+| `sting_tonic` | Last line of the Third Hand Tonic song (after buying one) | 4.54 s | no |
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |
+| `taunt10` | Taunt 11 (locker, 1.32.0): kazoo ta-da | 0.95 s | no |
+| `taunt11` | Taunt 12 (locker, 1.32.0): slide whistle | 0.87 s | no |
+| `taunt12` | Taunt 13 (locker, 1.32.0): screaming goat | 1.30 s | no |
+| `taunt13` | Taunt 14 (locker, 1.32.0): gong | 1.45 s | no |
+| `taunt14` | Taunt 15 (locker, 1.32.0): grumpy cat | 1.00 s | no |
+| `taunt15` | Taunt 16 (locker, 1.32.0): banjo lick | 0.62 s | no |
 | `taunt2` | Taunt 3: duck quack | 0.46 s | no |
 | `taunt3` | Taunt 4: air horn | 0.70 s | no |
 | `taunt4` | Taunt 5: wolf whistle | 0.70 s | no |
@@ -241,13 +311,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `taunt7` | Taunt 8 (locker): cuckoo clock | 1.50 s | no |
 | `taunt8` | Taunt 9 (locker): sad trombone | 1.90 s | no |
 | `taunt9` | Taunt 10 (locker): evil laugh | 1.60 s | no |
-| `taunt10` | Taunt 11 (locker, 1.32.0): kazoo ta-da | 0.95 s | no |
-| `taunt11` | Taunt 12 (locker, 1.32.0): slide whistle | 0.87 s | no |
-| `taunt12` | Taunt 13 (locker, 1.32.0): screaming goat | 1.30 s | no |
-| `taunt13` | Taunt 14 (locker, 1.32.0): gong | 1.45 s | no |
-| `taunt14` | Taunt 15 (locker, 1.32.0): grumpy cat | 1.00 s | no |
-| `taunt15` | Taunt 16 (locker, 1.32.0): banjo lick | 0.62 s | no |
 | `tick` | Tick for each of the last 10 seconds | 0.05 s | no |
+| `tide` | Zombies (1.33.0): Tidebreaker Cannon blast (sea water whoomp) | 1.80 s | no |
+| `tide_distant` | Zombies (1.33.0): Tidebreaker Cannon far away | 1.60 s | no |
+| `tide_hit` | Zombies (1.33.0): the Tidebreaker's wave hits | 1.50 s | no |
 | `timer` | Round timer warning beep (60 s and 30 s) | 0.14 s | no |
 | `topple` | A shot prop falls over: something hard hits the floor (wood, metal, plastic; one thud with a short clatter) | 0.60 s | no |
 | `topple_soft` | A shot prop falls over: something soft hits the floor (cushion, cardboard, bag; dull thump) | 0.45 s | no |
@@ -309,6 +376,33 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_z_points` | Announcer, power-up: "Double pay!" | 1.22 s | no |
 | `vo_z_start` | Announcer: "They are waking up. Stay together." | 2.68 s | no |
 | `vo_z_wave` | Announcer, a new wave: "Here they come." / "Another wave. Another helping." | 1.16 s | no |
+| `vo_zz_ammo` | Zombies announcer (1.33.0), power-up: "Full ammo!" | 4.10 s | no |
+| `vo_zz_boards` | Zombies announcer (1.33.0), power-up, every window boarded: "Boarded up!" | 2.96 s | no |
+| `vo_zz_boss` | Zombies announcer (1.33.0), a boss comes: "Something wicked... comes this way." | 5.40 s | no |
+| `vo_zz_boss_dead` | Zombies announcer (1.33.0), a boss dies: "It falls." | 3.24 s | no |
+| `vo_zz_boss_harbor` | Zombies announcer (1.33.0), Harborlight Pier's boss comes: "The Diver... rises." | 4.50 s | no |
+| `vo_zz_boss_manor` | Zombies announcer (1.33.0), Blackhollow Manor's boss comes: "The Gravekeeper... walks." | 4.80 s | no |
+| `vo_zz_boss_metro` | Zombies announcer (1.33.0), Station 9 Metro's boss comes: "The Juggernaut... is loose." | 4.70 s | no |
+| `vo_zz_down` | Zombies announcer (1.33.0), a player is down: "One of you... has fallen." | 4.40 s | no |
+| `vo_zz_escaped` | Zombies announcer (1.33.0), exfil made: "You live... for now." | 4.50 s | no |
+| `vo_zz_exfil` | Zombies announcer (1.33.0), exfil can be called: "Your way out is ready. Leave... if you can." | 6.50 s | no |
+| `vo_zz_exfil_fail` | Zombies announcer (1.33.0), exfil failed: "Nobody leaves." | 3.77 s | no |
+| `vo_zz_exfil_go` | Zombies announcer (1.33.0), exfil called: "Run." | 2.71 s | no |
+| `vo_zz_fix` | Zombies announcer (1.33.0), power-up: "All well again!" | 3.37 s | no |
+| `vo_zz_forge` | Zombies announcer (1.33.0), the Gun Forge wakes: "The forge... awakens." | 4.60 s | no |
+| `vo_zz_kill` | Zombies announcer (1.33.0), power-up: "One shot kills!" | 4.10 s | no |
+| `vo_zz_lock` | Zombies announcer (1.33.0), a boss locked a machine: "Pay... or go without." | 4.40 s | no |
+| `vo_zz_nuke` | Zombies announcer (1.33.0), power-up: "Boom!" | 2.86 s | no |
+| `vo_zz_over` | Zombies announcer (1.33.0), the game is lost: "Game over." | 3.43 s | no |
+| `vo_zz_points` | Zombies announcer (1.33.0), power-up: "Double points!" | 3.41 s | no |
+| `vo_zz_power` | Zombies announcer (1.33.0), the power is turned on: "The power... returns." | 4.50 s | no |
+| `vo_zz_quest` | Zombies announcer (1.33.0), the map's main quest is done: "Well done... take everything." | 4.80 s | no |
+| `vo_zz_sale` | Zombies announcer (1.33.0), power-up, the crate everywhere and cheap: "Clearance sale!" | 3.28 s | no |
+| `vo_zz_special_harbor` | Zombies announcer (1.33.0), Harborlight Pier's special round: "The fog... has teeth." | 4.90 s | no |
+| `vo_zz_special_manor` | Zombies announcer (1.33.0), Blackhollow Manor's special round: "The crypt... opens." | 4.60 s | no |
+| `vo_zz_special_metro` | Zombies announcer (1.33.0), Station 9 Metro's special round: "The line... is live." | 4.70 s | no |
+| `vo_zz_start` | Zombies announcer (1.33.0), a game starts: "They are coming... stay together." | 5.00 s | no |
+| `vo_zz_tip` | Zombies announcer (1.33.0), power-up, points for everyone: "Tip jar!" | 2.93 s | no |
 | `vote` | Map vote cast (rubber stamp on a card) | 0.15 s | no |
 | `wave_end` | Zombies: the wave was survived | 4.20 s | no |
 | `wave_start` | Zombies: a new wave begins | 4.60 s | no |
@@ -320,14 +414,19 @@ override file exists (also in an external `--sfx-dir` folder).
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
 | `xp_tick` | Experience earned in the middle of a round (soft crystal ding with a sparkle) | 0.48 s | no |
+| `z_armour` | Zombies (1.33.0): a boss's armour breaks off | 2.35 s | no |
 | `z_claw` | Zombie claws swing through the air | 0.36 s | no |
 | `z_die` | Zombie dying | 3.17 s | no |
 | `z_groan` | Zombie wandering: groans and moans | 3.80 s | no |
+| `z_limb` | Zombies (1.33.0): an arm or the legs blown off a zombie | 1.10 s | no |
 | `z_roar` | The brute roars when it arrives | 4.78 s | no |
 | `z_scream` | Runner screaming as it starts to sprint | 2.85 s | no |
 | `z_snarl` | Zombie attacking | 1.72 s | no |
 | `z_stomp` | The brute's footsteps | 1.40 s | no |
+| `zap_reload` | Zombies (1.33.0): Static Soda's shock when an empty gun is reloaded | 1.22 s | no |
+| `zipline` | Zombies (1.33.0), Harbor: the pulley lift running along its cable | 3.95 s | no |
 | `zombies_loop` | Music of Zombies while a wave is on | 50.00 s | **yes** |
+| `zombies_over` | Zombies (1.33.0): music box sting when the game is lost | 12.00 s | no |
 
 Notes:
 - `taunt` is a compatibility alias of `taunt0`; `taunt0` .. `taunt5` are the six taunt keys.

@@ -5,7 +5,7 @@ extends SceneTree
 ## Kinds as in Arsenal; "g" is the grenade; --only=11,12 for just these. Run it again after changing scripts/weapons.gd, then --import.
 
 const BIG := Vector2i(640, 256)
-var _jobs: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, "g"]
+var _jobs: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, "g"]
 var _vp: SubViewport
 var _cam: Camera3D
 var _it: Node3D

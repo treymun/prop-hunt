@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bpg77rw55hwrp"
+path.bptc="res://.godot/imported/butler_ORM_01a27b4b-9a09-761e-9dc1-b902bc67e9e9.jpg-c3e763fa6b9c10b08692f77edde0a850.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "94bb3121cb43e2bc675dc03e16cefff6"
+}
+
+[deps]
+
+source_file="res://assets/zombies/butler_ORM_01a27b4b-9a09-761e-9dc1-b902bc67e9e9.jpg"
+dest_files=["res://.godot/imported/butler_ORM_01a27b4b-9a09-761e-9dc1-b902bc67e9e9.jpg-c3e763fa6b9c10b08692f77edde0a850.bptc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=2
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

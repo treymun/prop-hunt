@@ -24,20 +24,29 @@ const CHANCE := 0.035 # that one of them drops something
 const MOST_DROPS := 4 # in one wave
 
 enum {DOOR, GUN, BOX, BENCH, DRINK}
-enum Gift {AMMO, SKULL, MONEY, NUKE, KIT}
-const GIFTS := [["Full ammo", "ammo", "vo_z_ammo", 0.78], ["One shot kills", "skull", "vo_z_kill", 1.15], ["Double points", "money", "vo_z_points", 1.1], ["Boom", "bomb", "vo_z_nuke", 1.1], ["All well again", "kit", "vo_z_fix", 1.1]]
+enum Gift {AMMO, SKULL, MONEY, NUKE, KIT, SALE, BOARDS, TIP} # (1.33.0: the last three on the maps made for Zombies)
+const GIFTS := [["Full ammo", "ammo", "vo_zz_ammo", 0.78], ["One shot kills", "skull", "vo_zz_kill", 1.15], ["Double points", "money", "vo_zz_points", 1.1], ["Boom", "bomb", "vo_zz_nuke", 1.1], ["All well again", "kit", "vo_zz_fix", 1.1],
+	["Clearance sale", "sale", "vo_zz_sale", 1.1], ["Boarded up", "boards", "vo_zz_boards", 1.1], ["Tip jar", "tip", "vo_zz_tip", 1.1]]
+const SALE := 30.0 # s the crate costs next to nothing (Clearance sale)...
+const SALE_PRICE := 10 # ...this
+const ROLLS := Vector2i(5, 9) # (1.33.0) the crate moves on after so many rolls, on the maps that give it other spots
+const TWICE := 2500 # a second forging: the gun's rounds shock
+const WONDER_ODDS := 0.09 # (1.33.0) the crate's chance of the map's wonder weapon
 const SONG_WAIT := Vector2(30.0, 75.0) # s between two songs of the drink machines...
 const SONG_NEAR := 13.0 # ...and somebody has to be this near to one
 const WOODS := [Color(0.56, 0.42, 0.27), Color(0.46, 0.34, 0.22), Color(0.62, 0.50, 0.35)]
 
+var _box_turn := -1 # (the --box test hook's turn)
 var horde: Horde
 var open := 0 # synced, bits: the ways that are free
 var insta := 0 # synced: s one shot is enough
 var twice := 0 # synced: s points count double
-var box := PackedInt32Array() # synced: the crate is open: [whose it is, which gun, better, may be taken]
+var box := PackedInt32Array() # synced: the crate is open: [whose it is, which gun (-2: the Chair, it moves on), better, may be taken]
+var box_paid := 0 # (server) what the roll cost
 var forge := PackedInt32Array() # synced: the forge has somebody's gun: [whose, which gun, 1 = it is out and may be taken]
 var juice := 0 # synced: how often the Buddy Juice got up who plays alone
 var power := 1 # synced (1.32.0): 0 = the drink machines and the forge have no power yet; the breaker is on the forge
+var sale := 0 # synced (1.33.0): s the Clearance sale still runs
 
 # server
 var _insta_t := 0.0
@@ -50,6 +59,13 @@ var _made := 0 # in this wave
 var _song_t := 20.0
 var _song_last := -1
 var _link_made := 0
+var _sale_t := 0.0
+var _rolls := 7 # (1.33.0) rolls left before the crate moves on
+var _thirds := {} # (1.33.0) peer -> [gun, rounds in it, in the pockets, better]: the gun Third Hand Tonic lets them carry
+var _twice := {} # (1.33.0) peer -> bits: the guns forged a second time
+var _crate_at := -1 # (every screen) the crate spot shown
+var _beams: Array = [] # (every screen) the light over the crate, or over every spot while the sale is on
+var _joke: Node3D
 # every screen
 var _built_for: Node = null
 var _doors: Array = [] # one for each way: {"body", "look", "planks"} ({} = open)
@@ -87,7 +103,7 @@ var _forge_fx: MachineFx
 
 
 func _plan() -> Array:
-	return HordePlan.DOORS[clampi(horde.fight.game.map_id, 0, HordePlan.DOORS.size() - 1)]
+	return HordePlan.doors(horde.fight.game.map_id)
 
 
 ## The Buddy Juice runs out for who plays alone.
@@ -109,7 +125,12 @@ func begin() -> void:
 	_twice_t = 0.0
 	box = PackedInt32Array()
 	forge = PackedInt32Array()
-	power = int(horde._began > 1 or Net.args.has("doors") or Net.args.has("power")) # (a game from wave 1 begins in the dark; tests from further on with it)
+	power = int(horde._began > 1 or Net.args.has("doors") or Net.args.has("power") or bool(horde.fight.game.rule("power"))) # (a game from wave 1 begins in the dark; tests from further on with it; 1.33.0: a rule)
+	sale = 0
+	_sale_t = 0.0
+	_rolls = randi_range(ROLLS.x, ROLLS.y)
+	_thirds.clear()
+	_twice.clear()
 	_gifts.clear()
 	_made = 0
 	juice = 0
@@ -124,6 +145,7 @@ func stop() -> void:
 	box = PackedInt32Array()
 	forge = PackedInt32Array()
 	power = 1
+	sale = 0
 	_gifts.clear()
 	_clear()
 
@@ -141,9 +163,14 @@ func tick(delta: float) -> void:
 	if _twice_t > 0.0 or twice > 0:
 		_twice_t = maxf(_twice_t - delta, 0.0)
 		twice = ceili(_twice_t)
+	if _sale_t > 0.0 or sale > 0:
+		_sale_t = maxf(_sale_t - delta, 0.0)
+		sale = ceili(_sale_t)
 	if not box.is_empty():
 		_box_t += delta
-		if box[3] == 0 and _box_t >= ROLL:
+		if box[3] == 0 and _box_t >= ROLL and box[1] < 0: # (1.33.0) the Chair: the crate flies off to another spot
+			_crate_leaves()
+		elif box[3] == 0 and _box_t >= ROLL:
 			box = PackedInt32Array([box[0], box[1], box[2], 1])
 		elif _box_t >= ROLL + WAITS or horde.fight.game.get_player(box[0]) == null:
 			box = PackedInt32Array()
@@ -270,6 +297,8 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 	match kind:
 		DOOR:
 			var d: Array = _plan()[i]
+			if int(d[3]) < 0: # (1.33.0) opened by a quest, never bought
+				return [0, "%s is sealed: %s" % [str(d[4]).capitalize(), str(HordePlan.kit(horde.fight.game.map_id).get("door_hints", {}).get(i, HordePlan.kit(horde.fight.game.map_id).get("forge_quest", {}).get("hint", "something opens it")))], false] if not is_open(i) else [0, "", false]
 			return [int(d[3]), "Open the way to %s" % d[4], not is_open(i)]
 		GUN:
 			var gun: int = _things[i][0]
@@ -278,6 +307,9 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				var full: bool = p.spare_of(gun) >= Arsenal.spare(gun, p.is_better(gun))
 				return [roundi(price * (0.5 if not p.is_better(gun) else 1.5)), "Rounds for the %s" % Arsenal.gun_name(gun) if not full else "Your pockets are full", not full]
 			return [price, Arsenal.gun_name(gun), true]
+	if kind != DOOR and kind != GUN and horde.quest.locked(i): # (1.33.0) the boss smashed it
+		return [HordeQuest.MEND, "Mend the smashed %s" % horde.quest._thing_name(i), true]
+	match kind:
 		BOX:
 			if not box.is_empty():
 				if box[3] == 0:
@@ -285,9 +317,13 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				if box[0] != p.peer_id:
 					var who: Node = horde.fight.game.get_player(box[0])
 					return [0, "%s may take this" % (who.display_name if who != null else "Somebody else"), false]
+				if box[1] < 0:
+					return [0, "", false]
 				return [0, "Take the %s%s" % [Arsenal.gun_name(box[1]), " (improved)" if box[2] == 1 else ""], true]
-			return [HordePlan.PRICES[HordePlan.CRATE], "A gun from the crate, whatever comes", true]
+			return [HordePlan.PRICES[HordePlan.CRATE] if sale == 0 else SALE_PRICE, "A gun from the crate, whatever comes", true]
 		BENCH:
+			if power == 0 and _switched():
+				return [0, "No power yet: the switch is in %s" % str(HordePlan.kit(horde.fight.game.map_id)["power"].get("room", "the house")), false]
 			if power == 0:
 				return [0, "Pull the breaker: power for the drinks and the forge", true]
 			if not forge.is_empty():
@@ -300,6 +336,8 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			var gun: int = p.weapon
 			if gun < 0:
 				return [0, "", false]
+			if p.is_better(gun) and not twice_forged(p, gun) and not HordePlan.kit(horde.fight.game.map_id).is_empty(): # (1.33.0) a second forging
+				return [TWICE, "Forge your %s again: rounds that shock" % Arsenal.forged_name(gun), true]
 			if p.is_better(gun): # (1.32.0) the forge sells a forged gun its rounds
 				var full: bool = p.spare_of(gun) >= Arsenal.spare(gun, true)
 				var cost := HordePlan.FORGED_ROUNDS if HordePlan.PRICES.has(gun) else HordePlan.FORGED_ROUNDS_CRATE
@@ -308,7 +346,7 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 		DRINK:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
 			if power == 0:
-				return [0, "No power yet: pull the breaker on the Gun Forge", false]
+				return [0, "No power yet: pull the breaker on the Gun Forge" if not _switched() else "No power yet", false]
 			if Perks.has(p.perks, n):
 				return [0, "You have had a %s" % Perks.title(n), false]
 			if empty(n):
@@ -404,6 +442,9 @@ func _buy(kind: int, i: int) -> void:
 	if at.distance_to(p.global_position + Vector3.UP * (1.45 if kind == GUN else 0.0)) > REACH + wide + 1.3 or not o[2] or p.cash < int(o[0]):
 		return
 	p.cash -= int(o[0])
+	if kind != DOOR and kind != GUN and horde.quest.locked(i): # (1.33.0) mended
+		horde.quest.unlock(p)
+		return
 	match kind:
 		DOOR:
 			_free_way(i)
@@ -414,6 +455,7 @@ func _buy(kind: int, i: int) -> void:
 		BOX:
 			if box.is_empty():
 				_roll(p)
+				box_paid = int(o[0])
 			else:
 				give_gun(p, box[1], box[2] == 1)
 				box = PackedInt32Array()
@@ -422,6 +464,11 @@ func _buy(kind: int, i: int) -> void:
 				power = 1
 				_powered.rpc(p.display_name)
 				print("[PH] horde: %s turns the power on" % p.display_name)
+			elif forge.is_empty() and p.weapon >= 0 and p.is_better(p.weapon) and not twice_forged(p, p.weapon) and not HordePlan.kit(horde.fight.game.map_id).is_empty():
+				_twice[p.peer_id] = int(_twice.get(p.peer_id, 0)) | (1 << p.weapon) # (1.33.0) forged again: rounds that shock, and full
+				p.set_rounds(p.weapon, p.mag_full(p.weapon), Arsenal.spare(p.weapon, true))
+				_forged_twice.rpc_id(p.peer_id, p.weapon)
+				print("[PH] horde: %s forges the %s a second time" % [p.display_name, Arsenal.forged_name(p.weapon)])
 			elif forge.is_empty() and p.weapon >= 0 and p.is_better(p.weapon): # (1.32.0) rounds for a forged gun
 				p.set_rounds(p.weapon, p.mag_of(p.weapon), Arsenal.spare(p.weapon, true))
 				print("[PH] horde: %s buys rounds for the %s at the forge" % [p.display_name, Arsenal.forged_name(p.weapon)])
@@ -473,9 +520,93 @@ func _free_way(i: int) -> void:
 func _roll(p: Node) -> void:
 	_box_t = 0.0
 	var gun := Arsenal.any([p.gun_a, p.gun_b])
-	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called
-		gun = maxi(Arsenal.called(str(Net.args["box"])), 0)
-	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work)
+	var wonder := int(HordePlan.kit(horde.fight.game.map_id).get("wonder", -1)) # (1.33.0) the map's wonder weapon, now and then
+	if wonder >= 0 and wonder != p.gun_a and wonder != p.gun_b and (not _thirds.has(p.peer_id) or int(_thirds[p.peer_id][0]) != wonder) and randf() < WONDER_ODDS:
+		gun = wonder
+	_rolls -= 1
+	if _rolls <= 0 and sale == 0 and (HordePlan.kit(horde.fight.game.map_id).get("crates", []) as Array).size() > 1 and not Net.args.has("box"): # (1.33.0)
+		box = PackedInt32Array([p.peer_id, -2, 0, 0])
+		return
+	if Net.args.has("box"): # test hook: --box=raygun, see Arsenal.called (1.33.0: --box=coil,cryo,tide takes turns)
+		var names := str(Net.args["box"]).split(",")
+		_box_turn += 1
+		gun = maxi(Arsenal.called(names[_box_turn % names.size()]), 0)
+	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08 or Net.args.has("box-forged")), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work; --box-forged: always, a test hook)
+
+
+## (1.33.0) Server: the drink is gone (they went down): so is the gun on their back.
+func drop_third(p: Node) -> void:
+	if _thirds.erase(p.peer_id):
+		_third_is.rpc_id(p.peer_id, -1)
+
+
+func third_of(p: Node) -> int:
+	return int((_thirds.get(p.peer_id, [-1]) as Array)[0])
+
+
+func twice_forged(p: Node, gun: int) -> bool:
+	return gun >= 0 and int(_twice.get(p.peer_id, 0)) & (1 << gun) != 0
+
+
+## Owner -> server: the gun in the hands and the one on the back change places.
+@rpc("any_peer", "call_local", "reliable")
+func _swap_third() -> void:
+	if not multiplayer.is_server() or not horde._on():
+		return
+	var p: Node = horde.fight.game.get_player(multiplayer.get_remote_sender_id())
+	if p == null or not p.alive or p.down or not _thirds.has(p.peer_id) or p.weapon < 0 or p.slot_of(p.weapon) < 0:
+		return
+	horde.fight.cancel_reload(p)
+	var t: Array = _thirds[p.peer_id]
+	var held: int = p.weapon
+	_thirds[p.peer_id] = [held, p.mag_of(held), p.spare_of(held), int(p.is_better(held))]
+	p.better &= ~(1 << held)
+	if p.slot_of(held) == 1:
+		p.gun_b = int(t[0])
+	else:
+		p.gun_a = int(t[0])
+	if int(t[3]) == 1:
+		p.better |= 1 << int(t[0])
+	p.set_rounds(int(t[0]), int(t[1]), int(t[2]))
+	p.weapon = int(t[0])
+	p.take_guns.rpc_id(p.peer_id, p.gun_a, p.gun_b, p.weapon)
+	_third_is.rpc_id(p.peer_id, held)
+
+
+@rpc("authority", "call_local", "reliable")
+func _third_is(gun: int) -> void:
+	var me: Node = horde.fight.game.local_player()
+	if me != null:
+		me.set_meta("third", gun)
+
+
+@rpc("authority", "call_local", "reliable")
+func _forged_twice(gun: int) -> void:
+	var me: Node = horde.fight.game.local_player()
+	if me == null:
+		return
+	me.set_meta("twice", int(me.get_meta("twice", 0)) | (1 << gun))
+	Sfx.play_ui(horde.fight.game, "forged_zap", -2.0)
+	if horde.fight.game.hud:
+		horde.fight.game.hud.fight.banner("Your %s is forged twice: its rounds shock" % Arsenal.forged_name(gun), Color(0.55, 0.85, 1.0))
+
+
+## (1.33.0) The Chair came up: the crate laughs, flies off and lands at another of its spots; whoever paid gets it back.
+func _crate_leaves() -> void:
+	var p: Node = horde.fight.game.get_player(box[0])
+	if p != null:
+		p.cash += box_paid
+	box = PackedInt32Array([box[0], -2, 0, 1]) # (the Chair stays up a moment)
+	var spots: Array = HordePlan.kit(horde.fight.game.map_id).get("crates", [])
+	var now := horde.quest.get_at(HordeQuest.S_CRATE)
+	var next := (now + 1 + randi() % maxi(spots.size() - 1, 1)) % maxi(spots.size(), 1)
+	_rolls = randi_range(ROLLS.x, ROLLS.y)
+	get_tree().create_timer(4.5).timeout.connect(func() -> void:
+		if horde._on() and horde.quest.state.size() > HordeQuest.S_CRATE:
+			box = PackedInt32Array()
+			horde.quest.state[HordeQuest.S_CRATE] = next
+			print("[PH] horde: the crate moves to spot %d" % next))
+	print("[PH] horde: the Chair: the crate leaves")
 
 
 ## A gun into somebody's hands (full). Somebody who has it already gets it better or filled up.
@@ -487,6 +618,15 @@ func give_gun(p: Node, gun: int, better: bool) -> void:
 			p.gun_a = gun
 		elif p.gun_b < 0:
 			p.gun_b = gun
+		elif Perks.has(p.perks, Perks.TONIC) and not _thirds.has(p.peer_id): # (1.33.0) the gun not in the hands goes on the back
+			var off: int = p.gun_b if p.weapon == p.gun_a else p.gun_a
+			_thirds[p.peer_id] = [off, p.mag_of(off), p.spare_of(off), int(p.is_better(off))]
+			p.better &= ~(1 << off)
+			if p.slot_of(off) == 1:
+				p.gun_b = gun
+			else:
+				p.gun_a = gun
+			_third_is.rpc_id(p.peer_id, off)
 		else:
 			var old: int = p.weapon
 			p.better &= ~(1 << maxi(old, 0))
@@ -510,7 +650,8 @@ func maybe_drop(at: Vector3, sure: bool, only := -1) -> void:
 		return
 	_made += 1
 	_gift_ids += 1
-	var kind := randi() % GIFTS.size()
+	var kinds: int = GIFTS.size() if not HordePlan.kit(horde.fight.game.map_id).is_empty() else Gift.SALE # (1.33.0) the new ones on the new maps
+	var kind := randi() % kinds
 	if kind == Gift.NUKE and (sure or horde.beasts.size() < 4):
 		kind = Gift.AMMO
 	if only >= 0: # (1.32.0: the last of a frenzy always leaves full ammo)
@@ -538,7 +679,7 @@ func _unwrap(kind: int, by: Node) -> void:
 			twice = int(BOON)
 		Gift.NUKE:
 			for z: Horde.Beast in horde.beasts.values():
-				if z.kind == ZombieBody.K.BRUTE:
+				if ZombieBody.is_boss(z.kind):
 					z.hp = maxi(z.hp - roundi(z.most * 0.3), 1)
 					horde.boss = ceili(100.0 * z.hp / z.most)
 				else:
@@ -552,6 +693,16 @@ func _unwrap(kind: int, by: Node) -> void:
 			horde.all_up()
 			for p in all:
 				p.health = p.max_health
+		Gift.SALE:
+			_sale_t = SALE
+			sale = int(SALE)
+		Gift.BOARDS:
+			horde.windows.board_all()
+			for p in all:
+				horde.fight._medal.rpc_id(p.peer_id, "", horde._pay(p, 200))
+		Gift.TIP:
+			for p in all:
+				horde.fight._medal.rpc_id(p.peer_id, "", horde._pay(p, 500))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -563,6 +714,8 @@ func _left_behind(id: int, kind: int, at: Vector3) -> void:
 	add_child(n)
 	n.global_position = at + Vector3.UP * 0.85
 	var path := "res://assets/fps/%s.glb" % GIFTS[kind][1]
+	if not ResourceLoader.exists(path):
+		path = "res://assets/fps/money.glb"
 	if ResourceLoader.exists(path):
 		var m := (load(path) as PackedScene).instantiate() as Node3D
 		var k: float = GIFTS[kind][3]
@@ -669,6 +822,9 @@ func _clear() -> void:
 	_song = null
 	_song_at = -1
 	_lid = null
+	_joke = null
+	_beams.clear()
+	_crate_at = -1
 	_box_light = null
 	_box_t_here = 0.0
 	_forge = null
@@ -699,7 +855,7 @@ func _build() -> void:
 	for i in plan.size():
 		_doors.append(_boards(i, plan[i]) if not is_open(i) else {})
 		_links.append(false)
-	for g: Array in HordePlan.GAPS[game.map_id]:
+	for g: Array in HordePlan.gaps(game.map_id):
 		var l := NavigationLink3D.new()
 		l.start_position = g[0]
 		l.end_position = g[1]
@@ -730,6 +886,7 @@ func _process(delta: float) -> void:
 		if not _links[i]:
 			_links[i] = true
 			_link(i)
+	_place_crate()
 	if Fx.off():
 		return
 	if not _looked and Net.args.has("horde-look"):
@@ -1048,6 +1205,41 @@ func _hang_gun(n: Node3D, gun: int) -> void:
 func _set_crate(n: Node3D) -> void:
 	var m := _model("crate")
 	n.add_child(m)
+	var spots: Array = HordePlan.kit(horde.fight.game.map_id).get("crates", [])
+	if spots.size() > 1: # (1.33.0) it moves: the Chair it leaves with, and a beam of light over where it stands
+		var chair := load("res://assets/maps/manor/chair.glb") as PackedScene
+		if chair != null:
+			_joke = Node3D.new()
+			var c := chair.instantiate() as Node3D
+			c.scale = Vector3.ONE * 0.62
+			c.position.y = -0.3
+			c.rotation.y = PI * 0.5
+			_joke.add_child(c)
+			_joke.visible = false
+			n.add_child(_joke)
+		for i in spots.size():
+			var beam := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.3
+			cm.bottom_radius = 0.22
+			cm.height = 38.0
+			cm.cap_top = false
+			cm.cap_bottom = false
+			beam.mesh = cm
+			var bm := StandardMaterial3D.new()
+			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm.albedo_color = Color(0.45, 0.75, 1.0, 0.05)
+			bm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+			bm.distance_fade_min_distance = 2.0
+			bm.distance_fade_max_distance = 9.0
+			beam.material_override = bm
+			beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(beam)
+			beam.global_position = (spots[i][0] as Vector3) + Vector3.UP * 19.4
+			_beams.append([beam, i])
 	_lid = m.find_child("Lid*", true, false) as Node3D
 	_box_light = _lamp(Vector3(0, 1.05, -0.55), Color(0.45, 0.8, 1.0), 1.1, 4.0)
 	n.add_child(_box_light)
@@ -1062,6 +1254,42 @@ func _set_crate(n: Node3D) -> void:
 		n.add_child(hold)
 		_box_guns.append([g, hold])
 	n.add_child(_cardboard(Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.06), Vector3(0.0, 0.33, -0.405)), str(HordePlan.PRICES[HordePlan.CRATE]), "a gun, whatever comes", 0.46))
+
+
+## (1.33.0) The crate stands at the spot HordeQuest names; when that changes it rises, spinning, and comes down at the new one.
+func _place_crate() -> void:
+	var spots: Array = HordePlan.kit(horde.fight.game.map_id).get("crates", [])
+	if spots.is_empty() or horde.quest.state.size() <= HordeQuest.S_CRATE:
+		return
+	var want := clampi(horde.quest.get_at(HordeQuest.S_CRATE), 0, spots.size() - 1)
+	if want == _crate_at:
+		return
+	var ci := -1
+	for i in _things.size():
+		if int(_things[i][0]) == HordePlan.CRATE:
+			ci = i
+	if ci < 0 or ci >= _nodes.size():
+		return
+	var first := _crate_at < 0
+	_crate_at = want
+	var n: Node3D = _nodes[ci]
+	var to := Transform3D(Basis(Vector3.UP, float(spots[want][1])), spots[want][0])
+	_things[ci] = [HordePlan.CRATE, spots[want][0], float(spots[want][1])]
+	if first or Fx.off():
+		n.global_transform = to
+		return
+	var game: Node = horde.fight.game
+	Sfx.play_at(game, "crate_tune", n.global_position + Vector3.UP, -2.0, 24.0)
+	var tw := create_tween()
+	tw.tween_property(n, "global_position", n.global_position + Vector3.UP * 5.0, 1.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(n, "rotation:y", n.rotation.y + TAU * 2.0, 1.7)
+	tw.tween_callback(func() -> void:
+		n.global_transform = to.translated(Vector3.UP * 4.0))
+	tw.tween_property(n, "global_position", to.origin, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		Sfx.play_at(game, "crate_land", to.origin + Vector3.UP * 0.4, 0.0, 26.0)
+		Fx.emit(game, to.origin + Vector3.UP * 0.1, Fx.bit_mesh("fluff"), {"amount": 24, "life": 0.9, "dir": Vector3.UP, "spread": 85.0, "vel": Vector2(0.6, 2.2),
+			"ramp": [Color(0.6, 0.55, 0.5, 0.7), Color(0.5, 0.45, 0.4, 0.0)]}))
 
 
 func _set_forge(n: Node3D) -> void:
@@ -1112,7 +1340,8 @@ func _set_forge(n: Node3D) -> void:
 	_forge_hum.position = Vector3(0, 0.9, -0.3)
 	_forge_hum.autoplay = true
 	n.add_child(_forge_hum)
-	_make_breaker(n)
+	if not _switched():
+		_make_breaker(n)
 
 
 ## (1.32.0) The power for the drinks and the forge: a grey breaker box on the forge's side (the side with room), its red
@@ -1166,6 +1395,11 @@ func _bit(kind: Variant, size: Vector3, at: Vector3, mat: Material) -> MeshInsta
 	m.material_override = mat
 	m.position = at
 	return m
+
+
+## (1.33.0) The map has its own power switch (HordeQuest draws it).
+func _switched() -> bool:
+	return HordePlan.kit(horde.fight.game.map_id).has("power")
 
 
 func _show_power() -> void:
@@ -1280,6 +1514,16 @@ func _run_box(delta: float) -> void:
 	_lid.rotation.x = -_lid_angle * _lid_way()
 	_box_light.light_energy = lerpf(1.9, 3.4, clampf(_lid_angle / 1.8, 0.0, 1.0))
 	var show := -1
+	if _joke != null: # (1.33.0) the Chair comes up instead of a gun: the crate moves on
+		var joke := on and box[1] < 0 and (box[3] == 1 or _box_t_here >= ROLL * 0.96)
+		if joke and not _joke.visible:
+			Sfx.play_at(horde.fight.game, "crate_leave", _joke.global_position + Vector3.UP * 0.5, 0.0, 30.0)
+		_joke.visible = joke
+		if joke:
+			_joke.position = Vector3(0, 0.35 + 0.95 * smoothstep(0.0, ROLL * 0.85, _box_t_here) + sin(_t * 9.0) * 0.03, 0)
+			_joke.rotation.z = sin(_t * 7.0) * 0.12
+	for b: Array in _beams:
+		(b[0] as Node3D).visible = sale > 0 or int(b[1]) == _crate_at
 	if on:
 		show = box[1]
 		if box[3] == 0: # they roll by, slower and slower
@@ -1317,6 +1561,8 @@ const PLATES := [
 	[["Buddy\nJuice", Vector3(-0.10, 0.405, -0.289), Vector2(0.38, 0.36), Color(0.08, 0.30, 0.62), 0.0]],
 	[["Double Shot", Vector3(0.02, 1.490, -0.192), Vector2(0.42, 0.11), Color(0.30, 0.12, 0.04), 0.0]],
 	[["Ginger Boom", Vector3(0.10, 1.428, -0.316), Vector2(0.40, 0.09), Color(0.24, 0.06, 0.34), 0.0]],
+	[["Third Hand\nTonic", Vector3(-0.056, 1.62, -0.326), Vector2(0.38, 0.22), Color(0.45, 0.04, 0.26), 0.0]], # (1.33.0, their own models: front picture + rays)
+	[["Static Soda", Vector3(-0.083, 1.364, -0.276), Vector2(0.44, 0.11), Color(0.04, 0.24, 0.32), 0.0, Color(0.86, 0.87, 0.84), Vector2(0.5, 0.14)]], # (a blank card over the plate: Tripo wrote letters on it)
 ]
 
 
@@ -1346,11 +1592,12 @@ func _set_machine(n: Node3D, which: int) -> void:
 	fx.setup(Perks.key(which), c)
 	_fx[_nodes.size()] = fx # (_build appends this thing's node right after)
 	_lights.append([_tins[which].values(), GLOW, which, lamp, 1.4, fx])
-	for s: Array in PLATES[which]: # [what, where its middle is, how wide and high it may be, ink, tilt back in degrees, double line]
+	for s: Array in (PLATES[which] if which < PLATES.size() else []): # [what, where its middle is, how wide and high it may be, ink, tilt back in degrees, double line]
 		_plate(n, s, str(Perks.LIST[which][2]))
 
 
-## Writing on a machine's blank plate: [text ("price" = the price), its middle, how wide and high it may be, ink, degrees it leans back].
+## Writing on a machine's blank plate: [text ("price" = the price), its middle, how wide and high it may be, ink, degrees it leans back,
+## and (1.33.0) maybe a card's colour and size to write on].
 func _plate(n: Node3D, s: Array, price := "") -> void:
 	var text := str(s[0])
 	if text == "price":
@@ -1375,6 +1622,19 @@ func _plate(n: Node3D, s: Array, price := "") -> void:
 	l.position = s[1]
 	l.visibility_range_end = 30.0
 	n.add_child(l)
+	if s.size() > 6 and s[5] is Color: # (1.33.0) [.., card colour, card size]: a blank card under the writing
+		var card := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = s[6]
+		card.mesh = q
+		var m := StandardMaterial3D.new()
+		m.albedo_color = s[5]
+		m.roughness = 0.6
+		card.material_override = m
+		card.rotation = l.rotation
+		card.position = (s[1] as Vector3) + Vector3(0, 0, 0.004)
+		card.visibility_range_end = 30.0
+		n.add_child(card)
 
 
 func signs() -> Array:
@@ -1447,6 +1707,9 @@ func _powered(who: String) -> void:
 	_show_power()
 	if _breaker != null:
 		Sfx.play_at(game, "breaker", _breaker.global_position, 0.0, 9.0)
-	Sfx.play_voice(game, "vo_power", 0.8)
+	var noise := str(HordePlan.kit(game.map_id).get("power", {}).get("sound", "")) # (one of: generator) (Harbor: the generator cranks up)
+	if noise != "" and _breaker != null:
+		Sfx.play_at(game, noise, _breaker.global_position, 4.0, 40.0)
+	Sfx.play_voice(game, "vo_zz_power", 0.8)
 	if game.hud:
 		game.hud.fight.banner("%s turned the power on" % who, UiTheme.FLUORO)

@@ -63,6 +63,9 @@ func _fail(what: String) -> void:
 func _check(m: int) -> void:
 	var d: Dictionary = MapBuilder.defs()[m]
 	var name := MapBuilder.map_name(m)
+	if d.has("modes") and not (d["modes"] as Array).has(PH.Mode.PROP_HUNT) and d.has("zombies"): # (1.33.0) a map made for Zombies only:
+		_check_start(m, d, name) # everybody starts in its first room, its doors shut
+		return
 	var pairs := MapBuilder.spawn_pairs(m)
 	var min_apart := float(d.get("spawn_min_apart", PH.SPAWN_MIN_APART))
 	if pairs.size() < 3:
@@ -72,7 +75,10 @@ func _check(m: int) -> void:
 	var reach_pts := {}
 	for key: Vector3i in seen:
 		var p: Vector3 = (cells[Vector2i(key.x, key.y)] as Array)[key.z]
-		reach_pts[Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))] = p.y
+		var at := Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
+		if not reach_pts.has(at):
+			reach_pts[at] = []
+		(reach_pts[at] as Array).append(p.y) # (1.33.0) every floor reached there: a roof walked over a spawn no longer hides it
 	for i in pairs.size():
 		_pairs += 1
 		var ps: Vector3 = pairs[i][0]
@@ -93,6 +99,23 @@ func _check(m: int) -> void:
 			str(ps), MapBuilder.room_at(m, ps + Vector3.UP * 0.2), str(hs), MapBuilder.room_at(m, hs + Vector3.UP * 0.2), apart])
 
 
+## (1.33.0) A Zombies map: the whole game (PH.MAX_PLAYERS) fits in its start room, on its floor, and the place is in that room.
+func _check_start(m: int, d: Dictionary, name: String) -> void:
+	_pairs += 1
+	var at: Vector3 = (d["zombies"] as Dictionary)["start"]
+	var spots := MapBuilder.spawn_spots(space, at + Vector3.UP, PH.MAX_PLAYERS, true)
+	if spots.size() < PH.MAX_PLAYERS:
+		_fail("%s: room for only %d of %d players at the start %s" % [name, spots.size(), PH.MAX_PLAYERS, str(at)])
+	var room := MapBuilder.room_at(m, at + Vector3.UP * 0.2)
+	for q: Vector3 in spots:
+		var problem := _spot_problem(q)
+		if problem != "":
+			_fail("%s: a start spot %s: %s" % [name, str(q), problem])
+		elif MapBuilder.room_at(m, q + Vector3.UP * 0.2) != room:
+			_fail("%s: a start spot %s is in %s, not %s (behind a shut door)" % [name, str(q), MapBuilder.room_at(m, q + Vector3.UP * 0.2), room])
+	print("[PH] spawn check: %s: Zombies start %s (%s), room for %d" % [name, str(at), room, spots.size()])
+
+
 ## "" when a player can spawn here: floor within reach below and room to stand.
 func _spot_problem(p: Vector3) -> String:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 1.6, PH.LAYER_WORLD)
@@ -109,8 +132,9 @@ func _reachable(reach_pts: Dictionary, c: Vector3) -> bool:
 	var base := Vector2i(roundi(c.x / CELL), roundi(c.z / CELL))
 	for dx in range(-2, 3):
 		for dz in range(-2, 3):
-			if reach_pts.has(base + Vector2i(dx, dz)) and absf(float(reach_pts[base + Vector2i(dx, dz)]) - (c.y - 1.0)) < 1.5:
-				return true
+			for y: float in reach_pts.get(base + Vector2i(dx, dz), []):
+				if absf(y - (c.y - 1.0)) < 1.5:
+					return true
 	return false
 
 

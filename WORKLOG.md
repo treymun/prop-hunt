@@ -2345,3 +2345,86 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   three files matched the local ones (the first upload timed out on the guns pack; it went up again one file at a time).
 - The official server runs 1.32.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
   got the welcome and played into round 1 on the Warehouse, 0 errors.
+
+## 1.33.0: seven maps made for their modes (in progress; owner: "After finished do this then publish and update", the brief in MAPS_PROMPT.md)
+- **Each game offers its own maps** (fe18cbf): `MapBuilder.maps_for_mode`, the map picker, lobby and vote show a mode's own maps;
+  no toggle for the old maps (owner: "you can get rid of the extra modes being on the prop hunt maps").
+- **Fifteen new zombies** (23418e7, c786a7c, a8c240c): butler to diver (3 for each Zombies map, 3 special-round creatures, 3
+  bosses), Tripo image-to-model from concept pictures, rigged on the people's bones, with their own clips (walks, slash, hits,
+  deaths, the legless crawl made by hand). A Zombies announcer of its own (53b4fee, 27 lines, a designed voice).
+- **Shared Zombies pieces** (f8e6f85, 1d09780, 31daa9b): windows with planks, limbs and boss armour, music per map, the power
+  switch, the forge quest, the buildable, two traps per map, radio logs, the song, the main quest, the boss smash, the moving crate.
+- **Blackhollow Manor** (5fcb2fa, map 6, Zombies only): eight rooms, 23 Tripo furniture models, two new drinks.
+- **Wonder weapons (guns 17-19, Zombies only, 856bb8b):** the Stormcaller Coil (Manor: lightning jumps through 5, 9 forged as the
+  Tempest Sovereign, which also stuns what lives through it), the Cryo-Blaster (Station 9: freezes them 2.5 s, 3.5 s forged as
+  Absolute Zero; a frozen one breaks like glass, and under Absolute Zero the break runs on through the frozen ones within 3 m) and
+  the Tidebreaker Cannon (Harborlight: a ball of sea water that turns into a whirlpool where it lands, drags them in along the
+  walking floor for 1.1 s, then bursts; the Maelstrom pulls longer and bursts twice). Only in their own map's crate. Drawn first
+  (`tools/blender/gun_refs.py`), modelled from the drawings with Tripo (multiview, HD, 4K), fitted with `fit_tripo_gun.py` (each one's
+  glow: electric blue, ice blue, sea glass), steel pass, icons. Their muzzle flash uses a white star (`Fx.tex("wstar")`) so the
+  gun's own colour shows (the warm star turned the Coil's blue green). `Firefight.ray_color` moved to `Arsenal` so the `-s` tools
+  (view_preview) still compile. Ten new sound names (18 files).
+- **Map intro, best round, fly-over:** the map's name, place and date typed at wave 1; each map keeps its best round
+  (Settings.best_waves); at the end the camera glides over the map (kit "fly").
+- **Radio logs:** the Manor's four logs voiced (ElevenLabs v4, two voices) and made to sound like an old radio
+  (`C:\PropHuntBoss\elevenlabs\process_radio.py`, outside the repo).
+- **New power-up models:** Clearance sale (a price tag), Boarded up (planks and a hammer), Tip jar (Tripo, fitted to 0.36-0.46 m).
+- Test hook `--box-forged`: the crate's guns come forged.
+- Checked: import and start with 0 script errors; gun check OK (20 guns); first-person pictures of all three (idle, aim, fire,
+  reload, inspect); sfx check OK (366); a bot game on the Manor at wave 7 with forged wonder weapons logged the arc, the freeze,
+  the whirlpool burst and the shatter chain, to wave 12, 0 script errors; smoke ZO passed.
+- Credits so far: ElevenLabs about 15,321 of 40,000; Tripo 3,775 of 6,000 (ledgers in C:\PropHuntBoss).
+- **Zombies chase like the games this follows** (owner: "make sure zombies work the same as cod zombies, with how they follow and
+  horde up", b8eb974): the spawning and window flow already matched (24 up at once, a window each, planks one by one); what was
+  missing was the pack. Each zombie keeps a lane of its own up to 0.85 m beside its way while it follows someone more than 3 m off
+  (`Beast.lane`, `LANE`), closing up near each corner and doorway (they squeeze through together); within 3.6 m one with another
+  in front of it steps round to the open side (`_wrap`), so they close in from all round; one more than 30 m from everybody and
+  seen by nobody comes in again near them (`LOST_FAR`, was 46 m, now also only unseen). Checked: bot's-eye film at wave 9 shows a
+  pack of five or six closing in; the first try snagged ones on the Dining Room door frame and the foyer stair rail (7 "stuck"),
+  after the corner fade two traced games logged 0; the Warehouse's 8 were all the far cleanup (34-50 m away).
+- **Third Hand Tonic and Static Soda machines of their own** (owner: "The two new perks need to be unique models from Tripo"):
+  they were recoloured Ginger Boom and Buddy Juice machines. Tripo HD, detailed, 4K: a pink and cream apothecary cooler of tonic
+  bottles, and a Tesla-coil machine with cables, a knife switch and a glass globe; fitted like the other six (1.92 m, 60k, `most=0.92,0.98`).
+  Their plates measured (front orthographic picture to scale, then rays: Tonic -0.056, 1.62, 0.32 out; Static -0.083, 1.364, 0.268
+  out); Static's plate had Tripo letters on it, so `PLATES` entries may now carry a blank card. Effects: pink bubbles behind
+  Tonic's glass, arcs from Static's coil to its globe. Their jingles were already their own (ElevenLabs music, own lyrics, 1d09780).
+- **Warm-up for Zombies:** `--spikes` on the Manor showed stops of 236-335 ms the first time a present or Boom came up; WarmUp now
+  draws the map's zombies (one frozen), every present with its glow, the whirlpool, the arc and Boom's light behind the loading card.
+- **Manor start** moved to the open floor before the doors (at z 13 people stood on the stairs); `tools/spawn_check.gd` checks a
+  Zombies-only map's start room (16 players, every spot standable and in that room) instead of prop/hunter pairs.
+- Checked: smoke ZO passed; map, perch, fair (Manor day and night) and spawn checks OK; server memory on the Manor 181 MB.
+- **Harborlight Pier** (map 8, Zombies only): a 1950s pier at low tide in fog. Pier Gatehouse, the neon Midway Arcade (carousel,
+  shooting gallery paying per tin duck), the Cannery (its generator is the power), the Boardwalk, the Tidepool Loop, the beached
+  Tugboat and the Lighthouse; light the lamp and its beam opens the tug's hold (the Gun Forge); three lens prisms, then hold the
+  radio for the boat. 16 Tripo models, 12 sounds (foghorn, carousel, generator, beam, zipline, the sea under the pier, the
+  gallery hit, four radio logs), night fog.
+- **Cargo Dockyard** (map 9, Bomb, TDM, Hold): a sunlit container port; Site A the Customs Warehouse (a catwalk, two ways back in),
+  Site B the Fuel Pier (open to the water, tanks for cover); the Container Stacks, the Crane Yard under the gantry (tunnels through
+  the container walls) and Pump House Row. 9 Tripo models.
+- **Old Town Plaza** (map 10, Bomb, TDM, Hold): a warm old town in summer; Site A Fountain Square, Site B the Market Courtyard
+  (stalls, flower cart, kiosk, bunting on wires); mid in two heights, up onto the Clocktower Terrace under the clock or down through
+  the Wine Cellar into the side streets; Rue des Arches (a colonnade) and Cooper's Row. The town's houses are the map's edge. 8 Tripo models.
+- **Skyline Deck** (map 11, TDM, FFA, Hold): a glass tower's roof at golden hour; the raised Helipad in the middle, a horseshoe at
+  3.6 m (the Penthouse Lounge's roof, the Crane Catwalk, the HVAC Deck) with ways down at both ends and the middle, so no dead
+  ends; the glass Penthouse Lounge, the plant room, the Water Tower Yard, the Sky Garden; 30 towers round it with lit windows. 7 Tripo models.
+- **Sawmill Crossing** (map 12, TDM 2v2/4v4, FFA, Hold): an autumn mountain mill split by a creek, the same both ways round (point
+  symmetry): each side a millhouse (saw hall, a loft ring with windows across the water, two ways up), a cedar yard, a log yard and
+  a shed by the water (the Wheelhouse's wheel, the Drying Shed); the Covered Bridge in the middle, stony fords at the ends. 7 Tripo models.
+- **An outdoor sound of its own for each shooter map** (`amb_out` in the map's def, `MapBuilder.outdoor_ambience`): the dock, the
+  plaza's fountain and pigeons, rooftop wind and fans, the creek and a far saw (ElevenLabs, 27 s loops).
+- **Walls keep their own height** (`ZKit.exact`, `ZKit.cut`): MapBuilder builds a map's "walls" rows at the map's wall_h, so the
+  Plaza's 3 m cellar walls stood 9 m tall and shut the terrace off. The shooter maps now build each wall piece as a solid of its own height.
+- `tools/spawn_check.gd` kept one floor height per spot, so a spawn under a walkable roof (the Skyline Deck's lounge and plant room)
+  looked unreachable; it keeps them all now. It also found a Dockyard spawn inside a fuel tank (moved).
+- Checked: map check OK on maps 8-12 (the first runs found the 9 m walls, a kiosk top, hidden corners past the Plaza's edge, signs
+  behind boxes, loose lamp cords and bunting); dress, spawn, perch and z-fight checks OK; fair check OK (the Sawmill's dark halls
+  first had people stand out 18 % more on Low: plank floors and brighter lamps inside fixed it); bomb sites OK (Dockyard A 64.6/34.0 m,
+  B 71.6/32.9 m; Plaza A 59.1/31.1 m, B 64.9/31.4 m, attackers/defenders); bot games on both bomb maps planted and defused at both
+  sites with no script errors; sfx check OK (392).
+- Credits: Tripo 6,705 of 6,000 (705 of the owner's extra 2,000); ElevenLabs about 19,295 of 40,000.
+- Released 2026-12-16: v1.33.0 on GitHub (https://github.com/treymun/prop-hunt/releases/tag/v1.33.0) at 2d8ea42. Four files now:
+  PropHunt.exe 1,248,125,440 bytes plus three packs (guns, props and the new PropHunt_maps.pck, 972,851,556 bytes; the seven new
+  maps had taken the program past GitHub's 2 GiB). GitHub's SHA-256 of all four matched the local ones. The build, the deploy and
+  the smoke test had "6 maps" written in: they count 13 now, and the build's fair check covers every map.
+- The official server runs 1.33.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
+  got the welcome and played into round 1 on the Warehouse, 0 errors.

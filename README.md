@@ -19,7 +19,7 @@
 <p align="center">
   <a href="#get-the-game"><b>Download</b></a> ·
   <a href="#six-ways-to-play">Modes</a> ·
-  <a href="#six-maps">Maps</a> ·
+  <a href="#thirteen-maps">Maps</a> ·
   <a href="#playing-with-friends">Play with friends</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#whats-new">What's new</a>
@@ -32,9 +32,9 @@
 | | |
 |---|---|
 | **6 modes** | Prop Hunt, Team Deathmatch, Free for All, Hold the Room, Bomb and Zombies |
-| **6 maps** | Warehouse Block, Office, House, Supermarket, Playground and School, each by day or night, in rain or snow |
+| **13 maps** | six classic maps for Prop Hunt, three for Zombies, two for Bomb and two arenas for the team fights |
 | **161 disguises** | from a rubber duck to a couch, a forklift or a garden gnome |
-| **17 guns** | from the pistol to the sniper rifle and the ray gun |
+| **20 guns** | from the pistol to the sniper rifle, plus three wonder weapons in Zombies |
 | **Up to 16 players** | on your network, over the internet, or on the official server |
 | **Practice vs bots** | play any mode alone; bots fill the empty places |
 | **50 levels** | six ranks, 18 hats, moving gun paints, taunts and three custom classes |
@@ -44,8 +44,8 @@
 ## Get the game
 
 1. Open the [latest release](https://github.com/treymun/prop-hunt/releases/latest) and download **`PropHunt.exe`** from **Assets**.
-2. Put it in a folder of its own and start it. The first time, it downloads the guns and the props (about 1.1 GB) and checks them.
-   You can also download all three files of the release into the same folder.
+2. Put it in a folder of its own and start it. The first time, it downloads the guns, the props and the maps (about 2.3 GB) and checks them.
+   You can also download all four files of the release into the same folder.
 3. Type a name and pick how to play:
    - **Practice vs bots**: play alone. The game asks which mode you want.
    - **Play online: official server**: join the always-on server with one click.
@@ -89,7 +89,7 @@ checks it and restarts. Your name, settings and levels stay. Only the parts that
     <td width="33%" valign="top">
       <img src="https://raw.githubusercontent.com/treymun/prop-hunt/gh-pages/img/mode5.webp" alt="Zombies"><br>
       <b>Zombies</b><br>
-      You and your friends against wave after wave. Earn points, buy guns, open new rooms, power up at the drink machines and the Gun Forge.
+      You and your friends against wave after wave, on three maps of its own. Earn points, buy guns, open new rooms, power up at the drink machines and the Gun Forge.
     </td>
   </tr>
 </table>
@@ -116,7 +116,19 @@ brings the standard rules back. In the chat, `/rules` shows them and `/rule heal
 **Party Mix** plays a whole evening in one go: Prop Hunt, Hold the Room, Prop Hunt at night, Bomb and five waves of Zombies.
 The best players in each game get party points, and the most points at the end makes the champion.
 
-## Six maps
+## Thirteen maps
+
+Each mode plays on the maps made for it:
+
+| Mode | Maps |
+|---|---|
+| Prop Hunt | Warehouse Block, Office, House, Supermarket, Playground, School |
+| Zombies | Blackhollow Manor, Station 9 Metro, Harborlight Pier |
+| Bomb | Cargo Dockyard, Old Town Plaza |
+| Team Deathmatch, Hold the Room | Cargo Dockyard, Old Town Plaza, Skyline Deck, Sawmill Crossing |
+| Free for All | Skyline Deck, Sawmill Crossing |
+
+### The Prop Hunt maps
 
 <table>
   <tr>
@@ -131,7 +143,7 @@ The best players in each game get party points, and the most points at the end m
   </tr>
 </table>
 
-Every map can be played in every mode. The host can also turn on:
+The host can also turn on:
 
 - **Night:** the sky goes dark, rooms are really dark indoors, lamps and light switches matter, and every hunter carries a flashlight with a battery.
 - **Rain or snow:** puddles or white ground outside, dry indoors, and the rain sounds quieter inside.
@@ -139,6 +151,28 @@ Every map can be played in every mode. The host can also turn on:
 
 The maps change a little every round: about a third of the small clutter swaps places, so last round's hiding spot is not a sure thing.
 The Supermarket has sliding doors, and the School's gym has a buzzer.
+
+### The Zombies maps
+
+| Map | What it is |
+|---|---|
+| **Blackhollow Manor** | A gothic manor at night, its lawns full of the dead. Board the windows, bring the power back, open the crypt. |
+| **Station 9 Metro** | A dead subway station deep under the city. Throw the breakers, ride the shuttle, bring the freight lift down. |
+| **Harborlight Pier** | A foggy seaside pier at low tide. Start the generator, light the lighthouse, signal the boat. |
+
+### The Bomb maps
+
+| Map | What it is |
+|---|---|
+| **Cargo Dockyard** | A sunlit container port. Site A is the Customs Warehouse, site B the Fuel Pier, with the Crane Yard and the container stacks between. |
+| **Old Town Plaza** | A warm old town square. Site A is Fountain Square, site B the Market Courtyard; the middle runs over the Clocktower Terrace or under it through the Wine Cellar. |
+
+### The arenas
+
+| Map | What it is |
+|---|---|
+| **Skyline Deck** | A glass tower's roof at golden hour: the raised Helipad in the middle, the Penthouse Lounge, the Crane Catwalk and the HVAC Deck. |
+| **Sawmill Crossing** | An old mountain sawmill in autumn across a shallow creek, the same from both sides: two millhouses, the Covered Bridge and the timber yards. |
 
 ## Prop Hunt
 
@@ -206,24 +240,32 @@ Team Deathmatch, Free for All, Hold the Room and Bomb share the same gunplay:
 Make **three classes of your own** in the **Locker**: a name, any main gun, a sidearm and one class's knack (keys 6, 7 and 8).
 The host can also let everybody pick any gun.
 
-**Bomb:** first side to six rounds wins, and the sides swap after five. The attackers have 100 seconds to plant at A or B; once it is planted, its fuse burns 40 seconds.
+**Bomb** (on Cargo Dockyard and Old Town Plaza): first side to six rounds wins, and the sides swap after five. The attackers have 100 seconds to plant at A or B; once it is planted, its fuse burns 40 seconds.
 Everybody starts with $800 and a pistol. Kills, plants, defuses and every round pay (more after losses in a row). Press **Z** at the start of a round to buy guns,
 a vest and helmet, grenades, smoke grenades, flashbangs and a defuse kit. Live through a round and you keep what you carry.
 
 **Hold the Room:** the marked room changes every 45 seconds, and the next one is named a few seconds before. Standing in it scores, and kills in it score extra. First to 120 points wins.
 
 **The guns:** AK-47, carbine, battle rifle, bullpup rifle, marksman rifle, sniper rifle, SMG, PDW, machine gun, shotgun, auto shotgun, double barrel,
-pistol, machine pistol, magnum, hand cannon and the ray gun.
+pistol, machine pistol, magnum, hand cannon and the ray gun. Zombies adds three wonder weapons.
 
 ## Zombies
 
-Best with one to four players, playable with up to eight.
+Best with one to four players, playable with up to eight. It is always night, and each of the three maps has its own zombies, its own boss,
+its own wonder weapon, a main quest, a thing to build, two traps, music and radio logs. A Zombies announcer calls it all out.
+
+| Map | Wonder weapon | Main quest | To build | Traps |
+|---|---|---|---|---|
+| Blackhollow Manor | Stormcaller Coil: lightning jumps from one to the next | The Belltower Ritual | Lantern Riot Shield | Chandelier Drop, Shock Gate |
+| Station 9 Metro | Cryo-Blaster: freezes them, and frozen ones shatter | Restart the Reactor | Sentry Turret | Third Rail, Steam Vent |
+| Harborlight Pier | Tidebreaker Cannon: a whirlpool that drags them in and bursts | Signal the Boat | Flak Shield | Carousel, Foghorn |
 
 - You start with a pistol and 500 points. Every hit and every kill pays, head shots and blows with the gun most of all.
-- **Boards** block the ways to other rooms. Pay once and everybody can go through.
-- **Guns** hang on the walls, and each map has one wall gun of its own. The **crate** (950) gives you any gun, sometimes a better one.
-- **The power:** pull the breaker to switch on the drink machines and the Gun Forge.
-- **The Gun Forge** (4000) hammers the gun in your hands and gives it back twice as strong, with a new name and a moving, glowing skin of its map.
+- **Windows** have planks the dead tear off one by one; hold E at a window to nail them back up (10 points a plank). **Boards** block the ways to other rooms: pay once and everybody can go through.
+- **Guns** hang on the walls. The **crate** (950) gives you any gun, sometimes a better one, and only the crate has the map's wonder weapon.
+- **The power:** turn it on to wake the drink machines and the Gun Forge.
+- **The Gun Forge** (4000) hammers the gun in your hands and gives it back twice as strong, with a new name and a moving, glowing skin.
+  Forged wonder weapons get stronger tricks of their own.
 - **Drinks**, each from its own singing machine, four at most until you go down:
 
   | Drink | Cost | What it does |
@@ -234,11 +276,14 @@ Best with one to four players, playable with up to eight.
   | Runner's Fizz | 2000 | faster legs |
   | Buddy Juice | 1500 | quicker revives and healing; alone it costs 500 and gets you up again, three times at most |
   | Ginger Boom | 2000 | your own blasts do nothing to you, and a slide into the dead goes off |
+  | Third Hand Tonic | 4000 | carry a third gun |
+  | Static Soda | 2000 | an empty gun reloads with a shock that throws the dead back |
 
-- **Green presents** the dead leave behind: full ammo, one shot kills, double points, boom, all well again.
+- **Presents** the dead leave behind: full ammo, one shot kills, double points, boom, all well again, a clearance sale, boarded up, a tip jar.
 - **Down?** You can still shoot with the pistol, and a friend holds E next to you to get you up. After 35 seconds you are out until the wave is beaten.
-- Watch out for the runners, the nurse whose scream drives the others wild, the **frenzy waves** of only fast ones, and the big one that comes every fifth wave.
+- The dead hunt as a pack: they spread out behind you and close in from every side. Watch out for the **frenzy waves** of only fast ones and the boss.
 - **Exfil:** after waves 10, 15 and 20 a way out opens. Get everybody there in time and hold out to escape.
+- Each map keeps your best round.
 
 ## Levels and the Locker
 
@@ -364,6 +409,12 @@ The keys can be changed under **Esc > Controls**.
 
 ## What's new
 
+**1.33.0**
+- Seven new maps, each made for its modes. Every mode now plays on its own maps, and the six classic maps are for Prop Hunt.
+- Zombies: Blackhollow Manor, Station 9 Metro and Harborlight Pier, each with its own zombies, boss, wonder weapon, main quest, traps, music and radio logs.
+- Bomb: Cargo Dockyard and Old Town Plaza. Arenas: Skyline Deck and Sawmill Crossing.
+- Fifteen new zombies that chase as a pack, a Zombies announcer, and two new drinks: Third Hand Tonic and Static Soda.
+
 **1.32.0**
 - Bomb is first to six rounds, sides swap after five, with smoke grenades, flashbangs and armor that each gun pierces differently.
 - Party Mix and party presets; vote the next mode and map when a match ends.
@@ -387,7 +438,7 @@ Open the project in Godot 4.7 and use **Project > Export > "Windows Desktop"**, 
 godot --headless --path . --export-release "Windows Desktop" builds/PropHunt.exe
 ```
 
-On the owner's PC, `tools/build.ps1` does this too, after checking every map, and also exports the guns and props packs. Everyone must run the same version.
+On the owner's PC, `tools/build.ps1` does this too, after checking every map, and also exports the guns, props and maps packs. Everyone must run the same version.
 
 **For developers and AI agents:** start at [AGENTS.md](AGENTS.md), a short start page, and the topic pages in [docs/](docs/) for the architecture,
 networking rules, test commands and roadmap. [WORKLOG.md](WORKLOG.md) has the history of every change.

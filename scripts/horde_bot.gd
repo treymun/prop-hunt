@@ -91,7 +91,7 @@ func _choose() -> void:
 		var d: float = s.at.distance_to(p.global_position)
 		if d > 42.0 or s.up < 0.35:
 			continue
-		var w := -d + (2.5 if s.id == _at else 0.0) + (3.0 if s.kind == ZombieBody.K.RUNNER or s.wild else 0.0) + (2.0 if s.kind == ZombieBody.K.NURSE else 0.0) - (6.0 if s.kind == ZombieBody.K.BRUTE and d > 6.0 else 0.0)
+		var w := -d + (2.5 if s.id == _at else 0.0) + (3.0 if s.kind == ZombieBody.K.RUNNER or s.wild else 0.0) + (2.0 if s.kind == ZombieBody.K.NURSE else 0.0) - (6.0 if ZombieBody.is_boss(s.kind) and d > 6.0 else 0.0)
 		if w <= worth:
 			continue
 		if not b._clear(eye, s.at + Vector3.UP * 1.35, [p.get_rid()]) and not b._clear(eye, s.at + Vector3.UP * 0.7, [p.get_rid()]):
@@ -169,7 +169,7 @@ func _mind_the_gun(near: float) -> void:
 		for q: Horde.Seen in h.seen.values():
 			if q.at.distance_to(s.at) < 3.2:
 				many += 1
-		if many >= 4 or s.kind == ZombieBody.K.BRUTE:
+		if many >= 4 or ZombieBody.is_boss(s.kind):
 			_nade_t = 9.0
 			b._lob(s.at + s.vel * 0.8)
 			return

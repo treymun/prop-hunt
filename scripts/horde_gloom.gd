@@ -20,6 +20,12 @@ var _map: Node
 var _lamps: Array = [] # [lamp, its strength, own number, what is left of it, does it stutter]
 var _t := 0.0
 var _look_t := 0.0
+var _power_k := -1.0 # (1.33.0) the maps made for it: 0 = backup lighting, 1 = the power is on
+var _tint_k := 0.0 # ...and the special round's light
+var _amb_base := Color.WHITE
+var _fog_base := Color.WHITE
+var _fog_d := 0.0 # (1.33.0) the map's own fog
+var _fog_on := false
 
 
 func step(delta: float, game: Node, on: bool) -> void:
@@ -43,7 +49,25 @@ func step(delta: float, game: Node, on: bool) -> void:
 	var s := smoothstep(0.0, 1.0, k)
 	if on and k < 1.0: # they go out in fits and starts
 		s = clampf(s + 0.35 * sin(_t * 31.0) * sin(_t * 13.0) * (1.0 - k), 0.0, 1.0)
-	_made = _base.x * lerpf(1.0, float(DARK[clampi(game.map_id, 0, DARK.size() - 1)]) if game.night else DAY, s)
+	var dark := float(DARK[clampi(game.map_id, 0, DARK.size() - 1)]) if game.night else DAY
+	var hz: Horde = game.fight.horde if game.fight != null else null
+	if game.map_id >= DARK.size() and hz != null: # (1.33.0) built for it, and dark enough by itself: backup lighting until the power is on
+		var want := float(hz.shop.power)
+		if _power_k < 0.0:
+			_power_k = want
+		_power_k = move_toward(_power_k, want, delta / 2.5)
+		var flick := 0.0 if _power_k <= 0.0 or _power_k >= 1.0 else 0.3 * sin(_t * 41.0) * sin(_t * 17.0)
+		dark = lerpf(0.62, 0.9, clampf(_power_k + flick, 0.0, 1.0))
+		_tint_k = move_toward(_tint_k, 1.0 if hz.frenzy and hz.rest == 0 else 0.0, delta / 2.0)
+		var tint: Color = HordePlan.kit(game.map_id).get("special_light", Color.WHITE)
+		_env.ambient_light_color = _amb_base.lerp(tint, 0.6 * _tint_k)
+		var thick := float(HordePlan.kit(game.map_id).get("special_fog", 0.0)) # (Harbor) the siren fog rolls in thick
+		if thick > 0.0:
+			_env.fog_enabled = _fog_on or _tint_k > 0.0
+			_env.fog_density = lerpf(_fog_d, thick, _tint_k)
+		if _env.fog_enabled:
+			_env.fog_light_color = _fog_base.lerp(tint, 0.6 * _tint_k)
+	_made = _base.x * lerpf(1.0, dark, s)
 	_env.tonemap_exposure = _made
 	_env.adjustment_saturation = lerpf(_base.y, _base.y * COLOUR, s)
 	_env.ambient_light_energy = lerpf(_base.z, _base.z * 0.8, s)
@@ -75,6 +99,11 @@ func step(delta: float, game: Node, on: bool) -> void:
 		_env.tonemap_exposure = _base.x
 		_env.adjustment_saturation = _base.y
 		_env.ambient_light_energy = _base.z
+		_env.ambient_light_color = _amb_base
+		_env.fog_light_color = _fog_base
+		if float(HordePlan.kit(game.map_id).get("special_fog", 0.0)) > 0.0:
+			_env.fog_density = _fog_d
+			_env.fog_enabled = _fog_on
 		_drop(game)
 
 
@@ -145,6 +174,13 @@ func _take(map: Node) -> void:
 		return
 	for w: WorldEnvironment in map.find_children("*", "WorldEnvironment", true, false):
 		_env = w.environment
+	if _env != null:
+		_amb_base = _env.ambient_light_color
+		_fog_base = _env.fog_light_color
+		_fog_d = _env.fog_density
+		_fog_on = _env.fog_enabled
+	_power_k = -1.0
+	_tint_k = 0.0
 	for l: OmniLight3D in map.find_children("*", "OmniLight3D", true, false):
 		var n: int = absi(hash(l.global_position.snapped(Vector3.ONE * 0.1)))
 		var left := LAMP_MOST / l.light_energy if l.light_energy > LAMP_MOST and l.omni_range < LAMP_SMALL else 1.0

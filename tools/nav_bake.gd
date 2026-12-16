@@ -82,7 +82,7 @@ func _spots(m: int) -> PackedVector3Array:
 	var nav := world.navigation_map
 	var home := NavigationServer3D.map_get_closest_point(nav, (d["hunter_spawn"] as Vector3) - Vector3.UP)
 	var found: Array = []
-	var half := 31.0
+	var half := float(d.get("spot_half", 31.0)) # (1.33.0) the bigger maps reach further
 	var levels := [0.0, 4.4] if m == 2 else [0.0]
 	for level: float in levels:
 		var x := -half
@@ -133,7 +133,10 @@ func _spots(m: int) -> PackedVector3Array:
 # ------------------------------------------------------------------ the zombie mode (HordePlan)
 
 static func _plan_print(m: int) -> int:
-	return hash([HordePlan.DOORS[m], HordePlan.THINGS[m], HordePlan.START[m]])
+	var what := [HordePlan.doors(m), HordePlan.things(m), HordePlan.start(m)]
+	if not HordePlan.kit(m).is_empty(): # (1.33.0) the maps made for it: the crate's other spots too
+		what.append(HordePlan.kit(m).get("crates", []))
+	return hash(what)
 
 
 ## The same floor with the boards and the shop things in, which place belongs to which area, and where the things stand.
@@ -149,7 +152,15 @@ func _horde(m: int, src: NavigationMeshSourceGeometryData3D, region: NavigationR
 		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			v.append(c + b * Vector3(k.x * s.x * 0.5, 0, k.y * s.z * 0.5))
 		src.add_projected_obstruction(v, c.y - 0.3, s.y, false)
-	for d: Array in HordePlan.DOORS[m]:
+	for cs: Array in HordePlan.kit(m).get("crates", []): # (1.33.0) every spot the crate may fly to
+		var s := HordePlan.size_of(HordePlan.CRATE)
+		var b := Basis(Vector3.UP, float(cs[1]))
+		var c: Vector3 = cs[0]
+		var v := PackedVector3Array()
+		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			v.append(c + b * Vector3(k.x * s.x * 0.5, 0, k.y * s.z * 0.5))
+		src.add_projected_obstruction(v, c.y - 0.3, s.y, false)
+	for d: Array in HordePlan.doors(m):
 		var c: Vector3 = d[0]
 		var along := Vector3(1, 0, 0) if str(d[2]) == "x" else Vector3(0, 0, 1)
 		var through := Vector3(0, 0, 1) if str(d[2]) == "x" else Vector3(1, 0, 0)
@@ -166,7 +177,7 @@ func _horde(m: int, src: NavigationMeshSourceGeometryData3D, region: NavigationR
 	var homes: Array = [] # one place of each area
 	var areas := PackedInt32Array()
 	var feet := PackedVector3Array()
-	for at in [(HordePlan.START[m] as Vector3) + Vector3.UP] + Array(spots):
+	for at in [(HordePlan.start(m) as Vector3) + Vector3.UP] + Array(spots):
 		var on := NavigationServer3D.map_get_closest_point(nav, (at as Vector3) - Vector3.UP)
 		if Vector2(on.x - at.x, on.z - at.z).length() > 0.5 or absf(on.y - at.y + 1.0) > 0.8:
 			if feet.is_empty():
@@ -176,7 +187,7 @@ func _horde(m: int, src: NavigationMeshSourceGeometryData3D, region: NavigationR
 		feet.append(on)
 		areas.append(_area(nav, on, homes))
 	var doors := []
-	for d: Array in HordePlan.DOORS[m]:
+	for d: Array in HordePlan.doors(m):
 		var two := []
 		for at: Vector3 in HordePlan.sides(d):
 			var on := NavigationServer3D.map_get_closest_point(nav, at + Vector3.UP * 0.1)
@@ -194,7 +205,7 @@ func _horde(m: int, src: NavigationMeshSourceGeometryData3D, region: NavigationR
 	nm.set_meta("doors", doors)
 	nm.set_meta("things", things)
 	var err := ResourceSaver.save(nm, HordePlan.path(m), ResourceSaver.FLAG_COMPRESS)
-	print("[PH] horde: %s: %d polygons, spots in each area %s, doors %s, %d of %d things%s" % [MapBuilder.map_name(m), nm.get_polygon_count(), count, doors, things.size(), HordePlan.THINGS[m].size(),
+	print("[PH] horde: %s: %d polygons, spots in each area %s, doors %s, %d of %d things%s" % [MapBuilder.map_name(m), nm.get_polygon_count(), count, doors, things.size(), HordePlan.things(m).size(),
 		"" if err == OK else " SAVE FAILED"])
 
 
@@ -212,7 +223,7 @@ func _area(nav: RID, at: Vector3, homes: Array) -> int:
 func _things(m: int) -> Array:
 	var out := []
 	var taken := []
-	for want: Array in HordePlan.THINGS[m]:
+	for want: Array in HordePlan.things(m):
 		var best := []
 		var worth := -INF
 		if want.size() > 3: # (it stands free, just there)
@@ -282,7 +293,7 @@ func _wall_places(m: int, rect: Rect2, level: float, what: int) -> Array:
 	q.shape = box
 	q.collision_mask = PH.LAYER_WORLD
 	var out := []
-	var openings: Array = HordePlan.DOORS[m].map(func(d: Array) -> Array: return [d[0], d[1]])
+	var openings: Array = HordePlan.doors(m).map(func(d: Array) -> Array: return [d[0], d[1]])
 	for d: Array in MapBuilder._def(m).get("doorways", []):
 		openings.append([Vector3(d[0].x, d[4] if d.size() > 4 else 0.0, d[0].y), d[1]])
 	for side in 4:

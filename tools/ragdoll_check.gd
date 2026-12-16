@@ -37,6 +37,15 @@ func _run() -> void:
 			var s := PropLibrary.size(HitShape.form_of(d))
 			var dir := Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
 			spots.append([d.global_position + dir * (maxf(s.x, s.z) * 0.5 + 0.4), -dir])
+		if spots.is_empty(): # (1.33.0) a map without fakes (made for the other games): round its spawns, where people fall there
+			for pair: Array in MapBuilder.spawn_pairs(id):
+				for c: Vector3 in pair.slice(0, 2):
+					for k in EACH:
+						var dir := Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
+						var top := c + Vector3.UP * 1.2 + dir * rng.randf_range(0.5, 7.0)
+						var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 4.0, PH.LAYER_WORLD))
+						if not hit.is_empty():
+							spots.append([hit["position"], dir.rotated(Vector3.UP, rng.randf_range(-1.0, 1.0))])
 		var chosen: Array = []
 		for i in range(0, spots.size()):
 			var k := rng.randi_range(0, spots.size() - 1)

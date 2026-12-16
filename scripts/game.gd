@@ -282,6 +282,8 @@ func _ready() -> void:
 		rules_chosen()
 		if Net.args.has("mode"):
 			mode = maxi(PH.mode_from_name(str(Net.args["mode"])), 0)
+		if not Net.args.has("map") and not MapBuilder.fits(map_id, mode): # (1.33.0) a saved map the game is not made for
+			map_id = MapBuilder.maps_for_mode(mode)[0]
 		if Net.args.has("infection"):
 			var vi: Variant = Net.args["infection"]
 			infection = vi is bool or str(vi).to_lower() not in ["0", "false", "off", "no"]
@@ -447,6 +449,7 @@ func _ready() -> void:
 				a.bus = Sfx.bus("Effects")
 				add_child(a)
 				a.play()
+			_set_outdoor_ambience()
 
 	map_sounds = MapSounds.new()
 	map_sounds.name = "MapSounds"
@@ -591,6 +594,17 @@ func map_settled() -> bool:
 	return Engine.get_physics_frames() > _built_tick + 2
 
 
+## The outdoor bed for this map (1.33.0): its own loop when its def names one in "amb_out", else the shared one.
+func _set_outdoor_ambience() -> void:
+	if _amb_out == null:
+		return
+	var bed := MapBuilder.outdoor_ambience(map_id) # (one of: amb_outdoor_loop, amb_dock_loop, amb_plaza_loop, amb_roof_loop, amb_mill_loop)
+	var s := Sfx.stream(bed)
+	if _amb_out.stream != s:
+		_amb_out.stream = s
+		_amb_out.play()
+
+
 func _build_map() -> void:
 	# Dedicated servers hold one map's prop models at a time (1.17.0): the old map is freed at once
 	# (not at the end of the frame) and its models dropped before the new map loads. Holding every
@@ -616,6 +630,7 @@ func _build_map() -> void:
 	Net.map_loading() # everybody builds it now, and nobody can answer meanwhile
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
+	_set_outdoor_ambience()
 	if night:
 		NightRooms.apply(_map, map_id, night_seed)
 	ClutterShuffle.note(_map, map_id)
@@ -728,7 +743,7 @@ func _process(delta: float) -> void:
 		_map_cycle_timer += delta
 		if _map_cycle_timer >= float(Net.args["map-cycle"]):
 			_map_cycle_timer = 0.0
-			_change_map((map_id + 1) % MapBuilder.count())
+			_change_map((map_id + 1) % MapBuilder.count()) # (every map, whatever it is made for)
 	match phase:
 		PH.Phase.LOBBY:
 			lobby.tick(delta)
@@ -822,7 +837,7 @@ func _update_music() -> void:
 	if last_stand_id != 0 and phase == PH.Phase.HUNTING and not duel.waits():
 		kind = "" # the Last Stand loop takes the mix
 	if gunning() and phase != PH.Phase.MATCH_OVER:
-		kind = "zombies_loop" if fight.mode == PH.Mode.ZOMBIES else "action_loop"
+		kind = fight.horde.music() if fight.mode == PH.Mode.ZOMBIES else "action_loop" # (1.33.0: songs, bosses, special rounds)
 	_update_music_layers(kind)
 	if kind == _music_kind:
 		return
@@ -1105,7 +1120,13 @@ func voting() -> bool:
 
 ## How many there are to vote for right now (keys 1-6).
 func vote_choices() -> int:
-	return vote_options.size() if not vote_options.is_empty() else mini(6, MapBuilder.count())
+	return vote_options.size() if not vote_options.is_empty() else mini(6, MapBuilder.maps_for_mode(mode).size())
+
+
+## (1.33.0) The map choice `i` of a vote between rounds: the maps made for the game played.
+func vote_map(i: int) -> int:
+	var maps := MapBuilder.maps_for_mode(mode)
+	return maps[clampi(i, 0, maps.size() - 1)]
 
 
 ## Anybody who runs the match (1.32.0): Party Mix on or off.
@@ -1141,7 +1162,7 @@ func _party_game() -> void:
 	var e: Array = PH.PARTY[party]
 	mode = int(e[0])
 	_dark_mode = false
-	var maps := range(MapBuilder.count())
+	var maps := MapBuilder.maps_for_mode(mode)
 	if maps.size() > 1:
 		maps.erase(map_id)
 	var m: int = maps[randi() % maps.size()]
@@ -1208,8 +1229,9 @@ func _party_champion(champ: String, line: String) -> void:
 func _next_games() -> Array:
 	var here := all_players().size()
 	var now := fight.mode if gunning() else mode
-	var maps := range(MapBuilder.count())
-	maps.erase(map_id)
+	var maps := MapBuilder.maps_for_mode(now) # (1.33.0: each game on the maps made for it)
+	if maps.size() > 1:
+		maps.erase(map_id)
 	maps.shuffle()
 	var out: Array = []
 	for m: int in maps.slice(0, 2):
@@ -1217,7 +1239,8 @@ func _next_games() -> Array:
 	var others := range(PH.MODE_NAMES.size()).filter(func(k: int) -> bool: return k != now and here >= PH.MODE_LEAST[k])
 	others.shuffle()
 	for k: int in others.slice(0, 6 - out.size()):
-		out.append([k, randi() % MapBuilder.count()])
+		var theirs := MapBuilder.maps_for_mode(k)
+		out.append([k, theirs[randi() % theirs.size()]])
 	return out
 
 
@@ -1348,6 +1371,9 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 	match key:
 		"map":
 			var id := clampi(int(value), 0, MapBuilder.count() - 1)
+			if not MapBuilder.fits(id, mode): # (1.33.0) each game has the maps made for it
+				_feed.rpc("%s is not a %s map" % [MapBuilder.map_name(id), PH.MODE_NAMES[mode]])
+				return
 			if phase == PH.Phase.LOBBY:
 				_pending_map = -1
 				_change_map(id)
@@ -1361,6 +1387,17 @@ func set_match_setting(key: String, value: Variant, guest := false) -> void:
 			_feed.rpc("%s: %s" % ["Mode" if phase == PH.Phase.LOBBY else "Next round", PH.MODE_NAMES[mode]])
 			print("[PH] mode -> %s" % PH.MODE_NAMES[mode])
 			_night_for_mode()
+			var on := map_id if _pending_map < 0 else _pending_map
+			if not MapBuilder.fits(on, mode): # (1.33.0) to a map made for it
+				var maps := MapBuilder.maps_for_mode(mode)
+				var id: int = maps[0] if not maps.has(Settings.host_map) else Settings.host_map
+				if phase == PH.Phase.LOBBY:
+					_pending_map = -1
+					_change_map(id)
+				else:
+					_pending_map = id
+					_feed.rpc("Next map: %s" % MapBuilder.map_name(id))
+				Settings.host_map = id
 		"hide_time":
 			hide_time = float(value)
 			Settings.host_hide_time = hide_time
@@ -1878,7 +1915,7 @@ func fight_over(text: String) -> void:
 	vote_options = _next_games() if party < 0 else []
 	_over_t = 0.0
 	_over_film = play.choose(0.0) if fight.mode != PH.Mode.ZOMBIES else 0.0 # (1.32.0) the play of the match
-	if _over_film > 0.0:
+	if _over_film > 0.0 or (fight.mode == PH.Mode.ZOMBIES and not HordePlan.kit(map_id).get("fly", []).is_empty()): # (1.33.0: or the fly-over)
 		_film_only.rpc()
 	_set_phase(PH.Phase.MATCH_OVER, float(Net.args.get("over-time", PH.FIGHT_OVER_TIME)) + _over_film)
 
@@ -2250,11 +2287,14 @@ func _return_to_lobby() -> void:
 	elif not _votes.is_empty():
 		var winner := _pick_vote_winner()
 		if winner >= 0:
+			winner = vote_map(winner)
 			_feed.rpc("Map vote: %s wins!" % MapBuilder.map_name(winner))
 			if winner != map_id:
 				_change_map(winner, true)
-	elif MapBuilder.count() > 1: # nobody voted: rotate to a different random map
-		var next := (map_id + randi_range(1, MapBuilder.count() - 1)) % MapBuilder.count()
+	elif MapBuilder.maps_for_mode(mode).size() > 1: # nobody voted: rotate to a different random map (of this game's)
+		var maps := MapBuilder.maps_for_mode(mode)
+		maps.erase(map_id)
+		var next: int = maps[randi() % maps.size()]
 		_feed.rpc("No map votes - next map: %s" % MapBuilder.map_name(next))
 		_change_map(next, true)
 	vote_options = []

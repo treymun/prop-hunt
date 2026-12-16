@@ -27,6 +27,10 @@ func _run() -> void:
 			if d is StaticBody3D and PropFeel.kilos(HitShape.form_of(d)) <= Tumble.MOST_KG:
 				light.append(d)
 		var loose := light.filter(func(d: StaticBody3D) -> bool: return helper.free_to_fall(d, HitShape.form_of(d)))
+		if loose.is_empty(): # (1.33.0) a map made for the other games has no fakes to knock over
+			print("[PH] %-18s no fakes (not a Prop Hunt map)" % MapBuilder.map_name(id))
+			holder.free()
+			continue
 		var picks: Array = []
 		for i in mini(TRIES, loose.size()):
 			picks.append(loose[i * loose.size() / mini(TRIES, loose.size())])

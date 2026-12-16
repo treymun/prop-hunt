@@ -325,6 +325,8 @@ func guns_about() -> Array:
 	for g: int in Arsenal.PROP_HUNT: # (practice before the round, and the Last Stand rifle)
 		if not out.has(g):
 			out.append(g)
+	if now == PH.Mode.ZOMBIES and int(HordePlan.kit(game.map_id).get("wonder", -1)) >= 0: # (1.33.0) the map's wonder weapon
+		out.append(int(HordePlan.kit(game.map_id)["wonder"]))
 	return out
 
 
@@ -736,6 +738,8 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 				game.tumble.shot(c, r["at"], way * Tumble.BULLET * (0.4 if many else 1.0))
 		stuff.append(what)
 	_fx.rpc(p.peer_id, gun, ends, normals, stuff)
+	if horde.quest != null and horde._on():
+		horde.quest.shot(p, origin, ends) # (1.33.0, Harbor) the shooting gallery's targets
 	for v: Node in struck:
 		var s: Array = struck[v]
 		hurt(v, p, s[0], {"gun": gun, "head": s[1], "at": s[2], "dir": dir, "power": float(g["power"]), "far": origin.distance_to(s[2])})
@@ -744,6 +748,8 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 		horde.hurt(id, p, s[0], s[1], s[2], dir, float(g["power"]), gun)
 	if g.has("burst"):
 		_burst(p, ends[0] - dir * 0.12, gun, struck.keys(), beasts.keys())
+	if mode == PH.Mode.ZOMBIES and Arsenal.wonder(gun): # (1.33.0) what a wonder weapon does besides
+		horde.wonder(p, origin, dir, ends[0], gun, beasts.keys())
 
 
 ## The ray gun's shot goes off where it lands: everybody near has their share, whoever it hit has had theirs.
@@ -1017,6 +1023,8 @@ func start_reload(p: Node) -> void:
 	var gun: int = p.weapon
 	if p.slot_of(gun) < 0 or p.mag_of(gun) >= p.mag_full(gun) or p.spare_of(gun) <= 0:
 		return
+	if mode == PH.Mode.ZOMBIES and p.mag_of(gun) == 0 and Perks.has(p.perks, Perks.STATIC): # (1.33.0) Static Soda
+		horde.static_zap(p)
 	p.reloading = true
 	var seq := int(_load.get(p.peer_id, 0)) + 1
 	_load[p.peer_id] = seq
@@ -1121,8 +1129,8 @@ func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 		for q in game.all_players(): # (the server will say whether that was somebody)
 			if q.alive and foes(p, q) and not LagComp.ray_person(origin, dir, q.global_position, q.crouching, 1.15).is_empty():
 				near_one = true
-		if gun == Arsenal.RAYGUN:
-			GunFx.ray_burst(game, r["at"], r["normal"], RAY_BETTER if p.is_better(gun) else TRACER[gun], muzzle.distance_to(r["at"]) / GunFx.RAY_SPEED)
+		if Arsenal.is_ray(gun):
+			GunFx.ray_burst(game, r["at"], r["normal"], ray_color(gun, p.is_better(gun)), muzzle.distance_to(r["at"]) / GunFx.RAY_SPEED, gun)
 		elif r.has("thing") and not near_one:
 			shown = true
 			GunFx.impact(game, r["at"], r["normal"], game._impact_group(r["thing"], r["at"]))
@@ -1132,6 +1140,12 @@ func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 static var LOUD: Array = GunBook.part("SHOT", "loud")
 static var TRACER: Array = GunBook.part("SHOT", "tracer")
 const RAY_BETTER := Color(1.0, 0.25, 0.20) # the ray gun after the workbench
+## (1.33.0) The wonder weapons out of the forge: Tempest Sovereign, Absolute Zero, Maelstrom.
+
+
+## The colour of a ray gun's light (the forged one's is its own). (1.33.0: kept in Arsenal, which the first-person gun may use)
+static func ray_color(gun: int, better: bool) -> Color:
+	return Arsenal.ray_color(gun, better)
 var _zapped := {} # peer -> ms: when a gun of theirs out of the forge last crackled
 
 
@@ -1150,8 +1164,8 @@ static func loud(gun: int) -> bool:
 
 ## What flies from the muzzle to where it hits.
 func _trail(p: Node, from: Vector3, to: Vector3, gun: int) -> void:
-	if gun == Arsenal.RAYGUN:
-		GunFx.ray(game, from, to, RAY_BETTER if p.is_better(gun) else TRACER[gun])
+	if Arsenal.is_ray(gun):
+		GunFx.ray(game, from, to, ray_color(gun, p.is_better(gun)), gun)
 		return
 	var slow := gun == Arsenal.SNIPER
 	Fx.tracer(game, from, to, TRACER[gun], 0.02 if slow else (0.008 if Arsenal.pellets(gun) > 1 else 0.011), 0.5 if slow else 0.0)
@@ -1183,7 +1197,7 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 		game._gun_sound(str(Arsenal.of(gun)["sound"]), eye, LOUD[gun])
 		_zap(p, gun, eye)
 		p.work_sound()
-		if gun != Arsenal.RAYGUN: # (no powder in that one)
+		if not Arsenal.is_ray(gun): # (no powder in that one)
 			Fx.muzzle_flash(game, from, (ends[0] - from).normalized(), 0.42 if big else 0.3, big)
 			game._gun_smoke(from, 6 if big else 2)
 			if gun != Arsenal.MAGNUM: # (its cases stay in the cylinder)
@@ -1192,8 +1206,8 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 	for i in ends.size():
 		if not ours or many or i > 0:
 			_trail(p, from, ends[i], gun)
-		if gun == Arsenal.RAYGUN and not ours:
-			GunFx.ray_burst(game, ends[i], normals[i], RAY_BETTER if p.is_better(gun) else TRACER[gun], from.distance_to(ends[i]) / GunFx.RAY_SPEED)
+		if Arsenal.is_ray(gun) and not ours:
+			GunFx.ray_burst(game, ends[i], normals[i], ray_color(gun, p.is_better(gun)), from.distance_to(ends[i]) / GunFx.RAY_SPEED, gun)
 		MapSounds.shot(game, eye, ends[i])
 		var what := stuff[i]
 		if what == "s":
@@ -1203,7 +1217,7 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 			_flesh(ends[i], normals[i], what == "z", i == 0)
 			if what == "z":
 				horde.struck_at(ends[i], -normals[i])
-		elif what != "" and gun != Arsenal.RAYGUN and (not shown or i > 0):
+		elif what != "" and not Arsenal.is_ray(gun) and (not shown or i > 0):
 			GunFx.impact(game, ends[i], normals[i], what, i == 0)
 
 
@@ -1315,7 +1329,7 @@ func _ended(side: int, who: int, text: String) -> void:
 		game.hud.fight.ended("You made it", text + horde.record(), UiTheme.GREEN)
 		return
 	if mode == PH.Mode.ZOMBIES:
-		Sfx.play_voice(game, "vo_z_over", 0.3)
+		Sfx.play_voice(game, "vo_zz_over", 0.3)
 		Sfx.play_ui(game, "lose", -7.0)
 		game.hud.fight.ended("Overrun", text + horde.record(), UiTheme.RED)
 		return

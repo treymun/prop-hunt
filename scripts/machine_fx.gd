@@ -53,6 +53,8 @@ func setup(what: String, c: Color) -> void:
 			_motes(Vector3(0, 0.95, -0.47), Vector3(0.3, 0.45, 0.03), 34, 1.3, Vector2(0.02, 0.045), Vector3(0, 1.4, 0), Color(0.75, 1.0, 0.8, 1.0) * 2.2)
 		"fizz": # streaks shooting up the sides
 			_streaks(Vector3(0, 0.6, -0.2), Vector3(0.5, 0.25, 0.35), 16, 0.75, Color(c.lightened(0.3) * 3.2, 1.0))
+		"tonic": # (1.33.0) pink bubbles rising slowly behind the glass, among the bottles
+			_motes(Vector3(-0.05, 0.95, -0.31), Vector3(0.17, 0.36, 0.03), 22, 2.4, Vector2(0.015, 0.035), Vector3(0, 0.45, 0), Color(1.0, 0.45, 0.75, 1.0) * 2.0)
 		"boom": # embers and a breath of smoke
 			_motes(Vector3(0, 1.9, -0.1), Vector3(0.25, 0.05, 0.2), 20, 2.0, Vector2(0.025, 0.06), Vector3(0, 0.6, 0), Color(2.2, 0.75, 0.3, 1.0))
 	_sky_setup()
@@ -103,6 +105,12 @@ func _now_and_then() -> void:
 				get_tree().create_timer(d).timeout.connect(func() -> void:
 					if is_inside_tree():
 						_spark_burst(to_global(Vector3(_rng.randf_range(-0.25, 0.25), 1.93, -0.1)), 9, color.lightened(0.3) * 2.4))
+		"static": # (1.33.0) the coil throws arcs at the glass globe beside it (both measured on the model's front)
+			for d: float in [0.0, 0.09, 0.2]:
+				get_tree().create_timer(d).timeout.connect(func() -> void:
+					if is_inside_tree():
+						_bolt(Vector3(0.127, 1.9, 0.0), Vector3(-0.113 + _rng.randf_range(-0.04, 0.04), 1.8 + _rng.randf_range(-0.05, 0.05), 0.0), 0.014))
+			_next = _rng.randf_range(0.8, 2.0)
 		"boom":
 			Fx.smoke(game if game != null else self, to_global(Vector3(0, 1.95, -0.1)), 2, 0.35, Color(0.4, 0.32, 0.45, 0.3), 1.6, 0.4)
 		"forge": # the orbs crackle down their coils

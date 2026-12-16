@@ -41,7 +41,7 @@ if most:
 	lo2, hi2 = box(o.data)
 	sq = [min(1.0, float(m) / (hi2[i] - lo2[i])) for i, m in enumerate(most.split(","))]
 	print("squeezed", [round(x, 3) for x in sq], "was", [round(hi2[i] - lo2[i], 3) for i in range(3)])
-	o.data.transform(Matrix.Diagonal((*sq, 1, 1)))
+	o.data.transform(Matrix.Diagonal((*sq, *[1] * (4 - len(sq))))) # (1.33.0: a third number squeezes the height too)
 cut = float(opt("cut", 0))
 if cut:
 	import bmesh

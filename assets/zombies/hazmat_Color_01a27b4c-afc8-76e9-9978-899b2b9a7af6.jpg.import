@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://b1xq2r8y1jt4k"
+path.bptc="res://.godot/imported/hazmat_Color_01a27b4c-afc8-76e9-9978-899b2b9a7af6.jpg-42d477e0cee5f81530b600cd56c3141d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "86e5ac603b2be7d82571cfc66354a64f"
+}
+
+[deps]
+
+source_file="res://assets/zombies/hazmat_Color_01a27b4c-afc8-76e9-9978-899b2b9a7af6.jpg"
+dest_files=["res://.godot/imported/hazmat_Color_01a27b4c-afc8-76e9-9978-899b2b9a7af6.jpg-42d477e0cee5f81530b600cd56c3141d.bptc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=2
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

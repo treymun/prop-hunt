@@ -36,7 +36,8 @@ extends RefCounted
 ##   shelf_dressing: [[prop id, Vector3 pos, yaw degrees]]  non-interactive look-alike stock (visual only)
 ##   prop_spawn, hunter_spawn: Vector3 (feet position)
 ##   sky_top, sky_horizon: Color;  sun_rot: Vector3 degrees;  sun_color: Color
-##   lights: [[Vector3 pos, Color, range, night_scale?]] (optional accents; night_scale defaults to 1)
+##   lights: [[Vector3 pos, Color, range, night_scale?, bulb?]] (optional accents; night_scale defaults to 1; bulb false = no glowing
+##     ball at night: the map draws the lamp itself (1.33.0))
 ##   ceiling_lights: [[Vector3 pos (ceiling), Color, range, energy]]  flush ceiling lamps
 ##   night_lamps: [[Vector3 pos, Color, range, energy]] (optional; replaces the generic night lamp grid; [] = none)
 ##   wainscot_color, trim_color: Color               baseboard/wainscot finish on all walls
@@ -51,6 +52,9 @@ extends RefCounted
 ##     (side = "north" (-z), "south" (+z), "west" (-x), "east" (+x)) so a window can
 ##     actually look outside; the shell is built in segments around each opening.
 ##   set_dressing: [[prop id, Vector3 pos, yaw]]     non-interactive prop visuals (decor only)
+##   models: [[res path, Vector3 pos, yaw deg, Vector3 size, scale, name?, flames?]]  (1.33.0) a model file standing there, visual
+##     only (its footprint `size` keeps wall decoration off it; what blocks the way is in "barriers"). Not built without a screen.
+##     name: the node's name under "Models" (a trap moves it); flames: candle flames on it, points in its own space (unscaled).
 ##   lit_panels: [[Vector3 center, Vector3 size, Color, energy?]]  glowing visual panels
 ##     (screens, LED strips, exit signs, city windows at night)
 ##   films: [[Vector3 center, Vector2 size, Vector3 facing]]  screens with a film running on them (MapLife)
@@ -71,7 +75,12 @@ extends RefCounted
 ## One file per map (1.31.2), in map-id order: append only, a map's number is its place here (saved settings, votes and
 ## the network use it). A new map: copy scripts/maps/office.gd, change it, add its path at the end.
 const MAP_FILES := ["res://scripts/maps/warehouse.gd", "res://scripts/maps/office.gd", "res://scripts/maps/house.gd",
-	"res://scripts/maps/supermarket.gd", "res://scripts/maps/playground.gd", "res://scripts/maps/school.gd"]
+	"res://scripts/maps/supermarket.gd", "res://scripts/maps/playground.gd", "res://scripts/maps/school.gd",
+	"res://scripts/maps/manor.gd", "res://scripts/maps/metro.gd", "res://scripts/maps/harbor.gd",
+	"res://scripts/maps/dockyard.gd",
+	"res://scripts/maps/plaza.gd",
+	"res://scripts/maps/rooftop.gd",
+	"res://scripts/maps/sawmill.gd"]
 
 static var _defs: Array = []
 static var _overlays := {} # map id -> [[Rect2, y, kind], ...] floor tints for surface_kind
@@ -114,6 +123,28 @@ static func map_name(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)]["name"])
 
 
+## (1.33.0) The games a map is made for, from its "modes" (a map without them is a Prop Hunt map). The menus, the lobby and
+## the votes offer only those maps for a game; --map= (the tests, the tools) still reaches any map in any game.
+static func made_for(id: int) -> Array:
+	return defs()[clampi(id, 0, count() - 1)].get("modes", [PH.Mode.PROP_HUNT])
+
+
+## The maps made for `mode`, in map order (all of them while no map is made for it).
+static func maps_for_mode(mode: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in count():
+		if made_for(i).has(mode):
+			out.append(i)
+	if out.is_empty():
+		for i in count():
+			out.append(i)
+	return out
+
+
+static func fits(id: int, mode: int) -> bool:
+	return maps_for_mode(mode).has(id)
+
+
 static func desc(id: int) -> String:
 	return str(defs()[clampi(id, 0, count() - 1)].get("desc", ""))
 
@@ -133,6 +164,11 @@ static func room_rect(map_id: int, pos: Vector3) -> Dictionary:
 		if pos.y >= float(r[2]) and pos.y <= float(r[3]) and (r[0] as Rect2).has_point(Vector2(pos.x, pos.z)):
 			return {"rect": r[0]}
 	return {}
+
+
+## The looping outdoor ambience this map plays (1.33.0: the shooter maps name their own in "amb_out").
+static func outdoor_ambience(id: int) -> String:
+	return str(_def(id).get("amb_out", "amb_outdoor_loop"))
 
 
 static func _def(id: int) -> Dictionary:
@@ -162,6 +198,7 @@ static var _build_id := 0 # the map being built or restyled (MapLight looks)
 
 static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	var d := _def(map_id)
+	night = night or bool(d.get("night", false)) # (1.33.0: a map made to be seen at night is never seen by day)
 	var map := Node3D.new()
 	map.name = "Map"
 	root.add_child(map)
@@ -288,7 +325,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 		light.light_energy = PH.NIGHT_LIGHT_ENERGY * night_scale if night else 1.5 * PH.GRAPHICS_LAMP_DAY_SCALE
 		MapLight.place(light, map_id, night, light.position.y + MapLight.CEILING_GAP)
 		map.add_child(light)
-		if night:
+		if night and (l.size() < 5 or bool(l[4])):
 			light.set_meta("bulb", _lamp_fixture(map, l[0])) # (NightRooms turns both off together)
 	for cl in d.get("ceiling_lights", []):
 		_ceiling_lamp(map, cl[0], cl[1], float(cl[2]), float(cl[3]) if cl.size() > 3 else 1.25, night)
@@ -345,6 +382,7 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	_lap("blocks + fixed decoys")
 	_add_shelf_stock(map, d.get("shelf_dressing", []))
 	_add_set_dressing(map, d.get("set_dressing", []))
+	_add_models(map, d.get("models", []))
 	var wall_short: Array = [] # [rect, y, missing, ids]: placed by the anchored floor pass below
 	if d.has("wall_clutter"):
 		var boxes := _solid_boxes(d)
@@ -1124,6 +1162,9 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		sun_rot = MapLight.MOON
 		sun_color = Color(0.6, 0.72, 1.0)
 		sun_energy = PH.MOONLIGHT
+		if float(d.get("night_fog", 0.0)) > 0.0: # (1.33.0, Harborlight Pier) the fog off the bay, the same on every quality
+			fog_density = float(d["night_fog"])
+			fog_color = d.get("night_fog_color", fog_color)
 	if weather != PH.WEATHER_OFF: # grey, wet sky and a dimmer sun
 		top = top.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND).darkened(0.12)
 		horizon = horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)
@@ -2599,6 +2640,43 @@ static func _add_shelf_stock(map: Node3D, entries: Array) -> void:
 
 
 ## Decorative prop visuals (same rules as shelf stock).
+## (1.33.0) The maps made for Zombies stand real furniture about: model files, one copy each, sharing their meshes.
+static func _add_models(map: Node3D, entries: Array) -> void:
+	if entries.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	var root := Node3D.new()
+	root.name = "Models"
+	map.add_child(root)
+	var scenes := {}
+	for e: Array in entries:
+		var path := str(e[0])
+		if not scenes.has(path):
+			scenes[path] = load(path) as PackedScene
+		var ps: PackedScene = scenes[path]
+		if ps == null:
+			push_warning("[PH] map model missing: " + path)
+			continue
+		var n := ps.instantiate() as Node3D
+		n.position = e[1]
+		n.rotation.y = deg_to_rad(float(e[2]))
+		if e.size() > 4:
+			n.scale = Vector3.ONE * float(e[4])
+		if e.size() > 5 and str(e[5]) != "":
+			n.name = str(e[5])
+		if e.size() > 6:
+			for f: Vector3 in e[6]: # small flames that move with it
+				var fm := MeshInstance3D.new()
+				var fb := BoxMesh.new()
+				fb.size = Vector3(0.024, 0.055, 0.024)
+				fm.mesh = fb
+				fm.material_override = Materials.surface("painted", Color(1.0, 0.66, 0.32), false, 2.6)
+				fm.position = f + Vector3(0, 0.03, 0)
+				fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				n.add_child(fm)
+		root.add_child(n, true)
+	print("[PH] map models: %d (%d files)" % [entries.size(), scenes.size()])
+
+
 static func _add_set_dressing(map: Node3D, entries: Array) -> void:
 	if entries.is_empty():
 		return

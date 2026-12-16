@@ -19,7 +19,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUNS = os.path.join(HERE, "..", "..", "assets", "guns")
-SHINY = ("magnum", "raygun")  # nickel and brass are meant to be bright
+SHINY = ("magnum", "raygun", "coil", "cryo", "tide")  # (1.33.0: the wonder weapons too: brass, and white enamel)  # nickel and brass are meant to be bright
 KNEE, SLOPE = 0.38, 0.22  # brightness from which steel is pressed down, and how much of the rest is left
 
 

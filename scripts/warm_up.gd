@@ -14,6 +14,7 @@ static var _kinds := {} # what may go see-through: the kinds of surface seen so 
 
 var _all := false
 var _guns: Array = []
+var _kit := {} # (1.33.0) a map made for Zombies: its zombies, presents and wonder weapon's effects come up in mid-play too
 var _n := 0
 
 
@@ -30,6 +31,8 @@ static func run(game: Node3D) -> void:
 		Sfx.ready_for_guns()
 	var w := WarmUp.new()
 	w._guns = guns
+	if game.fight.mode == PH.Mode.ZOMBIES or game.mode == PH.Mode.ZOMBIES: # (the map is built in the lobby: the next round's mode)
+		w._kit = HordePlan.kit(game.map_id)
 	w.name = "WarmUp"
 	w._all = key != _done
 	if w._all:
@@ -56,10 +59,12 @@ func _ready() -> void:
 	stage.position = cam.position + Vector3(0, -0.9, -3.0)
 	if _all:
 		_people_and_guns(cam, stage)
+	if not _kit.is_empty():
+		_horde(stage)
 	var fresh := _glassy(stage)
-	print("[PH] warm-up: %s%d kinds of things that go see-through, in %d ms" % ["people, guns, " if _all else "", fresh,
-		roundi((Time.get_ticks_usec() - t) / 1000.0)])
-	if not _all and fresh == 0:
+	print("[PH] warm-up: %s%s%d kinds of things that go see-through, in %d ms" % ["people, guns, " if _all else "", "zombies, presents, " if not _kit.is_empty() else "",
+		fresh, roundi((Time.get_ticks_usec() - t) / 1000.0)])
+	if not _all and fresh == 0 and _kit.is_empty():
 		queue_free()
 
 
@@ -106,6 +111,35 @@ func _people_and_guns(cam: Camera3D, stage: Node3D) -> void:
 	var smoke := SmokeCloud.new() # (1.32.0) Bomb's smoke grenade: its puffs are a surface of their own
 	stage.add_child(smoke)
 	smoke.position = Vector3(0, 0, 1.0)
+
+
+## (1.33.0) A map made for Zombies: each of its zombies (one frozen, as the Cryo-Blaster leaves them), every present with its green
+## glow (the --spikes run on the Manor stopped 286 ms when the first Tip jar came down), the whirlpool, the arc, the big light of Boom.
+func _horde(stage: Node3D) -> void:
+	var kinds: Array = (_kit.get("zombies", []) as Array).duplicate()
+	for k: String in ["special", "boss"]:
+		if _kit.has(k):
+			kinds.append(int(_kit[k]))
+	for i in kinds.size():
+		var b := ZombieBody.make_zombie(int(kinds[i]), i)
+		stage.add_child(b)
+		b.position = Vector3(i * 0.4 - 1.0, 0, -0.5)
+		if i == 0:
+			b.freeze(1.0)
+	for kind in HordeShop.GIFTS.size():
+		var path := "res://assets/fps/%s.glb" % HordeShop.GIFTS[kind][1]
+		if not ResourceLoader.exists(path):
+			continue
+		var m := (load(path) as PackedScene).instantiate() as Node3D
+		stage.add_child(m)
+		m.position = Vector3(kind * 0.3 - 1.0, 1.2, 0.3)
+		for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+			mi.material_overlay = HordeShop._glow_skin()
+	var at := stage.global_position + Vector3(0, 1, 0.5)
+	GunFx.vortex(stage, at, 0.4, 1.0, false)
+	GunFx.bolt(stage, PackedVector3Array([at, at + Vector3(0.5, 0.2, 0)]), Arsenal.ray_color(Arsenal.COIL, false), 0.3)
+	Fx.ring(stage, at, Color(0.6, 1.0, 0.4, 0.8), 1.0, 0.4, 0.14)
+	Fx.light(stage, at + Vector3.UP, Color(1.0, 0.95, 0.8), 14.0, 45.0, 0.3)
 
 
 ## Things between a prop and its camera go see-through (PropView): one of every kind of surface among them, drawn that way.
