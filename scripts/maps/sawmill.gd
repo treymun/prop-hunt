@@ -16,6 +16,7 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"saw": Vector3(7.0, 3.45, 1.94), "logs": Vector3(4.07, 2.6, 3.04), "lumber": Vector3(3.3, 3.0, 2.54), "cart": Vector3(4.4, 1.7, 1.71),
 	"wheel": Vector3(4.57, 4.4, 1.14), "stump": Vector3(1.6, 1.56, 1.54), "lantern": Vector3(2.01, 3.2, 0.46),
 	"gearbox": Vector3(3.0, 2.58, 2.17), # (1.33.1 polish)
+	"wagon": Vector3(1.45, 1.9, 4.09), # (1.35.0)
 }
 const LAMP := Color(1.0, 0.8, 0.52)
 
@@ -45,6 +46,7 @@ static func def() -> Dictionary:
 	_wheelhouse(p)
 	_drying_shed(p)
 	_woods(p)
+	_wagons(p)
 
 	var pairs := [[Vector3(-6, 1, -33.0), Vector3(6, 1, 33.0)], [Vector3(-31, 1, -31.0), Vector3(31, 1, 31.0)],
 		[Vector3(31, 1, -31.0), Vector3(-31, 1, 31.0)]]
@@ -321,3 +323,9 @@ static func _woods(p: ZKit.Plan) -> void:
 		var a := TAU * (i + 0.5) / 40.0
 		var r := rng.randf_range(52.0, 62.0)
 		p.trees.append([Vector3(cos(a) * r, 0, sin(a) * r), rng.randf_range(10.0, 15.0)])
+
+
+## (1.35.0) Timber wagons loaded and chained, in the Timber Lot and the Log Yard.
+static func _wagons(p: ZKit.Plan) -> void:
+	_m(p, "wagon", Vector3(-24.0, 0, 22.0), 20.0)
+	_m(p, "wagon", Vector3(33.5, 0, -25.5), 0.0)

@@ -16,6 +16,7 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"hvac": Vector3(4.0, 1.81, 1.51), "watertank": Vector3(3.04, 7.0, 2.98), "antenna": Vector3(2.83, 9.0, 2.8),
 	"sofa": Vector3(3.2, 0.98, 2.49), "bar": Vector3(4.12, 1.5, 1.25), "planter": Vector3(1.64, 2.6, 1.61), "vent": Vector3(1.79, 2.0, 1.85),
 	"windsock": Vector3(3.8, 4.0, 1.34), # (1.33.1 polish)
+	"chiller": Vector3(1.81, 2.2, 4.44), # (1.35.0)
 }
 const STEEL := Color(0.3, 0.32, 0.34)
 const GOLD := Color(1.0, 0.78, 0.5)
@@ -52,6 +53,7 @@ static func def() -> Dictionary:
 	_crane(p)
 	_skyline(p)
 	_polish(p)
+	_chillers(p)
 
 	var pairs := [[Vector3(-30, 1, -24.0), Vector3(30, 1, 24.0)], [Vector3(30, 1, -24.0), Vector3(-30, 1, 24.0)],
 		[Vector3(0, 1, -27.0), Vector3(0, 1, 27.0)]]
@@ -395,3 +397,28 @@ static func _skyline(p: ZKit.Plan) -> void:
 				p.lit.append([Vector3(face.x, by, face.y), band, Color(1.0, 0.82, 0.55), 0.8])
 		if h > 10.0 and rng.randf() < 0.6: # a red light on the tall ones
 			p.lit.append([Vector3(c.x, h + 1.0, c.y), Vector3(0.4, 0.4, 0.4), Color(1.0, 0.2, 0.15), 2.0])
+
+
+## (1.35.0) Two big chiller units: cover on the HVAC deck and in Beacon Corner.
+static func _chillers(p: ZKit.Plan) -> void:
+	_m(p, "chiller", Vector3(-1.0, U, 30.5), 90.0)
+	_m(p, "chiller", Vector3(-30.5, 0, -27.0), 0.0)
+	_m(p, "hvac", Vector3(-8.0, U, -30.5), 0.0) # on the Penthouse Roof
+	# stair huts in the two bare corners (cover to fight round, not open ground to cross)
+	_hut(p, Vector3(-27.5, 0, 22.5), 90.0)
+	_hut(p, Vector3(19.0, 0, 30.5), 90.0)
+
+
+## (1.35.0) A roof-access stair hut: rendered block walls, a flat cap, a steel door lit by its lamp, a vent on top.
+## `yaw` 90 = its door faces +x.
+static func _hut(p: ZKit.Plan, at: Vector3, yaw: float) -> void:
+	var s := Vector3(3.6, 3.0, 3.2)
+	_box(p, at, s, Color(0.7, 0.7, 0.68), "concrete")
+	_box(p, at + Vector3(0, s.y, 0), Vector3(s.x + 0.3, 0.18, s.z + 0.3), Color(0.42, 0.43, 0.44), "concrete")
+	var fx := at.x + (s.x * 0.5 + 0.03) * (1.0 if yaw > 0.0 else -1.0)
+	p.panels.append([Vector3(fx, 1.05, at.z), Vector3(0.05, 2.1, 1.0), Color(0.24, 0.27, 0.3), "metal"])
+	p.beams.append([Vector3(fx, 1.0, at.z + 0.36), Vector3(0.08, 0.05, 0.14), Color(0.7, 0.7, 0.66)]) # its handle
+	p.lit.append([Vector3(fx + 0.04 * signf(fx - at.x), 2.5, at.z), Vector3(0.12, 0.16, 0.3), Color(1.0, 0.85, 0.6), 1.6])
+	p.lights.append([Vector3(fx + 0.6 * signf(fx - at.x), 2.4, at.z), GOLD, 6.0, 0.5, false])
+	_tag(p, Vector3(fx + 0.02 * signf(fx - at.x), 2.75, at.z + 1.0), yaw, "ROOF ACCESS", 0.7, Color(0.12, 0.3, 0.16))
+	_m(p, "vent", at + Vector3(0, s.y + 0.18, 0), 0.0)

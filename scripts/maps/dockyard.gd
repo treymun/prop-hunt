@@ -5,6 +5,10 @@ extends MapBuilder
 ## back); Site B is the Fuel Pier in the east, open to the water, its tanks the cover. Three lanes: the Container Stacks up
 ## the west, the Crane Yard in the middle under the gantry crane (a connector tunnel through the container walls on each
 ## side), Pump House Row up the east. Defenders get to both sites a good 3 s first (tools/bomb_sites.gd).
+## (1.35.0) Laid out again to play like a classic tactical bomb map: A Main is one way through the stacks (a gap at the end
+## of a container wall, a narrow alley, the yard in front of the warehouse); Mid is a funnel off the gate into the crane yard
+## with one pair of Mid Doors onto the quay; B Main runs down the open row past the pump house to the pier's east arch, and
+## B Short is its own strip from Mid's connector to the west arch. Cover on both sites to play round.
 
 const WH := 8.0 # m: the Customs Warehouse
 const HO := 3.8 # the offices on the quay
@@ -18,6 +22,7 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"container": Vector3(6.06, 2.59, 2.34), "container2": Vector3(6.06, 2.59, 2.38), "crane": Vector3(24.0, 20.35, 8.21), "shipbow": Vector3(36.0, 33.0, 40.67),
 	"tank": Vector3(9.0, 3.16, 2.71), "forklift": Vector3(2.48, 2.3, 1.36), "scanner": Vector3(4.0, 3.19, 2.78),
 	"pallets": Vector3(2.19, 1.4, 1.79), "pump": Vector3(1.7, 1.6, 0.96), "bollard": Vector3(0.74, 0.7, 0.98),
+	"drums": Vector3(1.56, 1.15, 1.29), "cabin": Vector3(7.03, 2.6, 3.75), # (1.35.0)
 }
 const ATT := Vector3(0, 1, 32.0) # the attackers' start (the Truck Gate)
 const DEF := Vector3(0, 1, -29.0) # the defenders' (the Harbor Office)
@@ -91,6 +96,7 @@ static func def() -> Dictionary:
 	_pump_row(p, steel, brick)
 	_offices(p, steel)
 	_beyond(p, steel, concrete)
+	_yard_kit(p)
 
 	ZKit.exact = false
 	return {
@@ -133,6 +139,8 @@ static func def() -> Dictionary:
 		"night_lamps": [],
 		"rooms": [],
 		"room_names": [
+			[Rect2(22.0, -6.0, 6.0, 20.0), "B Short", -1.0, 30.0], [Rect2(-28.0, 2.0, 6.0, 16.0), "A Alley", -1.0, 30.0],
+			[Rect2(-44.0, -6.0, 26.0, 8.0), "Warehouse Yard", -1.0, 30.0], [Rect2(-6.0, 12.0, 12.0, 12.0), "Top Mid", -1.0, 30.0],
 			[office, "Harbor Office", -1.0, HO], [customs, "Customs Office", -1.0, HO], [weigh, "Weigh Station", -1.0, HO],
 			[site_a, "Customs Warehouse", -1.0, WH], [site_b, "Fuel Pier", -1.0, 30.0], [quay, "Quay Road", -1.0, 30.0],
 			[gate, "Truck Gate", -1.0, 30.0], [mid, "Crane Yard", -1.0, 30.0], [stacks, "Container Stacks", -1.0, 30.0],
@@ -233,9 +241,12 @@ static func _crane_yard(p: ZKit.Plan, steel: Color, yellow: Color) -> void:
 	# the wall onto the gate (containers, an opening in the middle) and the line onto the quay
 	_stack_run(p, "x", 24.0, -18.0, -3.5, 2, [], 1)
 	_stack_run(p, "x", 24.0, 3.5, 18.0, 2, [], 4)
-	_stack_run(p, "x", -14.0, -18.0, -11.0, 1, [], 0)
-	_stack_run(p, "x", -14.0, -7.0, 7.0, 1, [], 2)
-	_stack_run(p, "x", -14.0, 11.0, 18.0, 1, [], 3)
+	_stack_run(p, "x", -14.0, -18.0, -2.0, 2, [], 0) # (1.35.0) two high, one gap: Mid Doors
+	_stack_run(p, "x", -14.0, 2.0, 18.0, 2, [], 3)
+	for side: float in [-1.0, 1.0]: # top mid: a funnel of containers off the gate's gap
+		_stack_run(p, "z", side * 7.6, 12.0, 22.8, 2, [], 5 if side < 0 else 6)
+	p.marks.append([Rect2(-2.0, -14.2, 4.0, 0.4), Color(0.9, 0.75, 0.15)])
+	_tag(p, Vector3(0, 3.6, -12.75), 180.0, "MID", 1.0, Color(0.9, 0.75, 0.15))
 	# the crane, its rails, its legs' feet; cover in the yard
 	_m(p, "crane", Vector3(0, 0, 4.0), 0.0, false)
 	for x: float in [-9.0, 9.0]: # its legs and wheels at each end (people walk under the frame: it is 2.25 m up)
@@ -243,9 +254,8 @@ static func _crane_yard(p: ZKit.Plan, steel: Color, yellow: Color) -> void:
 			p.barriers.append([Vector3(x, 7.5, z), Vector3(1.6, 15.0, 1.6)])
 		p.marks.append([Rect2(x - 0.5, -13.5, 1.0, 37.0), Color(0.22, 0.22, 0.22), 0.02, "asphalt"]) # its tyres' track
 	p.barriers.append([Vector3(0, 3.22, 4.0), Vector3(18.4, 1.95, 7.8)]) # (its frame)
-	_box(p, -6.0, 15.0, 0.0, 0, true)
-	_box(p, -6.0, 15.0, 0.0, 1, false)
-	_box(p, 7.0, 13.5, 90.0)
+	_box(p, 12.5, 18.0, 90.0, 0, true) # (in the pockets either side of top mid)
+	_box(p, -12.8, 16.5, 0.0, 0, false)
 	_box(p, 6.0, -4.0, 0.0, 0, true)
 	_box(p, -7.5, -2.5, 90.0)
 	_m(p, "pallets", Vector3(-1.5, 0, 18.0), 15.0)
@@ -285,6 +295,8 @@ static func _warehouse(p: ZKit.Plan, steel: Color, yellow: Color) -> void:
 	# the site: the scanner and its belt, pallets and a container to fight round
 	_m(p, "scanner", Vector3(-31.0, 0, -15.0), 0.0)
 	_box(p, -36.0, -24.0, 90.0, 0, true)
+	_box(p, -37.8, -10.0, 0.0, 0, false) # (1.35.0) just inside A Main
+	_m(p, "pallets", Vector3(-24.0, 0, -16.5), 90.0)
 	_m(p, "pallets", Vector3(-27.0, 0, -22.5), 10.0)
 	_m(p, "pallets", Vector3(-25.6, 0, -22.2), -5.0)
 	_m(p, "pallets", Vector3(-28.0, 0, -27.5), 0.0)
@@ -306,6 +318,8 @@ static func _pier(p: ZKit.Plan, steel: Color, yellow: Color, concrete: Color) ->
 	_m(p, "pump", Vector3(39.5, 0, -16.0), -90.0)
 	_m(p, "pump", Vector3(22.0, 0, -31.5), 0.0)
 	_box(p, 38.0, -10.5, 0.0, 0, false)
+	_box(p, 22.5, -25.0, 90.0, 0, true) # (1.35.0) by the quay's arch, two high
+	_box(p, 22.5, -25.0, 90.0, 1, false)
 	_m(p, "pallets", Vector3(30.0, 0, -19.5), 0.0)
 	_m(p, "pallets", Vector3(31.4, 0, -19.8), 12.0)
 	for x: float in [21.0, 27.0, 33.0, 39.0]:
@@ -336,22 +350,29 @@ static func _beyond(p: ZKit.Plan, steel: Color, concrete: Color) -> void:
 		_flood(p, at, 12.0, Vector3.ZERO, 0.5)
 
 
-## The Container Stacks (the A lane): stacks two and three high, a winding way through from the gate to the warehouse.
+## The Container Stacks (the A lane; 1.35.0 laid out again as A Main): the stack yard by the gate, then one way on: the gap
+## at the east end of a container wall, a narrow alley north between the stacks (Mid's connector tunnel comes into it half way),
+## out into the yard in front of the warehouse (A Main's arch, the side door).
 static func _stacks(p: ZKit.Plan) -> void:
-	_stack_run(p, "x", 18.0, -44.0, -30.0, 2, [], 0)
-	_stack_run(p, "x", 6.0, -36.0, -24.0, 2, [], 1)
-	_stack_run(p, "z", -30.0, -2.0, 5.0, 1, [], 2)
-	_stack_run(p, "x", 28.0, -38.0, -26.0, 1, [], 3)
+	_stack_run(p, "x", 18.0, -44.0, -27.4, 2, [], 0) # the wall across (its gap: x -27.4..-22.4)
+	_stack_run(p, "z", -28.2, 2.0, 17.0, 2, [], 2) # the alley's west side
+	_stack_run(p, "x", 2.0, -44.0, -29.4, 2, [], 4) # the far stacks' face onto the warehouse yard
+	p.barriers.append([Vector3(-36.4, 3.0, 10.0), Vector3(14.4, 6.0, 13.6)]) # (nobody gets in behind them)
 	_box(p, -40.5, 27.0, 90.0, 0, true)
 	_box(p, -40.5, 27.0, 90.0, 1)
-	_box(p, -25.0, 13.0, 0.0, 0)
-	_box(p, -38.0, 0.0, 90.0, 0, true)
+	_box(p, -33.0, 23.5, 0.0, 0)
+	_box(p, -40.0, -2.6, 0.0, 0, true) # (the warehouse yard: cover by A Main's arch)
 	_m(p, "pallets", Vector3(-27.0, 0, 33.0), 0.0)
-	_m(p, "pallets", Vector3(-35.0, 0, 11.0), 30.0)
-	_m(p, "forklift", Vector3(-27.5, 0, 22.0), 100.0)
+	_m(p, "pallets", Vector3(-24.6, 0, -2.4), 30.0)
+	_m(p, "forklift", Vector3(-36.0, 0, 30.5), 100.0)
+	for z: float in [6.0, 14.0]: # the alley's work lights, clipped to the stacks
+		p.lit.append([Vector3(-26.98, 2.2, z), Vector3(0.05, 0.16, 0.5), FLOOD, 2.0])
+		p.lights.append([Vector3(-26.4, 2.2, z), FLOOD, 6.0, 0.5, false])
+	p.marks.append([Rect2(-26.2, 2.0, 3.6, 15.0), Color(0.26, 0.26, 0.26), 0.02, "asphalt"]) # its worn middle
 	_flood(p, Vector3(-43.0, 0, 37.0))
-	_flood(p, Vector3(-43.0, 0, 10.0))
-	_tag(p, Vector3(-43.6, 4.4, 20.0), 90.0, "STACK ROW 14-22", 1.3)
+	_flood(p, Vector3(-43.0, 0, -4.5))
+	_tag(p, Vector3(-43.6, 4.4, 26.0), 90.0, "STACK ROW 14-22", 1.3)
+	_tag(p, Vector3(-27.0, 4.0, 19.22), 0.0, "A", 1.6, Color(0.85, 0.2, 0.15))
 
 
 ## Pump House Row (the B lane): brick pump houses along the east wall, the pipes to the pier, a forklift and its pallets.
@@ -363,11 +384,15 @@ static func _pump_row(p: ZKit.Plan, steel: Color, brick: Color) -> void:
 	for y: float in [1.0, 1.6]:
 		p.solids.append([Vector3(43.5, y, 4.0), Vector3(0.4, 0.4, 19.0), Color(0.5, 0.42, 0.18), "painted_metal"]) # pipes to the pier
 	_stack_run(p, "z", 28.0, 18.0, 30.0, 2, [], 1)
-	_stack_run(p, "x", 4.0, 24.0, 36.0, 1, [], 2)
+	# (1.35.0) B Short: a strip of its own from Mid's connector tunnel to the pier's west arch (stacks round it)
+	_stack_run(p, "z", 29.0, -6.0, 14.0, 2, [], 2)
+	_stack_run(p, "x", 14.0, 21.8, 28.0, 2, [], 3)
+	_tag(p, Vector3(27.78, 3.4, 4.0), 270.0, "B SHORT", 0.9, Color(0.85, 0.66, 0.12))
 	_box(p, 24.0, 33.0, 0.0, 0, true)
-	_m(p, "forklift", Vector3(31.0, 0, 20.0), -70.0)
-	_m(p, "pallets", Vector3(33.0, 0, 22.0), 0.0)
-	_m(p, "pallets", Vector3(22.0, 0, -2.0), 0.0)
+	_m(p, "forklift", Vector3(33.0, 0, 21.0), -70.0)
+	_m(p, "pallets", Vector3(33.5, 0, 24.5), 0.0)
+	_m(p, "pallets", Vector3(25.2, 0, 2.0), 0.0)
+	_m(p, "pallets", Vector3(33.0, 0, 1.5), 20.0) # (B Main: cover in front of the arch)
 	_flood(p, Vector3(43.0, 0, 37.0))
 	_flood(p, Vector3(43.0, 0, 0.0))
 
@@ -384,3 +409,12 @@ static func _offices(p: ZKit.Plan, steel: Color) -> void:
 		p.lit.append([c + Vector3(0, 0.075, 0), Vector3(1.2, 0.05, 0.3), Color(0.95, 0.97, 1.0), 2.2]) # (flush under the ceiling)
 		p.lights.append([c - Vector3(0, 0.4, 0), Color(0.95, 0.97, 1.0), 8.0, 0.6, false])
 	_tag(p, Vector3(0, 2.4, -33.82), 0.0, "PORT OF HALVARD - HARBOUR MASTER", 0.9, Color(0.2, 0.25, 0.3))
+
+
+## (1.35.0) Drums of oil on pallets where the fights are, and the stevedores' site cabin by the stacks.
+static func _yard_kit(p: ZKit.Plan) -> void:
+	_m(p, "drums", Vector3(25.0, 0, -26.5), 0.0) # B, the fuel pier
+	_m(p, "drums", Vector3(-9.4, 0, -22.6), 15.0) # the office side of mid
+	_m(p, "drums", Vector3(-24.8, 0, 33.0), -20.0) # the truck gate
+	_m(p, "drums", Vector3(12.6, 0, 7.2), 30.0) # mid
+	_m(p, "cabin", Vector3(-38.5, 0, 35.5), 0.0)

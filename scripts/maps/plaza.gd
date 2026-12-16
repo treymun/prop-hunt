@@ -6,11 +6,18 @@ extends MapBuilder
 ## under the clock, or down below it through the Wine Cellar, which comes out into the side streets. Rue des Arches (a
 ## colonnade) and Cooper's Row run up either side. Close corners for flashes and quiet defuses. Defenders get to both sites
 ## about 3 s first (tools/bomb_sites.gd).
+## (1.35.0) Laid out again to play like a classic tactical bomb map: A Long up Rue des Arches through the gatehouse gates
+## (Long Doors) to a wide way into Site A; Mid up the steps to the terrace (an open balcony over A, a door and a window
+## onto B) or down through the cellar; B through the Passage du Tonnelier (Cooper's Row roofed over: two corners and a
+## narrow B door). Both sites have cover to play round: the cafe's raised terrace, crate stacks, low walls, a loading dock.
 
 const HH := 9.0 # m: the town's houses
 const TH := 5.0 # the Town Hall's hall
 const CELLAR := 3.0 # the Wine Cellar's ceiling (the terrace's floor is on it)
 const TERRACE := 3.2 # the Clocktower Terrace
+const TUN := 3.4 # (1.35.0) the Passage du Tonnelier's ceiling (Cooper's Row roofed over: B's tunnels)
+const LONG_Z := 18.0 # (1.35.0) the gatehouse across Rue des Arches (Long Doors) ...
+const LONG_X := -15.6 # ...and its gates
 const WC := Color(0.86, 0.78, 0.62)
 const WM := "plaster"
 const MD := "res://assets/maps/plaza/" # the town's own models (Tripo, 1.33.0)
@@ -18,6 +25,7 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"fountain": Vector3(6.0, 4.86, 6.01), "cafe": Vector3(2.21, 2.6, 1.67), "market": Vector3(3.6, 3.41, 2.74),
 	"barrels": Vector3(2.4, 1.5, 1.1), "streetlamp": Vector3(1.13, 4.21, 0.64), "flowercart": Vector3(2.4, 2.16, 1.65),
 	"kiosk": Vector3(2.72, 3.2, 1.83), "planter": Vector3(1.36, 2.2, 1.36),
+	"crates": Vector3(1.05, 1.7, 0.88), "van": Vector3(3.73, 2.3, 1.86), # (1.35.0)
 }
 const ATT := Vector3(0, 1, 32.0) # the attackers' start (Station Road)
 const DEF := Vector3(0, 1, -31.0) # the defenders' (the Town Hall)
@@ -49,7 +57,7 @@ static func def() -> Dictionary:
 	for s: float in [-1.0, 1.0]:
 		ZKit.run(p, "z", s * 12.0, 24.0, 38.0, HH, WC, WM, [], [], 1.0, 0.3, Color(0.24, 0.17, 0.11), [[31.0, 5.0, 4.4]])
 		ZKit.run(p, "x", -6.0, -24.0 if s < 0 else 12.0, -12.0 if s < 0 else 24.0, HH, WC, WM, [], [], 1.0, 0.3,
-			Color(0.24, 0.17, 0.11), [[s * 18.0, 5.0, 4.4]])
+			Color(0.24, 0.17, 0.11), [_site_arch(s)])
 		# the Town Hall Square onto the sites (an archway each side), the Town Hall's side doors
 		ZKit.run(p, "z", s * 12.0, -26.0, -12.0, HH, WC, WM, [], [], 1.0, 0.3, Color(0.24, 0.17, 0.11), [[-19.0, 3.2, 3.8]]) # (under 3.9 m: no opening at the terrace's height)
 		ZKit.run(p, "z", s * 12.0, -38.0, -26.0, HH, WC, "brick", [[-31.0, 2.4]])
@@ -60,6 +68,9 @@ static func def() -> Dictionary:
 	ZKit.run(p, "x", -12.0, -12.0, 12.0, CELLAR, stone, "block") # (its back, under the terrace's north steps)
 	ZKit.ceiling(p, hall, TH, Color(0.9, 0.86, 0.78), "ceiling", 3.0, Color(0.36, 0.26, 0.18))
 	p.solids.append([Vector3(0, (CELLAR + TERRACE) * 0.5, -5.0), Vector3(24.0, TERRACE - CELLAR, 14.0), stone, "block"]) # the terrace over the cellar
+	_long_doors(p, stone, iron)
+	_passage(p, stone, iron)
+	_b_window(p, stone, iron)
 
 	# ---------------------------------------------------------------- floors
 	ZKit.floor_of(p, station, cobble, "block")
@@ -86,6 +97,7 @@ static func def() -> Dictionary:
 	_market(p, stone, iron)
 	_side_streets(p, stone, iron)
 	_town_edge(p, stone, iron)
+	_deliveries(p)
 
 	ZKit.exact = false
 	return {
@@ -129,8 +141,11 @@ static func def() -> Dictionary:
 		"room_names": [
 			[hall, "Town Hall", -1.0, TH], [mid, "Clocktower Terrace", CELLAR - 0.1, 30.0], [mid, "Wine Cellar", -1.0, CELLAR - 0.1],
 			[site_a, "Fountain Square", -1.0, 30.0], [site_b, "Market Courtyard", -1.0, 30.0], [square, "Town Hall Square", -1.0, 30.0],
-			[station, "Station Road", -1.0, 30.0], [via, "Via Centrale", -1.0, 30.0], [rue, "Rue des Arches", -1.0, 30.0],
-			[cooper, "Cooper's Row", -1.0, 30.0],
+			[station, "Station Road", -1.0, 30.0], [via, "Via Centrale", -1.0, 30.0],
+			[Rect2(rue.position.x, rue.position.y, rue.size.x, LONG_Z - rue.position.y), "Rue des Arches", -1.0, 30.0],
+			[Rect2(rue.position.x, LONG_Z, rue.size.x, rue.end.y - LONG_Z), "Gate Yard", -1.0, 30.0],
+			[Rect2(cooper.position.x, cooper.position.y, cooper.size.x, 30.0), "Passage du Tonnelier", -1.0, TUN],
+			[Rect2(cooper.position.x, 24.0, cooper.size.x, 14.0), "Cooper's Yard", -1.0, 30.0],
 		],
 	}
 
@@ -212,7 +227,7 @@ static func _town_edge(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	for sd: float in [-1.0, 1.0]:
 		for f: float in [-1.0, 1.0]:
 			_dress(p, "z", sd * 12.0, 24.0, 38.0, f, HH, arch, 10 + int(sd + f + 2.0)) # Station Road and the side streets' ends
-			_dress(p, "x", -6.0, -24.0 if sd < 0 else 12.0, -12.0 if sd < 0 else 24.0, f, HH, [[sd * 18.0, 5.0, 4.4]], 14 + int(sd + f + 2.0)) # into the sites
+			_dress(p, "x", -6.0, -24.0 if sd < 0 else 12.0, -12.0 if sd < 0 else 24.0, f, HH, [_site_arch(sd)], 14 + int(sd + f + 2.0)) # into the sites
 			_dress(p, "z", sd * 12.0, -26.0, -12.0, f, HH, [[-19.0, 3.2, 3.8]], 18 + int(sd + f + 2.0)) # the Town Hall Square
 		_dress(p, "z", sd * 12.0, -38.0, -26.0, sd, HH, [[-31.0, 2.4, ZKit.DOOR_TOP]], 22 + int(sd + 1.0), Color(0.84, 0.78, 0.66), [6.4]) # the Town Hall's sides
 	_dress(p, "x", -26.0, -12.0, 12.0, 1.0, HH, [[-6.0, 2.4, ZKit.DOOR_TOP], [0.0, 3.0, ZKit.DOOR_TOP], [6.0, 2.4, ZKit.DOOR_TOP]], 25,
@@ -424,8 +439,19 @@ static func _town_hall(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 static func _fountain_square(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	_m(p, "fountain", Vector3(-26.0, 0, -24.0), 0.0)
 	p.marks.append([Rect2(-31.0, -29.0, 10.0, 10.0), Color(0.74, 0.68, 0.56), 0.022, "block"]) # the paving round it
-	for at: Array in [[Vector3(-34.0, 0, -35.0), 0.0], [Vector3(-29.5, 0, -35.6), 30.0], [Vector3(-17.5, 0, -33.5), -10.0], [Vector3(-35.0, 0, -12.0), 45.0]]:
+	# (1.35.0) the cafe's raised terrace in the north-west corner: a step up on two sides, its tables on it, a balustrade
+	var deck := Color(0.7, 0.62, 0.5)
+	p.blocks.append({"r": Vector4(-34.5, -34.5, 7.0, 7.0), "h": 1.1, "color": deck, "mat": "block"})
+	p.blocks.append({"r": Vector4(-34.5, -30.5, 7.0, 1.0), "h": 0.55, "color": deck.darkened(0.08), "mat": "block"})
+	p.blocks.append({"r": Vector4(-30.5, -34.5, 1.0, 7.0), "h": 0.55, "color": deck.darkened(0.08), "mat": "block"})
+	p.railings.append([Vector3(-37.8, 1.1, -31.1), Vector3(-35.6, 1.1, -31.1), iron])
+	p.railings.append([Vector3(-31.1, 1.1, -37.8), Vector3(-31.1, 1.1, -35.6), iron])
+	for at: Array in [[Vector3(-34.0, 1.1, -35.0), 0.0], [Vector3(-33.0, 1.1, -32.6), 25.0], [Vector3(-17.5, 0, -33.5), -10.0], [Vector3(-35.0, 0, -12.0), 45.0]]:
 		_m(p, "cafe", at[0], float(at[1]))
+	_crates(p, Vector3(-30.2, 0, -16.2), 0.0) # the stack by the bomb site (the planter's corner)
+	_crates(p, Vector3(-17.0, 0, -26.5), 90.0) # and one by the Town Hall Square's archway
+	p.blocks.append({"r": Vector4(-24.0, -10.2, 5.0, 0.7), "h": 1.05, "color": stone, "mat": "block"}) # a low wall facing A Long
+	p.blocks.append({"r": Vector4(-24.0, -10.2, 5.3, 0.9), "h": 0.12, "color": stone.darkened(0.15), "mat": "block"})
 	p.panels.append([Vector3(-25.0, 3.4, -36.95), Vector3(9.0, 0.12, 1.6), Color(0.62, 0.16, 0.14), "fabric"]) # the cafe's awning
 	_tag(p, Vector3(-25.0, 4.2, -37.72), 0.0, "CAFE DE LA FONTAINE", 2.4, Color(0.62, 0.16, 0.14))
 	_m(p, "planter", Vector3(-20.0, 0, -16.0), 0.0)
@@ -447,6 +473,14 @@ static func _market(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	_m(p, "kiosk", Vector3(35.6, 0, -9.5), 90.0, true, 1.2) # (taller than the terrace's level: no floor up there)
 	_m(p, "flowercart", Vector3(16.5, 0, -12.5), 70.0)
 	_m(p, "barrels", Vector3(29.0, 0, -13.5), 0.0)
+	# (1.35.0) the market's loading dock in the north-east corner (a step up its front), crates on it and by the bomb site
+	var dock := Color(0.5, 0.42, 0.36)
+	p.blocks.append({"r": Vector4(34.5, -34.0, 7.0, 8.0), "h": 1.2, "color": dock, "mat": "brick"})
+	p.blocks.append({"r": Vector4(30.5, -33.0, 1.0, 4.0), "h": 0.6, "color": dock.darkened(0.08), "mat": "block"})
+	p.panels.append([Vector3(30.98, 1.16, -34.0), Vector3(0.06, 0.08, 8.0), Color(0.75, 0.6, 0.15), "painted"]) # its edge
+	_crates(p, Vector3(35.6, 1.2, -36.0), 90.0)
+	_crates(p, Vector3(29.8, 0, -17.8), 0.0)
+	_crates(p, Vector3(20.4, 0, -15.2), 90.0)
 	p.marks.append([Rect2(22.0, -19.0, 6.0, 6.0), Color(0.75, 0.2, 0.16), 0.024, "painted"])
 	p.marks.append([Rect2(22.4, -18.6, 5.2, 5.2), Color(0.6, 0.55, 0.47), 0.026, "block"])
 	_tag(p, Vector3(37.72, 3.4, -16.0), 270.0, "B - MARCHE COUVERT", 2.4, Color(0.75, 0.2, 0.16))
@@ -473,12 +507,114 @@ static func _side_streets(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	_tag(p, Vector3(-12.18, 4.8, 31.0), 270.0, "RUE DES ARCHES", 2.0, Color(0.25, 0.3, 0.42))
 	for at: Array in [[Vector3(22.6, 0, 6.0), 90.0], [Vector3(22.6, 0, 13.0), 90.0], [Vector3(14.0, 0, 20.0), 0.0], [Vector3(22.6, 0, 28.0), 90.0]]:
 		_m(p, "barrels", at[0], float(at[1]))
-	p.panels.append([Vector3(23.2, 3.3, 9.5), Vector3(1.6, 0.12, 6.0), Color(0.3, 0.12, 0.16), "fabric"]) # the wine shop's awning
-	_tag(p, Vector3(23.82, 4.0, 9.5), 270.0, "VINS - TONNELLERIE", 2.2, Color(0.3, 0.12, 0.16))
+	p.panels.append([Vector3(23.4, 2.62, 9.5), Vector3(1.2, 0.1, 5.0), Color(0.3, 0.12, 0.16), "fabric"]) # the wine shop's awning (under the passage's beams)
+	_tag(p, Vector3(23.82, 3.0, 9.5), 270.0, "VINS - TONNELLERIE", 1.4, Color(0.3, 0.12, 0.16))
 	_tag(p, Vector3(12.18, 4.8, 31.0), 90.0, "RUE DU TONNELIER", 2.0, Color(0.25, 0.3, 0.42))
 	_m(p, "cafe", Vector3(-15.0, 0, 14.0), 0.0)
 	_m(p, "planter", Vector3(-13.0, 0, -4.4), 0.0)
 	_m(p, "planter", Vector3(13.0, 0, 36.6), 0.0)
-	for at: Vector3 in [Vector3(-13.0, 0, 6.0), Vector3(13.0, 0, 3.0), Vector3(-13.0, 0, 22.0), Vector3(13.0, 0, 18.0),
-			Vector3(-1.0 - 4.2, 0, 12.0), Vector3(5.2, 0, 20.0)]:
+	for at: Vector3 in [Vector3(-13.0, 0, 6.0), Vector3(-13.0, 0, 24.5), Vector3(-1.0 - 4.2, 0, 12.0), Vector3(5.2, 0, 20.0)]:
 		_street_lamp(p, at)
+
+
+# ---------------------------------------------------------------------------------------------------------------- (1.35.0)
+
+## The archway from a side street into a site: A Long's wide; B's a narrow door off to the east (out of the tunnel's line).
+static func _site_arch(s: float) -> Array:
+	return [-18.0, 7.0, 4.4] if s < 0.0 else [20.0, 2.8, 3.0]
+
+
+## A stack of wooden crates (two on the floor, one on top), solid, with dark slats and a stencil.
+static func _crates(p: ZKit.Plan, at: Vector3, yaw: float) -> void:
+	var wood := Color(0.52, 0.38, 0.24)
+	var along := Vector3(1.0, 0, 0) if absf(sin(deg_to_rad(yaw))) < 0.5 else Vector3(0, 0, 1.0)
+	for k: float in [-0.62, 0.62]:
+		var c := at + along * k
+		p.blocks.append({"r": Vector4(c.x, c.z, 1.2, 1.2), "h": at.y + 1.15, "color": wood if k < 0 else wood.darkened(0.08), "mat": "wood"})
+		for y: float in [0.35, 0.8]:
+			p.panels.append([Vector3(c.x, at.y + y, c.z), Vector3(1.24, 0.06, 1.24), wood.darkened(0.35), "wood"])
+	var top := at + along * -0.3
+	p.blocks.append({"r": Vector4(top.x, top.z, 1.1, 1.1), "h": at.y + 2.2, "color": wood.lightened(0.05), "mat": "wood"})
+	p.panels.append([Vector3(top.x, at.y + 1.7, top.z), Vector3(1.14, 0.06, 1.14), wood.darkened(0.35), "wood"])
+
+
+## Long Doors: a gatehouse across Rue des Arches (1.2 m of stone, the house over it), one pair of gates, opened back against
+## its south face; a lantern over the gates on each side, a name over them.
+static func _long_doors(p: ZKit.Plan, stone: Color, iron: Color) -> void:
+	var gw := 3.2
+	var gt := 3.6
+	ZKit.cut(p, "x", LONG_Z, -24.0, -12.0, 1.2, 0.0, HH, [[LONG_X, gw, 0.0, gt]], Color(0.82, 0.72, 0.56), "block")
+	for f: float in [-1.0, 1.0]:
+		_dress(p, "x", LONG_Z, -24.0, -12.0, f, HH, [[LONG_X, gw, gt]], 30 + int(f + 1.0), Color(0, 0, 0, 0), [5.3, 7.5], 0.6)
+		var fz := LONG_Z + f * 0.62
+		# the arch's stone frame and keystone
+		for sx: float in [-1.0, 1.0]:
+			p.panels.append([Vector3(LONG_X + sx * (gw * 0.5 + 0.2), gt * 0.5, fz), Vector3(0.4, gt, 0.1), stone, "block"])
+		p.panels.append([Vector3(LONG_X, gt + 0.2, fz), Vector3(gw + 0.8, 0.4, 0.1), stone, "block"])
+		p.panels.append([Vector3(LONG_X, gt + 0.25, fz + f * 0.04), Vector3(0.5, 0.6, 0.1), stone.darkened(0.12), "block"])
+		p.lights.append([Vector3(LONG_X + 2.4, gt + 0.4, LONG_Z + f * 1.0), LAMP, 8.0, 0.45, false])
+		p.panels.append([Vector3(LONG_X + 2.4, gt + 0.4, LONG_Z + f * 0.75), Vector3(0.26, 0.4, 0.26), Color(1.0, 0.86, 0.6), "glass"])
+	_tag(p, Vector3(LONG_X, gt + 1.4, LONG_Z + 0.68), 0.0, "PORTE DES ARCHES", 1.6, Color(0.3, 0.22, 0.16))
+	_tag(p, Vector3(LONG_X, gt + 1.4, LONG_Z - 0.68), 180.0, "PORTE DES ARCHES", 1.6, Color(0.3, 0.22, 0.16))
+	# the gates, opened back flat against the south face (iron-strapped oak)
+	for sx: float in [-1.0, 1.0]:
+		var gx := LONG_X + sx * (gw * 0.5 + 0.86)
+		p.panels.append([Vector3(gx, gt * 0.48, LONG_Z + 0.7), Vector3(1.6, gt * 0.95, 0.12), Color(0.34, 0.22, 0.13), "wood"])
+		for y: float in [0.5, 1.7, 2.9]:
+			p.panels.append([Vector3(gx, y, LONG_Z + 0.77), Vector3(1.5, 0.1, 0.03), iron, "metal"])
+
+
+## The Passage du Tonnelier: Cooper's Row roofed over (a house built across it, its timber ceiling under), from the Market
+## Courtyard's side to Cooper's Yard: in at a low arch off to the west, a cross wall half way with its door to the east (two
+## corners, no straight line through), the cellar's door into its north end, out by B's narrow door.
+static func _passage(p: ZKit.Plan, stone: Color, iron: Color) -> void:
+	var r := Rect2(12.0, -6.0, 12.0, 30.0)
+	ZKit.ceiling(p, r, TUN, Color(0.4, 0.33, 0.27), "wood", 2.4, Color(0.2, 0.13, 0.08))
+	p.solids.append([Vector3(r.get_center().x, (TUN + 0.24 + HH) * 0.5, r.get_center().y), Vector3(r.size.x, HH - TUN - 0.24, r.size.y), WC, WM]) # the house over it
+	p.solids.append([Vector3(12.0, (CELLAR + TUN + 0.1) * 0.5, -2.0), Vector3(0.3, TUN + 0.1 - CELLAR, 8.0), stone, "block"]) # (between the cellar's wall and it)
+	# in from the yard: a low arch to the west in the house's front
+	var mouth := [[16.0, 3.4, 3.2]]
+	ZKit.run(p, "x", 24.0, 12.0, 24.0, HH, WC, WM, [], [], 1.0, 0.5, Color(0.24, 0.17, 0.11), mouth)
+	_dress(p, "x", 24.0, 12.0, 24.0, 1.0, HH, mouth, 33, Color(0.84, 0.62, 0.44), [5.3, 7.5], 0.25)
+	_tag(p, Vector3(16.0, 3.75, 24.28), 0.0, "PASSAGE DU TONNELIER", 1.5, Color(0.3, 0.12, 0.16))
+	# the cross wall half way (old brick), its door to the east
+	ZKit.run(p, "x", 8.0, 12.0, 24.0, TUN, Color(0.5, 0.34, 0.26), "brick", [[20.6, 2.6]])
+	# its own lamps under the beams (warm, low), dark between them
+	for at: Vector3 in [Vector3(16.0, TUN - 0.7, 19.0), Vector3(20.0, TUN - 0.7, 12.0), Vector3(15.0, TUN - 0.7, 3.0), Vector3(20.5, TUN - 0.7, -3.0)]:
+		p.hang.append([at, LAMP, 7.0, 0.5, TUN])
+	_m(p, "barrels", Vector3(13.2, 0, 1.8), 90.0)
+	_m(p, "barrels", Vector3(22.6, 0, 20.5), 90.0)
+
+
+## The terrace's B side: a house front closes it now (no balustrade over the Market Courtyard): a door to the steps down into
+## the courtyard, and one window beside it to watch through.
+static func _b_window(p: ZKit.Plan, stone: Color, iron: Color) -> void:
+	var door := [-8.0, 2.6, CELLAR, TERRACE + 2.4]
+	var win := [-10.65, 1.1, TERRACE + 1.0, TERRACE + 2.0]
+	ZKit.cut(p, "z", 12.0, -12.0, -6.0, 0.4, CELLAR, HH, [door, win], Color(0.9, 0.82, 0.66), "plaster")
+	# the passage's house over the terrace's other half (x 12, z -6..2), its face onto the terrace
+	var c := Color(0.84, 0.62, 0.44)
+	p.panels.append([Vector3(11.83, (TUN + HH) * 0.5, -2.0), Vector3(0.04, HH - TUN, 8.0), c, "plaster"])
+	for z: float in [-4.0, 0.0]:
+		for y: float in [5.4, 7.6]:
+			p.panels.append([Vector3(11.8, y, z), Vector3(0.06, 1.4, 0.9), Color(0.12, 0.14, 0.16), "glass"])
+			for sz: float in [-0.68, 0.68]:
+				p.panels.append([Vector3(11.78, y, z + sz), Vector3(0.06, 1.4, 0.42), SHUTTER[1], "wood"])
+	for side: float in [-1.0, 1.0]: # both faces of the new front: cornice, sills round the window, a lintel over the door
+		var fx := 12.0 + side * 0.22
+		p.panels.append([Vector3(fx, HH - 0.25, -9.0), Vector3(0.12, 0.3, 6.0), Color(0.6, 0.5, 0.4), "block"])
+		p.panels.append([Vector3(fx, TERRACE + 0.95, -10.65), Vector3(0.12, 0.1, 1.4), stone, "block"])
+		p.panels.append([Vector3(fx, TERRACE + 2.08, -10.65), Vector3(0.12, 0.16, 1.4), stone, "block"])
+		p.panels.append([Vector3(fx, TERRACE + 2.55, -8.0), Vector3(0.12, 0.3, 3.0), stone, "block"])
+	p.panels.append([Vector3(12.25, TERRACE + 2.6, -10.65), Vector3(0.5, 0.08, 1.5), Color(0.3, 0.42, 0.55), "fabric"]) # a little awning
+	p.lights.append([Vector3(13.0, TERRACE + 3.0, -9.3), LAMP, 7.0, 0.4, false])
+	_tag(p, Vector3(12.25, TERRACE + 3.3, -8.0), 90.0, "B", 1.2, Color(0.75, 0.2, 0.16))
+
+
+## (1.35.0) The market's deliveries: a little van parked on Station Road, stacks of fruit crates where a fight needs cover.
+static func _deliveries(p: ZKit.Plan) -> void:
+	_m(p, "van", Vector3(-9.4, 0, 30.4), 90.0, true, 1.1)
+	_m(p, "crates", Vector3(25.6, 0, -21.6), 8.0) # B, its north edge
+	_m(p, "crates", Vector3(-35.0, 0, -15.0), -12.0) # A, the café side
+	_m(p, "crates", Vector3(21.4, 0, 33.0), 20.0) # Cooper's Yard
+	_m(p, "crates", Vector3(-21.6, 0, 31.0), -15.0) # Gate Yard
