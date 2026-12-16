@@ -2454,3 +2454,29 @@ heavy pass on Zombies towards Black Ops 1-3 (feel and mechanics only; names, mod
   comment quoting a voice line had read as a sound name). Build OK: map check on 13 maps, fair check on every map.
 - The official server runs 1.33.1 (deploy.sh; nobody had joined in the hour before). Two copies of the Desktop build joined it,
   got the welcome and played into round 1 on the Warehouse, 0 errors.
+
+## 2026-12-16 - 1.34.0: score streaks in Team Deathmatch, Free for All and Hold the Room (Claude)
+Owner: "What about score streaks for the other modes?", then "Yes but don't do it for bomb mode because that's supposed to play like
+counter strike". So: Team Deathmatch, Free for All and Hold the Room only; Bomb has none and no rule for them.
+- **Streaks** (`scripts/streaks.gd`, the server runs them; `streak_look.gd` the models and effects; `streak_map.gd` the corner map):
+  Recon Sweep 400, Jammer 500, Supply Drop 550 (stealable crate with a random streak, slot 6), Seeker Drone 600, Sentry Gun 800,
+  Sky Rocket 900 (flown with the mouse, through roofs), Mortar Strike 1000 (three marks on a tablet). Score since the last spawn fills
+  the bar; picks (any three, Locker "Score streaks") count from the next life; keys 3-5. Things in the world go out as one unreliable
+  list 15 times a second; drones, sentries and crates can be shot (worth 50). Streak kills do not fill the bar.
+- **Looks and sounds:** 7 Tripo models (batch 15), icons drawn by `tools/streak_icons.gd`, a tablet in the left hand
+  (`ViewGun.tablet`), 17 sounds and 14 announcer lines (ours and the enemy's, voice "Medraut"), engine loops for plane, chute, drone,
+  sentry and rocket. The corner map shows enemies only when they fire or under one's own sweep; a Jammer blanks it.
+- **Looks pass** (owner: "Make sure they are really good and visually impressive too!"): a "ready" banner in the middle (the icon pops
+  in a burst of its colour, name and key); planes with wing and tail lights and contrails; a cargo plane over an outdoor drop; the crate
+  bounces and blinks green or red; drone rotors, eye light and laser; the sentry unfolds, has a laser sight and throws brass; the
+  rocket's flame, sparks and light, its missile camera (green cast, lines, grain, a wider view on boost, "SIGNAL LOST"); bigger
+  blasts (`StreakLook.blast`: fireball, shock rings as wide as they hurt, smoke column, debris, embers); glowing shells with a red
+  ring and beam where each lands, for everyone; Jammer static on the enemy's screen; the tablet's screen glows. `tools/streak_preview.gd`
+  films them all close up.
+- Indoors: a crate comes from just under the ceiling without its chute, the shells from just above the mark, the rocket passes
+  roofs above the highest floor. One's own rocket is hidden from its camera; no scope or aiming while flying it.
+- Test hooks: `--streak-cheap`, `--streak-picks=`; practice bots call streaks in. New smoke scenario ST (all seven called in, none in
+  Bomb). Scripts the tools compile must not name `Net`/`Settings` (streaks.gd looks them up; view_gun.gd loads streak_look.gd late).
+- Found, not ours: a filming window (`--film`) can crash on quit when the server leaves just after the next map is built; the
+  released 1.33.1 does the same, with or without streaks.
+- Credits: Tripo 315 (batch 15, total 7,695); ElevenLabs: 17 sounds x 4 takes and 2 voice takes.

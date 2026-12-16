@@ -1,5 +1,29 @@
 # Rules of each version's features
-Part of the project guide: start at [AGENTS.md](../AGENTS.md). Moved here from AGENTS.md in 1.31.2, as they were (newest is not always first: 1.24, 1.30, 1.31, 1.29, 1.28, 1.27).
+Part of the project guide: start at [AGENTS.md](../AGENTS.md). Moved here from AGENTS.md in 1.31.2, as they were (newest is not always first: 1.34, 1.24, 1.30, 1.31, 1.29, 1.28, 1.27).
+
+### Rules of the 1.34.0 features (score streaks)
+- **Where:** Team Deathmatch, Free for All and Hold the Room only (`Streaks.on_in`), and only while the match rule `streaks` is on (in the
+  `fight` list of `MatchRules`, so the three modes share it). Never in Bomb (owner: it plays like Counter-Strike, money and the buy menu),
+  Prop Hunt or Zombies. Bomb has no rule for it either.
+- **Points:** the bar is the score earned since the last spawn (`Streaks.life`, from `Firefight.stand`). Each of the three picks is earned once
+  a life at `Streaks.COST`; earned and unused ones are kept through death. Points a streak itself makes never fill the bar (`_by_streak`).
+  New picks from the Locker count from the next life (`_wanted`), so changing them mid-life earns nothing extra.
+- **Keys:** 3, 4, 5 call the picks in, 6 the streak a supply drop gave (`Gunner.number`, only alive and not choosing a class; while choosing,
+  6 to 8 still pick one's own classes).
+- **The server runs everything** (`scripts/streaks.gd`, node `Fight/Streaks`): the things in the world are "actors" sent 15 times a second as
+  one unreliable `PackedFloat32Array` (10 numbers each); events are reliable RPCs on the Streaks node. No new rpc in net.gd. Drones,
+  sentries and crates are server-only bodies on `PH.LAYER_SHOTS` with the meta `streak`: `Firefight.shot` and `Firefight.blast` hurt them.
+  One's own side's are safe. Destroying one is worth 50.
+- **Fair:** the corner map (`StreakMap`) shows the enemy only for a moment when they fire, or while one's own side's Recon Sweep is up; an
+  enemy Jammer blanks it. Everything is drawn the same on Low, Medium and High (the streak effects use `"exact"` particle counts).
+- **Looks:** models in `assets/streaks/` (Tripo, fitted by `tools/blender/fit_thing.py`; front to -Z), icons from `tools/streak_icons.gd`
+  (`assets/art/streak_N.png` colour, `_w` white). A missing model falls back to plain shapes (`StreakLook._stand_in`).
+- **Effects** use `"exact"` particle counts (the same on every setting). The mortar's warning ring and beam are depth-tested (only
+  the one's own aiming ring shows through walls). `tools/streak_preview.gd` films every effect close up after a change.
+- **Test hooks:** `--streak-cheap` (server: a tenth of the price) and `--streak-picks=2,5,6` (a bot's picks); practice bots call streaks in
+  (`Streaks._bot`), plain `--bot` bots do not. Smoke scenario ST.
+- Scripts the tools compile (anything `Sfx`, `PH`, `ViewGun` reach) must not name `Net` or `Settings`: `streaks.gd` looks them up
+  (`_net()`, `_settings()`), and `view_gun.gd` loads `streak_look.gd` when the tablet is first needed.
 
 ### Rules of the 1.24.0 features
 - **Jump:** `PH.JUMP_HEIGHT` (1.1 m, was 1.54; owner: "lower jump height"), props and hunters alike. The map tools read it.
