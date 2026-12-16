@@ -110,6 +110,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
 | `dmr_rack` | Marksman rifle: heavy handle pulled back and let go | 0.45 s | no |
+| `dog_attack` | Score streaks (1.35.0): a robot guard dog bites (snarl, servo snap) | 2.40 s | no |
+| `dog_bark` | Score streaks (1.35.0): a robot guard dog barks (it found somebody) | 1.60 s | no |
+| `dog_die` | Score streaks (1.35.0): a robot guard dog is shot down (sparks, whine, clatter) | 5.50 s | no |
+| `dog_trot_loop` | Score streaks (1.35.0): a robot guard dog's metal feet trotting | 8.50 s | **yes** |
 | `double` | Double barrel shot (deep boom) | 1.15 s | no |
 | `double_distant` | Double barrel far away (low, through walls) | 1.30 s | no |
 | `drink` | Drinking a can from the machine | 2.48 s | no |
@@ -119,6 +123,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
 | `duel_go` | Last Stand: the head start is over, the fight is on (bolt pushed home, one deep drum) | 1.15 s | no |
+| `emp_blast` | Score streaks (1.35.0): the EMP goes off (electric boom, crackle, power-down) | 7.00 s | no |
+| `emp_charge` | Score streaks (1.35.0): the EMP generator charging up (rising whine) | 1.50 s | no |
+| `emp_static_loop` | Score streaks (1.35.0): the static the enemy of an EMP hears | 10.00 s | **yes** |
 | `flare` | Zombies (1.33.0): the exfil flare lit | 5.85 s | no |
 | `flash_ring` | Ears ringing after a flashbang close by (only the one it blinded, 1.32.0) | 2.26 s | no |
 | `flashbang` | A flashbang goes off (1.32.0) | 1.60 s | no |
@@ -144,6 +151,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `grenade_pin` | Grenade pin pulled before the throw (metal ping) | 0.30 s | no |
 | `gun_tail_indoor` | Indoor gunshot room slap/reverb tail | 0.60 s | no |
 | `gun_tail_outdoor` | Outdoor gunshot echo rolling off buildings | 1.20 s | no |
+| `gunrun_cannon` | Score streaks (1.35.0): the Gun Run's rotary cannon strafing the line | 3.50 s | no |
+| `gunrun_jet` | Score streaks (1.35.0): the Gun Run's jet roaring in low and climbing away | 7.00 s | no |
 | `gym_buzzer` | School: the gym's scoreboard buzzer (1.32.0) | 1.25 s | no |
 | `headshot` | Your bullet hit a head (short bright ping) | 0.30 s | no |
 | `headshot_kill` | Your bullet killed with a headshot | 1.16 s | no |
@@ -270,6 +279,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sentry_fire` | Score streaks (1.34.0): one shot of a Sentry Gun | 0.26 s | no |
 | `sentry_hum_loop` | Score streaks (1.34.0): a Sentry Gun idling (hum, servos) | 7.00 s | **yes** |
 | `shell_in` | One shell pushed into the shotgun | 0.40 s | no |
+| `shield_break` | Score streaks (1.35.0): the Shield Drone is shot down (shield shatters) | 3.80 s | no |
+| `shield_hit` | Score streaks (1.35.0): the Shield Drone's shield takes a hit (energy zap) | 0.90 s | no |
+| `shield_loop` | Score streaks (1.35.0): the Shield Drone humming at its owner's shoulder | 10.00 s | **yes** |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
 | `shot_rack` | Automatic shotgun: handle pulled back and let go | 0.45 s | no |
 | `shotgun` | Shotgun blast | 0.25 s | no |
@@ -281,7 +293,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `smg` | SMG shot (13 a second) | 0.27 s | no |
 | `smg_distant` | SMG shot far away (low, through walls) | 0.95 s | no |
 | `smg_rack` | SMG handle pulled back and let go | 0.26 s | no |
+| `smoke_hiss_loop` | Score streaks (1.35.0): a Smoke Screen canister hissing on the ground | 10.00 s | **yes** |
 | `smoke_pop` | A smoke grenade pops and hisses (1.32.0) | 2.95 s | no |
+| `smoke_shell` | Score streaks (1.35.0): a Smoke Screen canister lands and bursts open | 4.25 s | no |
 | `sniper` | Last Stand sniper crack | 0.35 s | no |
 | `sniper_distant` | Rifle shot heard from far away (sharp crack, long echo) | 1.30 s | no |
 | `snow_loop` | Snow weather ambience (cold steady wind) | 2.00 s | **yes** |
@@ -380,10 +394,16 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_props_win` | Announcer: "Props win!" | 2.80 s | no |
 | `vo_red_wins` | Announcer: "Red takes it!" | 1.13 s | no |
 | `vo_room` | Announcer, Hold the Room starts: "Hold the room!" (1.32.0) | 0.83 s | no |
+| `vo_st_dogs` | Announcer (1.35.0), own Guard Dogs: "Guard dogs released. Sic 'em." | 2.43 s | no |
+| `vo_st_dogs_foe` | Announcer (1.35.0), enemy Guard Dogs: "Enemy dogs loose! Watch your back!" | 2.04 s | no |
 | `vo_st_drone` | Announcer (1.34.0), own Seeker Drone: "Seeker drone away." | 2.05 s | no |
 | `vo_st_drone_foe` | Announcer (1.34.0), enemy Seeker Drone: "Enemy drone! Keep moving!" | 1.75 s | no |
 | `vo_st_drop` | Announcer (1.34.0), own Supply Drop: "Supply drop inbound." | 1.53 s | no |
 | `vo_st_drop_foe` | Announcer (1.34.0), enemy Supply Drop: "Enemy supply drop spotted." | 1.64 s | no |
+| `vo_st_emp` | Announcer (1.35.0), own EMP: "EMP charging... Lights out." | 2.91 s | no |
+| `vo_st_emp_foe` | Announcer (1.35.0), enemy EMP: "EMP! Our systems are down!" | 2.13 s | no |
+| `vo_st_gunrun` | Announcer (1.35.0), own Gun Run: "Gun run inbound. Mark the line." | 2.42 s | no |
+| `vo_st_gunrun_foe` | Announcer (1.35.0), enemy Gun Run: "Enemy gun run! Get indoors!" | 2.07 s | no |
 | `vo_st_jam` | Announcer (1.34.0), own Jammer: "Jammer up. They're flying blind." | 2.85 s | no |
 | `vo_st_jam_foe` | Announcer (1.34.0), enemy Jammer: "Our map is jammed!" | 1.54 s | no |
 | `vo_st_mortar` | Announcer (1.34.0), own Mortar Strike: "Mortars standing by. Mark the targets." | 2.68 s | no |
@@ -392,6 +412,10 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_st_rocket_foe` | Announcer (1.34.0), enemy Sky Rocket: "Incoming sky rocket! Take cover!" | 2.24 s | no |
 | `vo_st_sentry` | Announcer (1.34.0), own Sentry Gun: "Sentry gun deployed." | 1.42 s | no |
 | `vo_st_sentry_foe` | Announcer (1.34.0), enemy Sentry Gun: "Enemy sentry gun up." | 1.41 s | no |
+| `vo_st_shield` | Announcer (1.35.0), own Shield Drone: "Shield drone online. It's got your back." | 2.83 s | no |
+| `vo_st_shield_foe` | Announcer (1.35.0), enemy Shield Drone: "Enemy shield drone spotted." | 1.67 s | no |
+| `vo_st_smoke` | Announcer (1.35.0), own Smoke Screen: "Smoke screen deployed." | 1.54 s | no |
+| `vo_st_smoke_foe` | Announcer (1.35.0), enemy Smoke Screen: "Enemy smoke on the field." | 1.43 s | no |
 | `vo_st_sweep` | Announcer (1.34.0), own Recon Sweep: "Recon sweep online." | 1.64 s | no |
 | `vo_st_sweep_foe` | Announcer (1.34.0), enemy Recon Sweep: "Enemy recon sweep overhead." | 1.79 s | no |
 | `vo_switch` | Announcer: "Switch sides!" | 0.93 s | no |
