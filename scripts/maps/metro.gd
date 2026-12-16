@@ -275,32 +275,75 @@ static func _board(p: ZKit.Plan, at: Vector3, yaw: float, text: String, w: float
 	p.signs.append([at + n * 0.07, yaw, text, size, ink])
 
 
-## A stalled subway car on the south track, its doors shut (one walks round it): body, roof, windows lit faintly, skirts.
+## A stalled subway car on the south track, its doors jammed open: one walks through it from the South Platform to the
+## shuttle's track. A thin steel shell (window bays, two doorways a side), a raised floor, bench seats, poles, dim tubes.
 static func _train(p: ZKit.Plan, x0: float, x1: float, number: String, steel: Color) -> void:
 	var mid := (x0 + x1) * 0.5
 	var len := x1 - x0
 	var z := -2.0
-	var body := Color(0.62, 0.64, 0.66)
-	p.solids.append([Vector3(mid, 1.55, z), Vector3(len, 2.7, 2.8), body, "car_paint"])
-	p.solids.append([Vector3(mid, 3.0, z), Vector3(len - 0.4, 0.22, 2.5), Color(0.5, 0.52, 0.54), "metal"]) # its roof
-	p.panels.append([Vector3(mid, 0.12, z), Vector3(len - 1.2, 0.24, 2.6), Color(0.08, 0.08, 0.08), "dark_steel"]) # the bogies' shadow
+	var body := Color(0.5, 0.5, 0.48) # brushed stainless, greyed by the years
+	var top := 2.9 # its roof's underside
+	var fl := 0.0 # its floor (level with the platforms, as the doorways are walked through)
+	var doors: Array = [x0 + len * 0.3, x0 + len * 0.7] # two doorways a side, 1.3 m wide
+	p.tints.append([Rect2(x0, z - 1.3, len, 2.6), Color(0.26, 0.25, 0.24), 0.012, 0.03, "vinyl"]) # its ribbed floor
+	p.solids.append([Vector3(mid, top + 0.12, z), Vector3(len, 0.24, 2.8), Color(0.42, 0.42, 0.41), "metal"]) # its roof
+	p.solids.append([Vector3(mid, top + 0.33, z), Vector3(len - 0.6, 0.18, 1.9), Color(0.38, 0.38, 0.37), "metal"]) # the raised clerestory
+	for k in 3: # the roof's vent boxes
+		p.panels.append([Vector3(x0 + len * (k + 0.5) / 3.0, top + 0.5, z), Vector3(1.1, 0.16, 0.9), Color(0.3, 0.3, 0.3), "dark_steel"])
+	for x: float in [x0 + 0.05, x1 - 0.05]: # the cab ends
+		p.solids.append([Vector3(x, (fl + top) * 0.5, z), Vector3(0.1, top - fl, 2.8), body, "car_paint"])
 	for side: float in [-1.0, 1.0]:
-		var face := z + side * 1.41
-		p.panels.append([Vector3(mid, 1.0, face), Vector3(len, 0.18, 0.04), Color(0.62, 0.1, 0.08), "painted"]) # its red band
-		var n := int(len / 2.4)
-		for i in n:
-			var x := x0 + len * (i + 0.5) / n
-			if i % 3 == 1: # a door: two dark leaves
-				p.panels.append([Vector3(x, 1.25, face), Vector3(1.3, 2.1, 0.04), Color(0.36, 0.38, 0.4), "metal"])
-				p.lit.append([Vector3(x, 1.75, face + side * 0.01), Vector3(0.5, 0.7, 0.02), Color(0.5, 0.62, 0.6), 0.25])
-			else:
-				p.lit.append([Vector3(x, 1.85, face + side * 0.01), Vector3(1.5, 0.8, 0.02), Color(0.5, 0.62, 0.6), 0.28])
-		p.signs.append([Vector3(x0 + 1.2, 2.55, face + side * 0.03), 0.0 if side > 0 else 180.0, number, 0.9, Color(0.1, 0.1, 0.1)])
+		var face := z + side * 1.35
+		var cuts: Array = []
+		for d: float in doors:
+			cuts.append([d - 0.65, d + 0.65])
+		var a := x0
+		for c: Array in cuts + [[x1, x1]]:
+			var b: float = c[0]
+			if b - a > 0.05:
+				p.solids.append([Vector3((a + b) * 0.5, (fl + top) * 0.5, face), Vector3(b - a, top - fl, 0.1), body, "car_paint"])
+				var cx := (a + b) * 0.5
+				p.panels.append([Vector3(cx, 1.0, face + side * 0.06), Vector3(b - a, 0.16, 0.02), Color(0.62, 0.1, 0.08), "painted"]) # its red band
+				p.panels.append([Vector3(cx, 1.88, face + side * 0.058), Vector3(b - a, 0.95, 0.015), Color(0.06, 0.06, 0.07), "dark_steel"]) # the window band
+				p.panels.append([Vector3(cx, 0.22, face + side * 0.06), Vector3(b - a, 0.44, 0.02), Color(0.12, 0.12, 0.12), "dark_steel"]) # the skirt
+				for r: float in [0.58, 0.68, 0.78, 2.5, 2.6]: # the fluted steel
+					p.panels.append([Vector3(cx, r, face + side * 0.065), Vector3(b - a, 0.03, 0.02), Color(0.66, 0.66, 0.64), "metal"])
+				var bays := maxi(1, int((b - a) / 1.9))
+				for k in bays: # the windows in this stretch, lit faintly from inside
+					var wx := a + (b - a) * (k + 0.5) / bays
+					for f: float in [1.0, -1.0]:
+						p.lit.append([Vector3(wx, 1.85, face + side * f * 0.06), Vector3(minf(1.4, (b - a) / bays - 0.3), 0.75, 0.02), Color(0.5, 0.62, 0.6), 0.22])
+			if c[1] > c[0]:
+				var d: float = (float(c[0]) + float(c[1])) * 0.5
+				p.solids.append([Vector3(d, (fl + 2.3 + top) * 0.5, face), Vector3(1.3, top - fl - 2.1, 0.1), body, "car_paint"]) # over the doorway
+				for k: float in [-1.0, 1.0]: # its two leaves, jammed half open
+					p.panels.append([Vector3(d + k * 0.98, 1.25, face + side * 0.07), Vector3(0.62, 2.1, 0.03), Color(0.4, 0.42, 0.44), "metal"])
+				p.marks.append([Rect2(d - 0.65, face - 0.12, 1.3, 0.24), Color(0.8, 0.62, 0.1)]) # the step's yellow nosing
+			a = c[1]
+		p.signs.append([Vector3(x0 + 1.2, 2.55, face + side * 0.08), 0.0 if side > 0 else 180.0, number, 0.9, Color(0.1, 0.1, 0.1)])
+		# inside: bench seats along the wall between the doorways
+		var seats: Array = [[x0 + 0.3, doors[0] - 0.8], [doors[0] + 0.8, doors[1] - 0.8], [doors[1] + 0.8, x1 - 0.3]]
+		for st: Array in seats:
+			var sa: float = st[0]
+			var sb: float = st[1]
+			if sb - sa > 0.5:
+				p.blocks.append({"r": Vector4((sa + sb) * 0.5, face - side * 0.32, sb - sa, 0.5), "h": fl + 0.3, "color": Color(0.55, 0.32, 0.12), "mat": "vinyl"})
+				p.panels.append([Vector3((sa + sb) * 0.5, fl + 0.65, face - side * 0.09), Vector3(sb - sa, 0.6, 0.06), Color(0.55, 0.32, 0.12), "painted"])
+	for d: float in doors: # the grab poles by each doorway, a strip light along the roof
+		for k: float in [-0.8, 0.8]:
+			p.solids.append([Vector3(d + k, (fl + top) * 0.5, z), Vector3(0.05, top - fl, 0.05), Color(0.7, 0.72, 0.74), "metal"])
+	p.lit.append([Vector3(mid, top - 0.03, z), Vector3(len - 1.0, 0.04, 0.16), Color(0.75, 0.85, 0.85), 0.9])
+	p.lights.append([Vector3(mid - len * 0.25, top - 0.4, z), Color(0.75, 0.88, 0.9), 5.0, 0.35, false])
+	p.lights.append([Vector3(mid + len * 0.25, top - 0.4, z), Color(0.75, 0.88, 0.9), 5.0, 0.35, false])
 	for x: float in [x0, x1]: # the cab ends: a window and two lamps
 		var s := 1.0 if x == x1 else -1.0
-		p.lit.append([Vector3(x + s * 0.01, 1.9, z), Vector3(0.02, 0.8, 1.6), Color(0.45, 0.55, 0.55), 0.22])
-		for k: float in [-0.9, 0.9]:
-			p.lit.append([Vector3(x + s * 0.01, 0.7, z + k), Vector3(0.02, 0.14, 0.14), Color(0.9, 0.3, 0.2), 0.8])
+		p.panels.append([Vector3(x + s * 0.06, 1.5, z), Vector3(0.02, 2.4, 2.8), Color(0.08, 0.08, 0.09), "dark_steel"]) # the cab's dark face
+		p.lit.append([Vector3(x + s * 0.08, 1.75, z), Vector3(0.02, 0.75, 1.5), Color(0.35, 0.45, 0.45), 0.18]) # its windscreen
+		p.lit.append([Vector3(x + s * 0.08, 2.5, z), Vector3(0.02, 0.22, 1.3), Color(1.0, 0.62, 0.15), 1.4]) # the destination blind
+		p.signs.append([Vector3(x + s * 0.1, 2.5, z), 90.0 if s > 0 else 270.0, "NOT IN SERVICE", 0.55, Color(0.15, 0.06, 0.0)])
+		for k: float in [-0.95, 0.95]:
+			p.lit.append([Vector3(x + s * 0.08, 0.75, z + k), Vector3(0.02, 0.16, 0.22), Color(0.95, 0.25, 0.15) if s < 0 else Color(1.0, 0.95, 0.8), 1.2])
+		p.panels.append([Vector3(x + s * 0.08, 0.3, z), Vector3(0.04, 0.3, 1.9), Color(0.2, 0.2, 0.2), "dark_steel"]) # the coupler's plate
 
 
 # ---------------------------------------------------------------------------------------------------------------- rooms
