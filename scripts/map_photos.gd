@@ -11,6 +11,13 @@ const CAPTIONS := [
 	["Produce", "Entrance", "Bakery & deli", "Customer service", "Service alley"],
 	["Playground", "Duck pond", "Park entrance", "Garden beds", "Sports court"],
 	["Classroom", "Gym", "Cafeteria", "Library", "Entrance lobby"],
+	["Entry Foyer", "Grand Hall", "Library", "Moonlit Courtyard", "Dining Room"], # (1.33.0: the seven new maps)
+	["South Platform", "North Platform", "Ticket Concourse", "Turbine Hall", "Signal Control"],
+	["Midway Arcade", "The Boardwalk", "Wrecked Tugboat", "Pier Gatehouse", "Cannery"],
+	["Crane Yard", "Container Stacks", "Fuel Pier", "Customs Warehouse", "Pump House Row"],
+	["Market Courtyard", "Fountain Square", "Cooper's Row", "Rue des Arches", "Town Hall"],
+	["Helipad", "Penthouse Lounge", "Water Tower Yard", "Sky Garden", "Crane Catwalk"],
+	["Cedar Yard", "Log Yard", "Covered Bridge", "North Mill", "Mill Creek"],
 ]
 
 
