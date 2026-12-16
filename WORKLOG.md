@@ -2374,3 +2374,22 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   reload, inspect); sfx check OK (366); a bot game on the Manor at wave 7 with forged wonder weapons logged the arc, the freeze,
   the whirlpool burst and the shatter chain, to wave 12, 0 script errors; smoke ZO passed.
 - Credits so far: ElevenLabs about 15,321 of 40,000; Tripo 3,775 of 6,000 (ledgers in C:\PropHuntBoss).
+- **Zombies chase like the games this follows** (owner: "make sure zombies work the same as cod zombies, with how they follow and
+  horde up", b8eb974): the spawning and window flow already matched (24 up at once, a window each, planks one by one); what was
+  missing was the pack. Each zombie keeps a lane of its own up to 0.85 m beside its way while it follows someone more than 3 m off
+  (`Beast.lane`, `LANE`), closing up near each corner and doorway (they squeeze through together); within 3.6 m one with another
+  in front of it steps round to the open side (`_wrap`), so they close in from all round; one more than 30 m from everybody and
+  seen by nobody comes in again near them (`LOST_FAR`, was 46 m, now also only unseen). Checked: bot's-eye film at wave 9 shows a
+  pack of five or six closing in; the first try snagged ones on the Dining Room door frame and the foyer stair rail (7 "stuck"),
+  after the corner fade two traced games logged 0; the Warehouse's 8 were all the far cleanup (34-50 m away).
+- **Third Hand Tonic and Static Soda machines of their own** (owner: "The two new perks need to be unique models from Tripo"):
+  they were recoloured Ginger Boom and Buddy Juice machines. Tripo HD, detailed, 4K: a pink and cream apothecary cooler of tonic
+  bottles, and a Tesla-coil machine with cables, a knife switch and a glass globe; fitted like the other six (1.92 m, 60k, `most=0.92,0.98`).
+  Their plates measured (front orthographic picture to scale, then rays: Tonic -0.056, 1.62, 0.32 out; Static -0.083, 1.364, 0.268
+  out); Static's plate had Tripo letters on it, so `PLATES` entries may now carry a blank card. Effects: pink bubbles behind
+  Tonic's glass, arcs from Static's coil to its globe. Their jingles were already their own (ElevenLabs music, own lyrics, 1d09780).
+- **Warm-up for Zombies:** `--spikes` on the Manor showed stops of 236-335 ms the first time a present or Boom came up; WarmUp now
+  draws the map's zombies (one frozen), every present with its glow, the whirlpool, the arc and Boom's light behind the loading card.
+- **Manor start** moved to the open floor before the doors (at z 13 people stood on the stairs); `tools/spawn_check.gd` checks a
+  Zombies-only map's start room (16 players, every spot standable and in that room) instead of prop/hunter pairs.
+- Checked: smoke ZO passed; map, perch, fair (Manor day and night) and spawn checks OK; server memory on the Manor 181 MB.
