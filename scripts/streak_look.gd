@@ -528,7 +528,20 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 	var ms := Time.get_ticks_msec()
 	match kind:
 		Streaks.SWEEP, Streaks.JAM:
-			v.rotation = Vector3(0, yaw, -0.35)
+			v.rotation = Vector3(sin(ms * 0.0009) * 0.03, yaw, -0.35 + sin(ms * 0.0007) * 0.05) # (1.35.0) riding the air a little
+			# (1.35.0) the Jammer crackles: violet arcs jump over its hull as it flies
+			if kind == Streaks.JAM and not Fx.off() and v.is_inside_tree():
+				var ct: float = v.get_meta("crackle", 0.0) - delta
+				if ct <= 0.0:
+					ct = randf_range(0.25, 0.55)
+					var box: AABB = v.get_meta("box") if v.has_meta("box") else _box_in(v)
+					v.set_meta("box", box)
+					var a := v.global_transform * (box.get_center() + Vector3(randf_range(-0.5, 0.5) * box.size.x, randf_range(0.0, 0.5) * box.size.y, randf_range(-0.4, 0.4) * box.size.z))
+					var b := a + Vector3(randf_range(-1.2, 1.2), randf_range(-0.6, 0.9), randf_range(-1.2, 1.2))
+					_bolt(v.get_parent(), a, b, Color(0.8, 0.45, 1.0), 0.05, 0.12)
+					Fx.emit(v.get_parent(), b, Fx.bit_mesh("spark"), {"amount": 6, "exact": true, "life": 0.25, "spread": 180.0, "vel": Vector2(1.0, 3.0),
+						"grav": Vector3(0, -4, 0), "align": true, "ramp": [Color(1.0, 0.85, 1.0), Color(0.6, 0.3, 1.0, 0.0)]})
+				v.set_meta("crackle", ct)
 			var strobe := v.get_node_or_null("Strobe") as Node3D
 			if strobe != null:
 				strobe.visible = ms % 1100 < 70 or (ms % 1100 > 180 and ms % 1100 < 250)
@@ -736,6 +749,17 @@ static func kick(v: Node3D) -> void:
 	var body := v.get_node_or_null("Body") as Node3D
 	if body != null:
 		body.position.z = 0.035
+	# (1.35.0) every few shots a wisp of gun smoke curls off the muzzle, thicker the longer it has been firing
+	var n: int = v.get_meta("shots", 0) + 1
+	var heat: float = minf(float(v.get_meta("heat", 0.0)) * exp(-(Time.get_ticks_msec() - int(v.get_meta("last", 0))) * 0.001) + 0.08, 1.0)
+	v.set_meta("shots", n)
+	v.set_meta("heat", heat)
+	v.set_meta("last", Time.get_ticks_msec())
+	if n % 3 == 0 and not Fx.off() and v.is_inside_tree():
+		var tip := v.global_position + Vector3.UP * 0.95 - v.global_basis.z * 0.95
+		Fx.emit(v.get_parent(), tip, Fx.quad("smoke"), {"amount": 2, "exact": true, "life": 1.4, "dir": Vector3.UP, "spread": 30.0, "vel": Vector2(0.2, 0.6),
+			"damp": 1.0, "grav": Vector3(0, 0.5, 0), "scale": Vector2(0.12, 0.2), "grow": Vector2(0.6, 2.4),
+			"ramp": [Color(0.75, 0.73, 0.7, 0.0), Color(0.72, 0.7, 0.68, 0.18 + heat * 0.3), Color(0.7, 0.7, 0.7, 0.0)]})
 
 
 ## A mortar shell comes down on `at` in `time` s: a dark streak with a smoke line.
@@ -1212,6 +1236,18 @@ static func canister(game: Node, at: Vector3, time: float) -> void:
 		Fx.floor_dust(game, at, 1.4, 1.0)
 		Fx.emit(game, at + Vector3.UP * 0.1, Fx.bit_mesh("spark"), {"amount": 8, "exact": true, "life": 0.3, "spread": 70.0, "vel": Vector2(1.0, 3.0),
 			"grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.2, 0.0)]})
+		# (1.35.0) lying there it spews: a hissing jet of smoke out of its end, and the red glow of the burning fill
+		var way := Vector3(cos(root.rotation.y), 0.25, -sin(root.rotation.y)).normalized()
+		var jet := Fx.emit(root, at + Vector3.UP * 0.15, Fx.quad("smoke"), {"amount": 36, "exact": true, "life": 1.6, "dir": way, "spread": 14.0,
+			"vel": Vector2(2.5, 4.5), "damp": 2.2, "grav": Vector3(0, 0.6, 0), "scale": Vector2(0.25, 0.45), "grow": Vector2(0.6, 3.0),
+			"ramp": [Color(0.95, 0.95, 0.96, 0.0), Color(0.9, 0.9, 0.92, 0.55), Color(0.85, 0.85, 0.87, 0.0)]})
+		_endless(jet, 1.6)
+		if jet != null:
+			var jt := jet.create_tween()
+			jt.tween_interval(3.2)
+			jt.tween_callback(func() -> void: jet.emitting = false)
+		var glow := _lamp(root, Vector3.ZERO, Color(1.0, 0.3, 0.12), 0.05, 2.2, "Flare")
+		glow.global_position = at + Vector3.UP * 0.2
 		_loop(root, "smoke_hiss_loop", -10.0, 3.0, 22.0))
 	tw.tween_interval(SmokeCloud.LIFE - 1.0)
 	tw.tween_callback(root.queue_free)
