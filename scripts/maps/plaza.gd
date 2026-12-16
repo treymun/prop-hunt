@@ -383,6 +383,22 @@ static func _terrace(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	p.ramps.append({"pos": Vector3(0, TERRACE * 0.5, -15.5), "size": Vector3(4.0, 0.25, 7.7), "rot": Vector3(-24.6, 0, 0), "color": step, "mat": "block"})
 	p.ramps.append({"pos": Vector3(-15.5, TERRACE * 0.5, -8.0), "size": Vector3(7.7, 0.25, 2.4), "rot": Vector3(0, 0, 24.6), "color": step, "mat": "block"})
 	p.ramps.append({"pos": Vector3(15.5, TERRACE * 0.5, -8.0), "size": Vector3(7.7, 0.25, 2.4), "rot": Vector3(0, 0, -24.6), "color": step, "mat": "block"})
+	# (1.35.1) masonry under each flight (they were thin slabs in the air, seen from the street like floating stairs):
+	# thin courses stepping up under the slab, each topped a little below the tread so none ever stands proud of it
+	for f: Array in [[Vector2(0, 9.0), Vector2(0, -1), 4.0], [Vector2(0, -19.0), Vector2(0, 1), 4.0],
+			[Vector2(-19.0, -8.0), Vector2(1, 0), 2.4], [Vector2(19.0, -8.0), Vector2(-1, 0), 2.4]]:
+		var foot: Vector2 = f[0]
+		var up: Vector2 = f[1]
+		var wide: float = float(f[2]) - 0.04
+		var run := 7.7 * cos(deg_to_rad(24.6))
+		for k in 16: # courses 0.2 high, laid one on another (never overlapping), each starting where the tread clears it
+			var top := (k + 1) * 0.2
+			var from := (top + 0.03 - 0.137) * run / TERRACE
+			if from >= run - 0.05:
+				break
+			var mid := foot + up * (from + run) * 0.5
+			var size := Vector3(run - from, 0.2, wide) if up.x != 0.0 else Vector3(wide, 0.2, run - from)
+			p.solids.append([Vector3(mid.x, top - 0.1, mid.y), size, step.darkened(0.08), "block"])
 	var t := TERRACE
 	for r: Array in [[Vector3(-11.9, t, 1.9), Vector3(-2.1, t, 1.9)], [Vector3(2.1, t, 1.9), Vector3(11.9, t, 1.9)],
 			[Vector3(-11.9, t, 1.9), Vector3(-11.9, t, -6.7)], [Vector3(-11.9, t, -9.3), Vector3(-11.9, t, -11.9)],
@@ -418,6 +434,12 @@ static func _cellar(p: ZKit.Plan, stone: Color, iron: Color) -> void:
 	for x: float in [-7.0, 0.0, 7.0]:
 		p.hang.append([Vector3(x, CELLAR - 0.7, -5.0), LAMP, 7.0, 0.55, CELLAR])
 	_tag(p, Vector3(0, 2.3, 1.83), 180.0, "CAVE DU BEFFROI", 1.8, Color(0.4, 0.2, 0.18))
+	# (1.35.1) its ceiling was the terrace's pale paving seen from under it: limewashed plaster gone dark, oak beams across
+	p.panels.append([Vector3(0, CELLAR - 0.03, -5.0), Vector3(23.9, 0.02, 13.9), Color(0.55, 0.49, 0.42), "plaster"])
+	for x: float in [-10.0, -6.5, -3.0, 0.5, 3.0, 6.5, 10.0]:
+		if absf(x - 0.5) < 0.1:
+			continue
+		p.panels.append([Vector3(x, CELLAR - 0.16, -5.0), Vector3(0.3, 0.24, 13.9), Color(0.26, 0.17, 0.11), "wood"])
 
 
 ## The Town Hall (the defenders' start): a stone hall, its benches and notice boards; the square in front of it.

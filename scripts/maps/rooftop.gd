@@ -166,6 +166,15 @@ static func _helipad(p: ZKit.Plan) -> void:
 	# a little cover up there: a fuel cabinet and a foam cart, corners apart
 	_box(p, Vector3(6.4, PAD, 6.4), Vector3(1.6, 1.1, 0.9), Color(0.78, 0.2, 0.16), "painted_metal")
 	_box(p, Vector3(-6.4, PAD, -6.4), Vector3(0.9, 1.1, 1.6), Color(0.85, 0.85, 0.82), "painted_metal")
+	# (1.35.1) the white box was a plain block on the pad: now the fire point, its doors, a red band, its sign and lamp
+	for sx: float in [1.0, -1.0]:
+		var fx := -6.4 + sx * 0.46
+		for dz: float in [-0.38, 0.38]:
+			p.panels.append([Vector3(fx, PAD + 0.6, -6.4 + dz), Vector3(0.02, 0.8, 0.7), Color(0.75, 0.75, 0.72), "painted_metal"])
+			p.panels.append([Vector3(fx + sx * 0.012, PAD + 0.6, -6.4 + dz - signf(dz) * 0.26), Vector3(0.02, 0.16, 0.04), Color(0.25, 0.25, 0.25), "metal"])
+		p.panels.append([Vector3(fx + sx * 0.005, PAD + 0.12, -6.4), Vector3(0.02, 0.14, 1.62), Color(0.78, 0.12, 0.1), "painted"])
+	_tag(p, Vector3(-5.93, PAD + 0.98, -6.4), 90.0, "FIRE POINT", 0.6, Color(0.78, 0.12, 0.1))
+	p.lit.append([Vector3(-6.4, PAD + 1.16, -6.4), Vector3(0.16, 0.12, 0.16), Color(1.0, 0.2, 0.12), 1.8])
 	_tag(p, Vector3(6.4, PAD + 0.75, 6.84), 0.0, "JET A-1", 0.8, Color(0.78, 0.2, 0.16))
 	p.lights.append([Vector3(0, 6.0, 0), GOLD, 16.0, 0.6, false])
 

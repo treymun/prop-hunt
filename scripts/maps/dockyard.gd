@@ -217,6 +217,23 @@ static func _gate(p: ZKit.Plan, steel: Color, yellow: Color) -> void:
 	_tag(p, Vector3(0, 5.2, 37.62), 180.0, "HALVARD CONTAINER TERMINAL - GATE 3", 1.6)
 	p.blocks.append({"r": Vector4(12.5, 34.5, 3.0, 2.6), "h": 2.7, "color": Color(0.7, 0.7, 0.66), "mat": "painted"}) # the guard booth
 	p.panels.append([Vector3(12.5, 2.85, 34.5), Vector3(3.4, 0.2, 3.0), steel, "painted_metal"])
+	# (1.35.1) the booth was a plain white box: a door onto the lane, windows all round, a sill band, a lamp and its name
+	var frame := Color(0.86, 0.86, 0.82)
+	var pane := Color(0.14, 0.18, 0.2)
+	p.panels.append([Vector3(10.97, 1.05, 35.15), Vector3(0.05, 2.1, 0.9), Color(0.26, 0.3, 0.34), "painted_metal"]) # the door
+	p.panels.append([Vector3(10.94, 1.0, 35.45), Vector3(0.04, 0.05, 0.14), steel, "metal"]) # its handle
+	for w: Array in [[Vector3(10.98, 1.75, 33.95), Vector3(0.04, 1.0, 1.2)], [Vector3(12.5, 1.75, 33.18), Vector3(2.2, 1.0, 0.04)],
+			[Vector3(12.5, 1.75, 35.82), Vector3(2.2, 1.0, 0.04)], [Vector3(14.02, 1.75, 34.5), Vector3(0.04, 1.0, 1.4)]]:
+		var c: Vector3 = w[0]
+		var sz: Vector3 = w[1]
+		var out := Vector3(signf(c.x - 12.5) if sz.x < 0.1 else 0.0, 0, signf(c.z - 34.5) if sz.z < 0.1 else 0.0)
+		p.panels.append([c, sz + Vector3(0.0 if sz.x < 0.1 else 0.14, 0.14, 0.0 if sz.z < 0.1 else 0.14), frame, "painted_metal"])
+		p.panels.append([c + out * 0.015, sz, pane, "glass"])
+		p.panels.append([c + out * 0.03 + Vector3(0, -0.56, 0), Vector3(sz.x + (0.0 if sz.x < 0.1 else 0.24), 0.06, sz.z + (0.0 if sz.z < 0.1 else 0.24)) + out.abs() * 0.12, frame, "painted_metal"]) # the sill
+	p.panels.append([Vector3(12.5, 0.15, 34.5), Vector3(3.06, 0.3, 2.66), Color(0.85, 0.7, 0.12), "painted"]) # the kick band
+	p.lit.append([Vector3(10.94, 2.35, 35.15), Vector3(0.08, 0.12, 0.34), Color(1.0, 0.86, 0.6), 1.6])
+	p.lights.append([Vector3(10.6, 2.3, 35.15), Color(1.0, 0.86, 0.6), 4.0, 0.5, false])
+	_tag(p, Vector3(12.5, 2.45, 33.17), 180.0, "GATE SECURITY", 0.32, Color(0.2, 0.25, 0.3))
 	p.blocks.append({"r": Vector4(-11.0, 33.0, 2.6, 9.0), "h": 1.4, "color": Color(0.2, 0.2, 0.22), "mat": "painted_metal"}) # a trailer's bed
 	_m(p, "container2", Vector3(-11.0, 1.4, 33.0), 90.0) # (its box on the bed)
 	for z: float in [25.0, 36.5]:
@@ -381,6 +398,13 @@ static func _pump_row(p: ZKit.Plan, steel: Color, brick: Color) -> void:
 		p.blocks.append({"r": Vector4(40.0, z, 8.0, 7.0), "h": 3.6, "color": brick, "mat": "brick"})
 		p.panels.append([Vector3(40.0, 3.75, z), Vector3(8.6, 0.3, 7.6), Color(0.25, 0.25, 0.26), "painted_metal"])
 		_tag(p, Vector3(35.95, 2.6, z), 270.0, "PUMP HOUSE %d" % (1 if z > 20.0 else 2), 0.8)
+		# (1.35.1) a steel door, a louvred vent and a lamp on each (they were blank brick)
+		p.panels.append([Vector3(35.97, 1.05, z + 2.4), Vector3(0.05, 2.1, 1.1), Color(0.32, 0.36, 0.33), "painted_metal"])
+		p.panels.append([Vector3(35.95, 2.18, z + 2.4), Vector3(0.06, 0.1, 1.3), Color(0.25, 0.25, 0.26), "painted_metal"])
+		p.panels.append([Vector3(35.97, 1.3, z - 2.4), Vector3(0.05, 0.8, 1.2), Color(0.3, 0.3, 0.3), "painted_metal"])
+		for k in 5:
+			p.panels.append([Vector3(35.94, 1.0 + k * 0.15, z - 2.4), Vector3(0.04, 0.03, 1.1), Color(0.18, 0.18, 0.18), "metal"])
+		p.lit.append([Vector3(35.93, 3.15, z + 2.4), Vector3(0.08, 0.12, 0.3), Color(1.0, 0.86, 0.6), 1.4])
 	for y: float in [1.0, 1.6]:
 		p.solids.append([Vector3(43.5, y, 4.0), Vector3(0.4, 0.4, 19.0), Color(0.5, 0.42, 0.18), "painted_metal"]) # pipes to the pier
 	_stack_run(p, "z", 28.0, 18.0, 30.0, 2, [], 1)
@@ -409,6 +433,28 @@ static func _offices(p: ZKit.Plan, steel: Color) -> void:
 		p.lit.append([c + Vector3(0, 0.075, 0), Vector3(1.2, 0.05, 0.3), Color(0.95, 0.97, 1.0), 2.2]) # (flush under the ceiling)
 		p.lights.append([c - Vector3(0, 0.4, 0), Color(0.95, 0.97, 1.0), 8.0, 0.6, false])
 	_tag(p, Vector3(0, 2.4, -33.82), 0.0, "PORT OF HALVARD - HARBOUR MASTER", 0.9, Color(0.2, 0.25, 0.3))
+	# (1.35.1) the harbour master's was a bare room with two desks: lockers by the east door, filing cabinets and the
+	# tide board by the west one, a screen and a lamp on each desk
+	var grey := Color(0.46, 0.5, 0.52)
+	for z: float in [-33.35, -32.5, -31.65, -26.35, -25.5]:
+		p.blocks.append({"r": Vector4(7.55, z, 0.5, 0.82), "h": 1.9, "color": grey, "mat": "painted_metal"})
+		p.panels.append([Vector3(7.29, 1.6, z), Vector3(0.02, 0.18, 0.5), grey.darkened(0.35), "metal"]) # its vents
+		p.panels.append([Vector3(7.29, 1.0, z + 0.3), Vector3(0.02, 0.12, 0.04), Color(0.75, 0.75, 0.72), "metal"]) # its handle
+	for z: float in [-33.4, -32.6, -31.8]:
+		p.blocks.append({"r": Vector4(-7.55, z, 0.6, 0.78), "h": 1.32, "color": Color(0.56, 0.54, 0.48), "mat": "painted_metal"})
+		for k in 4:
+			p.panels.append([Vector3(-7.24, 0.18 + k * 0.32, z), Vector3(0.02, 0.02, 0.72), Color(0.3, 0.3, 0.28), "metal"])
+	p.panels.append([Vector3(-7.84, 1.75, -26.0), Vector3(0.04, 1.2, 2.4), Color(0.2, 0.16, 0.12), "wood"]) # the tide board's frame
+	p.panels.append([Vector3(-7.81, 1.75, -26.0), Vector3(0.03, 1.06, 2.26), Color(0.12, 0.16, 0.2), "painted"])
+	for k in 5:
+		p.panels.append([Vector3(-7.79, 2.15 - k * 0.2, -26.0), Vector3(0.02, 0.03, 2.0), Color(0.85, 0.85, 0.8), "painted"])
+	_tag(p, Vector3(-7.78, 2.47, -26.0), 90.0, "TIDES  -  BERTHS", 0.2)
+	for x: float in [-3.0, 4.0]:
+		p.panels.append([Vector3(x - 0.6, 1.0, -32.85), Vector3(0.56, 0.36, 0.04), Color(0.08, 0.08, 0.09), "painted_metal"]) # a screen
+		p.lit.append([Vector3(x - 0.6, 1.0, -32.82), Vector3(0.5, 0.3, 0.01), Color(0.45, 0.65, 0.85), 0.7])
+		p.panels.append([Vector3(x - 0.6, 0.82, -32.9), Vector3(0.1, 0.08, 0.1), Color(0.08, 0.08, 0.09), "painted_metal"])
+		p.panels.append([Vector3(x + 0.9, 0.95, -32.9), Vector3(0.04, 0.34, 0.04), Color(0.2, 0.2, 0.2), "metal"]) # a lamp
+		p.lit.append([Vector3(x + 0.9, 1.14, -32.85), Vector3(0.22, 0.08, 0.16), Color(1.0, 0.85, 0.55), 1.4])
 
 
 ## (1.35.0) Drums of oil on pallets where the fights are, and the stevedores' site cabin by the stacks.
