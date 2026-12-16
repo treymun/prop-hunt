@@ -59,7 +59,7 @@ $out = cmd /c "`"$Godot`" --headless --path `"$root`" -s tools/map_check.gd 2>&1
 $code = $LASTEXITCODE
 $out | Select-String "map check:|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
 # The line, not only the exit code: a checker that crashed halfway must stop the build too.
-if ($code -ne 0 -or -not ($out -match "map check: OK \(6 maps") -or ($out -match "SCRIPT ERROR")) {
+if ($code -ne 0 -or -not ($out -match "map check: OK \(13 maps") -or ($out -match "SCRIPT ERROR")) {
     Write-Host "BUILD STOPPED: fix the map mistakes above first."
     exit 1
 }
@@ -75,7 +75,7 @@ $dir = Join-Path ([IO.Path]::GetTempPath()) "prophunt_fair_$PID"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $was = $env:APPDATA
 $env:APPDATA = $dir # (never the player's own settings)
-$runs = foreach ($m in "0,3", "1,4", "2,5") { # the two slowest maps apart
+$runs = foreach ($m in "0,3,6,9,12", "1,4,7,10", "2,5,8,11") { # the two slowest maps apart (1.33.0: and the seven new ones)
     $log = Join-Path $dir ("fair_" + $m.Replace(",", "_") + ".log")
     $p = Start-Process $Godot -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
         -ArgumentList "--path `"$root`" --windowed --resolution 960x540 --position 4000,4000 -s tools/fair_check.gd -- --maps=$m --out=`"$dir\pictures`""
@@ -85,10 +85,10 @@ $runs = foreach ($m in "0,3", "1,4", "2,5") { # the two slowest maps apart
 $env:APPDATA = $was
 $fair = $true
 foreach ($r in $runs) {
-    if (-not $r.p.WaitForExit(600000)) { Stop-Process -Id $r.p.Id -Force -ErrorAction SilentlyContinue }
+    if (-not $r.p.WaitForExit(1500000)) { Stop-Process -Id $r.p.Id -Force -ErrorAction SilentlyContinue }
     $out = @(Get-Content $r.log -ErrorAction SilentlyContinue) + @(Get-Content "$($r.log).err" -ErrorAction SilentlyContinue)
     $out | Select-String "fair check: (UNFAIR|OK|cannot)|SCRIPT ERROR" | ForEach-Object { Write-Host $_.Line }
-    if ($r.p.ExitCode -ne 0 -or -not ($out -match "fair check: OK \(2 maps") -or ($out -match "SCRIPT ERROR")) { $fair = $false }
+    if ($r.p.ExitCode -ne 0 -or -not ($out -match "fair check: OK \([45] maps") -or ($out -match "SCRIPT ERROR")) { $fair = $false }
 }
 if (-not $fair) {
     Write-Host "BUILD STOPPED: the graphics settings do not show the same things (pictures in $dir\pictures)."
