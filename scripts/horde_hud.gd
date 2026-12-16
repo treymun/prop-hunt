@@ -24,6 +24,9 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 	if me.alive:
 		_money(h, me, dt)
 		_drinks(h, me)
+		if not HordePlan.kit(z.fight.game.map_id).is_empty(): # (1.33.0) the maps made for it
+			_tally(z, h)
+			_quest(z, h, me)
 	if me.down and me.alive:
 		_lying(z, h, me)
 
@@ -58,6 +61,8 @@ static func _boons(z: Horde, h: FightHud) -> void:
 		list.append(["One shot kills", z.shop.insta])
 	if z.shop.twice > 0:
 		list.append(["Double points", z.shop.twice])
+	if z.shop.sale > 0:
+		list.append(["Clearance sale", z.shop.sale])
 	if list.is_empty():
 		return
 	var y := 92.0 + (44.0 if z.boss > 0 else 0.0)
@@ -138,11 +143,80 @@ static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 				h.draw_circle(c + Vector2(k, -3.6), 3.0, ink)
 				h.draw_rect(Rect2(c + Vector2(k - 3, -3.6), Vector2(6, 7.6)), ink)
 				h.draw_rect(Rect2(c + Vector2(k - 3.6, 5.2), Vector2(7.2, 2.6)), ink)
+		Perks.TONIC: # (1.33.0) three guns: three bars
+			for k: float in [-6.0, 0.0, 6.0]:
+				h.draw_rect(Rect2(c + Vector2(k - 2, -8), Vector2(4, 16)), ink)
+		Perks.STATIC: # a bolt
+			h.draw_colored_polygon(PackedVector2Array([c + Vector2(2, -10), c + Vector2(-6, 1), c + Vector2(-1, 1), c + Vector2(-3, 10), c + Vector2(6, -2), c + Vector2(1, -2)]), ink)
 		Perks.BOOM:
 			var star := PackedVector2Array()
 			for k in 16:
 				star.append(c + Vector2.from_angle(TAU * k / 16.0) * (9.5 if k % 2 == 0 else 4.8))
 			h.draw_colored_polygon(star, ink)
+
+
+## (1.33.0) The wave in red chalk over the points: tally marks up to five, then the number, as in the games it follows.
+static func _tally(z: Horde, h: FightHud) -> void:
+	var n := z.wave if z.rest == 0 else z.wave
+	if n <= 0:
+		return
+	var at := Vector2(h.PAD + 6, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0) - 58.0)
+	var ink := Color(0.72, 0.06, 0.04, 0.92) if z.boss == 0 else Color(0.95, 0.12, 0.08)
+	var t := Time.get_ticks_msec() * 0.001
+	if z.rest > 0: # (the pause: it pulses white and red)
+		ink = ink.lerp(Color(0.95, 0.9, 0.85), 0.5 + 0.5 * sin(t * 4.0))
+	if n <= 5:
+		for i in mini(n, 4):
+			var x := at.x + i * 16.0
+			var lean := sin(i * 7.3) * 3.0
+			h.draw_line(Vector2(x + lean, at.y), Vector2(x - lean, at.y + 46.0), Color(0, 0, 0, 0.5), 9.0)
+			h.draw_line(Vector2(x + lean, at.y), Vector2(x - lean, at.y + 46.0), ink, 6.0)
+		if n == 5:
+			h.draw_line(Vector2(at.x - 8, at.y + 34), Vector2(at.x + 60, at.y + 10), Color(0, 0, 0, 0.5), 9.0)
+			h.draw_line(Vector2(at.x - 8, at.y + 34), Vector2(at.x + 60, at.y + 10), ink, 6.0)
+	else:
+		h._text(at + Vector2(0, 46), str(n), 58, ink, 8, true)
+
+
+## (1.33.0) What is under way on the map: the buildable's parts, the handbells, the ritual, our shield, the gun on our back.
+static func _quest(z: Horde, h: FightHud, me: Node) -> void:
+	var q := z.quest
+	if q.state.size() < HordeQuest.COUNT:
+		return
+	var k := q.kit()
+	var lines: Array = []
+	var parts := q.get_at(HordeQuest.S_PARTS)
+	if k.has("build") and parts & 7 != 0 and parts & 8 == 0:
+		lines.append(["%s: %d of 3 parts" % [k["build"]["name"], (parts & 1) + (parts >> 1 & 1) + (parts >> 2 & 1)], UiTheme.FLUORO])
+	var bells := q.get_at(HordeQuest.S_BELLS)
+	if k.has("quest") and q.get_at(HordeQuest.S_STAGE) == 0 and bells != 0:
+		lines.append(["Handbells: %d of 3" % ((bells & 1) + (bells >> 1 & 1) + (bells >> 2 & 1)), Color(0.95, 0.85, 0.5)])
+	if q.get_at(HordeQuest.S_STAGE) == 1:
+		lines.append(["Hold the belltower: %d s" % q.get_at(HordeQuest.S_HOLD), UiTheme.RED])
+	var fq: Dictionary = k.get("forge_quest", {})
+	if not fq.is_empty() and not q.lanterns_full():
+		var lit := 0
+		for i in (fq["at"] as Array).size():
+			lit += int(q.get_at(HordeQuest.S_SOUL + i) >= int(fq["kills"]))
+		if lit > 0 or q.get_at(HordeQuest.S_SOUL) + q.get_at(HordeQuest.S_SOUL + 1) + q.get_at(HordeQuest.S_SOUL + 2) > 0:
+			lines.append(["Soul Lanterns: %d of %d burn" % [lit, (fq["at"] as Array).size()], Color(0.55, 1.0, 0.75)])
+	var third := int(me.get_meta("third", -1))
+	if third >= 0:
+		lines.append(["On your back: %s  [%s]" % [Arsenal.gun_name(third), Net.key_text("weapon_2")], Color(0.95, 0.62, 0.8)])
+	var shield := q.shield_of(me)
+	if lines.is_empty() and shield <= 0:
+		return
+	var x := h.size.x - h.PAD - 8.0
+	var y := 236.0
+	for l: Array in lines:
+		h._text(Vector2(x, y), l[0], 19, l[1], 6, true, 2)
+		y += 26.0
+	if shield > 0:
+		var r := Rect2(x - 200.0, y - 4.0, 200.0, 10.0)
+		h._text(Vector2(x, y - 8.0), "Shield", 17, Color(0.85, 0.85, 0.9), 5, true, 2)
+		r.position.y += 4.0
+		h.draw_rect(r.grow(2.0), Color(0.05, 0.04, 0.03, 0.75))
+		h.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(float(shield) / HordeQuest.SHIELD_HP, 0.0, 1.0), r.size.y)), Color(0.75, 0.78, 0.82))
 
 
 ## How much of the lower left is taken (the chat goes above it).

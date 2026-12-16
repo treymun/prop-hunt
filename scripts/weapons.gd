@@ -852,7 +852,7 @@ void fragment() {
 }"
 ## What the forge (HordeShop) does to a gun's looks (1.31.0): a skin that moves and glows, one for each map, as in the zombie
 ## games this mode plays like. Drawn the same on every quality level. The gun's own texture shows through as wear.
-const SKINS := ["Molten core", "Overclock", "Ghost lantern", "Prism", "Acid bath", "Event horizon"]
+const SKINS := ["Molten core", "Overclock", "Ghost lantern", "Prism", "Acid bath", "Event horizon", "Blood moon", "Frostbite", "Abyss"] # (1.33.0: the three Zombies maps' own)
 static var skin := 0 # the map's: HordeShop sets it when it builds the map
 const FORGE_SHADER := "shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -991,6 +991,38 @@ void fragment() {
 		e = neb * (0.2 + 0.7 * smoothstep(0.4, 0.8, b)) * 0.8 + vec3(1.0, 0.92, 1.0) * star * 6.0 + vec3(0.75, 0.3, 1.0) * streak * 1.4;
 		metal = 0.7;
 		rough = 0.25;
+	} else if (skin == 6) { // Blood moon: black lacquer, crimson light breathing under it, gold filigree that pulses
+		vec3 w = p * 1.6;
+		float n1 = fbm(w + vec3(0.0, t * 0.08, 0.0));
+		float fil = pow(ridge(fbm(w * 1.4 + n1 * 1.5), 0.04), 1.5);
+		float pulse = 0.65 + 0.35 * sin(t * 2.4 - at.z * 6.0);
+		hue = vec3(1.0, 0.08, 0.06);
+		c = mix(vec3(0.03, 0.005, 0.008), vec3(0.18, 0.02, 0.03), n1 * 0.6);
+		c = mix(c, vec3(0.6, 0.42, 0.14), fil * 0.8);
+		e = vec3(0.9, 0.05, 0.03) * smoothstep(0.55, 0.85, n1) * pulse * 1.4 + vec3(1.0, 0.55, 0.2) * fil * pulse * 0.9;
+		metal = 0.8;
+		rough = 0.25;
+	} else if (skin == 7) { // Frostbite: frosted steel, ice crystals in cells, a cold light creeping along to the muzzle
+		vec2 v = cells(p * 2.2, t * 0.1);
+		float edge = 1.0 - smoothstep(0.0, 0.06, v.y - v.x);
+		float frost = fbm(p * 3.0 + vec3(0.0, -t * 0.05, 0.0));
+		float creep = pow(fract(at.z * 0.8 - t * 0.25 + frost * 0.5), 8.0);
+		hue = vec3(0.4, 0.8, 1.0);
+		c = mix(vec3(0.3, 0.4, 0.5), vec3(0.8, 0.9, 1.0), smoothstep(0.4, 0.7, frost));
+		e = vec3(0.3, 0.75, 1.0) * edge * (0.5 + creep * 3.0) + vec3(0.8, 0.95, 1.0) * creep * 0.4;
+		metal = 0.5;
+		rough = mix(0.15, 0.55, frost);
+	} else if (skin == 8) { // Abyss: dark sea-green metal, light rippling over it as under water, specks that glow like deep-sea life
+		vec2 v = cells(p * 1.2 + vec3(t * 0.15, 0.0, t * 0.1), t * 0.6);
+		float caustic = pow(1.0 - smoothstep(0.0, 0.18, v.y - v.x), 2.0);
+		vec3 sq = at * 60.0;
+		vec3 sid = floor(sq);
+		float speck = step(0.982, hash(sid)) * (1.0 - smoothstep(0.1, 0.45, length(fract(sq) - 0.5))) * (0.5 + 0.5 * sin(t * 2.0 + hash(sid + 2.0) * 40.0));
+		hue = vec3(0.1, 0.9, 0.8);
+		c = mix(vec3(0.01, 0.04, 0.05), vec3(0.03, 0.12, 0.12), fbm(p));
+		e = vec3(0.1, 0.8, 0.75) * caustic * 0.9 + vec3(0.4, 1.0, 0.9) * speck * 4.0;
+		metal = 0.65;
+		rough = 0.3;
 	} else { // Molten core: plates of black crust, lava glowing and running in the cracks between them
 		vec3 warp = vec3(fbm(p * 1.3), fbm(p * 1.3 + 4.0), fbm(p * 1.3 + 8.0));
 		vec2 v = cells(p * 1.4 + warp * 0.6, t * 0.15);

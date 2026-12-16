@@ -1017,6 +1017,8 @@ func start_reload(p: Node) -> void:
 	var gun: int = p.weapon
 	if p.slot_of(gun) < 0 or p.mag_of(gun) >= p.mag_full(gun) or p.spare_of(gun) <= 0:
 		return
+	if mode == PH.Mode.ZOMBIES and p.mag_of(gun) == 0 and Perks.has(p.perks, Perks.STATIC): # (1.33.0) Static Soda
+		horde.static_zap(p)
 	p.reloading = true
 	var seq := int(_load.get(p.peer_id, 0)) + 1
 	_load[p.peer_id] = seq

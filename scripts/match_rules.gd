@@ -111,7 +111,7 @@ static func _make() -> void:
 			_yes("brutes", "A big one every fifth wave", true), _num("rest", "Pause between two waves", Horde.BREAK, 3, 60, 1, " s"),
 			_num("cash", "Points to start with", Horde.START_CASH, 0, 20000, 500), _num("pay", "Points for hits and kills", 100, 50, 300, 25, " %"),
 			_yes("doors", "Every way is open from the start"), _pick("gifts", "Presents", 1, GIFTS), _num("drinks", "Drinks one can hold at once", 4, 0, 6, 1, "", "none"),
-			_num("bleed", "Time to help somebody up", Horde.BLEED, 10, 90, 5, " s")] + shared,
+			_num("bleed", "Time to help somebody up", Horde.BLEED, 10, 90, 5, " s"), _yes("power", "The power is on from the start")] + shared,
 	]
 	for list: Array in _all:
 		var d := {}

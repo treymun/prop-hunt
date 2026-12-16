@@ -262,6 +262,20 @@ func tick(delta: float) -> void:
 				horde.fight._medal.rpc_id(p.peer_id, "", pay)
 
 
+## (1.33.0) Boarded up (the present): every window full again.
+func board_all() -> void:
+	for i in planks.size():
+		planks[i] = PLANKS
+	_all_boarded.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _all_boarded() -> void:
+	var me: Node = horde.fight.game.local_player()
+	if me != null:
+		Sfx.play_at(horde.fight.game, "plank_fix", me.global_position + Vector3.UP, 0.0, 6.0)
+
+
 func _climbing(id: int) -> bool:
 	var z: Horde.Beast = horde.beasts.get(id)
 	return z != null and z.state == Horde.CLIMB

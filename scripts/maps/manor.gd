@@ -23,6 +23,7 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 }
 const CANDELABRA := [Vector3(0.0, 1.6, -0.005), Vector3(-0.108, 1.444, -0.218), Vector3(0.148, 1.434, -0.192), Vector3(0.221, 1.432, 0.103),
 	Vector3(-0.228, 1.428, -0.002), Vector3(-0.09, 1.422, 0.209)] # its candle tips (found from the white of the wax)
+const LANTERNS := [Vector3(-7.0, 0, 5.0), Vector3(-17.0, 0, -6.0), Vector3(-6.0, 0, -12.5)] # the Soul Lanterns (the forge's quest)
 const CHANDELIER := [Vector3(-0.644, 0.954, -0.012), Vector3(0.47, 0.939, -0.421), Vector3(-0.464, 0.935, 0.472), Vector3(-0.013, 0.935, -0.637),
 	Vector3(-0.426, 0.925, -0.494), Vector3(0.54, 0.914, 0.406), Vector3(0.004, 0.895, 0.649), Vector3(0.627, 0.889, 0.037)]
 
@@ -168,8 +169,14 @@ static func def() -> Dictionary:
 	_tower(p, oak, iron, brass, stone_dark)
 	_grounds(p, stone, stone_dark, iron, moon)
 
+	for at: Vector3 in LANTERNS: # the Soul Lanterns' stone pedestals (HordeQuest puts a lantern on each)
+		p.blocks.append({"r": Vector4(at.x, at.z, 0.66, 0.66), "h": 0.16, "color": stone_dark, "mat": "block"})
+		p.blocks.append({"r": Vector4(at.x, at.z, 0.46, 0.46), "h": 0.92, "color": stone, "mat": "block"})
+		p.solids.append([at + Vector3(0, 0.96, 0), Vector3(0.6, 0.08, 0.6), stone_dark, "block"]) # (its cap, wider)
+
 	c = Color(0.05, 0.06, 0.1)
 	var kit := {
+		"key": "manor", "models": MD,
 		"start": Vector3(0, 0, 13),
 		"windows": p.windows,
 		"doors": p.doors,
@@ -197,8 +204,8 @@ static func def() -> Dictionary:
 		# the other places the crate goes to after it flies off
 		"crates": [[Vector3(6.5, 0, -7.4), PI], [Vector3(-24.0, 0, 13.4), 0.0], [Vector3(-27.4, 0, -24.0), -PI * 0.5], [Vector3(-4.0, 0, -29.4), PI]],
 		"power": {"at": Vector3(-10.27, 1.35, -26.0), "yaw": PI * 0.5, "room": "Servants' Cellar"},
-		"forge_quest": {"kind": "lanterns", "door": 10, "kills": 12, "reach": 7.0,
-			"at": [Vector3(-7.0, 0, 5.0), Vector3(-17.0, 0, -6.0), Vector3(-6.0, 0, -12.5)],
+		"forge_quest": {"kind": "lanterns", "door": 10, "kills": 12, "reach": 7.0, "hint": "kill the dead near the three Soul Lanterns to light them",
+			"at": LANTERNS,
 			"names": ["Grand Hall", "Library", "Moonlit Courtyard"]},
 		"build": {"kind": "shield", "name": "Lantern Riot Shield", "at": Vector3(-14.0, 0, 6.6), "yaw": 0.0,
 			"parts": [[Vector3(-22.5, 0.88, -26.6), "a lantern"], [Vector3(-2.9, 0.03, -21.4), "a door's iron plate"], [Vector3(13.4, 0.95, 13.55), "a strap of leather"]]},

@@ -824,7 +824,7 @@ func _update_music() -> void:
 	if last_stand_id != 0 and phase == PH.Phase.HUNTING and not duel.waits():
 		kind = "" # the Last Stand loop takes the mix
 	if gunning() and phase != PH.Phase.MATCH_OVER:
-		kind = "zombies_loop" if fight.mode == PH.Mode.ZOMBIES else "action_loop"
+		kind = fight.horde.music() if fight.mode == PH.Mode.ZOMBIES else "action_loop" # (1.33.0: songs, bosses, special rounds)
 	_update_music_layers(kind)
 	if kind == _music_kind:
 		return

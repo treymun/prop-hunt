@@ -10,7 +10,7 @@ const DELAY := 130 # ...and ms the screens are behind them
 const BREAK := 8.0 # s between two waves
 const MOST := 24 # at once
 const MOST_BIG := 28 # (1.32.0) at once for 5 to 8 friends
-const EXFIL_WAVES := [10, 15, 20] # (1.32.0) after these the pickup comes, in an endless game...
+const EXFIL_WAVES := [10, 15, 20, 25] # (1.33.0: and 25) (1.32.0) after these the pickup comes, in an endless game...
 const EXFIL_BREAK := 30.0 # ...the pause is at least this long, to get there...
 const EXFIL_NEAR := 5.5 # ...everybody still standing has to be this near it when the pause ends...
 const EXFIL_HOLD := 45.0 # ...and then hold out this long
@@ -20,7 +20,8 @@ const PISTOL_LEAST := 24 # rounds in the pocket for the pistol after each wave
 const SYNCED := ["Fight/Horde:wave", "Fight/Horde:left", "Fight/Horde:rest", "Fight/Horde:boss", "Fight/Horde:laid",
 	"Fight/Horde:way_out", "Fight/Horde:hold", "Fight/Horde:frenzy",
 	"Fight/Horde/Shop:open", "Fight/Horde/Shop:insta", "Fight/Horde/Shop:twice", "Fight/Horde/Shop:box", "Fight/Horde/Shop:juice",
-	"Fight/Horde/Shop:forge", "Fight/Horde/Shop:power", "Fight/Horde/Windows:planks"]
+	"Fight/Horde/Shop:forge", "Fight/Horde/Shop:power", "Fight/Horde/Windows:planks", "Fight/Horde/Quest:state", "Fight/Horde/Quest:shields",
+	"Fight/Horde/Shop:sale"]
 
 enum {RISE, WALK, CLAW, SMASH, SCREAM, ROAR, CHARGE, LEAP, DIG, OUTSIDE, TEAR, CLIMB} # (1.33.0: the last three at a window)
 const AWAY := [RISE, LEAP, DIG, OUTSIDE, TEAR, CLIMB] # off the walking floor
@@ -51,6 +52,7 @@ const KILL := 60
 const KILL_HEAD := 100
 const KILL_BASH := 130
 const HELPED := 100
+const STATIC_NEAR := 3.0 # (1.33.0) m Static Soda's shock reaches
 
 
 class Beast:
@@ -110,6 +112,7 @@ class Seen:
 var fight: Firefight
 var shop: HordeShop
 var windows: HordeWindows # (1.33.0) the new maps' windows
+var quest: HordeQuest # (1.33.0) the new maps' power switch, quests, traps, buildable
 var gloom: HordeGloom # (only where there is a picture)
 var wave := 0 # synced
 var left := 0 # synced: how many of this wave are still to be put down
@@ -138,6 +141,8 @@ var _quiet := 0.0 # s since the last one climbed out
 var _areas := {} # areas one can get to
 var _areas_t := 0.0
 var _then: Array = [] # where they were for the shot that is being worked out: [id, feet, yaw, kind, size]
+var _special_at := 0 # (1.33.0) the next special round...
+var _boss_at := 0 # ...and the next boss
 
 # --- every screen ---
 var seen := {} # id -> Seen
@@ -160,6 +165,10 @@ func _init() -> void:
 	windows.name = "Windows"
 	windows.horde = self
 	add_child(windows)
+	quest = HordeQuest.new()
+	quest.name = "Quest"
+	quest.horde = self
+	add_child(quest)
 	if not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless":
 		gloom = HordeGloom.new()
 		add_child(gloom)
@@ -180,6 +189,13 @@ func begin() -> void:
 	_lay_floor()
 	shop.begin()
 	windows.begin()
+	quest.begin()
+	_special_at = randi_range(5, 7) # (1.33.0) the maps made for it: a special round every 4 to 6 waves, the first at 5 to 7...
+	_boss_at = 8 if _special_at != 8 else 9 # ...and its boss from wave 8
+	while _special_at < _began:
+		_special_at += randi_range(4, 6)
+	while _boss_at < _began:
+		_boss_at += randi_range(5, 7)
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
 	var spots := MapBuilder.spawn_spots(space, HordePlan.start(game.map_id) + Vector3.UP, maxi(folks.size(), 1), true)
 	for i in folks.size():
@@ -203,6 +219,7 @@ func stop() -> void:
 	_drop_screen()
 	shop.stop()
 	windows.stop()
+	quest.stop()
 
 
 func _clean() -> void:
@@ -393,6 +410,16 @@ func _start_wave() -> void:
 	var n := _count(wave)
 	var big: bool = wave % 5 == 0 and bool(fight.game.rule("brutes"))
 	frenzy = wave >= 3 and wave % 5 == 3 # (1.32.0) 3, 8, 13...: only the fast ones, and the last one leaves full ammo
+	var k := HordePlan.kit(fight.game.map_id)
+	if not k.is_empty(): # (1.33.0) the maps made for it: their own dead, their special round, their boss
+		frenzy = wave == _special_at
+		if frenzy:
+			_special_at += randi_range(4, 6)
+		big = not frenzy and wave >= _boss_at and bool(fight.game.rule("brutes"))
+		if big:
+			_boss_at = wave + randi_range(5, 7)
+			if _boss_at == _special_at:
+				_boss_at += 1
 	if big:
 		n = roundi(n * 0.65)
 	if frenzy:
@@ -401,6 +428,9 @@ func _start_wave() -> void:
 	for i in n:
 		var r := randf()
 		var kind := randi() % 3
+		if not k.is_empty():
+			_coming.append(int(k["special"]) if frenzy else int(k["zombies"][randi() % (k["zombies"] as Array).size()]))
+			continue
 		if frenzy:
 			kind = ZombieBody.K.NURSE if r < 0.3 else ZombieBody.K.RUNNER
 		elif wave >= 4 and r < minf(0.06 + 0.02 * wave, 0.26):
@@ -409,8 +439,9 @@ func _start_wave() -> void:
 			kind = ZombieBody.K.NURSE
 		_coming.append(kind)
 	if big:
-		for i in 1 + int(wave >= 15) + int(wave >= 25):
-			_coming.insert(mini(2 + i * 6, _coming.size()), ZombieBody.K.BRUTE)
+		var many := 1 + int(wave >= 15) + int(wave >= 25) if k.is_empty() else 1 + int(wave >= 20) + int(wave >= 32) # (1.33.0: later, two at once)
+		for i in many:
+			_coming.insert(mini(2 + i * 6, _coming.size()), ZombieBody.K.BRUTE if k.is_empty() else int(k["boss"]))
 	left = _coming.size()
 	_next = 0.5
 	_quiet = 0.0
@@ -463,6 +494,8 @@ func tick(delta: float) -> void:
 	_lying(delta)
 	_slides(delta)
 	shop.tick(delta)
+	if not HordePlan.kit(fight.game.map_id).is_empty():
+		quest.tick(delta)
 	if HordePlan.windowed(fight.game.map_id):
 		windows.tick(delta)
 	if rest > 0:
@@ -512,7 +545,7 @@ func _spawn(delta: float) -> void:
 	var many := maxi(_folks().size(), 1)
 	if _coming.is_empty() or _next > 0.0 or beasts.size() >= mini(MOST if many <= 4 else MOST_BIG, 7 + 4 * many + wave):
 		return
-	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 else 1.0)
+	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 or quest.defending() else 1.0)
 	if HordePlan.windowed(fight.game.map_id): # (1.33.0) from outside, through a window
 		var people := standing() if not standing().is_empty() else _folks()
 		var w := windows.pick(_areas, people)
@@ -733,7 +766,9 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 				z.landed = true
 				if p != null and flat < CLAW_FAR and to.y < 2.2 and to.y > -1.3 and _free_way(space, z, p):
 					var dmg := 35 if z.kind != ZombieBody.K.RUNNER else 24
-					fight.hurt(p, null, _claws(dmg), {"dir": to.normalized(), "how": "claw", "gun": -1})
+					dmg = quest.shield_takes(p, z.at, dmg) # (1.33.0) a shield on the back takes what comes from behind
+					if dmg > 0:
+						fight.hurt(p, null, _claws(dmg), {"dir": to.normalized(), "how": "claw", "gun": -1})
 			if z.t >= ZombieBody.CLAW:
 				_turn_to(z, WALK)
 				z.cool = randf_range(0.15, 0.45)
@@ -1014,11 +1049,15 @@ func _flat_way(z: Beast, p: Node) -> bool:
 func _smash(z: Beast, people: Array) -> void:
 	var at := z.at + Basis(Vector3.UP, z.yaw) * Vector3(0, 0, -1.3)
 	_landed.rpc(at, true)
+	if z.kind >= ZombieBody.FIRST_CLIP and randf() < 0.45: # (1.33.0) a map's boss smashes the machine it slams beside
+		quest.slam(at)
 	for p in people:
 		var d: Vector3 = p.global_position - at
 		var far := Vector2(d.x, d.z).length()
 		if far < 2.5 and d.y < 1.2 and d.y > -1.5:
-			fight.hurt(p, null, _claws(lerpf(75.0, 35.0, far / 2.5)), {"dir": Vector3(d.x, 0, d.z).normalized(), "how": "claw", "gun": -1})
+			var dmg := quest.shield_takes(p, z.at, roundi(lerpf(75.0, 35.0, far / 2.5)))
+			if dmg > 0:
+				fight.hurt(p, null, _claws(dmg), {"dir": Vector3(d.x, 0, d.z).normalized(), "how": "claw", "gun": -1})
 			_shoved.rpc_id(p.peer_id, (p.global_position - z.at).slide(Vector3.UP).normalized() * 10.0)
 
 
@@ -1171,6 +1210,8 @@ func hurt(id: int, by: Node, dmg: int, head: bool, _at: Vector3, dir: Vector3, p
 	z.hp -= dmg
 	if not big:
 		z.slow = 0.22
+	if gun >= 0 and shop.twice_forged(by, gun) and randf() < 0.12: # (1.33.0) a gun forged twice: its rounds shock the ones around
+		_chain(z, by)
 	if z.hp > 0:
 		if big:
 			boss = maxi(ceili(100.0 * z.hp / z.most), 1)
@@ -1201,6 +1242,80 @@ func _limbs(z: Beast, dmg: int, head: bool, at: Vector3, gun: int) -> void:
 		_limb.rpc(z.id, z.lost, at)
 
 
+## (1.33.0) A shock jumps from `z` to the ones around it (a gun forged twice).
+func _chain(z: Beast, by: Node) -> void:
+	var hit: Array = []
+	for q: Beast in beasts.values():
+		if q != z and q.state not in AWAY and q.at.distance_to(z.at) < 5.0 and hit.size() < 4:
+			hit.append(q)
+	var to := PackedVector3Array()
+	for q: Beast in hit:
+		to.append(q.at + Vector3.UP * 1.1)
+		q.slow = 1.2
+		var dmg := roundi(q.most * (0.6 if not ZombieBody.is_boss(q.kind) else 0.03))
+		if q.hp - dmg <= 0:
+			kill(q, by, false, (q.at - z.at).normalized(), 0.4, -1)
+		else:
+			q.hp -= dmg
+	if not to.is_empty():
+		_arcs.rpc(z.at + Vector3.UP * 1.1, to)
+
+
+## (1.33.0) Static Soda: an empty gun reloaded shocks the ones close by (now and then).
+var _zap_at := {}
+func static_zap(p: Node) -> void:
+	var now := Time.get_ticks_msec()
+	if now < int(_zap_at.get(p.peer_id, 0)):
+		return
+	_zap_at[p.peer_id] = now + 5000
+	var at: Vector3 = p.global_position
+	var to := PackedVector3Array()
+	for z: Beast in beasts.values().duplicate():
+		if z.state in AWAY or z.at.distance_to(at) > STATIC_NEAR:
+			continue
+		to.append(z.at + Vector3.UP * 1.1)
+		z.slow = 1.6
+		var big := ZombieBody.is_boss(z.kind)
+		hurt(z.id, p, roundi(z.most * (0.04 if big else 0.8)) + 50, false, z.at + Vector3.UP, (z.at - at).normalized(), 0.5, -1)
+	_arcs.rpc(at + Vector3.UP * 1.0, to)
+	_zapped.rpc(at)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _zapped(at: Vector3) -> void:
+	Sfx.play_at(fight.game, "zap_reload", at + Vector3.UP, 0.0, 10.0)
+	if not Fx.off():
+		Fx.ring(fight.game, at + Vector3.UP * 0.4, Color(0.6, 0.9, 1.0, 0.8), STATIC_NEAR, 0.3, 0.1)
+
+
+## Blue arcs from `from` to each of `to`, there for a moment.
+@rpc("authority", "call_local", "unreliable")
+func _arcs(from: Vector3, to: PackedVector3Array) -> void:
+	if Fx.off() or to.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for end in to:
+		var last := from
+		for s in range(1, 7):
+			var nxt := from.lerp(end, s / 6.0) + Vector3(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15), randf_range(-0.15, 0.15)) * (0.0 if s == 6 else 1.0)
+			im.surface_add_vertex(last)
+			im.surface_add_vertex(nxt)
+			last = nxt
+	im.surface_end()
+	mi.mesh = im
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(0.6, 0.9, 1.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fight.game.add_child(mi)
+	Sfx.play_at(fight.game, "forged_zap", from, -6.0, 8.0)
+	get_tree().create_timer(0.14).timeout.connect(mi.queue_free)
+
+
 func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) -> void:
 	beasts.erase(z.id)
 	windows.gone(z)
@@ -1227,6 +1342,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 		floor_at = z.way if z.way.y < z.off.y else z.off
 	elif z.perch > 0.0:
 		floor_at = z.off
+	quest.killed(floor_at)
 	var last_of_frenzy := frenzy and left == 0 and _coming.is_empty() and hold == 0
 	shop.maybe_drop(floor_at, big or last_of_frenzy, HordeShop.Gift.AMMO if last_of_frenzy else -1)
 
@@ -1234,7 +1350,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 # ------------------------------------------------------------------ server: the way out (1.32.0)
 
 func pickup() -> Vector3:
-	return HordePlan.start(fight.game.map_id)
+	return HordePlan.kit(fight.game.map_id).get("exfil", HordePlan.start(fight.game.map_id))
 
 
 func _all_at_pickup() -> bool:
@@ -1276,6 +1392,7 @@ func _holding(delta: float) -> void:
 func bashed(p: Node, eye: Vector3, way: Vector3) -> void:
 	var best: Beast = null
 	var near := PH.BASH_RANGE + 0.35
+	var lunge := PH.BASH_RANGE + 2.4 # (1.33.0) the knife lunges: further, straight ahead
 	for t: Array in _then:
 		var z: Beast = beasts.get(t[0])
 		if z == null:
@@ -1284,6 +1401,9 @@ func bashed(p: Node, eye: Vector3, way: Vector3) -> void:
 		var d := Vector2(to.x, to.z).length() - (0.35 if ZombieBody.is_boss(z.kind) else 0.0)
 		if d < near and absf(to.y) < 1.6 and (d < 0.6 or Vector2(to.x, to.z).normalized().dot(Vector2(way.x, way.z).normalized()) > 0.55):
 			near = d
+			best = z
+		elif best == null and d < lunge and absf(to.y) < 1.4 and Vector2(to.x, to.z).normalized().dot(Vector2(way.x, way.z).normalized()) > 0.8:
+			lunge = d
 			best = z
 	if best == null:
 		return
@@ -1393,6 +1513,7 @@ func knocked(p: Node) -> void:
 	_down[p.peer_id] = {"left": float(fight.game.rule("bleed")), "share": 0.0, "by": 0, "own": own, "guns": [p.gun_a, p.gun_b, p.mag_a, p.spare_a, p.mag_b, p.spare_b, p.weapon]}
 	p.deaths += 1
 	p.perks = 0
+	shop.drop_third(p) # (1.33.0) Third Hand Tonic's gun goes with the drink
 	p.max_health = int(fight.game.rule("health"))
 	p.down = true
 	var side: int = p.gun_b if Arsenal.sidearm(p.gun_b) else p.gun_a if Arsenal.sidearm(p.gun_a) else Arsenal.PISTOL # (1.32.0) their own sidearm
@@ -1713,6 +1834,17 @@ func _fell(id: int, at: Vector3, dir: Vector3, power: float, popped: bool, blown
 @rpc("authority", "call_local", "reliable")
 func _wave_on(n: int, big: bool) -> void:
 	Sfx.play_ui(fight.game, "wave_start", -5.0)
+	var k := HordePlan.kit(fight.game.map_id)
+	if big and not k.is_empty(): # (1.33.0) a map's boss: a warning first, its own line
+		Sfx.play_ui(fight.game, "boss_warn", -2.0)
+		var line := "vo_zz_boss_%s" % k.get("key", "")
+		Sfx.play_voice(fight.game, line, 1.6)
+		var cam0 := get_viewport().get_camera_3d()
+		if cam0 != null:
+			MapRooms.haunt(cam0.global_position, 3.0)
+		if fight.game.hud:
+			fight.game.hud.fight.banner("Wave %d: %s is coming" % [n, str(k.get("boss_name", "something big"))], UiTheme.RED)
+		return
 	if big: # (1.33.0: the Zombies announcer keeps quiet at a new wave; the round sting says it)
 		Sfx.play_voice(fight.game, "vo_zz_boss", 1.3)
 	var cam := get_viewport().get_camera_3d()
@@ -2020,6 +2152,8 @@ func prompt(me: Node) -> Array:
 		var busy: bool = int(f[2]) == me.peer_id
 		return [Net.key_text("use"), ("Helping %s up" if busy else "Hold to help %s up") % f[0].display_name, f[1] if busy else 0.0, true]
 	var w := windows.prompt(me) if HordePlan.windowed(fight.game.map_id) else []
+	if w.is_empty():
+		w = quest.prompt(me)
 	return w if not w.is_empty() else shop.prompt(me)
 
 
@@ -2027,6 +2161,8 @@ func use_pressed(p: Node) -> void:
 	if p.down or not p.alive or fight.game.phase != PH.Phase.HUNTING or not _fallen_near(p).is_empty():
 		return
 	if HordePlan.windowed(fight.game.map_id) and not windows.prompt(p).is_empty(): # (held: the server nails the planks)
+		return
+	if quest.use_pressed(p):
 		return
 	shop.use_pressed(p)
 
@@ -2051,6 +2187,21 @@ func signs(_me: Node) -> Array:
 	return out
 
 
+## (1.33.0) What the music plays: the hidden song, a boss, a special round, a clearance sale, or the Zombies loop.
+func music() -> String:
+	var k := HordePlan.kit(fight.game.map_id)
+	if not k.is_empty():
+		if quest.get_at(HordeQuest.S_SONG_T) > 0:
+			return str(k["songs"]["sound"])
+		if boss > 0 and rest == 0:
+			return "boss_%s_loop" % str(k.get("key", "manor"))
+		if frenzy and rest == 0:
+			return "special_%s_loop" % str(k.get("key", "manor"))
+	if shop.sale > 0:
+		return "sale_loop"
+	return "zombies_loop"
+
+
 func draw_top(h: FightHud, me: Node) -> void:
 	HordeHud.draw(self, h, me)
 
@@ -2059,6 +2210,13 @@ func draw_top(h: FightHud, me: Node) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _frenzy_on(n: int) -> void:
+	var k := HordePlan.kit(fight.game.map_id)
+	if not k.is_empty(): # (1.33.0) the map's own special round
+		var line := "vo_zz_special_%s" % k.get("key", "")
+		Sfx.play_voice(fight.game, line, 0.9)
+		if fight.game.hud:
+			fight.game.hud.fight.banner("Wave %d: %s" % [n, str(k.get("special_name", "a special round"))], k.get("special_light", Color(1.0, 0.55, 0.15)))
+		return
 	Sfx.play_voice(fight.game, "vo_frenzy", 0.9)
 	if fight.game.hud:
 		fight.game.hud.fight.banner("Wave %d: frenzy! Only the fast ones" % n, Color(1.0, 0.55, 0.15))

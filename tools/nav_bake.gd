@@ -133,7 +133,10 @@ func _spots(m: int) -> PackedVector3Array:
 # ------------------------------------------------------------------ the zombie mode (HordePlan)
 
 static func _plan_print(m: int) -> int:
-	return hash([HordePlan.doors(m), HordePlan.things(m), HordePlan.start(m)])
+	var what := [HordePlan.doors(m), HordePlan.things(m), HordePlan.start(m)]
+	if not HordePlan.kit(m).is_empty(): # (1.33.0) the maps made for it: the crate's other spots too
+		what.append(HordePlan.kit(m).get("crates", []))
+	return hash(what)
 
 
 ## The same floor with the boards and the shop things in, which place belongs to which area, and where the things stand.
@@ -145,6 +148,14 @@ func _horde(m: int, src: NavigationMeshSourceGeometryData3D, region: NavigationR
 			continue
 		var b := Basis(Vector3.UP, t[2])
 		var c: Vector3 = t[1]
+		var v := PackedVector3Array()
+		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			v.append(c + b * Vector3(k.x * s.x * 0.5, 0, k.y * s.z * 0.5))
+		src.add_projected_obstruction(v, c.y - 0.3, s.y, false)
+	for cs: Array in HordePlan.kit(m).get("crates", []): # (1.33.0) every spot the crate may fly to
+		var s := HordePlan.size_of(HordePlan.CRATE)
+		var b := Basis(Vector3.UP, float(cs[1]))
+		var c: Vector3 = cs[0]
 		var v := PackedVector3Array()
 		for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			v.append(c + b * Vector3(k.x * s.x * 0.5, 0, k.y * s.z * 0.5))
