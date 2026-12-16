@@ -7,6 +7,9 @@ extends MapBuilder
 const DOOR_TOP := 2.75 # m: the top of a doorway
 const WIN_W := 1.3 # m: a boardable window (HordeWindows: the sill at SILL, the top at TOP)
 const OUTER := 0.26 # m: an outer wall with windows (HordeWindows.DEPTH)
+## (1.33.0, the shooter maps) true: a wall run from the floor keeps its own height (MapBuilder builds the map's "walls" rows at its
+## wall_h, so a 3 m wall in a 9 m map would stand 9 m). The map sets it at the top of its def() and clears it before returning.
+static var exact := false
 
 
 ## Everything a map collects while its walls go up.
@@ -73,7 +76,19 @@ static func run(p: Plan, axis: String, fixed: float, a: float, b: float, h: floa
 		_window_frame(p, axis, fixed, c, thick, trim)
 	for r: Array in arches:
 		holes.append([float(r[0]), float(r[1]), 0.0, float(r[2])])
-	_wall_openings(p.walls, p.solids, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
+	if exact:
+		cut(p, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
+	else:
+		_wall_openings(p.walls, p.solids, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
+
+
+## (1.33.0) A wall from `base` to `top` with openings ([middle, width, bottom, top]), every piece a solid of its own height.
+static func cut(p: Plan, axis: String, fixed: float, a: float, b: float, thick: float, base: float, top: float, holes: Array,
+		color: Color, mat: String) -> void:
+	var full: Array = []
+	_wall_openings(full, p.solids, axis, fixed, a, b, thick, base, top, holes, color, mat)
+	for v: Vector4 in full:
+		p.solids.append([Vector3(v.x, (base + top) * 0.5, v.y), Vector3(v.z, top - base, v.w), color, mat])
 
 
 ## Heavy timber round a boardable window, both faces: jambs, a deep sill and a lintel, all outside the opening itself.
