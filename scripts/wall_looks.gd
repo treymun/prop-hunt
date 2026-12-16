@@ -78,6 +78,22 @@ const ROOMS := {
 		"Maintenance Tunnels": ["concrete", Color(0.42, 0.42, 0.4)], "Substation": ["block", Color(0.46, 0.47, 0.45)],
 		"Signal Control": ["plaster", Color(0.58, 0.6, 0.55)], "Turbine Hall": ["brick", Color(0.5, 0.38, 0.3)],
 		"Freight Lift": ["block", Color(0.4, 0.41, 0.4)]},
+	8: {"*": ["boards", Color(0.5, 0.42, 0.32)], "outside": ["boards", Color(0.3, 0.27, 0.23)],
+		"Pier Gatehouse": ["plaster", Color(0.78, 0.72, 0.6)], "Midway Arcade": ["boards", Color(0.62, 0.22, 0.18)],
+		"Cannery": ["brick", Color(0.5, 0.36, 0.3)], "The Boardwalk": ["boards", Color(0.45, 0.38, 0.3)],
+		"Tidepool Loop": ["block", Color(0.38, 0.38, 0.36)], "Wrecked Tugboat": ["boards", Color(0.4, 0.34, 0.27)],
+		"Cargo Hold": ["block", Color(0.12, 0.12, 0.13)], "Lighthouse Tower": ["plaster", Color(0.86, 0.85, 0.8)],
+		"Lantern Room": ["plaster", Color(0.86, 0.85, 0.8)]},
+	9: {"*": ["concrete", Color(0.66, 0.64, 0.6)], "outside": ["concrete", Color(0.5, 0.49, 0.46)],
+		"Customs Warehouse": ["brick", Color(0.55, 0.38, 0.3)], "Harbor Office": ["block", Color(0.78, 0.8, 0.8)],
+		"Customs Office": ["block", Color(0.72, 0.78, 0.8)], "Weigh Station": ["block", Color(0.8, 0.78, 0.7)],
+		"Pump House Row": ["concrete", Color(0.6, 0.58, 0.54)]},
+	10: {"*": ["plaster", Color(0.88, 0.78, 0.6)], "outside": ["plaster", Color(0.84, 0.74, 0.58)],
+		"Town Hall": ["brick", Color(0.62, 0.42, 0.32)], "Wine Cellar": ["brick", Color(0.48, 0.32, 0.26)]},
+	11: {"*": ["concrete", Color(0.8, 0.81, 0.8)], "outside": ["concrete", Color(0.7, 0.72, 0.72)],
+		"Penthouse Lounge": ["plaster", Color(0.88, 0.86, 0.82)]},
+	12: {"*": ["boards", Color(0.52, 0.34, 0.2)], "outside": ["boards", Color(0.48, 0.32, 0.2)],
+		"Covered Bridge": ["boards", Color(0.55, 0.2, 0.15)]},
 }
 
 const CODE := """
@@ -140,7 +156,7 @@ void fragment() {
 }
 """
 
-const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8, 6: 0.9, 7: 1.0} # how scruffy each map is
+const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8, 6: 0.9, 7: 1.0, 8: 1.0, 9: 0.7, 10: 0.6, 11: 0.3, 12: 0.8} # how scruffy each map is
 
 static var current: ShaderMaterial = null # the walls of the map being built; null = plain materials
 static var panels: ShaderMaterial = null # the same for the panelling along the foot of the walls

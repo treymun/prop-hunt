@@ -75,7 +75,10 @@ func _check(m: int) -> void:
 	var reach_pts := {}
 	for key: Vector3i in seen:
 		var p: Vector3 = (cells[Vector2i(key.x, key.y)] as Array)[key.z]
-		reach_pts[Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))] = p.y
+		var at := Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
+		if not reach_pts.has(at):
+			reach_pts[at] = []
+		(reach_pts[at] as Array).append(p.y) # (1.33.0) every floor reached there: a roof walked over a spawn no longer hides it
 	for i in pairs.size():
 		_pairs += 1
 		var ps: Vector3 = pairs[i][0]
@@ -129,8 +132,9 @@ func _reachable(reach_pts: Dictionary, c: Vector3) -> bool:
 	var base := Vector2i(roundi(c.x / CELL), roundi(c.z / CELL))
 	for dx in range(-2, 3):
 		for dz in range(-2, 3):
-			if reach_pts.has(base + Vector2i(dx, dz)) and absf(float(reach_pts[base + Vector2i(dx, dz)]) - (c.y - 1.0)) < 1.5:
-				return true
+			for y: float in reach_pts.get(base + Vector2i(dx, dz), []):
+				if absf(y - (c.y - 1.0)) < 1.5:
+					return true
 	return false
 
 

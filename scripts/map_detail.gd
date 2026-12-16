@@ -16,7 +16,15 @@ const OUTDOOR_NAMES := ["Garden", "Front garden", "Back garden", "Car park", "Se
 	"Park lawn", "Warehouse floor", "Office floor", "the grounds", "Moonlit Courtyard"]
 const FURNITURE_KINDS := ["wood", "painted", "painted_metal", "metal", ""]
 const BARE := {6: ["Servants' Cellar", "Flooded Crypt", "Crypt Vault", "Clockwork Belltower"],
-	7: ["Maintenance Tunnels", "Substation", "Turbine Hall", "Freight Lift", "The Tracks"]} # (1.33.0) stone rooms: no pictures hung
+	7: ["Maintenance Tunnels", "Substation", "Turbine Hall", "Freight Lift", "The Tracks"],
+	8: ["Tidepool Loop", "Wrecked Tugboat", "Cargo Hold", "Lighthouse Tower", "Lantern Room", "Cannery"],
+	9: ["Truck Gate", "Crane Yard", "Quay Road", "Fuel Pier", "Container Stacks", "Pump House Row"], # (1.33.0) stone rooms: no pictures hung
+	10: ["Station Road", "Via Centrale", "Clocktower Terrace", "Town Hall Square", "Fountain Square", "Market Courtyard",
+		"Rue des Arches", "Cooper's Row"], # (1.33.0) the town's streets: no pictures hung
+	11: ["Helipad", "Penthouse Roof", "HVAC Deck", "Plant Room", "Water Tower Yard", "Sky Garden", "Crane Catwalk", "North Terrace",
+		"South Terrace"], # (1.33.0) the roof: only the lounge has pictures
+	12: ["Covered Bridge", "Wheelhouse", "Drying Shed", "Cedar Yard", "Cedar Stacks", "Log Yard", "Timber Lot", "Mill Creek",
+		"North Mill", "South Mill", "North Mill Loft", "South Mill Loft"]} # (1.33.0) a working mill: notices only, no pictures
 const HANDLE := Color(0.72, 0.72, 0.7)
 const KICK := Color(0.09, 0.09, 0.1)
 
@@ -607,6 +615,11 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 		5: ["poster", "board", "frame", "poster", "vent", "whiteboard"],
 		6: ["frame", "frame", "mirror", "frame", "frame"], # (1.33.0) oil paintings in gilt, a looking glass
 		7: ["poster", "vent", "poster", "board", "vent"], # (1.33.0) the Metro: adverts, notices, vents
+		8: ["poster", "board", "poster", "poster"], # (1.33.0) the Pier: show bills, notices
+		9: ["board", "vent", "poster", "board"], # (1.33.0) the Dockyard: notice boards, vents
+		10: ["board", "frame", "poster"], # (1.33.0) the Plaza: the Town Hall's notices and portraits, the cellar's bills
+		11: ["frame", "frame", "mirror"], # (1.33.0) the Penthouse Lounge: prints and a mirror
+		12: ["board"], # (1.33.0) the mill: notice boards
 	}.get(map_id, ["frame"])
 	var style: String = styles[rng.randi() % styles.size()]
 	if style in ["board", "whiteboard", "poster"]: # nobody holds a meeting in the washroom

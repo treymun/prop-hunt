@@ -76,7 +76,11 @@ extends RefCounted
 ## the network use it). A new map: copy scripts/maps/office.gd, change it, add its path at the end.
 const MAP_FILES := ["res://scripts/maps/warehouse.gd", "res://scripts/maps/office.gd", "res://scripts/maps/house.gd",
 	"res://scripts/maps/supermarket.gd", "res://scripts/maps/playground.gd", "res://scripts/maps/school.gd",
-	"res://scripts/maps/manor.gd", "res://scripts/maps/metro.gd"]
+	"res://scripts/maps/manor.gd", "res://scripts/maps/metro.gd", "res://scripts/maps/harbor.gd",
+	"res://scripts/maps/dockyard.gd",
+	"res://scripts/maps/plaza.gd",
+	"res://scripts/maps/rooftop.gd",
+	"res://scripts/maps/sawmill.gd"]
 
 static var _defs: Array = []
 static var _overlays := {} # map id -> [[Rect2, y, kind], ...] floor tints for surface_kind
@@ -160,6 +164,11 @@ static func room_rect(map_id: int, pos: Vector3) -> Dictionary:
 		if pos.y >= float(r[2]) and pos.y <= float(r[3]) and (r[0] as Rect2).has_point(Vector2(pos.x, pos.z)):
 			return {"rect": r[0]}
 	return {}
+
+
+## The looping outdoor ambience this map plays (1.33.0: the shooter maps name their own in "amb_out").
+static func outdoor_ambience(id: int) -> String:
+	return str(_def(id).get("amb_out", "amb_outdoor_loop"))
 
 
 static func _def(id: int) -> Dictionary:
@@ -1153,6 +1162,9 @@ static func _style_environment(env: Environment, sky_mat: ProceduralSkyMaterial,
 		sun_rot = MapLight.MOON
 		sun_color = Color(0.6, 0.72, 1.0)
 		sun_energy = PH.MOONLIGHT
+		if float(d.get("night_fog", 0.0)) > 0.0: # (1.33.0, Harborlight Pier) the fog off the bay, the same on every quality
+			fog_density = float(d["night_fog"])
+			fog_color = d.get("night_fog_color", fog_color)
 	if weather != PH.WEATHER_OFF: # grey, wet sky and a dimmer sun
 		top = top.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND).darkened(0.12)
 		horizon = horizon.lerp(PH.WEATHER_SKY_GREY, PH.WEATHER_SKY_BLEND)

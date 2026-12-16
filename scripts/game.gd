@@ -449,6 +449,7 @@ func _ready() -> void:
 				a.bus = Sfx.bus("Effects")
 				add_child(a)
 				a.play()
+			_set_outdoor_ambience()
 
 	map_sounds = MapSounds.new()
 	map_sounds.name = "MapSounds"
@@ -593,6 +594,17 @@ func map_settled() -> bool:
 	return Engine.get_physics_frames() > _built_tick + 2
 
 
+## The outdoor bed for this map (1.33.0): its own loop when its def names one in "amb_out", else the shared one.
+func _set_outdoor_ambience() -> void:
+	if _amb_out == null:
+		return
+	var bed := MapBuilder.outdoor_ambience(map_id) # (one of: amb_outdoor_loop, amb_dock_loop, amb_plaza_loop, amb_roof_loop, amb_mill_loop)
+	var s := Sfx.stream(bed)
+	if _amb_out.stream != s:
+		_amb_out.stream = s
+		_amb_out.play()
+
+
 func _build_map() -> void:
 	# Dedicated servers hold one map's prop models at a time (1.17.0): the old map is freed at once
 	# (not at the end of the frame) and its models dropped before the new map loads. Holding every
@@ -618,6 +630,7 @@ func _build_map() -> void:
 	Net.map_loading() # everybody builds it now, and nobody can answer meanwhile
 	_map = MapBuilder.build(self, map_id, night)
 	move_child(_map, 0)
+	_set_outdoor_ambience()
 	if night:
 		NightRooms.apply(_map, map_id, night_seed)
 	ClutterShuffle.note(_map, map_id)

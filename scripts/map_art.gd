@@ -17,6 +17,11 @@ const SUITS := {
 	5: [[16, 17, 18, 19, 5, 12, 3, 7], [8, 9, 10, 11, 12, 13, 20]],
 	6: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5]], # (1.33.0) the Manor's own sheets: oil paintings
 	7: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) the Metro: old adverts and notices
+	8: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) the Pier: old bills and notices
+	9: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) the Dockyard: notices
+	10: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) the Plaza: notices
+	11: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) Skyline Deck
+	12: [[5, 12, 13], [14, 15, 16, 20, 21, 22]], # (1.33.0) Sawmill Crossing
 }
 ## (1.33.0) Maps with sheets of their own (assets/art/pictures_KEY.png, posters_KEY.png; the same grids).
 const SHEETS := {6: "_manor"}
