@@ -22,6 +22,8 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"sarcophagus": Vector3(2.3, 0.78, 0.83), "table": Vector3(1.29, 1.0, 2.5),
 	# (1.33.1 polish) the dark rooms' own things
 	"winerack": Vector3(2.52, 2.4, 0.78), "workbench": Vector3(2.2, 1.79, 1.04), "ossuary": Vector3(2.98, 2.3, 1.18),
+	# (1.35.0 polish)
+	"altar": Vector3(1.25, 1.15, 0.68), "trunks": Vector3(1.68, 1.50, 1.17), "boiler": Vector3(1.86, 2.50, 1.88),
 	"candlestand": Vector3(0.75, 2.0, 0.78),
 }
 const STAND := [Vector3(-0.004, 1.999, -0.003), Vector3(0.032, 1.84, 0.312), Vector3(0.303, 1.831, 0.109), Vector3(-0.201, 1.828, 0.211),
@@ -173,6 +175,7 @@ static func def() -> Dictionary:
 	_crypt(p, stone, stone_dark, iron, moon)
 	_tower(p, oak, iron, brass, stone_dark)
 	_grounds(p, stone, stone_dark, iron, moon)
+	_polish_135(p, oak)
 
 	for at: Vector3 in LANTERNS: # the Soul Lanterns' stone pedestals (HordeQuest puts a lantern on each)
 		p.blocks.append({"r": Vector4(at.x, at.z, 0.66, 0.66), "h": 0.16, "color": stone_dark, "mat": "block"})
@@ -740,3 +743,44 @@ static func _grounds(p: ZKit.Plan, _stone: Color, _stone_dark: Color, iron: Colo
 		p.bushes.append([Vector3(6.0, 0, float(z)), 0.9])
 	p.lights.append([Vector3(-30.0, 12.0, 30.0), moon, 30.0, 0.25, false])
 	p.lights.append([Vector3(30.0, 12.0, -30.0), moon, 30.0, 0.25, false])
+
+
+## (1.35.0) The rooms the 1.34 tours still showed bare: the belltower's clock face and scaffold, the cellar's boiler and the
+## family's trunks, an altar in the crypt and more candles in the dark water. Kept to the walls: the middles stay open to run.
+static func _polish_135(p: ZKit.Plan, oak: Color) -> void:
+	var lamp := Color(1.0, 0.7, 0.4)
+	var bronze := Color(0.36, 0.27, 0.16)
+	# the belltower: the great clock's face on the inside of the north wall, high over the window, lit from behind
+	var cf := Vector3(0, 9.6, -41.78)
+	p.panels.append([cf, Vector3(3.8, 3.8, 0.06), bronze.darkened(0.3), "metal"])
+	p.lit.append([cf + Vector3(0, 0, 0.04), Vector3(3.2, 3.2, 0.01), Color(0.95, 0.85, 0.62), 0.7])
+	for k in 12:
+		var a := TAU * k / 12.0
+		var big := k % 3 == 0
+		p.panels.append([cf + Vector3(sin(a) * 1.35, cos(a) * 1.35, 0.07), Vector3(0.12 if big else 0.07, 0.34 if big else 0.2, 0.02), Color(0.08, 0.07, 0.06), "metal"])
+	p.beams.append([cf + Vector3(0.25, 0.45, 0.1), Vector3(0.1, 1.0, 0.03), Color(0.06, 0.05, 0.05)]) # the hands at ten past one
+	p.beams.append([cf + Vector3(0.45, 0.05, 0.11), Vector3(0.95, 0.07, 0.03), Color(0.06, 0.05, 0.05)])
+	p.lights.append([cf + Vector3(0, 0, 1.2), Color(1.0, 0.85, 0.6), 7.0, 0.5, false])
+	# a timber scaffold up the walls to the bell (out of reach overhead), chains hanging off it
+	for y: float in [5.6, 8.2]:
+		for z: float in [-41.6, -30.4]:
+			p.beams.append([Vector3(0, y, z), Vector3(11.4, 0.22, 0.22), oak.darkened(0.3)])
+		for x: float in [-5.6, 5.6]:
+			p.beams.append([Vector3(x, y, -36.0), Vector3(0.22, 0.22, 11.4), oak.darkened(0.3)])
+	for c: Vector2 in [Vector2(-5.6, -41.6), Vector2(5.6, -41.6), Vector2(-5.6, -30.4), Vector2(5.6, -30.4)]:
+		p.beams.append([Vector3(c.x, 8.6, c.y), Vector3(0.24, 17.2 - 8.6 + 8.6, 0.24), oak.darkened(0.35)])
+	for at: Vector3 in [Vector3(-3.5, 6.6, -41.3), Vector3(3.8, 7.0, -30.7), Vector3(-5.3, 6.2, -33.0)]:
+		p.beams.append([at, Vector3(0.05, 2.4, 0.05), Color(0.2, 0.19, 0.18)])
+	_m(p, "gears", Vector3(-5.22, 0, -33.0), -90.0)
+	_m(p, "trunks", Vector3(4.6, 0, -31.0), 180.0)
+	# the cellar: the house's old boiler by the west wall, its flue up into the dark; the family's trunks stored by it
+	_m(p, "boiler", Vector3(-26.9, 0, -12.2), 90.0)
+	p.panels.append([Vector3(-27.2, (H + 2.6) * 0.5, -12.2), Vector3(0.3, H - 2.6, 0.3), Color(0.18, 0.16, 0.15), "metal"])
+	p.lit.append([Vector3(-26.0, 0.5, -12.2), Vector3(0.02, 0.24, 0.4), Color(1.0, 0.45, 0.12), 2.4]) # its fire through the grate
+	p.lights.append([Vector3(-25.4, 0.6, -12.2), Color(1.0, 0.5, 0.2), 5.0, 0.9, false])
+	_m(p, "trunks", Vector3(-26.8, 0, -24.2), 90.0)
+	# the crypt: an altar by the west wall, its candles; tall candles in the far corners so the water is not black
+	_m(p, "altar", Vector3(11.1, 0, -12.6), 90.0)
+	_candles(p, Vector3(11.1, 1.2, -12.6), Color(1.0, 0.66, 0.32), 3, 5.0, 0.8)
+	for at: Vector3 in [Vector3(10.9, 0, -9.0), Vector3(23.4, 0, -8.9), Vector3(27.1, 0, -16.8)]:
+		_stand(p, at, lamp, 7.0, 0.8)

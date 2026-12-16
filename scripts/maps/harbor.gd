@@ -25,6 +25,8 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"wheelhouse": Vector3(4.0, 5.5, 9.12),
 	# (1.33.1 polish) the dark rooms' own things
 	"fishcrates": Vector3(1.3, 1.5, 1.09), "cargonet": Vector3(2.6, 2.22, 3.16), "keeperdesk": Vector3(1.5, 1.82, 1.53),
+	# (1.35.0 polish)
+	"conveyor": Vector3(0.64, 1.15, 3.77), "buoys": Vector3(3.16, 1.30, 2.89), "barrels": Vector3(2.21, 1.40, 1.76), "diver": Vector3(1.71, 1.95, 1.08),
 	"anchor": Vector3(2.6, 0.76, 3.07),
 }
 const STOPS := [Vector3(27.5, DECK, -27.0), Vector3(4.0, TOP, -38.8)] # the pulley lift's two stops (the hold's deck, the lamp's balcony)
@@ -116,6 +118,7 @@ static func def() -> Dictionary:
 	_tugboat(p, hull, red, iron, boards)
 	_lighthouse(p, iron, red, cream)
 	_out_there(p)
+	_polish_135(p)
 
 	var kit := {
 		"key": "harbor", "models": MD, "wonder": Arsenal.TIDE,
@@ -511,3 +514,16 @@ static func _out_there(p: ZKit.Plan) -> void:
 		p.lights.append([at, SODIUM, 13.0, 0.3, false])
 		p.lit.append([at + Vector3(0, 0.3, 0), Vector3(0.18, 0.18, 0.18), SODIUM, 2.0])
 		p.solids.append([at - Vector3(0, 1.4, 0), Vector3(0.18, 3.0, 0.18), Color(0.12, 0.1, 0.08), "wood"])
+
+
+## (1.35.0) What the tours still showed bare: the cannery's floor (a third line), the cargo hold, the tidepools and the gatehouse.
+static func _polish_135(p: ZKit.Plan) -> void:
+	_m(p, "conveyor", Vector3(-25.0, 0, 11.0), 90.0, true, 1.3)
+	_shade(p, Vector3(-25.0, HC - 1.4, 11.0), 9.0, 0.6)
+	_m(p, "barrels", Vector3(-14.0, 0, 30.5), 90.0)
+	_m(p, "buoys", Vector3(-36.4, 0, 12.0), 90.0)
+	_m(p, "barrels", Vector3(29.7, 0, -29.6), 0.0) # the cargo hold
+	_m(p, "buoys", Vector3(-36.2, 0, -9.4), 90.0) # the tidepools
+	_m(p, "buoys", Vector3(-9.0, 0, -12.0), -30.0)
+	_m(p, "diver", Vector3(10.7, 0, 35.2), 180.0) # the gatehouse's old diving suit by the kiosk
+	p.lights.append([Vector3(10.7, 2.6, 34.2), Color(1.0, 0.82, 0.55), 4.0, 0.5, false])

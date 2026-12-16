@@ -23,6 +23,8 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	# (1.33.1 polish) the back rooms' own things
 	"elecabinet": Vector3(3.0, 2.72, 0.87), "cabledrum": Vector3(1.35, 1.6, 2.11), "signaldesk": Vector3(3.4, 2.14, 2.11),
 	"worklamp": Vector3(0.76, 1.9, 0.73),
+	# (1.35.0 polish)
+	"transformer": Vector3(2.65, 2.30, 1.80), "toolcart": Vector3(1.34, 1.25, 0.71), "sacks": Vector3(1.98, 1.30, 1.67),
 }
 const STOPS := [Vector3(-6, 0, -6), Vector3(36, 0, -6)] # the shuttle's two stops (the North Platform's track, the Turbine Hall's spur)
 const TUBE := Color(0.86, 0.95, 1.0) # fluorescent tubes
@@ -112,6 +114,7 @@ static func def() -> Dictionary:
 	_signal_room(p, steel, green)
 	_turbine_hall(p, steel, yellow, concrete)
 	_voids(p, concrete_dark)
+	_polish_135(p)
 
 	var kit := {
 		"key": "metro", "models": MD, "wonder": Arsenal.CRYO,
@@ -522,3 +525,19 @@ static func _voids(p: ZKit.Plan, concrete_dark: Color) -> void:
 			Vector3(0, 4.0, -24.0), Vector3(36, 4.0, -38.0), Vector3(50, 4.0, -12.0), Vector3(50, 4.0, 10.0)]:
 		p.lights.append([at, SODIUM, 14.0, 0.35, false])
 		p.lit.append([at + Vector3(0, 0.3, 0), Vector3(0.18, 0.18, 0.18), SODIUM, 2.0])
+
+
+## (1.35.0) The back rooms the tours still showed bare: the substation's transformer, the gangers' tool carts, freight waiting by
+## the lift, the signal room's spare cabinet. Against the walls and in the corners: the loops stay open.
+static func _polish_135(p: ZKit.Plan) -> void:
+	_m(p, "transformer", Vector3(-43.6, 0, -21.6), 90.0)
+	p.signs.append([Vector3(-42.4, 1.6, -21.6), 90.0, "DANGER 11 kV", 0.6, Color(0.85, 0.75, 0.2)])
+	_m(p, "cabledrum", Vector3(-44.8, 0, -28.4), 0.0)
+	_m(p, "toolcart", Vector3(-38.9, 0, 1.0), 90.0, true, 1.3) # the west tunnel
+	_m(p, "toolcart", Vector3(-20.0, 0, 16.9), 90.0, true, 1.3) # the south tunnel, by its wall
+	_m(p, "sacks", Vector3(44.6, 0, -28.6), 0.0) # freight by the lift
+	_m(p, "sacks", Vector3(44.6, 0, -20.4), 90.0)
+	_m(p, "toolcart", Vector3(28.4, 0, -4.0), 90.0, true, 1.3)
+	_m(p, "elecabinet", Vector3(25.56, 0, 19.0), 90.0) # signal control's relay cabinet, on the east wall
+	p.lit.append([Vector3(25.11, 1.9, 19.0), Vector3(0.01, 0.04, 2.4), Color(0.3, 1.0, 0.5), 1.2])
+	_work_lamp(p, Vector3(14.2, 0, 9.2))
