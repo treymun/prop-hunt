@@ -1530,6 +1530,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 		fight._medal.rpc_id(by.peer_id, "You put the big one down" if big else "", _pay(by, n if not big else 500))
 	if big:
 		boss = 0
+		fight._call.rpc("vo_zz_boss_dead", "") # (1.33.1) its own line when it falls
 		for q: Beast in beasts.values():
 			if ZombieBody.is_boss(q.kind):
 				boss = maxi(ceili(100.0 * q.hp / q.most), 1)
@@ -1620,7 +1621,7 @@ func bashed(p: Node, eye: Vector3, way: Vector3) -> void:
 		if best.state == CLAW:
 			_turn_to(best, WALK)
 	_thud.rpc(best.id, way)
-	hurt(best.id, p, 130, false, best.at + Vector3.UP * 1.2, way, 0.45, Firefight.BY_BASH)
+	hurt(best.id, p, 150, false, best.at + Vector3.UP * 1.2, way, 0.45, Firefight.BY_BASH) # (1.33.1: 150, one cut kills through wave 2 as the knife did)
 
 
 func blast(pos: Vector3, by: Node) -> void:
@@ -2297,6 +2298,9 @@ func _draw_them(delta: float) -> void:
 		s.owed = 0.0
 
 
+var _scream_ms := 0 # (1.33.1) no sprinter screams again before this
+
+
 func _sounds(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or seen.is_empty():
@@ -2308,7 +2312,13 @@ func _sounds(delta: float) -> void:
 		var near := seen.values().filter(func(s: Seen) -> bool: return s.at.distance_to(eye) < 24.0 and not ZombieBody.is_boss(s.kind))
 		if not near.is_empty():
 			var s: Seen = near[randi() % near.size()]
-			Sfx.play_at(fight.game, "z_snarl" if s.wild or s.kind == ZombieBody.K.RUNNER or s.vel.length() > 4.8 else "z_groan", s.at + Vector3.UP * 1.5, randf_range(-5.0, 0.0), 5.0, true)
+			var fast := s.wild or s.kind == ZombieBody.K.RUNNER or s.vel.length() > 4.8
+			var now := Time.get_ticks_msec()
+			if fast and now > _scream_ms and randf() < 0.3: # (1.33.1) a sprinter's scream as it comes on, now and then (not every groan)
+				_scream_ms = now + randi_range(5000, 9000)
+				Sfx.play_at(fight.game, "z_scream", s.at + Vector3.UP * 1.5, randf_range(-6.0, -2.0), 6.0, true)
+			else:
+				Sfx.play_at(fight.game, "z_snarl" if fast else "z_groan", s.at + Vector3.UP * 1.5, randf_range(-5.0, 0.0), 5.0, true)
 	for s: Seen in seen.values():
 		if not ZombieBody.is_boss(s.kind) or s.up < 1.0:
 			continue
@@ -2456,7 +2466,7 @@ func _frenzy_on(n: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _exfil_open() -> void:
-	Sfx.play_voice(fight.game, "vo_exfil", 1.2)
+	Sfx.play_voice(fight.game, "vo_zz_exfil", 1.2) # (1.33.1: the Zombies announcer's own lines, not the 1.32 ones)
 	if fight.game.hud:
 		fight.game.hud.fight.banner("The pickup is here: all of you at it when the pause ends, and you get out", Color(0.95, 0.3, 0.2))
 
@@ -2464,13 +2474,14 @@ func _exfil_open() -> void:
 @rpc("authority", "call_local", "reliable")
 func _hold_on() -> void:
 	Sfx.play_ui(fight.game, "wave_start", -3.0)
+	Sfx.play_voice(fight.game, "vo_zz_exfil_go", 0.6)
 	if fight.game.hud:
 		fight.game.hud.fight.banner("Hold out for %d seconds!" % roundi(EXFIL_HOLD), UiTheme.RED)
 
 
 @rpc("authority", "call_local", "reliable")
 func _out() -> void:
-	Sfx.play_voice(fight.game, "vo_escaped", 0.4)
+	Sfx.play_voice(fight.game, "vo_zz_escaped", 0.4)
 
 
 ## The pickup's flare: a red light that sputters on the floor while it waits and while they hold out there.

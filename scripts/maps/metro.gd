@@ -20,6 +20,9 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"turret": Vector3(1.8, 1.4, 1.38), "fuse": Vector3(0.34, 0.27, 0.2), "motor": Vector3(0.3, 0.14, 0.19),
 	"newsstand": Vector3(2.18, 2.5, 2.49), "pipes": Vector3(3.07, 2.6, 0.6), "console": Vector3(2.6, 1.02, 0.77),
 	"switch": Vector3(0.85, 1.3, 2.97), "ticketmachine": Vector3(0.78, 1.9, 0.8), "barrels": Vector3(1.3, 1.0, 1.3),
+	# (1.33.1 polish) the back rooms' own things
+	"elecabinet": Vector3(3.0, 2.72, 0.87), "cabledrum": Vector3(1.35, 1.6, 2.11), "signaldesk": Vector3(3.4, 2.14, 2.11),
+	"worklamp": Vector3(0.76, 1.9, 0.73),
 }
 const STOPS := [Vector3(-6, 0, -6), Vector3(36, 0, -6)] # the shuttle's two stops (the North Platform's track, the Turbine Hall's spur)
 const TUBE := Color(0.86, 0.95, 1.0) # fluorescent tubes
@@ -441,6 +444,11 @@ static func _tunnels(p: ZKit.Plan, steel: Color, concrete: Color, yellow: Color)
 	for x in range(0, 6):
 		p.marks.append([Rect2(-39.6 + x * 1.0, -5.8, 0.08, 3.6), Color(0.1, 0.1, 0.1)])
 	p.signs.append([Vector3(-34.17, 2.4, -8.5), 270.0, "DANGER - STEAM", 0.9, Color(0.75, 0.08, 0.05)])
+	# (1.33.1) the crews' kit left where they dropped it: cable drums, work lights still burning
+	_m(p, "cabledrum", Vector3(-31.0, 0, 17.15), 90.0)
+	_m(p, "cabledrum", Vector3(-34.85, 0, -10.5), 0.0)
+	for at: Vector3 in [Vector3(-16.0, 0, 17.1), Vector3(-38.9, 0, -12.5), Vector3(-28.0, 0, 12.75)]:
+		_work_lamp(p, at)
 
 
 ## The Substation: breaker cabinets, the first of the two main breakers, a turret motor on a shelf.
@@ -455,6 +463,16 @@ static func _substation(p: ZKit.Plan, steel: Color, yellow: Color) -> void:
 	_cage_lamp(p, Vector3(-46.0, 2.9, -27.0), Vector3(1, 0, 0))
 	p.signs.append([Vector3(-45.8, 2.5, -20.0), 90.0, "MAIN BREAKER 1", 0.9, Color(0.85, 0.75, 0.2)])
 	p.marks.append([Rect2(-46.0, -21.2, 1.6, 2.4), yellow])
+	_m(p, "elecabinet", Vector3(-35.0, 0, -29.39), 180.0) # (1.33.1) the switchgear along the north wall
+	p.lit.append([Vector3(-35.0, 1.9, -28.94), Vector3(2.4, 0.04, 0.01), Color(1.0, 0.45, 0.15), 1.2]) # (its lamps glow)
+	_work_lamp(p, Vector3(-34.4, 0, -17.0))
+
+
+## (1.33.1) A builder's work light on its tripod, still burning.
+static func _work_lamp(p: ZKit.Plan, at: Vector3) -> void:
+	_m(p, "worklamp", at, 0.0)
+	p.lit.append([at + Vector3(0, 1.78, -0.1), Vector3(0.6, 0.18, 0.04), Color(1.0, 0.95, 0.8), 2.0])
+	p.lights.append([at + Vector3(0, 1.7, -0.6), Color(1.0, 0.9, 0.72), 8.0, 0.85, false])
 
 
 ## Signal Control: the desk under the track diagram, the Static Soda, a gun barrel on a shelf.
@@ -469,6 +487,8 @@ static func _signal_room(p: ZKit.Plan, steel: Color, green: Color) -> void:
 	for x: float in [16.0, 22.0]:
 		_tube(p, Vector3(x, H - 0.2, 15.0), false, 8.0, 0.5)
 	p.signs.append([Vector3(18.0, 3.55, 21.8), 180.0, "SIGNAL CONTROL - LINE 9", 1.1, Color(0.85, 0.82, 0.72)])
+	_m(p, "signaldesk", Vector3(24.77, 0, 18.6), 90.0) # (1.33.1) the dispatcher's desk, his chair pushed back
+	p.lights.append([Vector3(23.6, 1.8, 18.6), Color(0.6, 0.9, 0.8), 4.0, 0.35, false]) # (its panel's glow)
 
 
 ## The Turbine Hall: the turbine (the reactor's heart), the second breaker, the freight lift's cage and its console, the spur.

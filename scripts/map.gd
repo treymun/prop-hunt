@@ -316,6 +316,8 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	for bm in d.get("beams", []):
 		_visual_box(map, bm[0], bm[1], bm[2], str(bm[3]) if bm.size() > 3 else "metal")
 
+	for pl in d.get("plumes", []): # (1.33.1) [at, "smoke" | "leaves", box half size]: a slow endless drift
+		_plume(map, pl[0], str(pl[1]), pl[2] if pl.size() > 2 else Vector3(0.5, 0.2, 0.5))
 	for l in d.get("lights", []):
 		var light := OmniLight3D.new()
 		light.position = l[0]
@@ -1727,6 +1729,28 @@ static func _checker(map: Node3D, rect: Rect2, tile: float, color_a: Color, colo
 
 ## Baseboards and wainscot on both faces of every wall, plus the inner faces of the
 ## outer shell and a dark cap along the wall tops. Called when a map defines wainscot_color.
+## (1.33.1) A never-ending drift that is part of the map: a chimney's smoke going up and bending in the wind, or autumn leaves
+## coming down out of the trees. Same count on Low, Medium and High ("exact"); it hides nobody (smoke up high, leaves tiny).
+static func _plume(map: Node3D, at: Vector3, kind: String, box: Vector3) -> void:
+	var o: Dictionary
+	if kind == "leaves":
+		o = {"amount": 26, "exact": true, "life": 7.0, "dir": Vector3.DOWN, "spread": 30.0, "vel": Vector2(0.3, 0.7),
+			"grav": Vector3(0.35, -0.25, 0.12), "damp": 0.2, "scale": Vector2(0.07, 0.12), "box": box, "spin": 220.0,
+			"ramp": [Color(0.85, 0.42, 0.12, 0.0), Color(0.82, 0.4, 0.1, 1.0), Color(0.7, 0.3, 0.08, 1.0), Color(0.6, 0.28, 0.1, 0.0)]}
+	else:
+		o = {"amount": 22, "exact": true, "life": 6.0, "dir": Vector3.UP, "spread": 12.0, "vel": Vector2(0.8, 1.3),
+			"grav": Vector3(0.45, 0.12, 0.15), "damp": 0.1, "scale": Vector2(0.7, 1.1), "grow": Vector2(0.6, 3.2), "box": box,
+			"spin": 15.0, "ramp": [Color(0.62, 0.6, 0.58, 0.0), Color(0.6, 0.58, 0.56, 0.42), Color(0.7, 0.68, 0.66, 0.0)]}
+	var p := Fx.emit(map, at, Fx.quad("smoke"), o)
+	if p == null:
+		return
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.preprocess = float(o["life"]) # (already drifting when the round starts)
+	p.remove_from_group("drifts")
+	p.restart()
+
+
 static func _wall_trim(map: Node3D, d: Dictionary) -> void:
 	var wall_h: float = d["wall_h"]
 	var half: float = d["half"]

@@ -53,6 +53,9 @@ const SWAP_DOWN := 0.14
 const SWAP_UP := 0.34
 const INSPECT_TIME := 3.1
 const WATCH_TIME := 2.7
+const DRINK_TIME := 2.5 # (1.33.1) a drink from the machine: as long as its sound
+const DRINK_ROLL := 0.45
+const BOTTLE_IN_HAND := Vector3(0.0, 0.087, -0.054) # where a held ball sits in the hand (HandPoses.GRIP "ball_left")
 const EASE_STEP := 1.0 / 240.0
 
 ## Keyed moves: [seconds, metres, degrees]. Between the keys it runs along a smooth curve.
@@ -168,6 +171,7 @@ var lamp := false # the torch is on: some of its light comes back from the room
 var day := true # a soft light from the upper left gives the hands their shape: rooms are lit evenly from all round
 
 var arms: ViewArms = null
+var _bottle: Node3D = null # (1.33.1) the drink in the left hand
 var guns: Array[Node3D] = []
 var cases: Array = [] # [seconds until it comes out, kind]: player.gd draws them
 var _out := -1 # the gun that is really in the hands now
@@ -441,6 +445,68 @@ func throw() -> void:
 	_throw = 0.0
 
 
+## (1.33.1) The bottle from a drinks machine: the gun goes down, the left hand brings it up and it goes down in one.
+func drink(ink: Color) -> void:
+	_stop_act()
+	_shells = 0.0
+	_act = "drink"
+	_act_t = 0.0
+	if arms == null:
+		return
+	if _bottle == null:
+		_bottle = _make_bottle()
+		arms.add_child(_bottle)
+		through_lens(_bottle)
+		_own_layer(_bottle)
+	var glass := (_bottle.get_child(0) as MeshInstance3D).material_override as Material
+	if glass is BaseMaterial3D:
+		(glass as BaseMaterial3D).albedo_color = ink.darkened(0.35)
+		(glass as BaseMaterial3D).emission = ink * 0.35
+	elif glass is ShaderMaterial:
+		(glass as ShaderMaterial).set_shader_parameter("albedo", ink.darkened(0.35))
+
+
+## A glass soda bottle (its axis +Y, its middle at the origin): the glass in the drink's colour, a paper label, a crown cap.
+static func _make_bottle() -> Node3D:
+	var b := Node3D.new()
+	b.name = "Bottle"
+	b.visible = false
+	var glass := StandardMaterial3D.new()
+	glass.roughness = 0.06
+	glass.metallic_specular = 0.9
+	glass.emission_enabled = true
+	glass.rim_enabled = true
+	glass.rim = 0.6
+	var parts := [
+		[CylinderMesh.new(), 0.03, 0.03, 0.11, Vector3(0, -0.01, 0), glass],
+		[CylinderMesh.new(), 0.011, 0.03, 0.045, Vector3(0, 0.0675, 0), glass],
+		[CylinderMesh.new(), 0.0105, 0.0105, 0.03, Vector3(0, 0.105, 0), glass],
+	]
+	var label := StandardMaterial3D.new()
+	label.albedo_color = Color(0.93, 0.9, 0.8)
+	label.roughness = 0.7
+	var cap := StandardMaterial3D.new()
+	cap.albedo_color = Color(0.75, 0.72, 0.66)
+	cap.metallic = 0.9
+	cap.roughness = 0.3
+	parts.append([CylinderMesh.new(), 0.0308, 0.0308, 0.045, Vector3(0, -0.012, 0), label])
+	parts.append([CylinderMesh.new(), 0.0125, 0.0125, 0.009, Vector3(0, 0.124, 0), cap])
+	for pt: Array in parts:
+		var m := pt[0] as CylinderMesh
+		m.top_radius = float(pt[1])
+		m.bottom_radius = float(pt[2])
+		m.height = float(pt[3])
+		m.radial_segments = 20
+		m.rings = 1
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.position = pt[4]
+		mi.material_override = pt[5]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(mi)
+	return b
+
+
 ## A blow with the gun (the shooter modes).
 func bash() -> void:
 	_stop_act()
@@ -491,6 +557,8 @@ func _stop_act() -> void:
 			m.visible = false
 	_act = ""
 	_act_t = 0.0
+	if _bottle != null:
+		_bottle.visible = false
 
 
 func _finish_swap() -> void:
@@ -666,8 +734,8 @@ func _steps(delta: float) -> void:
 func _advance(delta: float) -> void:
 	if _act != "":
 		_act_t += delta * (_pace if _act == "reload" else 1.0)
-		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME, "shells": 60.0}[_act]
-		if _act != "reload" and _act != "shells" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
+		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME, "shells": 60.0, "drink": DRINK_TIME}[_act]
+		if _act != "reload" and _act != "shells" and _act != "drink" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
 			_act_t = maxf(_act_t, ends - 0.35) # something better to do
 		if _act_t >= ends:
 			if _act == "reload":
@@ -726,6 +794,9 @@ func _action() -> Array:
 			moves.append(_key(INSPECT, _act_t))
 		"watch":
 			moves.append(_key(WATCH, _act_t))
+		"drink": # (the gun goes down and away while the other hand drinks)
+			var d := smoothstep(0.0, 0.32, _act_t) * (1.0 - smoothstep(DRINK_TIME - 0.45, DRINK_TIME - 0.05, _act_t))
+			moves.append([Vector3(0.06, -0.17, 0.07) * d, Vector3(-32.0, -18.0, 28.0) * d])
 	if _shells > 0.0:
 		var sh := smoothstep(0.0, 1.0, _shells)
 		var push := _bump(fposmod(_shell_t, _shell_time) / _shell_time, 0.66, 0.20) * float(_act == "shells")
@@ -786,6 +857,8 @@ func _hands(g: Node3D) -> void:
 		bend_l = _shell_hand(at)
 	elif _act == "watch":
 		bend_l = _watch_hand()
+	elif _act == "drink":
+		bend_l = _drink_hand()
 	if _throw >= 0.0:
 		bend_l = 1.0
 	arms.grenade(_throw)
@@ -884,6 +957,25 @@ func _shell_hand(at: Transform3D) -> float:
 	_mags[SHOTGUN].transform = m
 	arms.move_hand(0, m * grip, HunterBody.fingers("shell_left"), on)
 	return lerpf(0.62, 0.75, on)
+
+
+## (1.33.1) The left hand brings the bottle up from below and tips it back into the mouth, then drops it out of sight.
+func _drink_hand() -> float:
+	var t := _act_t
+	var by := smoothstep(0.05, 0.45, t) * (1.0 - smoothstep(DRINK_TIME - 0.5, DRINK_TIME - 0.12, t))
+	var tip := smoothstep(0.5, 0.95, t) * (1.0 - smoothstep(DRINK_TIME - 0.75, DRINK_TIME - 0.4, t))
+	var grip := Transform3D(Basis(Vector3.BACK, -PI * 0.5), BOTTLE_IN_HAND) # the bottle in the hand's own space
+	# the bottle first (where it is and which way its neck points), then the hand round it
+	var held := HunterBody.hand_basis(Vector3(0.55, 0.15, -0.82), Vector3(-0.85, 0.25, -0.45)) * grip.basis # (upright, low)
+	var neck := held.y.normalized().lerp(Vector3(0.08, -0.5, 0.86).normalized(), tip).normalized() # (tipped up into the mouth)
+	var b := Basis(neck, PI * DRINK_ROLL * tip) * Basis(Quaternion(held.y.normalized(), neck)) * held # (the hand rolls under it)
+	var c := Vector3(-0.09, -0.19, -0.36).lerp(Vector3(-0.01, -0.05, -0.2), smoothstep(0.0, 1.0, tip))
+	c.y += sin(t * 9.0) * 0.0015 * tip # (a swallow or two)
+	arms.move_hand(0, Transform3D(b, c) * grip.affine_inverse(), HunterBody.fingers("ball_left"), by)
+	if _bottle != null:
+		_bottle.visible = by > 0.04
+		_bottle.transform = arms.left() * grip
+	return lerpf(0.62, 0.2, by)
 
 
 ## The left wrist comes up in front of the eyes.

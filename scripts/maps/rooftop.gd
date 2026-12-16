@@ -15,6 +15,7 @@ const MD := "res://assets/maps/rooftop/" # the roof's own models (Tripo, 1.33.0)
 const SIZE := { # each as made: width, height, depth (its front to -z)
 	"hvac": Vector3(4.0, 1.81, 1.51), "watertank": Vector3(3.04, 7.0, 2.98), "antenna": Vector3(2.83, 9.0, 2.8),
 	"sofa": Vector3(3.2, 0.98, 2.49), "bar": Vector3(4.12, 1.5, 1.25), "planter": Vector3(1.64, 2.6, 1.61), "vent": Vector3(1.79, 2.0, 1.85),
+	"windsock": Vector3(3.8, 4.0, 1.34), # (1.33.1 polish)
 }
 const STEEL := Color(0.3, 0.32, 0.34)
 const GOLD := Color(1.0, 0.78, 0.5)
@@ -50,6 +51,7 @@ static func def() -> Dictionary:
 	_plant_room(p)
 	_crane(p)
 	_skyline(p)
+	_polish(p)
 
 	var pairs := [[Vector3(-30, 1, -24.0), Vector3(30, 1, 24.0)], [Vector3(30, 1, -24.0), Vector3(-30, 1, 24.0)],
 		[Vector3(0, 1, -27.0), Vector3(0, 1, 27.0)]]
@@ -98,6 +100,9 @@ static func def() -> Dictionary:
 			[hvac_deck, "HVAC Deck", U - 0.3, 30.0], [hvac_deck, "Plant Room", -1.0, U - 0.3], [yard, "Water Tower Yard", -1.0, 30.0],
 			[garden, "Sky Garden", -1.0, U - 0.3], [catwalk, "Crane Catwalk", U - 0.3, 30.0],
 			[north, "North Terrace", -1.0, 30.0], [south, "South Terrace", -1.0, 30.0],
+			# (1.33.1) the corners had no names of their own ("the roof")
+			[Rect2(-33.75, -33.75, 18.75, 14.75), "Beacon Corner", -1.0, 30.0], [Rect2(15, -33.75, 18.75, 14.75), "Catwalk Stairs", -1.0, 30.0],
+			[Rect2(-33.75, 19, 18.75, 14.75), "Meridian Sign", -1.0, 30.0], [Rect2(15, 19, 18.75, 14.75), "Crane Base", -1.0, 30.0],
 		],
 	}
 
@@ -307,8 +312,38 @@ static func _plant_room(p: ZKit.Plan) -> void:
 		p.beams.append([Vector3(0, U - 0.6, z), Vector3(29.0, 0.3, 0.3), pipe])
 	p.beams.append([Vector3(-12.0, U - 0.9, 26.0), Vector3(0.24, 0.24, 13.0), Color(0.3, 0.55, 0.35)])
 	for x: float in [-8.0, 0.0, 8.0]:
-		p.hang.append([Vector3(x, U - 0.9, 26.0), Color(0.95, 0.9, 0.75), 7.0, 0.45, U - 0.24])
+		p.hang.append([Vector3(x, U - 0.9, 26.0), Color(0.95, 0.9, 0.75), 8.0, 0.75, U - 0.24]) # (1.33.1: 0.45 left it flat and dark)
+	# (1.33.1) gauges and warning lamps on the boiler, a warm glow off it
+	for k in 3:
+		p.lit.append([Vector3(-11.0 + k * 1.5, 1.6, 30.58), Vector3(0.36, 0.36, 0.02), Color(0.95, 0.92, 0.8), 0.9])
+	p.lit.append([Vector3(-7.4, 1.95, 30.58), Vector3(0.14, 0.14, 0.02), Color(1.0, 0.3, 0.1), 2.4])
+	p.lights.append([Vector3(-9.5, 1.2, 29.6), Color(1.0, 0.55, 0.25), 5.0, 0.5, false])
 	_tag(p, Vector3(-9.5, 1.6, 30.58), 180.0, "PLANT ROOM - HOT", 1.2, Color(0.75, 0.2, 0.16))
+
+
+## (1.33.1 polish) The roof's own life: the lounge's roof a dark membrane, not glaring white; a windsock on the helipad; an
+## aviation beacon in the north-west corner; the tower's lit name on its frame in the south-west corner, its back to the city.
+static func _polish(p: ZKit.Plan) -> void:
+	p.marks.append([Rect2(-14.9, -33.65, 29.8, 14.55), Color(0.3, 0.3, 0.3), U + 0.012, "concrete"])
+	p.marks.append([Rect2(-14.9, 19.1, 29.8, 14.55), Color(0.34, 0.35, 0.36), U + 0.012, "concrete"]) # (the HVAC Deck's too)
+	_m(p, "windsock", Vector3(7.9, PAD, -7.9), 225.0, false)
+	p.barriers.append([Vector3(7.9, PAD + 2.0, -7.9), Vector3(0.3, 4.0, 0.3)])
+	p.lights.append([Vector3(7.9, PAD + 4.3, -7.9), Color(1.0, 0.2, 0.15), 4.0, 0.4, false])
+	# the beacon: a lattice mast, its red light blinking at the top (lit: it shows on every setting)
+	_box(p, Vector3(-31.5, 0, -31.5), Vector3(1.2, 0.5, 1.2), Color(0.4, 0.4, 0.4), "concrete")
+	p.beams.append([Vector3(-31.5, 4.5, -31.5), Vector3(0.18, 8.0, 0.18), Color(0.85, 0.2, 0.15)])
+	for y: float in [2.0, 4.0, 6.0]:
+		p.beams.append([Vector3(-31.5, y, -31.5), Vector3(0.6, 0.06, 0.06), Color(0.9, 0.9, 0.88)])
+	p.lit.append([Vector3(-31.5, 8.7, -31.5), Vector3(0.4, 0.4, 0.4), Color(1.0, 0.15, 0.1), 3.0])
+	p.barriers.append([Vector3(-31.5, 4.0, -31.5), Vector3(1.2, 8.0, 1.2)])
+	# the tower's name on its steel frame along the west edge, lit gold (over the parapet: nothing to hide behind)
+	for z: float in [21.5, 31.5]:
+		p.beams.append([Vector3(-33.62, 3.0, z), Vector3(0.12, 6.0, 0.12), STEEL])
+	for y: float in [2.6, 5.4]:
+		p.beams.append([Vector3(-33.62, y, 26.5), Vector3(0.1, 0.1, 10.4), STEEL])
+	p.lit.append([Vector3(-33.7, 4.0, 26.5), Vector3(0.03, 2.4, 10.0), Color(1.0, 0.82, 0.5), 1.4])
+	_tag(p, Vector3(-33.66, 4.0, 26.5), 90.0, "THE MERIDIAN", 3.2, Color(0.08, 0.1, 0.16))
+	p.lights.append([Vector3(-31.8, 4.0, 26.5), GOLD, 9.0, 0.6, false])
 
 
 ## The tower crane over the south-east corner (out of reach): a lattice mast, its cab and its jib over the roof.

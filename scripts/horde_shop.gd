@@ -486,7 +486,7 @@ func _buy(kind: int, i: int) -> void:
 				p.health = p.max_health
 	if kind != DOOR:
 		print("[PH] horde: %s buys %s" % [p.display_name, o[1]])
-	_sold.rpc(kind, i)
+	_sold.rpc(kind, i, p.peer_id)
 
 
 ## The gun in the hands goes into the forge. Who has another gun holds that one meanwhile; who has only this one keeps it in
@@ -778,7 +778,7 @@ func _took(id: int, who: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _sold(kind: int, i: int) -> void:
+func _sold(kind: int, i: int, who := 0) -> void:
 	var game: Node = horde.fight.game
 	var at: Vector3 = (_plan()[i][0] as Vector3) + Vector3.UP if kind == DOOR else (_things[i][1] as Vector3) + Vector3.UP * (1.0 if kind != GUN else 0.0)
 	match kind:
@@ -799,8 +799,16 @@ func _sold(kind: int, i: int) -> void:
 			if _fx.has(i):
 				(_fx[i] as MachineFx).bought()
 			_hush(0.5)
-			var tune := "sting_" + Perks.key(clampi(int(_things[i][0]) - HordePlan.DRINK, 0, Perks.COUNT - 1))
+			var n := clampi(int(_things[i][0]) - HordePlan.DRINK, 0, Perks.COUNT - 1)
+			var tune := "sting_" + Perks.key(n)
 			get_tree().create_timer(1.2).timeout.connect(func() -> void: Sfx.play_at(game, tune, at, -2.0, 5.0))
+			var me: Node = game.local_player()
+			if who != 0 and me != null and me.peer_id == who: # (1.33.1) the bottle in your own hand, gone in one, then the burp
+				if me.hands != null:
+					me.hands.drink(Perks.LIST[n][3])
+				if me.gunner != null: # (no shooting with the bottle at your lips: the gun is down)
+					me.gunner.hold_fire(ViewGun.DRINK_TIME - 0.25)
+				get_tree().create_timer(ViewGun.DRINK_TIME + 0.1).timeout.connect(func() -> void: Sfx.play_ui(game, "burp", -3.0))
 
 
 # ------------------------------------------------------------------ every screen: building it

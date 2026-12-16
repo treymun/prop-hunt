@@ -23,6 +23,9 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"prism": Vector3(0.47, 0.4, 0.33), "radio": Vector3(0.9, 0.53, 0.89), "rowboat": Vector3(3.6, 0.64, 1.46),
 	"shield": Vector3(0.74, 1.0, 0.41), "stall": Vector3(4.2, 5.56, 5.16), "traps": Vector3(2.07, 1.41, 1.14),
 	"wheelhouse": Vector3(4.0, 5.5, 9.12),
+	# (1.33.1 polish) the dark rooms' own things
+	"fishcrates": Vector3(1.3, 1.5, 1.09), "cargonet": Vector3(2.6, 2.22, 3.16), "keeperdesk": Vector3(1.5, 1.82, 1.53),
+	"anchor": Vector3(2.6, 0.76, 3.07),
 }
 const STOPS := [Vector3(27.5, DECK, -27.0), Vector3(4.0, TOP, -38.8)] # the pulley lift's two stops (the hold's deck, the lamp's balcony)
 const SODIUM := Color(1.0, 0.7, 0.38) # the pier's lamps
@@ -349,12 +352,16 @@ static func _cannery(p: ZKit.Plan, iron: Color, boards_dark: Color, teal: Color)
 	p.blocks.append({"r": Vector4(-20.0, 35.3, 1.8, 0.8), "h": 0.9, "color": boards_dark, "mat": "wood"}) # a bench (a prism on it)
 	for x: float in [-32.0, -25.0, -18.0]:
 		for z: float in [10.0, 20.0, 30.0]:
-			_shade(p, Vector3(x, HC - 1.4, z), 11.0, 0.55)
+			_shade(p, Vector3(x, HC - 1.4, z), 11.0, 0.8) # (1.33.1: 0.55 left it murky)
 	p.signs.append([Vector3(-37.8, 4.6, 20.0), 90.0, "CALLOWAY & SONS - CANNERY No. 3", 1.4, Color(0.85, 0.78, 0.6)])
 	p.signs.append([Vector3(-37.8, 2.6, 24.0), 90.0, "GENERATOR", 0.8, Color(0.9, 0.75, 0.2)])
 	p.panels.append([Vector3(-37.84, 1.2, 20.0), Vector3(0.04, 0.12, 32.0), teal, "painted"])
 	p.marks.append([Rect2(-38.0, 22.8, 1.4, 2.4), Color(0.86, 0.66, 0.1)])
 	p.marks.append([Rect2(-29.0, 22.4, 8.0, 2.2), Color(0.2, 0.22, 0.2), 0.022, "painted_metal"]) # the drain between the lines
+	# (1.33.1) the day's catch stacked by the walls, waiting for the line
+	_m(p, "fishcrates", Vector3(-29.0, 0, 35.2), 180.0)
+	_m(p, "fishcrates", Vector3(-14.0, 0, 35.2), 180.0)
+	_m(p, "fishcrates", Vector3(-19.0, 0, 4.75), 0.0)
 
 
 ## The Boardwalk out to the lighthouse: lamp posts, the foghorn (the trap) at its narrow middle, benches, the crate.
@@ -389,6 +396,7 @@ static func _tidepools(p: ZKit.Plan, rock: Color, iron: Color) -> void:
 		p.marks.append([pool, Color(0.05, 0.1, 0.12), 0.024, "glass"])
 		p.marks.append([pool.grow(0.35), Color(0.16, 0.15, 0.12), 0.018, "dirt"])
 	_m(p, "rowboat", Vector3(-12.0, 0, -4.0), 30.0)
+	_m(p, "anchor", Vector3(-27.0, 0, -6.0), 30.0) # (1.33.1) an old anchor the tide left
 	_m(p, "traps", Vector3(-35.6, 0, -17.0), 90.0)
 	for at: Vector3 in [Vector3(-36.6, 0, -1.5), Vector3(-8.0, 0, -30.8), Vector3(-36.6, 0, -26.0)]:
 		_post(p, at, 0.0, 0.75)
@@ -422,6 +430,8 @@ static func _tugboat(p: ZKit.Plan, _hull: Color, red: Color, iron: Color, boards
 	p.blocks.append({"r": Vector4(25.0, -30.2, 1.0, 0.8), "h": 0.9, "color": Color(0.32, 0.26, 0.18), "mat": "wood"})
 	p.lights.append([Vector3(27.5, DECK - 0.8, -27.0), Color(1.0, 0.8, 0.55), 7.0, 0.55, false])
 	p.lit.append([Vector3(27.5, DECK - 0.36, -27.0), Vector3(0.3, 0.06, 0.3), Color(1.0, 0.85, 0.6), 1.8])
+	_m(p, "cargonet", Vector3(29.2, 0, -26.0), 90.0) # (1.33.1) the cargo she never landed
+	p.lights.append([Vector3(25.0, 1.6, -29.0), Color(1.0, 0.7, 0.4), 5.0, 0.5, false]) # (a storm lantern on the crate)
 	p.signs.append([Vector3(27.5, 2.6, -22.7), 0.0, "CARGO", 0.8, Color(0.85, 0.82, 0.72)])
 	p.signs.append([Vector3(30.0, 1.4, -22.7), 0.0, "MARY CALLOWAY", 0.9, Color(0.85, 0.82, 0.72)])
 	# the yard: lamp posts, a crate of life rings (a part on it), lobster traps
@@ -480,6 +490,8 @@ static func _lighthouse(p: ZKit.Plan, iron: Color, red: Color, cream: Color) -> 
 	p.railings.append([Vector3(5.4, TOP, -39.8), Vector3(5.4, TOP, -37.6), iron])
 	for x: float in [-6.0, 6.0]: # nobody walks off the balcony along the boardwalk's walls into the sea
 		p.barriers.append([Vector3(x, (HW + 16.0) * 0.5, -35.0), Vector3(0.4, 16.0 - HW, 10.0)])
+	_m(p, "keeperdesk", Vector3(1.4, 0, -51.0), 180.0) # (1.33.1) the keeper's desk under the landing
+	p.lights.append([Vector3(1.4, 2.3, -50.6), Color(1.0, 0.78, 0.5), 6.0, 0.7, false]) # (its oil lamp)
 	# the lamp, the lens's charger, the lamp's switch (the kit puts the consoles there), a lamp for the room
 	p.solids.append([Vector3(-1.0, TOP + 0.1, -46.0), Vector3(2.0, 0.2, 2.0), Color(0.5, 0.42, 0.25), "metal"]) # its brass plinth
 	_m(p, "lamp", Vector3(-1.0, TOP + 0.2, -46.0), 0.0, true, 1.0, "BeamLamp")

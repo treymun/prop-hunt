@@ -2428,3 +2428,23 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   the smoke test had "6 maps" written in: they count 13 now, and the build's fair check covers every map.
 - The official server runs 1.33.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
   got the welcome and played into round 1 on the Warehouse, 0 errors.
+
+## 2026-12-16 - 1.33.1: the new maps' polish and Zombies closer to the classic games (Claude)
+The owner's queued order: a flavour pass over the seven new maps (Zombies maps laid out and dressed like the classic ones), then a
+heavy pass on Zombies towards Black Ops 1-3 (feel and mechanics only; names, models, voices and music stay our own).
+- **Maps.** Plaza: the bare outer walls are town houses (shopfronts, signs, balconies, chimneys, washing lines) and the walls between
+  the squares and streets are dressed; the Town Hall and the station have attics. Dockyard: the border is a see-through railing over
+  the bay: a moored ship and the next berth's crane, containers on the quays round the yard. Skyline: dark roof membranes, a windsock,
+  a beacon mast, the tower's lit name, names for the four corners. Sawmill: a gearbox model in the Wheelhouse, smoking chimneys,
+  falling leaves (`plumes` in a map's def: `MapBuilder._plume`, endless particles, the same on Low, Medium and High). Manor, Metro,
+  Harbor: their dark back rooms got their own models (wine racks, workbench, ossuary, candle stands; switchgear, cable drums, work
+  lights, the dispatcher's desk; fish crates, cargo net, keeper's desk, anchor) and more light. 15 Tripo models (batch 14).
+- **Zombies.** A drink from a machine: the gun goes down, the left hand brings up a bottle in the drink's colour and tips it back
+  (`ViewGun.drink`, `_drink_hand`), no shooting till it is down (`Gunner.hold_fire`), then a burp (`burp`, 3 takes). Every gain or
+  cost flies off the points on its own, yellow or red (`HordeHud._pops`; the centre "+N" is off in Zombies). The tally flashes
+  white-hot when a wave turns over. Sprinters scream now and then. The knife does 150 (one cut through wave 2). The 1.33.0
+  announcer lines that were never played now are: the boss falls, the way out, "Run", escaped, nobody leaves.
+- Checked: map check OK on maps 6-12 (the first runs found the Plaza's new shop signs inside the outer wall, a Skyline sign frame
+  with a hiding hole behind it, Sawmill signs behind a lintel and facing a wall); nav rebaked for 6-12, nav check OK; first-person
+  pictures of the drink (tools/view_preview.gd has "drink" now); a bot game on the Manor (tally, point pops) with no script errors.
+- Credits: Tripo 7,380 (batch 14: 675); ElevenLabs: the burps (about 33).

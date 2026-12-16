@@ -472,7 +472,7 @@ func _draw_medals() -> void:
 	var age: float = last[2]
 	var a := clampf((MEDAL_TIME - age) / 0.35, 0.0, 1.0)
 	var pop := 1.0 + 0.45 * pow(1.0 - clampf(age / 0.16, 0.0, 1.0), 2.0)
-	if int(last[1]) > 0:
+	if int(last[1]) > 0 and not (game.fight != null and game.fight.mode == PH.Mode.ZOMBIES): # (Zombies: by the points instead, HordeHud)
 		_text(c, "%+d" % int(last[1]), roundi(34 * pop), Color(UiTheme.FLUORO if int(last[1]) > 0 else UiTheme.RED, a), INK_LINE, true, 1)
 	var y := c.y + 28.0
 	for i in range(_medals.size() - 1, -1, -1):
