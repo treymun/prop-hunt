@@ -85,6 +85,7 @@ static func def() -> Dictionary:
 	_fountain_square(p, stone, iron)
 	_market(p, stone, iron)
 	_side_streets(p, stone, iron)
+	_town_edge(p, stone, iron)
 
 	ZKit.exact = false
 	return {
@@ -92,7 +93,7 @@ static func def() -> Dictionary:
 		"desc": "Bomb: a warm old town square. Fountain Square, the Clocktower Terrace over the Wine Cellar, the Market Courtyard.",
 		"modes": [PH.Mode.BOMB, PH.Mode.TDM, PH.Mode.ROOM],
 		"outside_name": "the old town",
-		"half": 38.0, "spot_half": 37.0, "levels": [0.0, TERRACE], "seed": 20261220, "wall_h": HH, "boundary_h": 14.0,
+		"half": 38.0, "spot_half": 37.0, "levels": [0.0, TERRACE], "seed": 20261220, "wall_h": HH, "boundary_h": HH, # (the house fronts along the edge stand over it)
 		"floor_color": cobble, "wall_color": WC,
 		"floor_mat": "block", "wall_mat": WM,
 		"wainscot_color": Color(0.6, 0.5, 0.4), "trim_color": Color(0.36, 0.26, 0.18), "trim_mat": "wood",
@@ -183,6 +184,166 @@ static func _front(p: ZKit.Plan, fx: float, face: float, z0: float, z1: float, h
 		var dz := (z0 + z1) * 0.5
 		p.panels.append([Vector3(fx, 1.2, dz), Vector3(0.08, 2.4, 1.3), sh.darkened(0.3), "wood"])
 		p.panels.append([Vector3(fx, 2.55, dz), Vector3(0.12, 0.3, 1.6), c.darkened(0.3), "block"])
+
+
+const SHOPS := ["BOULANGERIE", "PHARMACIE", "TABAC - PRESSE", "LIBRAIRIE", "FROMAGERIE", "QUINCAILLERIE", "BOUCHERIE", "HORLOGERIE"]
+const ROOF := Color(0.55, 0.27, 0.18) # the terracotta tiles
+
+
+## (1.33.1 polish) The town's edge: the map's own border was blank beige over the squares. Tall house fronts along every part a
+## player can see (the sites, the ends of the side streets, Station Road beside the station), each its own colour and height, a
+## shop on the ground floor, shutters, balconies, a tiled roof with chimneys; washing on lines between some of them.
+static func _town_edge(p: ZKit.Plan, stone: Color, iron: Color) -> void:
+	# [the wall's axis, where it is, from, to, its face (+1/-1), houses, first shop, the shop to leave out (the cafe)]
+	for e: Array in [["z", -38.0, -38.0, -6.0, 1.0, 3, 0, -99.0], ["x", -38.0, -38.0, -12.0, 1.0, 3, 3, -25.0],
+			["z", 38.0, -38.0, -6.0, -1.0, 3, 1, -99.0], ["x", -38.0, 12.0, 38.0, 1.0, 3, 5, -99.0],
+			["x", 38.0, -24.0, -12.0, -1.0, 1, 2, -99.0], ["x", 38.0, 12.0, 24.0, -1.0, 1, 6, -99.0],
+			["x", 38.0, -12.0, -7.0, -1.0, 1, 4, -99.0], ["x", 38.0, 7.0, 12.0, -1.0, 1, 7, -99.0]]:
+		var n: int = e[5]
+		for i in n:
+			var a: float = float(e[2]) + (float(e[3]) - float(e[2])) * i / n
+			var b: float = float(e[2]) + (float(e[3]) - float(e[2])) * (i + 1) / n
+			var k: int = int(e[6]) + i
+			var shop: String = "" if (a < float(e[7]) and b > float(e[7])) or b - a < 6.0 else SHOPS[k % SHOPS.size()]
+			# (from the outer wall's inner face: it is 0.5 thick)
+			_tall_front(p, e[0], float(e[1]) + float(e[4]) * 0.25, a, b, float(e[4]), HH + 1.4 + float((k * 5) % 4) * 0.8, k, shop, iron)
+	# the town's own walls between the streets and the squares (blank plaster too): house fronts on each side a player sees
+	var arch := [[31.0, 5.0, 4.4]]
+	for sd: float in [-1.0, 1.0]:
+		for f: float in [-1.0, 1.0]:
+			_dress(p, "z", sd * 12.0, 24.0, 38.0, f, HH, arch, 10 + int(sd + f + 2.0)) # Station Road and the side streets' ends
+			_dress(p, "x", -6.0, -24.0 if sd < 0 else 12.0, -12.0 if sd < 0 else 24.0, f, HH, [[sd * 18.0, 5.0, 4.4]], 14 + int(sd + f + 2.0)) # into the sites
+			_dress(p, "z", sd * 12.0, -26.0, -12.0, f, HH, [[-19.0, 3.2, 3.8]], 18 + int(sd + f + 2.0)) # the Town Hall Square
+		_dress(p, "z", sd * 12.0, -38.0, -26.0, sd, HH, [[-31.0, 2.4, ZKit.DOOR_TOP]], 22 + int(sd + 1.0), Color(0.84, 0.78, 0.66), [6.4]) # the Town Hall's sides
+	_dress(p, "x", -26.0, -12.0, 12.0, 1.0, HH, [[-6.0, 2.4, ZKit.DOOR_TOP], [0.0, 3.0, ZKit.DOOR_TOP], [6.0, 2.4, ZKit.DOOR_TOP]], 25,
+		Color(0.86, 0.8, 0.68), [6.6], 0.01) # its front
+	# the Town Hall's attic over its roof (the border showed above it), a clock in its gable
+	_edge_panel(p, "x", -38.0, 0.0, 1.0, 0.03, (TH + HH + 2.2) * 0.5, 24.0, HH + 2.2 - TH, Color(0.86, 0.8, 0.7), "block")
+	_edge_panel(p, "x", -38.0, 0.0, 1.0, 0.12, HH + 2.0, 24.6, 0.4, stone.darkened(0.2), "block")
+	for x: float in [-8.0, -4.0, 4.0, 8.0]:
+		_edge_panel(p, "x", -38.0, x, 1.0, 0.06, 8.0, 1.0, 1.8, Color(0.14, 0.16, 0.18), "glass")
+	_edge_panel(p, "x", -38.0, 0.0, 1.0, 0.07, 8.2, 2.2, 2.2, Color(0.9, 0.88, 0.8), "painted")
+	_edge_panel(p, "x", -38.0, 0.0, 1.0, 0.09, 8.2, 0.1, 0.9, Color(0.1, 0.1, 0.1), "metal") # its hands at ten to two
+	_edge_panel(p, "x", -38.0, -0.3, 1.0, 0.09, 8.35, 0.7, 0.1, Color(0.1, 0.1, 0.1), "metal")
+	# the station's attic over its front (the border's top showed above it)
+	p.panels.append([Vector3(0, 8.9, 37.68), Vector3(14.0, 1.8, 0.1), Color(0.78, 0.7, 0.56), "block"])
+	p.panels.append([Vector3(0, 9.85, 37.6), Vector3(14.6, 0.3, 0.3), stone.darkened(0.2), "block"])
+	# washing on lines strung along some fronts between their windows (high over everyone's heads)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4417
+	for line: Array in [["z", -38.0, 1.0, -34.0, -27.0], ["x", -38.0, 1.0, 28.0, 35.0], ["z", 38.0, -1.0, -20.0, -13.0], ["x", -38.0, 1.0, -36.0, -31.0]]:
+		var a0: float = line[3]
+		var a1: float = line[4]
+		_edge_panel(p, line[0], float(line[1]), (a0 + a1) * 0.5, float(line[2]), 1.1, 6.95, a1 - a0, 0.02, Color(0.85, 0.85, 0.8), "fabric", 0.02)
+		for t in range(1, 8):
+			var cloth: Color = [Color(0.92, 0.9, 0.85), Color(0.35, 0.45, 0.7), Color(0.8, 0.3, 0.28), Color(0.95, 0.85, 0.5)][rng.randi() % 4]
+			var tall := rng.randf_range(0.45, 0.8)
+			_edge_panel(p, line[0], float(line[1]), a0 + (a1 - a0) * t / 8.0, float(line[2]), 1.1, 6.95 - tall * 0.5, 0.55, tall, cloth, "fabric", 0.03)
+
+
+## House fronts on one face of a town wall (`axis` at `line`, from `a` to `b`, facing `face`), `h` high, round its `holes`
+## ([middle, width, top]: archways and doors): plaster in houses of their own colour, the cornice and its tiled eaves, shuttered
+## windows on the floors over the arches, flower boxes, a door here and there. `base`: where the wall's face is off its line.
+static func _dress(p: ZKit.Plan, axis: String, line: float, a: float, b: float, face: float, h: float, holes: Array, k: int,
+		tint := Color(0, 0, 0, 0), rows: Array = [5.3, 7.5], base := 0.15) -> void:
+	var n := maxi(int(round((b - a) / 7.0)), 1)
+	for i in n:
+		var a0 := a + (b - a) * i / n
+		var a1 := a + (b - a) * (i + 1) / n
+		var c: Color = tint if tint.a > 0.0 else PLASTER[(k * 3 + i * 5) % PLASTER.size()]
+		var sh: Color = SHUTTER[(k + i) % SHUTTER.size()]
+		# the plaster: full height where the wall is whole, over the top of each hole where it is not
+		var cuts: Array = []
+		for hole: Array in holes:
+			var h0: float = float(hole[0]) - float(hole[1]) * 0.5
+			var h1: float = float(hole[0]) + float(hole[1]) * 0.5
+			if h1 > a0 and h0 < a1:
+				cuts.append([maxf(h0, a0), minf(h1, a1), float(hole[2])])
+		cuts.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+		var at := a0
+		for cut: Array in cuts + [[a1, a1, 0.0]]:
+			if float(cut[0]) - at > 0.05:
+				_edge_panel(p, axis, line, (at + float(cut[0])) * 0.5, face, base + 0.02, h * 0.5, float(cut[0]) - at, h, c, "plaster")
+				_edge_panel(p, axis, line, (at + float(cut[0])) * 0.5, face, base + 0.08, 0.45, float(cut[0]) - at, 0.9, c.darkened(0.35), "block")
+				if float(cut[0]) - at >= 3.0 and (k + i) % 2 == 0 and holes.size() < 2: # a front door
+					_edge_panel(p, axis, line, (at + float(cut[0])) * 0.5, face, base + 0.06, 1.2, 1.2, 2.4, sh.darkened(0.3), "wood")
+			if float(cut[1]) > float(cut[0]):
+				_edge_panel(p, axis, line, (float(cut[0]) + float(cut[1])) * 0.5, face, base + 0.02, (float(cut[2]) + h) * 0.5,
+					float(cut[1]) - float(cut[0]), h - float(cut[2]), c, "plaster")
+			at = float(cut[1])
+		_edge_panel(p, axis, line, (a0 + a1) * 0.5, face, base + 0.12, h - 0.2, a1 - a0, 0.4, c.darkened(0.3), "block", 0.24) # the cornice
+		_edge_panel(p, axis, line, (a0 + a1) * 0.5, face, base + 0.2, h + 0.22, a1 - a0, 0.44, ROOF, "brick", 0.4) # the eaves
+		var wins := maxi(int((a1 - a0) / 3.0), 1)
+		for wi in wins:
+			var u := a0 + (a1 - a0) * (wi + 0.5) / wins
+			for y: float in rows:
+				var clear := true
+				for hole: Array in holes: # (no window over an arch's opening)
+					if absf(u - float(hole[0])) < float(hole[1]) * 0.5 + 0.8 and y - 0.85 < float(hole[2]) + 0.3:
+						clear = false
+				if not clear:
+					continue
+				_edge_panel(p, axis, line, u, face, base + 0.04, y, 0.9, 1.5, Color(0.12, 0.14, 0.16), "glass")
+				for sd: float in [-0.68, 0.68]:
+					_edge_panel(p, axis, line, u + sd, face, base + 0.06, y, 0.42, 1.5, sh, "wood")
+				_edge_panel(p, axis, line, u, face, base + 0.1, y - 0.85, 1.2, 0.12, c.darkened(0.3), "block", 0.18)
+				if (wi + i + k + int(y)) % 3 == 0:
+					_edge_panel(p, axis, line, u, face, base + 0.2, y - 0.7, 1.0, 0.28, Color(0.42, 0.26, 0.16), "wood", 0.28)
+					_edge_panel(p, axis, line, u, face, base + 0.22, y - 0.48, 0.95, 0.18, [Color(0.75, 0.2, 0.3), Color(0.9, 0.6, 0.2), Color(0.85, 0.85, 0.9)][(k + i) % 3], "fabric", 0.24)
+
+
+## A panel against the map's border on `axis` at `line`, its middle `u` along it, `out` m off it, facing `face`.
+static func _edge_panel(p: ZKit.Plan, axis: String, line: float, u: float, face: float, out: float, y: float, along: float, h: float,
+		c: Color, mat: String, thick := 0.04) -> void:
+	if axis == "z":
+		p.panels.append([Vector3(line + face * out, y, u), Vector3(thick, h, along), c, mat])
+	else:
+		p.panels.append([Vector3(u, y, line + face * out), Vector3(along, h, thick), c, mat])
+
+
+## One tall house front against the border from `a` to `b`: plaster, a shop (or a door) under a striped awning, three or four
+## floors of shuttered windows, a balcony, the cornice and its tiled roof, a chimney.
+static func _tall_front(p: ZKit.Plan, axis: String, line: float, a: float, b: float, face: float, h: float, k: int, shop: String,
+		iron: Color) -> void:
+	var c: Color = PLASTER[(k * 4 + 1) % PLASTER.size()]
+	var sh: Color = SHUTTER[k % SHUTTER.size()]
+	var w := b - a
+	var mid := (a + b) * 0.5
+	var inset := 0.02 if axis == "z" else 0.03
+	_edge_panel(p, axis, line, mid, face, inset, h * 0.5, w - 0.04, h, c, "plaster")
+	_edge_panel(p, axis, line, mid, face, 0.1, 0.5, w - 0.04, 1.0, c.darkened(0.35), "block") # the plinth
+	_edge_panel(p, axis, line, mid, face, 0.14, h - 0.2, w + 0.1, 0.4, c.darkened(0.3), "block", 0.28) # the cornice
+	_edge_panel(p, axis, line, mid, face, 0.25, h + 0.25, w + 0.1, 0.5, ROOF, "brick", 0.5) # the roof's tiled eaves
+	_edge_panel(p, axis, line, a + w * (0.25 + 0.5 * float(k % 2)), face, 0.45, h + 1.1, 0.9, 1.6, c.darkened(0.15), "brick", 0.9) # a chimney
+	_edge_panel(p, axis, line, mid, face, 0.2, 3.7, w - 0.6, 0.16, c.darkened(0.25), "block", 0.2) # the band over the ground floor
+	if shop != "": # the shopfront: its window, its door, a striped awning, its name
+		_edge_panel(p, axis, line, mid - 1.0, face, 0.07, 1.65, minf(w - 3.6, 5.0), 2.3, Color(0.1, 0.12, 0.14), "glass")
+		_edge_panel(p, axis, line, mid - 1.0, face, 0.09, 1.65, minf(w - 3.4, 5.2), 2.5, sh.darkened(0.2), "wood", 0.03)
+		_edge_panel(p, axis, line, mid + minf(w - 3.6, 5.0) * 0.5 + 0.2, face, 0.08, 1.2, 1.1, 2.4, sh.darkened(0.35), "wood")
+		for s in 5:
+			var stripe: Color = Color(0.92, 0.9, 0.84) if s % 2 == 0 else [Color(0.7, 0.18, 0.16), Color(0.2, 0.36, 0.55), Color(0.2, 0.45, 0.3)][k % 3]
+			_edge_panel(p, axis, line, mid - 1.0 + (s - 2) * minf(w - 3.0, 5.6) / 5.0, face, 0.6, 2.95, minf(w - 3.0, 5.6) / 5.0, 0.08, stripe, "fabric", 1.1)
+		var at := Vector3(line + face * 0.12, 3.35, mid) if axis == "z" else Vector3(mid, 3.35, line + face * 0.12)
+		var yaw := (90.0 if face > 0 else 270.0) if axis == "z" else (0.0 if face > 0 else 180.0)
+		_tag(p, at, yaw, shop, 1.3, Color(0.16, 0.18, 0.2))
+	elif w >= 6.0 or k % 2 == 0: # a front door
+		_edge_panel(p, axis, line, mid, face, 0.07, 1.2, 1.3, 2.4, sh.darkened(0.3), "wood")
+		_edge_panel(p, axis, line, mid, face, 0.12, 2.55, 1.6, 0.3, c.darkened(0.3), "block", 0.12)
+	var wins := maxi(int(w / 3.0), 1)
+	var rows: Array = [5.4, 8.0] if h < 11.4 else [5.4, 8.0, 10.6]
+	for wi in wins:
+		var u := a + w * (wi + 0.5) / wins
+		for y: float in rows:
+			_edge_panel(p, axis, line, u, face, 0.05, y, 0.9, 1.5, Color(0.12, 0.14, 0.16), "glass")
+			for sd: float in [-0.68, 0.68]:
+				_edge_panel(p, axis, line, u + sd, face, 0.07, y, 0.42, 1.5, sh, "wood")
+			_edge_panel(p, axis, line, u, face, 0.12, y - 0.85, 1.2, 0.12, c.darkened(0.3), "block", 0.2) # the sill
+			if y == 8.0 and (wi + k) % 2 == 0: # a balcony: its slab and its iron rail
+				_edge_panel(p, axis, line, u, face, 0.4, y - 0.8, 1.6, 0.1, c.darkened(0.3), "block", 0.75)
+				_edge_panel(p, axis, line, u, face, 0.76, y - 0.3, 1.6, 0.9, iron, "metal", 0.03)
+			elif (wi + k + int(y)) % 3 == 0: # a window box of flowers
+				_edge_panel(p, axis, line, u, face, 0.22, y - 0.7, 1.0, 0.28, Color(0.42, 0.26, 0.16), "wood", 0.3)
+				_edge_panel(p, axis, line, u, face, 0.24, y - 0.48, 0.95, 0.18, [Color(0.75, 0.2, 0.3), Color(0.9, 0.6, 0.2), Color(0.85, 0.85, 0.9)][k % 3], "fabric", 0.26)
 
 
 ## Station Road: the old railway station's front closes the south end; a bench, planters, the station clock.

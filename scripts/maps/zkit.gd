@@ -34,6 +34,7 @@ class Plan:
 	var trees: Array = []
 	var dressing: Array = []
 	var railings: Array = []
+	var plumes: Array = [] # (1.33.1) [at, "smoke" | "leaves", box]: see MapBuilder._plume
 	var panes: Array = []
 	var models: Array = [] # (1.33.0) the map's "models" rows
 	var barriers: Array = [] # ...and the invisible boxes that keep people out of them

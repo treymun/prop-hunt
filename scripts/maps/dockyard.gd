@@ -15,7 +15,7 @@ const WC := Color(0.66, 0.64, 0.6)
 const WM := "concrete"
 const MD := "res://assets/maps/dockyard/" # the yard's own models (Tripo, 1.33.0)
 const SIZE := { # each as made: width, height, depth (its front to -z)
-	"container": Vector3(6.06, 2.59, 2.34), "container2": Vector3(6.06, 2.59, 2.38), "crane": Vector3(24.0, 20.35, 8.21),
+	"container": Vector3(6.06, 2.59, 2.34), "container2": Vector3(6.06, 2.59, 2.38), "crane": Vector3(24.0, 20.35, 8.21), "shipbow": Vector3(36.0, 33.0, 40.67),
 	"tank": Vector3(9.0, 3.16, 2.71), "forklift": Vector3(2.48, 2.3, 1.36), "scanner": Vector3(4.0, 3.19, 2.78),
 	"pallets": Vector3(2.19, 1.4, 1.79), "pump": Vector3(1.7, 1.6, 0.96), "bollard": Vector3(0.74, 0.7, 0.98),
 }
@@ -90,6 +90,7 @@ static func def() -> Dictionary:
 	_stacks(p)
 	_pump_row(p, steel, brick)
 	_offices(p, steel)
+	_beyond(p, steel, concrete)
 
 	ZKit.exact = false
 	return {
@@ -99,6 +100,7 @@ static func def() -> Dictionary:
 		"outside_name": "the harbour",
 		"amb_out": "amb_dock_loop",
 		"half": 50.0, "spot_half": 44.0, "seed": 20261219, "wall_h": HY, "boundary_h": 14.0,
+		"boundary_style": {"type": "railing", "solid": 0.0, "top": 1.1, "color": Color(0.5, 0.52, 0.52)}, # (1.33.1: see-through: the port goes on past the yard)
 		"floor_color": Color(0.07, 0.15, 0.17), "wall_color": WC, # (the ground left over is the water past the pier)
 		"floor_mat": "painted", "wall_mat": WM,
 		"wainscot_color": Color(0.3, 0.36, 0.4), "trim_color": steel, "trim_mat": "painted_metal",
@@ -316,6 +318,22 @@ static func _pier(p: ZKit.Plan, steel: Color, yellow: Color, concrete: Color) ->
 	_tag(p, Vector3(43.0, 1.0, -6.3), 180.0, "NO SMOKING - FUEL", 0.8, yellow)
 	_flood(p, Vector3(43.0, 0, -33.0))
 	_flood(p, Vector3(19.0, 0, -7.0))
+
+
+## (1.33.1 polish) Past the yard's walls (they were blank grey against the sky): the rest of the port. A container ship moored
+## off the pier, the next berth's crane, stacks three high on the quays round the yard, the open water to the horizon.
+static func _beyond(p: ZKit.Plan, steel: Color, concrete: Color) -> void:
+	p.panels.append([Vector3(0, -0.05, 0), Vector3(420.0, 0.02, 420.0), Color(0.07, 0.15, 0.17), "water"]) # the bay out to the horizon
+	for r: Rect2 in [Rect2(-50, -34, 6, 84), Rect2(44, -6, 6, 56), Rect2(-44, 38, 88, 12), Rect2(-50, -50, 68, 16)]: # the quays round the yard
+		p.marks.append([r, concrete.darkened(0.08), 0.02, "concrete"])
+	_m(p, "shipbow", Vector3(-10.0, 0, -70.5), 90.0, false) # (moored at the next berth past the warehouse, her side to the quay)
+	_m(p, "crane", Vector3(-12.0, 0, -42.0), 0.0, false) # (the berth's own crane over her)
+	_stack_run(p, "z", -47.2, -30.0, 46.0, 3, [], 5)
+	_stack_run(p, "z", 47.2, -2.0, 46.0, 3, [], 6)
+	_stack_run(p, "x", 42.2, -40.0, -6.0, 3, [], 7)
+	_stack_run(p, "x", 42.2, 6.0, 40.0, 3, [], 8)
+	for at: Vector3 in [Vector3(-47.2, 0, -33.0), Vector3(47.2, 0, -4.0), Vector3(0, 0, 44.0)]:
+		_flood(p, at, 12.0, Vector3.ZERO, 0.5)
 
 
 ## The Container Stacks (the A lane): stacks two and three high, a winding way through from the gate to the warehouse.

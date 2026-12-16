@@ -20,7 +20,12 @@ const SIZE := { # each as made: width, height, depth (its front to -z)
 	"gears": Vector3(1.6, 3.06, 1.26), "gramophone": Vector3(0.4, 0.62, 0.43), "graves": Vector3(2.4, 2.05, 0.44),
 	"handbell": Vector3(0.15, 0.22, 0.15), "lantern": Vector3(0.17, 0.45, 0.18), "radio": Vector3(0.5, 0.52, 0.18),
 	"sarcophagus": Vector3(2.3, 0.78, 0.83), "table": Vector3(1.29, 1.0, 2.5),
+	# (1.33.1 polish) the dark rooms' own things
+	"winerack": Vector3(2.52, 2.4, 0.78), "workbench": Vector3(2.2, 1.79, 1.04), "ossuary": Vector3(2.98, 2.3, 1.18),
+	"candlestand": Vector3(0.75, 2.0, 0.78),
 }
+const STAND := [Vector3(-0.004, 1.999, -0.003), Vector3(0.032, 1.84, 0.312), Vector3(0.303, 1.831, 0.109), Vector3(-0.201, 1.828, 0.211),
+	Vector3(-0.002, 1.828, -0.294), Vector3(-0.307, 1.825, 0.004), Vector3(0.281, 1.82, -0.061)] # the candle stand's seven wicks
 const CANDELABRA := [Vector3(0.0, 1.6, -0.005), Vector3(-0.108, 1.444, -0.218), Vector3(0.148, 1.434, -0.192), Vector3(0.221, 1.432, 0.103),
 	Vector3(-0.228, 1.428, -0.002), Vector3(-0.09, 1.422, 0.209)] # its candle tips (found from the white of the wax)
 const LANTERNS := [Vector3(-7.0, 0, 5.0), Vector3(-17.0, 0, -6.0), Vector3(-6.0, 0, -12.5)] # the Soul Lanterns (the forge's quest)
@@ -313,6 +318,12 @@ static func _clock(p: ZKit.Plan, at: Vector3, yaw: float) -> void:
 static func _candelabra(p: ZKit.Plan, at: Vector3, yaw: float, candle: Color, reach := 5.0, energy := 0.5) -> void:
 	_m(p, "candelabra", at, yaw, true, 1.0, "", CANDELABRA)
 	p.lights.append([at + Vector3(0, 1.8, 0), candle, reach, energy, false])
+
+
+## (1.33.1) A tall wrought-iron candle stand, its seven candles lit, and their light.
+static func _stand(p: ZKit.Plan, at: Vector3, candle: Color, reach := 7.0, energy := 0.85) -> void:
+	_m(p, "candlestand", at, 0.0, true, 1.0, "", STAND)
+	p.lights.append([at + Vector3(0, 2.2, 0), candle, reach, energy, false])
 
 
 ## A brass sconce on a wall face (`n` points into the room), a candle burning in it.
@@ -630,9 +641,7 @@ static func _cellar(p: ZKit.Plan, oak: Color, _stone_dark: Color, iron: Color) -
 		for x in [-26.0, -23.0, -15.0, -12.0]:
 			if z > -9.0 and x > -20.0 and x < -18.0:
 				continue
-			p.blocks.append({"r": Vector4(x, z, 2.6, 0.7), "h": 2.4, "color": oak.darkened(0.2), "mat": "wood"})
-			for k in 5:
-				p.panels.append([Vector3(x, 0.3 + k * 0.45, z + (0.36 if z < -20 else -0.36)), Vector3(2.5, 0.05, 0.02), Color(0.1, 0.18, 0.1), "glass"])
+			_m(p, "winerack", Vector3(x, 0, -29.42 if z < -20.0 else -8.58), 180.0 if z < -20.0 else 0.0) # (1.33.1: were plain boxes)
 	_m(p, "casks", Vector3(-22.5, 0, -26.6), 0.0)
 	_m(p, "casks", Vector3(-14.0, 0, -24.0), 90.0)
 	_m(p, "casks", Vector3(-14.0, 0, -14.6), -90.0)
@@ -647,6 +656,7 @@ static func _cellar(p: ZKit.Plan, oak: Color, _stone_dark: Color, iron: Color) -
 	p.panels.append([Vector3(-19.0, H - 0.4, -29.6), Vector3(17.6, 0.12, 0.12), Color(0.35, 0.3, 0.25), "metal"])
 	p.panels.append([Vector3(-10.21, (H - 0.34 + 1.5) * 0.5, -27.6), Vector3(0.12, H - 0.34 - 1.5, 0.12), Color(0.35, 0.3, 0.25), "metal"])
 	p.signs.append([Vector3(-10.2, 2.4, -26.0), 270.0, "DANGER - MAINS", 1.0, Color(0.55, 0.06, 0.04)])
+	_m(p, "workbench", Vector3(-10.7, 0, -12.2), 90.0) # (1.33.1) the handyman's bench by the stairs up
 
 
 static func _crypt(p: ZKit.Plan, stone: Color, stone_dark: Color, _iron: Color, moon: Color) -> void:
@@ -667,6 +677,9 @@ static func _crypt(p: ZKit.Plan, stone: Color, stone_dark: Color, _iron: Color, 
 	_m(p, "coffin", Vector3(15.4, 0, -27.6), 90.0)
 	_m(p, "coffin", Vector3(15.9, 0, -24.4), 84.0)
 	_m(p, "angel", Vector3(27.0, 0, -20.9), 135.0)
+	_m(p, "ossuary", Vector3(11.8, 0, -29.24), 180.0) # (1.33.1) the old bones against the north wall
+	for at: Vector3 in [Vector3(21.2, 0, -28.9), Vector3(26.8, 0, -28.9)]: # the vault's tall candles either side of the forge
+		_stand(p, at, Color(1.0, 0.66, 0.32))
 	for at: Vector3 in [Vector3(16.0, 0, -15.0), Vector3(20.0, 0, -15.0), Vector3(12.4, 0, -20.2)]:
 		_candelabra(p, at, 0.0, Color(1.0, 0.66, 0.32), 6.0, 0.7)
 	# the vault: its gate of bars (the boards HordeShop puts there are iron), the forge's light behind
@@ -691,6 +704,8 @@ static func _tower(p: ZKit.Plan, oak: Color, _iron: Color, _brass: Color, _stone
 	_m(p, "gears", Vector3(-5.22, 0, -38.8), -90.0)
 	_m(p, "gears", Vector3(5.22, 0, -33.4), 90.0)
 	_desk(p, Rect2(3.7, -41.2, 1.4, 0.8), oak, false)
+	for at: Vector3 in [Vector3(-3.2, 0, -41.3), Vector3(2.3, 0, -41.3), Vector3(-2.6, 0, -30.7)]: # (1.33.1) it was dark
+		_stand(p, at, lamp)
 	for at: Vector3 in [Vector3(-5.78, 2.8, -34.4), Vector3(5.78, 2.8, -38.6)]:
 		p.lit.append([at, Vector3(0.18, 0.26, 0.18), lamp, 1.8])
 		p.lights.append([at + Vector3(0, -0.3, 0), lamp, 7.0, 0.6, false])

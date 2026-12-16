@@ -15,6 +15,7 @@ const MD := "res://assets/maps/sawmill/" # the mill's own models (Tripo, 1.33.0)
 const SIZE := { # each as made: width, height, depth (its front to -z)
 	"saw": Vector3(7.0, 3.45, 1.94), "logs": Vector3(4.07, 2.6, 3.04), "lumber": Vector3(3.3, 3.0, 2.54), "cart": Vector3(4.4, 1.7, 1.71),
 	"wheel": Vector3(4.57, 4.4, 1.14), "stump": Vector3(1.6, 1.56, 1.54), "lantern": Vector3(2.01, 3.2, 0.46),
+	"gearbox": Vector3(3.0, 2.58, 2.17), # (1.33.1 polish)
 }
 const LAMP := Color(1.0, 0.8, 0.52)
 
@@ -80,6 +81,7 @@ static func def() -> Dictionary:
 		"trees": p.trees,
 		"bushes": p.bushes,
 		"railings": p.railings,
+		"plumes": p.plumes,
 		"set_dressing": p.dressing,
 		"models": p.models,
 		"barriers": p.barriers,
@@ -203,6 +205,13 @@ static func _mill(p: ZKit.Plan, s: float) -> void:
 		p.hang.append([_pt(s, Vector3(x, MH - 1.2, -27.0)), LAMP, 9.0, 0.9, MH])
 	_tag(p, _pt(s, Vector3(0, 4.2, -15.82)), _yaw(s, 0.0), "NORTH MILL" if n else "SOUTH MILL", 2.2, Color(0.25, 0.16, 0.1))
 	_tag(p, _pt(s, Vector3(0, 2.6, -29.82)), _yaw(s, 0.0), "KEEP HANDS CLEAR OF THE SAW", 1.4, Color(0.7, 0.2, 0.14))
+	# (1.33.1) the boiler's chimney through the roof, smoking: you can tell which way is which mill from anywhere
+	var ch := _pt(s, Vector3(-8.5, 0, -27.5))
+	p.solids.append([Vector3(ch.x, MH + 1.8, ch.z), Vector3(1.1, 3.6, 1.1), Color(0.5, 0.26, 0.2), "brick"])
+	p.solids.append([Vector3(ch.x, MH + 3.68, ch.z), Vector3(1.3, 0.16, 1.3), Color(0.35, 0.2, 0.16), "brick"])
+	p.plumes.append([Vector3(ch.x, MH + 3.9, ch.z), "smoke", Vector3(0.3, 0.1, 0.3)])
+	# names for the yard's parts where a call-out lands (painted on the boards)
+	_tag(p, _pt(s, Vector3(-12.17, 3.32, -23.0)), _yaw(s, 270.0), "SAW HALL", 0.8, Color(0.25, 0.16, 0.1))
 
 
 ## The Covered Bridge over the middle of the creek: a timber deck 0.35 m up, slatted sides with windows, a roof.
@@ -269,10 +278,11 @@ static func _wheelhouse(p: ZKit.Plan) -> void:
 	p.doorways.append([Vector2(13.5, -12.0), 2.2, "x", true])
 	ZKit.ceiling(p, Rect2(7.6, -12.4, 8.8, 7.8), 3.2, Color(0.32, 0.22, 0.18), "boards")
 	_m(p, "wheel", Vector3(13.5, 0, -3.2), 0.0)
-	p.blocks.append({"r": Vector4(13.5, -6.2, 2.6, 1.2), "h": 1.4, "color": Color(0.3, 0.3, 0.3), "mat": "metal"}) # the gear box
+	_m(p, "gearbox", Vector3(13.5, 0, -6.24), 0.0) # the gearing the wheel drives (1.33.1: a model, not a grey block)
 	p.beams.append([Vector3(13.5, 1.0, -4.6), Vector3(0.3, 0.3, 2.2), Color(0.25, 0.25, 0.25)]) # the axle through the wall
 	p.hang.append([Vector3(11.0, 2.5, -8.5), LAMP, 8.0, 0.9, 3.2])
 	_tag(p, Vector3(10.4, 2.7, -12.18), 180.0, "WHEELHOUSE", 1.2, Color(0.25, 0.16, 0.1))
+	_tag(p, Vector3(13.5, 2.8, -5.17), 180.0, "MIND THE GEARS", 0.8, Color(0.7, 0.2, 0.14))
 
 
 ## The Drying Shed (south bank, west; the Wheelhouse turned round): open slatted sides, boards racked to dry.
@@ -302,6 +312,7 @@ static func _woods(p: ZKit.Plan) -> void:
 	for c: Vector2 in [Vector2(-34, -34), Vector2(-17, -34), Vector2(34, -24), Vector2(34, 2), Vector2(-34, 8)]:
 		for s: float in [1.0, -1.0]:
 			p.trees.append([Vector3(c.x * s, 0, c.y * s), 7.0 + absf(c.x + c.y) * 0.05])
+			p.plumes.append([Vector3(c.x * s, 5.5, c.y * s), "leaves", Vector3(2.5, 0.6, 2.5)]) # (1.33.1) its leaves coming down
 	for i in 56:
 		var a := TAU * i / 56.0 + rng.randf_range(-0.04, 0.04)
 		var r := rng.randf_range(39.0, 50.0)
