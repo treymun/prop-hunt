@@ -88,6 +88,8 @@
 #               host in the same trouble lands in the main menu with a message that fits.
 #   Scenario SF: a server that is refused some of its sends (--fail-socket) carries on, and a round is played (1.25.0).
 #   Scenario GN: where people can walk on every map (tools/nav_bake.gd --check, 1.30.0): what assets/nav holds still fits the maps.
+#   Scenario ST: score streaks (1.34.0): practice bots with --streak-cheap earn and call in all seven streaks in Team Deathmatch and
+#     Free for All; Bomb has none.
 #   Scenario GM: the shooter modes (1.30.0), bots against bots. Team Deathmatch and Free for All: kills with the guns people chose, they come
 #               back, no shots at the own side count, a result; then the host goes back to prop hunt and a normal round runs. Hold the
 #               Room: points, the room moves on. Bomb: a bomb is planted, rounds are won, the fight has a winner.
@@ -1852,6 +1854,29 @@ if (Want "GM") {
         foreach ($r in ($a + $b)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "GM: $($r.Name) had script errors" }
     }
     Wait-All ($a + $b) 340 $tail
+    . $tail
+}
+
+# ---------------- Scenario ST: score streaks (1.34.0) - bots earn and call in all seven in Team Deathmatch; none in Bomb
+if (Want "ST") {
+    $a = Start-Fight "ST_tdm" "tdm" 0 4 110 @("--fight-time=80", "--quit-after-rounds=1", "--streak-cheap") @("--streak-picks=2,5,6")
+    $b = Start-Fight "ST_ffa" "ffa" 3 3 90 @("--fight-time=60", "--quit-after-rounds=1", "--streak-cheap") @("--streak-picks=1,5,6")
+    $c = Start-Fight "ST_bomb" "bomb" 0 2 60 @("--fight-time=40", "--goal=1", "--quit-after-rounds=1", "--streak-cheap")
+    $tail = { # (the checks: Wait-All ends the wait once they all pass, then they run for real)
+        Show @($a[0], $b[0], $c[0])
+        $t = Read-Log $a[0]
+        Check ($t -match "streaks: on") "ST: the streaks were not on in Team Deathmatch"
+        Check ($t -match "streaks: Bot \d earned ") "ST: nobody earned a streak"
+        foreach ($n in @("Recon Sweep", "Seeker Drone", "Sentry Gun", "Supply Drop", "Sky Rocket", "Mortar Strike")) {
+            Check ($t -match "streaks: Bot \d called in $n") "ST: nobody called in a $n in Team Deathmatch"
+        }
+        $f = Read-Log $b[0]
+        Check ($f -match "streaks: Bot \d called in Jammer") "ST: nobody called in a Jammer in Free for All"
+        Check ($f -match "fight over: .+") "ST: the Free for All had no result"
+        Check ((Read-Log $c[0]) -notmatch "streaks: ") "ST: streaks turned up in Bomb"
+        foreach ($r in ($a + $b + $c)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ST: $($r.Name) had script errors" }
+    }
+    Wait-All ($a + $b + $c) 130 $tail
     . $tail
 }
 

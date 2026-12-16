@@ -135,6 +135,7 @@ var better := 0 # bits: the guns the workbench has improved
 var perks := 0 # bits: Perks
 var cash := 0 # points to spend (the zombie mode; Bomb's money)
 var role := -1 # the class (Loadouts) of this life, -1 = none (1.31.0)
+var piloting := false # (1.34.0, our own player) steering a Sky Rocket: the mouse steers it, the body waits
 var armor := 0 # Bomb: the vest, 0..100 (BuyMenu)
 var gear := 0 # Bomb: bits BuyMenu.HELMET, BuyMenu.KIT
 var down := false: # knocked out: crawls and waits for help
@@ -781,6 +782,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if taunt_wheel_open and _taunt_wheel_input(event):
 		return
+	if piloting:
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_game().fight.streaks.steer_mouse((event as InputEventMouseMotion).relative)
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := BASE_MOUSE_SENS * Settings.mouse_sensitivity
 		if zoomed: # slower aim through the scope, scaled with the zoom
@@ -1131,13 +1136,13 @@ func _hunt_trigger(game: Node) -> void:
 		_request_reload()
 	# Armed props scope in with right click (bots with --bot-zoom too, for screenshots).
 	var want_zoom := armed and ((Net.args.has("bot-zoom") or (brain != null and brain.zoom)) if is_bot else (
-			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev"))) and not guns_down
+			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("spectate_prev"))) and not guns_down and not piloting
 	if want_zoom != zoomed:
 		zoomed = want_zoom
 		Sfx.play_ui(self, "scope", -8.0)
 	# Hunters raise the gun to the eye with right click (--ads forces it for screenshots). The shotgun's pellets
 	# spread just as wide from there: it is only a closer look.
-	var want_ads := team == PH.Team.HUNTER and not guns_down and (weapon == 0 or brain == null) and alive and not reloading and not armed \
+	var want_ads := team == PH.Team.HUNTER and not guns_down and not piloting and (weapon == 0 or brain == null) and alive and not reloading and not armed \
 		and (brain.aim if brain != null else (not is_bot and (Net.args.has("ads") or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 			and Input.is_action_pressed("spectate_prev")))))
 	if want_ads != aiming:
@@ -1432,7 +1437,7 @@ var _walk_top := 0.0
 
 
 func _move_input() -> Vector2:
-	if freezing or (gunning() and _game().fight.pinned(self)):
+	if freezing or piloting or (gunning() and _game().fight.pinned(self)):
 		return Vector2.ZERO
 	if Net.args.has("walk-test") and not is_bot and _game().phase == PH.Phase.HUNTING:
 		return _walk_test_input()
@@ -1467,6 +1472,8 @@ func _walk_test_input() -> Vector2:
 
 
 func _wants(action: String) -> bool:
+	if piloting or ((action == "shoot" or action == "spectate_prev") and gunning() and _game().fight.streaks.busy()): # (1.34.0)
+		return false
 	if brain:
 		return brain.wants(action)
 	if is_bot:

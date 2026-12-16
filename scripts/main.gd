@@ -73,6 +73,7 @@ func _exit_tree() -> void:
 			n.stop()
 			n.stream = null
 	Sfx.clear_cache()
+	StreakLook.clear_cache()
 	BotLauncher.stop_all()
 
 

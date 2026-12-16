@@ -1,0 +1,656 @@
+class_name StreakLook
+extends RefCounted
+## What the score streaks look like and sound like (1.34.0): the Tripo models in assets/streaks/ (a plain stand-in if one is
+## missing), their engines, lights and smoke, and the icons on the HUD and in the Locker. Everything here is only looks: the
+## server runs the streaks (Streaks). The same on Low, Medium and High.
+
+## The model of each kind, how tall/long it is drawn (m) and the yaw that makes it face -Z (its front).
+const MODELS := {
+	Streaks.SWEEP: ["plane", 7.5, 90.0], Streaks.JAM: ["plane", 7.5, 90.0], Streaks.DROP: ["crate", 1.35, 0.0], Streaks.DRONE: ["drone", 0.85, 0.0],
+	Streaks.SENTRY: ["sentry", 1.5, 90.0], Streaks.ROCKET: ["rocket", 2.4, 0.0],
+}
+const CHUTE := ["chute", 4.6, 0.0]
+
+static var _loaded := {}
+
+
+static func _scene(name: String) -> PackedScene:
+	if _loaded.has(name):
+		return _loaded[name]
+	var path := "res://assets/streaks/%s.glb" % name
+	var s: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	_loaded[name] = s
+	return s
+
+
+## A model scaled so its biggest side is `size` m, its bottom at the origin (or its middle: `centre`), turned by `yaw` degrees.
+static func model(name: String, size: float, yaw := 0.0, centre := false) -> Node3D:
+	var holder := Node3D.new()
+	var s := _scene(name)
+	var it: Node3D = s.instantiate() as Node3D if s != null else _stand_in(name)
+	holder.add_child(it)
+	var box := AABB()
+	var first := true
+	for m: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+		var b := m.transform * m.get_aabb()
+		var n: Node = m.get_parent()
+		while n != null and n != it:
+			if n is Node3D:
+				b = (n as Node3D).transform * b
+			n = n.get_parent()
+		box = b if first else box.merge(b)
+		first = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var big := maxf(box.size.x, maxf(box.size.y, box.size.z))
+	var k := size / maxf(big, 0.001)
+	it.scale = Vector3.ONE * k
+	var c := box.get_center() * k
+	it.position = -Vector3(c.x, (c.y if centre else box.position.y * k), c.z)
+	holder.rotation_degrees.y = 0.0
+	it.rotate_y(deg_to_rad(yaw))
+	it.position = it.position.rotated(Vector3.UP, deg_to_rad(yaw))
+	return holder
+
+
+## While a model is missing: plain shapes of about the right size.
+static func _stand_in(name: String) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = {"crate": Color(0.35, 0.4, 0.25), "chute": Color(0.7, 0.65, 0.5), "plane": Color(0.6, 0.62, 0.64)}.get(name, Color(0.25, 0.27, 0.28))
+	match name:
+		"rocket", "plane":
+			var c := CapsuleMesh.new()
+			c.radius = 0.12
+			c.height = 1.0
+			mi.mesh = c
+			mi.rotation_degrees.x = 90.0
+		"chute":
+			var sp := SphereMesh.new()
+			sp.radius = 1.0
+			sp.height = 1.0
+			sp.is_hemisphere = true
+			mi.mesh = sp
+		_:
+			var b := BoxMesh.new()
+			b.size = Vector3(1, 0.8, 1) if name != "drone" else Vector3(1, 0.3, 1)
+			mi.mesh = b
+	mi.material_override = mat
+	n.add_child(mi)
+	return n
+
+
+static func _loop(parent: Node3D, kind: String, db: float, unit: float, reach: float) -> void:
+	var a := AudioStreamPlayer3D.new()
+	a.stream = Sfx.stream(kind)
+	a.volume_db = db
+	a.unit_size = unit
+	a.max_distance = reach
+	a.bus = Sfx.bus("Effects")
+	a.autoplay = true
+	parent.add_child(a)
+
+
+static func _glow(color: Color, r: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	mi.mesh = s
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 3.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _endless(p: CPUParticles3D, life: float) -> void:
+	if p == null:
+		return
+	p.one_shot = false
+	p.explosiveness = 0.0
+	p.preprocess = 0.0
+	p.remove_from_group("drifts")
+	p.restart()
+
+
+## The box round every mesh under `root`, in `root`'s own space (the extras go where the model really is).
+static func _box_in(root: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null:
+			continue
+		var xf := m.transform
+		var n: Node = m.get_parent()
+		while n != null and n != root:
+			if n is Node3D:
+				xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var b := xf * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## A thin bright line (laser sights): one unit long down -Z, scaled to its length each picture.
+static func _beam(color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(1, 1, 1)
+	mi.mesh = b
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = color
+	m.disable_fog = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dot := _glow(color, 0.04)
+	dot.name = "Dot"
+	mi.add_child(dot)
+	return mi
+
+
+## Lay a beam from `from` (local) along -Z of its parent up to the first wall, at most `reach` m.
+static func _lay_beam(v: Node3D, beam: MeshInstance3D, from: Vector3, reach: float, thick: float) -> void:
+	var start := v.global_transform * from
+	var fwd := -v.global_basis.z.normalized()
+	var hit := v.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + fwd * reach, PH.LAYER_WORLD | PH.LAYER_PLAYERS))
+	var len_ := reach if hit.is_empty() else start.distance_to(hit["position"])
+	var s := v.global_basis.get_scale()
+	beam.position = from + Vector3(0, 0, -len_ * 0.5) / maxf(s.z, 0.001)
+	beam.scale = Vector3(thick, thick, maxf(len_, 0.01))
+	var dot := beam.get_node_or_null("Dot") as Node3D
+	if dot != null:
+		dot.position = Vector3(0, 0, -0.5)
+		dot.scale = Vector3(1.0 / thick, 1.0 / thick, 1.0 / maxf(len_, 0.01)) * 1.0
+
+
+## A blinking or steady coloured lamp: a glow and, if `reach` > 0, a small light.
+static func _lamp(parent: Node3D, at: Vector3, color: Color, r: float, reach: float, name_: String) -> Node3D:
+	var n := Node3D.new()
+	n.name = name_
+	n.position = at
+	n.add_child(_glow(color, r))
+	if reach > 0.0:
+		var l := OmniLight3D.new()
+		l.light_color = color
+		l.light_energy = 0.7
+		l.omni_range = reach
+		l.shadow_enabled = false
+		n.add_child(l)
+	parent.add_child(n)
+	return n
+
+
+## A plane's lights: red on the left wing tip, green on the right, a white strobe on the tail (where the model's box says).
+static func _plane_lights(root: Node3D, body: Node3D) -> void:
+	var box := _box_in(root)
+	var y := box.get_center().y
+	var z := box.get_center().z + box.size.z * 0.05
+	var tips := [Vector3(box.position.x + 0.12, y, z), Vector3(box.end.x - 0.12, y, z)]
+	_lamp(root, tips[0], Color(1.0, 0.12, 0.08), 0.13, 0.0, "PortLamp")
+	_lamp(root, tips[1], Color(0.15, 1.0, 0.3), 0.13, 0.0, "StarLamp")
+	_lamp(root, Vector3(0, box.end.y - 0.15, box.end.z - 0.2), Color(1, 1, 1), 0.16, 0.0, "Strobe")
+	root.set_meta("tips", tips)
+	var belly := _lamp(root, Vector3(0, box.position.y + 0.1, box.get_center().z), Color(1.0, 0.25, 0.1), 0.11, 0.0, "Beacon")
+	belly.set_meta("beacon", true)
+	body.set_meta("plane", true)
+
+
+## Two white contrails off a plane's wing tips (once it is in the world).
+static func _contrails(v: Node3D) -> void:
+	if not v.has_meta("tips"):
+		return
+	for tip: Vector3 in v.get_meta("tips"):
+		var t := Fx.emit(v, v.global_transform * tip, Fx.quad("smoke"), {"amount": 420, "exact": true, "life": 3.0, "life_rand": 0.05, "dir": Vector3.BACK,
+			"spread": 2.0, "vel": Vector2(0.0, 0.2), "grav": Vector3.ZERO, "damp": 0.2, "scale": Vector2(1.3, 1.5), "grow": Vector2(0.55, 2.6), "spin": 6.0,
+			"ramp": [Color(1, 1, 1, 0.0), Color(0.97, 0.97, 1.0, 0.32), Color(0.95, 0.95, 0.97, 0.16), Color(0.95, 0.95, 0.97, 0.0)]})
+		_endless(t, 3.0)
+		if t != null:
+			t.position = tip
+
+
+## Spinning blades in a drone's four ducts: see-through discs (a blade blur) at the corners of its box.
+static func _rotors(root: Node3D) -> void:
+	var box := _box_in(root)
+	var r := minf(box.size.x, box.size.z) * 0.2
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _blur_tex()
+	m.albedo_color = Color(0.75, 0.78, 0.8, 0.55)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var c := box.get_center()
+	var y := box.position.y + box.size.y * 0.72
+	var i := 0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var mi := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(r * 2.0, r * 2.0)
+			mi.mesh = q
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.rotation.x = -PI * 0.5
+			var hub := Node3D.new()
+			hub.name = "Rotor%d" % i
+			hub.position = Vector3(c.x + sx * (box.size.x * 0.5 - r * 1.05), y, c.z + sz * (box.size.z * 0.5 - r * 1.05))
+			hub.add_child(mi)
+			root.add_child(hub)
+			i += 1
+
+
+static var _blur: Texture2D
+
+
+## Two faint blades smeared round a circle, darker at the tips.
+static func _blur_tex() -> Texture2D:
+	if _blur != null:
+		return _blur
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5)
+			var r := d.length() / (n * 0.5)
+			var a := 0.0
+			if r < 1.0:
+				var ang := fposmod(d.angle(), PI)
+				a = (0.22 + 0.5 * pow(absf(cos(ang)), 6.0)) * smoothstep(1.0, 0.9, r) * (0.4 + 0.6 * r)
+				if r < 0.12:
+					a = 0.9
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_blur = ImageTexture.create_from_image(img)
+	return _blur
+
+
+## Everything a streak's thing is on every screen.
+static func make(kind: int, owner: int, game: Node) -> Node3D:
+	var root := Node3D.new()
+	var m: Array = MODELS.get(kind, ["crate", 1.0, 0.0])
+	var body := model(m[0], m[1], m[2], kind == Streaks.DRONE or kind == Streaks.ROCKET or kind == Streaks.SWEEP or kind == Streaks.JAM)
+	body.name = "Body"
+	root.add_child(body)
+	var me: Node = game.local_player()
+	var friend: bool = me != null and (owner == me.peer_id or (me.side > 0 and game.get_player(owner) != null and game.get_player(owner).side == me.side))
+	match kind:
+		Streaks.SWEEP, Streaks.JAM:
+			_loop(root, "plane_loop", -4.0, 40.0, 400.0)
+			_plane_lights(root, body)
+		Streaks.DROP:
+			var chute := model(CHUTE[0], CHUTE[1], CHUTE[2])
+			chute.name = "Chute"
+			chute.position.y = 0.95 # (its lines end on the crate's lid)
+			root.add_child(chute)
+			_loop(root, "chute_loop", -8.0, 8.0, 60.0)
+			root.set_meta("smoke", false)
+			root.set_meta("friend", friend)
+		Streaks.DRONE:
+			_loop(root, "drone_loop", 0.0, 7.0, 70.0)
+			var col := Color(1.0, 0.15, 0.1) if not friend else Color(0.3, 1.0, 0.4)
+			_rotors(root)
+			var box := _box_in(root)
+			var eye := _lamp(root, Vector3(0, box.get_center().y, box.position.z + 0.04), col, 0.035, 1.6, "Eye")
+			eye.set_meta("from", eye.position)
+			var beam := _beam(Color(col, 0.55))
+			beam.name = "Beam"
+			root.add_child(beam)
+		Streaks.SENTRY:
+			var col := Color(1.0, 0.15, 0.1) if not friend else Color(0.3, 1.0, 0.4)
+			var eye := _lamp(root, Vector3(0, 1.05, -0.25), col, 0.04, 0.0, "Eye")
+			var beam := _beam(Color(col, 0.45))
+			beam.name = "Beam"
+			root.add_child(beam)
+			eye.set_meta("from", eye.position)
+			_loop(root, "sentry_hum_loop", -10.0, 4.0, 30.0)
+			body.scale = Vector3.ONE * 0.05 # (it unfolds: see after)
+		Streaks.ROCKET:
+			_loop(root, "rocket_loop", 6.0, 30.0, 400.0)
+			var tail := _glow(Color(1.0, 0.75, 0.4), 0.2)
+			tail.name = "Flame"
+			tail.position = Vector3(0, 0, 1.25)
+			root.add_child(tail)
+			var core := _glow(Color(1.0, 0.95, 0.85), 0.11)
+			core.position = Vector3(0, 0, 1.22)
+			root.add_child(core)
+			var light := OmniLight3D.new()
+			light.name = "Light"
+			light.light_color = Color(1.0, 0.6, 0.3)
+			light.light_energy = 3.0
+			light.omni_range = 12.0
+			light.position = Vector3(0, 0, 1.5)
+			root.add_child(light)
+	return root
+
+
+## Once it is in the world: what needs a place in it (a sound where it stands, the rocket's trail).
+static func after(v: Node3D, kind: int, game: Node) -> void:
+	if kind == Streaks.SWEEP or kind == Streaks.JAM:
+		_contrails(v)
+	elif kind == Streaks.SENTRY:
+		Sfx.play_at(game, "sentry_deploy", v.global_position, 0.0)
+		var body := v.get_node("Body") as Node3D
+		var tw := body.create_tween()
+		tw.tween_property(body, "scale", Vector3(1.0, 0.35, 1.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(body, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Fx.floor_dust(game, v.global_position, 1.3, 1.0)
+		Fx.emit(game, v.global_position + Vector3.UP * 0.4, Fx.bit_mesh("spark"), {"amount": 14, "exact": true, "life": 0.5, "dir": Vector3.UP, "spread": 70.0,
+			"vel": Vector2(1.5, 4.0), "grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(0.7, 0.95, 1.0), Color(0.3, 0.6, 1.0, 0.0)]})
+	elif kind == Streaks.ROCKET:
+		var fire := Fx.emit(v, v.global_position, Fx.quad("fire"), {"amount": 40, "exact": true, "life": 0.22, "life_rand": 0.3, "dir": Vector3.BACK, "spread": 6.0,
+			"vel": Vector2(5.0, 9.0), "grav": Vector3.ZERO, "damp": 4.0, "scale": Vector2(0.35, 0.6), "grow": Vector2(1.0, 0.2), "spin": 120.0,
+			"ramp": [Color(1.0, 0.97, 0.85, 1.0), Color(1.0, 0.65, 0.2, 0.9), Color(0.9, 0.25, 0.05, 0.0)]})
+		_endless(fire, 0.22)
+		if fire != null:
+			fire.local_coords = true
+			fire.position = Vector3(0, 0, 1.3)
+		var sparks := Fx.emit(v, v.global_position, Fx.bit_mesh("spark"), {"amount": 30, "exact": true, "life": 0.7, "dir": Vector3.BACK, "spread": 20.0,
+			"vel": Vector2(3.0, 8.0), "grav": Vector3(0, -6, 0), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.15, 0.0)]})
+		_endless(sparks, 0.7)
+		if sparks != null:
+			sparks.position = Vector3(0, 0, 1.3)
+		var trail := Fx.emit(v, v.global_position + v.global_basis.z * 1.3, Fx.quad("smoke"), {"amount": 60, "exact": true, "life": 2.4, "dir": Vector3.BACK, "spread": 8.0,
+			"vel": Vector2(0.4, 1.2), "grav": Vector3(0, 0.25, 0), "damp": 0.5, "scale": Vector2(0.5, 0.9), "grow": Vector2(0.6, 3.0),
+			"ramp": [Color(1.0, 0.85, 0.6, 0.0), Color(0.75, 0.72, 0.7, 0.55), Color(0.6, 0.6, 0.6, 0.0)]})
+		_endless(trail, 2.4)
+		if trail != null:
+			trail.position = Vector3(0, 0, 1.3)
+
+
+## Every frame: glide to where the server says, and the little things (blinking, the chute, the trail).
+static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) -> void:
+	var to: Vector3 = s[3]
+	var k := 1.0 - exp(-delta * (14.0 if kind != Streaks.ROCKET else 20.0))
+	if v.global_position.distance_to(to) > 25.0:
+		v.global_position = to
+	else:
+		v.global_position = v.global_position.lerp(to, k)
+	var yaw := float(s[4])
+	var pitch := float(s[5])
+	var ms := Time.get_ticks_msec()
+	match kind:
+		Streaks.SWEEP, Streaks.JAM:
+			v.rotation = Vector3(0, yaw, -0.35)
+			var strobe := v.get_node_or_null("Strobe") as Node3D
+			if strobe != null:
+				strobe.visible = ms % 1100 < 70 or (ms % 1100 > 180 and ms % 1100 < 250)
+			var beacon := v.get_node_or_null("Beacon") as Node3D
+			if beacon != null:
+				beacon.visible = ms % 900 < 450
+		Streaks.DROP:
+			var chute := v.get_node_or_null("Chute") as Node3D
+			if chute != null:
+				chute.visible = float(s[6]) < 0.1 # (indoors it falls from under the ceiling, without one)
+				chute.rotation.z = sin(Time.get_ticks_msec() * 0.0021) * 0.06
+			if not bool(v.get_meta("smoke")) and float(s[6]) < 0.1:
+				v.set_meta("smoke", true)
+				var ground := v.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 60.0, PH.LAYER_WORLD))
+				if not ground.is_empty():
+					var sm := Fx.emit(v.get_parent(), ground["position"], Fx.quad("smoke"), {"amount": 30, "exact": true, "life": 5.0, "dir": Vector3.UP,
+						"spread": 12.0, "vel": Vector2(0.9, 1.6), "grav": Vector3(0.2, 0.15, 0.1), "damp": 0.1, "scale": Vector2(0.6, 1.0), "grow": Vector2(0.5, 3.0),
+						"ramp": [Color(1.0, 0.35, 0.2, 0.0), Color(0.95, 0.3, 0.2, 0.55), Color(0.8, 0.45, 0.4, 0.0)]})
+					_endless(sm, 5.0)
+					if sm != null:
+						v.set_meta("plume", sm)
+						var held: WeakRef = weakref(sm) # (the plume may be gone by then)
+						sm.get_tree().create_timer(Streaks.DROP_FALL + 6.0).timeout.connect(func() -> void:
+							var left := held.get_ref() as CPUParticles3D
+							if left != null:
+								left.emitting = false
+								left.one_shot = true)
+		Streaks.DRONE:
+			v.rotation = Vector3(pitch, yaw, sin(ms * 0.004) * 0.05)
+			for i in 4:
+				var rotor := v.get_node_or_null("Rotor%d" % i) as Node3D
+				if rotor != null:
+					rotor.rotation.y += delta * (38.0 if i % 3 == 0 else -38.0)
+			var eye := v.get_node_or_null("Eye") as Node3D
+			var beam := v.get_node_or_null("Beam") as MeshInstance3D
+			if eye != null and beam != null:
+				eye.visible = ms % 500 < 250
+				_lay_beam(v, beam, eye.get_meta("from"), 9.0, 0.012)
+		Streaks.SENTRY:
+			v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 16.0))
+			var body := v.get_node("Body") as Node3D
+			body.position.z = move_toward(body.position.z, 0.0, delta * 0.6)
+			var eye := v.get_node_or_null("Eye") as Node3D
+			var beam := v.get_node_or_null("Beam") as MeshInstance3D
+			if eye != null and beam != null:
+				_lay_beam(v, beam, eye.get_meta("from"), Streaks.SENTRY_REACH, 0.01)
+		Streaks.ROCKET:
+			v.rotation = Vector3(pitch, yaw, 0)
+			var flame := v.get_node_or_null("Flame") as Node3D
+			if flame != null:
+				var f := 0.85 + 0.3 * sin(ms * 0.09) * sin(ms * 0.037)
+				flame.scale = Vector3(f, f, f * 1.6)
+				var light := v.get_node_or_null("Light") as OmniLight3D
+				if light != null:
+					light.light_energy = 2.4 + f * 1.4
+			if steered:
+				v.visible = not v.has_meta("piloted")
+
+
+static func landed(v: Node3D) -> void:
+	var chute := v.get_node_or_null("Chute") as Node3D
+	if chute != null:
+		chute.visible = false
+	if not v.has_node("Beacon"): # a blinking lamp on the lid: green for one's own side's crate, red for the enemy's
+		var col := Color(0.25, 1.0, 0.4) if bool(v.get_meta("friend", false)) else Color(1.0, 0.25, 0.15)
+		var lamp := _lamp(v, Vector3(0, 1.0, 0), col, 0.06, 2.6, "Beacon")
+		var tw := lamp.create_tween().set_loops()
+		tw.tween_property(lamp, "scale", Vector3.ONE * 1.6, 0.12)
+		tw.tween_property(lamp, "scale", Vector3.ONE * 0.4, 0.5)
+		var body := v.get_node_or_null("Body") as Node3D
+		if body != null: # a little bounce as it hits
+			var bt := body.create_tween()
+			bt.tween_property(body, "scale", Vector3(1.08, 0.88, 1.08), 0.08)
+			bt.tween_property(body, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for c in v.get_children():
+		if c is AudioStreamPlayer3D:
+			(c as AudioStreamPlayer3D).stop()
+	var sm: Variant = v.get_meta("plume") if v.has_meta("plume") else null
+	if sm is CPUParticles3D and is_instance_valid(sm):
+		(sm as CPUParticles3D).emitting = false
+		(sm as CPUParticles3D).one_shot = true
+
+
+## A sentry's shot pushes it back a little.
+static func kick(v: Node3D) -> void:
+	var body := v.get_node_or_null("Body") as Node3D
+	if body != null:
+		body.position.z = 0.035
+
+
+## A mortar shell comes down on `at` in `time` s: a dark streak with a smoke line.
+static func shell(game: Node, at: Vector3, time: float) -> void:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = 0.07
+	c.height = 0.55
+	mi.mesh = c
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.22, 0.2)
+	mi.material_override = mat
+	n.add_child(mi)
+	game.add_child(n)
+	var from := at + Vector3(randf_range(-6, 6), 60.0, randf_range(-6, 6))
+	var roof: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, from, PH.LAYER_WORLD))
+	if not roof.is_empty(): # indoors: out of the ceiling, straight down
+		from = at + Vector3.UP * maxf((roof["position"] as Vector3).y - at.y - 0.3, 0.5)
+	n.global_position = from
+	n.look_at(at, Vector3.FORWARD)
+	mi.rotation_degrees.x = 90.0
+	var hot := _glow(Color(1.0, 0.6, 0.3), 0.12)
+	n.add_child(hot)
+	var hl := OmniLight3D.new()
+	hl.light_color = Color(1.0, 0.55, 0.25)
+	hl.light_energy = 1.5
+	hl.omni_range = 5.0
+	n.add_child(hl)
+	var warn := aim_ring() # where it lands, for everybody: a red ring that tightens and blinks faster
+	warn.scale = Vector3(0.75, 0.05, 0.75)
+	(warn.material_override as StandardMaterial3D).no_depth_test = false # (not through walls)
+	game.add_child(warn)
+	warn.global_position = at + Vector3.UP * 0.08
+	var wt := warn.create_tween().set_parallel(true)
+	wt.tween_property(warn, "scale", Vector3(0.3, 0.05, 0.3), time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	wt.chain().tween_callback(warn.queue_free)
+	var trail := Fx.emit(n, from, Fx.quad("smoke"), {"amount": 26, "exact": true, "life": 1.2, "dir": Vector3.UP, "spread": 5.0,
+		"vel": Vector2(0.1, 0.3), "grav": Vector3.ZERO, "damp": 0.5, "scale": Vector2(0.3, 0.5), "grow": Vector2(0.5, 1.6),
+		"ramp": [Color(0.8, 0.8, 0.78, 0.0), Color(0.75, 0.74, 0.72, 0.4), Color(0.7, 0.7, 0.7, 0.0)]})
+	_endless(trail, 1.2)
+	var tw := n.create_tween()
+	tw.tween_property(n, "global_position", at, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(n.queue_free)
+
+
+## The red ring where the mortars will be marked.
+## The mortar spot's beam: deep red, bright at the floor, gone at the top, pulsing.
+const PILLAR := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
+void fragment() {
+	float up = clamp(UV.y, 0.0, 1.0);
+	ALBEDO = vec3(1.0, 0.16, 0.05) * (1.4 + 0.6 * pow(up, 6.0));
+	ALPHA = pow(up, 2.2) * (0.55 + 0.2 * sin(TIME * 9.0));
+}
+"""
+
+
+static func aim_ring() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 2.9
+	t.outer_radius = 3.2
+	t.rings = 48
+	mi.mesh = t
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.25, 0.15, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3(1, 0.05, 1)
+	# a beam of red light up from the middle, so the spot reads from eye level too
+	var pillar := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.06
+	cyl.bottom_radius = 0.14
+	cyl.height = 7.0
+	cyl.radial_segments = 12
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	pillar.mesh = cyl
+	var pm := ShaderMaterial.new()
+	pm.shader = Fx.shader("streak_pillar", PILLAR)
+	pillar.material_override = pm
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pillar.position.y = 3.5 / 0.05 # (the ring is squashed flat: undo it for the beam)
+	pillar.scale = Vector3(1, 1.0 / 0.05, 1)
+	mi.add_child(pillar)
+	return mi
+
+
+static var _icons := {}
+
+
+## At quit (main._exit_tree): textures and scenes held here must go before the renderer does.
+static func clear_cache() -> void:
+	_loaded.clear()
+	_icons.clear()
+
+
+## A streak's icon (assets/art/streak_N.png, white on nothing; tools/streak_icons.gd makes them).
+static func icon_tex(s: int, white := false) -> Texture2D:
+	var key := s + (100 if white else 0)
+	if _icons.has(key):
+		return _icons[key]
+	var path := "res://assets/art/streak_%d%s.png" % [s, "_w" if white else ""]
+	var t: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_icons[key] = t
+	return t
+
+
+static func icon(hud: Control, s: int, box: Rect2, c: Color) -> void:
+	var tex := icon_tex(s, true)
+	if tex == null:
+		hud.draw_circle(box.get_center(), minf(box.size.x, box.size.y) * 0.32, c)
+		return
+	var k := minf(box.size.x / tex.get_width(), box.size.y / tex.get_height())
+	var sz := Vector2(tex.get_width(), tex.get_height()) * k
+	hud.draw_texture_rect(tex, Rect2(box.get_center() - sz * 0.5, sz), false, c)
+
+
+
+## A streak's explosion, bigger than a grenade's: a fireball, a shock ring as wide as it hurts, a column of smoke, debris and
+## embers, a flash that lights the room. The same on Low, Medium and High.
+static func blast(game: Node, at: Vector3, kind: int) -> void:
+	if Fx.off():
+		return
+	var big := 1.35 if kind == Streaks.ROCKET else (1.0 if kind == Streaks.MORTAR else 0.8)
+	var reach: float = (Streaks.BLAST_ROCKET if kind == Streaks.ROCKET else (Streaks.BLAST_SHELL if kind == Streaks.MORTAR else Streaks.BLAST_DRONE))[0]
+	Fx.explosion(game, at)
+	var c := at + Vector3.UP * 0.5
+	Fx.light(game, c + Vector3.UP * 0.8, Color(1.0, 0.65, 0.3), 26.0 * big, 22.0 * big, 0.8)
+	Fx.ring(game, at + Vector3.UP * 0.08, Color(1.0, 0.85, 0.6, 0.9), reach, 0.28, 0.08)
+	Fx.ring(game, at + Vector3.UP * 0.12, Color(1.0, 1.0, 1.0, 0.35), reach * 1.5, 0.5, 0.05)
+	Fx.emit(game, c, Fx.quad("fire"), {"amount": 34, "exact": true, "life": 0.75, "spread": 180.0, "vel": Vector2(2.0, 6.5) * big, "damp": 6.0,
+		"grav": Vector3(0, 3.5, 0), "radius": 0.4 * big, "scale": Vector2(1.3, 2.6) * big, "grow": Vector2(0.6, 1.5), "spin": 70.0,
+		"ramp": [Color(1.0, 0.97, 0.85, 1.0), Color(1.0, 0.62, 0.2, 0.95), Color(0.8, 0.25, 0.05, 0.6), Color(0.15, 0.05, 0.02, 0.0)]})
+	Fx.emit(game, c + Vector3.UP * 0.4, Fx.quad("smoke"), {"amount": 22, "exact": true, "life": 4.5, "life_rand": 0.3, "dir": Vector3.UP, "spread": 22.0,
+		"vel": Vector2(1.5, 4.5) * big, "damp": 1.2, "grav": Vector3(0.15, 0.6, 0.05), "radius": 0.6, "scale": Vector2(1.4, 2.2) * big, "grow": Vector2(0.5, 2.8),
+		"spin": 20.0, "ramp": [Color(0.3, 0.27, 0.24, 0.0), Color(0.22, 0.2, 0.19, 0.7), Color(0.32, 0.31, 0.3, 0.4), Color(0.4, 0.4, 0.4, 0.0)]})
+	Fx.emit(game, c, Fx.bit_mesh("chip"), {"amount": 30, "exact": true, "life": 2.2, "spread": 70.0, "dir": Vector3.UP, "vel": Vector2(5.0, 14.0) * big,
+		"grav": Vector3(0, -16, 0), "scale": Vector2(1.5, 4.0), "spin": 400.0, "ramp": [Color(0.16, 0.14, 0.12), Color(0.12, 0.1, 0.09)]})
+	Fx.emit(game, c, Fx.bit_mesh("spark"), {"amount": 40, "exact": true, "life": 2.0, "life_rand": 0.6, "spread": 180.0, "vel": Vector2(1.5, 7.0),
+		"grav": Vector3(0, -2.0, 0), "damp": 1.5, "scale": Vector2(0.6, 1.4), "align": true,
+		"ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.55, 0.15), Color(0.8, 0.2, 0.05, 0.0)]})
+
+
+## Outdoors a cargo plane passes over the spot a supply drop falls on (only a look: the crate is the server's).
+static func flyover(game: Node, at: Vector3, yaw: float, friend: bool) -> void:
+	if Fx.off():
+		return
+	var root := Node3D.new()
+	var body := model("plane", 9.0, 90.0, true)
+	body.name = "Body"
+	root.add_child(body)
+	_plane_lights(root, body)
+	_loop(root, "plane_loop", 2.0, 50.0, 500.0)
+	game.add_child(root)
+	var dir := Vector3(sin(yaw), 0, cos(yaw))
+	var high := at + Vector3.UP * 6.0 # (just over where the crate starts falling)
+	root.global_position = high - dir * 140.0
+	root.look_at(high, Vector3.UP)
+	_contrails(root)
+	var tw := root.create_tween()
+	tw.tween_property(root, "global_position", high + dir * 140.0, 7.0)
+	tw.tween_callback(root.queue_free)
+	var blink := root.create_tween().set_loops(14)
+	blink.tween_callback(func() -> void:
+		var st := root.get_node_or_null("Strobe") as Node3D
+		if st != null:
+			st.visible = not st.visible).set_delay(0.25)
+
+
+## The tablet's screen lights up: its picture also glows, so it reads in a dark room.
+static func light_screen(t: Node3D) -> void:
+	for m: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+		for i in m.get_surface_override_material_count():
+			var mat := m.get_active_material(i) as StandardMaterial3D
+			if mat == null or mat.albedo_texture == null:
+				continue
+			var lit := mat.duplicate() as StandardMaterial3D
+			lit.emission_enabled = true
+			lit.emission_texture = mat.albedo_texture
+			lit.emission = Color(0.7, 1.0, 0.75)
+			lit.emission_energy_multiplier = 0.12
+			m.set_surface_override_material(i, lit)

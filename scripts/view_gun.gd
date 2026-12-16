@@ -55,6 +55,12 @@ const INSPECT_TIME := 3.1
 const WATCH_TIME := 2.7
 const DRINK_TIME := 2.5 # (1.33.1) a drink from the machine: as long as its sound
 const DRINK_ROLL := 0.45
+const TABLET_AT := Vector3(-0.045, -0.105, -0.30) # (1.34.0) the tablet's middle, in front of the eyes...
+const TABLET_TILT := 28.0 # ...its top leant away (degrees)...
+const TABLET_TURN := Vector3(0, 180, 0) # ...how the model is turned so its screen faces +Z
+const TABLET_HAND := Vector3(-0.125, -0.03, -0.035) # ...and the left hand on its left edge, in the tablet's own space
+const TABLET_HAND_Y := Vector3(0.25, 1.0, 0.15)
+const TABLET_HAND_Z := Vector3(-1.0, 0.0, -0.35)
 const BOTTLE_IN_HAND := Vector3(0.0, 0.087, -0.054) # where a held ball sits in the hand (HandPoses.GRIP "ball_left")
 const EASE_STEP := 1.0 / 240.0
 
@@ -172,6 +178,8 @@ var day := true # a soft light from the upper left gives the hands their shape: 
 
 var arms: ViewArms = null
 var _bottle: Node3D = null # (1.33.1) the drink in the left hand
+var _tablet: Node3D = null # (1.34.0) the score streaks' tablet in the left hand
+var _tablet_len := 0.0
 var guns: Array[Node3D] = []
 var cases: Array = [] # [seconds until it comes out, kind]: player.gd draws them
 var _out := -1 # the gun that is really in the hands now
@@ -466,6 +474,64 @@ func drink(ink: Color) -> void:
 		(glass as ShaderMaterial).set_shader_parameter("albedo", ink.darkened(0.35))
 
 
+## (1.34.0) The tablet a score streak is called in on: the gun goes down, the left hand holds it up for `seconds` (0 = put it
+## away now; called every frame while marking for the mortars, so it stays up).
+func tablet(seconds: float) -> void:
+	if _act == "tablet":
+		_tablet_len = _act_t + (seconds if seconds > 0.0 else 0.0) + (0.0 if seconds > 0.0 else 0.35)
+		_tablet_len = maxf(_tablet_len, _act_t + 0.01)
+		return
+	if seconds <= 0.0:
+		return
+	_stop_act()
+	_shells = 0.0
+	_act = "tablet"
+	_act_t = 0.0
+	_tablet_len = maxf(seconds, 0.7)
+	if arms == null:
+		return
+	if _tablet == null:
+		_tablet = _make_tablet()
+		arms.add_child(_tablet)
+		through_lens(_tablet)
+		_own_layer(_tablet)
+
+
+## The tablet: the Tripo model if it is there, a dark slab with a green map on it if not. Its screen faces +Z, its middle at 0.
+static func _make_tablet() -> Node3D:
+	if ResourceLoader.exists("res://assets/streaks/tablet.glb"):
+		var look: GDScript = load("res://scripts/streak_look.gd") # (loaded here: tools compile view_gun.gd without the fight)
+		var t: Node3D = look.model("tablet", 0.27, 0.0, true)
+		look.light_screen(t)
+		var spin := Node3D.new()
+		spin.add_child(t)
+		t.rotation_degrees = TABLET_TURN
+		return spin
+	var n := Node3D.new()
+	var body := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.27, 0.18, 0.022)
+	body.mesh = b
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.08, 0.08, 0.08)
+	m.roughness = 0.8
+	body.material_override = m
+	n.add_child(body)
+	var screen := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.14)
+	screen.mesh = q
+	screen.position.z = 0.0115
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.1, 0.35, 0.15)
+	sm.emission_enabled = true
+	sm.emission = Color(0.2, 0.9, 0.35)
+	sm.emission_energy_multiplier = 0.6
+	screen.material_override = sm
+	n.add_child(screen)
+	return n
+
+
 ## A glass soda bottle (its axis +Y, its middle at the origin): the glass in the drink's colour, a paper label, a crown cap.
 static func _make_bottle() -> Node3D:
 	var b := Node3D.new()
@@ -559,6 +625,8 @@ func _stop_act() -> void:
 	_act_t = 0.0
 	if _bottle != null:
 		_bottle.visible = false
+	if _tablet != null:
+		_tablet.visible = false
 
 
 func _finish_swap() -> void:
@@ -734,8 +802,8 @@ func _steps(delta: float) -> void:
 func _advance(delta: float) -> void:
 	if _act != "":
 		_act_t += delta * (_pace if _act == "reload" else 1.0)
-		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME, "shells": 60.0, "drink": DRINK_TIME}[_act]
-		if _act != "reload" and _act != "shells" and _act != "drink" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
+		var ends: float = {"reload": 1.8, "inspect": INSPECT_TIME, "watch": WATCH_TIME, "shells": 60.0, "drink": DRINK_TIME, "tablet": _tablet_len}[_act]
+		if _act != "reload" and _act != "shells" and _act != "drink" and _act != "tablet" and (sprint and speed > 7.0 or aim > 0.2 or wall > 0.6):
 			_act_t = maxf(_act_t, ends - 0.35) # something better to do
 		if _act_t >= ends:
 			if _act == "reload":
@@ -797,6 +865,9 @@ func _action() -> Array:
 		"drink": # (the gun goes down and away while the other hand drinks)
 			var d := smoothstep(0.0, 0.32, _act_t) * (1.0 - smoothstep(DRINK_TIME - 0.45, DRINK_TIME - 0.05, _act_t))
 			moves.append([Vector3(0.06, -0.17, 0.07) * d, Vector3(-32.0, -18.0, 28.0) * d])
+		"tablet": # (1.34.0, the same: the gun out of the way of the tablet)
+			var d := smoothstep(0.0, 0.3, _act_t) * (1.0 - smoothstep(_tablet_len - 0.35, _tablet_len, _act_t))
+			moves.append([Vector3(0.08, -0.19, 0.08) * d, Vector3(-36.0, -22.0, 30.0) * d])
 	if _shells > 0.0:
 		var sh := smoothstep(0.0, 1.0, _shells)
 		var push := _bump(fposmod(_shell_t, _shell_time) / _shell_time, 0.66, 0.20) * float(_act == "shells")
@@ -859,6 +930,8 @@ func _hands(g: Node3D) -> void:
 		bend_l = _watch_hand()
 	elif _act == "drink":
 		bend_l = _drink_hand()
+	elif _act == "tablet":
+		bend_l = _tablet_hand()
 	if _throw >= 0.0:
 		bend_l = 1.0
 	arms.grenade(_throw)
@@ -976,6 +1049,23 @@ func _drink_hand() -> float:
 		_bottle.visible = by > 0.04
 		_bottle.transform = arms.left() * grip
 	return lerpf(0.62, 0.2, by)
+
+
+## (1.34.0) The left hand holds the tablet up in front, its screen towards the eyes.
+func _tablet_hand() -> float:
+	var t := _act_t
+	var by := smoothstep(0.02, 0.3, t) * (1.0 - smoothstep(_tablet_len - 0.35, _tablet_len - 0.05, t))
+	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-TABLET_TILT))
+	var low := Vector3(-0.04, -0.34, -0.22)
+	var c := low.lerp(TABLET_AT, smoothstep(0.0, 1.0, by))
+	c.y += sin(t * 1.7) * 0.002
+	var slab := Transform3D(tilt, c)
+	var hand := slab * Transform3D(HunterBody.hand_basis(TABLET_HAND_Y, TABLET_HAND_Z), TABLET_HAND)
+	arms.move_hand(0, hand, HunterBody.fingers("ball_left"), by)
+	if _tablet != null:
+		_tablet.visible = by > 0.03
+		_tablet.transform = slab
+	return lerpf(0.62, 0.25, by)
 
 
 ## The left wrist comes up in front of the eyes.

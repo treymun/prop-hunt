@@ -17,6 +17,8 @@ var _try := {} # (1.32.0) kind -> what is tried on, still locked (not chosen, no
 var _try_line: Label
 var _records: Label
 var _gun := 0 # the gun in the mirror's hands
+var _streak_cards: Array[Button] = [] # (1.34.0) the seven score streaks, three of them chosen
+var _streak_order: Array = [] # the order they were chosen in (a fourth one replaces the oldest)
 var _drag := -10.0 # s since the mirror was last turned by hand (it turns by itself again after a while)
 
 
@@ -79,6 +81,7 @@ func _ready() -> void:
 		if kind == "hat":
 			_text(self, "Hunters never see the hat on a hidden prop. Other props do, and everybody does once you are found.")
 	_classes()
+	_streak_picks()
 	visibility_changed.connect(refresh)
 	refresh()
 
@@ -143,6 +146,58 @@ func _classes() -> void:
 				Sfx.play_ui(self, "ui_click", -3.0))
 		_own.append({"name": named, "gun": gun, "side": side, "knack": knack, "pic": pic, "line": line})
 	_show_classes()
+
+
+# ------------------------------------------------------------------ score streaks (1.34.0)
+
+## The three score streaks one takes into Team Deathmatch, Free for All and Hold the Room (never Bomb): points in one life earn them.
+func _streak_picks() -> void:
+	add_child(UiTheme.dymo_label("Score streaks", 15))
+	_text(self, "Pick three. Points in one life (kills, assists, the room) earn them; keys %s, %s and %s call them in, %s the one from a supply drop. Not in Bomb." % [
+		Net.key_text("weapon_3"), Net.key_text("weapon_4"), Net.key_text("weapon_5"), Net.key_text("weapon_6")])
+	var grid := HFlowContainer.new()
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	add_child(grid)
+	_streak_order = Settings.streak_picks.duplicate()
+	for s in Streaks.COUNT:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(196, 150)
+		b.icon = StreakLook.icon_tex(s)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.text = "%s\n%d points\n%s" % [Streaks.NAMES[s], Streaks.COST[s], Streaks.LINES[s]]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size", 14)
+		b.tooltip_text = Streaks.LINES[s]
+		b.pressed.connect(_streak_pick.bind(s))
+		grid.add_child(b)
+		_streak_cards.append(b)
+	_show_streaks()
+
+
+func _streak_pick(s: int) -> void:
+	if s in _streak_order:
+		if _streak_order.size() <= 3 and _streak_order.size() > 0:
+			_streak_order.erase(s) # (one less: the next one clicked fills it)
+	else:
+		_streak_order.append(s)
+		while _streak_order.size() > 3:
+			_streak_order.pop_front()
+	if Streaks.valid(_streak_order):
+		Settings.streak_picks = _streak_order.duplicate()
+		Settings.save()
+	Sfx.play_ui(self, "ui_click", -3.0)
+	_show_streaks()
+
+
+func _show_streaks() -> void:
+	for s in _streak_cards.size():
+		var b := _streak_cards[s]
+		b.set_pressed_no_signal(s in _streak_order)
+		b.modulate = Color.WHITE if s in _streak_order else Color(1, 1, 1, 0.62)
 
 
 func _choice(parent: Control, what: String) -> OptionButton:

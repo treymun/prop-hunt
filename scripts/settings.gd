@@ -59,6 +59,7 @@ var best_waves := {} # (1.33.0) the same per map made for it: map id -> wave
 var fight_gun := 0 # the main gun in the shooter modes (an Arsenal number)
 var fight_role := 0 # the class (Loadouts, 1.31.0)...
 var fight_role_gun := [0, 0, 0, 0, 0] # ...and which of each class's guns
+var streak_picks: Array = [0, 3, 4] # (1.34.0) the three score streaks one takes into a fight (Streaks)
 var custom_classes: Array = Loadouts.DEFAULTS.duplicate(true) # the three of one's own: [name, main gun, sidearm, knack] (1.31.0)
 var host_infection := false # infection mode (1.24.0): found props turn into hunters
 var host_night := false
@@ -140,6 +141,11 @@ func _ready() -> void:
 				var c: Variant = cc[i]
 				if Loadouts.custom_ok(c):
 					custom_classes[i] = [str(c[0]).left(16), int(c[1]), int(c[2]), int(c[3])]
+		var sp: Variant = cfg.get_value("player", "streak_picks", streak_picks)
+		if sp is Array and (sp as Array).size() == 3: # (three different ones of the 7 Streaks; not Streaks.valid: an autoload loads before it)
+			var got: Array = (sp as Array).map(func(x: Variant) -> int: return clampi(int(x), 0, 6))
+			if got[0] != got[1] and got[1] != got[2] and got[0] != got[2]:
+				streak_picks = got
 		var rg: Variant = cfg.get_value("player", "fight_role_gun", fight_role_gun)
 		if rg is Array and (rg as Array).size() == Loadouts.NAMES.size():
 			for i in fight_role_gun.size():
@@ -211,6 +217,7 @@ func save() -> void:
 	cfg.set_value("player", "fight_role", fight_role)
 	cfg.set_value("player", "fight_role_gun", fight_role_gun)
 	cfg.set_value("player", "custom_classes", custom_classes)
+	cfg.set_value("player", "streak_picks", streak_picks)
 	cfg.set_value("host", "rules", host_rules)
 	cfg.set_value("host", "night", host_night)
 	cfg.set_value("host", "low_gravity", host_low_gravity)

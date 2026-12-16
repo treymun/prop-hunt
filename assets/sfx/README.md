@@ -78,6 +78,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `bullet_crack` | A rifle bullet goes past your head (sharp crack, then the whizz) | 0.42 s | no |
 | `bullpup` | Bullpup rifle shot (13 a second, tight and punchy) | 0.60 s | no |
 | `bullpup_distant` | Bullpup rifle far away (low, through walls) | 1.00 s | no |
+| `burp` | A burp after a drink from a machine, heard by the one who drank (1.33.1, 3 takes) | 0.79 s | no |
 | `buy` | Something bought (cash register) | 1.43 s | no |
 | `buy_denied` | Can't buy that (two low muted buzzes) | 0.48 s | no |
 | `buy_gear` | Vest, helmet, grenade or kit bought (velcro straps, plates shifting) | 0.80 s | no |
@@ -93,12 +94,14 @@ override file exists (also in an external `--sfx-dir` folder).
 | `cell_in` | Ray gun: a new cell twists in | 0.45 s | no |
 | `cell_out` | Ray gun: the glass cell comes out, power runs down | 0.60 s | no |
 | `chest` | Weapon crate: lid creaks open, music box plays while the guns roll | 4.55 s | no |
+| `chute_loop` | Score streaks (1.34.0): a supply drop's parachute flapping on the way down | 9.00 s | **yes** |
 | `class_pick` | A class picked for the next life (gear rattle, magazine slapped in, strap pulled) | 0.80 s | no |
 | `coil` | Zombies (1.33.0): Stormcaller Coil shot (thunder crack, tesla crackle) | 1.90 s | no |
 | `coil_distant` | Zombies (1.33.0): Stormcaller Coil far away | 1.80 s | no |
 | `coil_hit` | Zombies (1.33.0): the Coil's lightning strikes one of them | 1.25 s | no |
 | `crate_land` | Zombies (1.33.0): the crate lands at its new spot | 2.00 s | no |
 | `crate_leave` | Zombies (1.33.0): the crate laughs and flies off (the Chair joke) | 5.10 s | no |
+| `crate_open` | Score streaks (1.34.0): a supply drop opened (latches, lid, gear) | 3.91 s | no |
 | `crate_tune` | Zombies (1.33.0): the crate's music box tune as it leaves for another spot | 5.80 s | no |
 | `cryo` | Zombies (1.33.0): Cryo-Blaster pulse (icy hiss, frost shimmer) | 0.63 s | no |
 | `cryo_distant` | Zombies (1.33.0): Cryo-Blaster far away | 0.78 s | no |
@@ -110,7 +113,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `double` | Double barrel shot (deep boom) | 1.15 s | no |
 | `double_distant` | Double barrel far away (low, through walls) | 1.30 s | no |
 | `drink` | Drinking a can from the machine | 2.48 s | no |
-| `burp` | A burp after a drink from a machine, heard by the one who drank (1.33.1, 3 takes) | 0.79 s | no |
+| `drone_beep` | Score streaks (1.34.0): the Seeker Drone locks on and dives (rising beeps) | 1.00 s | no |
+| `drone_loop` | Score streaks (1.34.0): the Seeker Drone buzzing | 7.00 s | **yes** |
 | `drum_in` | Automatic shotgun: a full drum locks in | 0.50 s | no |
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |
@@ -205,6 +209,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `marksman_distant` | Marksman rifle shot far away (low, through walls) | 1.30 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
 | `morph` | Prop disguise change poof | 0.40 s | no |
+| `mortar_whistle` | Score streaks (1.34.0): a mortar shell whistling down | 1.31 s | no |
 | `mpistol` | Machine pistol shot (17 a second, sharp crack) | 0.42 s | no |
 | `mpistol_distant` | Machine pistol far away (low, through walls) | 1.00 s | no |
 | `objective` | Your team took the room / planted / defused | 1.30 s | no |
@@ -222,6 +227,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `ping` | A team ping: someone marked a spot (1.32.0) | 0.42 s | no |
 | `pistol` | Pistol shot | 0.42 s | no |
 | `pistol_distant` | Pistol shot far away (low, through walls) | 0.95 s | no |
+| `plane_loop` | Score streaks (1.34.0): the Recon Sweep or Jammer plane circling high overhead | 13.00 s | **yes** |
 | `plank_fix` | Zombies (1.33.0): a plank nailed back across a window | 0.75 s | no |
 | `plank_tear` | Zombies (1.33.0): a zombie rips a plank off a window | 1.20 s | no |
 | `planks` | Barricade planks torn away | 2.72 s | no |
@@ -250,6 +256,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `reload` | AK-47 reload (magazine out/in, bolt) | 1.80 s | no |
 | `replay` | The play of the round starts (tape rewinds, then a punchy hit) | 1.60 s | no |
 | `rifle_bolt` | Last Stand rifle: the bolt worked after a shot (up, back, home, down) | 0.95 s | no |
+| `rocket_boost` | Score streaks (1.34.0): the Sky Rocket boosts | 2.92 s | no |
+| `rocket_launch` | Score streaks (1.34.0): the Sky Rocket fires (heard on the steering screen) | 4.44 s | no |
+| `rocket_loop` | Score streaks (1.34.0): the Sky Rocket's motor while it dives | 7.00 s | **yes** |
 | `sale_loop` | Zombies (1.33.0): Clearance sale (Fire Sale) tune played from the crate spots | 18.46 s | **yes** |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
@@ -257,6 +266,9 @@ override file exists (also in an external `--sfx-dir` folder).
 | `scrape_soft` | Prop shuffling over grass or carpet | 0.16 s | no |
 | `sensor_beep` | A motion sensor notices a prop (two quick electronic chirps) | 0.45 s | no |
 | `sensor_place` | A motion sensor is stuck to a surface (small plastic puck, adhesive pat, switch click) | 0.35 s | no |
+| `sentry_deploy` | Score streaks (1.34.0): a Sentry Gun unfolds and locks | 5.18 s | no |
+| `sentry_fire` | Score streaks (1.34.0): one shot of a Sentry Gun | 0.26 s | no |
+| `sentry_hum_loop` | Score streaks (1.34.0): a Sentry Gun idling (hum, servos) | 7.00 s | **yes** |
 | `shell_in` | One shell pushed into the shotgun | 0.40 s | no |
 | `shot` | Generic gunshot (legacy, not played by any code) | 0.12 s | no |
 | `shot_rack` | Automatic shotgun: handle pulled back and let go | 0.45 s | no |
@@ -295,6 +307,11 @@ override file exists (also in an external `--sfx-dir` folder).
 | `sting_static` | Last line of the Static Soda song (after buying one) | 4.50 s | no |
 | `sting_tea` | Last line of the Tough Tea song (after buying one) | 5.00 s | no |
 | `sting_tonic` | Last line of the Third Hand Tonic song (after buying one) | 4.54 s | no |
+| `streak_blast` | Score streaks (1.34.0): a Sky Rocket, Seeker Drone or mortar shell goes off | 6.38 s | no |
+| `streak_pop` | Score streaks (1.34.0): a drone or sentry shot to pieces (electric pop, sparks) | 3.40 s | no |
+| `streak_ready` | Score streaks (1.34.0): a streak is earned (rising three-note chime) | 1.15 s | no |
+| `sweep_ping` | Score streaks (1.34.0): a Recon Sweep shows the enemy on the map (radar blip) | 1.25 s | no |
+| `tablet_beep` | Score streaks (1.34.0): the field tablet takes a call-in or a mortar mark (two soft beeps) | 0.56 s | no |
 | `taunt` | Taunt alias for taunt0 (kept for compatibility) | 0.55 s | no |
 | `taunt0` | Taunt 1: happy jingle | 0.55 s | no |
 | `taunt1` | Taunt 2: cartoon boing | 0.45 s | no |
@@ -363,6 +380,20 @@ override file exists (also in an external `--sfx-dir` folder).
 | `vo_props_win` | Announcer: "Props win!" | 2.80 s | no |
 | `vo_red_wins` | Announcer: "Red takes it!" | 1.13 s | no |
 | `vo_room` | Announcer, Hold the Room starts: "Hold the room!" (1.32.0) | 0.83 s | no |
+| `vo_st_drone` | Announcer (1.34.0), own Seeker Drone: "Seeker drone away." | 2.05 s | no |
+| `vo_st_drone_foe` | Announcer (1.34.0), enemy Seeker Drone: "Enemy drone! Keep moving!" | 1.75 s | no |
+| `vo_st_drop` | Announcer (1.34.0), own Supply Drop: "Supply drop inbound." | 1.53 s | no |
+| `vo_st_drop_foe` | Announcer (1.34.0), enemy Supply Drop: "Enemy supply drop spotted." | 1.64 s | no |
+| `vo_st_jam` | Announcer (1.34.0), own Jammer: "Jammer up. They're flying blind." | 2.85 s | no |
+| `vo_st_jam_foe` | Announcer (1.34.0), enemy Jammer: "Our map is jammed!" | 1.54 s | no |
+| `vo_st_mortar` | Announcer (1.34.0), own Mortar Strike: "Mortars standing by. Mark the targets." | 2.68 s | no |
+| `vo_st_mortar_foe` | Announcer (1.34.0), enemy Mortar Strike: "Enemy mortars incoming!" | 1.65 s | no |
+| `vo_st_rocket` | Announcer (1.34.0), own Sky Rocket: "Sky rocket ready. Take the stick." | 2.34 s | no |
+| `vo_st_rocket_foe` | Announcer (1.34.0), enemy Sky Rocket: "Incoming sky rocket! Take cover!" | 2.24 s | no |
+| `vo_st_sentry` | Announcer (1.34.0), own Sentry Gun: "Sentry gun deployed." | 1.42 s | no |
+| `vo_st_sentry_foe` | Announcer (1.34.0), enemy Sentry Gun: "Enemy sentry gun up." | 1.41 s | no |
+| `vo_st_sweep` | Announcer (1.34.0), own Recon Sweep: "Recon sweep online." | 1.64 s | no |
+| `vo_st_sweep_foe` | Announcer (1.34.0), enemy Recon Sweep: "Enemy recon sweep overhead." | 1.79 s | no |
 | `vo_switch` | Announcer: "Switch sides!" | 0.93 s | no |
 | `vo_tdm` | Announcer: "Two teams. One room full of bullets. Begin!" | 3.90 s | no |
 | `vo_thirty` | Announcer: "Thirty seconds!" | 2.20 s | no |

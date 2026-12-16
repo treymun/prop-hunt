@@ -26,6 +26,7 @@ var goal := 0 # synced: how many it takes
 var room: RoomFight
 var bomb: BombFight
 var horde: Horde
+var streaks: Streaks # (1.34.0) score streaks in Team Deathmatch, Free for All and Hold the Room
 
 # --- server ---
 var _shield := {} # peer -> when it ends (ms)
@@ -64,13 +65,15 @@ func _init() -> void:
 	bomb.name = "Bomb"
 	horde = Horde.new()
 	horde.name = "Horde"
-	for r: Node in [room, bomb, horde]:
+	streaks = Streaks.new()
+	streaks.name = "Streaks"
+	for r: Node in [room, bomb, horde, streaks]:
 		r.set("fight", self)
 		add_child(r)
 
 
 func _process(_delta: float) -> void:
-	if game == null or mode != PH.Mode.BOMB and mode != PH.Mode.ZOMBIES:
+	if game == null or mode == 0: # (1.34.0: every shooter mode: a supply drop is opened with it too)
 		return
 	var me: Node = game.local_player()
 	var on: bool = me != null and live() and me.alive and me._wants("use")
@@ -150,7 +153,7 @@ func prompt(me: Node) -> Array:
 			return bomb.prompt(me)
 		PH.Mode.ZOMBIES:
 			return horde.prompt(me)
-	return []
+	return streaks.prompt(me) if streaks.on() else []
 
 
 ## HUD: what stands where the clock is, if it is not the clock: [text, in red].
@@ -220,6 +223,7 @@ func begin(players: Array, what: int) -> void:
 			bomb.begin()
 		PH.Mode.ZOMBIES:
 			horde.begin()
+	streaks.begin()
 	if mode != PH.Mode.BOMB and mode != PH.Mode.ZOMBIES: # (those two start their own rounds)
 		_line_up(players)
 		game._set_phase(PH.Phase.HIDING, ready_time())
@@ -385,6 +389,7 @@ func stand(p: Node, at: Vector3, yaw: float, first := false) -> void:
 	_dealt.erase(p.peer_id)
 	_hit_ms.erase(p.peer_id)
 	_streak[p.peer_id] = 0
+	streaks.life(p)
 	_load[p.peer_id] = int(_load.get(p.peer_id, 0)) + 1
 	_used.append([at, Time.get_ticks_msec()])
 	p.reset_to.rpc_id(p.peer_id, at, yaw)
@@ -472,6 +477,7 @@ func tick(delta: float) -> void:
 			if float(_back[p.peer_id]) <= 0.0:
 				var at := spawn_spot(p)
 				place(p, at, MapBuilder.open_yaw(game.get_world_3d().direct_space_state, at))
+	streaks.tick(delta)
 	match mode:
 		PH.Mode.ROOM:
 			room.tick(delta)
@@ -647,6 +653,7 @@ func stop() -> void:
 	room.stop()
 	bomb.stop()
 	horde.stop()
+	streaks.stop()
 	for p in game.all_players():
 		p.side = 0
 		p.gun_a = -1
@@ -736,6 +743,9 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			what = game._impact_group(c, r["at"])
 			if c is Node and (c.is_in_group("decoy") or c.is_in_group("lookalike")):
 				game.tumble.shot(c, r["at"], way * Tumble.BULLET * (0.4 if many else 1.0))
+			elif c.has_meta("streak"): # (1.34.0) a drone, a sentry
+				streaks.shot_thing(int(c.get_meta("streak")), p, gun, origin.distance_to(r["at"]))
+				what = "metal"
 		stuff.append(what)
 	_fx.rpc(p.peer_id, gun, ends, normals, stuff)
 	if horde.quest != null and horde._on():
@@ -911,6 +921,8 @@ func _near_the_end(n: int) -> void:
 
 
 static func how_text(gun: int) -> String:
+	if gun <= Streaks.BY and gun > Streaks.BY - Streaks.COUNT:
+		return Streaks.NAMES[Streaks.BY - gun]
 	return Arsenal.gun_name(gun) if gun >= 0 else ["something", "grenade", "gun butt", "bomb"][clampi(-gun - 1, 0, 3)]
 
 
@@ -1011,6 +1023,8 @@ func blast(pos: Vector3, by: Node) -> void:
 				continue
 			dmg *= 0.6 if mode != PH.Mode.ZOMBIES else 0.25
 		hurt(q, by, roundi(dmg), {"gun": BY_GRENADE, "dir": (middle - pos).normalized(), "power": 1.0, "how": "blast"})
+	if streaks.on():
+		streaks.blast_things(pos, by, PH.FIGHT_GRENADE_RADIUS, PH.FIGHT_GRENADE_DAMAGE * 1.5)
 	if mode == PH.Mode.ZOMBIES:
 		horde.blast(pos, by)
 
@@ -1177,6 +1191,7 @@ func _fx(id: int, gun: int, ends: PackedVector3Array, normals: PackedVector3Arra
 	if p == null or ends.is_empty():
 		return
 	game._log_shot(id, p.head.global_position, ends[0], "!" in stuff)
+	streaks.fired(id) # (1.34.0) a dot on the enemy's map for a moment
 	var many := Arsenal.pellets(gun) > 1
 	game.play.saw("shot", [id, ends[0], Array(ends) if many else [], gun])
 	if DisplayServer.get_name() == "headless":

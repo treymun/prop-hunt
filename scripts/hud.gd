@@ -1825,7 +1825,7 @@ func _process(_delta: float) -> void:
 		print("[PH] %s: blindfold stays up with the HUD hidden" % Net.local_name)
 	var eyes: Node = me.eyes_of() # out, and looking through the sniper's
 	var seen: Node = eyes if eyes != null else me
-	_scope.visible = seen.alive and (seen.armed or fighting) and seen.scoped_in(me.camera.fov)
+	_scope.visible = seen.alive and (seen.armed or fighting) and seen.scoped_in(me.camera.fov) and not me.piloting
 	_cross.player = seen
 	_cross.wide = me.watch.spread() if eyes != null else -1.0
 	_cross.on = seen.alive and (me.team == PH.Team.HUNTER or seen.armed) and not _blind.visible and not _scope.visible \

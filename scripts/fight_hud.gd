@@ -9,6 +9,7 @@ const FEED_TIME := 6.5
 const FEED_MOST := 6
 const MEDAL_TIME := 1.9
 const INK_LINE := 7
+const FEED_LINE := -99 # (a row of the kill list that is only a line)
 
 var game: Node
 var hud: CanvasLayer
@@ -54,6 +55,10 @@ func _ready() -> void:
 		_pics.append(load("res://assets/art/gun_%d.png" % i))
 		_outlines.append(load("res://assets/art/gun_%d_w.png" % i))
 	_nade = load("res://assets/art/gun_g_w.png")
+	var corner := StreakMap.new() # (1.34.0) the map in the corner
+	corner.name = "Map"
+	corner.game = game
+	add_child(corner)
 
 
 # ------------------------------------------------------------------ what happened
@@ -85,6 +90,13 @@ func slain(by: Node, v: Node, gun: int, head: bool) -> void:
 	if v == me:
 		_by = ["" if self_made else by.display_name, Color.WHITE if self_made else _ink_of(by), gun, head]
 		_dead_t = 0.0
+
+
+## (1.34.0) A line of its own in the kill list (a streak called in).
+func feed_line(text: String, color: Color) -> void:
+	_rows.append(["", color, FEED_LINE, false, text, color, false, Time.get_ticks_msec()])
+	while _rows.size() > FEED_MOST:
+		_rows.pop_front()
 
 
 func banner(line: String, color: Color) -> void:
@@ -231,6 +243,7 @@ func _draw() -> void:
 		return
 	if phase != PH.Phase.ROUND_OVER and not (f.mode == PH.Mode.BOMB and f.bomb.pause) and not game.hud.covered(): # (1.32.0: not over the banners)
 		_draw_signs(me, f)
+	f.streaks.draw_pilot(self, me) # (1.34.0) steering a Sky Rocket
 	if f.mode == PH.Mode.ZOMBIES:
 		f.horde.draw_top(self, me)
 	else:
@@ -239,6 +252,9 @@ func _draw() -> void:
 	if me.alive:
 		_draw_health(me)
 		_draw_gun(me, f)
+	if phase == PH.Phase.HUNTING and f.streaks.on():
+		f.streaks.draw_cards(self, me) # (1.34.0) the score streaks
+		f.streaks.draw_banner(self, me)
 	_draw_medals()
 	_draw_banner()
 	_draw_round()
@@ -326,8 +342,8 @@ func _draw_feed() -> void:
 		var come := 1.0 - pow(1.0 - clampf(age / 0.18, 0.0, 1.0), 3.0)
 		var px := 19
 		var gun := int(r[2])
-		var icon := 62.0 if gun >= 0 else 30.0
-		var how := "" if gun >= 0 or gun == Firefight.BY_GRENADE else Firefight.how_text(gun)
+		var icon := 62.0 if gun >= 0 else (30.0 if gun != FEED_LINE else -7.0)
+		var how := "" if gun >= 0 or gun == Firefight.BY_GRENADE or gun == FEED_LINE else Firefight.how_text(gun)
 		if how != "":
 			icon = _wide(how, 16)
 		var a_w := _wide(r[0], px) if r[0] != "" else 0.0

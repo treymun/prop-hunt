@@ -387,6 +387,8 @@ func number(i: int) -> void:
 		take(p.gun_a)
 	elif i == 1:
 		take(p.gun_b)
+	elif i >= 2 and i <= 2 + Streaks.BONUS and game.fight.streaks.on() and p.alive: # (1.34.0) keys 3 to 6: the score streaks
+		game.fight.streaks.call_in(i - 2)
 
 
 func choose(gun: int) -> void:

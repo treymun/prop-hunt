@@ -86,6 +86,7 @@ static func _make() -> void:
 	var fight := shared + [
 		_pick("guns", "Guns", Loadouts.RULE, GUNS),
 		_num("grenades", "Grenades", 1, 0, 4, 1, "", "none"),
+		_yes("streaks", "Score streaks", true), # (1.34.0; never in Bomb)
 	]
 	var bought := shared + [ # Bomb: guns are bought (1.31.0)
 		_pick("guns", "Guns", BUY, GUNS),
