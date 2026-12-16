@@ -2422,3 +2422,9 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
   B 71.6/32.9 m; Plaza A 59.1/31.1 m, B 64.9/31.4 m, attackers/defenders); bot games on both bomb maps planted and defused at both
   sites with no script errors; sfx check OK (392).
 - Credits: Tripo 6,705 of 6,000 (705 of the owner's extra 2,000); ElevenLabs about 19,295 of 40,000.
+- Released 2026-12-16: v1.33.0 on GitHub (https://github.com/treymun/prop-hunt/releases/tag/v1.33.0) at 2d8ea42. Four files now:
+  PropHunt.exe 1,248,125,440 bytes plus three packs (guns, props and the new PropHunt_maps.pck, 972,851,556 bytes; the seven new
+  maps had taken the program past GitHub's 2 GiB). GitHub's SHA-256 of all four matched the local ones. The build, the deploy and
+  the smoke test had "6 maps" written in: they count 13 now, and the build's fair check covers every map.
+- The official server runs 1.33.0 (deploy.sh, map check OK; nobody was on it). Checked: two copies of the Desktop build joined it,
+  got the welcome and played into round 1 on the Warehouse, 0 errors.
