@@ -23,10 +23,12 @@ func _run() -> void:
 		var hops: Array = []
 		var lost := 0 # through a floor
 		var out := 0
-		for pair: Array in MapBuilder.spawn_pairs(id):
+		var pairs := MapBuilder.spawn_pairs(id)
+		var turns := 12 * maxi(1, ceili(3.0 / pairs.size())) # (1.33.0) at least 72 throws a map: a Zombies map has one start, and 24 made the median a coin toss
+		for pair: Array in pairs:
 			for c: Vector3 in pair.slice(0, 2):
-				for k in 12:
-					var dir := Vector3(0, 0, -1).rotated(Vector3.RIGHT, rng.randf_range(-0.25, 0.4)).rotated(Vector3.UP, TAU * k / 12.0)
+				for k in turns:
+					var dir := Vector3(0, 0, -1).rotated(Vector3.RIGHT, rng.randf_range(-0.25, 0.4)).rotated(Vector3.UP, TAU * k / float(turns))
 					var g := Grenade.new()
 					holder.add_child(g)
 					g.set_physics_process(false)
