@@ -1,6 +1,6 @@
 # Prop Hunt
 
-A multiplayer game made with Godot 4.7, for a group of friends or on your own with bots. Six ways to play on six maps:
+A multiplayer game made with Godot 4.7, for a group of friends or on your own with bots. Six ways to play on thirteen maps:
 
 - **Prop Hunt** - props disguise themselves as objects on the map; hunters have a few minutes to find and shoot them.
   Shooting a real, innocent object hurts the hunter.
@@ -9,6 +9,9 @@ A multiplayer game made with Godot 4.7, for a group of friends or on your own wi
 - **Hold the Room** - one room counts at a time. Keep the others out of it; after 45 seconds it is another room's turn.
 - **Bomb** - one life a round. One side plants the bomb at A or B, the other stops them or makes it safe. Earn money and buy your guns and armor.
 - **Zombies** - you and your friends against wave after wave (best with one to four). Earn points, buy guns, open ways, drink something strange.
+
+**Maps:** each mode has maps made for it. Prop Hunt plays on Warehouse Block, Office, House, Supermarket, Playground and School; since 1.33.0: **Blackhollow Manor**, **Station 9 Metro** and **Harborlight Pier** for Zombies; **Cargo Dockyard** and **Old Town Plaza** for
+Bomb, Team Deathmatch and Hold the Room; **Skyline Deck** and **Sawmill Crossing** for Team Deathmatch, Free for All and Hold the Room.
 
 The host picks the mode under **Esc > Match** (or types `/mode zombies`). **Practice vs bots** asks what you want to play.
 
@@ -121,7 +124,7 @@ the clients go back to the main menu with a "Lost connection" message.
   and aim), **Heavy** (machine gun, more health), **Recon** (sniper or marksman rifle, steady aim), **Medic** (carbine or SMG, heals fast and heals friends near).
   Make three classes of your own in the **Locker**: a name, any main gun, a sidearm and one class's knack. Keys 6, 7 and 8 pick them.
   The host can also let everybody pick any gun under Esc > Match.
-- **Bomb:** first side to four rounds wins; after three rounds the sides swap. Whoever carries the bomb drops it when they go down. Once it is planted, its fuse burns 40 seconds.
+- **Bomb:** first side to six rounds wins; after five rounds the sides swap. Whoever carries the bomb drops it when they go down. Once it is planted, its fuse burns 40 seconds.
   Everybody starts with $800 and a pistol. Kills, plants, defuses and every round pay (more after a loss in a row); spend it with **Z** in the first seconds of a
   round: guns, a vest and helmet, grenades, a defuse kit. Live through a round and you keep what you carry; the money starts again when the sides swap.
 

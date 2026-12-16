@@ -2348,7 +2348,7 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
 
 ## 1.33.0: seven maps made for their modes (in progress; owner: "After finished do this then publish and update", the brief in MAPS_PROMPT.md)
 - **Each game offers its own maps** (fe18cbf): `MapBuilder.maps_for_mode`, the map picker, lobby and vote show a mode's own maps;
-  a Match Rule lets the classic six back in.
+  no toggle for the old maps (owner: "you can get rid of the extra modes being on the prop hunt maps").
 - **Fifteen new zombies** (23418e7, c786a7c, a8c240c): butler to diver (3 for each Zombies map, 3 special-round creatures, 3
   bosses), Tripo image-to-model from concept pictures, rigged on the people's bones, with their own clips (walks, slash, hits,
   deaths, the legless crawl made by hand). A Zombies announcer of its own (53b4fee, 27 lines, a designed voice).
@@ -2393,3 +2393,32 @@ A second model played through the code and wrote 22 ideas (`C:\PropHuntBoss\idea
 - **Manor start** moved to the open floor before the doors (at z 13 people stood on the stairs); `tools/spawn_check.gd` checks a
   Zombies-only map's start room (16 players, every spot standable and in that room) instead of prop/hunter pairs.
 - Checked: smoke ZO passed; map, perch, fair (Manor day and night) and spawn checks OK; server memory on the Manor 181 MB.
+- **Harborlight Pier** (map 8, Zombies only): a 1950s pier at low tide in fog. Pier Gatehouse, the neon Midway Arcade (carousel,
+  shooting gallery paying per tin duck), the Cannery (its generator is the power), the Boardwalk, the Tidepool Loop, the beached
+  Tugboat and the Lighthouse; light the lamp and its beam opens the tug's hold (the Gun Forge); three lens prisms, then hold the
+  radio for the boat. 16 Tripo models, 12 sounds (foghorn, carousel, generator, beam, zipline, the sea under the pier, the
+  gallery hit, four radio logs), night fog.
+- **Cargo Dockyard** (map 9, Bomb, TDM, Hold): a sunlit container port; Site A the Customs Warehouse (a catwalk, two ways back in),
+  Site B the Fuel Pier (open to the water, tanks for cover); the Container Stacks, the Crane Yard under the gantry (tunnels through
+  the container walls) and Pump House Row. 9 Tripo models.
+- **Old Town Plaza** (map 10, Bomb, TDM, Hold): a warm old town in summer; Site A Fountain Square, Site B the Market Courtyard
+  (stalls, flower cart, kiosk, bunting on wires); mid in two heights, up onto the Clocktower Terrace under the clock or down through
+  the Wine Cellar into the side streets; Rue des Arches (a colonnade) and Cooper's Row. The town's houses are the map's edge. 8 Tripo models.
+- **Skyline Deck** (map 11, TDM, FFA, Hold): a glass tower's roof at golden hour; the raised Helipad in the middle, a horseshoe at
+  3.6 m (the Penthouse Lounge's roof, the Crane Catwalk, the HVAC Deck) with ways down at both ends and the middle, so no dead
+  ends; the glass Penthouse Lounge, the plant room, the Water Tower Yard, the Sky Garden; 30 towers round it with lit windows. 7 Tripo models.
+- **Sawmill Crossing** (map 12, TDM 2v2/4v4, FFA, Hold): an autumn mountain mill split by a creek, the same both ways round (point
+  symmetry): each side a millhouse (saw hall, a loft ring with windows across the water, two ways up), a cedar yard, a log yard and
+  a shed by the water (the Wheelhouse's wheel, the Drying Shed); the Covered Bridge in the middle, stony fords at the ends. 7 Tripo models.
+- **An outdoor sound of its own for each shooter map** (`amb_out` in the map's def, `MapBuilder.outdoor_ambience`): the dock, the
+  plaza's fountain and pigeons, rooftop wind and fans, the creek and a far saw (ElevenLabs, 27 s loops).
+- **Walls keep their own height** (`ZKit.exact`, `ZKit.cut`): MapBuilder builds a map's "walls" rows at the map's wall_h, so the
+  Plaza's 3 m cellar walls stood 9 m tall and shut the terrace off. The shooter maps now build each wall piece as a solid of its own height.
+- `tools/spawn_check.gd` kept one floor height per spot, so a spawn under a walkable roof (the Skyline Deck's lounge and plant room)
+  looked unreachable; it keeps them all now. It also found a Dockyard spawn inside a fuel tank (moved).
+- Checked: map check OK on maps 8-12 (the first runs found the 9 m walls, a kiosk top, hidden corners past the Plaza's edge, signs
+  behind boxes, loose lamp cords and bunting); dress, spawn, perch and z-fight checks OK; fair check OK (the Sawmill's dark halls
+  first had people stand out 18 % more on Low: plank floors and brighter lamps inside fixed it); bomb sites OK (Dockyard A 64.6/34.0 m,
+  B 71.6/32.9 m; Plaza A 59.1/31.1 m, B 64.9/31.4 m, attackers/defenders); bot games on both bomb maps planted and defused at both
+  sites with no script errors; sfx check OK (392).
+- Credits: Tripo 6,705 of 6,000 (705 of the owner's extra 2,000); ElevenLabs about 19,295 of 40,000.
