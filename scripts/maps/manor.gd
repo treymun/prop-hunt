@@ -177,7 +177,7 @@ static func def() -> Dictionary:
 	c = Color(0.05, 0.06, 0.1)
 	var kit := {
 		"key": "manor", "models": MD, "wonder": Arsenal.COIL,
-		"start": Vector3(0, 0, 13),
+		"start": Vector3(0, 0, 16.0), # (on the open floor before the front doors: at 13 people stood on the stairs)
 		"windows": p.windows,
 		"doors": p.doors,
 		"things": [

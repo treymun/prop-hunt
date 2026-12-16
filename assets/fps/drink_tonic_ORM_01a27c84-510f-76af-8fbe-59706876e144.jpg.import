@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cved3pju3s01a"
-path="res://.godot/imported/drink_tonic_perk_boom_rm.jpg-a72ebf2d78765bf96c6c1c1ebe4138f0.ctex"
+uid="uid://bvet3jmdv4doj"
+path="res://.godot/imported/drink_tonic_ORM_01a27c84-510f-76af-8fbe-59706876e144.jpg-2d4e6aa0b7d3a4554f5eff0eaa6e0a60.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "b7850b97746c309b1b5daf9e71bcad85"
+"md5": "f052eb4062b3344cba30f2056419abf1"
 }
 
 [deps]
 
-source_file="res://assets/fps/drink_tonic_perk_boom_rm.jpg"
-dest_files=["res://.godot/imported/drink_tonic_perk_boom_rm.jpg-a72ebf2d78765bf96c6c1c1ebe4138f0.ctex"]
+source_file="res://assets/fps/drink_tonic_ORM_01a27c84-510f-76af-8fbe-59706876e144.jpg"
+dest_files=["res://.godot/imported/drink_tonic_ORM_01a27c84-510f-76af-8fbe-59706876e144.jpg-2d4e6aa0b7d3a4554f5eff0eaa6e0a60.ctex"]
 
 [params]
 

@@ -56,6 +56,11 @@ const STATIC_NEAR := 3.0 # (1.33.0) m Static Soda's shock reaches
 const VORTEX_PULL := 1.1 # (1.33.0) s the Tidebreaker's whirlpool drags them in before it bursts (the Maelstrom: longer, and twice)...
 const VORTEX_REACH := 4.2 # ...from this far...
 const VORTEX_SPEED := 4.5 # ...this fast (m/s)
+const LANE := 0.85 # (1.33.0) m: how far beside its way one walks at most (Beast.lane), as a pack follows in the games this follows...
+const LANE_FROM := 3.0 # ...until this close (then it goes for them) ...
+const LANE_FULL := 7.0 # ...all of it from this far
+const WRAP := 3.6 # (1.33.0) m: this close, one with another in front of it goes round to their open side (they surround)
+const LOST_FAR := 30.0 # (1.33.0) m: one this far from everybody and seen by nobody comes in again by a window near them (was 46)
 const SHATTER_NEAR := 3.0 # (1.33.0) m: a frozen one this near a breaking one breaks too (Absolute Zero)
 
 
@@ -93,6 +98,7 @@ class Beast:
 	var lost := 0 # (1.33.0) ZombieBody.Lost: what has come off
 	var win := -1 # (1.33.0) the window it comes in by (HordeWindows)
 	var frozen := 0.0 # (1.33.0) s it stands frozen (the Cryo-Blaster): no step, no blow
+	var lane := 0.0 # (1.33.0) m to the side of the way it keeps while it follows someone far off: a crowd comes as a crowd, not in single file
 	var brittle := false # (1.33.0) frozen by Absolute Zero (the Cryo-Blaster forged): when it breaks, the frozen ones beside it break too
 
 
@@ -616,6 +622,7 @@ func _add(kind: int, at: Vector3) -> Beast:
 	_ids = _ids % 60000 + 1
 	z.id = _ids
 	z.kind = kind
+	z.lane = randf_range(-LANE, LANE) if not ZombieBody.is_boss(kind) else 0.0
 	z.size = ZombieBody.size_of(kind, z.id)
 	var hp := _tough()
 	match kind:
@@ -850,16 +857,25 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 				speed = minf(speed, 1.6)
 			elif flat < float(WIDE[z.kind]) + 0.55 and absf(to.y) < 1.4: # (not into them)
 				speed = 0.0
-	# along the path
+	# along the path, each a little to its own side of it (1.33.0: the pack stays a pack; near a wall the floor's edge takes the side away)
 	var dir := Vector3.ZERO
-	while z.leg < z.path.size() and Vector2(z.path[z.leg].x - z.at.x, z.path[z.leg].z - z.at.z).length() < 0.3:
+	var spread := clampf((flat - LANE_FROM) / (LANE_FULL - LANE_FROM), 0.0, 1.0) if p != null and z.state == WALK else 0.0
+	while z.leg < z.path.size() and Vector2(z.path[z.leg].x - z.at.x, z.path[z.leg].z - z.at.z).length() < 0.3 + (absf(z.lane) * spread if z.leg == z.path.size() - 1 else 0.0):
 		z.leg += 1
 	if z.leg < z.path.size():
-		dir = z.path[z.leg] - z.at
+		var aim := z.path[z.leg]
+		var way := Vector3(aim.x - z.at.x, 0, aim.z - z.at.z)
+		if z.leg < z.path.size() - 1: # (a corner or a doorway ahead: they close up to go round it or through, as they do there)
+			spread *= clampf((way.length() - 1.2) / 2.5, 0.0, 1.0)
+		if spread > 0.0 and way.length() > 0.5:
+			aim = NavigationServer3D.map_get_closest_point(nav, aim + way.normalized().cross(Vector3.UP) * z.lane * spread)
+		dir = aim - z.at
 	elif p != null and flat < 3.0:
 		dir = to
 	dir.y = 0.0
 	dir = dir.normalized()
+	if p != null and z.state == WALK and flat < WRAP and flat > float(WIDE[z.kind]) + 0.6 and not ZombieBody.is_boss(z.kind):
+		dir = _wrap(z, dir, to, flat)
 	if z.state == WALK:
 		_turn(z, dir if flat > 1.8 or p == null else to, dt, 7.0)
 	z.go = z.go.move_toward(dir * speed, (16.0 if not ZombieBody.is_boss(z.kind) else 9.0) * dt)
@@ -1074,13 +1090,44 @@ func _smash(z: Beast, people: Array) -> void:
 			_shoved.rpc_id(p.peer_id, (p.global_position - z.at).slide(Vector3.UP).normalized() * 10.0)
 
 
+## (1.33.0) Close to its prey with one of its own in the way: it steps round, to the side with more room, so they close in from all
+## round as in the games this follows instead of queueing behind each other.
+func _wrap(z: Beast, dir: Vector3, to: Vector3, flat: float) -> Vector3:
+	var toward := Vector3(to.x, 0, to.z) / flat
+	var side := toward.cross(Vector3.UP)
+	var blocked := false
+	var lean := 0.0
+	for q: Beast in beasts.values():
+		if q == z or q.state in AWAY:
+			continue
+		var d := Vector3(q.at.x - z.at.x, 0, q.at.z - z.at.z)
+		var ahead := d.dot(toward)
+		if ahead <= 0.1 or ahead > flat or absf(q.at.y - z.at.y) > 1.2:
+			continue
+		var across := d.dot(side)
+		if absf(across) < float(WIDE[q.kind] + WIDE[z.kind]) + 0.15:
+			blocked = true
+		lean += signf(across) / maxf(d.length(), 0.4) # (the side the others are on)
+	if not blocked:
+		return dir
+	var go_side := -signf(lean) if absf(lean) > 0.05 else signf(z.lane if z.lane != 0.0 else 1.0)
+	return (toward * 0.35 + side * go_side).normalized()
+
+
+func _nearest_folk(z: Beast) -> float:
+	var near := INF
+	for p in standing():
+		near = minf(near, z.at.distance_to(p.global_position))
+	return near
+
+
 ## One that gets nowhere climbs out somewhere else.
 func _not_stuck(z: Beast, dt: float, p: Node, flat: float) -> void:
 	z.mark_t += dt
 	if z.mark_t < 2.0:
 		return
 	z.mark_t = 0.0
-	if p != null and flat > 2.4 and z.state == WALK and (z.at.distance_to(z.mark) < 0.5 or flat > 46.0):
+	if p != null and flat > 2.4 and z.state == WALK and (z.at.distance_to(z.mark) < 0.5 or flat > LOST_FAR and _nearest_folk(z) > LOST_FAR and not _seen_by_anybody(z)):
 		z.stuck += 1
 	else:
 		z.stuck = 0

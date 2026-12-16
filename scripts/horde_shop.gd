@@ -1561,8 +1561,8 @@ const PLATES := [
 	[["Buddy\nJuice", Vector3(-0.10, 0.405, -0.289), Vector2(0.38, 0.36), Color(0.08, 0.30, 0.62), 0.0]],
 	[["Double Shot", Vector3(0.02, 1.490, -0.192), Vector2(0.42, 0.11), Color(0.30, 0.12, 0.04), 0.0]],
 	[["Ginger Boom", Vector3(0.10, 1.428, -0.316), Vector2(0.40, 0.09), Color(0.24, 0.06, 0.34), 0.0]],
-	[["Third Hand Tonic", Vector3(0.0, 1.36, -0.338), Vector2(0.46, 0.12), Color(0.45, 0.04, 0.26), 0.0]], # (1.33.0, from the models' fronts)
-	[["Static Soda", Vector3(0.0, 1.46, -0.292), Vector2(0.44, 0.11), Color(0.04, 0.24, 0.32), 0.0]],
+	[["Third Hand\nTonic", Vector3(-0.056, 1.62, -0.326), Vector2(0.38, 0.22), Color(0.45, 0.04, 0.26), 0.0]], # (1.33.0, their own models: front picture + rays)
+	[["Static Soda", Vector3(-0.083, 1.364, -0.276), Vector2(0.44, 0.11), Color(0.04, 0.24, 0.32), 0.0, Color(0.86, 0.87, 0.84), Vector2(0.5, 0.14)]], # (a blank card over the plate: Tripo wrote letters on it)
 ]
 
 
@@ -1596,7 +1596,8 @@ func _set_machine(n: Node3D, which: int) -> void:
 		_plate(n, s, str(Perks.LIST[which][2]))
 
 
-## Writing on a machine's blank plate: [text ("price" = the price), its middle, how wide and high it may be, ink, degrees it leans back].
+## Writing on a machine's blank plate: [text ("price" = the price), its middle, how wide and high it may be, ink, degrees it leans back,
+## and (1.33.0) maybe a card's colour and size to write on].
 func _plate(n: Node3D, s: Array, price := "") -> void:
 	var text := str(s[0])
 	if text == "price":
@@ -1621,6 +1622,19 @@ func _plate(n: Node3D, s: Array, price := "") -> void:
 	l.position = s[1]
 	l.visibility_range_end = 30.0
 	n.add_child(l)
+	if s.size() > 6 and s[5] is Color: # (1.33.0) [.., card colour, card size]: a blank card under the writing
+		var card := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = s[6]
+		card.mesh = q
+		var m := StandardMaterial3D.new()
+		m.albedo_color = s[5]
+		m.roughness = 0.6
+		card.material_override = m
+		card.rotation = l.rotation
+		card.position = (s[1] as Vector3) + Vector3(0, 0, 0.004)
+		card.visibility_range_end = 30.0
+		n.add_child(card)
 
 
 func signs() -> Array:

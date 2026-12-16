@@ -63,6 +63,9 @@ func _fail(what: String) -> void:
 func _check(m: int) -> void:
 	var d: Dictionary = MapBuilder.defs()[m]
 	var name := MapBuilder.map_name(m)
+	if d.has("modes") and not (d["modes"] as Array).has(PH.Mode.PROP_HUNT) and d.has("zombies"): # (1.33.0) a map made for Zombies only:
+		_check_start(m, d, name) # everybody starts in its first room, its doors shut
+		return
 	var pairs := MapBuilder.spawn_pairs(m)
 	var min_apart := float(d.get("spawn_min_apart", PH.SPAWN_MIN_APART))
 	if pairs.size() < 3:
@@ -91,6 +94,23 @@ func _check(m: int) -> void:
 				_fail("%s pair %d: %s cannot be walked to from the main hunter spawn" % [name, i, str(c)])
 		print("[PH] spawn check: %s pair %d: props %s (%s), hunters %s (%s), %.1f m apart" % [name, i,
 			str(ps), MapBuilder.room_at(m, ps + Vector3.UP * 0.2), str(hs), MapBuilder.room_at(m, hs + Vector3.UP * 0.2), apart])
+
+
+## (1.33.0) A Zombies map: the whole game (PH.MAX_PLAYERS) fits in its start room, on its floor, and the place is in that room.
+func _check_start(m: int, d: Dictionary, name: String) -> void:
+	_pairs += 1
+	var at: Vector3 = (d["zombies"] as Dictionary)["start"]
+	var spots := MapBuilder.spawn_spots(space, at + Vector3.UP, PH.MAX_PLAYERS, true)
+	if spots.size() < PH.MAX_PLAYERS:
+		_fail("%s: room for only %d of %d players at the start %s" % [name, spots.size(), PH.MAX_PLAYERS, str(at)])
+	var room := MapBuilder.room_at(m, at + Vector3.UP * 0.2)
+	for q: Vector3 in spots:
+		var problem := _spot_problem(q)
+		if problem != "":
+			_fail("%s: a start spot %s: %s" % [name, str(q), problem])
+		elif MapBuilder.room_at(m, q + Vector3.UP * 0.2) != room:
+			_fail("%s: a start spot %s is in %s, not %s (behind a shut door)" % [name, str(q), MapBuilder.room_at(m, q + Vector3.UP * 0.2), room])
+	print("[PH] spawn check: %s: Zombies start %s (%s), room for %d" % [name, str(at), room, spots.size()])
 
 
 ## "" when a player can spawn here: floor within reach below and room to stand.
