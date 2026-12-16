@@ -5,7 +5,8 @@ extends Node
 ## Shots: drone sentry drop crate plane rocket blast blast_late shell tablet flyover. One PNG each.
 
 const SHOTS := ["drone", "sentry", "drop", "crate", "plane", "rocket", "blast", "blast_late", "shell", "tablet", "flyover", "mortar",
-	"shield", "shield_hit", "gunship", "emp", "emp_blast", "dogs", "canister", "gunrun", "line"] # (the last nine: 1.35.0)
+	"shield", "shield_hit", "gunship", "emp", "emp_blast", "dogs", "canister", "gunrun", "line",
+	"blast_mid", "blast_wide", "wreck", "rocket_boost"] # (from "shield": 1.35.0)
 
 var _out := ""
 var _jobs: Array = []
@@ -172,9 +173,19 @@ func _setup(name: String) -> void:
 			_thing(Streaks.ROCKET, Vector3(0, 9, 0), 0.4, -0.9, 0.0, Vector3(-2.5, -6.5, -3.0) * 0.4)
 			_look(Vector3(-5, 4.5, -6), Vector3(0, 7, 0))
 			_len = 1.0
-		"blast", "blast_late":
+		"blast", "blast_late", "blast_mid":
 			_look(Vector3(-7, 3.0, -9), Vector3(0, 1.4, 0))
-			_len = 0.16 if name == "blast" else 1.3
+			_len = {"blast": 0.16, "blast_mid": 0.5, "blast_late": 1.3}[name]
+		"blast_wide":
+			_look(Vector3(-16, 6.0, -20), Vector3(0, 3.0, 0))
+			_len = 0.8
+		"wreck":
+			_look(Vector3(-3.5, 1.8, -4.5), Vector3(0, 0.8, 0))
+			_len = 0.3
+		"rocket_boost":
+			_thing(Streaks.ROCKET, Vector3(0, 9, 0), 0.4, -0.9, 1.0, Vector3(-2.5, -6.5, -3.0) * 0.4)
+			_look(Vector3(-5, 4.5, -6), Vector3(0, 7, 0))
+			_len = 1.0
 		"shell":
 			StreakLook.shell(_game, Vector3(0, 0, 0), 1.25)
 			_look(Vector3(-6, 3, -7), Vector3(0, 2.5, 0))
@@ -263,6 +274,9 @@ func _process(delta: float) -> void:
 	if name == "gunrun" and fmod(_t, 0.06) < delta:
 		var x := -12.0 + _t * 26.0
 		StreakLook.gun_round(_game, Vector3(x * 0.3, 0, x), Vector3(x * 0.3, 18, x - 30), true)
+	if name == "wreck" and not _fired and _t > 0.05:
+		_fired = true
+		StreakLook.wreck(_game, Vector3(0, 0.6, 0), Streaks.SENTRY)
 	if name.begins_with("blast") and not _fired and _t > 0.05:
 		_fired = true
 		StreakLook.blast(_game, Vector3.ZERO, Streaks.ROCKET)

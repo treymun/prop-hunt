@@ -319,7 +319,12 @@ static func make(kind: int, owner: int, game: Node) -> Node3D:
 			body.scale = Vector3.ONE * 0.05 # (it unfolds: see after)
 		Streaks.ROCKET:
 			_loop(root, "rocket_loop", 6.0, 30.0, 400.0)
-			var tail := _glow(Color(1.0, 0.75, 0.4), 0.2)
+			var tail := MeshInstance3D.new() # (1.35.0) a soft glow that faces the eye, not a hard ball
+			var tq := QuadMesh.new()
+			tq.size = Vector2.ONE * 1.1
+			tail.mesh = tq
+			tail.material_override = Fx._flash_mat("glow", Color(1.0, 0.7, 0.35, 0.9))
+			tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tail.name = "Flame"
 			tail.position = Vector3(0, 0, 1.25)
 			root.add_child(tail)
@@ -483,6 +488,22 @@ static func after(v: Node3D, kind: int, game: Node) -> void:
 		_endless(trail, 2.4)
 		if trail != null:
 			trail.position = Vector3(0, 0, 1.3)
+		# (1.35.0) the boost: a long white-hot jet and a thick trail, lit when it kicks in (update)
+		var jet := Fx.emit(v, v.global_position, Fx.quad("fire"), {"amount": 60, "exact": true, "life": 0.3, "life_rand": 0.3, "dir": Vector3.BACK, "spread": 4.0,
+			"vel": Vector2(12.0, 20.0), "grav": Vector3.ZERO, "damp": 6.0, "scale": Vector2(0.55, 0.9), "grow": Vector2(1.0, 0.15), "spin": 90.0,
+			"ramp": [Color(1.0, 1.0, 0.95, 1.0), Color(1.0, 0.78, 0.35, 0.95), Color(1.0, 0.35, 0.08, 0.0)]})
+		_endless(jet, 0.3)
+		var thick := Fx.emit(v, v.global_position, Fx.quad("smoke"), {"amount": 90, "exact": true, "life": 3.2, "dir": Vector3.BACK, "spread": 10.0,
+			"vel": Vector2(0.5, 1.5), "grav": Vector3(0, 0.3, 0), "damp": 0.6, "scale": Vector2(0.8, 1.3), "grow": Vector2(0.6, 3.4),
+			"ramp": [Color(1.0, 0.9, 0.7, 0.0), Color(0.82, 0.8, 0.78, 0.6), Color(0.66, 0.66, 0.66, 0.0)]})
+		_endless(thick, 3.2)
+		for e: CPUParticles3D in [jet, thick]:
+			if e != null:
+				e.position = Vector3(0, 0, 1.35)
+				e.emitting = false
+				e.name = "Boost" if e == jet else "BoostTrail"
+		if jet != null:
+			jet.local_coords = true
 
 
 ## Every frame: glide to where the server says, and the little things (blinking, the chute, the trail).
@@ -555,13 +576,30 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 				_lay_beam(v, beam, eye.get_meta("from"), Streaks.SENTRY_REACH, 0.01)
 		Streaks.ROCKET:
 			v.rotation = Vector3(pitch, yaw, 0)
+			var boosted := float(s[6]) > 0.5
+			# (1.35.0) it moves 15-44 m a second and the server tells 15 times a second: lead it by the time since then
+			var ahead := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * (Streaks.ROCKET_BOOST if boosted else Streaks.ROCKET_SPEED)
+			var lead: Vector3 = to + ahead * clampf((ms - int(s[7])) * 0.001, 0.0, 0.12)
+			v.global_position = v.global_position.lerp(lead, 1.0 - exp(-delta * 30.0)) if v.global_position.distance_to(lead) < 25.0 else lead
 			var flame := v.get_node_or_null("Flame") as Node3D
 			if flame != null:
 				var f := 0.85 + 0.3 * sin(ms * 0.09) * sin(ms * 0.037)
-				flame.scale = Vector3(f, f, f * 1.6)
+				flame.scale = Vector3(f, f, f * 1.6) * (Vector3(1.15, 1.15, 2.2) if boosted else Vector3.ONE)
 				var light := v.get_node_or_null("Light") as OmniLight3D
 				if light != null:
-					light.light_energy = 2.4 + f * 1.4
+					light.light_energy = (2.4 + f * 1.4) * (1.6 if boosted else 1.0)
+			if boosted and not v.has_meta("boosted"):
+				v.set_meta("boosted", true)
+				for n: String in ["Boost", "BoostTrail"]:
+					var e := v.get_node_or_null(n) as CPUParticles3D
+					if e != null:
+						e.emitting = true
+				if not Fx.off(): # the kick: a flash and a ring of vapour round the tail
+					var tail := v.global_position + v.global_basis.z * 1.4
+					Fx._card(v.get_parent(), tail, Fx._flash_mat("glow", Color(1.0, 0.85, 0.6, 0.9)), 0.8, 5.0, 0.22, false, "albedo_color:a")
+					Fx.emit(v.get_parent(), tail, Fx.quad("smoke"), {"amount": 16, "exact": true, "life": 1.1, "dir": v.global_basis.z, "spread": 80.0,
+						"vel": Vector2(3.0, 5.0), "damp": 6.0, "grav": Vector3.ZERO, "scale": Vector2(0.45, 0.75), "grow": Vector2(0.5, 1.8),
+						"ramp": [Color(0.95, 0.95, 0.95, 0.0), Color(0.9, 0.9, 0.9, 0.5), Color(0.85, 0.85, 0.85, 0.0)]})
 			if steered:
 				v.visible = not v.has_meta("piloted")
 		Streaks.SHIELD:
@@ -774,24 +812,164 @@ static func icon(hud: Control, s: int, box: Rect2, c: Color) -> void:
 static func blast(game: Node, at: Vector3, kind: int) -> void:
 	if Fx.off():
 		return
-	var big := 1.35 if kind == Streaks.ROCKET else (1.0 if kind == Streaks.MORTAR else 0.8)
+	# (1.35.0) as big as what it hurts: a fireball as wide as its reach, a shock shell, a dust wave over the floor,
+	# burning chunks trailing smoke, a rising column, a plume that hangs, and fires left burning
 	var reach: float = (Streaks.BLAST_ROCKET if kind == Streaks.ROCKET else (Streaks.BLAST_SHELL if kind == Streaks.MORTAR else Streaks.BLAST_DRONE))[0]
+	var big := reach / 6.0 # (rocket 1.25, shell 1, drone 0.75)
 	Fx.explosion(game, at)
-	var c := at + Vector3.UP * 0.5
-	Fx.light(game, c + Vector3.UP * 0.8, Color(1.0, 0.65, 0.3), 26.0 * big, 22.0 * big, 0.8)
+	var c := at + Vector3.UP * 0.6
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, c + Vector3.UP * 10.0, PH.LAYER_WORLD))
+	var head := 10.0 if roof.is_empty() else maxf((roof["position"] as Vector3).y - c.y - 0.2, 1.2) # (indoors it all stays under the ceiling)
+	Fx._card(game, c, Fx._flash_mat("glow", Color(1.0, 0.62, 0.3, 0.6)), reach * 0.5, reach * 2.4, 0.26, false, "albedo_color:a")
+	Fx._card(game, c, Fx._flash_mat("star%d" % (randi() % 4), Color(1.0, 0.9, 0.7, 0.9)), reach * 0.4, reach * 1.6, 0.1, false, "albedo_color:a")
+	Fx.light(game, c + Vector3.UP * 1.2, Color(1.0, 0.82, 0.6), 40.0 * big, reach * 5.0, 0.22)
+	Fx.light(game, c + Vector3.UP * 0.8, Color(1.0, 0.5, 0.2), 12.0 * big, reach * 3.0, 2.4)
 	Fx.ring(game, at + Vector3.UP * 0.08, Color(1.0, 0.85, 0.6, 0.9), reach, 0.28, 0.08)
-	Fx.ring(game, at + Vector3.UP * 0.12, Color(1.0, 1.0, 1.0, 0.35), reach * 1.5, 0.5, 0.05)
-	Fx.emit(game, c, Fx.quad("fire"), {"amount": 34, "exact": true, "life": 0.75, "spread": 180.0, "vel": Vector2(2.0, 6.5) * big, "damp": 6.0,
-		"grav": Vector3(0, 3.5, 0), "radius": 0.4 * big, "scale": Vector2(1.3, 2.6) * big, "grow": Vector2(0.6, 1.5), "spin": 70.0,
-		"ramp": [Color(1.0, 0.97, 0.85, 1.0), Color(1.0, 0.62, 0.2, 0.95), Color(0.8, 0.25, 0.05, 0.6), Color(0.15, 0.05, 0.02, 0.0)]})
-	Fx.emit(game, c + Vector3.UP * 0.4, Fx.quad("smoke"), {"amount": 22, "exact": true, "life": 4.5, "life_rand": 0.3, "dir": Vector3.UP, "spread": 22.0,
-		"vel": Vector2(1.5, 4.5) * big, "damp": 1.2, "grav": Vector3(0.15, 0.6, 0.05), "radius": 0.6, "scale": Vector2(1.4, 2.2) * big, "grow": Vector2(0.5, 2.8),
-		"spin": 20.0, "ramp": [Color(0.3, 0.27, 0.24, 0.0), Color(0.22, 0.2, 0.19, 0.7), Color(0.32, 0.31, 0.3, 0.4), Color(0.4, 0.4, 0.4, 0.0)]})
-	Fx.emit(game, c, Fx.bit_mesh("chip"), {"amount": 30, "exact": true, "life": 2.2, "spread": 70.0, "dir": Vector3.UP, "vel": Vector2(5.0, 14.0) * big,
+	Fx.ring(game, at + Vector3.UP * 0.12, Color(1.0, 1.0, 1.0, 0.35), reach * 1.6, 0.5, 0.05)
+	_wave(game, c, Color(1.0, 0.86, 0.66), minf(reach * 1.7, head * 2.2 + reach * 0.5), 0.32, 0.7)
+	Fx.emit(game, c, Fx.quad("fire"), {"amount": 30, "exact": true, "life": 0.9, "life_rand": 0.4, "spread": 180.0, "vel": Vector2(reach * 0.35, reach * 1.1),
+		"damp": 5.0, "grav": Vector3(0, 4.0, 0), "radius": reach * 0.18, "scale": Vector2(reach * 0.26, reach * 0.48), "grow": Vector2(0.7, 1.5), "spin": 60.0,
+		"ramp": [Color(1.0, 0.8, 0.5, 0.75), Color(1.0, 0.48, 0.14, 0.6), Color(0.65, 0.18, 0.04, 0.4), Color(0.1, 0.04, 0.02, 0.0)]})
+	Fx.emit(game, c, Fx.quad("smoke"), {"amount": 22, "exact": true, "life": 2.6, "life_rand": 0.4, "spread": 180.0, "vel": Vector2(reach * 0.25, reach * 0.8),
+		"damp": 4.0, "grav": Vector3(0, 1.6, 0), "radius": reach * 0.2, "scale": Vector2(reach * 0.22, reach * 0.4), "grow": Vector2(0.5, 1.9), "spin": 30.0,
+		"ramp": [Color(0.2, 0.12, 0.07, 0.0), Color(0.16, 0.1, 0.07, 0.85), Color(0.14, 0.12, 0.11, 0.6), Color(0.3, 0.29, 0.28, 0.0)]}) # dark billows in the fire
+	if head > 2.5: # the column of fire that climbs out of it
+		Fx.emit(game, c, Fx.quad("fire"), {"amount": 26, "exact": true, "life": 1.3, "dir": Vector3.UP, "spread": 14.0, "vel": Vector2(3.0, minf(9.0 * big, head * 1.3)),
+			"damp": 2.5, "grav": Vector3(0, 2.0, 0), "radius": 0.5 * big, "scale": Vector2(1.2, 2.2) * big, "grow": Vector2(1.0, 2.0), "spin": 40.0,
+			"ramp": [Color(1.0, 0.75, 0.4, 0.7), Color(1.0, 0.45, 0.12, 0.6), Color(0.45, 0.15, 0.04, 0.35), Color(0.1, 0.08, 0.07, 0.0)]})
+	Fx.emit(game, c + Vector3.UP * 0.8, Fx.quad("smoke"), {"amount": 30, "exact": true, "life": 7.0, "life_rand": 0.3, "dir": Vector3.UP, "spread": 25.0,
+		"vel": Vector2(1.5, minf(5.5 * big, head)), "damp": 0.9, "grav": Vector3(0.2, 0.5, 0.1), "radius": reach * 0.15, "scale": Vector2(1.6, 2.6) * big,
+		"grow": Vector2(0.6, 3.0), "spin": 15.0, "ramp": [Color(0.12, 0.1, 0.09, 0.0), Color(0.1, 0.09, 0.08, 0.85), Color(0.22, 0.21, 0.2, 0.55), Color(0.35, 0.35, 0.35, 0.0)]})
+	Fx.emit(game, at + Vector3.UP * 0.25, Fx.quad("smoke"), {"amount": 36, "exact": true, "life": 2.2, "dir": Vector3.UP, "spread": 87.0,
+		"vel": Vector2(reach * 1.6, reach * 2.6), "damp": 4.5, "grav": Vector3(0, -3.0, 0), "radius": 0.6, "scale": Vector2(1.0, 1.8) * big, "grow": Vector2(0.5, 2.2),
+		"ramp": [Color(0.62, 0.57, 0.5, 0.0), Color(0.6, 0.55, 0.48, 0.55), Color(0.6, 0.56, 0.5, 0.0)]}) # the dust thrown out over the floor
+	Fx.emit(game, c, Fx.bit_mesh("chip"), {"amount": 34, "exact": true, "life": 2.2, "spread": 70.0, "dir": Vector3.UP, "vel": Vector2(5.0, 14.0) * big,
 		"grav": Vector3(0, -16, 0), "scale": Vector2(1.5, 4.0), "spin": 400.0, "ramp": [Color(0.16, 0.14, 0.12), Color(0.12, 0.1, 0.09)]})
-	Fx.emit(game, c, Fx.bit_mesh("spark"), {"amount": 40, "exact": true, "life": 2.0, "life_rand": 0.6, "spread": 180.0, "vel": Vector2(1.5, 7.0),
-		"grav": Vector3(0, -2.0, 0), "damp": 1.5, "scale": Vector2(0.6, 1.4), "align": true,
-		"ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.55, 0.15), Color(0.8, 0.2, 0.05, 0.0)]})
+	Fx.emit(game, c, Fx.bit_mesh("spark"), {"amount": 60, "exact": true, "life": 1.8, "life_rand": 0.6, "spread": 75.0, "dir": Vector3.UP, "vel": Vector2(6.0, 18.0) * big,
+		"grav": Vector3(0, -14, 0), "damp": 0.8, "scale": Vector2(0.8, 1.8), "align": true,
+		"ramp": [Color(1.0, 0.92, 0.65), Color(1.0, 0.55, 0.15), Color(0.8, 0.2, 0.05, 0.0)]})
+	_chunks(game, c, roundi(6 * big), big, head)
+	var fires := Node3D.new() # what is left burning for a few seconds
+	game.add_child(fires)
+	for i in roundi(3 * big):
+		var p := at + Vector3(randf_range(-1, 1), 0.6, randf_range(-1, 1)) * Vector3(reach * 0.35, 1.0, reach * 0.35)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 2.5, PH.LAYER_WORLD))
+		if hit.is_empty():
+			continue
+		var f := Fx.emit(fires, hit["position"], Fx.quad("fire"), {"amount": 14, "exact": true, "life": 0.6, "dir": Vector3.UP, "spread": 12.0, "vel": Vector2(0.6, 1.6),
+			"grav": Vector3(0, 1.2, 0), "radius": 0.25, "scale": Vector2(0.4, 0.8) * big, "grow": Vector2(1.0, 0.3),
+			"ramp": [Color(1.0, 0.85, 0.5, 0.0), Color(1.0, 0.6, 0.18, 0.9), Color(0.7, 0.2, 0.04, 0.0)]})
+		_endless(f, 0.6)
+		var sm := Fx.emit(fires, (hit["position"] as Vector3) + Vector3.UP * 0.6, Fx.quad("smoke"), {"amount": 8, "exact": true, "life": 2.4, "dir": Vector3.UP, "spread": 15.0,
+			"vel": Vector2(0.6, 1.4), "grav": Vector3(0.1, 0.4, 0), "scale": Vector2(0.5, 0.8), "grow": Vector2(0.6, 2.4),
+			"ramp": [Color(0.15, 0.13, 0.12, 0.0), Color(0.14, 0.13, 0.12, 0.55), Color(0.3, 0.3, 0.3, 0.0)]})
+		_endless(sm, 2.4)
+		var burn := randf_range(3.0, 5.5)
+		for e: CPUParticles3D in [f, sm]:
+			if e != null:
+				var et := e.create_tween()
+				et.tween_interval(burn)
+				et.tween_callback(func() -> void: e.emitting = false)
+	var ft := fires.create_tween()
+	ft.tween_interval(9.0)
+	ft.tween_callback(fires.queue_free)
+	for i in 3: # a wider scorch than a grenade's
+		var o := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * reach * 0.22
+		Fx.scorch(game, at + o)
+
+
+## The shock of a blast: a shell of hot air that bends what is behind it, brightest at its edge.
+const HEAT_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, shadows_disabled, depth_draw_never, fog_disabled;
+uniform sampler2D scr : hint_screen_texture, filter_linear;
+uniform vec4 tint : source_color = vec4(1.0, 0.86, 0.66, 1.0);
+uniform float flash = 0.0;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	vec2 bend = NORMAL.xy * (0.035 * rim + 0.008) * flash;
+	ALBEDO = texture(scr, SCREEN_UV - bend).rgb + tint.rgb * rim * flash * 0.35;
+	ALPHA = clamp(flash * 1.4, 0.0, 1.0);
+}
+"""
+
+
+## A shell of hot air thrown out from a blast.
+static func _wave(game: Node, c: Vector3, col: Color, to: float, time: float, flash: float) -> void:
+	var wave := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 32
+	sm.rings = 16
+	wave.mesh = sm
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("streak_heat", HEAT_SHADER)
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("flash", flash)
+	wave.material_override = m
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.add_child(wave)
+	wave.global_position = c
+	wave.scale = Vector3.ONE * 0.4
+	var tw := wave.create_tween().set_parallel(true)
+	tw.tween_property(wave, "scale", Vector3.ONE * to, time).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(f: float) -> void: m.set_shader_parameter("flash", f), flash, 0.0, time)
+	tw.chain().tween_callback(wave.queue_free)
+
+
+## Burning pieces thrown out of a blast, each trailing black smoke, falling back down (under the ceiling indoors).
+static func _chunks(game: Node, c: Vector3, n: int, big: float, head: float) -> void:
+	for i in n:
+		var chunk := Node3D.new()
+		game.add_child(chunk)
+		chunk.global_position = c
+		var core := _glow(Color(1.0, 0.62, 0.25), 0.08 * big)
+		chunk.add_child(core)
+		var tr := Fx.emit(chunk, c, Fx.quad("smoke"), {"amount": 40, "exact": true, "life": 1.4, "dir": Vector3.UP, "spread": 10.0, "vel": Vector2(0.1, 0.4),
+			"grav": Vector3(0, 0.4, 0), "damp": 0.5, "scale": Vector2(0.35, 0.6) * big, "grow": Vector2(0.6, 2.2),
+			"ramp": [Color(0.3, 0.26, 0.22, 0.0), Color(0.16, 0.14, 0.13, 0.7), Color(0.35, 0.34, 0.33, 0.0)]})
+		_endless(tr, 1.4)
+		var fl := Fx.emit(chunk, c, Fx.quad("fire"), {"amount": 20, "exact": true, "life": 0.25, "spread": 20.0, "vel": Vector2(0.1, 0.5), "grav": Vector3.ZERO,
+			"scale": Vector2(0.4, 0.7) * big, "grow": Vector2(1.0, 0.2), "ramp": [Color(1.0, 0.9, 0.6, 1.0), Color(1.0, 0.5, 0.12, 0.0)]})
+		_endless(fl, 0.25)
+		var v0 := Vector3(randf_range(-1, 1), randf_range(0.9, 1.8), randf_range(-1, 1)).normalized() * randf_range(9.0, 15.0) * sqrt(big)
+		v0.y = minf(v0.y, sqrt(maxf(head - 0.4, 0.3) * 14.0)) # (no higher than the ceiling: v² = 2 g h)
+		var t := clampf(v0.y / 7.0, 0.5, 1.9)
+		var land := func() -> void:
+			core.visible = false
+			for e: CPUParticles3D in [tr, fl]:
+				if e != null:
+					e.emitting = false
+		var tw := chunk.create_tween()
+		tw.tween_method(func(k: float) -> void: chunk.global_position = c + v0 * k + Vector3(0, -7.0, 0) * k * k, 0.0, t, t)
+		tw.tween_callback(land)
+		tw.tween_interval(1.6)
+		tw.tween_callback(chunk.queue_free)
+
+
+## (1.35.0) A streak machine shot down or burnt out: a flash, a ball of fire, metal flying, sparks and a black plume.
+static func wreck(game: Node, at: Vector3, kind: int) -> void:
+	if Fx.off():
+		return
+	var big := 1.0 if kind == Streaks.SENTRY or kind == Streaks.EMP or kind == Streaks.ROCKET else 0.75
+	var c := at + Vector3.UP * 0.3
+	Fx._card(game, c, Fx._flash_mat("glow", Color(1.0, 0.72, 0.42, 0.9)), 0.6, 4.2 * big, 0.2, false, "albedo_color:a")
+	Fx._card(game, c, Fx._flash_mat("star%d" % (randi() % 4), Color(1.0, 0.9, 0.7)), 0.5, 2.6 * big, 0.1, false, "albedo_color:a")
+	Fx.light(game, c + Vector3.UP * 0.6, Color(1.0, 0.6, 0.3), 14.0 * big, 10.0, 0.6)
+	Fx.emit(game, c, Fx.quad("fire"), {"amount": 16, "exact": true, "life": 0.6, "spread": 180.0, "vel": Vector2(1.0, 4.0) * big, "damp": 6.0,
+		"grav": Vector3(0, 3.0, 0), "radius": 0.3, "scale": Vector2(0.8, 1.5) * big, "grow": Vector2(0.6, 1.5), "spin": 80.0,
+		"ramp": [Color(1.0, 0.85, 0.6, 0.8), Color(1.0, 0.55, 0.18, 0.7), Color(0.6, 0.2, 0.05, 0.35), Color(0.1, 0.05, 0.02, 0.0)]})
+	Fx.emit(game, c, Fx.bit_mesh("scrap"), {"amount": 18, "exact": true, "life": 2.0, "spread": 80.0, "dir": Vector3.UP, "vel": Vector2(3.0, 9.0),
+		"grav": Vector3(0, -16, 0), "scale": Vector2(1.2, 2.6), "spin": 600.0, "ramp": [Color(0.22, 0.23, 0.24), Color(0.16, 0.16, 0.17)]})
+	Fx.emit(game, c, Fx.bit_mesh("spark"), {"amount": 40, "exact": true, "life": 1.0, "life_rand": 0.6, "spread": 180.0, "vel": Vector2(3.0, 10.0),
+		"grav": Vector3(0, -12, 0), "damp": 1.0, "scale": Vector2(0.6, 1.4), "align": true,
+		"ramp": [Color(1.0, 0.95, 0.75), Color(1.0, 0.55, 0.15), Color(0.8, 0.2, 0.05, 0.0)]})
+	Fx.emit(game, c + Vector3.UP * 0.3, Fx.quad("smoke"), {"amount": 14, "exact": true, "life": 4.0, "life_rand": 0.3, "dir": Vector3.UP, "spread": 20.0,
+		"vel": Vector2(1.0, 2.8), "damp": 1.0, "grav": Vector3(0.1, 0.5, 0), "radius": 0.3, "scale": Vector2(0.9, 1.4) * big, "grow": Vector2(0.6, 2.6),
+		"ramp": [Color(0.1, 0.09, 0.08, 0.0), Color(0.09, 0.08, 0.08, 0.8), Color(0.3, 0.3, 0.3, 0.0)]})
+	_chunks(game, c, 3, big * 0.7, 6.0)
+	Fx.scorch(game, at)
 
 
 ## Outdoors a cargo plane passes over the spot a supply drop falls on (only a look: the crate is the server's).
@@ -1032,8 +1210,12 @@ static func gun_round(game: Node, at: Vector3, from: Vector3, big: bool) -> void
 	Fx.emit(game, at + Vector3.UP * 0.3, Fx.quad("smoke"), {"amount": 5, "exact": true, "life": 2.0, "dir": Vector3.UP, "spread": 30.0, "vel": Vector2(1.0, 3.0),
 		"damp": 1.5, "grav": Vector3(0, 0.4, 0), "scale": Vector2(0.8, 1.3), "grow": Vector2(0.5, 2.2),
 		"ramp": [Color(0.45, 0.4, 0.35, 0.0), Color(0.42, 0.38, 0.33, 0.55), Color(0.5, 0.48, 0.45, 0.0)]})
+	Fx._card(game, at + Vector3.UP * 0.3, Fx._flash_mat("glow", Color(1.0, 0.75, 0.4, 0.85)), 0.3, 2.2, 0.09, false, "albedo_color:a")
+	Fx.emit(game, at + Vector3.UP * 0.2, Fx.quad("fire"), {"amount": 7, "exact": true, "life": 0.22, "spread": 70.0, "dir": Vector3.UP, "vel": Vector2(1.0, 3.5),
+		"damp": 6.0, "grav": Vector3.ZERO, "scale": Vector2(0.5, 0.9), "grow": Vector2(0.8, 1.4), "ramp": [Color(1.0, 0.95, 0.75, 1.0), Color(1.0, 0.5, 0.12, 0.0)]})
 	if big:
 		Fx.floor_dust(game, at, 1.8, 1.0)
+		Fx.scorch(game, at)
 
 
 ## The Gun Run's line while marking: a red strip on the ground as long as the run, with an arrow the way the jet goes.
@@ -1060,3 +1242,58 @@ static func aim_line(length: float) -> MeshInstance3D:
 		ch.position = Vector3(0, 0.02, length * 0.5 - length * (k + 0.5) / 5.0)
 		mi.add_child(ch)
 	return mi
+
+
+## (1.35.0) The Sky Rocket's camera, like a thermal sight: black and white, hard contrast, a sharp edge, grain that crawls,
+## a little lens bend and colour split at the edges, darker corners. Drawn under the HUD (a CanvasLayer of its own).
+const PILOT_SHADER := """shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_linear;
+uniform float kick = 0.0; // the boost: the picture shakes and blooms for a moment
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 c = SCREEN_UV - 0.5;
+	float r2 = dot(c, c);
+	vec2 uv = 0.5 + c * (1.0 - 0.07 * r2);
+	vec2 px = SCREEN_PIXEL_SIZE;
+	float ca = 0.006 * r2 + 0.002 * kick;
+	vec3 col = vec3(texture(screen, uv + c * ca).r, texture(screen, uv).g, texture(screen, uv - c * ca).b);
+	vec3 blur = (texture(screen, uv + vec2(px.x, 0.0)).rgb + texture(screen, uv - vec2(px.x, 0.0)).rgb
+		+ texture(screen, uv + vec2(0.0, px.y)).rgb + texture(screen, uv - vec2(0.0, px.y)).rgb) * 0.25;
+	col += (col - blur) * 0.7;
+	float l = dot(col, vec3(0.299, 0.587, 0.114));
+	l = smoothstep(0.03, 0.92, pow(clamp(l, 0.0, 1.0), 0.9));
+	vec2 g = floor(SCREEN_UV / px / 1.5);
+	l += (hash(g + fract(TIME * 7.13) * vec2(117.0, 59.0)) - 0.5) * 0.13;
+	l += kick * 0.18;
+	l *= 1.0 - smoothstep(0.08, 0.36, r2) * 0.7;
+	COLOR = vec4(vec3(l) * vec3(0.93, 0.97, 1.0), 1.0);
+}"""
+
+const HOT_SHADER := """shader_type spatial;
+render_mode unshaded, blend_add, shadows_disabled, depth_draw_never, fog_disabled, cull_back;
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	ALBEDO = vec3(0.7 + 0.7 * rim);
+}"""
+
+
+static func pilot_view(game: Node, layer: int) -> CanvasLayer:
+	var cl := CanvasLayer.new()
+	cl.layer = layer
+	var r := ColorRect.new()
+	r.name = "View"
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("pilot_view", PILOT_SHADER)
+	r.material = m
+	cl.add_child(r)
+	game.add_child(cl)
+	return cl
+
+
+## People glow white-hot on the missile camera (only there: the pilot's own screen, while steering).
+static func hot_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("pilot_hot", HOT_SHADER)
+	return m

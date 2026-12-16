@@ -53,6 +53,7 @@ const ROCKET_SPEED := 15.0
 const ROCKET_BOOST := 44.0
 const ROCKET_LIFE := 14.0
 const ROCKET_TURN := 1.8 # radians a second it can turn (less once boosted)
+const ROCKET_ACCEL := 75.0 # (1.35.0) m/s² as the boost kicks in
 const MORTAR_MARKS := 3
 const MORTAR_SHELLS := 3 # on each mark
 const MORTAR_DELAY := 2.4 # s from the mark to the first shell
@@ -118,6 +119,24 @@ var _steer := Vector3.DOWN
 var _boost := false
 var _steer_t := 0.0
 var _cam: Camera3D
+# (1.35.0) the pilot flies their own copy of the rocket (the same rules as the server's), so the camera is smooth and
+# goes where it points; the server's copy follows the heading we send and is the one that hits
+var _fly_ok := false
+var _fly_pos := Vector3.ZERO
+var _fly_dir := Vector3.DOWN
+var _fly_speed := ROCKET_SPEED
+var _fly_yaw := 0.0
+var _steer_yaw := 0.0
+var _steer_pitch := -1.2
+var _roll := 0.0
+var _kick := 0.0
+var _impact := Vector3.INF
+var _impact_n := Vector3.UP
+var _view: CanvasLayer # the missile camera's picture, and its own HUD over it (the game's HUD is hidden meanwhile)
+var _scope: Control
+var _hot := {} # mesh id -> the mesh glowing white-hot on it
+var _hot_mat: ShaderMaterial
+var _hot_t := 0.0
 var _ring: MeshInstance3D
 var _foe_dots := {} # peer -> [where, ms]: what the last sweep showed
 var _ping_t := 0.0
@@ -857,7 +876,8 @@ func _rocket(id: int, a: Dictionary, owner: Node, delta: float) -> void:
 	if dir.y > -0.25: # (it always goes down)
 		dir = Vector3(dir.x, -0.25, dir.z).normalized()
 	a["dir"] = dir
-	var speed := ROCKET_BOOST if boosted else ROCKET_SPEED
+	var speed := move_toward(float(a.get("speed", ROCKET_SPEED)), ROCKET_BOOST if boosted else ROCKET_SPEED, ROCKET_ACCEL * delta)
+	a["speed"] = speed
 	var pos: Vector3 = a["pos"]
 	var next := pos + dir * speed * delta
 	var space: PhysicsDirectSpaceState3D = fight.game.get_world_3d().direct_space_state
@@ -1159,7 +1179,7 @@ func _boosted(id: int) -> void:
 		Sfx.play_at(self, "rocket_boost", seen[id][3], 4.0, 30.0)
 	if id == piloting and _cam != null: # the view stretches as it kicks in
 		var tw := _cam.create_tween()
-		tw.tween_property(_cam, "fov", 82.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_cam, "fov", 74.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -1189,22 +1209,24 @@ func _shoot(id: int, from: Vector3, to: Vector3, flesh: bool) -> void:
 func _boom(kind: int, at: Vector3) -> void:
 	var game: Node = fight.game
 	if kind >= 100: # destroyed
-		Sfx.play_at(self, {SHIELD + 100: "shield_break", DOGS + 100: "dog_die"}.get(kind, "streak_pop"), at, 2.0, 10.0)
-		if kind == SHIELD + 100 and DisplayServer.get_name() != "headless":
-			StreakLook.shield_break(game, at)
+		Sfx.play_at(self, {SHIELD + 100: "shield_break", DOGS + 100: "dog_die"}.get(kind, "wreck_blast"), at, 2.0, 10.0)
+		if kind == DOGS + 100:
+			Sfx.play_at(self, "wreck_blast", at, -4.0, 8.0)
 		if DisplayServer.get_name() != "headless":
-			Fx.emit(game, at, Fx.bit_mesh("spark"), {"amount": 18, "life": 0.6, "dir": Vector3.UP, "spread": 80.0, "vel": Vector2(2, 6), "align": true,
-				"ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.45, 0.1, 0.0)], "exact": true})
-			Fx.smoke(game, at, 8, 0.5, Color(0.2, 0.2, 0.2, 0.55), 2.2, 0.8, 1.2)
+			if kind == SHIELD + 100:
+				StreakLook.shield_break(game, at)
+			else: # (1.35.0) shot down or burnt out: a real little blast
+				StreakLook.wreck(game, at, kind - 100)
 		return
-	Sfx.play_at(self, "streak_blast", at, 6.0 if kind == ROCKET else 4.0, 22.0)
+	Sfx.play_at(self, "blast_heavy", at, 6.0 if kind == ROCKET else (4.0 if kind == MORTAR else 2.0), 24.0)
+	Sfx.play_at(self, "blast_far", at, -3.0 if kind == DRONE else 0.0, 70.0)
 	StreakLook.blast(game, at, kind)
 	MapRooms.blast(at)
 	var me: Node = game.local_player()
 	if me and me.alive:
-		var k := 1.0 - smoothstep(3.0, 26.0 if kind == ROCKET else 20.0, me.global_position.distance_to(at))
+		var k := 1.0 - smoothstep(3.0, 34.0 if kind == ROCKET else 24.0, me.global_position.distance_to(at))
 		if k > 0.02:
-			me.add_camera_shake(PH.GRENADE_SHAKE_DEG * k * 1.4, 0.6)
+			me.add_camera_shake(PH.GRENADE_SHAKE_DEG * k * (1.9 if kind == ROCKET else 1.5), 0.8)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1322,14 +1344,34 @@ func _pilot(id: int, dir: Vector3) -> void:
 	piloting = id
 	_steer = dir
 	_boost = false
+	_fly_ok = false
+	_fly_dir = dir
+	_fly_speed = ROCKET_SPEED
+	_steer_yaw = atan2(-dir.x, -dir.z)
+	_steer_pitch = asin(clampf(dir.y, -1.0, 1.0))
+	_fly_yaw = _steer_yaw
+	_roll = 0.0
+	_kick = 0.0
+	_impact = Vector3.INF
 	_cam = Camera3D.new()
-	_cam.fov = 62.0
+	_cam.fov = 56.0
 	_cam.far = 700.0
+	_cam.near = 0.1
 	_cam.cull_mask = me.camera.cull_mask
 	fight.game.add_child(_cam)
 	_cam.make_current()
 	me.piloting = true
 	Sfx.play_ui(self, "rocket_launch", -2.0)
+	if not me.is_bot or _net().args.has("film"): # (a filming bot sees what a person would)
+		StreakLook._loop(_cam, "rocket_wind_loop", -3.0, 30.0, 60.0)
+		_view = StreakLook.pilot_view(fight.game, int(fight.game.hud.layer) - 2 if fight.game.hud != null else -1)
+		_scope = Control.new()
+		_scope.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_scope.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_scope.draw.connect(func() -> void: _draw_scope(_scope))
+		_view.add_child(_scope)
+		if fight.game.hud != null:
+			fight.game.hud.visible = false
 
 
 func _stop_pilot() -> void:
@@ -1344,17 +1386,93 @@ func _stop_pilot() -> void:
 	if _cam != null:
 		_cam.queue_free()
 		_cam = null
+	if _view != null:
+		_view.queue_free()
+		_view = null
+		_scope = null
+		if fight.game.hud != null:
+			fight.game.hud.visible = true
+	_cool_all()
+
+
+## The pilot's people glow white-hot (refreshed: models change as people die and come back).
+func _heat(me: Node) -> void:
+	if _hot_mat == null:
+		_hot_mat = StreakLook.hot_material()
+	for q in fight.game.all_players():
+		if q == me or not q.alive or q.model == null:
+			continue
+		var stack: Array = [q.model]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			if n is MeshInstance3D and (n as MeshInstance3D).visible and (n as MeshInstance3D).material_overlay == null:
+				(n as MeshInstance3D).material_overlay = _hot_mat
+				_hot[n.get_instance_id()] = n
+			stack.append_array(n.get_children())
+
+
+func _cool_all() -> void:
+	for m: Variant in _hot.values():
+		if is_instance_valid(m) and (m as MeshInstance3D).material_overlay == _hot_mat:
+			(m as MeshInstance3D).material_overlay = null
+	_hot.clear()
+
+
+## The pilot's own rocket, one frame: turn toward where the mouse steers (no faster than the server lets it), speed up,
+## move; pulled gently toward where the server has it; the camera rides its nose, banking into turns.
+func _fly(delta: float) -> void:
+	var s: Array = seen[piloting]
+	var sdir := Vector3(-sin(float(s[4])) * cos(float(s[5])), sin(float(s[5])), -cos(float(s[4])) * cos(float(s[5])))
+	var there: Vector3 = (s[3] as Vector3) + sdir * (ROCKET_BOOST if float(s[6]) > 0.5 else ROCKET_SPEED) * clampf((Time.get_ticks_msec() - int(s[7])) * 0.001, 0.0, 0.2)
+	if not _fly_ok:
+		_fly_ok = true
+		_fly_pos = there
+	var ang := _fly_dir.angle_to(_steer)
+	if ang > 0.0001:
+		var turn := minf(ROCKET_TURN * (0.45 if _boost else 1.0), ang * 9.0) * delta
+		_fly_dir = _fly_dir.slerp(_steer, minf(turn / ang, 1.0)).normalized()
+	if _fly_dir.y > -0.25:
+		_fly_dir = Vector3(_fly_dir.x, -0.25, _fly_dir.z).normalized()
+	_fly_speed = move_toward(_fly_speed, ROCKET_BOOST if _boost else ROCKET_SPEED, ROCKET_ACCEL * delta)
+	var space: PhysicsDirectSpaceState3D = fight.game.get_world_3d().direct_space_state
+	var next := _fly_pos + _fly_dir * _fly_speed * delta
+	var hit: Dictionary = {}
+	if next.y < _bounds.end.y + 2.6:
+		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(_fly_pos, next + _fly_dir * 1.2, PH.LAYER_WORLD))
+	if hit.is_empty():
+		_fly_pos = next # (else it waits just short of the wall for the server's blast)
+	var err := there - _fly_pos
+	_fly_pos = there if err.length() > 10.0 else _fly_pos + err * (1.0 - exp(-delta * 1.2))
+	var ray := space.intersect_ray(PhysicsRayQueryParameters3D.create(_fly_pos, _fly_pos + _fly_dir * 420.0, PH.LAYER_WORLD))
+	_impact = ray["position"] if not ray.is_empty() else Vector3.INF
+	_impact_n = ray["normal"] if not ray.is_empty() else Vector3.UP
+	var yaw := atan2(-_fly_dir.x, -_fly_dir.z)
+	var pitch := asin(clampf(_fly_dir.y, -1.0, 1.0))
+	var rate := wrapf(yaw - _fly_yaw, -PI, PI) / maxf(delta, 0.001)
+	_fly_yaw = yaw
+	_roll = lerpf(_roll, clampf(rate * 0.16, -0.32, 0.32) * clampf(cos(pitch) * 2.0, 0.0, 1.0), 1.0 - exp(-delta * 4.0))
+	_kick = move_toward(_kick, 0.0, delta * 1.6)
+	var shake := 0.0012 + _kick * 0.012 + (0.0025 if _boost else 0.0)
+	var t := Time.get_ticks_msec() * 0.001
+	var jit := Vector3(sin(t * 61.0) + sin(t * 37.0) * 0.6, sin(t * 53.0) + sin(t * 29.0) * 0.6, 0.0) * shake
+	_cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch + jit.x, yaw + jit.y, _roll)), _fly_pos + _fly_dir * 0.9)
+	if _view != null:
+		((_view.get_child(0) as ColorRect).material as ShaderMaterial).set_shader_parameter("kick", _kick)
+		_scope.queue_redraw()
 
 
 ## The mouse while steering (Player._unhandled_input hands it over).
 func steer_mouse(rel: Vector2) -> void:
 	var sens: float = 0.0022 * float(_settings().mouse_sensitivity)
-	var flat := Vector3(_steer.x, 0, _steer.z)
-	var yaw := atan2(-flat.x, -flat.z) if flat.length() > 0.05 else 0.0
-	var pitch := asin(clampf(_steer.y, -1.0, 1.0))
-	yaw -= rel.x * sens
-	pitch = clampf(pitch - rel.y * sens * (-1.0 if bool(_settings().invert_y) else 1.0), deg_to_rad(-89.0), deg_to_rad(-15.0))
-	_steer = Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)).normalized()
+	_steer_yaw -= rel.x * sens
+	_steer_pitch = clampf(_steer_pitch - rel.y * sens * (-1.0 if bool(_settings().invert_y) else 1.0), deg_to_rad(-88.0), deg_to_rad(-15.0))
+	_steer = Vector3(-sin(_steer_yaw) * cos(_steer_pitch), sin(_steer_pitch), -cos(_steer_yaw) * cos(_steer_pitch)).normalized()
+	var off := _steer.angle_to(_fly_dir)
+	if _fly_ok and off > 0.55: # (1.35.0) the mouse can lead the rocket a little, not pile up turns it cannot make
+		_steer = _fly_dir.slerp(_steer, 0.55 / off).normalized()
+		if Vector2(_steer.x, _steer.z).length() > 0.03:
+			_steer_yaw = atan2(-_steer.x, -_steer.z)
+		_steer_pitch = asin(clampf(_steer.y, -1.0, 1.0))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1385,6 +1503,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif piloting >= 0 and event.is_action_pressed("shoot") and not _boost:
 		_boost = true
+		_kick = 1.0
 		get_viewport().set_input_as_handled()
 
 
@@ -1438,14 +1557,16 @@ func _process(delta: float) -> void:
 			_stop_pilot()
 		elif seen.has(piloting) and _cam != null:
 			var v: Node3D = shown.get(piloting)
-			var at: Vector3 = v.global_position if v != null else seen[piloting][3]
 			if v != null: # (one's own rocket would fill the screen: the camera rides its nose, StreakLook.update hides it)
 				v.set_meta("piloted", true)
-			_cam.global_position = at + _steer * 1.3
-			_cam.look_at(at + _steer * 10.0, Vector3.UP if absf(_steer.y) < 0.98 else Vector3.FORWARD)
+			_fly(delta)
+			_hot_t -= delta
+			if _hot_t <= 0.0 and _view != null:
+				_hot_t = 0.3
+				_heat(me)
 		_steer_t += delta
-		if fmod(_steer_t, 0.05) < delta:
-			_steer_to.rpc_id(1, piloting, _steer, _boost)
+		if fmod(_steer_t, 0.05) < delta: # (a bot sends where it wants to go, as before; a person the heading they fly)
+			_steer_to.rpc_id(1, piloting, _steer if me.is_bot or not _fly_ok else _fly_dir, _boost)
 		if not me.alive and _steer_t > 0.5 and not seen.has(piloting):
 			_stop_pilot()
 	else:
@@ -1664,7 +1785,7 @@ func prompt(me: Node) -> Array:
 	if marking > 0:
 		return [_net().key_text("shoot"), "Mark a spot for the mortars (%d left)" % marking]
 	if piloting >= 0:
-		return ["", "Steer with the mouse.  %s: boost" % _net().key_text("shoot") if not _boost else "Boosting"]
+		return [] if _view != null else ["", "Steer with the mouse.  %s: boost" % _net().key_text("shoot") if not _boost else "Boosting"] # (the missile camera says it itself)
 	return []
 
 
@@ -1853,70 +1974,152 @@ func _draw_warning(hud: Control) -> void:
 	hud.call("_text", r.position + Vector2(46, 26), text, 22, Color(1, 0.92, 0.88, a), 4)
 
 
-## HUD while steering a rocket: the frame of its camera, and boxes round the enemy it can see.
-func draw_pilot(hud: Control, me: Node) -> void:
+## HUD while steering a rocket (1.35.0, redone): thin sharp white lines over the black-and-white picture: the frame,
+## the middle sight and its guide lines, height and speed tapes, the fuel line, where it will hit with how far the blast
+## reaches there, boxes on the enemy (red) and marks over friends (blue).
+func draw_pilot(hud: Control, _me: Node) -> void:
 	var sz: Vector2 = hud.size
-	if _lost_t < 0.55: # the rocket hit: a burst of static, then back to one's own eyes
-		var k := 1.0 - _lost_t / 0.55
-		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.75, 0.8, 0.75, 0.55 * k))
-		_static(hud, sz, 160, 0.5 * k)
-		hud.call("_text", sz * 0.5 + Vector2(0, -10), "SIGNAL LOST", 34, Color(1, 1, 1, k), 6, false, 1)
-	if piloting < 0 or _cam == null:
-		return
-	# the missile camera: a green cast, a dark rim, lines and grain
-	hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.1, 0.2, 0.1, 0.22))
-	for i in 10:
-		var e := float(i) / 10.0
-		var w := sz.x * 0.06 * (1.0 - e)
-		var a := 0.06 + 0.02 * (10 - i)
-		hud.draw_rect(Rect2(0, 0, w, sz.y), Color(0, 0, 0, a * 0.5))
-		hud.draw_rect(Rect2(sz.x - w, 0, w, sz.y), Color(0, 0, 0, a * 0.5))
-		hud.draw_rect(Rect2(0, 0, sz.x, w * 0.6), Color(0, 0, 0, a * 0.5))
-		hud.draw_rect(Rect2(0, sz.y - w * 0.6, sz.x, w * 0.6), Color(0, 0, 0, a * 0.5))
-	var y0 := fmod(Time.get_ticks_msec() * 0.03, 4.0)
-	var y := y0
-	while y < sz.y:
-		hud.draw_line(Vector2(0, y), Vector2(sz.x, y), Color(0, 0, 0, 0.07), 1.0)
-		y += 4.0
-	_static(hud, sz, 50, 0.12)
 	var c := sz * 0.5
-	var g := Color(0.75, 1.0, 0.75, 0.85)
+	var u := clampf(sz.y / 900.0, 0.8, 2.4)
+	if _lost_t < 0.7: # the rocket hit: the feed breaks up, then back to one's own eyes
+		var k := 1.0 - _lost_t / 0.7
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.05, 0.05, 0.05, 0.94 * k))
+		_static(hud, sz, 260, 0.5 * k)
+		hud.call("_text", c + Vector2(0, -10 * u), "SIGNAL LOST", roundi(40 * u), Color(1, 1, 1, k), 5, false, 1)
+
+
+## The live missile camera's HUD, on its own layer over the picture.
+func _draw_scope(hud: Control) -> void:
+	var me: Node = fight.game.local_player()
+	if piloting < 0 or _cam == null or me == null:
+		return
+	var sz: Vector2 = hud.size
+	var c := sz * 0.5
+	var u := clampf(sz.y / 900.0, 0.8, 2.4)
+	var w := Color(0.96, 0.98, 1.0, 0.92)
+	var dim := Color(0.96, 0.98, 1.0, 0.32)
+	if _steer_t < 0.5: # the feed coming on
+		var k := 1.0 - _steer_t / 0.5
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.85 * k * k))
+		_static(hud, sz, 180, 0.45 * k)
+	var half := Vector2(minf(sz.y * 0.66, sz.x * 0.44), sz.y * 0.40)
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var at := c + Vector2(sz.x * 0.36, sz.y * 0.36) * corner
-		hud.draw_line(at, at - Vector2(40 * corner.x, 0), g, 3.0)
-		hud.draw_line(at, at - Vector2(0, 40 * corner.y), g, 3.0)
-	hud.draw_arc(c, 26.0, 0, TAU, 32, g, 2.0)
-	hud.draw_line(c - Vector2(60, 0), c - Vector2(32, 0), g, 2.0)
-	hud.draw_line(c + Vector2(32, 0), c + Vector2(60, 0), g, 2.0)
-	hud.draw_line(c - Vector2(0, 60), c - Vector2(0, 32), g, 2.0)
-	var alt := 0.0
-	if seen.has(piloting):
-		alt = (seen[piloting][3] as Vector3).y - _bounds.position.y
-	hud.call("_text", c + Vector2(sz.x * 0.36 - 40, -sz.y * 0.36 + 30), "ALT %d m" % roundi(alt), 20, g, 4, false, 2)
-	hud.call("_text", c + Vector2(-sz.x * 0.36 + 10, -sz.y * 0.36 + 30), NAMES[ROCKET].to_upper() + ("  BOOST" if _boost else ""), 20, g, 4)
+		var at := c + half * corner
+		_hline(hud, at, at - Vector2(80 * u * corner.x, 0), w, 3.0 * u)
+		_hline(hud, at, at - Vector2(0, 80 * u * corner.y), w, 3.0 * u)
+	var r := 52.0 * u # the sight: a square of corners, ticks, guide lines out to the frame, a dot
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var at := c + Vector2(r, r) * corner
+		_hline(hud, at, at - Vector2(18 * u * corner.x, 0), w, 2.5 * u)
+		_hline(hud, at, at - Vector2(0, 18 * u * corner.y), w, 2.5 * u)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var lim := half.x if d.y == 0.0 else half.y
+		_hline(hud, c + d * (r + 12 * u), c + d * (r + 40 * u), w, 2.5 * u)
+		_hline(hud, c + d * (r + 54 * u), c + d * (lim - 28 * u), dim, 1.5 * u)
+	hud.draw_rect(Rect2(c - Vector2(2.5, 2.5) * u, Vector2(5, 5) * u), w)
+	var alt := _fly_pos.y - _bounds.position.y
+	var tx := c.x + half.x - 46 * u # height tape (right): a tick every 5 m, a number every 25
+	var step := 7.0 * u
+	var base := floorf(alt / 5.0)
+	for i in range(-14, 15):
+		var m := (base + i) * 5.0
+		var y := c.y - (m - alt) / 5.0 * step
+		if absf(y - c.y) > half.y * 0.62:
+			continue
+		var long_ := fmod(m, 25.0) == 0.0
+		_hline(hud, Vector2(tx, y), Vector2(tx + (14.0 if long_ else 7.0) * u, y), w if long_ else dim, 1.5 * u)
+		if long_ and absf(y - c.y) > 14 * u:
+			_stext(hud, Vector2(tx + 18 * u, y + 5 * u), "%d" % roundi(m), roundi(18 * u), dim, 0)
+	hud.draw_rect(Rect2(Vector2(tx + 16 * u, c.y - 17 * u), Vector2(70 * u, 34 * u)), Color(0, 0, 0, 0.55))
+	hud.draw_rect(Rect2(Vector2(tx + 16 * u, c.y - 17 * u), Vector2(70 * u, 34 * u)), w, false, 1.5 * u)
+	_stext(hud, Vector2(tx + 51 * u, c.y + 9 * u), "%d" % roundi(alt), roundi(24 * u), w, 1)
+	_stext(hud, Vector2(tx + 42 * u, c.y - half.y * 0.62 - 10 * u), "ALT M", roundi(18 * u), w, 1)
+	var sx := c.x - half.x + 46 * u # speed (left)
+	hud.draw_rect(Rect2(Vector2(sx - 86 * u, c.y - 17 * u), Vector2(70 * u, 34 * u)), Color(0, 0, 0, 0.55))
+	hud.draw_rect(Rect2(Vector2(sx - 86 * u, c.y - 17 * u), Vector2(70 * u, 34 * u)), w, false, 1.5 * u)
+	_stext(hud, Vector2(sx - 51 * u, c.y + 9 * u), "%d" % roundi(_fly_speed * 3.6), roundi(24 * u), w, 1)
+	_stext(hud, Vector2(sx - 42 * u, c.y - half.y * 0.62 - 10 * u), "KM/H", roundi(18 * u), w, 1)
+	var top := c.y - half.y + 34 * u # the name and the fuel left
+	_stext(hud, Vector2(c.x, top), NAMES[ROCKET].to_upper() + "   TV", roundi(24 * u), w, 1)
+	var left := clampf(1.0 - _steer_t / ROCKET_LIFE, 0.0, 1.0)
+	var bw := 300.0 * u
+	hud.draw_rect(Rect2(Vector2(c.x - bw * 0.5, top + 12 * u), Vector2(bw, 6 * u)), Color(0, 0, 0, 0.5))
+	hud.draw_rect(Rect2(Vector2(c.x - bw * 0.5, top + 12 * u), Vector2(bw * left, 6 * u)), w if left > 0.25 else Color(1.0, 0.35, 0.3))
+	var bot := c.y + half.y - 18 * u
+	if _boost:
+		_stext(hud, Vector2(c.x, bot), "BOOST", roundi(28 * u), w, 1)
+	else:
+		_stext(hud, Vector2(c.x, bot + 26 * u), "MOUSE  STEER", roundi(17 * u), dim, 1)
+	if not _boost and fmod(Time.get_ticks_msec() * 0.001, 0.9) < 0.6:
+		_stext(hud, Vector2(c.x, bot), "%s  BOOST" % _net().key_text("shoot").to_upper(), roundi(25 * u), w, 1)
+	if _impact != Vector3.INF and not _cam.is_position_behind(_impact): # where it will hit, and the blast there
+		var t1 := _impact_n.cross(Vector3.FORWARD if absf(_impact_n.z) < 0.9 else Vector3.RIGHT).normalized()
+		var t2 := _impact_n.cross(t1)
+		var ring := PackedVector2Array()
+		var whole := true
+		for i in 33:
+			var a := TAU * i / 32.0
+			var p3 := _impact + _impact_n * 0.1 + (t1 * cos(a) + t2 * sin(a)) * float(BLAST_ROCKET[0])
+			if _cam.is_position_behind(p3):
+				whole = false
+				break
+			ring.append(_cam.unproject_position(p3))
+		if whole:
+			hud.draw_polyline(ring, Color(1.0, 0.4, 0.32, 0.8), 2.5 * u, true)
+		var ip := _cam.unproject_position(_impact)
+		var dd := 8.0 * u
+		hud.draw_polyline(PackedVector2Array([ip + Vector2(0, -dd), ip + Vector2(dd, 0), ip + Vector2(0, dd), ip + Vector2(-dd, 0), ip + Vector2(0, -dd)]), w, 1.5 * u, true)
+		var dist := _fly_pos.distance_to(_impact)
+		_stext(hud, ip + Vector2(20 * u, -12 * u), "%d M  %.1f S" % [roundi(dist), dist / maxf(_fly_speed, 1.0)], roundi(18 * u), w, 0)
+	var aim := _fly_pos + _steer * 60.0 # where the mouse is taking it
+	if not _cam.is_position_behind(aim):
+		var ap := _cam.unproject_position(aim)
+		if ap.distance_to(c) > 8.0 * u:
+			hud.draw_arc(ap, 7.0 * u, 0, TAU, 20, dim, 1.5 * u, true)
 	var lock: Node = null
-	var best := 260.0
-	for q in fight.game.all_players(): # the enemy nearest the middle is locked on
-		if q.alive and q != me and fight.foes(me, q):
-			var p3: Vector3 = q.global_position + Vector3.UP * 0.9
-			if not _cam.is_position_behind(p3) and _cam.unproject_position(p3).distance_to(c) < best:
-				best = _cam.unproject_position(p3).distance_to(c)
-				lock = q
-	if lock != null:
-		var l3: Vector3 = lock.global_position + Vector3.UP * 0.9
-		var la := _cam.unproject_position(l3)
-		var spin := Time.get_ticks_msec() * 0.004
-		for i in 4:
-			var ang := spin + i * PI * 0.5
-			hud.draw_arc(la, 30.0, ang, ang + 0.9, 8, Color(1.0, 0.3, 0.2, 0.95), 3.0)
-		hud.draw_line(c, la, Color(1.0, 0.3, 0.2, 0.35), 1.5)
-		hud.call("_text", la + Vector2(0, 50), "LOCK  %d m" % roundi(_cam.global_position.distance_to(l3)), 18, Color(1.0, 0.4, 0.3), 4, false, 1)
+	var best := 170.0 * u
 	for q in fight.game.all_players():
-		if not q.alive or q == me or not fight.foes(me, q):
+		if not q.alive or q == me:
 			continue
 		var at3: Vector3 = q.global_position + Vector3.UP * 0.9
 		if _cam.is_position_behind(at3):
 			continue
 		var at := _cam.unproject_position(at3)
-		var s := clampf(900.0 / maxf(_cam.global_position.distance_to(at3), 1.0), 10.0, 40.0)
-		hud.draw_rect(Rect2(at - Vector2(s, s), Vector2(s, s) * 2.0), Color(1.0, 0.25, 0.2, 0.9), false, 2.0)
+		if not fight.foes(me, q): # a friend: a small blue mark over the head
+			var fp := _cam.unproject_position(q.global_position + Vector3.UP * 2.1)
+			var fs := 6.0 * u
+			hud.draw_colored_polygon(PackedVector2Array([fp + Vector2(0, -fs), fp + Vector2(fs, 0), fp + Vector2(0, fs), fp + Vector2(-fs, 0)]), Color(0.35, 0.7, 1.0, 0.9))
+			continue
+		var bs := clampf(1100.0 / maxf(_cam.global_position.distance_to(at3), 1.0), 9.0, 34.0) * u
+		var red := Color(1.0, 0.28, 0.22, 0.95)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var k := at + Vector2(bs, bs) * corner
+			hud.draw_line(k, k - Vector2(bs * 0.55 * corner.x, 0), red, 2.0 * u)
+			hud.draw_line(k, k - Vector2(0, bs * 0.55 * corner.y), red, 2.0 * u)
+		if at.distance_to(c) < best:
+			best = at.distance_to(c)
+			lock = q
+	if lock != null:
+		var la := _cam.unproject_position(lock.global_position + Vector3.UP * 0.9)
+		_stext(hud, la + Vector2(0, 44 * u), "TARGET  %d M" % roundi(_cam.global_position.distance_to(lock.global_position)), roundi(18 * u), Color(1.0, 0.4, 0.32), 1)
+
+
+
+
+## HUD text on the missile camera: the game's body font with a dark edge (align 0 left, 1 middle, 2 right).
+func _stext(hud: Control, at: Vector2, t: String, px: int, col: Color, align := 0) -> void:
+	var f: Font = UiTheme.body()
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if align == 1:
+		at.x -= w * 0.5
+	elif align == 2:
+		at.x -= w
+	at = at.round()
+	hud.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(3, px / 6), Color(0, 0, 0, 0.6 * col.a))
+	hud.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+
+
+## A sharp HUD line with a thin dark edge, so it reads on bright and dark ground alike.
+func _hline(hud: Control, a: Vector2, b: Vector2, col: Color, wd: float) -> void:
+	hud.draw_line(a, b, Color(0, 0, 0, col.a * 0.45), wd + 2.0, true)
+	hud.draw_line(a, b, col, wd, true)

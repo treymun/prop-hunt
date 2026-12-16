@@ -52,6 +52,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `battle_rack` | Battle rifle: heavy handle pulled back and slammed home | 0.75 s | no |
 | `beam_on` | Zombies (1.33.0), Harbor: the lighthouse lamp lit, the beam swinging out | 2.37 s | no |
 | `blast` | The planted bomb goes off | 3.79 s | no |
+| `blast_far` | Score streaks (1.35.0): the same blast's deep rolling rumble, heard across the map | 6.00 s | no |
+| `blast_heavy` | Score streaks (1.35.0): a Sky Rocket, mortar shell or Seeker Drone goes off close by (boom, fireball, debris raining down) | 7.00 s | no |
 | `body_slide` | A player sliding on the floor: shoes squeak, clothes rub (1.32.0) | 0.59 s | no |
 | `bolt` | AK reload: charging handle racked back and released | 0.35 s | no |
 | `bolt_catch` | Carbine: a slap on the catch, the bolt flies home | 0.30 s | no |
@@ -268,6 +270,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `rocket_boost` | Score streaks (1.34.0): the Sky Rocket boosts | 2.92 s | no |
 | `rocket_launch` | Score streaks (1.34.0): the Sky Rocket fires (heard on the steering screen) | 4.44 s | no |
 | `rocket_loop` | Score streaks (1.34.0): the Sky Rocket's motor while it dives | 7.00 s | **yes** |
+| `rocket_wind_loop` | Score streaks (1.35.0): the wind and motor roar on the Sky Rocket's camera | 10.00 s | **yes** |
 | `sale_loop` | Zombies (1.33.0): Clearance sale (Fire Sale) tune played from the crate spots | 18.46 s | **yes** |
 | `scan` | Hunter scanner ping | 0.22 s | no |
 | `scope` | Sniper scope in/out click | 0.04 s | no |
@@ -469,6 +472,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `wheel_open` | Magnum: the cylinder swings out | 0.30 s | no |
 | `whistle` | A hunter blows a whistle: the nearest prop has to answer (referee pea whistle, one sharp blow) | 0.80 s | no |
 | `win` | Round/match win jingle | 0.60 s | no |
+| `wreck_blast` | Score streaks (1.35.0): a streak machine is shot down and blows up (pop, blast, metal scattering) | 4.00 s | no |
 | `xp_tick` | Experience earned in the middle of a round (soft crystal ding with a sparkle) | 0.48 s | no |
 | `z_armour` | Zombies (1.33.0): a boss's armour breaks off | 2.35 s | no |
 | `z_claw` | Zombie claws swing through the air | 0.36 s | no |

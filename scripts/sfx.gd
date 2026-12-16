@@ -458,6 +458,10 @@ const CATALOG := {
 	"vo_st_gunrun_foe": ["Announcer (1.35.0), enemy Gun Run: \"Enemy gun run! Get indoors!\"", 2.07, false],
 	"vo_st_emp_foe": ["Announcer (1.35.0), enemy EMP: \"EMP! Our systems are down!\"", 2.13, false],
 	"vo_st_dogs_foe": ["Announcer (1.35.0), enemy Guard Dogs: \"Enemy dogs loose! Watch your back!\"", 2.04, false],
+	"blast_heavy": ["Score streaks (1.35.0): a Sky Rocket, mortar shell or Seeker Drone goes off close by (boom, fireball, debris raining down)", 7.00, false],
+	"blast_far": ["Score streaks (1.35.0): the same blast's deep rolling rumble, heard across the map", 6.00, false],
+	"wreck_blast": ["Score streaks (1.35.0): a streak machine is shot down and blows up (pop, blast, metal scattering)", 4.00, false],
+	"rocket_wind_loop": ["Score streaks (1.35.0): the wind and motor roar on the Sky Rocket's camera", 10.00, true],
 	# music / ambience (looping)
 	"boss_manor_loop": ["Zombies (1.33.0): boss music on Blackhollow Manor (organ, choir, drums)", 39.95, true],
 	"boss_metro_loop": ["Zombies (1.33.0): boss music on Station 9 Metro (industrial)", 34.52, true],
