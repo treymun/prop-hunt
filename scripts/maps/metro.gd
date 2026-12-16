@@ -39,6 +39,7 @@ static func def() -> Dictionary:
 	var yellow := Color(0.86, 0.66, 0.1)
 	var green := Color(0.13, 0.32, 0.24)
 	var p := ZKit.Plan.new()
+	ZKit.base_h = H # (1.35.1) walls taller than the rooms keep their height
 
 	# ---------------------------------------------------------------- the outer walls (the windows the dead come in by)
 	ZKit.run(p, "x", 22.0, -12.0, 12.0, H, WC, WM, [], [-7.0, 7.0], -1.0) # Concourse, south (the ticket windows)
@@ -199,6 +200,7 @@ static func def() -> Dictionary:
 		],
 	}
 
+	ZKit.base_h = 0.0
 	return {
 		"name": "Station 9 Metro",
 		"desc": "Zombies: a dead subway station deep under the city. Throw the breakers, ride the shuttle, bring the freight lift down.",

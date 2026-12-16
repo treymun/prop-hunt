@@ -10,6 +10,9 @@ const OUTER := 0.26 # m: an outer wall with windows (HordeWindows.DEPTH)
 ## (1.33.0, the shooter maps) true: a wall run from the floor keeps its own height (MapBuilder builds the map's "walls" rows at its
 ## wall_h, so a 3 m wall in a 9 m map would stand 9 m). The map sets it at the top of its def() and clears it before returning.
 static var exact := false
+## (1.35.1) The map's own wall height (its "wall_h"): plain wall pieces are built that high, so a run taller than it gets the
+## rest as a solid on top (without it the Turbine Hall, the platforms and the cannery stopped at the low rooms' height).
+static var base_h := 0.0
 
 
 ## Everything a map collects while its walls go up.
@@ -80,7 +83,12 @@ static func run(p: Plan, axis: String, fixed: float, a: float, b: float, h: floa
 	if exact:
 		cut(p, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
 	else:
-		_wall_openings(p.walls, p.solids, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
+		var plain: Array = []
+		_wall_openings(plain, p.solids, axis, fixed, a, b, thick if wins.is_empty() else OUTER, 0.0, h, holes, color, mat)
+		p.walls.append_array(plain)
+		if base_h > 0.0 and h > base_h + 0.01:
+			for v: Vector4 in plain:
+				p.solids.append([Vector3(v.x, (base_h + h) * 0.5, v.y), Vector3(v.z, h - base_h, v.w), color, mat])
 
 
 ## (1.33.0) A wall from `base` to `top` with openings ([middle, width, bottom, top]), every piece a solid of its own height.

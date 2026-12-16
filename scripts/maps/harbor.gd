@@ -45,6 +45,7 @@ static func def() -> Dictionary:
 	var sand := Color(0.3, 0.27, 0.21)
 	var hull := Color(0.08, 0.08, 0.09)
 	var p := ZKit.Plan.new()
+	ZKit.base_h = H # (1.35.1) walls taller than the rooms keep their height
 
 	var gate := Rect2(-12, 26, 24, 10)
 	var midway := Rect2(-12, 4, 24, 22)
@@ -210,6 +211,7 @@ static func def() -> Dictionary:
 		],
 	}
 
+	ZKit.base_h = 0.0
 	return {
 		"name": "Harborlight Pier",
 		"desc": "Zombies: a foggy seaside pier at low tide. Start the generator, light the lighthouse, signal the boat.",
