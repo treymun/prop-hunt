@@ -458,6 +458,15 @@ static func after(v: Node3D, kind: int, game: Node) -> void:
 			"vel": Vector2(1.5, 4.0), "grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(0.7, 0.95, 1.0), Color(0.3, 0.6, 1.0, 0.0)]})
 	elif kind == Streaks.GUNRUN:
 		_contrails(v)
+		for g in v.get_children(): # (1.35.0) the afterburners: a short flickering flame out of each engine
+			if g.name.begins_with("Burner") and g is Node3D:
+				var fl := Fx.emit(v, (g as Node3D).global_position, Fx.quad("fire"), {"amount": 30, "exact": true, "life": 0.12, "life_rand": 0.3,
+					"dir": Vector3.BACK, "spread": 5.0, "vel": Vector2(10.0, 16.0), "grav": Vector3.ZERO, "damp": 5.0, "scale": Vector2(0.9, 1.4),
+					"grow": Vector2(1.0, 0.2), "spin": 90.0, "ramp": [Color(1.0, 0.95, 0.85, 1.0), Color(1.0, 0.6, 0.25, 0.85), Color(0.8, 0.25, 0.08, 0.0)]})
+				_endless(fl, 0.12)
+				if fl != null:
+					fl.local_coords = true
+					fl.position = (g as Node3D).position
 	elif kind == Streaks.EMP:
 		Sfx.play_at(game, "emp_charge", v.global_position, 4.0, 18.0)
 		Sfx.play_at(game, "sentry_deploy", v.global_position, -4.0)
@@ -534,7 +543,7 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 			v.set_meta("pulse", pulse)
 		Streaks.DROP:
 			var chute := v.get_node_or_null("Chute") as Node3D
-			if chute != null:
+			if chute != null and not chute.has_meta("folding"):
 				chute.visible = float(s[6]) < 0.1 # (indoors it falls from under the ceiling, without one)
 				chute.rotation.z = sin(Time.get_ticks_msec() * 0.0021) * 0.06
 			if not bool(v.get_meta("smoke")) and float(s[6]) < 0.1:
@@ -565,6 +574,17 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 			if eye != null and beam != null:
 				eye.visible = ms % 500 < 250
 				_lay_beam(v, beam, eye.get_meta("from"), 9.0, 0.012)
+			# (1.35.0) its rotors' downwash: dust blown out over the floor when it flies low
+			var wt: float = v.get_meta("wash", 0.0) - delta
+			if wt <= 0.0 and not Fx.off() and v.is_inside_tree():
+				wt = 0.16
+				var down := v.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(v.global_position, v.global_position + Vector3.DOWN * 3.2, PH.LAYER_WORLD))
+				if not down.is_empty():
+					var near := 1.0 - (v.global_position.y - (down["position"] as Vector3).y) / 3.2
+					Fx.emit(v.get_parent(), (down["position"] as Vector3) + Vector3.UP * 0.08, Fx.quad("smoke"), {"amount": 6, "exact": true, "life": 0.9,
+						"dir": Vector3.UP, "spread": 88.0, "vel": Vector2(1.5, 3.5) * (0.6 + near), "damp": 2.5, "grav": Vector3.ZERO,
+						"scale": Vector2(0.3, 0.55), "grow": Vector2(0.6, 1.8), "ramp": [Color(0.6, 0.57, 0.52, 0.0), Color(0.6, 0.57, 0.52, 0.28 * near + 0.08), Color(0.6, 0.58, 0.55, 0.0)]})
+			v.set_meta("wash", wt)
 		Streaks.SENTRY:
 			_hurt_look(v, float(s[6]))
 			v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 16.0))
@@ -608,12 +628,26 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 			var l := v.get_node_or_null("Light") as OmniLight3D
 			if l != null:
 				l.light_energy = 0.6 + 0.25 * sin(ms * 0.008)
+			# (1.35.0) the shield always shows faintly round its owner (a slow shimmer), flaring when hit (shield_hit)
+			var dome := v.get_node_or_null("Dome") as MeshInstance3D
+			if dome != null:
+				var dm := dome.material_override as ShaderMaterial
+				if float(dm.get_shader_parameter("flash")) < 0.12:
+					dm.set_shader_parameter("flash", 0.045 + 0.02 * sin(ms * 0.004))
 		Streaks.GUNRUN:
 			v.rotation = Vector3(pitch, yaw, sin(ms * 0.0013) * 0.04)
 			var fire := float(s[6]) > 0.5
 			var muzzle := v.get_node_or_null("Muzzle") as Node3D
 			if muzzle != null:
 				muzzle.visible = fire and ms % 70 < 40
+				# (1.35.0) gun smoke pouring back off the nose while the cannon fires
+				var gt: float = v.get_meta("gunsmoke", 0.0) - delta
+				if fire and gt <= 0.0 and not Fx.off() and v.is_inside_tree():
+					gt = 0.05
+					Fx.emit(v.get_parent(), muzzle.global_position, Fx.quad("smoke"), {"amount": 3, "exact": true, "life": 1.2, "dir": v.global_basis.z,
+						"spread": 25.0, "vel": Vector2(4.0, 9.0), "damp": 2.0, "grav": Vector3(0, 0.3, 0), "scale": Vector2(0.6, 1.0), "grow": Vector2(0.6, 2.6),
+						"ramp": [Color(0.7, 0.66, 0.6, 0.0), Color(0.62, 0.6, 0.56, 0.45), Color(0.6, 0.6, 0.58, 0.0)]})
+				v.set_meta("gunsmoke", gt)
 		Streaks.EMP:
 			v.rotation.y = yaw
 			var coil := v.get_node_or_null("Coil") as Node3D
@@ -652,12 +686,31 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 			if not lunge and not v.has_meta("leaping"):
 				body.rotation.x = lerpf(body.rotation.x, -0.06 * clampf(spd / 6.0, 0.0, 1.0), 1.0 - exp(-delta * 8.0)) # (leans into a run)
 				body.position.y = absf(sin(ms * 0.012 * clampf(spd / 3.0, 0.0, 2.0))) * 0.03 * clampf(spd / 4.0, 0.0, 1.0)
+			# (1.35.0) running hard, its feet kick up little puffs of dust behind it
+			var kt: float = v.get_meta("kick", 0.0) - delta
+			if spd > 3.5 and kt <= 0.0 and not Fx.off() and v.is_inside_tree():
+				kt = 0.14
+				Fx.emit(v.get_parent(), v.global_position + v.global_basis.z * 0.35 + Vector3.UP * 0.05, Fx.quad("smoke"), {"amount": 3, "exact": true, "life": 0.7,
+					"dir": (v.global_basis.z + Vector3.UP).normalized(), "spread": 40.0, "vel": Vector2(0.6, 1.6), "damp": 3.0, "grav": Vector3.ZERO,
+					"scale": Vector2(0.15, 0.3), "grow": Vector2(0.6, 1.8), "ramp": [Color(0.6, 0.56, 0.5, 0.0), Color(0.6, 0.56, 0.5, 0.3), Color(0.62, 0.6, 0.56, 0.0)]})
+			v.set_meta("kick", kt)
 
 
 static func landed(v: Node3D) -> void:
 	var chute := v.get_node_or_null("Chute") as Node3D
-	if chute != null:
-		chute.visible = false
+	if chute != null and chute.visible and not chute.has_meta("folding"):
+		# (1.35.0) the canopy sags, tips over to one side and folds down onto the ground instead of vanishing
+		chute.set_meta("folding", true)
+		var side := randf() * TAU
+		var ct := chute.create_tween().set_parallel(true)
+		ct.tween_property(chute, "scale", Vector3(1.15, 0.25, 1.15), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		ct.tween_property(chute, "rotation", Vector3(cos(side) * 1.2, chute.rotation.y, sin(side) * 1.2), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		ct.tween_property(chute, "position", chute.position + Vector3(sin(side) * 1.6, -0.7, cos(side) * 1.6), 0.9)
+		ct.chain().tween_interval(1.6)
+		ct.chain().tween_property(chute, "scale", Vector3(0.01, 0.01, 0.01), 0.5)
+		ct.chain().tween_callback(func() -> void: chute.visible = false)
+		if v.is_inside_tree() and not Fx.off():
+			Fx.floor_dust(v.get_parent(), v.global_position, 1.6, 1.0)
 	if not v.has_node("Beacon"): # a blinking lamp on the lid: green for one's own side's crate, red for the enemy's
 		var col := Color(0.25, 1.0, 0.4) if bool(v.get_meta("friend", false)) else Color(1.0, 0.25, 0.15)
 		var lamp := _lamp(v, Vector3(0, 1.0, 0), col, 0.06, 2.6, "Beacon")
@@ -688,14 +741,7 @@ static func kick(v: Node3D) -> void:
 ## A mortar shell comes down on `at` in `time` s: a dark streak with a smoke line.
 static func shell(game: Node, at: Vector3, time: float) -> void:
 	var n := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var c := CapsuleMesh.new()
-	c.radius = 0.07
-	c.height = 0.55
-	mi.mesh = c
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.22, 0.2)
-	mi.material_override = mat
+	var mi := model("mortarshell", 0.62, 0.0, true) # (1.35.0) a real shell, nose first (was a grey capsule)
 	n.add_child(mi)
 	game.add_child(n)
 	var from := at + Vector3(randf_range(-6, 6), 60.0, randf_range(-6, 6))
@@ -704,9 +750,20 @@ static func shell(game: Node, at: Vector3, time: float) -> void:
 		from = at + Vector3.UP * maxf((roof["position"] as Vector3).y - at.y - 0.3, 0.5)
 	n.global_position = from
 	n.look_at(at, Vector3.FORWARD)
-	mi.rotation_degrees.x = 90.0
+	mi.rotation_degrees.x = -90.0
 	var hot := _glow(Color(1.0, 0.6, 0.3), 0.12)
+	hot.position = Vector3(0, 0, 0.3) # (its tail burning)
 	n.add_child(hot)
+	var streak := MeshInstance3D.new() # a long soft streak of light behind it, so the eye can follow it down
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.28, 3.2)
+	streak.mesh = sq
+	streak.material_override = Fx._flash_mat("glow", Color(1.0, 0.72, 0.4, 0.75))
+	(streak.material_override as BaseMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	streak.position = Vector3(0, 0, 1.8)
+	streak.rotation_degrees.x = 90.0
+	n.add_child(streak)
 	var hl := OmniLight3D.new()
 	hl.light_color = Color(1.0, 0.55, 0.25)
 	hl.light_energy = 1.5
@@ -720,10 +777,10 @@ static func shell(game: Node, at: Vector3, time: float) -> void:
 	var wt := warn.create_tween().set_parallel(true)
 	wt.tween_property(warn, "scale", Vector3(0.3, 0.05, 0.3), time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	wt.chain().tween_callback(warn.queue_free)
-	var trail := Fx.emit(n, from, Fx.quad("smoke"), {"amount": 26, "exact": true, "life": 1.2, "dir": Vector3.UP, "spread": 5.0,
-		"vel": Vector2(0.1, 0.3), "grav": Vector3.ZERO, "damp": 0.5, "scale": Vector2(0.3, 0.5), "grow": Vector2(0.5, 1.6),
-		"ramp": [Color(0.8, 0.8, 0.78, 0.0), Color(0.75, 0.74, 0.72, 0.4), Color(0.7, 0.7, 0.7, 0.0)]})
-	_endless(trail, 1.2)
+	var trail := Fx.emit(n, from, Fx.quad("smoke"), {"amount": 40, "exact": true, "life": 1.8, "dir": Vector3.UP, "spread": 6.0,
+		"vel": Vector2(0.1, 0.4), "grav": Vector3(0, 0.2, 0), "damp": 0.5, "scale": Vector2(0.35, 0.6), "grow": Vector2(0.6, 2.4),
+		"ramp": [Color(1.0, 0.75, 0.45, 0.0), Color(0.78, 0.76, 0.74, 0.5), Color(0.7, 0.7, 0.7, 0.0)]})
+	_endless(trail, 1.8)
 	var tw := n.create_tween()
 	tw.tween_property(n, "global_position", at, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(n.queue_free)
@@ -1176,11 +1233,10 @@ static func emp_blast(game: Node, at: Vector3) -> void:
 	sm.radial_segments = 48
 	sm.rings = 24
 	wave.mesh = sm
-	var m := ShaderMaterial.new()
-	m.shader = Fx.shader("streak_shield", SHIELD_SHADER)
+	var m := ShaderMaterial.new() # (1.35.0) crackling veins of charge and a bright rim, not the shield's hexagons
+	m.shader = Fx.shader("streak_electric", ELECTRIC_SHADER)
 	m.set_shader_parameter("tint", col)
 	m.set_shader_parameter("flash", 1.0)
-	m.set_shader_parameter("hit", Vector3.UP)
 	wave.material_override = m
 	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game.add_child(wave)
@@ -1195,6 +1251,89 @@ static func emp_blast(game: Node, at: Vector3) -> void:
 	Fx.emit(game, c, Fx.quad("glow"), {"amount": 24, "exact": true, "life": 0.5, "spread": 180.0, "vel": Vector2(2.0, 9.0), "grav": Vector3.ZERO,
 		"damp": 3.0, "scale": Vector2(0.6, 1.4), "grow": Vector2(1.0, 0.1), "ramp": [Color(0.9, 0.95, 1.0, 0.9), Color(0.4, 0.6, 1.0, 0.0)]})
 	Fx.smoke(game, at + Vector3.UP * 0.3, 10, 0.7, Color(0.5, 0.55, 0.62, 0.4), 2.2, 0.6, 1.8)
+	# (1.35.0) the air shocked by it, and lightning cracking out from the generator to the ground round it, three times
+	_wave(game, c, col, 26.0, 0.9, 0.7)
+	Fx.light(game, at + Vector3.UP * 0.2, col.lightened(0.2), 8.0, 22.0, 2.4)
+	var space := (game as Node3D).get_world_3d().direct_space_state
+	for k in 3:
+		var tm := game.get_tree().create_timer(0.03 + k * 0.28)
+		var wg: WeakRef = weakref(game) # (the match may be gone by then)
+		tm.timeout.connect(func() -> void:
+			var game_: Node = wg.get_ref() as Node
+			if game_ == null or not game_.is_inside_tree():
+				return
+			for i in 7 - k * 2:
+				var a := randf() * TAU
+				var r := randf_range(4.0, 13.0 - k * 2.5)
+				var far := at + Vector3(cos(a) * r, 0.0, sin(a) * r)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(far + Vector3.UP * 3.0, far + Vector3.DOWN * 6.0, PH.LAYER_WORLD))
+				var end: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else far
+				var side := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, end, PH.LAYER_WORLD)) # (walls stop it)
+				if not side.is_empty():
+					end = side["position"]
+				_bolt(game_, c + Vector3.UP * randf_range(-0.2, 0.6), end, col, 0.09 - k * 0.02, 0.35)
+				Fx.emit(game_, end + Vector3.UP * 0.05, Fx.bit_mesh("spark"), {"amount": 10, "exact": true, "life": 0.4, "spread": 75.0, "dir": Vector3.UP,
+					"vel": Vector2(2.0, 6.0), "grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1, 1, 1), Color(0.4, 0.6, 1.0, 0.0)]})
+				Fx.light(game_, end + Vector3.UP * 0.5, col, 4.0, 6.0, 0.15))
+
+
+## (1.35.0) A bolt of lightning from `from` to `to`: a jagged line (and a branch) that flickers and is gone in `life` s.
+static func _bolt(game: Node, from: Vector3, to: Vector3, col: Color, width: float, life: float) -> void:
+	var pts: Array[Vector3] = [from]
+	var n := 8
+	var d := to - from
+	var side := d.cross(Vector3.UP).normalized() if absf(d.normalized().y) < 0.95 else Vector3.RIGHT
+	var lift := d.cross(side).normalized()
+	for i in range(1, n):
+		var t := float(i) / n
+		var j := d.length() * 0.09 * sin(t * PI)
+		pts.append(from + d * t + side * randf_range(-j, j) + lift * randf_range(-j, j))
+	pts.append(to)
+	var segs: Array[MeshInstance3D] = []
+	for i in pts.size() - 1:
+		segs.append(_seg(game, pts[i], pts[i + 1], col.lightened(0.5), width))
+	var at := 2 + randi() % 4 # a branch off the middle
+	var bd := (to - from).normalized().rotated(Vector3.UP, randf_range(-1.0, 1.0)) * d.length() * 0.3
+	segs.append(_seg(game, pts[at], pts[at] + bd + Vector3.DOWN * d.length() * 0.1, col, width * 0.6))
+	for sg: MeshInstance3D in segs:
+		var m := sg.material_override as ShaderMaterial
+		var tw := sg.create_tween()
+		tw.tween_method(func(f: float) -> void: m.set_shader_parameter("fade", f * (0.45 + 0.55 * float(randi() % 2))), 1.0, 0.0, life)
+		tw.tween_callback(sg.queue_free)
+
+
+static func _seg(game: Node, a: Vector3, b: Vector3, col: Color, width: float) -> MeshInstance3D:
+	var mi := Fx._ribbon_node(game, col, width)
+	var dir := (b - a).normalized()
+	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
+	mi.global_transform = Transform3D(Basis.looking_at(dir, up).scaled_local(Vector3(1, 1, maxf(a.distance_to(b), 0.02))), (a + b) * 0.5)
+	return mi
+
+
+## (1.35.0) The EMP's shell of charge: thin bright veins crawling over it, a hot rim, `flash` 1..0 as it fades.
+const ELECTRIC_SHADER := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
+uniform vec4 tint : source_color = vec4(0.55, 0.72, 1.0, 1.0);
+uniform float flash = 1.0;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float n3(vec3 p) {
+	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void fragment() {
+	vec3 q = normalize(lp) * 7.0;
+	float t = TIME * 2.5;
+	float v = n3(q + vec3(0.0, t, 0.0)) * 0.65 + n3(q * 2.3 - vec3(t, 0.0, t)) * 0.35;
+	float vein = 1.0 - smoothstep(0.0, 0.012, abs(v - 0.5)); // (thin: from inside it is a sky of fine crackling lines, not ropes)
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
+	float k = flash * (vein * (0.12 + rim * 1.2) + rim * 0.8 + 0.03); // (the veins mostly along its edge: from inside only a faint crackle)
+	ALBEDO = mix(tint.rgb, vec3(1.0), vein * rim * 0.5) * 1.6;
+	ALPHA = clamp(k, 0.0, 1.0);
+}
+"""
 
 
 ## One Gun Run round: a tracer from the jet, a spurt of dirt and stone, sparks and a flash (`big`: dust over the floor too).
