@@ -143,6 +143,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `hum_forge_loop` | The forge humming | 7.00 s | **yes** |
 | `hum_fridge_loop` | Cold aisle: fridges humming | 7.20 s | **yes** |
 | `hum_server_loop` | Server room: fans | 7.20 s | **yes** |
+| `hum_turbine_loop` | Zombies (1.33.0), Metro: the Turbine Hall's turbine running (once the power is on) | 7.40 s | **yes** |
 | `hum_vent_loop` | Kitchen extractor fan | 7.20 s | **yes** |
 | `hum_water_loop` | Water lapping and trickling (pond) | 9.20 s | **yes** |
 | `hunt_intensity_loop` | Last 30 s of a hunt: layer under the music (clock ticks, low rumble) | 2.00 s | **yes** |
@@ -169,11 +170,13 @@ override file exists (also in an external `--sfx-dir` folder).
 | `jingle_tonic` | Song of the Third Hand Tonic machine (1.33.0) | 27.00 s | no |
 | `keypad` | One key on the bomb's keypad while it is being armed | 0.18 s | no |
 | `kill` | Hunter kill confirm jingle | 0.21 s | no |
+| `klaxon` | Zombies (1.33.0), Metro: the lockdown klaxon | 1.96 s | no |
 | `knife_lunge` | Zombies (1.33.0): knife lunge at a zombie | 1.00 s | no |
 | `land` | Landing thud after a fall or jump | 0.14 s | no |
 | `laststand` | Last Stand start alarm | 0.66 s | no |
 | `laststand_loop` | Last Stand background music | 4.00 s | **yes** |
 | `level_up` | A new level: a military rank-up sting (snare roll, a big brass chord, timpani; 1.31.0) | 4.60 s | no |
+| `lift` | Zombies (1.33.0), Metro: the freight lift coming down its shaft | 4.48 s | no |
 | `light_switch` | A wall light switch flicked (1.32.0) | 0.25 s | no |
 | `lmg` | Machine gun shot (10 a second, deep, belt rattling) | 0.45 s | no |
 | `lmg_distant` | Machine gun shot far away (low, through walls) | 0.95 s | no |
@@ -218,7 +221,12 @@ override file exists (also in an external `--sfx-dir` folder).
 | `radio_manor_2` | Zombies (1.33.0): Blackhollow Manor radio log 2, Agnes the housekeeper on the breaker and the Gravekeeper (old recording) | 19.94 s | no |
 | `radio_manor_3` | Zombies (1.33.0): Blackhollow Manor radio log 3, Edmund on the Soul Lanterns and the hidden forge (old recording) | 20.08 s | no |
 | `radio_manor_4` | Zombies (1.33.0): Blackhollow Manor radio log 4, Edmund's last words: ring the three handbells (old recording) | 19.85 s | no |
+| `radio_metro_1` | Zombies (1.33.0): Station 9 Metro radio log 1, Ray Dunn: two breakers, then the lockdown (old recording) | 23.34 s | no |
+| `radio_metro_2` | Zombies (1.33.0): Station 9 Metro radio log 2, Lena Kowal: the shuttle and the freight lift (old recording) | 19.00 s | no |
+| `radio_metro_3` | Zombies (1.33.0): Station 9 Metro radio log 3, Ray Dunn: the Hazmat suit and its visor (old recording) | 19.33 s | no |
+| `radio_metro_4` | Zombies (1.33.0): Station 9 Metro radio log 4, Lena Kowal: three fuses, two switches, hold the Turbine Hall (old recording) | 19.98 s | no |
 | `radio_on` | Zombies (1.33.0): a radio log switched on | 1.20 s | no |
+| `rail_arc` | Zombies (1.33.0), Metro: the third rail trap arcing | 4.00 s | no |
 | `rain_loop` | Rain weather ambience | 2.00 s | **yes** |
 | `ray_charge` | Ray gun: it charges up again (rising hum) | 0.90 s | no |
 | `ray_hit` | The ray gun's light bursts where it hits | 0.90 s | no |
@@ -240,6 +248,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `shotgun` | Shotgun blast | 0.25 s | no |
 | `shotgun_distant` | Shotgun blast heard from far away | 1.00 s | no |
 | `shutter` | Warehouse: the loading bay's roller shutter going up or down (1.32.0) | 3.70 s | no |
+| `shuttle` | Zombies (1.33.0), Metro: the maintenance shuttle's horn and run along the track | 4.47 s | no |
 | `slide` | Pistol slide snapping forward | 0.26 s | no |
 | `slide_boom` | Ginger Boom: a slide into the dead goes off (deep purple blast) | 2.00 s | no |
 | `smg` | SMG shot (13 a second) | 0.27 s | no |
@@ -255,6 +264,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `special_harbor_loop` | Zombies (1.33.0): special round music on Harborlight Pier (siren fog) | 24.50 s | **yes** |
 | `special_manor_loop` | Zombies (1.33.0): special round music on Blackhollow Manor (frantic strings) | 35.40 s | **yes** |
 | `special_metro_loop` | Zombies (1.33.0): special round music on Station 9 Metro (electric) | 28.73 s | **yes** |
+| `steam` | Zombies (1.33.0), Metro: the steam vent trap bursts open | 3.37 s | no |
 | `step` | Hunter footstep | 0.07 s | no |
 | `step_carpet` | Hunter footstep on carpet or a rug (soft) | 0.10 s | no |
 | `step_grass` | Hunter footstep on grass or dirt | 0.12 s | no |

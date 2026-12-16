@@ -227,11 +227,17 @@ static func _quest(z: Horde, h: FightHud, me: Node) -> void:
 		lines.append(["%s: %d of 3 parts" % [k["build"]["name"], (parts & 1) + (parts >> 1 & 1) + (parts >> 2 & 1)], UiTheme.FLUORO])
 	var bells := q.get_at(HordeQuest.S_BELLS)
 	if k.has("quest") and q.get_at(HordeQuest.S_STAGE) == 0 and bells != 0:
-		lines.append(["Handbells: %d of 3" % ((bells & 1) + (bells >> 1 & 1) + (bells >> 2 & 1)), Color(0.95, 0.85, 0.5)])
+		lines.append(["%ss: %d of 3" % [str(k["quest"].get("item", "handbell")).capitalize(), (bells & 1) + (bells >> 1 & 1) + (bells >> 2 & 1)], Color(0.95, 0.85, 0.5)])
 	if q.get_at(HordeQuest.S_STAGE) == 1:
-		lines.append(["Hold the belltower: %d s" % q.get_at(HordeQuest.S_HOLD), UiTheme.RED])
+		lines.append([str(k["quest"].get("hold_hud", "Hold the belltower: %d s")) % q.get_at(HordeQuest.S_HOLD), UiTheme.RED])
+	if q.get_at(HordeQuest.S_LOCKDOWN) > 0: # (Metro)
+		lines.append(["LOCKDOWN: %d s" % q.get_at(HordeQuest.S_LOCKDOWN), Color(1.0, 0.62, 0.1)])
+	if k.has("build") and q.get_at(HordeQuest.S_TURRET) > 0:
+		lines.append(["%s: %d s" % [k["build"]["name"], q.get_at(HordeQuest.S_TURRET)], UiTheme.FLUORO])
+	if k.has("build") and q.get_at(HordeQuest.S_TURRET_BY) == me.peer_id:
+		lines.append(["Carrying the %s  [%s to set it down]" % [k["build"]["name"], Net.key_text("use")], UiTheme.FLUORO])
 	var fq: Dictionary = k.get("forge_quest", {})
-	if not fq.is_empty() and not q.lanterns_full():
+	if not fq.is_empty() and str(fq.get("kind", "lanterns")) == "lanterns" and not q.lanterns_full():
 		var lit := 0
 		for i in (fq["at"] as Array).size():
 			lit += int(q.get_at(HordeQuest.S_SOUL + i) >= int(fq["kills"]))

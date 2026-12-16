@@ -15,7 +15,8 @@ extends RefCounted
 const OUTDOOR_NAMES := ["Garden", "Front garden", "Back garden", "Car park", "Service alley", "School yard", "East lawn", "Outside",
 	"Park lawn", "Warehouse floor", "Office floor", "the grounds", "Moonlit Courtyard"]
 const FURNITURE_KINDS := ["wood", "painted", "painted_metal", "metal", ""]
-const BARE := {6: ["Servants' Cellar", "Flooded Crypt", "Crypt Vault", "Clockwork Belltower"]} # (1.33.0) stone rooms: no pictures hung
+const BARE := {6: ["Servants' Cellar", "Flooded Crypt", "Crypt Vault", "Clockwork Belltower"],
+	7: ["Maintenance Tunnels", "Substation", "Turbine Hall", "Freight Lift", "The Tracks"]} # (1.33.0) stone rooms: no pictures hung
 const HANDLE := Color(0.72, 0.72, 0.7)
 const KICK := Color(0.09, 0.09, 0.1)
 
@@ -605,6 +606,7 @@ static func _decor_item(b: Batch, rng: RandomNumberGenerator, map_id: int, axis:
 		3: ["poster", "poster", "vent", "poster", "board"],
 		5: ["poster", "board", "frame", "poster", "vent", "whiteboard"],
 		6: ["frame", "frame", "mirror", "frame", "frame"], # (1.33.0) oil paintings in gilt, a looking glass
+		7: ["poster", "vent", "poster", "board", "vent"], # (1.33.0) the Metro: adverts, notices, vents
 	}.get(map_id, ["frame"])
 	var style: String = styles[rng.randi() % styles.size()]
 	if style in ["board", "whiteboard", "poster"]: # nobody holds a meeting in the washroom

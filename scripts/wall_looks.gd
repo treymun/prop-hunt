@@ -72,6 +72,12 @@ const ROOMS := {
 		"Moonlit Courtyard": ["brick", Color(0.5, 0.47, 0.44)], "Servants' Cellar": ["brick", Color(0.54, 0.41, 0.33)],
 		"Flooded Crypt": ["block", Color(0.38, 0.4, 0.39)], "Crypt Vault": ["block", Color(0.36, 0.38, 0.38)],
 		"Clockwork Belltower": ["brick", Color(0.42, 0.38, 0.34)]},
+	7: {"*": ["metro", Color(0.78, 0.8, 0.74)], "outside": ["concrete", Color(0.34, 0.33, 0.31)],
+		"Ticket Concourse": ["metro", Color(0.8, 0.78, 0.68)], "South Platform": ["metro", Color(0.6, 0.72, 0.64)],
+		"The Tracks": ["metro", Color(0.6, 0.72, 0.64)], "North Platform": ["metro", Color(0.6, 0.72, 0.64)],
+		"Maintenance Tunnels": ["concrete", Color(0.42, 0.42, 0.4)], "Substation": ["block", Color(0.46, 0.47, 0.45)],
+		"Signal Control": ["plaster", Color(0.58, 0.6, 0.55)], "Turbine Hall": ["brick", Color(0.5, 0.38, 0.3)],
+		"Freight Lift": ["block", Color(0.4, 0.41, 0.4)]},
 }
 
 const CODE := """
@@ -134,7 +140,7 @@ void fragment() {
 }
 """
 
-const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8, 6: 0.9} # how scruffy each map is
+const WEAR := {0: 1.0, 1: 0.5, 2: 0.45, 3: 0.8, 5: 0.8, 6: 0.9, 7: 1.0} # how scruffy each map is
 
 static var current: ShaderMaterial = null # the walls of the map being built; null = plain materials
 static var panels: ShaderMaterial = null # the same for the panelling along the foot of the walls

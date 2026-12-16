@@ -653,6 +653,9 @@ func _check_hidden(stand: Dictionary, seen: Dictionary, n: int, half: float) -> 
 				if (bad[i] as Vector3).distance_to(p) < 0.4:
 					grp.append(bad[i])
 					bad.remove_at(i)
+		if (PH.Mode.ZOMBIES in d.get("modes", []) and (d.get("modes", []) as Array).size() == 1 and bool(d.get("closed_outside", false))
+				and _room(grp[0]) == str(d.get("outside_name", "Outside"))):
+			continue # (1.33.0) round a Zombies-only map: no props play there, and only the dead walk the outside (as "reach" above)
 		if grp.size() >= 3: # 0.2 m2
 			_fail("hidden", "a small prop can sit at %s (%s, %d cells) where no hunter can see it" % [_v(grp[0]), _room(grp[0]), grp.size()])
 

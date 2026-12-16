@@ -298,7 +298,7 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 		DOOR:
 			var d: Array = _plan()[i]
 			if int(d[3]) < 0: # (1.33.0) opened by a quest, never bought
-				return [0, "%s is sealed: %s" % [str(d[4]).capitalize(), str(HordePlan.kit(horde.fight.game.map_id).get("forge_quest", {}).get("hint", "something opens it"))], false] if not is_open(i) else [0, "", false]
+				return [0, "%s is sealed: %s" % [str(d[4]).capitalize(), str(HordePlan.kit(horde.fight.game.map_id).get("door_hints", {}).get(i, HordePlan.kit(horde.fight.game.map_id).get("forge_quest", {}).get("hint", "something opens it")))], false] if not is_open(i) else [0, "", false]
 			return [int(d[3]), "Open the way to %s" % d[4], not is_open(i)]
 		GUN:
 			var gun: int = _things[i][0]

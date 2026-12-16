@@ -76,7 +76,7 @@ extends RefCounted
 ## the network use it). A new map: copy scripts/maps/office.gd, change it, add its path at the end.
 const MAP_FILES := ["res://scripts/maps/warehouse.gd", "res://scripts/maps/office.gd", "res://scripts/maps/house.gd",
 	"res://scripts/maps/supermarket.gd", "res://scripts/maps/playground.gd", "res://scripts/maps/school.gd",
-	"res://scripts/maps/manor.gd"]
+	"res://scripts/maps/manor.gd", "res://scripts/maps/metro.gd"]
 
 static var _defs: Array = []
 static var _overlays := {} # map id -> [[Rect2, y, kind], ...] floor tints for surface_kind
