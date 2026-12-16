@@ -384,6 +384,12 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 			var beacon := v.get_node_or_null("Beacon") as Node3D
 			if beacon != null:
 				beacon.visible = ms % 900 < 450
+			var pulse := float(v.get_meta("pulse", 0.0)) - delta # a ring goes out from the plane with every sweep
+			if pulse <= 0.0:
+				pulse = Streaks.SWEEP_PING
+				var col := Color(0.35, 0.85, 1.0, 0.7) if kind == Streaks.SWEEP else Color(0.7, 0.35, 1.0, 0.7)
+				Fx.ring(v.get_parent(), v.global_position + Vector3.DOWN * 1.5, col, 26.0, 1.4, 0.03)
+			v.set_meta("pulse", pulse)
 		Streaks.DROP:
 			var chute := v.get_node_or_null("Chute") as Node3D
 			if chute != null:
@@ -393,8 +399,8 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 				v.set_meta("smoke", true)
 				var ground := v.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 60.0, PH.LAYER_WORLD))
 				if not ground.is_empty():
-					var sm := Fx.emit(v.get_parent(), ground["position"], Fx.quad("smoke"), {"amount": 30, "exact": true, "life": 5.0, "dir": Vector3.UP,
-						"spread": 12.0, "vel": Vector2(0.9, 1.6), "grav": Vector3(0.2, 0.15, 0.1), "damp": 0.1, "scale": Vector2(0.6, 1.0), "grow": Vector2(0.5, 3.0),
+					var sm := Fx.emit(v.get_parent(), ground["position"], Fx.quad("smoke"), {"amount": 60, "exact": true, "life": 6.0, "dir": Vector3.UP,
+						"spread": 10.0, "vel": Vector2(1.2, 2.2), "grav": Vector3(0.25, 0.2, 0.1), "damp": 0.1, "scale": Vector2(0.8, 1.3), "grow": Vector2(0.5, 3.6),
 						"ramp": [Color(1.0, 0.35, 0.2, 0.0), Color(0.95, 0.3, 0.2, 0.55), Color(0.8, 0.45, 0.4, 0.0)]})
 					_endless(sm, 5.0)
 					if sm != null:
@@ -406,6 +412,7 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 								left.emitting = false
 								left.one_shot = true)
 		Streaks.DRONE:
+			_hurt_look(v, float(s[6]))
 			v.rotation = Vector3(pitch, yaw, sin(ms * 0.004) * 0.05)
 			for i in 4:
 				var rotor := v.get_node_or_null("Rotor%d" % i) as Node3D
@@ -417,6 +424,7 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 				eye.visible = ms % 500 < 250
 				_lay_beam(v, beam, eye.get_meta("from"), 9.0, 0.012)
 		Streaks.SENTRY:
+			_hurt_look(v, float(s[6]))
 			v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 16.0))
 			var body := v.get_node("Body") as Node3D
 			body.position.z = move_toward(body.position.z, 0.0, delta * 0.6)
@@ -654,3 +662,61 @@ static func light_screen(t: Node3D) -> void:
 			lit.emission = Color(0.7, 1.0, 0.75)
 			lit.emission_energy_multiplier = 0.12
 			m.set_surface_override_material(i, lit)
+
+
+
+## A drone or sentry being shot: sparks when it is hit, dark smoke below half, fire below a quarter (`hp` 0..1 from the server).
+static func _hurt_look(v: Node3D, hp: float) -> void:
+	var was := float(v.get_meta("hp", 1.0))
+	v.set_meta("hp", hp)
+	if hp >= was - 0.001 or Fx.off():
+		return
+	var mid := v.global_position + Vector3.UP * (1.0 if v.has_node("Beam") and not v.has_node("Rotor0") else 0.1)
+	Fx.emit(v.get_parent(), mid, Fx.bit_mesh("spark"), {"amount": 9, "exact": true, "life": 0.35, "spread": 180.0, "vel": Vector2(2.0, 5.0),
+		"grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1.0, 0.95, 0.7), Color(1.0, 0.55, 0.15, 0.0)]})
+	if hp < 0.5 and not v.has_meta("smoking"):
+		v.set_meta("smoking", true)
+		var sm := Fx.emit(v, mid, Fx.quad("smoke"), {"amount": 26, "exact": true, "life": 1.8, "dir": Vector3.UP, "spread": 14.0, "vel": Vector2(0.6, 1.3),
+			"grav": Vector3(0, 0.6, 0), "scale": Vector2(0.35, 0.6), "grow": Vector2(0.5, 2.4),
+			"ramp": [Color(0.12, 0.11, 0.1, 0.0), Color(0.12, 0.11, 0.1, 0.6), Color(0.25, 0.24, 0.23, 0.0)]})
+		_endless(sm, 1.8)
+		if sm != null:
+			sm.position = mid - v.global_position
+	if hp < 0.25 and not v.has_meta("burning"):
+		v.set_meta("burning", true)
+		var fire := Fx.emit(v, mid, Fx.quad("fire"), {"amount": 20, "exact": true, "life": 0.5, "dir": Vector3.UP, "spread": 20.0, "vel": Vector2(0.5, 1.5),
+			"grav": Vector3(0, 2.0, 0), "scale": Vector2(0.25, 0.45), "grow": Vector2(1.0, 0.3), "spin": 90.0,
+			"ramp": [Color(1.0, 0.9, 0.6, 1.0), Color(1.0, 0.5, 0.12, 0.8), Color(0.5, 0.1, 0.02, 0.0)]})
+		_endless(fire, 0.5)
+		if fire != null:
+			fire.position = mid - v.global_position
+
+
+## A supply crate opened: a burst of light in the colour of what came out, and its icon rising out of the crate.
+static func opened(game: Node, at: Vector3, s: int) -> void:
+	if Fx.off():
+		return
+	var col: Color = Streaks.COLORS[s]
+	Fx.light(game, at + Vector3.UP * 1.2, col, 8.0, 7.0, 0.9)
+	Fx.ring(game, at + Vector3.UP * 0.06, Color(col, 0.9), 2.2, 0.4, 0.08)
+	Fx.emit(game, at + Vector3.UP * 0.9, Fx.bit_mesh("spark"), {"amount": 24, "exact": true, "life": 0.8, "dir": Vector3.UP, "spread": 50.0,
+		"vel": Vector2(2.0, 6.0), "grav": Vector3(0, -7, 0), "align": true, "ramp": [col.lightened(0.6), Color(col, 0.0)]})
+	Fx.smoke(game, at + Vector3.UP * 0.6, 8, 0.6, Color(0.6, 0.58, 0.55, 0.45), 1.4, 0.6, 1.2)
+	var tex := icon_tex(s, false)
+	if tex == null:
+		return
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.pixel_size = 0.9 / float(tex.get_width())
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = false
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.add_child(sp)
+	sp.global_position = at + Vector3.UP * 1.1
+	sp.scale = Vector3.ONE * 0.2
+	var tw := sp.create_tween().set_parallel(true)
+	tw.tween_property(sp, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sp, "global_position", at + Vector3.UP * 2.6, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sp, "modulate:a", 0.0, 0.5).set_delay(1.1)
+	tw.chain().tween_callback(sp.queue_free)

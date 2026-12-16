@@ -97,6 +97,8 @@ var _banner_s := -1 # the big "ready" banner in the middle: which streak, how lo
 var _banner_t := 9.0
 var _banner_key := ""
 var _lost_t := 9.0 # since one's rocket went off: the static of a lost signal
+var _warn_s := -1 # an enemy streak just came in: the red warning under the score
+var _warn_t := 9.0
 var _jam_t := 0.0
 var _hold_t := 0.0
 var _told_round := -1
@@ -825,6 +827,9 @@ func _called(peer: int, s: int, side: int) -> void:
 			me.hands.tablet(1.1)
 			me.gunner.hold_fire(0.9)
 	Sfx.play_voice(self, VOICE[s] if ours else ENEMY_VOICE[s], 0.25 if peer == me.peer_id else 0.0)
+	if not ours: # a red warning under the score
+		_warn_s = s
+		_warn_t = 0.0
 	if game.hud and p != null:
 		var who: String = "You" if peer == me.peer_id else p.display_name
 		game.hud.fight.feed_line("%s: %s" % [who, NAMES[s]], COLORS[s] if ours else Color(1.0, 0.45, 0.4))
@@ -862,6 +867,7 @@ func _took(id: int, peer: int, s: int, stole: bool) -> void:
 	var me: Node = game.local_player()
 	if seen.has(id):
 		Sfx.play_at(self, "crate_open", seen[id][3], 0.0)
+		StreakLook.opened(game, seen[id][3], s)
 	seen.erase(id)
 	_drop_shown(id)
 	if me != null and peer == me.peer_id:
@@ -1050,6 +1056,7 @@ func _process(delta: float) -> void:
 	var game: Node = fight.game
 	_ready_t += delta
 	_banner_t += delta
+	_warn_t += delta
 	_lost_t += delta
 	_jam_t += delta
 	if not on_in(fight.mode):
@@ -1337,6 +1344,8 @@ func draw_banner(hud: Control, me: Node) -> void:
 			for i in 5:
 				var y := randf() * sz.y
 				hud.draw_rect(Rect2(randf_range(-40, 40), y, sz.x, randf_range(6, 26)), Color(0.6, 0.3, 0.9, 0.12 * k))
+	_draw_marks(hud, me)
+	_draw_warning(hud)
 	if _banner_s < 0 or _banner_t > 2.8:
 		return
 	var t := _banner_t
@@ -1361,6 +1370,72 @@ func draw_banner(hud: Control, me: Node) -> void:
 		hud.draw_texture_rect(tex, Rect2(c - Vector2(w, w) * 0.5, Vector2(w, w)), false, Color(1, 1, 1, a))
 	hud.call("_text", c + Vector2(0, 92), NAMES[_banner_s].to_upper(), 34, Color(1, 1, 1, a), 6, false, 1)
 	hud.call("_text", c + Vector2(0, 120), "READY  ·  PRESS %s" % _banner_key, 18, Color(col.lightened(0.45), a), 4, false, 1)
+
+
+## Icons over one's own side's sentries, drones and crates (with their health), and a red bracket on an enemy drone that is close and in sight.
+func _draw_marks(hud: Control, me: Node) -> void:
+	var cam := hud.get_viewport().get_camera_3d()
+	if cam == null or piloting >= 0:
+		return
+	var space: PhysicsDirectSpaceState3D = cam.get_world_3d().direct_space_state
+	for id: int in seen:
+		var s: Array = seen[id]
+		var kind := int(s[0])
+		if kind != SENTRY and kind != DRONE and kind != DROP:
+			continue
+		var ours: bool = int(s[1]) == me.peer_id or (int(s[2]) > 0 and int(s[2]) == me.side)
+		var v: Node3D = shown.get(id)
+		var at3: Vector3 = (v.global_position if v != null else s[3]) + Vector3.UP * (1.9 if kind == SENTRY else (1.6 if kind == DROP else 0.55))
+		if cam.is_position_behind(at3):
+			continue
+		var far := cam.global_position.distance_to(at3)
+		var at := cam.unproject_position(at3)
+		if ours:
+			if kind == DROP and float(s[6]) < 0.9:
+				continue
+			var col: Color = PH.SIDE_COLORS[me.side].lightened(0.3) if me.side > 0 else Color(0.45, 0.85, 1.0)
+			var r := clampf(260.0 / maxf(far, 1.0), 9.0, 15.0)
+			hud.draw_circle(at, r + 2.0, Color(0, 0, 0, 0.55))
+			hud.draw_arc(at, r + 2.0, 0, TAU, 24, Color(col, 0.9), 1.5)
+			var tex := StreakLook.icon_tex(kind, true)
+			if tex != null:
+				hud.draw_texture_rect(tex, Rect2(at - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), false, col)
+			if kind != DROP:
+				var hp := clampf(float(s[6]), 0.0, 1.0)
+				var bar := Rect2(at + Vector2(-16, r + 5), Vector2(32, 4))
+				hud.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.6))
+				hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), Color(0.4, 1.0, 0.45).lerp(Color(1.0, 0.3, 0.2), 1.0 - hp))
+			elif far > 6.0:
+				hud.call("_text", at + Vector2(0, r + 16), "%d m" % roundi(far), 13, Color(col, 0.9), 3, false, 1)
+		elif kind == DRONE and far < 22.0:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at3, PH.LAYER_WORLD))
+			if not hit.is_empty():
+				continue
+			var k := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02)
+			var b := clampf(500.0 / maxf(far, 1.0), 14.0, 40.0)
+			var c := Color(1.0, 0.25, 0.2, k)
+			for cx: float in [-1.0, 1.0]:
+				for cy: float in [-1.0, 1.0]:
+					var o := at + Vector2(cx, cy) * b
+					hud.draw_line(o, o - Vector2(cx * b * 0.45, 0), c, 2.5)
+					hud.draw_line(o, o - Vector2(0, cy * b * 0.45), c, 2.5)
+
+
+## An enemy streak came in: a red bar under the score with its icon and name, for a moment.
+func _draw_warning(hud: Control) -> void:
+	if _warn_s < 0 or _warn_t > 2.6:
+		return
+	var a := clampf(_warn_t / 0.15, 0.0, 1.0) * (1.0 - clampf((_warn_t - 2.1) / 0.5, 0.0, 1.0))
+	var text: String = "ENEMY " + str(NAMES[_warn_s]).to_upper()
+	var w: float = hud.call("_wide", text, 22) + 64.0
+	var r := Rect2(hud.size.x * 0.5 - w * 0.5, 118.0 - (1.0 - a) * 12.0, w, 36.0)
+	var blink := 0.75 + 0.25 * sin(_warn_t * 18.0) if _warn_t < 0.8 else 1.0
+	hud.draw_rect(r, Color(0.45, 0.04, 0.03, 0.82 * a))
+	hud.draw_rect(r, Color(1.0, 0.35, 0.25, a * blink), false, 2.0)
+	var tex := StreakLook.icon_tex(_warn_s, true)
+	if tex != null:
+		hud.draw_texture_rect(tex, Rect2(r.position + Vector2(10, 5), Vector2(26, 26)), false, Color(1, 1, 1, a))
+	hud.call("_text", r.position + Vector2(46, 26), text, 22, Color(1, 0.92, 0.88, a), 4)
 
 
 ## HUD while steering a rocket: the frame of its camera, and boxes round the enemy it can see.
@@ -1404,6 +1479,23 @@ func draw_pilot(hud: Control, me: Node) -> void:
 		alt = (seen[piloting][3] as Vector3).y - _bounds.position.y
 	hud.call("_text", c + Vector2(sz.x * 0.36 - 40, -sz.y * 0.36 + 30), "ALT %d m" % roundi(alt), 20, g, 4, false, 2)
 	hud.call("_text", c + Vector2(-sz.x * 0.36 + 10, -sz.y * 0.36 + 30), NAMES[ROCKET].to_upper() + ("  BOOST" if _boost else ""), 20, g, 4)
+	var lock: Node = null
+	var best := 260.0
+	for q in fight.game.all_players(): # the enemy nearest the middle is locked on
+		if q.alive and q != me and fight.foes(me, q):
+			var p3: Vector3 = q.global_position + Vector3.UP * 0.9
+			if not _cam.is_position_behind(p3) and _cam.unproject_position(p3).distance_to(c) < best:
+				best = _cam.unproject_position(p3).distance_to(c)
+				lock = q
+	if lock != null:
+		var l3: Vector3 = lock.global_position + Vector3.UP * 0.9
+		var la := _cam.unproject_position(l3)
+		var spin := Time.get_ticks_msec() * 0.004
+		for i in 4:
+			var ang := spin + i * PI * 0.5
+			hud.draw_arc(la, 30.0, ang, ang + 0.9, 8, Color(1.0, 0.3, 0.2, 0.95), 3.0)
+		hud.draw_line(c, la, Color(1.0, 0.3, 0.2, 0.35), 1.5)
+		hud.call("_text", la + Vector2(0, 50), "LOCK  %d m" % roundi(_cam.global_position.distance_to(l3)), 18, Color(1.0, 0.4, 0.3), 4, false, 1)
 	for q in fight.game.all_players():
 		if not q.alive or q == me or not fight.foes(me, q):
 			continue

@@ -163,16 +163,51 @@ func _streak_picks() -> void:
 	for s in Streaks.COUNT:
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(196, 150)
-		b.icon = StreakLook.icon_tex(s)
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.text = "%s\n%d points\n%s" % [Streaks.NAMES[s], Streaks.COST[s], Streaks.LINES[s]]
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size", 14)
+		b.custom_minimum_size = Vector2(212, 236)
 		b.tooltip_text = Streaks.LINES[s]
 		b.pressed.connect(_streak_pick.bind(s))
+		var box := VBoxContainer.new() # the picture on top, then its name, its price and what it does
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = 12
+		box.offset_right = -12
+		box.offset_top = 10
+		box.offset_bottom = -10
+		box.add_theme_constant_override("separation", 2)
+		b.add_child(box)
+		var pic := TextureRect.new()
+		pic.texture = StreakLook.icon_tex(s)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(0, 104)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(pic)
+		for line: Array in [[Streaks.NAMES[s], 19, true], ["%d points" % Streaks.COST[s], 14, false], [Streaks.LINES[s], 13, false]]:
+			var l := Label.new()
+			l.text = line[0]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if line[2]:
+				l.label_settings = UiTheme.marker_settings(line[1])
+			else:
+				l.add_theme_font_size_override("font_size", line[1])
+				l.add_theme_color_override("font_color", UiTheme.INK_SOFT if line[1] == 13 else UiTheme.INK)
+			box.add_child(l)
+		var key := Label.new() # which key it is on, once it is picked
+		key.name = "Key"
+		key.position = Vector2(8, 6)
+		key.size = Vector2(34, 26)
+		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		key.add_theme_font_size_override("font_size", 16)
+		key.add_theme_color_override("font_color", Color.WHITE)
+		var kb := StyleBoxFlat.new()
+		kb.bg_color = UiTheme.INK
+		kb.set_corner_radius_all(4)
+		key.add_theme_stylebox_override("normal", kb)
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(key)
 		grid.add_child(b)
 		_streak_cards.append(b)
 	_show_streaks()
@@ -194,10 +229,16 @@ func _streak_pick(s: int) -> void:
 
 
 func _show_streaks() -> void:
+	var by_price := _streak_order.duplicate() # (the cheapest is on the first key, as in Streaks.ask)
+	by_price.sort_custom(func(x: int, y: int) -> bool: return Streaks.COST[x] < Streaks.COST[y])
 	for s in _streak_cards.size():
 		var b := _streak_cards[s]
 		b.set_pressed_no_signal(s in _streak_order)
 		b.modulate = Color.WHITE if s in _streak_order else Color(1, 1, 1, 0.62)
+		var key := b.get_node("Key") as Label
+		key.visible = s in by_price
+		if key.visible:
+			key.text = Net.key_text("weapon_%d" % (by_price.find(s) + 3))
 
 
 func _choice(parent: Control, what: String) -> OptionButton:

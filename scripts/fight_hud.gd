@@ -344,8 +344,9 @@ func _draw_feed() -> void:
 		var gun := int(r[2])
 		var icon := 62.0 if gun >= 0 else (30.0 if gun != FEED_LINE else -7.0)
 		var how := "" if gun >= 0 or gun == Firefight.BY_GRENADE or gun == FEED_LINE else Firefight.how_text(gun)
+		var st := Streaks.BY - gun if gun <= Streaks.BY and gun > Streaks.BY - Streaks.COUNT else -1 # (1.34.0) a streak's kill: its icon too
 		if how != "":
-			icon = _wide(how, 16)
+			icon = _wide(how, 16) + (30.0 if st >= 0 else 0.0)
 		var a_w := _wide(r[0], px) if r[0] != "" else 0.0
 		var v_w := _wide(r[4], px)
 		var head := 24.0 if r[3] else 0.0
@@ -362,6 +363,11 @@ func _draw_feed() -> void:
 			_pic(_outlines[gun], Rect2(x, y + 5, icon, 19), Color(1, 1, 1, a), true)
 		elif gun == Firefight.BY_GRENADE:
 			_pic(_nade, Rect2(x, y + 4, icon, 21), Color(1, 1, 1, a))
+		elif st >= 0:
+			var tex := StreakLook.icon_tex(st, true)
+			if tex != null:
+				draw_texture_rect(tex, Rect2(x, y + 3, 24, 24), false, Color(Streaks.COLORS[st].lightened(0.35), a))
+			_text(Vector2(x + 30, base - 1), how, 16, Color(1, 1, 1, 0.8 * a))
 		else:
 			_text(Vector2(x, base - 1), how, 16, Color(1, 1, 1, 0.8 * a))
 		x += icon + 7.0
