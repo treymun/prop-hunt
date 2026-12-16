@@ -501,7 +501,9 @@ static func _indoor(d: Dictionary, map_id: int, p: Vector3) -> bool:
 
 
 ## Every vertical wall face as [axis ("x" = runs along x), fixed coord, a, b, normal sign].
-static func _faces(d: Dictionary) -> Array:
+## `edge`: the map's own boundary counts as a wall too (the prop hunt buildings, whose outer walls stand on it). (1.35.1) The
+## shooter and Zombies maps say no: their boundary is open air, a railing or a fence, and pictures hung on it floated in the sky.
+static func _faces(d: Dictionary, edge := true) -> Array:
 	var out: Array = []
 	var half: float = d["half"]
 	for w: Vector4 in d["walls"]:
@@ -523,6 +525,8 @@ static func _faces(d: Dictionary) -> Array:
 		else:
 			out.append(["z", c.x + sz.x * 0.5, c.z - sz.z * 0.5, c.z + sz.z * 0.5, 1.0])
 			out.append(["z", c.x - sz.x * 0.5, c.z - sz.z * 0.5, c.z + sz.z * 0.5, -1.0])
+	if not edge:
+		return out
 	var f := half - 0.25
 	out.append(["x", -f, -f, f, 1.0])
 	out.append(["x", f, -f, f, -1.0])
@@ -537,7 +541,7 @@ static func _wall_decor(b: Batch, rng: RandomNumberGenerator, d: Dictionary, map
 	var levels := _floor_levels(d)
 	var placed := 0
 	var step := 0.25
-	for face: Array in _faces(d):
+	for face: Array in _faces(d, map_id <= 5):
 		var axis: String = face[0]
 		var fixed: float = face[1]
 		var sgn: float = face[4]

@@ -31,7 +31,14 @@ const SUITS := {
 	0: [1, 3, 4, 5, 6, 8, 11, 12, 13, 15, 16, 17], 1: [1, 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16],
 	2: [5, 6, 8, 9, 15], 3: [1, 3, 4, 5, 6, 8, 11, 12, 15, 16, 17], 4: [1, 5, 6, 8, 10, 11, 15, 17],
 	5: [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15],
+	# (1.35.1) the shooter and Zombies maps: no prop hunt jokes (the missing chair, learn to stand still, things that moved)
+	# (this month, lunch, the floor plan, the bake sale, the bus times)
+	6: [8, 13, 17], 7: [8, 2, 13, 17, 15], 8: [8, 2, 15, 17, 13], 9: [8, 2, 13, 17], 10: [8, 2, 15, 17, 13],
+	11: [8, 13, 17], 12: [8, 2, 13, 17, 15],
 }
+## (1.35.1) The sticky notes those maps may have: buy milk, back at 2:30, a smiley, call the printer guy.
+const PLAIN_STICKIES := [0, 3, 4, 6]
+static var _plain := false
 const NEAR := 16.0 # metres: notes further away than this hang still
 
 const NOTE := """
@@ -228,6 +235,7 @@ static func notes(map: Node3D, c: Vector3, n: Vector3, w: float, h: float, map_i
 	if _off():
 		return
 	var list: Array = SUITS.get(map_id, SUITS[0])
+	_plain = map_id >= 6
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map_id, roundi(c.x * 50.0), roundi(c.y * 50.0), roundi(c.z * 50.0)])
 	var m := clampf(h * 0.84 / 512.0, 0.0006, 0.00112) # metres a pixel
@@ -301,6 +309,14 @@ static func _paper(list: Array, used: Dictionary, kind: int) -> int:
 
 
 static func _sticky(used: Dictionary, rng: RandomNumberGenerator) -> int:
+	if _plain:
+		var j := rng.randi() % PLAIN_STICKIES.size()
+		for t in PLAIN_STICKIES.size():
+			var c: int = PLAIN_STICKIES[(j + t) % PLAIN_STICKIES.size()]
+			if not used.has(18 + c):
+				used[18 + c] = true
+				return c
+		return int(PLAIN_STICKIES[j])
 	var k := rng.randi() % 8
 	for t in 8:
 		if not used.has(18 + (k + t) % 8):
