@@ -216,8 +216,9 @@ static func build(root: Node3D, map_id: int, night := false) -> Node3D:
 	MapArt.begin()
 	_solid(map, Vector3(0, -0.5, 0), Vector3(half * 2, 1, half * 2), d["floor_color"], floor_kind)
 	for t in d["tints"]:
-		if t.size() > 4 and str(t[4]) == "water" and MapLife.of(map) != null:
-			continue # MapLife draws the real water there: two sheets that close flicker
+		if t.size() > 4 and str(t[4]) == "water" and map_id == 4 and MapLife.of(map) != null:
+			continue # MapLife draws the park's pond there: two sheets that close flicker (1.35.1: only the park, the
+			# Sawmill's creek was skipped too and never drawn at all)
 		var ty: float = float(t[2]) if t.size() > 2 and not (t[2] is String) else 0.01
 		var tt: float = float(t[3]) if t.size() > 3 else 0.02
 		_floor_tint(map, t[0], t[1], ty, tt, _tint_mat(t))
@@ -1620,6 +1621,9 @@ static func _floor_tint(map: Node3D, rect: Rect2, color: Color, y := 0.01, thick
 	mi.position = Vector3(rect.get_center().x, y, rect.get_center().y)
 	if k == "water":
 		mi.name = "Water"
+		if DisplayServer.get_name() != "headless":
+			mi.material_override = MapLife.still_water(rect)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	map.add_child(mi)
 
 

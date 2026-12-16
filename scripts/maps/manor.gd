@@ -48,6 +48,7 @@ static func def() -> Dictionary:
 	var candle := Color(1.0, 0.66, 0.32)
 	var moon := Color(0.55, 0.65, 0.95)
 	var p := ZKit.Plan.new()
+	ZKit.base_h = H # (1.35.1) walls taller than the rooms keep their height
 	var c: Color
 
 	# ---------------------------------------------------------------- the outer walls (the windows the dead come in by)
@@ -249,6 +250,7 @@ static func def() -> Dictionary:
 		],
 	}
 
+	ZKit.base_h = 0.0
 	return {
 		"name": "Blackhollow Manor",
 		"desc": "Zombies: a gothic manor at night, its lawns full of the dead. Board the windows, bring the power back, open the crypt.",
@@ -665,7 +667,9 @@ static func _cellar(p: ZKit.Plan, oak: Color, _stone_dark: Color, iron: Color) -
 static func _crypt(p: ZKit.Plan, stone: Color, stone_dark: Color, _iron: Color, moon: Color) -> void:
 	var green := Color(0.45, 1.0, 0.6)
 	# black water a hand deep over the flags, the old lords in their tombs in rows, coffins by the vault, its iron gate
-	p.lit.append([Vector3(15.0, 0.06, -15.0), Vector3(9.6, 0.012, 13.6), Color(0.02, 0.04, 0.05), 0.15])
+	# (1.35.1) real water now (it was a near-black sheet the tours read as a rug): a hand deep over the whole crypt, the vault dry
+	p.marks.append([Rect2(10.2, -21.8, 17.6, 13.6), Color(0.05, 0.08, 0.08), 0.045, "water"])
+	p.marks.append([Rect2(10.2, -29.8, 9.6, 7.6), Color(0.05, 0.08, 0.08), 0.045, "water"])
 	for x: float in [14.0, 18.0, 22.0]:
 		for z: float in [-12.6, -17.4]:
 			if x > 21.0 and z < -15:
@@ -694,6 +698,11 @@ static func _crypt(p: ZKit.Plan, stone: Color, stone_dark: Color, _iron: Color, 
 	p.lights.append([Vector3(19.0, H - 0.5, -15.0), moon, 10.0, 0.5, false])
 	p.blocks.append({"r": Vector4(26.2, -12.5, 0.9, 0.8), "h": 1.05, "color": stone, "mat": "block"})
 	p.blocks.append({"r": Vector4(26.9, -9.4, 0.7, 0.7), "h": 1.05, "color": stone, "mat": "block"})
+	# (1.35.1) the two pedestals (a radio, a bell) were bare cubes in the water: a moulded cap and a foot on each
+	for r: Vector4 in [Vector4(26.2, -12.5, 0.9, 0.8), Vector4(26.9, -9.4, 0.7, 0.7)]:
+		p.panels.append([Vector3(r.x, 1.0, r.y), Vector3(r.z + 0.16, 0.1, r.w + 0.16), stone.darkened(0.12), "block"])
+		p.panels.append([Vector3(r.x, 0.9, r.y), Vector3(r.z + 0.06, 0.06, r.w + 0.06), stone.darkened(0.2), "block"])
+		p.panels.append([Vector3(r.x, 0.11, r.y), Vector3(r.z + 0.2, 0.22, r.w + 0.2), stone.darkened(0.25), "block"])
 
 
 static func _tower(p: ZKit.Plan, oak: Color, _iron: Color, _brass: Color, _stone_dark: Color) -> void:

@@ -457,6 +457,18 @@ func _leaf_face(rng: RandomNumberGenerator, mesh: Mesh, mat: Material, mid: Vect
 
 # ------------------------------------------------------------------------ the pond
 
+## (1.35.1) The pond's water for any still sheet a map lays down as "water" (the Sawmill's creek, the Manor's flooded
+## crypt): ripples, pebbles and foam along its edge. They used to be a flat painted box.
+static func still_water(rect: Rect2) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.resource_name = "mat_water" # footsteps and bullet marks ask for it
+	m.shader = Fx.shader("water", WATER)
+	m.set_shader_parameter("noise", MapSky.noise_tex())
+	var c := rect.get_center()
+	m.set_shader_parameter("box", Vector4(c.x, c.y, rect.size.x * 0.5, rect.size.y * 0.5))
+	return m
+
+
 func _water() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Pond"
