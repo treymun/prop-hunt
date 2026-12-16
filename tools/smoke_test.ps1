@@ -1878,6 +1878,25 @@ if (Want "ST") {
     }
     Wait-All ($a + $b + $c) 130 $tail
     . $tail
+    # 1.35.0: the five new ones (after the first three, so no more run at once)
+    $d = Start-Fight "ST_new_tdm" "tdm" 0 4 110 @("--fight-time=80", "--quit-after-rounds=1", "--streak-cheap") @() @("--streak-picks=7,9,11")
+    $e = Start-Fight "ST_new_ffa" "ffa" 3 3 90 @("--fight-time=60", "--quit-after-rounds=1", "--streak-cheap") @() @("--streak-picks=8,9,10")
+    $tail2 = {
+        Show @($d[0], $e[0])
+        $t = Read-Log $d[0]
+        foreach ($n in @("Smoke Screen", "Gun Run", "Guard Dogs")) {
+            Check ($t -match "streaks: Bot \d called in $n") "ST: nobody called in a $n in Team Deathmatch"
+        }
+        $f = Read-Log $e[0]
+        foreach ($n in @("Shield Drone", "EMP")) {
+            Check ($f -match "streaks: Bot \d called in $n") "ST: nobody called in a $n in Free for All"
+        }
+        Check ($f -match "streaks: Bot \d's EMP went off") "ST: no EMP went off in Free for All"
+        Check ($f -match "fight over: .+") "ST: the second Free for All had no result"
+        foreach ($r in ($d + $e)) { Check ((Read-Log $r) -notmatch "SCRIPT ERROR|Parse Error") "ST: $($r.Name) had script errors" }
+    }
+    Wait-All ($d + $e) 130 $tail2
+    . $tail2
 }
 
 # ---------------- Scenario MR: rules of their own for every mode (MatchRules)

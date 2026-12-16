@@ -110,9 +110,10 @@ func _draw() -> void:
 	var mid := size * 0.5
 	var xf := Transform2D(yaw, Vector2(k, k), 0.0, mid) * Transform2D(0.0, Vector2(-at.x, -at.z))
 	var jam := st.jammed(me)
+	var emp := st.emped(me) # (1.35.0) an enemy EMP: no map at all, only noise
 	if _mesh_map != game.map_id or absf(at.y - _mesh_y) > 1.5:
 		_build(game.map_id, at.y)
-	if _mesh != null and not (jam and fmod(_noise_t, 0.5) < 0.12):
+	if _mesh != null and not emp and not (jam and fmod(_noise_t, 0.5) < 0.12):
 		draw_mesh(_mesh, null, xf)
 	var to := func(w: Vector3) -> Vector2: return xf * Vector2(w.x, w.z)
 	# mortar marks of our side, the things of the streaks
@@ -135,6 +136,11 @@ func _draw() -> void:
 					draw_rect(Rect2(c - Vector2(5, 4), Vector2(10, 8)), col)
 				Streaks.ROCKET:
 					draw_circle(c, 5.0, col)
+				Streaks.DOGS:
+					draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 4), c + Vector2(-5, 4)]), col)
+					draw_polyline(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 4), c + Vector2(-5, 4), c + Vector2(0, -6)]), Color(0, 0, 0, 0.7), 1.5)
+				Streaks.EMP:
+					draw_arc(c, 5.0, 0, TAU, 16, col, 2.5)
 	# people
 	for q in game.all_players():
 		if q == me or not q.alive or q.team != PH.Team.HUNTER or game.fight.foes(me, q):
@@ -166,8 +172,12 @@ func _draw() -> void:
 			var g := rng.randf()
 			draw_rect(Rect2(p, Vector2(rng.randf_range(4, 26), rng.randf_range(1, 3))), Color(g, g, g, 0.35))
 		var f: Font = UiTheme.marker()
-		draw_string_outline(f, Vector2(0, SIZE * 0.5 + 8), "JAMMED", HORIZONTAL_ALIGNMENT_CENTER, SIZE, 26, 6, Color(0, 0, 0, 0.8))
-		draw_string(f, Vector2(0, SIZE * 0.5 + 8), "JAMMED", HORIZONTAL_ALIGNMENT_CENTER, SIZE, 26, Color(1.0, 0.5, 0.95, 0.6 + 0.4 * sin(_noise_t * 9.0)))
+		if emp:
+			draw_rect(Rect2(Vector2.ZERO, Vector2(SIZE, SIZE)), Color(0.05, 0.07, 0.14, 0.55))
+		var word := "NO SIGNAL" if emp else "JAMMED"
+		var wc := Color(0.55, 0.7, 1.0, 0.6 + 0.4 * sin(_noise_t * 9.0)) if emp else Color(1.0, 0.5, 0.95, 0.6 + 0.4 * sin(_noise_t * 9.0))
+		draw_string_outline(f, Vector2(0, SIZE * 0.5 + 8), word, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 26, 6, Color(0, 0, 0, 0.8))
+		draw_string(f, Vector2(0, SIZE * 0.5 + 8), word, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 26, wc)
 	elif st.sweeping(me):
 		var f2: Font = UiTheme.body()
 		draw_string_outline(f2, Vector2(8, SIZE - 10), Streaks.NAMES[Streaks.SWEEP].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.8))

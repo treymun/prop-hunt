@@ -851,6 +851,8 @@ func hurt(v: Node, by: Node, amount: int, how: Dictionary) -> bool:
 		var stops := mini(amount - roundi(amount * BuyMenu.pen(int(how.get("gun", -1)))), v.armor * 2)
 		v.armor = maxi(v.armor - ceili(stops * BuyMenu.WEAR), 0)
 		amount = maxi(amount - stops, 1)
+	if streaks.on(): # (1.35.0) a Shield Drone takes its share
+		amount = maxi(streaks.soak(v, amount, how), 1)
 	var dead: bool = v.server_damage(amount)
 	if by != null and by != v:
 		_mark.rpc_id(by.peer_id, (2 if dead else 0) + int(bool(how.get("head", false))))

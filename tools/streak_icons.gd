@@ -1,25 +1,28 @@
-extends SceneTree
+extends Node
 ## Photographs the score streaks' models for the HUD and the Locker (1.34.0; windowed run, not --headless):
-##   godot --path . -s tools/streak_icons.gd
+##   godot --path . -s tools/run_tool.gd -- --tool=res://tools/streak_icons.gd [--only=7,8]
 ## assets/art/streak_<n>.png = in colour on nothing (the Locker), streak_<n>_w.png = filled white (the HUD's cards).
 ## n as in Streaks. The Jammer is the tablet with a jagged line through it, the Mortar Strike a drawn target. Then --import.
 
 const BIG := Vector2i(512, 512)
-var _jobs: Array = [0, 1, 2, 3, 4, 5, 6]
+var _jobs: Array = range(Streaks.COUNT)
 var _vp: SubViewport
 var _cam: Camera3D
 var _it: Node3D
 var _wait := 0
 
 
-func _initialize() -> void:
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			_jobs = Array(a.substr(7).split(",")).map(func(k: String) -> int: return int(k))
 	_vp = SubViewport.new()
 	_vp.size = BIG * 2
 	_vp.transparent_bg = true
 	_vp.own_world_3d = true
 	_vp.msaa_3d = Viewport.MSAA_8X
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	get_root().add_child(_vp)
+	get_tree().root.add_child.call_deferred(_vp)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_CLEAR_COLOR
@@ -66,6 +69,25 @@ func _make(s: int) -> Array:
 			r.rotation_degrees.x = -40.0
 			n.add_child(r)
 			return [n, Vector3(-1.0, 0.0, 0.0)]
+		Streaks.SMOKE:
+			var c := StreakLook.model("smokecan", 0.46, 0.0)
+			c.rotation_degrees.z = -12.0
+			n.add_child(c)
+			return [n, Vector3(-1.0, 0.35, -0.6)]
+		Streaks.SHIELD:
+			n.add_child(StreakLook.model("shield", 0.72, 0.0, true))
+			return [n, Vector3(-1.0, 0.45, -0.8)]
+		Streaks.GUNRUN:
+			var j := StreakLook.model("gunship", 13.0, StreakLook.YAW_GUNSHIP, true)
+			j.rotation_degrees = Vector3(-18.0, 0.0, 22.0)
+			n.add_child(j)
+			return [n, Vector3(-0.5, 1.0, -0.3)]
+		Streaks.EMP:
+			n.add_child(StreakLook.model("emp", 0.95, StreakLook.YAW_EMP))
+			return [n, Vector3(-1.0, 0.55, -0.9)]
+		Streaks.DOGS:
+			n.add_child(StreakLook.model("robodog", 1.05, StreakLook.YAW_DOG))
+			return [n, Vector3(-1.0, 0.2, -0.55)]
 	return [n, Vector3.LEFT]
 
 
@@ -74,7 +96,7 @@ func _next() -> void:
 		_it.queue_free()
 		_it = null
 	if _jobs.is_empty():
-		quit()
+		get_tree().quit()
 		return
 	if int(_jobs[0]) == Streaks.MORTAR:
 		_drawn_target()
@@ -97,13 +119,13 @@ func _next() -> void:
 	_wait = 0
 
 
-func _process(_delta: float) -> bool:
+func _process(_delta: float) -> void:
 	if _it == null:
 		_next()
-		return false
+		return
 	_wait += 1
 	if _wait < 10:
-		return false
+		return
 	var img := _vp.get_texture().get_image()
 	img.resize(BIG.x, BIG.y, Image.INTERPOLATE_LANCZOS)
 	if int(_jobs[0]) == Streaks.JAM:
@@ -112,7 +134,7 @@ func _process(_delta: float) -> bool:
 	_save(int(_jobs[0]), img)
 	_jobs.pop_front()
 	_next()
-	return false
+	return
 
 
 func _save(s: int, img: Image) -> void:

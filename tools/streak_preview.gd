@@ -1,9 +1,11 @@
-extends SceneTree
+extends Node
 ## Films the score streaks' things up close on a plain stage (1.34.0; windowed, not --headless):
-##   godot --path . --resolution 1600x900 --position 4000,4000 -s tools/streak_preview.gd -- --out=C:/dir [--shots=a,b] [--light=dim]
+##   godot --path . --resolution 1600x900 --position 4000,4000 -s tools/run_tool.gd -- --tool=res://tools/streak_preview.gd --out=C:/dir [--shots=a,b] [--light=dim]
+## (A node run by tools/run_tool.gd: the game's autoloads are there by then, which -s on its own does not have.)
 ## Shots: drone sentry drop crate plane rocket blast blast_late shell tablet flyover. One PNG each.
 
-const SHOTS := ["drone", "sentry", "drop", "crate", "plane", "rocket", "blast", "blast_late", "shell", "tablet", "flyover", "mortar"]
+const SHOTS := ["drone", "sentry", "drop", "crate", "plane", "rocket", "blast", "blast_late", "shell", "tablet", "flyover", "mortar",
+	"shield", "shield_hit", "gunship", "emp", "emp_blast", "dogs", "canister", "gunrun", "line"] # (the last nine: 1.35.0)
 
 var _out := ""
 var _jobs: Array = []
@@ -18,7 +20,15 @@ var _things: Array = [] # [node, kind, state, velocity]
 var _fired := false
 
 
-func _initialize() -> void:
+func get_root() -> Window:
+	return get_tree().root
+
+
+func quit() -> void:
+	get_tree().quit()
+
+
+func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.substr(6)
@@ -48,7 +58,7 @@ func _build() -> void:
 	_fired = false
 	_stage = Node3D.new()
 	get_root().add_child(_stage)
-	current_scene = _stage
+	get_tree().current_scene = _stage
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_SKY
@@ -114,6 +124,20 @@ func _thing(kind: int, at: Vector3, yaw: float, pitch := 0.0, extra := 0.0, vel 
 	return v
 
 
+## A grey stand-in person (for the Shield Drone to keep to).
+func _dummy_man(at: Vector3) -> void:
+	var m := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = 0.3
+	c.height = 1.8
+	m.mesh = c
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.5, 0.52, 0.55)
+	m.material_override = mat
+	_stage.add_child(m)
+	m.position = at + Vector3.UP * 0.9
+
+
 func _look(from: Vector3, at: Vector3) -> void:
 	_cam.global_position = from
 	_cam.look_at(at, Vector3.UP)
@@ -155,6 +179,44 @@ func _setup(name: String) -> void:
 			StreakLook.shell(_game, Vector3(0, 0, 0), 1.25)
 			_look(Vector3(-6, 3, -7), Vector3(0, 2.5, 0))
 			_len = 0.95
+		"shield", "shield_hit":
+			_dummy_man(Vector3(0, 0, 0))
+			_thing(Streaks.SHIELD, Vector3(0.62, 2.05, 0.35), 0.0, 0.0, 1.0)
+			_look(Vector3(-2.2, 2.0, -3.2), Vector3(0.2, 1.4, 0))
+			_len = 0.9 if name == "shield_hit" else 1.0
+		"gunship":
+			_thing(Streaks.GUNRUN, Vector3(-10, 8, 0), -PI * 0.5, -0.2, 1.0, Vector3(30, -2, 0))
+			_look(Vector3(4, 3.0, 16), Vector3(4, 6.0, 0))
+			_len = 0.75
+		"emp":
+			_thing(Streaks.EMP, Vector3(0, 0, 0), 0.6, 0.0, 0.45)
+			_look(Vector3(-1.6, 1.2, -1.8), Vector3(0, 0.45, 0))
+			_len = 1.2
+		"emp_blast":
+			_thing(Streaks.EMP, Vector3(0, 0, 0), 0.6, 0.0, 1.0)
+			_look(Vector3(-9, 3.5, -12), Vector3(0, 1.5, 0))
+			_len = 0.3
+		"dogs":
+			_thing(Streaks.DOGS, Vector3(-0.8, 0, 0), 0.3, 5.0, 1.0)
+			_thing(Streaks.DOGS, Vector3(0.9, 0, 0.8), 0.5, 3.0, 0.6)
+			_look(Vector3(-2.6, 1.3, -3.0), Vector3(0, 0.5, 0.3))
+			_len = 1.1
+		"canister":
+			StreakLook.canister(_game, Vector3(0, 0, 0), 0.9)
+			SmokeCloud.pop(_game, Vector3(0.6, 0, 0.4)) # (as the game does when it lands)
+			_look(Vector3(-2.2, 1.0, -2.6), Vector3(0, 0.3, 0))
+			_len = 1.4
+		"gunrun":
+			_look(Vector3(-10, 3.5, -8), Vector3(0, 0.5, 0))
+			_len = 0.9
+		"line":
+			var ring := StreakLook.aim_ring()
+			_stage.add_child(ring)
+			var ln := StreakLook.aim_line(Streaks.GUNRUN_LENGTH)
+			_stage.add_child(ln)
+			ln.position = Vector3(0, 0.05, 0)
+			ln.rotation.y = 0.5
+			_look(Vector3(-3, 2.2, 9), Vector3(0, 0, -8))
 		"tablet":
 			var t := StreakLook.model("tablet", 0.27, 180.0, true)
 			StreakLook.light_screen(t)
@@ -177,7 +239,7 @@ func _setup(name: String) -> void:
 			_len = 3.3
 
 
-func _process(delta: float) -> bool:
+func _process(delta: float) -> void:
 	if _i < 0 or _t >= _len:
 		if _i >= 0:
 			var img := get_root().get_texture().get_image()
@@ -186,12 +248,21 @@ func _process(delta: float) -> bool:
 		_i += 1
 		if _i >= _jobs.size():
 			quit()
-			return true
+			return
 		_t = 0.0
 		_setup(_jobs[_i])
-		return false
+		return
 	_t += delta
 	var name: String = _jobs[_i]
+	if name == "shield_hit" and not _fired and _t > 0.55:
+		_fired = true
+		StreakLook.shield_hit(_things[0][0], Vector3(-1.5, 1.4, -2.5))
+	if name == "emp_blast" and not _fired and _t > 0.05:
+		_fired = true
+		StreakLook.emp_blast(_game, Vector3.ZERO)
+	if name == "gunrun" and fmod(_t, 0.06) < delta:
+		var x := -12.0 + _t * 26.0
+		StreakLook.gun_round(_game, Vector3(x * 0.3, 0, x), Vector3(x * 0.3, 18, x - 30), true)
 	if name.begins_with("blast") and not _fired and _t > 0.05:
 		_fired = true
 		StreakLook.blast(_game, Vector3.ZERO, Streaks.ROCKET)
@@ -206,4 +277,4 @@ func _process(delta: float) -> bool:
 		var st: Array = t[2]
 		st[3] = (st[3] as Vector3) + (t[3] as Vector3) * delta
 		StreakLook.update(t[0], t[1], st, delta, true)
-	return false
+	return

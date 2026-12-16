@@ -1,26 +1,31 @@
 class_name Streaks
 extends Node
-## Score streaks (1.34.0) in Team Deathmatch, Free for All and Hold the Room. Never in Bomb (it plays like Counter-Strike, with
+## Score streaks (1.34.0; five more in 1.35.0) in Team Deathmatch, Free for All and Hold the Room. Never in Bomb (it plays like Counter-Strike, with
 ## money and a buy menu), Prop Hunt or Zombies. The classic way: points earned in one life (kills, assists, the room) fill a bar;
 ## each of the three streaks one picked (Locker) is earned once a life at its price and kept until it is used, even through death.
 ## Keys 3, 4 and 5 call them in, 6 the one a supply drop gave. A child of the fight ("Fight/Streaks") on every peer: the server
 ## runs everything (the things in the world are "actors": a list sent 15 times a second), the RPCs show it. StreakLook builds
 ## what they look like, StreakMap is the map in the corner (where the sweeps and the jammer count).
 
-enum { SWEEP, JAM, DROP, DRONE, SENTRY, ROCKET, MORTAR }
-const NAMES := ["Recon Sweep", "Jammer", "Supply Drop", "Seeker Drone", "Sentry Gun", "Sky Rocket", "Mortar Strike"]
-const COST := [400, 500, 550, 600, 800, 900, 1000]
+enum { SWEEP, JAM, DROP, DRONE, SENTRY, ROCKET, MORTAR, SMOKE, SHIELD, GUNRUN, EMP, DOGS } # (append only: the Locker keeps these numbers)
+const NAMES := ["Recon Sweep", "Jammer", "Supply Drop", "Seeker Drone", "Sentry Gun", "Sky Rocket", "Mortar Strike",
+	"Smoke Screen", "Shield Drone", "Gun Run", "EMP", "Guard Dogs"]
+const COST := [400, 500, 550, 600, 800, 900, 1000, 450, 700, 1100, 1300, 1000]
 const LINES := ["Shows the enemy on your map for 30 s", "Scrambles the enemy's map for 25 s", "A crate falls where you aim: a random streak inside",
 	"A drone hunts down the nearest enemy and blows up", "A turret that guards a spot for a minute", "Steer a rocket down from the sky",
-	"Mark three spots for the shells"]
+	"Mark three spots for the shells", "A wall of smoke drops across where you aim", "A drone at your shoulder takes half of every hit",
+	"Mark a line: a jet strafes it with its cannon", "Knocks out every enemy streak, map and HUD for 20 s", "Two robot dogs guard you and hunt the enemy near you"]
 const COLORS := [Color(0.30, 0.72, 0.95), Color(0.75, 0.45, 0.95), Color(0.95, 0.75, 0.25), Color(0.95, 0.45, 0.25), Color(0.45, 0.80, 0.40),
-	Color(0.95, 0.30, 0.25), Color(0.85, 0.60, 0.35)]
+	Color(0.95, 0.30, 0.25), Color(0.85, 0.60, 0.35), Color(0.78, 0.80, 0.82), Color(0.25, 0.95, 0.80), Color(1.0, 0.55, 0.15), Color(0.45, 0.62, 1.0),
+	Color(0.85, 0.68, 0.40)]
 const DEFAULT := [SWEEP, DRONE, SENTRY]
-const COUNT := 7
+const COUNT := 12
 const BONUS := 3 # the slot of the streak out of a supply drop
 const BY := -10 # kill list: the "gun" of a streak's kill is BY - streak (Firefight.how_text)
-const VOICE := ["vo_st_sweep", "vo_st_jam", "vo_st_drop", "vo_st_drone", "vo_st_sentry", "vo_st_rocket", "vo_st_mortar"]
-const ENEMY_VOICE := ["vo_st_sweep_foe", "vo_st_jam_foe", "vo_st_drop_foe", "vo_st_drone_foe", "vo_st_sentry_foe", "vo_st_rocket_foe", "vo_st_mortar_foe"]
+const VOICE := ["vo_st_sweep", "vo_st_jam", "vo_st_drop", "vo_st_drone", "vo_st_sentry", "vo_st_rocket", "vo_st_mortar", "vo_st_smoke", "vo_st_shield", "vo_st_gunrun",
+	"vo_st_emp", "vo_st_dogs"]
+const ENEMY_VOICE := ["vo_st_sweep_foe", "vo_st_jam_foe", "vo_st_drop_foe", "vo_st_drone_foe", "vo_st_sentry_foe", "vo_st_rocket_foe", "vo_st_mortar_foe",
+	"vo_st_smoke_foe", "vo_st_shield_foe", "vo_st_gunrun_foe", "vo_st_emp_foe", "vo_st_dogs_foe"]
 const SEND_EVERY := 1.0 / 15.0
 
 # the numbers of each streak
@@ -31,7 +36,7 @@ const DROP_FALL := 5.0
 const DROP_LIFE := 60.0
 const DROP_TAKE := [0.6, 1.2, 3.0] # s holding the use key: its caller, a friend, anybody else
 const DROP_REACH := 2.2
-const DROP_LUCK := [24, 18, 0, 18, 16, 12, 8] # how often each streak comes out of a crate
+const DROP_LUCK := [24, 18, 0, 18, 16, 12, 8, 16, 12, 7, 5, 8] # how often each streak comes out of a crate
 const DRONE_LIFE := 25.0
 const DRONE_SPEED := 8.5
 const DRONE_HP := 60
@@ -57,6 +62,30 @@ const MORTAR_TIME := 14.0 # s to mark them all
 const BLAST_DRONE := [4.5, 260.0, 60.0]
 const BLAST_ROCKET := [7.5, 320.0, 70.0]
 const BLAST_SHELL := [6.0, 260.0, 45.0]
+const BLAST_GUNRUN := [2.6, 95.0, 25.0] # each cannon round
+# 1.35.0
+const SMOKE_CANS := 5
+const SMOKE_GAP := 4.4 # m between two canisters (each cloud is SmokeCloud.RADIUS round)
+const SMOKE_REACH := 48.0 # m: the farthest the wall goes
+const SMOKE_FALL := 1.3 # s a canister falls
+const SHIELD_LIFE := 45.0
+const SHIELD_HP := 260
+const SHIELD_SOAK := 0.5 # of each hit the drone takes instead of its owner
+const GUNRUN_LENGTH := 60.0 # m of the line it strafes
+const GUNRUN_IN := 3.0 # s from the mark to the first round
+const GUNRUN_TIME := 1.6 # s of firing
+const GUNRUN_SHOTS := 30
+const GUNRUN_REACH := 170.0
+const GUNRUN_LEAD := 42.0 # m the jet is behind the round it fires
+const GUNRUN_HIGH := 24.0 # m above the highest floor
+const EMP_CHARGE := 2.2
+const EMP_TIME := 20.0
+const DOGS_LIFE := 45.0
+const DOG_HP := 140
+const DOG_SPEED := 8.0
+const DOG_SEE := 16.0 # m: the enemy the dogs go for
+const DOG_BITE := 55
+const DOG_EVERY := 0.85 # s between two bites
 
 var fight: Node
 
@@ -72,7 +101,7 @@ var _next_id := 1
 var _send_t := 0.0
 var _taking := {} # [crate id, peer] -> s held
 var _marks := {} # peer -> {left, until}
-var _shells: Array = [] # [at (where it comes down), ms when it lands, owner peer, side]
+var _shells: Array = [] # [at (where it comes down), ms when it lands, owner peer, side, kind (MORTAR or GUNRUN)]
 var _bounds := AABB()
 
 # --- here ---
@@ -83,6 +112,8 @@ var seen := {} # id -> [kind, owner, side, pos, yaw, pitch, extra, ms seen]
 var shown := {} # id -> Node3D
 var piloting := -1 # the rocket we steer
 var marking := 0 # marks left to make
+var mark_kind := MORTAR # what the marks are for (MORTAR or GUNRUN)
+var _line: MeshInstance3D # the gun run's line while marking
 var _steer := Vector3.DOWN
 var _boost := false
 var _steer_t := 0.0
@@ -101,6 +132,7 @@ var _warn_s := -1 # an enemy streak just came in: the red warning under the scor
 var _warn_t := 9.0
 var _jam_t := 0.0
 var _hold_t := 0.0
+var _emp_t := 9.0 # since an enemy EMP went off (the flash)
 var _told_round := -1
 var _told_picks: Array = []
 
@@ -158,6 +190,7 @@ func begin() -> void:
 	for id: int in _actors.keys():
 		_end_actor(id)
 	_actors.clear()
+	SmokeCloud.clear()
 	_bounds = StreakMap.bounds(fight.game.map_id)
 	if on():
 		NavBook.lay(fight.game._map, fight.game.map_id) # (the drones fly along it)
@@ -235,7 +268,7 @@ func tick(delta: float) -> void:
 	for m: int in _marks.keys():
 		if now > int(_marks[m]["until"]) or int(_marks[m]["left"]) <= 0:
 			_marks.erase(m)
-			_marking.rpc_id(m, 0)
+			_marking.rpc_id(m, 0, MORTAR)
 	for i in range(_shells.size() - 1, -1, -1):
 		var s: Array = _shells[i]
 		if now >= int(s[1]):
@@ -279,7 +312,7 @@ func _use(i: int) -> void:
 	var s := int(slots[i])
 	if s < 0 or _marks.has(p.peer_id) or _steering(p.peer_id) >= 0:
 		return
-	var why := _start(p, s)
+	var why := _start(p, s) if not _emp_on(p) else "Systems down: an enemy EMP"
 	if why != "":
 		_said.rpc_id(p.peer_id, why)
 		return
@@ -319,9 +352,59 @@ func _start(p: Node, s: int) -> String:
 			var id := _add(ROCKET, p, from, {"life": ROCKET_LIFE, "dir": down, "boost": false})
 			_pilot.rpc_id(p.peer_id, id, down)
 		MORTAR:
-			_marks[p.peer_id] = {"left": MORTAR_MARKS, "until": Time.get_ticks_msec() + int(MORTAR_TIME * 1000.0)}
-			_marking.rpc_id(p.peer_id, MORTAR_MARKS)
+			_marks[p.peer_id] = {"left": MORTAR_MARKS, "until": Time.get_ticks_msec() + int(MORTAR_TIME * 1000.0), "kind": MORTAR}
+			_marking.rpc_id(p.peer_id, MORTAR_MARKS, MORTAR)
+		SMOKE:
+			_smoke_wall(p, space, eye, look)
+		SHIELD:
+			for a: Dictionary in _actors.values():
+				if int(a["kind"]) == SHIELD and int(a["owner"]) == p.peer_id:
+					return "Your shield drone is still up"
+			_add(SHIELD, p, eye + Vector3.UP * 0.6, {"life": SHIELD_LIFE, "hp": SHIELD_HP, "yaw": p.head.global_rotation.y})
+		GUNRUN:
+			_marks[p.peer_id] = {"left": 1, "until": Time.get_ticks_msec() + int(MORTAR_TIME * 1000.0), "kind": GUNRUN}
+			_marking.rpc_id(p.peer_id, 1, GUNRUN)
+		EMP:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.5, p.global_position + Vector3.DOWN * 3.0, PH.LAYER_WORLD))
+			var at: Vector3 = hit["position"] if not hit.is_empty() else p.global_position
+			var yaw: float = p.head.global_rotation.y
+			_add(EMP, p, at - Vector3(-sin(yaw), 0, -cos(yaw)) * -0.9, {"life": EMP_CHARGE + EMP_TIME, "yaw": yaw, "blown": false})
+		DOGS:
+			var nm: RID = game.get_world_3d().navigation_map
+			var yaw: float = p.head.global_rotation.y
+			for k in 2:
+				var off := Vector3(1.1 if k == 0 else -1.1, 0, 1.2).rotated(Vector3.UP, yaw)
+				var at := NavigationServer3D.map_get_closest_point(nm, p.global_position + off)
+				_add(DOGS, p, at, {"life": DOGS_LIFE, "hp": DOG_HP, "yaw": yaw, "slot": k, "bite": 0.0, "look_t": randf() * 0.3, "spd": 0.0})
 	return ""
+
+
+## Server: the Smoke Screen: canisters come down in a line across where one aims (from just above it indoors), a cloud on each.
+func _smoke_wall(p: Node, space: PhysicsDirectSpaceState3D, eye: Vector3, look: Vector3) -> void:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + look * SMOKE_REACH, PH.LAYER_WORLD, [p.get_rid()]))
+	var at: Vector3 = hit["position"] - look * 0.6 if not hit.is_empty() else eye + look * SMOKE_REACH
+	var flat := Vector3(look.x, 0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.05 else Vector3.FORWARD
+	if Vector2(at.x - eye.x, at.z - eye.z).length() < 6.0: # (never on top of oneself)
+		at = Vector3(eye.x, at.y, eye.z) + flat * 6.0
+	var across := flat.cross(Vector3.UP).normalized()
+	for k in SMOKE_CANS:
+		var x := at + across * (k - (SMOKE_CANS - 1) * 0.5) * SMOKE_GAP
+		var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(x + Vector3.UP * 2.6, x + Vector3.DOWN * 12.0, PH.LAYER_WORLD))
+		var land: Vector3 = down["position"] if not down.is_empty() else x
+		_can.rpc(land, SMOKE_FALL + k * 0.14 + randf() * 0.08)
+
+
+## Server: is an enemy EMP up for `p`?
+func _emp_on(p: Node) -> bool:
+	for a: Dictionary in _actors.values():
+		if int(a["kind"]) == EMP and bool(a["blown"]) and _foe_of(a, p):
+			return true
+	return false
+
+
+## Server: is this actor the enemy's of `p` (someone else's, of the other side)?
+func _foe_of(a: Dictionary, p: Node) -> bool:
+	return int(a["owner"]) != p.peer_id and (not fight.teams() or int(a["side"]) != p.side)
 
 
 func _add(kind: int, p: Node, at: Vector3, more: Dictionary) -> int:
@@ -330,7 +413,7 @@ func _add(kind: int, p: Node, at: Vector3, more: Dictionary) -> int:
 	var a := {"kind": kind, "owner": p.peer_id, "side": p.side if fight.teams() else 0, "pos": at, "yaw": 0.0, "pitch": 0.0, "t": 0.0, "hp": 1}
 	a.merge(more, true)
 	_actors[id] = a
-	if kind == DRONE or kind == SENTRY or kind == DROP:
+	if kind == DRONE or kind == SENTRY or kind == DROP or kind == SHIELD or kind == DOGS:
 		_body(id, a)
 	return id
 
@@ -343,9 +426,10 @@ func _body(id: int, a: Dictionary) -> void:
 	b.set_meta("streak", id)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = {DRONE: Vector3(0.8, 0.35, 0.8), SENTRY: Vector3(0.9, 1.2, 0.9), DROP: Vector3(1.2, 1.0, 1.2)}[int(a["kind"])]
+	box.size = {DRONE: Vector3(0.8, 0.35, 0.8), SENTRY: Vector3(0.9, 1.2, 0.9), DROP: Vector3(1.2, 1.0, 1.2), SHIELD: Vector3(0.75, 0.32, 0.75),
+		DOGS: Vector3(0.55, 0.8, 1.05)}[int(a["kind"])]
 	shape.shape = box
-	shape.position.y = 0.0 if int(a["kind"]) == DRONE else box.size.y * 0.5
+	shape.position.y = 0.0 if int(a["kind"]) == DRONE or int(a["kind"]) == SHIELD else box.size.y * 0.5
 	b.add_child(shape)
 	fight.game.add_child(b)
 	b.global_position = a["pos"]
@@ -426,12 +510,25 @@ func _act(id: int, a: Dictionary, delta: float, now: int) -> void:
 			_sentry(id, a, owner, delta)
 		ROCKET:
 			_rocket(id, a, owner, delta)
+		SHIELD:
+			_shield(id, a, owner, delta)
+		GUNRUN:
+			var f := float(a["t"]) - GUNRUN_IN
+			var dir: Vector3 = a["dir"]
+			var dive := clampf(1.0 - absf(f - GUNRUN_TIME * 0.5) / 4.0, 0.0, 1.0) # (it dips into the run and climbs out)
+			a["pos"] = (a["start"] as Vector3) + dir * (f * GUNRUN_LENGTH / GUNRUN_TIME - GUNRUN_LEAD) + Vector3.UP * (float(a["high"]) - dive * 7.0)
+			a["pitch"] = -0.32 * dive if f < GUNRUN_TIME * 0.5 else 0.25 * clampf((f - GUNRUN_TIME) / 1.5, 0.0, 1.0)
+		EMP:
+			if not bool(a["blown"]) and float(a["t"]) >= EMP_CHARGE:
+				_emp(id, a, owner)
+		DOGS:
+			_dog(id, a, owner, delta)
 	if _actors.has(id) and float(a["t"]) >= float(a.get("life", 30.0)):
 		if kind == DRONE or kind == ROCKET:
 			_explode(id, a, owner)
 		else:
-			if kind == SENTRY:
-				_boom.rpc(SENTRY + 100, a["pos"])
+			if kind == SENTRY or kind == SHIELD or kind == DOGS:
+				_boom.rpc(kind + 100, a["pos"])
 			_end_actor(id)
 
 
@@ -538,6 +635,158 @@ func _drone(id: int, a: Dictionary, owner: Node, delta: float) -> void:
 	a["pos"] = pos
 	a["pitch"] = -0.18 if move.length() > 0.5 else 0.0
 	(a["body"] as Node3D).global_position = pos
+
+
+## Server: the Shield Drone keeps to its owner's shoulder; it goes down with them.
+func _shield(id: int, a: Dictionary, owner: Node, delta: float) -> void:
+	if not owner.alive:
+		_boom.rpc(SHIELD + 100, a["pos"])
+		_end_actor(id)
+		return
+	var yaw: float = owner.head.global_rotation.y
+	var goal: Vector3 = owner.global_position + Vector3(0.62, 2.05 + sin(float(a["t"]) * 2.2) * 0.06, 0.35).rotated(Vector3.UP, yaw)
+	var pos: Vector3 = a["pos"]
+	pos = pos.lerp(goal, 1.0 - exp(-delta * 7.0))
+	a["pos"] = pos
+	a["yaw"] = lerp_angle(float(a["yaw"]), yaw, 1.0 - exp(-delta * 5.0))
+	(a["body"] as Node3D).global_position = pos
+
+
+## Server (Firefight.hurt): a Shield Drone takes its share of a hit on its owner; what is left reaches them.
+func soak(v: Node, amount: int, how: Dictionary) -> int:
+	for id: int in _actors:
+		var a: Dictionary = _actors[id]
+		if int(a["kind"]) != SHIELD or int(a["owner"]) != v.peer_id:
+			continue
+		var part := mini(roundi(amount * SHIELD_SOAK), int(a["hp"]))
+		a["hp"] = int(a["hp"]) - part
+		_shielded.rpc(id, how.get("at", v.global_position + Vector3.UP * 1.2))
+		if int(a["hp"]) <= 0:
+			print("[PH] streaks: %s's shield drone is down" % v.display_name)
+			_boom.rpc(SHIELD + 100, a["pos"])
+			_end_actor(id)
+		return amount - part
+	return amount
+
+
+## Server: a guard dog keeps near its owner, runs at the enemy that comes close and bites.
+func _dog(id: int, a: Dictionary, owner: Node, delta: float) -> void:
+	var game: Node = fight.game
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var pos: Vector3 = a["pos"]
+	var eye := pos + Vector3.UP * 0.6
+	a["look_t"] = float(a["look_t"]) - delta
+	var target: Node = game.get_player(int(a.get("target", 0)))
+	if float(a["look_t"]) <= 0.0:
+		a["look_t"] = 0.35
+		if target != null and (not target.alive or target.global_position.distance_to(pos) > DOG_SEE * 1.7):
+			target = null
+		if target == null:
+			var near := DOG_SEE
+			for q in game.all_players():
+				if not q.alive or q.shielded or not fight.foes(owner, q):
+					continue
+				var d: float = q.global_position.distance_to(pos)
+				if d < near and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, q.global_position + Vector3.UP * 1.0, PH.LAYER_WORLD)).is_empty():
+					near = d
+					target = q
+			if target != null:
+				_beep.rpc(id) # (a bark)
+		a["target"] = target.peer_id if target != null else 0
+		var goal := pos
+		if target != null:
+			goal = target.global_position
+		elif owner.alive:
+			goal = owner.global_position + Vector3(1.1 if int(a["slot"]) == 0 else -1.1, 0, 1.3).rotated(Vector3.UP, owner.head.global_rotation.y)
+		var nm: RID = game.get_world_3d().navigation_map
+		var from := NavigationServer3D.map_get_closest_point(nm, pos)
+		a["path"] = NavigationServer3D.map_get_path(nm, from, NavigationServer3D.map_get_closest_point(nm, goal), true)
+		a["step"] = 1
+		a["goal"] = goal
+	a["bite"] = maxf(float(a["bite"]) - delta, 0.0)
+	var lunge := float(a.get("lunge", 0.0)) - delta
+	a["lunge"] = lunge
+	if target != null:
+		var chest: Vector3 = target.global_position + Vector3.UP * (0.6 if target.crouching else 0.95)
+		if pos.distance_to(target.global_position) < 1.7 and float(a["bite"]) <= 0.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, chest, PH.LAYER_WORLD)).is_empty():
+			a["bite"] = DOG_EVERY
+			a["lunge"] = 0.4
+			var to := (chest - eye)
+			a["yaw"] = atan2(-to.x, -to.z)
+			_bite.rpc(id, chest)
+			_by_streak(owner, func() -> void: fight.hurt(target, owner, DOG_BITE, {"gun": BY - DOGS, "dir": to.normalized(), "power": 0.7, "how": "bite", "at": chest}))
+	var path: PackedVector3Array = a.get("path", PackedVector3Array())
+	var step := int(a.get("step", 1))
+	while step < path.size() and Vector2(path[step].x - pos.x, path[step].z - pos.z).length() < 0.4:
+		step += 1
+	a["step"] = step
+	var spd := 0.0
+	var close := target == null and Vector2((a.get("goal", pos) as Vector3).x - pos.x, (a.get("goal", pos) as Vector3).z - pos.z).length() < 1.0
+	if step < path.size() and lunge <= 0.15 and not close and not (target != null and pos.distance_to(target.global_position) < 1.2):
+		var far := pos.distance_to(a.get("goal", pos))
+		spd = DOG_SPEED if target != null or far > 5.0 else lerpf(2.2, DOG_SPEED, clampf((far - 1.0) / 4.0, 0.0, 1.0))
+		var move := path[step] - pos
+		var flat := Vector2(move.x, move.z)
+		if flat.length() > 0.05:
+			a["yaw"] = lerp_angle(float(a["yaw"]), atan2(-move.x, -move.z), 1.0 - exp(-delta * 10.0))
+		pos = pos.move_toward(path[step], spd * delta)
+	a["spd"] = lerpf(float(a["spd"]), spd, 1.0 - exp(-delta * 8.0))
+	a["pos"] = pos
+	a["pitch"] = float(a["spd"]) + (100.0 if lunge > 0.0 else 0.0) # (the client: how fast it trots, and the pounce)
+	(a["body"] as Node3D).global_position = pos
+
+
+## Server: the EMP goes off: every enemy streak in the world is knocked out, their marks and shells with it, and their
+## streaks, map and HUD are down for EMP_TIME (_emp_on, emped).
+func _emp(id: int, a: Dictionary, owner: Node) -> void:
+	a["blown"] = true
+	var n := 0
+	for other: int in _actors.keys():
+		if other == id or not _actors.has(other):
+			continue
+		var b: Dictionary = _actors[other]
+		if not _foe_of(b, owner) or int(b["kind"]) == DROP:
+			continue
+		var kind := int(b["kind"])
+		if kind == DRONE or kind == SENTRY or kind == SHIELD or kind == DOGS or kind == ROCKET or kind == EMP:
+			_boom.rpc(kind + 100, b["pos"])
+		_end_actor(other)
+		n += 1
+	for m: int in _marks.keys():
+		var q: Node = fight.game.get_player(m)
+		if q != null and q != owner and (not fight.teams() or q.side != owner.side):
+			_marks.erase(m)
+			_marking.rpc_id(m, 0, MORTAR)
+	for i in range(_shells.size() - 1, -1, -1):
+		var q: Node = fight.game.get_player(int(_shells[i][2]))
+		if q != null and q != owner and (not fight.teams() or q.side != owner.side):
+			_shells.remove_at(i)
+	print("[PH] streaks: %s's EMP went off (%d knocked out)" % [owner.display_name, n])
+	_emped.rpc(id, a["pos"])
+
+
+## Server: the Gun Run: a line through the mark, the way its caller faces; the jet comes in and its rounds walk along it.
+func _gun_run(p: Node, at: Vector3) -> void:
+	var look: Vector3 = -p.head.global_basis.z
+	var dir := Vector3(look.x, 0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.05 else Vector3.FORWARD
+	var start := at - dir * GUNRUN_LENGTH * 0.5
+	var space: PhysicsDirectSpaceState3D = fight.game.get_world_3d().direct_space_state
+	var now := Time.get_ticks_msec()
+	var side: int = p.side if fight.teams() else 0
+	var top := _bounds.end.y + 6.0
+	var pts := PackedVector3Array()
+	var across := dir.cross(Vector3.UP)
+	for k in GUNRUN_SHOTS:
+		var f := float(k) / float(GUNRUN_SHOTS - 1)
+		var x := start + dir * GUNRUN_LENGTH * f + across * randf_range(-1.0, 1.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x.x, top, x.z), Vector3(x.x, _bounds.position.y - 4.0, x.z), PH.LAYER_WORLD))
+		var land: Vector3 = hit["position"] if not hit.is_empty() else x # (roofs stop it: indoors is safe)
+		pts.append(land)
+		_shells.append([land, now + int((GUNRUN_IN + GUNRUN_TIME * f) * 1000.0), p.peer_id, side, GUNRUN])
+	var id := _add(GUNRUN, p, start - dir * (GUNRUN_LEAD + GUNRUN_LENGTH / GUNRUN_TIME * GUNRUN_IN) + Vector3.UP * (_bounds.end.y + GUNRUN_HIGH),
+		{"life": GUNRUN_IN + GUNRUN_TIME + 4.5, "dir": dir, "start": start, "high": _bounds.end.y + GUNRUN_HIGH, "yaw": atan2(-dir.x, -dir.z)})
+	_strafe.rpc(id, pts, GUNRUN_IN, GUNRUN_TIME)
+	_marked.rpc(at, p.peer_id, side)
 
 
 func _sentry(id: int, a: Dictionary, owner: Node, delta: float) -> void:
@@ -660,6 +909,11 @@ func _mark(at: Vector3) -> void:
 		return
 	var m: Dictionary = _marks[peer]
 	m["left"] = int(m["left"]) - 1
+	if int(m.get("kind", MORTAR)) == GUNRUN:
+		_marks.erase(peer)
+		_marking.rpc_id(peer, 0, GUNRUN)
+		_gun_run(p, at)
+		return
 	var now := Time.get_ticks_msec()
 	var space: PhysicsDirectSpaceState3D = fight.game.get_world_3d().direct_space_state
 	var n := MORTAR_MARKS - int(m["left"]) - 1
@@ -669,16 +923,20 @@ func _mark(at: Vector3) -> void:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, at + off + Vector3.DOWN * 8.0, PH.LAYER_WORLD))
 		var land: Vector3 = hit["position"] if not hit.is_empty() else at + off
 		var when := now + int((MORTAR_DELAY + k * 0.45 + randf() * 0.15) * 1000.0)
-		_shells.append([land, when, peer, p.side if fight.teams() else 0])
+		_shells.append([land, when, peer, p.side if fight.teams() else 0, MORTAR])
 		_incoming.rpc(land, (when - now) / 1000.0)
 	_marked.rpc(at, peer, p.side if fight.teams() else 0)
-	_marking.rpc_id(peer, int(m["left"]))
+	_marking.rpc_id(peer, int(m["left"]), MORTAR)
 	if int(m["left"]) <= 0:
 		_marks.erase(peer)
 
 
 func _shell_lands(s: Array) -> void:
 	var owner: Node = fight.game.get_player(int(s[2]))
+	if s.size() > 4 and int(s[4]) == GUNRUN: # (each client draws the rounds itself: _strafe)
+		if owner != null:
+			_blast(s[0], owner, BLAST_GUNRUN, GUNRUN)
+		return
 	_boom.rpc(MORTAR, s[0])
 	if owner != null:
 		_blast(s[0], owner, BLAST_SHELL, MORTAR)
@@ -716,7 +974,7 @@ func blast_things(at: Vector3, by: Node, reach: float, most: float) -> void:
 			continue
 		var a: Dictionary = _actors[id]
 		var kind := int(a["kind"])
-		if kind != DRONE and kind != SENTRY:
+		if kind != DRONE and kind != SENTRY and kind != SHIELD and kind != DOGS:
 			continue
 		var d := at.distance_to(a["pos"])
 		if d < reach:
@@ -733,7 +991,7 @@ func hurt_thing(id: int, by: Node, amount: int) -> void:
 		return
 	var a: Dictionary = _actors[id]
 	var kind := int(a["kind"])
-	if kind != DRONE and kind != SENTRY:
+	if kind != DRONE and kind != SENTRY and kind != SHIELD and kind != DOGS:
 		return
 	var owner: Node = fight.game.get_player(int(a["owner"]))
 	if by != null and owner != null and by != owner and not fight.foes(by, owner):
@@ -745,7 +1003,7 @@ func hurt_thing(id: int, by: Node, amount: int) -> void:
 		return
 	if by != null and by != owner:
 		by.score += 50
-		fight._medal.rpc_id(by.peer_id, "%s destroyed" % NAMES[kind], 50)
+		fight._medal.rpc_id(by.peer_id, "%s destroyed" % ("Guard Dog" if kind == DOGS else NAMES[kind]), 50)
 		print("[PH] streaks: %s destroyed %s's %s" % [by.display_name, owner.display_name if owner != null else "?", NAMES[kind]])
 	_boom.rpc(kind + 100, a["pos"]) # (a small pop, nobody is hurt)
 	_end_actor(id)
@@ -777,10 +1035,14 @@ func _pack() -> PackedFloat32Array:
 				extra = float(a["life"]) - float(a["t"])
 			DROP: # 1 = down; while falling 0 with its chute (from the sky), 0.3 without (indoors)
 				extra = 1.0 if bool(a.get("down", false)) else (0.0 if float(a["h"]) > 20.0 else 0.3)
-			DRONE, SENTRY:
-				extra = float(a["hp"]) / float(DRONE_HP if kind == DRONE else SENTRY_HP)
+			DRONE, SENTRY, SHIELD, DOGS:
+				extra = float(a["hp"]) / float({DRONE: DRONE_HP, SENTRY: SENTRY_HP, SHIELD: SHIELD_HP, DOGS: DOG_HP}[kind])
 			ROCKET:
 				extra = 1.0 if bool(a["boost"]) else 0.0
+			EMP:
+				extra = 1.0 if bool(a["blown"]) else float(a["t"]) / EMP_CHARGE * 0.5
+			GUNRUN:
+				extra = 1.0 if float(a["t"]) > GUNRUN_IN - 0.2 and float(a["t"]) < GUNRUN_IN + GUNRUN_TIME else 0.0
 		out.append_array(PackedFloat32Array([id, kind, int(a["owner"]), int(a["side"]), p.x, p.y, p.z, float(a["yaw"]), float(a["pitch"]), extra]))
 	return out
 
@@ -823,7 +1085,7 @@ func _called(peer: int, s: int, side: int) -> void:
 	var ours: bool = peer == me.peer_id or (side > 0 and me.side == side)
 	if peer == me.peer_id:
 		Sfx.play_ui(self, "tablet_beep", -4.0)
-		if me.hands != null and s != ROCKET and s != MORTAR:
+		if me.hands != null and s != ROCKET and s != MORTAR and s != GUNRUN:
 			me.hands.tablet(1.1)
 			me.gunner.hold_fire(0.9)
 	Sfx.play_voice(self, VOICE[s] if ours else ENEMY_VOICE[s], 0.25 if peer == me.peer_id else 0.0)
@@ -884,7 +1146,11 @@ func _took(id: int, peer: int, s: int, stole: bool) -> void:
 @rpc("authority", "call_local", "reliable")
 func _beep(id: int) -> void:
 	if seen.has(id):
-		Sfx.play_at(self, "drone_beep", seen[id][3], 2.0, 8.0)
+		if int(seen[id][0]) == DOGS:
+			Sfx.play_at(self, "dog_bark", seen[id][3], 2.0, 10.0)
+			StreakLook.bark(shown.get(id))
+		else:
+			Sfx.play_at(self, "drone_beep", seen[id][3], 2.0, 8.0)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -923,7 +1189,9 @@ func _shoot(id: int, from: Vector3, to: Vector3, flesh: bool) -> void:
 func _boom(kind: int, at: Vector3) -> void:
 	var game: Node = fight.game
 	if kind >= 100: # destroyed
-		Sfx.play_at(self, "streak_pop", at, 2.0, 10.0)
+		Sfx.play_at(self, {SHIELD + 100: "shield_break", DOGS + 100: "dog_die"}.get(kind, "streak_pop"), at, 2.0, 10.0)
+		if kind == SHIELD + 100 and DisplayServer.get_name() != "headless":
+			StreakLook.shield_break(game, at)
 		if DisplayServer.get_name() != "headless":
 			Fx.emit(game, at, Fx.bit_mesh("spark"), {"amount": 18, "life": 0.6, "dir": Vector3.UP, "spread": 80.0, "vel": Vector2(2, 6), "align": true,
 				"ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.45, 0.1, 0.0)], "exact": true})
@@ -957,6 +1225,91 @@ func _marked(at: Vector3, peer: int, side: int) -> void:
 	if peer == me.peer_id or (side > 0 and me.side == side):
 		Fx.ring(fight.game, at + Vector3.UP * 0.08, Color(1.0, 0.25, 0.15), 3.2, MORTAR_DELAY + 1.2, 0.18)
 		StreakMap.mark(at, MORTAR_DELAY + 1.5)
+
+
+## Everybody: a Smoke Screen canister comes down on `at` in `after` s. Its cloud is everybody's, the server's too (bots can't see through it).
+@rpc("authority", "call_local", "reliable")
+func _can(at: Vector3, after: float) -> void:
+	var game: Node = fight.game
+	if DisplayServer.get_name() != "headless":
+		StreakLook.canister(game, at, after)
+	get_tree().create_timer(after).timeout.connect(func() -> void:
+		if not is_instance_valid(game) or not on_in(fight.mode):
+			return
+		Sfx.play_at(game, "smoke_shell", at, 3.0, 14.0)
+		SmokeCloud.pop(game, at + Vector3.UP * 0.1))
+
+
+## Everybody: a Shield Drone took a hit for its owner: its shield flares where the hit came from.
+@rpc("authority", "call_local", "unreliable")
+func _shielded(id: int, at: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or not seen.has(id):
+		return
+	Sfx.play_at(self, "shield_hit", seen[id][3], -2.0, 6.0)
+	StreakLook.shield_hit(shown.get(id), at)
+
+
+## Everybody: a guard dog bites.
+@rpc("authority", "call_local", "reliable")
+func _bite(id: int, at: Vector3) -> void:
+	Sfx.play_at(self, "dog_attack", at, 2.0, 9.0)
+	if DisplayServer.get_name() == "headless":
+		return
+	var from: Vector3 = seen[id][3] if seen.has(id) else at
+	fight._flesh(at, (from - at).normalized(), false, false)
+	StreakLook.pounce(shown.get(id))
+
+
+## Everybody: an EMP went off: the shockwave, and the enemy of its caller loses their streaks, map and HUD for a while.
+@rpc("authority", "call_local", "reliable")
+func _emped(id: int, at: Vector3) -> void:
+	var game: Node = fight.game
+	Sfx.play_at(self, "emp_blast", at, 6.0, 40.0)
+	if DisplayServer.get_name() == "headless":
+		return
+	StreakLook.emp_blast(game, at)
+	var me: Node = game.local_player()
+	if me == null or not seen.has(id):
+		return
+	var ours: bool = int(seen[id][1]) == me.peer_id or (int(seen[id][2]) > 0 and int(seen[id][2]) == me.side)
+	if not ours:
+		_emp_t = 0.0
+		var pl := Sfx.play_ui(self, "emp_static_loop", -14.0)
+		if pl != null: # (a loop: it stops when the EMP wears off)
+			var hiss: WeakRef = weakref(pl)
+			get_tree().create_timer(EMP_TIME).timeout.connect(func() -> void:
+				var left := hiss.get_ref() as AudioStreamPlayer
+				if left != null:
+					left.queue_free())
+		if me.alive:
+			me.add_camera_shake(PH.GRENADE_SHAKE_DEG * 0.9, 0.7)
+	elif game.hud:
+		game.hud.fight.banner("EMP: enemy systems down", Color(0.6, 0.75, 1.0))
+
+
+## Everybody: a Gun Run's rounds walk along `pts`, `after` s from now, over `time` s, from the jet (`id`). Only looks: the server hurts.
+@rpc("authority", "call_local", "reliable")
+func _strafe(id: int, pts: PackedVector3Array, after: float, time: float) -> void:
+	if DisplayServer.get_name() == "headless" or pts.is_empty():
+		return
+	var game: Node = fight.game
+	var mid := pts[pts.size() / 2]
+	get_tree().create_timer(maxf(after - 0.25, 0.0)).timeout.connect(func() -> void:
+		if is_instance_valid(game):
+			Sfx.play_at(game, "gunrun_cannon", mid + Vector3.UP * 10.0, 8.0, 160.0))
+	for k in pts.size():
+		var at := pts[k]
+		var f := float(k) / float(maxi(pts.size() - 1, 1))
+		get_tree().create_timer(after + time * f).timeout.connect(func() -> void:
+			if not is_instance_valid(game):
+				return
+			var jet: Node3D = shown.get(id)
+			StreakLook.gun_round(game, at, jet.global_position if jet != null else at + Vector3.UP * 30.0, k % 3 == 0)
+			var me: Node = game.local_player()
+			if me != null and me.alive and k % 4 == 0:
+				var d: float = me.global_position.distance_to(at)
+				if d < 14.0:
+					me.add_camera_shake(PH.GRENADE_SHAKE_DEG * 0.35 * (1.0 - d / 14.0), 0.25))
 
 
 # ------------------------------------------------------------------ the owner: steering a rocket, marking for the mortars
@@ -1005,10 +1358,11 @@ func steer_mouse(rel: Vector2) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _marking(left: int) -> void:
+func _marking(left: int, kind: int) -> void:
 	var me: Node = fight.game.local_player()
 	var was := marking
 	marking = left
+	mark_kind = kind
 	if me == null or me.is_bot:
 		return
 	if left > 0 and was == 0:
@@ -1016,6 +1370,8 @@ func _marking(left: int) -> void:
 	if left <= 0:
 		if _ring != null:
 			_ring.visible = false
+		if _line != null:
+			_line.visible = false
 		if me.hands != null:
 			me.hands.tablet(0.0)
 
@@ -1059,6 +1415,7 @@ func _process(delta: float) -> void:
 	_warn_t += delta
 	_lost_t += delta
 	_jam_t += delta
+	_emp_t += delta
 	if not on_in(fight.mode):
 		if not shown.is_empty() or piloting >= 0 or marking > 0:
 			_tidy()
@@ -1106,8 +1463,19 @@ func _process(delta: float) -> void:
 		_ring.visible = at != Vector3.INF
 		if at != Vector3.INF:
 			_ring.global_position = at + Vector3.UP * 0.06
-	elif _ring != null and _ring.visible:
-		_ring.visible = false
+		if mark_kind == GUNRUN: # the line the jet will strafe, the way one faces
+			if _line == null:
+				_line = StreakLook.aim_line(GUNRUN_LENGTH)
+				game.add_child(_line)
+			_line.visible = at != Vector3.INF
+			if at != Vector3.INF:
+				_line.global_position = at + Vector3.UP * 0.08
+				_line.rotation = Vector3(0, me.head.global_rotation.y, 0)
+	else:
+		if _ring != null and _ring.visible:
+			_ring.visible = false
+		if _line != null and _line.visible:
+			_line.visible = false
 	# the radar: a sweep of our side shows the enemy every few seconds
 	_ping_t -= delta
 	if _ping_t <= 0.0:
@@ -1198,6 +1566,9 @@ func _tidy() -> void:
 	if _ring != null:
 		_ring.queue_free()
 		_ring = null
+	if _line != null:
+		_line.queue_free()
+		_line = null
 	_foe_dots.clear()
 	_flash.clear()
 	mine = [-1, -1, -1, -1]
@@ -1211,9 +1582,18 @@ func sweeping(me: Node) -> bool:
 	return _up(me, SWEEP, true)
 
 
-## Is an enemy jammer up?
+## Is an enemy jammer up (or an enemy EMP)?
 func jammed(me: Node) -> bool:
-	return _up(me, JAM, false)
+	return _up(me, JAM, false) or emped(me)
+
+
+## Has an enemy EMP gone off and is it still on (1.35.0)?
+func emped(me: Node) -> bool:
+	for id: int in seen:
+		var s: Array = seen[id]
+		if int(s[0]) == EMP and float(s[6]) > 0.9 and not (int(s[1]) == me.peer_id or (int(s[2]) > 0 and int(s[2]) == me.side)):
+			return true
+	return false
 
 
 func _up(me: Node, kind: int, ours: bool) -> bool:
@@ -1259,7 +1639,7 @@ func our_things(me: Node) -> Array:
 	for id: int in seen:
 		var s: Array = seen[id]
 		var kind := int(s[0])
-		if kind == SWEEP or kind == JAM:
+		if kind == SWEEP or kind == JAM or kind == SHIELD or kind == GUNRUN:
 			continue
 		var ours: bool = int(s[1]) == me.peer_id or (int(s[2]) > 0 and int(s[2]) == me.side)
 		if ours or kind == DROP:
@@ -1279,6 +1659,8 @@ func prompt(me: Node) -> Array:
 			var ours: bool = int(s[1]) == me.peer_id or (int(s[2]) > 0 and int(s[2]) == me.side)
 			return [_net().key_text("use"), "Hold to open the supply drop" if ours else "Hold to steal the supply drop", clampf(_hold_t / need, 0.0, 1.0)]
 	_hold_t = 0.0
+	if marking > 0 and mark_kind == GUNRUN:
+		return [_net().key_text("shoot"), "Mark the gun run: the jet flies the way you face"]
 	if marking > 0:
 		return [_net().key_text("shoot"), "Mark a spot for the mortars (%d left)" % marking]
 	if piloting >= 0:
@@ -1295,6 +1677,7 @@ func draw_cards(hud: Control, me: Node) -> void:
 	var w := 268.0
 	var h := 44.0
 	var list: Array = picks
+	var off := emped(me)
 	var slots: Array = [0, 1, 2] + ([BONUS] if int(mine[BONUS]) >= 0 else [])
 	for k in range(slots.size() - 1, -1, -1):
 		var i: int = slots[k]
@@ -1318,7 +1701,12 @@ func draw_cards(hud: Control, me: Node) -> void:
 		var under := "READY" if ready else ("%d / %d" % [mini(mine_got, price), price])
 		if i == BONUS:
 			under = "From a supply drop"
-		hud.call("_text", r.position + Vector2(92, 37), under, 14, col.lightened(0.3) if ready else Color(1, 1, 1, 0.5), 3)
+		if off:
+			under = "OFFLINE  ·  EMP"
+			hud.draw_rect(r, Color(0.05, 0.07, 0.12, 0.55))
+			for n in 6:
+				hud.draw_rect(Rect2(r.position + Vector2(randf() * (w - 30), randf() * h), Vector2(randf_range(8, 40), 2)), Color(0.7, 0.8, 1.0, 0.35))
+		hud.call("_text", r.position + Vector2(92, 37), under, 14, Color(0.6, 0.72, 1.0) if off else (col.lightened(0.3) if ready else Color(1, 1, 1, 0.5)), 3)
 
 
 ## Specks and torn lines of noise over the screen.
@@ -1344,6 +1732,8 @@ func draw_banner(hud: Control, me: Node) -> void:
 			for i in 5:
 				var y := randf() * sz.y
 				hud.draw_rect(Rect2(randf_range(-40, 40), y, sz.x, randf_range(6, 26)), Color(0.6, 0.3, 0.9, 0.12 * k))
+	if emped(me):
+		_draw_emp(hud, me)
 	_draw_marks(hud, me)
 	_draw_warning(hud)
 	if _banner_s < 0 or _banner_t > 2.8:
@@ -1372,6 +1762,31 @@ func draw_banner(hud: Control, me: Node) -> void:
 	hud.call("_text", c + Vector2(0, 120), "READY  ·  PRESS %s" % _banner_key, 18, Color(col.lightened(0.45), a), 4, false, 1)
 
 
+## Under an enemy EMP: a white-blue flash as it goes off, then torn lines, a flicker and "SYSTEMS DOWN" until it wears off.
+func _draw_emp(hud: Control, me: Node) -> void:
+	var sz: Vector2 = hud.size
+	if _emp_t < 0.9:
+		var k := 1.0 - _emp_t / 0.9
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.8, 0.88, 1.0, 0.75 * k * k))
+	var left := 0.0
+	for id: int in seen:
+		if int(seen[id][0]) == EMP and float(seen[id][6]) > 0.9:
+			left = maxf(left, EMP_TIME - _emp_t)
+	var cyc := fmod(_emp_t, 1.7)
+	var burst := 1.0 if cyc < 0.18 else 0.25
+	_static(hud, sz, roundi(40 * burst), 0.18 * burst)
+	for i in roundi(3 * burst):
+		hud.draw_rect(Rect2(randf_range(-30, 30), randf() * sz.y, sz.x, randf_range(4, 18)), Color(0.4, 0.55, 1.0, 0.08 * burst))
+	var flick := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.025)
+	var r := Rect2(sz.x * 0.5 - 170.0, 160.0, 340.0, 40.0)
+	hud.draw_rect(r, Color(0.04, 0.06, 0.14, 0.75))
+	hud.draw_rect(r, Color(0.5, 0.65, 1.0, flick), false, 2.0)
+	var tex := StreakLook.icon_tex(EMP, true)
+	if tex != null:
+		hud.draw_texture_rect(tex, Rect2(r.position + Vector2(10, 6), Vector2(28, 28)), false, Color(0.7, 0.8, 1.0, flick))
+	hud.call("_text", r.position + Vector2(48, 28), "EMP  ·  SYSTEMS DOWN  %d" % ceili(maxf(left, 0.0)), 21, Color(0.85, 0.9, 1.0, flick), 4)
+
+
 ## Icons over one's own side's sentries, drones and crates (with their health), and a red bracket on an enemy drone that is close and in sight.
 func _draw_marks(hud: Control, me: Node) -> void:
 	var cam := hud.get_viewport().get_camera_3d()
@@ -1381,11 +1796,11 @@ func _draw_marks(hud: Control, me: Node) -> void:
 	for id: int in seen:
 		var s: Array = seen[id]
 		var kind := int(s[0])
-		if kind != SENTRY and kind != DRONE and kind != DROP:
+		if kind != SENTRY and kind != DRONE and kind != DROP and kind != DOGS:
 			continue
 		var ours: bool = int(s[1]) == me.peer_id or (int(s[2]) > 0 and int(s[2]) == me.side)
 		var v: Node3D = shown.get(id)
-		var at3: Vector3 = (v.global_position if v != null else s[3]) + Vector3.UP * (1.9 if kind == SENTRY else (1.6 if kind == DROP else 0.55))
+		var at3: Vector3 = (v.global_position if v != null else s[3]) + Vector3.UP * {SENTRY: 1.9, DROP: 1.6, DOGS: 1.35}.get(kind, 0.55)
 		if cam.is_position_behind(at3):
 			continue
 		var far := cam.global_position.distance_to(at3)
@@ -1407,7 +1822,7 @@ func _draw_marks(hud: Control, me: Node) -> void:
 				hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), Color(0.4, 1.0, 0.45).lerp(Color(1.0, 0.3, 0.2), 1.0 - hp))
 			elif far > 6.0:
 				hud.call("_text", at + Vector2(0, r + 16), "%d m" % roundi(far), 13, Color(col, 0.9), 3, false, 1)
-		elif kind == DRONE and far < 22.0:
+		elif (kind == DRONE or kind == DOGS) and far < 22.0:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at3, PH.LAYER_WORLD))
 			if not hit.is_empty():
 				continue

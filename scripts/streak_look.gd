@@ -1,6 +1,6 @@
 class_name StreakLook
 extends RefCounted
-## What the score streaks look like and sound like (1.34.0): the Tripo models in assets/streaks/ (a plain stand-in if one is
+## What the score streaks look like and sound like (1.34.0; 1.35.0 adds the Smoke Screen, Shield Drone, Gun Run, EMP, Guard Dogs): the Tripo models in assets/streaks/ (a plain stand-in if one is
 ## missing), their engines, lights and smoke, and the icons on the HUD and in the Locker. Everything here is only looks: the
 ## server runs the streaks (Streaks). The same on Low, Medium and High.
 
@@ -8,7 +8,13 @@ extends RefCounted
 const MODELS := {
 	Streaks.SWEEP: ["plane", 7.5, 90.0], Streaks.JAM: ["plane", 7.5, 90.0], Streaks.DROP: ["crate", 1.35, 0.0], Streaks.DRONE: ["drone", 0.85, 0.0],
 	Streaks.SENTRY: ["sentry", 1.5, 90.0], Streaks.ROCKET: ["rocket", 2.4, 0.0],
+	Streaks.SHIELD: ["shield", 0.72, 0.0], Streaks.GUNRUN: ["gunship", 13.0, YAW_GUNSHIP], Streaks.EMP: ["emp", 0.95, YAW_EMP],
+	Streaks.DOGS: ["robodog", 1.05, YAW_DOG],
 }
+const YAW_GUNSHIP := 90.0 # (its nose is down +X as made)
+const YAW_EMP := 0.0
+const YAW_DOG := 0.0
+const SMOKECAN := ["smokecan", 0.46]
 const CHUTE := ["chute", 4.6, 0.0]
 
 static var _loaded := {}
@@ -275,7 +281,7 @@ static func _blur_tex() -> Texture2D:
 static func make(kind: int, owner: int, game: Node) -> Node3D:
 	var root := Node3D.new()
 	var m: Array = MODELS.get(kind, ["crate", 1.0, 0.0])
-	var body := model(m[0], m[1], m[2], kind == Streaks.DRONE or kind == Streaks.ROCKET or kind == Streaks.SWEEP or kind == Streaks.JAM)
+	var body := model(m[0], m[1], m[2], kind == Streaks.DRONE or kind == Streaks.ROCKET or kind == Streaks.SWEEP or kind == Streaks.JAM or kind == Streaks.SHIELD or kind == Streaks.GUNRUN)
 	body.name = "Body"
 	root.add_child(body)
 	var me: Node = game.local_player()
@@ -327,7 +333,109 @@ static func make(kind: int, owner: int, game: Node) -> Node3D:
 			light.omni_range = 12.0
 			light.position = Vector3(0, 0, 1.5)
 			root.add_child(light)
+		Streaks.SHIELD:
+			_loop(root, "shield_loop", -8.0, 4.0, 30.0)
+			var col := Color(0.3, 1.0, 0.85)
+			var l := OmniLight3D.new()
+			l.name = "Light"
+			l.light_color = col
+			l.light_energy = 0.8
+			l.omni_range = 3.0
+			root.add_child(l)
+			var dome := MeshInstance3D.new() # the shield round its owner: only seen as it flares (shield_hit)
+			dome.name = "Dome"
+			var sm := SphereMesh.new()
+			sm.radius = 1.0
+			sm.height = 2.0
+			sm.radial_segments = 48
+			sm.rings = 24
+			dome.mesh = sm
+			var dm := ShaderMaterial.new()
+			dm.shader = Fx.shader("streak_shield", SHIELD_SHADER)
+			dm.set_shader_parameter("flash", 0.0)
+			dome.material_override = dm
+			dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dome.position = Vector3(-0.62, -1.0, -0.35)
+			dome.scale = Vector3(0.95, 1.25, 0.95)
+			root.add_child(dome)
+			var under := _glow(Color(col, 0.9), 0.06) # the light under it that keeps on its owner
+			under.position = Vector3(0, -0.15, 0)
+			root.add_child(under)
+		Streaks.GUNRUN:
+			_plane_lights(root, body)
+			var box := _box_in(root)
+			for sx: float in [-1.0, 1.0]: # the two engines' glow at the back
+				var g := _glow(Color(1.0, 0.6, 0.3), 0.32)
+				g.name = "Burner"
+				g.position = Vector3(sx * box.size.x * 0.09, box.get_center().y + box.size.y * 0.1, box.end.z - 0.2)
+				root.add_child(g)
+			var muzzle := _lamp(root, Vector3(0, box.get_center().y - box.size.y * 0.15, box.position.z + 0.3), Color(1.0, 0.75, 0.35), 0.45, 30.0, "Muzzle")
+			muzzle.visible = false
+			var jet := AudioStreamPlayer3D.new() # (one pass, not a loop: the recording is the whole fly-by)
+			jet.stream = Sfx.stream("gunrun_jet")
+			jet.volume_db = 6.0
+			jet.unit_size = 70.0
+			jet.max_distance = 700.0
+			jet.bus = Sfx.bus("Effects")
+			jet.autoplay = true
+			root.add_child(jet)
+		Streaks.EMP:
+			var box := _box_in(root)
+			var col := Color(0.45, 0.65, 1.0)
+			var coil := _lamp(root, Vector3(box.get_center().x, box.end.y - 0.05, box.get_center().z), col, 0.035, 4.0, "Coil")
+			coil.set_meta("energy", 0.4)
+			root.set_meta("col", col)
+		Streaks.DOGS:
+			var col := Color(1.0, 0.15, 0.1) if not friend else Color(0.3, 1.0, 0.4)
+			var box := _box_in(root)
+			for sx: float in [-1.0, 1.0]:
+				_lamp(root, Vector3(sx * box.size.x * 0.12, box.position.y + box.size.y * 0.78, box.position.z + 0.06), col, 0.026, 0.0, "Eye")
+			var trot := AudioStreamPlayer3D.new()
+			trot.name = "Trot"
+			trot.stream = Sfx.stream("dog_trot_loop")
+			trot.volume_db = -40.0
+			trot.unit_size = 5.0
+			trot.max_distance = 40.0
+			trot.bus = Sfx.bus("Effects")
+			trot.autoplay = true
+			root.add_child(trot)
+			var anim := body.find_children("*", "AnimationPlayer", true, false)
+			if not anim.is_empty():
+				var ap := anim[0] as AnimationPlayer
+				var names := ap.get_animation_list()
+				if not names.is_empty():
+					var a := ap.get_animation(names[0])
+					a.loop_mode = Animation.LOOP_LINEAR
+					ap.play(names[0])
+					ap.speed_scale = 0.0
+					root.set_meta("anim", ap)
 	return root
+
+
+## The Shield Drone's shield: hexagons and a bright rim, brightest where the hit came from; `flash` 0..1 as it flares.
+const SHIELD_SHADER := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
+uniform vec4 tint : source_color = vec4(0.3, 1.0, 0.85, 1.0);
+uniform float flash = 0.0;
+uniform vec3 hit = vec3(0.0, 0.0, -1.0);
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+float hexd(vec2 p) { p = abs(p); return max(dot(p, normalize(vec2(1.0, 1.732))), p.x); }
+void fragment() {
+	vec2 uv = UV * vec2(26.0, 13.0);
+	vec2 r = vec2(1.0, 1.732);
+	vec2 h = r * 0.5;
+	vec2 a = mod(uv, r) - h;
+	vec2 b = mod(uv - h, r) - h;
+	vec2 g = dot(a, a) < dot(b, b) ? a : b;
+	float edge = smoothstep(0.40, 0.49, hexd(g));
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
+	float near = 1.0 - smoothstep(0.0, 1.3, distance(normalize(lp), normalize(hit)));
+	float k = flash * ((edge * 0.85 + 0.08) * (0.25 + near * 1.6) + rim * 0.6);
+	ALBEDO = tint.rgb * (1.0 + near * flash);
+	ALPHA = clamp(k, 0.0, 1.0);
+}
+"""
 
 
 ## Once it is in the world: what needs a place in it (a sound where it stands, the rocket's trail).
@@ -343,6 +451,19 @@ static func after(v: Node3D, kind: int, game: Node) -> void:
 		Fx.floor_dust(game, v.global_position, 1.3, 1.0)
 		Fx.emit(game, v.global_position + Vector3.UP * 0.4, Fx.bit_mesh("spark"), {"amount": 14, "exact": true, "life": 0.5, "dir": Vector3.UP, "spread": 70.0,
 			"vel": Vector2(1.5, 4.0), "grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(0.7, 0.95, 1.0), Color(0.3, 0.6, 1.0, 0.0)]})
+	elif kind == Streaks.GUNRUN:
+		_contrails(v)
+	elif kind == Streaks.EMP:
+		Sfx.play_at(game, "emp_charge", v.global_position, 4.0, 18.0)
+		Sfx.play_at(game, "sentry_deploy", v.global_position, -4.0)
+		Fx.floor_dust(game, v.global_position, 1.2, 0.8)
+	elif kind == Streaks.SHIELD:
+		Fx.emit(game, v.global_position, Fx.bit_mesh("spark"), {"amount": 16, "exact": true, "life": 0.5, "spread": 180.0, "vel": Vector2(1.0, 3.0),
+			"grav": Vector3.ZERO, "damp": 3.0, "align": true, "ramp": [Color(0.7, 1.0, 0.95), Color(0.2, 0.9, 0.8, 0.0)]})
+	elif kind == Streaks.DOGS:
+		Fx.floor_dust(game, v.global_position, 0.9, 0.7)
+		Fx.emit(game, v.global_position + Vector3.UP * 0.5, Fx.bit_mesh("spark"), {"amount": 10, "exact": true, "life": 0.4, "spread": 120.0,
+			"vel": Vector2(1.0, 3.0), "grav": Vector3(0, -8, 0), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.15, 0.0)]})
 	elif kind == Streaks.ROCKET:
 		var fire := Fx.emit(v, v.global_position, Fx.quad("fire"), {"amount": 40, "exact": true, "life": 0.22, "life_rand": 0.3, "dir": Vector3.BACK, "spread": 6.0,
 			"vel": Vector2(5.0, 9.0), "grav": Vector3.ZERO, "damp": 4.0, "scale": Vector2(0.35, 0.6), "grow": Vector2(1.0, 0.2), "spin": 120.0,
@@ -443,6 +564,56 @@ static func update(v: Node3D, kind: int, s: Array, delta: float, steered: bool) 
 					light.light_energy = 2.4 + f * 1.4
 			if steered:
 				v.visible = not v.has_meta("piloted")
+		Streaks.SHIELD:
+			_hurt_look(v, float(s[6]))
+			v.rotation = Vector3(0, yaw, sin(ms * 0.003) * 0.06)
+			var l := v.get_node_or_null("Light") as OmniLight3D
+			if l != null:
+				l.light_energy = 0.6 + 0.25 * sin(ms * 0.008)
+		Streaks.GUNRUN:
+			v.rotation = Vector3(pitch, yaw, sin(ms * 0.0013) * 0.04)
+			var fire := float(s[6]) > 0.5
+			var muzzle := v.get_node_or_null("Muzzle") as Node3D
+			if muzzle != null:
+				muzzle.visible = fire and ms % 70 < 40
+		Streaks.EMP:
+			v.rotation.y = yaw
+			var coil := v.get_node_or_null("Coil") as Node3D
+			var charge := clampf(float(s[6]) * 2.0, 0.0, 1.0)
+			if coil != null:
+				var blown := float(s[6]) > 0.9
+				coil.scale = Vector3.ONE * (1.0 + charge * 0.8 + 0.5 * sin(ms * 0.05) * charge) if not blown else Vector3.ONE * 0.5
+				var l := coil.get_child(coil.get_child_count() - 1) as OmniLight3D
+				if l != null:
+					l.light_energy = (0.5 + charge * 4.0) if not blown else (0.15 if ms % 900 < 60 else 0.0)
+				if not blown and randf() < delta * (4.0 + charge * 30.0) and not Fx.off(): # arcs off the coil as it charges
+					Fx.emit(v.get_parent(), coil.global_position, Fx.bit_mesh("spark"), {"amount": 6, "exact": true, "life": 0.18, "spread": 180.0,
+						"vel": Vector2(1.5, 3.5 + charge * 3.0), "grav": Vector3.ZERO, "align": true, "ramp": [Color(0.9, 0.95, 1.0), Color(0.4, 0.6, 1.0, 0.0)]})
+				if blown and not v.has_meta("dead"): # spent: a wisp of smoke
+					v.set_meta("dead", true)
+					var sm := Fx.emit(v, coil.global_position, Fx.quad("smoke"), {"amount": 14, "exact": true, "life": 2.2, "dir": Vector3.UP, "spread": 12.0,
+						"vel": Vector2(0.3, 0.8), "grav": Vector3(0, 0.4, 0), "scale": Vector2(0.2, 0.35), "grow": Vector2(0.5, 2.0),
+						"ramp": [Color(0.2, 0.2, 0.22, 0.0), Color(0.25, 0.25, 0.27, 0.45), Color(0.35, 0.35, 0.36, 0.0)]})
+					_endless(sm, 2.2)
+					if sm != null:
+						sm.position = coil.position
+		Streaks.DOGS:
+			v.set_meta("mid", 0.55)
+			_hurt_look(v, float(s[6]))
+			var spd := fmod(pitch, 100.0)
+			var lunge := pitch >= 99.0
+			v.rotation.y = lerp_angle(v.rotation.y, yaw, 1.0 - exp(-delta * 12.0))
+			var ap: Variant = v.get_meta("anim") if v.has_meta("anim") else null
+			if ap is AnimationPlayer and is_instance_valid(ap):
+				(ap as AnimationPlayer).speed_scale = clampf(spd / 1.6, 0.0, 4.5) # (the walk, played faster: a mechanical trot)
+			var trot := v.get_node_or_null("Trot") as AudioStreamPlayer3D
+			if trot != null:
+				trot.volume_db = lerpf(-40.0, -4.0, clampf(spd / 4.0, 0.0, 1.0))
+				trot.pitch_scale = lerpf(0.9, 1.25, clampf(spd / Streaks.DOG_SPEED, 0.0, 1.0))
+			var body := v.get_node("Body") as Node3D
+			if not lunge and not v.has_meta("leaping"):
+				body.rotation.x = lerpf(body.rotation.x, -0.06 * clampf(spd / 6.0, 0.0, 1.0), 1.0 - exp(-delta * 8.0)) # (leans into a run)
+				body.position.y = absf(sin(ms * 0.012 * clampf(spd / 3.0, 0.0, 2.0))) * 0.03 * clampf(spd / 4.0, 0.0, 1.0)
 
 
 static func landed(v: Node3D) -> void:
@@ -671,7 +842,7 @@ static func _hurt_look(v: Node3D, hp: float) -> void:
 	v.set_meta("hp", hp)
 	if hp >= was - 0.001 or Fx.off():
 		return
-	var mid := v.global_position + Vector3.UP * (1.0 if v.has_node("Beam") and not v.has_node("Rotor0") else 0.1)
+	var mid := v.global_position + Vector3.UP * (float(v.get_meta("mid")) if v.has_meta("mid") else (1.0 if v.has_node("Beam") and not v.has_node("Rotor0") else 0.1))
 	Fx.emit(v.get_parent(), mid, Fx.bit_mesh("spark"), {"amount": 9, "exact": true, "life": 0.35, "spread": 180.0, "vel": Vector2(2.0, 5.0),
 		"grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1.0, 0.95, 0.7), Color(1.0, 0.55, 0.15, 0.0)]})
 	if hp < 0.5 and not v.has_meta("smoking"):
@@ -720,3 +891,172 @@ static func opened(game: Node, at: Vector3, s: int) -> void:
 	tw.tween_property(sp, "global_position", at + Vector3.UP * 2.6, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sp, "modulate:a", 0.0, 0.5).set_delay(1.1)
 	tw.chain().tween_callback(sp.queue_free)
+
+
+# ------------------------------------------------------------------ 1.35.0
+
+## A Shield Drone took a hit: its shield flares, brightest towards `at`, with a spray of light where it struck.
+static func shield_hit(v: Node3D, at: Vector3) -> void:
+	if v == null or Fx.off():
+		return
+	var dome := v.get_node_or_null("Dome") as MeshInstance3D
+	if dome != null:
+		var m := dome.material_override as ShaderMaterial
+		m.set_shader_parameter("hit", dome.to_local(at))
+		m.set_shader_parameter("flash", 1.0)
+		var tw := dome.create_tween()
+		tw.tween_method(func(f: float) -> void: m.set_shader_parameter("flash", f), 1.0, 0.0, 0.5).set_ease(Tween.EASE_OUT)
+		Fx.emit(v.get_parent(), dome.global_position + (at - dome.global_position).normalized() * 1.0, Fx.bit_mesh("spark"), {"amount": 8, "exact": true,
+			"life": 0.3, "spread": 60.0, "dir": (at - dome.global_position).normalized(), "vel": Vector2(1.5, 4.0), "grav": Vector3.ZERO, "align": true,
+			"ramp": [Color(0.8, 1.0, 0.95), Color(0.2, 0.95, 0.8, 0.0)]})
+	var l := v.get_node_or_null("Light") as OmniLight3D
+	if l != null:
+		l.light_energy = 4.0
+
+
+## A Shield Drone going down: a burst of cyan light and shards.
+static func shield_break(game: Node, at: Vector3) -> void:
+	if Fx.off():
+		return
+	Fx.light(game, at, Color(0.3, 1.0, 0.85), 10.0, 8.0, 0.5)
+	Fx.ring(game, at, Color(0.3, 1.0, 0.85, 0.8), 2.4, 0.35, 0.05)
+	Fx.emit(game, at, Fx.bit_mesh("shard"), {"amount": 22, "exact": true, "life": 1.2, "spread": 180.0, "vel": Vector2(2.0, 6.0), "grav": Vector3(0, -9, 0),
+		"scale": Vector2(0.6, 1.4), "spin": 600.0, "ramp": [Color(0.6, 1.0, 0.95, 0.9), Color(0.2, 0.8, 0.7, 0.0)]})
+
+
+## A guard dog lunges at somebody: its body springs forward and up, and settles.
+static func pounce(v: Node3D) -> void:
+	if v == null:
+		return
+	var body := v.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	v.set_meta("leaping", true)
+	var tw := body.create_tween()
+	tw.tween_property(body, "position", Vector3(0, 0.32, -0.55), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(body, "rotation:x", 0.35, 0.12)
+	tw.tween_property(body, "position", Vector3.ZERO, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(body, "rotation:x", 0.0, 0.28)
+	tw.tween_callback(func() -> void: v.remove_meta("leaping"))
+
+
+## A guard dog barks: its head (the whole body, it is one piece) jerks up.
+static func bark(v: Node3D) -> void:
+	if v == null or v.has_meta("leaping"):
+		return
+	var body := v.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	var tw := body.create_tween()
+	tw.tween_property(body, "rotation:x", 0.14, 0.07)
+	tw.tween_property(body, "rotation:x", 0.0, 0.2)
+
+
+## A Smoke Screen canister comes down on `at` over `time` s (from under the ceiling indoors), trailing smoke; then it lies there hissing.
+static func canister(game: Node, at: Vector3, time: float) -> void:
+	if Fx.off():
+		return
+	var root := Node3D.new()
+	var body := model(SMOKECAN[0], SMOKECAN[1], 0.0, true)
+	root.add_child(body)
+	game.add_child(root)
+	var up := (game as Node3D).get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.UP * 40.0, PH.LAYER_WORLD))
+	var top: float = minf(28.0, ((up["position"] as Vector3).y - at.y - 0.4) if not up.is_empty() else 28.0)
+	root.global_position = at + Vector3.UP * top
+	root.rotation = Vector3(randf() * 0.4, randf() * TAU, 0)
+	var trail := Fx.emit(root, root.global_position, Fx.quad("smoke"), {"amount": 40, "exact": true, "life": 1.4, "dir": Vector3.UP, "spread": 20.0,
+		"vel": Vector2(0.2, 0.8), "grav": Vector3(0, 0.3, 0), "scale": Vector2(0.25, 0.45), "grow": Vector2(0.6, 2.4),
+		"ramp": [Color(0.85, 0.86, 0.88, 0.0), Color(0.82, 0.83, 0.85, 0.5), Color(0.8, 0.8, 0.82, 0.0)]})
+	_endless(trail, 1.4)
+	var tw := root.create_tween()
+	tw.tween_property(root, "global_position", at + Vector3.UP * 0.12, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		root.rotation = Vector3(PI * 0.5, root.rotation.y, 0) # (on its side)
+		if trail != null:
+			trail.emitting = false
+		Fx.floor_dust(game, at, 1.4, 1.0)
+		Fx.emit(game, at + Vector3.UP * 0.1, Fx.bit_mesh("spark"), {"amount": 8, "exact": true, "life": 0.3, "spread": 70.0, "vel": Vector2(1.0, 3.0),
+			"grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1.0, 0.9, 0.6), Color(1.0, 0.5, 0.2, 0.0)]})
+		_loop(root, "smoke_hiss_loop", -10.0, 3.0, 22.0))
+	tw.tween_interval(SmokeCloud.LIFE - 1.0)
+	tw.tween_callback(root.queue_free)
+
+
+## An EMP goes off: a white-blue flash, a shell of light racing out over the map, rings on the ground, arcs and sparks.
+static func emp_blast(game: Node, at: Vector3) -> void:
+	if Fx.off():
+		return
+	var col := Color(0.55, 0.72, 1.0)
+	var c := at + Vector3.UP * 0.8
+	Fx.light(game, c + Vector3.UP * 1.5, col, 40.0, 60.0, 1.0)
+	for k in 3:
+		Fx.ring(game, at + Vector3.UP * (0.08 + k * 0.03), Color(col.lightened(0.3), 0.85 - k * 0.2), 18.0 + k * 22.0, 0.6 + k * 0.35, 0.12 - k * 0.03)
+	var wave := MeshInstance3D.new() # the shell of light
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 48
+	sm.rings = 24
+	wave.mesh = sm
+	var m := ShaderMaterial.new()
+	m.shader = Fx.shader("streak_shield", SHIELD_SHADER)
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("flash", 1.0)
+	m.set_shader_parameter("hit", Vector3.UP)
+	wave.material_override = m
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game.add_child(wave)
+	wave.global_position = c
+	wave.scale = Vector3.ONE * 0.5
+	var tw := wave.create_tween().set_parallel(true)
+	tw.tween_property(wave, "scale", Vector3.ONE * 70.0, 1.1).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(f: float) -> void: m.set_shader_parameter("flash", f), 1.0, 0.0, 1.1)
+	tw.chain().tween_callback(wave.queue_free)
+	Fx.emit(game, c, Fx.bit_mesh("spark"), {"amount": 90, "exact": true, "life": 0.9, "life_rand": 0.5, "spread": 180.0, "vel": Vector2(4.0, 16.0),
+		"grav": Vector3.ZERO, "damp": 4.0, "scale": Vector2(0.8, 1.8), "align": true, "ramp": [Color(1, 1, 1), Color(0.6, 0.75, 1.0), Color(0.3, 0.45, 1.0, 0.0)]})
+	Fx.emit(game, c, Fx.quad("glow"), {"amount": 24, "exact": true, "life": 0.5, "spread": 180.0, "vel": Vector2(2.0, 9.0), "grav": Vector3.ZERO,
+		"damp": 3.0, "scale": Vector2(0.6, 1.4), "grow": Vector2(1.0, 0.1), "ramp": [Color(0.9, 0.95, 1.0, 0.9), Color(0.4, 0.6, 1.0, 0.0)]})
+	Fx.smoke(game, at + Vector3.UP * 0.3, 10, 0.7, Color(0.5, 0.55, 0.62, 0.4), 2.2, 0.6, 1.8)
+
+
+## One Gun Run round: a tracer from the jet, a spurt of dirt and stone, sparks and a flash (`big`: dust over the floor too).
+static func gun_round(game: Node, at: Vector3, from: Vector3, big: bool) -> void:
+	if Fx.off():
+		return
+	Fx.tracer(game, from + (at - from).normalized() * 6.0, at, Color(1.0, 0.75, 0.35), 0.07, 0.6)
+	Fx.light(game, at + Vector3.UP * 0.6, Color(1.0, 0.7, 0.35), 6.0, 7.0, 0.12)
+	Fx.emit(game, at, Fx.bit_mesh("chip"), {"amount": 12, "exact": true, "life": 1.1, "spread": 35.0, "dir": Vector3.UP, "vel": Vector2(3.0, 9.0),
+		"grav": Vector3(0, -16, 0), "scale": Vector2(1.2, 3.0), "spin": 500.0, "ramp": [Color(0.3, 0.27, 0.22), Color(0.22, 0.2, 0.17)]})
+	Fx.emit(game, at, Fx.bit_mesh("spark"), {"amount": 10, "exact": true, "life": 0.45, "spread": 70.0, "dir": Vector3.UP, "vel": Vector2(3.0, 8.0),
+		"grav": Vector3(0, -9, 0), "align": true, "ramp": [Color(1.0, 0.95, 0.7), Color(1.0, 0.5, 0.15, 0.0)]})
+	Fx.emit(game, at + Vector3.UP * 0.3, Fx.quad("smoke"), {"amount": 5, "exact": true, "life": 2.0, "dir": Vector3.UP, "spread": 30.0, "vel": Vector2(1.0, 3.0),
+		"damp": 1.5, "grav": Vector3(0, 0.4, 0), "scale": Vector2(0.8, 1.3), "grow": Vector2(0.5, 2.2),
+		"ramp": [Color(0.45, 0.4, 0.35, 0.0), Color(0.42, 0.38, 0.33, 0.55), Color(0.5, 0.48, 0.45, 0.0)]})
+	if big:
+		Fx.floor_dust(game, at, 1.8, 1.0)
+
+
+## The Gun Run's line while marking: a red strip on the ground as long as the run, with an arrow the way the jet goes.
+static func aim_line(length: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.4, 0.02, length)
+	mi.mesh = b
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.35, 0.15, 0.55)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for k in 5: # chevrons along it
+		var ch := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(1.6, 1.2, 0.02)
+		ch.mesh = pm
+		ch.material_override = m
+		ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ch.rotation = Vector3(-PI * 0.5, 0, 0)
+		ch.position = Vector3(0, 0.02, length * 0.5 - length * (k + 0.5) / 5.0)
+		mi.add_child(ch)
+	return mi
