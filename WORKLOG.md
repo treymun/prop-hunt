@@ -2448,3 +2448,9 @@ heavy pass on Zombies towards Black Ops 1-3 (feel and mechanics only; names, mod
   with a hiding hole behind it, Sawmill signs behind a lintel and facing a wall); nav rebaked for 6-12, nav check OK; first-person
   pictures of the drink (tools/view_preview.gd has "drink" now); a bot game on the Manor (tally, point pops) with no script errors.
 - Credits: Tripo 7,380 (batch 14: 675); ElevenLabs: the burps (about 33).
+- Released 2026-12-16: v1.33.1 on GitHub (https://github.com/treymun/prop-hunt/releases/tag/v1.33.1) at e7d04e5, four files
+  (PropHunt.exe 1,248,189,536 bytes, the guns, props and maps packs); GitHub's SHA-256 of all four matched the local ones. Smoke test
+  passed (the first run's RU and GM were bot luck: Bomb attackers wiped the defenders before a plant; both passed on a re-run; a
+  comment quoting a voice line had read as a sound name). Build OK: map check on 13 maps, fair check on every map.
+- The official server runs 1.33.1 (deploy.sh; nobody had joined in the hour before). Two copies of the Desktop build joined it,
+  got the welcome and played into round 1 on the Warehouse, 0 errors.
