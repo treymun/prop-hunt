@@ -44,7 +44,7 @@
 ## Get the game
 
 1. Open the [latest release](https://github.com/treymun/prop-hunt/releases/latest) and download **`PropHunt.exe`** from **Assets**.
-2. Put it in a folder of its own and start it. The first time, it downloads the guns, the props and the maps (about 2.3 GB) and checks them.
+2. Put it in a folder of its own and start it. The first time, it downloads the guns, the props and the maps (about 2.4 GB) and checks them.
    You can also download all four files of the release into the same folder.
 3. Type a name and pick how to play:
    - **Practice vs bots**: play alone. The game asks which mode you want.
@@ -408,6 +408,10 @@ The keys can be changed under **Esc > Controls**.
 </details>
 
 ## What's new
+
+**1.33.1**
+- A polish pass over the seven new maps: house fronts, shop signs and balconies around Old Town Plaza, a moored ship and the port beyond Cargo Dockyard, rooftop details on Skyline Deck, smoking chimneys and falling leaves at Sawmill Crossing, and furnished back rooms on the three Zombies maps.
+- Zombies: a drink now goes down from a bottle in your own hand (no shooting until it is finished), followed by a burp. Points fly off your score as you earn or spend them, sprinters scream as they come at you, and the announcer has more lines.
 
 **1.33.0**
 - Seven new maps, each made for its modes. Every mode now plays on its own maps, and the six classic maps are for Prop Hunt.
