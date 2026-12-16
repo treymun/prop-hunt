@@ -2486,3 +2486,30 @@ counter strike". So: Team Deathmatch, Free for All and Hold the Room only; Bomb 
 - Found, not ours: a filming window (`--film`) can crash on quit when the server leaves just after the next map is built; the
   released 1.33.1 does the same, with or without streaks.
 - Credits: Tripo 315 (batch 15, total 7,695); ElevenLabs: 17 sounds x 4 takes and 2 voice takes.
+- **Released** 2026-12-16 (owner yes): GitHub release v1.34.0 (Latest; exe + 3 packs under 2 GiB), the IONOS server updated to it.
+
+## 2026-12-16 - 1.35.0: five more score streaks, every shooter and Zombies map gone over, streaks polished again (Claude)
+Owner: "Can you do those 5 new ones and really Make sure they are polished, after that I want you to go through all the maps besides
+the prop hunt ones ... for the bomb mode it needs to be equivalent to counter strike, not cod", then "I said alllll maps not just the
+bomb ones (beside prop hunt maps)", "Can you also go over all the scorestreaks improving explosion effects and size ... really improve
+the guided missle", "It also just looks bad the missle camera", and a reel of all of them after "a heavy polish and quality
+improvement on EVERY score streak". Extra credits allowed on top of the caps: Tripo 1,500, ElevenLabs 10,000.
+- **Five new streaks** (ids 7-11, rules in docs/feature_rules.md): Smoke Screen 450, Shield Drone 700, Guard Dogs 1000, Gun Run 1100,
+  EMP 1300. Tripo models (batch 16, the dog rigged with a quadruped walk), 14 sounds and 10 announcer lines (ElevenLabs batch 13).
+  Bombs still have none.
+- **Blasts and the Sky Rocket** (2b6b4aa): blasts as wide as their reach (fireball, dark billows, heat and dust waves, burning chunks,
+  fire column, fires left burning); machines shot down blow up; gun-run rounds burst; 4 new sounds. The rocket is flown on the pilot's
+  screen by the server's rules (banks, no flip straight down) through a black-and-white thermal sight with its own HUD; boost is seen
+  by everybody.
+- **Maps:** Old Town Plaza and Cargo Dockyard laid out like Counter-Strike bomb maps (three ways into each site, defenders there first);
+  Skyline Deck and Sawmill Crossing with CoD three-lane flow; Manor, Metro and Harbor (Zombies) dressed room by room (Tripo batches 17
+  and 18), Metro's electrical cabinet moved off the Signal Control door. map_check, nav_bake, perch, spawn and z-fight checks all pass.
+- **Last streak polish:** drone downwash dust, the shield shimmers, the crate's chute folds over and sinks, gun-run afterburners and gun
+  smoke, the dogs kick up dust, EMP arcs stay at the shell's edge (and no freed-lambda error), the Jammer crackles, planes ride the air,
+  the sentry's muzzle smokes as it heats, smoke canisters spew and glow red; the mortar shell is a Tripo model (batch 18b).
+- **Reel:** `tools/streak_reel.gd` films all twelve (80 s, soldiers, title cards, letterbox) on Old Town Plaza; music by ElevenLabs
+  (batch 15, take 3, the drop on the EMP). Files in builds/reel/ (not in git).
+- Credits: Tripo about 1,115 of the extra 1,500; ElevenLabs 3,716 of the extra 10,000.
+- Smoke: the full test failed P, RU, KV, LB, SB and ZO because it read the owner's saved host settings (mode 5, changed in-game
+  today); with APPDATA on a scratch folder P, RU, KV, LB and SB pass. ZO's Ginger Boom check failed four times by bot luck (Zombies
+  runs the same code as 1.34.0: the shield soak is off outside the streak modes); it passed on the 1.34.0 scripts and then on 1.35.0.
