@@ -133,6 +133,11 @@ func _wants_eye() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not game.input_blocked() and Input.is_action_pressed("spectate_prev")
 
 
+## (1.33.1) The hands are busy for `seconds` (a drink from a machine): the gun stays down and quiet till then.
+func hold_fire(seconds: float) -> void:
+	_ready_in = maxf(_ready_in, seconds)
+
+
 ## Every physics tick of a living player.
 func tick(delta: float) -> void:
 	_ready_in = maxf(_ready_in - delta, 0.0)

@@ -6,6 +6,9 @@ extends RefCounted
 static var _cash := 0.0 # drawn, eased
 static var _cash_last := 0
 static var _jump := 0.0
+static var _pops: Array = [] # (1.33.1) [points, age, drift]: the gains and costs flying off the points
+const POP_TIME := 0.95
+static var _cash_of := 0 # whose points those were
 static var _ms := 0
 static var _fall := 0.0 # 0..1: the red around the picture
 static var intro_at := -1 # (1.33.0) ms when the map's intro starts typing (-1 = none)
@@ -24,7 +27,7 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 	_boons(z, h)
 	_others(z, h, me)
 	if me.alive:
-		_money(h, me, dt)
+		_money(h, me, dt, z.wave > 0)
 		_drinks(h, me)
 		if not HordePlan.kit(z.fight.game.map_id).is_empty(): # (1.33.0) the maps made for it
 			_tally(z, h)
@@ -85,10 +88,15 @@ static func _boons(z: Horde, h: FightHud) -> void:
 		x += wide + 12.0
 
 
-static func _money(h: FightHud, me: Node, dt: float) -> void:
+static func _money(h: FightHud, me: Node, dt: float, on := true) -> void:
 	if me.cash != _cash_last:
 		_jump = 1.0
+		if _cash_of == me.get_instance_id() and on and absi(me.cash - _cash_last) <= 10000: # (not the jump when a game starts or you join)
+			_pops.append([me.cash - _cash_last, 0.0, randf_range(-1.0, 1.0)])
+			while _pops.size() > 14:
+				_pops.pop_front()
 		_cash_last = me.cash
+		_cash_of = me.get_instance_id()
 	_jump = maxf(_jump - dt * 4.0, 0.0)
 	_cash = move_toward(_cash, float(me.cash), maxf(absf(me.cash - _cash) * 8.0, 60.0) * dt)
 	var at := Vector2(h.PAD, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0))
@@ -96,6 +104,22 @@ static func _money(h: FightHud, me: Node, dt: float) -> void:
 	var px := 42 + roundi(_jump * 4.0)
 	var w := h._text(at + Vector2(4, 26), t, px, UiTheme.FLUORO, 9, true)
 	h._text(at + Vector2(w + 13, 25), "points", 19, Color(1, 1, 1, 0.85), 5)
+	# (1.33.1) every gain flies off the points on its own, as in the games it follows: out to the right, up or down a little, gone
+	var i := 0
+	while i < _pops.size():
+		var pp: Array = _pops[i]
+		pp[1] = float(pp[1]) + dt
+		var age: float = pp[1]
+		if age > POP_TIME:
+			_pops.remove_at(i)
+			continue
+		var n: int = pp[0]
+		var go := age / POP_TIME
+		var pos := at + Vector2(w + 84.0 + 120.0 * go, 22.0 + float(pp[2]) * 34.0 * go + (14.0 * go * go if n < 0 else 0.0))
+		var ink := Color(1.0, 0.86, 0.25) if n > 0 else Color(0.95, 0.2, 0.15)
+		ink.a = 1.0 - smoothstep(0.55, 1.0, go)
+		h._text(pos, "%+d" % n, 22 if absi(n) < 100 else 26, ink, 5, true)
+		i += 1
 
 
 static func _thousands(n: int) -> String:
@@ -159,27 +183,45 @@ static func _mark(h: FightHud, which: int, c: Vector2, ink: Color) -> void:
 			h.draw_colored_polygon(star, ink)
 
 
+static var _seen_wave := 0 # (1.33.1) the wave the tally last showed, and when it turned over
+static var _flash_at := -10.0
+
+
 ## (1.33.0) The wave in red chalk over the points: tally marks up to five, then the number, as in the games it follows.
 static func _tally(z: Horde, h: FightHud) -> void:
-	var n := z.wave if z.rest == 0 else z.wave
+	var n := z.wave # (during the pause it is still the wave just won, flashing, as in the games: it turns over when the next starts)
 	if n <= 0:
 		return
 	var at := Vector2(h.PAD + 6, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0) - 58.0)
 	var ink := Color(0.72, 0.06, 0.04, 0.92) if z.boss == 0 else Color(0.95, 0.12, 0.08)
 	var t := Time.get_ticks_msec() * 0.001
+	if z.rest == 0 and n != _seen_wave: # (1.33.1) the new wave's mark comes in white hot and cools to chalk red
+		_flash_at = t if _seen_wave > 0 else -10.0
+		_seen_wave = n
+	var f := clampf(1.0 - (t - _flash_at) / 1.8, 0.0, 1.0)
 	if z.rest > 0: # (the pause: it pulses white and red)
 		ink = ink.lerp(Color(0.95, 0.9, 0.85), 0.5 + 0.5 * sin(t * 4.0))
+	elif f > 0.0:
+		ink = ink.lerp(Color(1.0, 0.96, 0.9), f * f)
+	var glow := Color(1.0, 0.18, 0.08, 0.45 * f)
 	if n <= 5:
 		for i in mini(n, 4):
 			var x := at.x + i * 16.0
 			var lean := sin(i * 7.3) * 3.0
+			if f > 0.0:
+				h.draw_line(Vector2(x + lean, at.y - 4), Vector2(x - lean, at.y + 50.0), glow, 6.0 + 14.0 * f)
 			h.draw_line(Vector2(x + lean, at.y), Vector2(x - lean, at.y + 46.0), Color(0, 0, 0, 0.5), 9.0)
 			h.draw_line(Vector2(x + lean, at.y), Vector2(x - lean, at.y + 46.0), ink, 6.0)
 		if n == 5:
+			if f > 0.0:
+				h.draw_line(Vector2(at.x - 10, at.y + 35), Vector2(at.x + 62, at.y + 9), glow, 6.0 + 14.0 * f)
 			h.draw_line(Vector2(at.x - 8, at.y + 34), Vector2(at.x + 60, at.y + 10), Color(0, 0, 0, 0.5), 9.0)
 			h.draw_line(Vector2(at.x - 8, at.y + 34), Vector2(at.x + 60, at.y + 10), ink, 6.0)
 	else:
-		h._text(at + Vector2(0, 46), str(n), 58, ink, 8, true)
+		var size := roundi(58.0 * (1.0 + 0.3 * f))
+		if f > 0.0:
+			h._text(at + Vector2(-2, 48), str(n), size + 4, glow, 0, true)
+		h._text(at + Vector2(0, 46), str(n), size, ink, 8, true)
 
 
 ## (1.33.0) The map's intro, as the games it follows open: its name, then where and when, then a line, typed one letter at a time.

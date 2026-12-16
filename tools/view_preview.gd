@@ -2,7 +2,7 @@ extends SceneTree
 ## Films the first-person gun and arms (scripts/view_gun.gd) by themselves: one picture per shot, in one go.
 ##   godot --path . --resolution 1600x900 --position 4000,4000 -s tools/view_preview.gd -- --out=C:/dir --shots=LIST
 ## LIST = name:gun:look:what:seconds, comma separated. gun ak|shotgun|sniper or any gun's number or sound name, look tee|tie|laststand,
-## what idle|aim|fire|reload|empty|work|draw|sprint|wall|inspect|watch|throw|walk|crouch  (seconds = how far into it)
+## what idle|aim|fire|reload|empty|work|draw|sprint|wall|inspect|watch|throw|drink|walk|crouch  (seconds = how far into it)
 ## --fov=80 the world's view, --light=day|dim|dark, --forged=N the forge's skin N on the guns
 
 const GUNS := ["ak", "shotgun", "sniper"]
@@ -156,6 +156,8 @@ func _pose(s: PackedStringArray) -> void:
 			g.inspect()
 		"throw":
 			g.throw()
+		"drink": # (1.33.1) a bottle from the machine (Zombies)
+			g.drink(Color(0.90, 0.18, 0.12))
 	var t := 0.0
 	while t < until:
 		g.frame(minf(STEP, until - t + 0.00001))

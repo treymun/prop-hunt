@@ -110,6 +110,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `double` | Double barrel shot (deep boom) | 1.15 s | no |
 | `double_distant` | Double barrel far away (low, through walls) | 1.30 s | no |
 | `drink` | Drinking a can from the machine | 2.48 s | no |
+| `burp` | A burp after a drink from a machine, heard by the one who drank (1.33.1, 3 takes) | 0.79 s | no |
 | `drum_in` | Automatic shotgun: a full drum locks in | 0.50 s | no |
 | `drum_out` | Automatic shotgun: the drum comes off | 0.45 s | no |
 | `dry` | Empty gun dry-fire click | 0.10 s | no |

@@ -248,6 +248,7 @@ const CATALOG := {
 	"denied": ["Not enough points", 0.58, false],
 	"chest": ["Weapon crate: lid creaks open, music box plays while the guns roll", 4.55, false],
 	"drink": ["Drinking a can from the machine", 2.48, false],
+	"burp": ["A burp after a drink from a machine, heard by the one who drank (1.33.1, 3 takes)", 0.79, false],
 	"upgrade": ["Workbench improving a gun (before the forge, 1.31.0)", 3.67, false],
 	"forge_in": ["The forge takes a gun in and hammers it (three blows: 2.0, 2.39, 2.97 s)", 4.56, false],
 	"forge_out": ["The forge gives the gun back, glowing", 2.0, false],
