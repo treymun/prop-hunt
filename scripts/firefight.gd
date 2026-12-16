@@ -494,7 +494,8 @@ func tick(delta: float) -> void:
 ## Health comes back when nothing has hit for a while.
 func _mend(p: Node, delta: float, now: int) -> void:
 	var how := int(game.rule("heal"))
-	var wait: float = MatchRules.HEAL_WAIT[how] * (PH.PERK_FRIEND_HEAL if Perks.has(p.perks, Perks.FRIEND) else 1.0)
+	var soon := how == 2 and mode == PH.Mode.ZOMBIES and horde.classic() # (1.35.1) Zombies, Classic: it comes back soon
+	var wait: float = (Horde.CLASSIC_HEAL_WAIT if soon else MatchRules.HEAL_WAIT[how]) * (PH.PERK_FRIEND_HEAL if Perks.has(p.perks, Perks.FRIEND) else 1.0)
 	var quick := 1.0
 	var medic := _medic_of(p)
 	if medic != null: # (a medic, or a friend near one)
@@ -735,7 +736,7 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			var dist := origin.distance_to(r["at"])
 			var s: Array = beasts.get_or_add(id, [0, false, r["at"]])
 			if r["head"] or not heads:
-				s[0] += roundi(Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun)) * float(g.get("dead", 1.0)))
+				s[0] += roundi(Arsenal.damage(gun, dist, r["head"], r["high"], horde.tall(id), p.is_better(gun)) * float(g.get("dead", 1.0)) * (Horde.hit_scale(gun, r["head"]) if horde.classic() else 1.0)) # (1.35.1)
 			s[1] = s[1] or r["head"]
 			what = "z"
 		elif r.has("thing"):
@@ -775,7 +776,7 @@ func _burst(p: Node, at: Vector3, gun: int, had: Array, dead: Array) -> void:
 		if d < float(b[0]) and game._blast_reaches(at, [middle, middle + Vector3.UP * 0.6, middle - Vector3.UP * 0.5], null):
 			hurt(q, p, roundi(lerpf(float(b[1]), float(b[2]), d / float(b[0])) * times), {"gun": gun, "dir": (middle - at).normalized(), "power": 0.8, "at": middle, "how": "blast", "far": p.global_position.distance_to(middle)})
 	if mode == PH.Mode.ZOMBIES:
-		horde.burst(at, p, float(b[0]), float(b[1]) * float(g.get("dead", 1.0)) * times, gun, dead)
+		horde.burst(at, p, float(b[0]), float(b[1]) * float(g.get("dead", 1.0)) * times * (Horde.hit_scale(gun, false) if horde.classic() else 1.0), gun, dead)
 
 
 ## Where the pellets of one shot go (the first one is dead on).
@@ -1270,6 +1271,9 @@ func _flyby(from: Vector3, to: Vector3) -> void:
 ## To who hit somebody. 0 hit, 1 the head, 2 that was it, 3 by the head.
 @rpc("authority", "call_local", "reliable")
 func _mark(kind: int) -> void:
+	if kind <= 1 and mode == PH.Mode.ZOMBIES and horde.classic(): # (1.35.1) Classic: a hit on the dead shows nothing, a faint tick
+		Sfx.play_ui(game, "hit", -17.0)
+		return
 	if game.hud:
 		game.hud.fight.mark(kind)
 	match kind:

@@ -69,14 +69,19 @@ const GAPS := [
 ]
 const LEAP_FAR := 6.5 # m the dead jump onto whatever somebody is hiding on...
 const LEAP_HIGH := 4.2 # ...and how high
+const CLIMB_FAR := 2.8 # (1.35.1) Classic: no leaps, they only climb up onto what somebody stands on, from this near...
+const CLIMB_HIGH := 1.9 # ...this high
 const SIZES := {CRATE: Vector3(1.36, 0.95, 0.78), BENCH: Vector3(1.8, 1.66, 0.86)} # (BENCH: the forge, 1.31.0)
 const PRICES := {0: 1400, 1: 1000, 2: 1600, 3: 300, 4: 800, 6: 1500, 9: 1500, 11: 1400, 12: 1600, 13: 900, 14: 1100, CRATE: 950, BENCH: 4000,
-	5: 1200, 15: 500} # (1.33.0: the carbine and the machine pistol hang on the new maps' walls)
+	5: 1200, 15: 500, # (1.33.0: the carbine and the machine pistol hang on the new maps' walls)
+	7: 2000} # (1.35.1: the machine gun hangs on Metro's and Harbor's walls and had no price)
 ## (1.32.0) every map's wall has a gun of its own: map -> {the gun of THINGS: the one that hangs there instead}. (The baked
 ## floor keeps where things hang; only what hangs there changes, so nothing has to be baked again.)
 const WALL := {0: {1: Arsenal.AUTOSHOT}, 1: {0: Arsenal.BULLPUP}, 2: {1: Arsenal.DOUBLE}, 3: {4: Arsenal.PDW}, 4: {2: Arsenal.MARKSMAN}, 5: {0: Arsenal.BATTLE}}
 const FORGED_ROUNDS := 2500 # (1.32.0) a forged gun's rounds, bought at the forge...
 const FORGED_ROUNDS_CRATE := 3000 # ...or a forged gun only the crate has
+const FORGE_CLASSIC := 5000 # (1.35.1) the Classic rules: what forging costs...
+const FORGED_ROUNDS_CLASSIC := 4500 # ...and a forged gun's rounds
 
 
 ## (1.33.0) The maps made for Zombies keep all of it in their own file, under "zombies" (a Dictionary with "start", "doors",

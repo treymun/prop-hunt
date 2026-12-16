@@ -18,9 +18,11 @@ const FORGE_PLATE := [Vector3(0.05, 1.24, -0.16), Vector2(0.48, 0.11)]
 const FORGE_ORBS := [Vector3(0.72, 1.565, -0.16), Vector3(-0.58, 1.545, -0.14)]
 const FORGE_HITS := [2.0, 2.39, 2.97] # s into its work: the hammer comes down (where forge_in has its three blows)
 const REACH := 1.95
-const BOON := 25.0 # s a present works
-const LIES := 26.0 # s it lies there
-const CHANCE := 0.035 # that one of them drops something
+const BOON := 25.0 # s a present works (1.35.1: BOON_CLASSIC in Classic)
+const LIES := 26.5 # s it lies there (1.35.1: was 26)
+const CHANCE := 0.035 # that one of them drops something (1.35.1: CHANCE_CLASSIC in Classic)
+const BOON_CLASSIC := 30.0
+const CHANCE_CLASSIC := 0.025
 const MOST_DROPS := 4 # in one wave
 
 enum {DOOR, GUN, BOX, BENCH, DRINK}
@@ -336,13 +338,13 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			var gun: int = p.weapon
 			if gun < 0:
 				return [0, "", false]
-			if p.is_better(gun) and not twice_forged(p, gun) and not HordePlan.kit(horde.fight.game.map_id).is_empty(): # (1.33.0) a second forging
+			if p.is_better(gun) and not twice_forged(p, gun) and not HordePlan.kit(horde.fight.game.map_id).is_empty() and not horde.classic(): # (1.33.0) a second forging (1.35.1: not in Classic)
 				return [TWICE, "Forge your %s again: rounds that shock" % Arsenal.forged_name(gun), true]
 			if p.is_better(gun): # (1.32.0) the forge sells a forged gun its rounds
 				var full: bool = p.spare_of(gun) >= Arsenal.spare(gun, true)
-				var cost := HordePlan.FORGED_ROUNDS if HordePlan.PRICES.has(gun) else HordePlan.FORGED_ROUNDS_CRATE
+				var cost := HordePlan.FORGED_ROUNDS_CLASSIC if horde.classic() else HordePlan.FORGED_ROUNDS if HordePlan.PRICES.has(gun) else HordePlan.FORGED_ROUNDS_CRATE
 				return [cost, "Rounds for your %s" % Arsenal.forged_name(gun) if not full else "Your pockets are full", not full]
-			return [HordePlan.PRICES[HordePlan.BENCH], "Forge your %s into the %s" % [Arsenal.gun_name(gun), Arsenal.forged_name(gun)], true]
+			return [HordePlan.FORGE_CLASSIC if horde.classic() else HordePlan.PRICES[HordePlan.BENCH], "Forge your %s into the %s" % [Arsenal.gun_name(gun), Arsenal.forged_name(gun)], true]
 		DRINK:
 			var n: int = int(_things[i][0]) - HordePlan.DRINK
 			if power == 0:
@@ -464,7 +466,7 @@ func _buy(kind: int, i: int) -> void:
 				power = 1
 				_powered.rpc(p.display_name)
 				print("[PH] horde: %s turns the power on" % p.display_name)
-			elif forge.is_empty() and p.weapon >= 0 and p.is_better(p.weapon) and not twice_forged(p, p.weapon) and not HordePlan.kit(horde.fight.game.map_id).is_empty():
+			elif forge.is_empty() and p.weapon >= 0 and p.is_better(p.weapon) and not twice_forged(p, p.weapon) and not HordePlan.kit(horde.fight.game.map_id).is_empty() and not horde.classic():
 				_twice[p.peer_id] = int(_twice.get(p.peer_id, 0)) | (1 << p.weapon) # (1.33.0) forged again: rounds that shock, and full
 				p.set_rounds(p.weapon, p.mag_full(p.weapon), Arsenal.spare(p.weapon, true))
 				_forged_twice.rpc_id(p.peer_id, p.weapon)
@@ -531,7 +533,7 @@ func _roll(p: Node) -> void:
 		var names := str(Net.args["box"]).split(",")
 		_box_turn += 1
 		gun = maxi(Arsenal.called(names[_box_turn % names.size()]), 0)
-	box = PackedInt32Array([p.peer_id, gun, int(randf() < 0.08 or Net.args.has("box-forged")), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work; --box-forged: always, a test hook)
+	box = PackedInt32Array([p.peer_id, gun, int((randf() < 0.08 and not horde.classic()) or Net.args.has("box-forged")), 0]) # (1.32.0: was 0.28; a forged gun is the forge's work; --box-forged: always, a test hook)
 
 
 ## (1.33.0) Server: the drink is gone (they went down): so is the gun on their back.
@@ -646,12 +648,14 @@ func give_gun(p: Node, gun: int, better: bool) -> void:
 func maybe_drop(at: Vector3, sure: bool, only := -1) -> void:
 	var want := sure or (Net.args.has("gifts") and randf() < 0.5) # test hook: --gifts
 	var luck: float = MatchRules.GIFT_LUCK[int(horde.fight.game.rule("gifts"))]
-	if luck <= 0.0 or (not want and (_made >= roundi(MOST_DROPS * luck) or randf() > CHANCE * luck)):
+	if luck <= 0.0 or (not want and (_made >= roundi(MOST_DROPS * luck) or randf() > (CHANCE_CLASSIC if horde.classic() else CHANCE) * luck)):
 		return
 	_made += 1
 	_gift_ids += 1
 	var kinds: int = GIFTS.size() if not HordePlan.kit(horde.fight.game.map_id).is_empty() else Gift.SALE # (1.33.0) the new ones on the new maps
 	var kind := randi() % kinds
+	if horde.classic(): # (1.35.1) all well again and the tip jar only from the quests and the bosses
+		kind = [Gift.AMMO, Gift.SKULL, Gift.MONEY, Gift.NUKE, Gift.BOARDS, Gift.SALE][randi() % 6]
 	if kind == Gift.NUKE and (sure or horde.beasts.size() < 4):
 		kind = Gift.AMMO
 	if only >= 0: # (1.32.0: the last of a frenzy always leaves full ammo)
@@ -672,11 +676,11 @@ func _unwrap(kind: int, by: Node) -> void:
 						p.set_rounds(g, maxi(p.mag_of(g), Arsenal.mag(g, p.is_better(g))) if not p.reloading else p.mag_of(g), Arsenal.spare(g, p.is_better(g)))
 				p.grenades_left = maxi(p.grenades_left, 3)
 		Gift.SKULL:
-			_insta_t = BOON
-			insta = int(BOON)
+			_insta_t = BOON_CLASSIC if horde.classic() else BOON
+			insta = int(_insta_t)
 		Gift.MONEY:
-			_twice_t = BOON
-			twice = int(BOON)
+			_twice_t = BOON_CLASSIC if horde.classic() else BOON
+			twice = int(_twice_t)
 		Gift.NUKE:
 			for z: Horde.Beast in horde.beasts.values():
 				if ZombieBody.is_boss(z.kind):

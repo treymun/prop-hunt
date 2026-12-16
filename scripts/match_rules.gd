@@ -23,6 +23,7 @@ const PACES := ["Slow", "Normal", "Fast"]
 const PACE := [0.72, 1.0, 1.25]
 const GIFTS := ["None", "Normal", "Many"]
 const GIFT_LUCK := [0.0, 1.0, 3.0]
+const STYLES := ["Classic", "Modern"] # (1.35.1) Zombies: as the old games play (the standard), or as 1.33 to 1.35 did (Horde.classic)
 
 ## Party presets (1.32.0): one press on the Match page sets the game, its rules (the rest back to the standard) and the world.
 const PRESETS := [
@@ -38,6 +39,10 @@ const PRESETS := [
 		"rules": {"guns": 5, "money": 400}, "world": {"low_gravity": false, "night": false}},
 	{"name": "Night of the hunt", "line": "Prop hunt at night: fakes cost hunters double, props sneak a bit faster", "mode": 0,
 		"rules": {"penalty": 200, "prop_speed": 110}, "world": {"low_gravity": false, "night": true}},
+	{"name": "Zombies: Classic", "line": "Zombies as the old games played: two claws and you are down, they trail you in a crowd, rounds keep growing", "mode": 5,
+		"rules": {}, "world": {"low_gravity": false}}, # (1.35.1: the standard)
+	{"name": "Zombies: Modern", "line": "Zombies as up to 1.35: they surround you and leap, a counter, the pickup, more points", "mode": 5,
+		"rules": {"style": 1, "rest": 8, "bleed": 35, "exfil": true, "counter": true}, "world": {"low_gravity": false}},
 ]
 
 static var _all: Array = [] # mode -> its rules, in the order the menu shows them
@@ -107,12 +112,14 @@ static func _make() -> void:
 		[_num("goal", "Rounds to win", BombFight.GOAL, 1, 10, 1), _num("swap", "Rounds until the sides change", BombFight.SWAP, 1, 10, 1),
 			_num("time", "Time for a round", BombFight.TIME, 40, 300, 10, " s"), _num("fuse", "The bomb goes off after", BombFight.FUSE, 15, 90, 5, " s"),
 			_num("plant", "Planting it takes", BombFight.ARM, 1, 10, 0.2, " s"), _num("defuse", "Defusing it takes", BombFight.CUT, 1, 15, 0.5, " s")] + bought + friends,
-		[_pick("level", "Difficulty", 1, LEVELS), _num("start", "First wave", 1, 1, 30, 1), _num("last", "Waves to survive", 0, 0, 50, 1, "", "as many as you can"),
+		[_pick("style", "How it plays (maps made for Zombies)", 0, STYLES), # (1.35.1)
+			_pick("level", "Difficulty", 1, LEVELS), _num("start", "First round", 1, 1, 30, 1), _num("last", "Rounds to survive", 0, 0, 50, 1, "", "as many as you can"),
 			_num("many", "How many there are", 100, 50, 200, 10, " %"), _pick("pace", "How fast they are", 1, PACES),
-			_yes("brutes", "A big one every fifth wave", true), _num("rest", "Pause between two waves", Horde.BREAK, 3, 60, 1, " s"),
+			_yes("brutes", "Bosses and big ones", true), _num("rest", "Pause between two rounds", Horde.BREAK, 3, 60, 1, " s"),
 			_num("cash", "Points to start with", Horde.START_CASH, 0, 20000, 500), _num("pay", "Points for hits and kills", 100, 50, 300, 25, " %"),
 			_yes("doors", "Every way is open from the start"), _pick("gifts", "Presents", 1, GIFTS), _num("drinks", "Drinks one can hold at once", 4, 0, 6, 1, "", "none"),
-			_num("bleed", "Time to help somebody up", Horde.BLEED, 10, 90, 5, " s"), _yes("power", "The power is on from the start")] + shared,
+			_num("bleed", "Time to help somebody up", Horde.BLEED, 10, 90, 5, " s"), _yes("power", "The power is on from the start"),
+			_yes("exfil", "Classic: a pickup now and then, to get out"), _yes("counter", "Classic: show how many are left")] + shared, # (1.35.1; always in Modern)
 	]
 	for list: Array in _all:
 		var d := {}

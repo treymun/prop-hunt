@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 		elif now > _last:
 			var why := ""
 			if game.gunning():
-				why = "Wave" if int(game.fight.mode) == PH.Mode.ZOMBIES else ("Kill" if int(me.finds) > _kills else "Assist")
+				why = "Round" if int(game.fight.mode) == PH.Mode.ZOMBIES else ("Kill" if int(me.finds) > _kills else "Assist")
 			_kills = int(me.finds)
 			var got := mini(now - _last, maxi(1000 - Progress.XP_PLAYED - Progress.XP_WON - _round, 0)) # (game.gd gives at most 1000 for a round)
 			_last = now

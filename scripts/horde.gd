@@ -7,7 +7,7 @@ extends Node3D
 const STEP := 1.0 / 30.0
 const SNAP := 1.0 / 15.0 # s between two snapshots...
 const DELAY := 130 # ...and ms the screens are behind them
-const BREAK := 8.0 # s between two waves
+const BREAK := 10.0 # s between two rounds (1.35.1: was 8; the round's stings fill it)
 const MOST := 24 # at once
 const MOST_BIG := 28 # (1.32.0) at once for 5 to 8 friends
 const EXFIL_WAVES := [10, 15, 20, 25] # (1.33.0: and 25) (1.32.0) after these the pickup comes, in an endless game...
@@ -41,7 +41,7 @@ const CHARGE_SPEED := 9.2
 const LEAP_WAIT := 0.9 # s they stand below first
 const DIG_WAIT := 2.6 # s, and when they cannot jump there either they dig themselves in and come out beside you
 
-const BLEED := 35.0 # s on the floor until it is over
+const BLEED := 30.0 # s on the floor until it is over (1.35.1: was 35)
 const HELP := 3.2 # s to get somebody up...
 const HELP_FAST := 1.6 # ...with Buddy Juice
 const HELP_REACH := 1.9
@@ -62,6 +62,16 @@ const LANE_FULL := 7.0 # ...all of it from this far
 const WRAP := 3.6 # (1.33.0) m: this close, one with another in front of it goes round to their open side (they surround)
 const LOST_FAR := 30.0 # (1.33.0) m: one this far from everybody and seen by nobody comes in again by a window near them (was 46)
 const SHATTER_NEAR := 3.0 # (1.33.0) m: a frozen one this near a breaking one breaks too (Absolute Zero)
+## (1.35.1) The Classic rules (the standard on the maps made for Zombies) play as the games this follows: how many come in rounds 1
+## to 9 for one to four players (later: CLASSIC_SOLO / CLASSIC_MORE a round squared), what a claw takes, how soon health comes back.
+const PER_ROUND := [[6, 8, 13, 18, 24, 27, 28, 28, 29], [7, 9, 15, 21, 27, 31, 32, 33, 34], [9, 10, 18, 25, 32, 38, 40, 43, 45], [10, 12, 21, 29, 37, 45, 49, 52, 56]]
+const CLASSIC_SOLO := 0.09
+const CLASSIC_MORE := 0.18 # (times the others)
+const CLASSIC_CLAWS := 50 # two of them and you are down (100 health)...
+const CLASSIC_HEAL_WAIT := 2.4 # ...but it comes back soon
+const CLASSIC_LANE := 0.22 # m beside its way at most: a crowd that trails you, not a pack that cuts you off
+const CLASSIC_SLOW := 0.8 # a hit only makes one flinch
+const CLASSIC_BOSS := 3.5 # a boss's health (on the 1.35 curve) for the guns' Classic damage (Horde.hit_scale)
 
 
 class Beast:
@@ -300,7 +310,7 @@ func _come_in(everybody: bool) -> void:
 		if fresh:
 			fight._equip(p, randi() % PropLibrary.HUNTER_MODELS.size())
 			p.side = PH.RED
-			p.cash = int(fight.game.rule("cash")) + 150 * wave
+			p.cash = int(fight.game.rule("cash")) + (150 * wave if not classic() else mini(50 * wave, 500)) # (1.35.1: Classic, a little more than the start)
 		_enter(p, _near_friends(p))
 		print("[PH] horde: %s comes in" % p.display_name)
 
@@ -401,6 +411,8 @@ func _look_at_areas() -> void:
 func _count(n: int) -> int:
 	var many := _folks().size()
 	var share := float(fight.game.rule("many")) / 100.0
+	if classic():
+		return maxi(roundi(classic_count(n, many) * share), 3)
 	return maxi(roundi(clampi(roundi((5.0 + 2.6 * n) * (1.0 + 0.55 * (many - 1))), 5, 70 if many <= 4 else 110) * share), 3) # (1.32.0: 110 for 5 to 8)
 
 
@@ -408,9 +420,50 @@ static func health_in(n: int) -> int:
 	return roundi(90.0 + 45.0 * (n - 1)) if n <= 9 else roundi(450.0 * pow(1.09, n - 9))
 
 
+## (1.35.1) Classic: 150 in round 1, 100 more each round up to 950 in round 9, then a tenth more each round.
+static func health_classic(n: int) -> int:
+	return 150 + 100 * (maxi(n, 1) - 1) if n <= 9 else roundi(950.0 * pow(1.1, n - 9))
+
+
+## (1.35.1) Classic: how many come in a round. Five to eight go on from the numbers of four by the same rule; the most there ever is
+## stays what it was for them.
+static func classic_count(n: int, many: int) -> int:
+	many = clampi(many, 1, 8)
+	n = maxi(n, 1)
+	if n <= 9:
+		var four: int = PER_ROUND[3][n - 1]
+		if many <= 4:
+			return PER_ROUND[many - 1][n - 1]
+		return mini(four + (many - 4) * (four - int(PER_ROUND[2][n - 1])), 110)
+	if many == 1:
+		return 24 + floori(CLASSIC_SOLO * n * n)
+	return mini(24 + floori((many - 1) * CLASSIC_MORE * n * n), 110 if many > 4 else 1000)
+
+
+## (1.35.1) The Classic rules: the standard, on the maps made for Zombies (the six first maps and "Modern" play by the rules of 1.33 to
+## 1.35). Every screen knows (the rules are synced).
+func classic() -> bool:
+	return int(fight.game.rule("style")) == 0 and not HordePlan.kit(fight.game.map_id).is_empty()
+
+
+## (1.35.1) Classic: what a shot does to the dead, as a share of what the gun does to people, so that it takes about as many shots as
+## in the games this follows (the pistol 5 to the body or 2 to the head in round 1, a wall gun about 4 times what the pistol does).
+## 1.0 = as before.
+static func hit_scale(gun: int, head: bool) -> float:
+	var k: float = float(CLASSIC_HITS.get(gun, 1.0))
+	if head and gun >= 0 and gun < Arsenal.COUNT and not Arsenal.wonder(gun) and gun != Arsenal.RAYGUN: # (a head shot is worth it)
+		k *= maxf(1.0, 2.5 / float(Arsenal.of(gun)["head"]))
+	return k
+
+
+const CLASSIC_HITS := {Arsenal.PISTOL: 1.0, Arsenal.MPISTOL: 3.0, Arsenal.SMG: 4.5, Arsenal.PDW: 4.7, Arsenal.CARBINE: 4.5, Arsenal.BULLPUP: 4.8,
+	Arsenal.AK: 4.0, Arsenal.BATTLE: 3.1, Arsenal.LMG: 3.9, Arsenal.MARKSMAN: 3.5, Arsenal.SNIPER: 5.0, Arsenal.MAGNUM: 3.0, Arsenal.CANNON: 3.0,
+	Arsenal.SHOTGUN: 6.0, Arsenal.AUTOSHOT: 5.0, Arsenal.DOUBLE: 6.0, Arsenal.RAYGUN: 1.25, Arsenal.COIL: 2.2, Arsenal.CRYO: 2.2, Arsenal.TIDE: 2.2}
+
+
 ## ...as hard as they want it.
 func _tough() -> int:
-	return maxi(roundi(health_in(wave) * MatchRules.LEVEL_HEALTH[int(fight.game.rule("level"))]), 1)
+	return maxi(roundi((health_classic(wave) if classic() else health_in(wave)) * MatchRules.LEVEL_HEALTH[int(fight.game.rule("level"))]), 1)
 
 
 ## What a blow takes.
@@ -475,14 +528,15 @@ func _end_wave() -> void:
 		if p.alive:
 			p.grenades_left = mini(p.grenades_left + 2, 4)
 			_pistol_rounds(p)
-			_pay(p, 50)
+			if not classic(): # (1.35.1: no points for a round in Classic)
+				_pay(p, 50)
 	if int(fight.game.rule("last")) > 0 and lasted() >= int(fight.game.rule("last")):
 		_made_it = true
 		fight.finish(PH.RED, 0)
 		return
 	_wave_off.rpc()
 	_come_in(true)
-	if wave in EXFIL_WAVES and int(fight.game.rule("last")) == 0 and not standing().is_empty(): # (1.32.0) a way out, if they want it
+	if wave in EXFIL_WAVES and int(fight.game.rule("last")) == 0 and not standing().is_empty() and (not classic() or bool(fight.game.rule("exfil"))): # (1.32.0) a way out, if they want it (1.35.1: in Classic only by the rule)
 		way_out = 1
 		_rest_t = maxf(_rest_t, EXFIL_BREAK)
 		rest = ceili(_rest_t)
@@ -557,9 +611,14 @@ func _spawn(delta: float) -> void:
 	_quiet += delta
 	_next -= delta
 	var many := maxi(_folks().size(), 1)
-	if _coming.is_empty() or _next > 0.0 or beasts.size() >= mini(MOST if many <= 4 else MOST_BIG, 7 + 4 * many + wave):
+	var bo := classic()
+	var most := MOST if many <= 4 else MOST_BIG
+	if _coming.is_empty() or _next > 0.0 or beasts.size() >= (most if bo else mini(most, 7 + 4 * many + wave)): # (1.35.1: Classic, all of them from round 1)
 		return
-	_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 or quest.defending() else 1.0)
+	if bo: # (1.35.1) as in the games this follows: 2 s, a twentieth less each round, never under 0.1 s, the same for any number of players
+		_next = maxf(0.1, 2.0 * pow(0.95, wave - 1)) * randf_range(0.85, 1.15) * (0.6 if frenzy or hold > 0 or quest.defending() else 1.0)
+	else:
+		_next = maxf(0.28, 2.0 - 0.12 * wave) / sqrt(many) * randf_range(0.7, 1.3) * (0.6 if frenzy or hold > 0 or quest.defending() else 1.0)
 	if HordePlan.windowed(fight.game.map_id): # (1.33.0) from outside, through a window
 		var people := standing() if not standing().is_empty() else _folks()
 		var w := windows.pick(_areas, people)
@@ -622,7 +681,8 @@ func _add(kind: int, at: Vector3) -> Beast:
 	_ids = _ids % 60000 + 1
 	z.id = _ids
 	z.kind = kind
-	z.lane = randf_range(-LANE, LANE) if not ZombieBody.is_boss(kind) else 0.0
+	var lane := CLASSIC_LANE if classic() else LANE
+	z.lane = randf_range(-lane, lane) if not ZombieBody.is_boss(kind) else 0.0
 	z.size = ZombieBody.size_of(kind, z.id)
 	var hp := _tough()
 	match kind:
@@ -636,7 +696,9 @@ func _add(kind: int, at: Vector3) -> Beast:
 	if ZombieBody.ROLE[kind] == ZombieBody.Role.SPECIAL: # (1.33.0) quick and few hits
 		hp = roundi(hp * 0.6)
 	elif ZombieBody.is_boss(kind) and kind != ZombieBody.K.BRUTE: # (1.33.0) a map's boss: armour first, the weak spot always
-		hp = roundi((1400.0 + hp * 5.0) * (0.55 + 0.45 * _folks().size()) * (1.0 + 0.04 * maxi(wave - 8, 0)))
+		if classic(): # (1.35.1) on the curve it had: the guns do more to the dead in Classic
+			hp = roundi(health_in(wave) * MatchRules.LEVEL_HEALTH[int(fight.game.rule("level"))])
+		hp = roundi((1400.0 + hp * 5.0) * (0.55 + 0.45 * _folks().size()) * (1.0 + 0.04 * maxi(wave - 8, 0)) * (CLASSIC_BOSS if classic() else 1.0))
 		z.armour = roundi(hp * 0.4)
 		boss = 100
 	z.hp = hp
@@ -658,6 +720,9 @@ func _pace_of(kind: int) -> float:
 		return randf_range(5.6, 6.4)
 	if ZombieBody.is_boss(kind):
 		return 2.7
+	if classic(): # (1.35.1) round 1 walks; from round 2 some run, from round 5 or 6 some sprint, and by round 9 or so all of them
+		var roll := randf_range(wave * 8.0, wave * 8.0 + 35.0) if wave > 1 else 0.0
+		return randf_range(1.7, 2.3) if roll < 35.0 else randf_range(3.3, 4.3) if roll < 70.0 else randf_range(5.0, 5.9)
 	var r := randf()
 	if r < clampf((wave - 5) / 9.0, 0.0, 0.8):
 		return randf_range(5.0, 5.9)
@@ -785,7 +850,7 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 			if not z.landed and z.t >= CLAW_AT:
 				z.landed = true
 				if p != null and flat < CLAW_FAR and to.y < 2.2 and to.y > -1.3 and _free_way(space, z, p):
-					var dmg := 35 if z.kind != ZombieBody.K.RUNNER else 24
+					var dmg := (CLASSIC_CLAWS if classic() else 35) if z.kind != ZombieBody.K.RUNNER else 24 # (1.35.1: Classic, two claws)
 					dmg = quest.shield_takes(p, z.at, dmg) # (1.33.0) a shield on the back takes what comes from behind
 					if dmg > 0:
 						fight.hurt(p, null, _claws(dmg), {"dir": to.normalized(), "how": "claw", "gun": -1})
@@ -874,7 +939,7 @@ func _live(z: Beast, dt: float, nav: RID, space: PhysicsDirectSpaceState3D, peop
 		dir = to
 	dir.y = 0.0
 	dir = dir.normalized()
-	if p != null and z.state == WALK and flat < WRAP and flat > float(WIDE[z.kind]) + 0.6 and not ZombieBody.is_boss(z.kind):
+	if p != null and z.state == WALK and flat < WRAP and flat > float(WIDE[z.kind]) + 0.6 and not ZombieBody.is_boss(z.kind) and not classic(): # (1.35.1: Classic, they trail you)
 		dir = _wrap(z, dir, to, flat)
 	if z.state == WALK:
 		_turn(z, dir if flat > 1.8 or p == null else to, dt, 7.0)
@@ -917,7 +982,7 @@ func _speed(z: Beast) -> float:
 	elif beasts.size() <= 3 and _coming.is_empty() and _quiet > 18.0: # (the last ones do not keep everybody waiting)
 		v = maxf(v, 4.4)
 	if z.slow > 0.0:
-		v *= 0.45
+		v *= CLASSIC_SLOW if classic() else 0.45
 	return v
 
 
@@ -968,7 +1033,8 @@ func _out_of_reach(z: Beast, p: Node) -> bool:
 
 ## Then it jumps up there (or down again).
 func _leap(z: Beast, p: Node, to: Vector3, flat: float, space: PhysicsDirectSpaceState3D) -> bool:
-	if flat > HordePlan.LEAP_FAR or to.y > HordePlan.LEAP_HIGH or z.slow > 0.0:
+	var bo := classic() # (1.35.1) Classic: no leaps across a room, only up onto what somebody stands on
+	if flat > (HordePlan.CLIMB_FAR if bo else HordePlan.LEAP_FAR) or to.y > (HordePlan.CLIMB_HIGH if bo else HordePlan.LEAP_HIGH) or z.slow > 0.0:
 		return false
 	var feet: Vector3 = p.global_position
 	if _at_them(z, feet) >= 3:
@@ -1270,7 +1336,7 @@ func hurt(id: int, by: Node, dmg: int, head: bool, _at: Vector3, dir: Vector3, p
 			_armour_off.rpc(z.id)
 	z.hp -= dmg
 	if not big:
-		z.slow = 0.22
+		z.slow = 0.22 if not classic() else 0.12
 	if gun >= 0 and shop.twice_forged(by, gun) and randf() < 0.12: # (1.33.0) a gun forged twice: its rounds shock the ones around
 		_chain(z, by)
 	if z.hp > 0:
@@ -1719,6 +1785,8 @@ func knocked(p: Node) -> void:
 		_second[p.peer_id] = true
 	_down[p.peer_id] = {"left": float(fight.game.rule("bleed")), "share": 0.0, "by": 0, "own": own, "guns": [p.gun_a, p.gun_b, p.mag_a, p.spare_a, p.mag_b, p.spare_b, p.weapon]}
 	p.deaths += 1
+	if classic(): # (1.35.1) a little of your points goes with you
+		p.cash = roundi(p.cash * 0.95)
 	p.perks = 0
 	shop.drop_third(p) # (1.33.0) Third Hand Tonic's gun goes with the drink
 	p.max_health = int(fight.game.rule("health"))
@@ -1823,7 +1891,7 @@ func _bleed_out(p: Node) -> void:
 	p.down = false
 	p.health = 0
 	p.alive = false
-	p.cash = roundi(p.cash * (0.5 if wave < 10 else 0.7)) # (1.32.0: late in the game one bad wave costs less)
+	p.cash = roundi(p.cash * (0.9 if classic() else 0.5 if wave < 10 else 0.7)) # (1.32.0: late in the game one bad wave costs less; 1.35.1: Classic, a tenth)
 	_gone.rpc(p.peer_id, p.global_position)
 	print("[PH] horde: %s has bled out" % p.display_name)
 
@@ -1845,7 +1913,7 @@ func record() -> String:
 			Settings.save()
 		return "" if was == 0 else ", your best on %s yet" % MapBuilder.map_name(id)
 	if wave <= Settings.best_wave:
-		return ". Your best is wave %d" % Settings.best_wave
+		return ". Your best is round %d" % Settings.best_wave
 	var first := Settings.best_wave == 0
 	Settings.best_wave = wave
 	if not Net.args.has("name"):
@@ -1855,8 +1923,8 @@ func record() -> String:
 
 func result() -> String:
 	if _escaped:
-		return "You got out after wave %d!" % wave
-	return "You survived %s" % ("all %d waves" % lasted() if lasted() > 1 else "the wave") if _made_it else "You made it to wave %d" % maxi(wave, 1)
+		return "You got out after round %d!" % wave
+	return "You survived %s" % ("all %d rounds" % lasted() if lasted() > 1 else "the round") if _made_it else "You made it to round %d" % maxi(wave, 1)
 
 
 func stats(s: Array) -> Array:
@@ -2076,15 +2144,15 @@ func _wave_on(n: int, big: bool) -> void:
 		if cam0 != null:
 			MapRooms.haunt(cam0.global_position, 3.0)
 		if fight.game.hud:
-			fight.game.hud.fight.banner("Wave %d: %s is coming" % [n, str(k.get("boss_name", "something big"))], UiTheme.RED)
+			fight.game.hud.fight.banner("Round %d: %s is coming" % [n, str(k.get("boss_name", "something big"))], UiTheme.RED)
 		return
 	if big: # (1.33.0: the Zombies announcer keeps quiet at a new wave; the round sting says it)
 		Sfx.play_voice(fight.game, "vo_zz_boss", 1.3)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		MapRooms.haunt(cam.global_position, 2.6 if big else 1.4)
-	if fight.game.hud:
-		fight.game.hud.fight.banner("Wave %d" % n if not big else "Wave %d: something big is coming" % n, UiTheme.RED)
+	if fight.game.hud and not classic(): # (1.35.1: Classic, the chalk and the sting say it)
+		fight.game.hud.fight.banner("Round %d" % n if not big else "Round %d: something big is coming" % n, UiTheme.RED)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -2319,8 +2387,21 @@ func _sounds(delta: float) -> void:
 				Sfx.play_at(fight.game, "z_scream", s.at + Vector3.UP * 1.5, randf_range(-6.0, -2.0), 6.0, true)
 			else:
 				Sfx.play_at(fight.game, "z_snarl" if fast else "z_groan", s.at + Vector3.UP * 1.5, randf_range(-5.0, 0.0), 5.0, true)
+	var crowd := 0 # (1.35.1) their feet: the more of them near, the louder they come
 	for s: Seen in seen.values():
-		if not ZombieBody.is_boss(s.kind) or s.up < 1.0:
+		crowd += int(s.up >= 1.0 and s.at.distance_to(eye) < 10.0)
+	var loud := -17.0 + minf(crowd, 12.0) * 0.7
+	for s: Seen in seen.values():
+		if s.up < 1.0:
+			continue
+		if not ZombieBody.is_boss(s.kind):
+			var v := s.vel.length()
+			if v < 0.4 or s.at.distance_to(eye) > 9.0:
+				continue
+			s.foot += v * delta
+			if s.foot > (0.62 if v < 3.0 else 0.9):
+				s.foot = 0.0
+				Sfx.play_at(fight.game, "scrape" if v < 3.0 else "step", s.at, loud + randf_range(-2.0, 1.0), 4.0, true) # (the slow ones drag their feet)
 			continue
 		s.foot += s.vel.length() * delta
 		if s.foot > 1.35:
@@ -2418,7 +2499,7 @@ func signs(_me: Node) -> Array:
 		if p != null and p != fight.game.local_player():
 			out.append({"at": p.global_position + Vector3.UP * 1.3, "text": p.display_name, "color": UiTheme.RED, "letter": "+", "busy": laid[i + 1] < 15, "share": laid[i + 2] / 100.0,
 				"sub": "down, %d s" % laid[i + 1] if laid[i + 3] == 0 else "getting up"})
-	if _few_t > 7.0:
+	if _few_t > 7.0 and (not classic() or bool(fight.game.rule("counter"))): # (1.35.1: Classic, only by the rule)
 		for s: Seen in seen.values():
 			if not ZombieBody.is_boss(s.kind):
 				out.append({"at": s.at + Vector3.UP * 2.1, "text": "The last one" if left == 1 else "One of the last", "color": Color(0.36, 0.5, 0.16), "letter": "Z", "sub": ""})
@@ -2457,11 +2538,11 @@ func _frenzy_on(n: int) -> void:
 		var line := "vo_zz_special_%s" % k.get("key", "")
 		Sfx.play_voice(fight.game, line, 0.9)
 		if fight.game.hud:
-			fight.game.hud.fight.banner("Wave %d: %s" % [n, str(k.get("special_name", "a special round"))], k.get("special_light", Color(1.0, 0.55, 0.15)))
+			fight.game.hud.fight.banner("Round %d: %s" % [n, str(k.get("special_name", "a special round"))], k.get("special_light", Color(1.0, 0.55, 0.15)))
 		return
 	Sfx.play_voice(fight.game, "vo_frenzy", 0.9)
 	if fight.game.hud:
-		fight.game.hud.fight.banner("Wave %d: frenzy! Only the fast ones" % n, Color(1.0, 0.55, 0.15))
+		fight.game.hud.fight.banner("Round %d: frenzy! Only the fast ones" % n, Color(1.0, 0.55, 0.15))
 
 
 @rpc("authority", "call_local", "reliable")

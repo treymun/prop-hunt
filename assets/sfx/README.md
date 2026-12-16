@@ -487,6 +487,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `zipline` | Zombies (1.33.0), Harbor: the pulley lift running along its cable | 3.95 s | no |
 | `zombies_loop` | Music of Zombies while a wave is on | 50.00 s | **yes** |
 | `zombies_over` | Zombies (1.33.0): music box sting when the game is lost | 12.00 s | no |
+| `zz_breath_loop` | Zombies, Classic (1.35.1): heavy, ragged breathing when health is low | 12.54 s | **yes** |
 
 Notes:
 - `taunt` is a compatibility alias of `taunt0`; `taunt0` .. `taunt5` are the six taunt keys.

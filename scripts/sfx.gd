@@ -356,6 +356,7 @@ const CATALOG := {
 	"vo_zz_lock": ["Zombies announcer (1.33.0), a boss locked a machine: \"Pay... or go without.\"", 4.40, false],
 	"vo_zz_over": ["Zombies announcer (1.33.0), the game is lost: \"Game over.\"", 3.43, false],
 	"plank_tear": ["Zombies (1.33.0): a zombie rips a plank off a window", 1.20, false],
+	"zz_breath_loop": ["Zombies, Classic (1.35.1): heavy, ragged breathing when health is low", 12.54, true],
 	"plank_fix": ["Zombies (1.33.0): a plank nailed back across a window", 0.75, false],
 	"z_limb": ["Zombies (1.33.0): an arm or the legs blown off a zombie", 1.10, false],
 	"z_armour": ["Zombies (1.33.0): a boss's armour breaks off", 2.35, false],

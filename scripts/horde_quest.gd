@@ -765,14 +765,14 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 				if get_at(S_TURRET) > 0:
 					return [0, "The %s is firing: %d s" % [b["name"], get_at(S_TURRET)], false]
 				if get_at(S_TURRET_BY) == -1:
-					return [0, "The %s is recharging: next wave" % b["name"], false]
+					return [0, "The %s is recharging: next round" % b["name"], false]
 				if get_at(S_TURRET_BY) != 0:
 					return [0, "Somebody carries the %s" % b["name"], false]
 				return [0, "Take the %s" % b["name"], true]
 			if shield_of(p) > 0:
 				return [0, "You carry the %s" % b["name"], false]
 			if int(_broke.get(p.peer_id, -1)) == horde.wave and multiplayer.is_server():
-				return [0, "Your shield broke: another after this wave", false]
+				return [0, "Your shield broke: another after this round", false]
 			return [0, "Take the %s" % b["name"], true]
 		TRAP:
 			var t: Dictionary = k["traps"][i]
@@ -847,7 +847,7 @@ func _offer(p: Node, kind: int, i: int) -> Array:
 			if not power:
 				return [0, "%s: no power yet" % q["name"], false]
 			if horde.rest > 0:
-				return [0, "%s: wait for the next wave" % q["name"], false]
+				return [0, "%s: wait for the next round" % q["name"], false]
 			return [0, str(q.get("use", "Ring the handbells: begin %s" % str(q["name"]).to_lower())), true]
 	return [0, "", false]
 

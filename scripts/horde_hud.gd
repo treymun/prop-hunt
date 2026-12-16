@@ -13,6 +13,7 @@ static var _ms := 0
 static var _fall := 0.0 # 0..1: the red around the picture
 static var intro_at := -1 # (1.33.0) ms when the map's intro starts typing (-1 = none)
 const INTRO_CPS := 26.0 # letters a second (the typing sound lasts as long)
+static var _breath: AudioStreamPlayer # (1.35.1) Classic: heavy breathing when there is little health left
 
 
 static func draw(z: Horde, h: FightHud, me: Node) -> void:
@@ -20,6 +21,7 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 	var dt := clampf((now - _ms) / 1000.0, 0.0, 0.1)
 	_ms = now
 	_fall = move_toward(_fall, 1.0 if me.down and me.alive else 0.0, dt * 2.5)
+	_breathe(h, me, z.classic() and me.alive and not me.down and me.health < me.max_health * 0.4, dt)
 	if _fall > 0.0:
 		_red_edge(h, _fall)
 	if z.fight.game.phase == PH.Phase.HUNTING:
@@ -27,8 +29,8 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 	_boons(z, h)
 	_others(z, h, me)
 	if me.alive:
-		_money(h, me, dt, z.wave > 0)
-		_drinks(h, me)
+		_money(h, me, dt, z.wave > 0, z.classic())
+		_drinks(h, me, z.classic())
 		if not HordePlan.kit(z.fight.game.map_id).is_empty(): # (1.33.0) the maps made for it
 			_tally(z, h)
 			_quest(z, h, me)
@@ -38,18 +40,42 @@ static func draw(z: Horde, h: FightHud, me: Node) -> void:
 		_lying(z, h, me)
 
 
+## (1.35.1) Classic: the breathing comes in when health is low and fades out as it comes back.
+static func _breathe(h: FightHud, me: Node, low: bool, dt: float) -> void:
+	if _breath == null or not is_instance_valid(_breath):
+		if not low:
+			return
+		_breath = AudioStreamPlayer.new()
+		_breath.stream = Sfx.stream("zz_breath_loop")
+		_breath.bus = Sfx.bus("Effects")
+		_breath.volume_db = -40.0
+		h.add_child(_breath)
+	var want := lerpf(-6.0, -1.0, clampf(1.0 - float(me.health) / maxf(me.max_health * 0.4, 1.0), 0.0, 1.0)) if low else -40.0
+	_breath.volume_db = move_toward(_breath.volume_db, want, dt * (30.0 if low else 18.0))
+	if low and not _breath.playing:
+		_breath.play()
+	elif not low and _breath.playing and _breath.volume_db <= -39.0:
+		_breath.stop()
+
+
 static func _wave(z: Horde, h: FightHud) -> void:
 	var mid := h.size.x * 0.5
 	var card := Rect2(mid - 130, 16, 260, 62)
-	h.draw_style_box(h._paper, card)
-	if z.hold > 0: # (1.32.0) at the pickup
+	var bare := z.classic() and z.hold == 0 # (1.35.1) Classic: no card at the top, the round is the chalk in the corner
+	if bare:
+		card.position.y = -40.0 # (only the big one's bar, high up)
+	else:
+		h.draw_style_box(h._paper, card)
+	if bare:
+		pass
+	elif z.hold > 0: # (1.32.0) at the pickup
 		h._text(Vector2(mid, 46), "Hold out!", 27, UiTheme.RED, 0, true, 1)
 		h._text(Vector2(mid, 68), "the pickup comes in %d s" % z.hold, 18, UiTheme.RED if z.hold <= 10 else UiTheme.INK_SOFT, 0, false, 1)
 	elif z.rest > 0:
-		h._text(Vector2(mid, 46), "Wave %d" % (z.wave + 1), 27, UiTheme.INK, 0, true, 1)
+		h._text(Vector2(mid, 46), "Round %d" % (z.wave + 1), 27, UiTheme.INK, 0, true, 1)
 		h._text(Vector2(mid, 68), ("starts in %d s" if z.way_out == 0 else "or the pickup: %d s") % z.rest, 18, UiTheme.RED if z.rest <= 3 else UiTheme.INK_SOFT, 0, false, 1)
 	else:
-		h._text(Vector2(mid, 46), "Wave %d" % z.wave if not z.frenzy else "Wave %d: frenzy" % z.wave, 27, UiTheme.RED if z.boss > 0 or z.frenzy else UiTheme.INK, 0, true, 1)
+		h._text(Vector2(mid, 46), "Round %d" % z.wave if not z.frenzy else "Round %d: frenzy" % z.wave, 27, UiTheme.RED if z.boss > 0 or z.frenzy else UiTheme.INK, 0, true, 1)
 		h._text(Vector2(mid, 68), "%d left" % z.left, 18, UiTheme.INK_SOFT, 0, false, 1)
 	if z.boss > 0:
 		var r := Rect2(mid - 210, card.end.y + 26, 420, 14)
@@ -61,7 +87,7 @@ static func _wave(z: Horde, h: FightHud) -> void:
 			h.draw_line(r.position + Vector2(r.size.x * i / 10.0, 0), r.position + Vector2(r.size.x * i / 10.0, r.size.y), Color(0, 0, 0, 0.35), 1.0)
 
 
-## The presents that still work, under the wave.
+## The presents that still work, under the round.
 static func _boons(z: Horde, h: FightHud) -> void:
 	var list := []
 	if z.shop.insta > 0:
@@ -72,7 +98,7 @@ static func _boons(z: Horde, h: FightHud) -> void:
 		list.append(["Clearance sale", z.shop.sale])
 	if list.is_empty():
 		return
-	var y := 92.0 + (44.0 if z.boss > 0 else 0.0)
+	var y := (92.0 if not z.classic() or z.hold > 0 else 36.0) + (44.0 if z.boss > 0 else 0.0)
 	var w := 0.0
 	for b: Array in list:
 		w += h._wide(b[0], 20, true) + 74.0
@@ -88,7 +114,7 @@ static func _boons(z: Horde, h: FightHud) -> void:
 		x += wide + 12.0
 
 
-static func _money(h: FightHud, me: Node, dt: float, on := true) -> void:
+static func _money(h: FightHud, me: Node, dt: float, on := true, right := false) -> void:
 	if me.cash != _cash_last:
 		_jump = 1.0
 		if _cash_of == me.get_instance_id() and on and absi(me.cash - _cash_last) <= 10000: # (not the jump when a game starts or you join)
@@ -102,6 +128,9 @@ static func _money(h: FightHud, me: Node, dt: float, on := true) -> void:
 	var at := Vector2(h.PAD, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0))
 	var t := _thousands(roundi(_cash))
 	var px := 42 + roundi(_jump * 4.0)
+	if right: # (1.35.1) Classic: over the gun in the lower right, and every gain floats up off it
+		_points_right(h, t, px, dt)
+		return
 	var w := h._text(at + Vector2(4, 26), t, px, UiTheme.FLUORO, 9, true)
 	h._text(at + Vector2(w + 13, 25), "points", 19, Color(1, 1, 1, 0.85), 5)
 	# (1.33.1) every gain flies off the points on its own, as in the games it follows: out to the right, up or down a little, gone
@@ -122,6 +151,56 @@ static func _money(h: FightHud, me: Node, dt: float, on := true) -> void:
 		i += 1
 
 
+static func _points_right(h: FightHud, t: String, px: int, dt: float) -> void:
+	var at := Vector2(h.size.x - h.PAD - 10.0, h.size.y - h.PAD - 146.0) # (over the other gun and the grenades)
+	var w := h._text(at, t, px, Color(1.0, 0.9, 0.42), 9, true, 2)
+	var i := 0
+	while i < _pops.size():
+		var pp: Array = _pops[i]
+		pp[1] = float(pp[1]) + dt
+		var age: float = pp[1]
+		if age > POP_TIME * 1.15:
+			_pops.remove_at(i)
+			continue
+		var n: int = pp[0]
+		var go := age / (POP_TIME * 1.15)
+		var pos := at + Vector2(-w * 0.5 - 30.0 + float(pp[2]) * 46.0 * go, -px * 0.9 - 78.0 * go)
+		if n < 0: # (a cost sinks a little instead)
+			pos = at + Vector2(-w - 18.0, -px * 0.35 + 30.0 * go)
+		var ink := Color(1.0, 0.86, 0.25) if n > 0 else Color(0.95, 0.2, 0.15)
+		ink.a = 1.0 - smoothstep(0.55, 1.0, go)
+		h._text(pos, "%+d" % n, 22 if absi(n) < 100 else 26, ink, 5, true, 1 if n > 0 else 2)
+		i += 1
+
+
+## (1.35.1) Classic: no health number or bar in Zombies; the picture bleeds at the edges as it goes, more the less there is.
+static func blood(h: FightHud, k: float, hit: float) -> void:
+	var hurt := smoothstep(0.12, 0.92, 1.0 - k)
+	if hurt <= 0.0 and hit <= 0.0:
+		return
+	var s := h.size
+	var beat := 1.0 if k > 0.4 else 0.82 + 0.18 * sin(Time.get_ticks_msec() * 0.009)
+	var a := clampf(0.78 * hurt * beat + 0.25 * hit, 0.0, 0.92)
+	var c := Color(0.42, 0.0, 0.01, a)
+	var o := Color(0.42, 0.0, 0.01, 0.0)
+	var wx := s.x * (0.07 + 0.2 * hurt)
+	var wy := s.y * (0.09 + 0.26 * hurt)
+	var outer := [Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]
+	var inner := [Vector2(wx, wy), Vector2(s.x - wx, wy), Vector2(s.x - wx, s.y - wy), Vector2(wx, s.y - wy)]
+	for i in 4:
+		var j := (i + 1) % 4
+		h.draw_polygon(PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]), PackedColorArray([c, c, o, o]))
+	if hurt > 0.45: # (low: a second, darker band close to the edge)
+		var d := Color(0.14, 0.0, 0.0, 0.6 * (hurt - 0.45) / 0.55 * beat)
+		var d0 := Color(0.14, 0.0, 0.0, 0.0)
+		var nx := wx * 0.45
+		var ny := wy * 0.45
+		var near := [Vector2(nx, ny), Vector2(s.x - nx, ny), Vector2(s.x - nx, s.y - ny), Vector2(nx, s.y - ny)]
+		for i in 4:
+			var j := (i + 1) % 4
+			h.draw_polygon(PackedVector2Array([outer[i], outer[j], near[j], near[i]]), PackedColorArray([d, d, d0, d0]))
+
+
 static func _thousands(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""
@@ -132,9 +211,12 @@ static func _thousands(n: int) -> String:
 
 
 ## A can for every drink.
-static func _drinks(h: FightHud, me: Node) -> void:
+static func _drinks(h: FightHud, me: Node, classic := false) -> void:
 	var x: float = h.PAD + 284.0
 	var y: float = h.size.y - h.PAD - 50.0
+	if classic: # (1.35.1) over the round, where the health was
+		x = h.PAD + 4.0
+		y = h.size.y - h.PAD - 140.0 - (0.0 if not h.game.night else 20.0)
 	for i in Perks.COUNT:
 		if not Perks.has(me.perks, i):
 			continue
@@ -193,6 +275,10 @@ static func _tally(z: Horde, h: FightHud) -> void:
 	if n <= 0:
 		return
 	var at := Vector2(h.PAD + 6, h.size.y - h.PAD - 56 - (44.0 if not h.game.night else 64.0) - 58.0)
+	if z.classic(): # (1.35.1) low in the corner, where the health was
+		at = Vector2(h.PAD + 8, h.size.y - h.PAD - 66.0 - (0.0 if not h.game.night else 20.0))
+		if bool(z.fight.game.rule("counter")) and z.rest == 0 and z.left > 0:
+			h._text(at + Vector2(118, 40), "%d left" % z.left, 20, Color(0.85, 0.8, 0.72, 0.9), 5)
 	var ink := Color(0.72, 0.06, 0.04, 0.92) if z.boss == 0 else Color(0.95, 0.12, 0.08)
 	var t := Time.get_ticks_msec() * 0.001
 	if z.rest == 0 and n != _seen_wave: # (1.33.1) the new wave's mark comes in white hot and cools to chalk red
@@ -331,7 +417,7 @@ static func _others(z: Horde, h: FightHud, me: Node) -> void:
 		var how := ""
 		var c: Color = h._ink_of(p).lightened(0.35)
 		if not p.alive:
-			how = "next wave"
+			how = "next round"
 			c = Color(0.7, 0.68, 0.65, 0.8)
 		elif p.down:
 			how = "down"
@@ -392,4 +478,4 @@ static func draw_gone(h: FightHud, c: Vector2) -> void:
 	var r := Rect2(c.x - 210, c.y - 4, 420, 92)
 	h.draw_style_box(h._paper, r)
 	h._text(Vector2(c.x, r.position.y + 42), "You bled out", 36, UiTheme.RED, 0, true, 1)
-	h._text(Vector2(c.x, r.position.y + 72), "You come back when this wave is beaten", 21, UiTheme.INK_SOFT, 0, false, 1)
+	h._text(Vector2(c.x, r.position.y + 72), "You come back when this round is beaten", 21, UiTheme.INK_SOFT, 0, false, 1)

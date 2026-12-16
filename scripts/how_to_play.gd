@@ -148,7 +148,7 @@ func _fill() -> void:
 	_row(page, "Health", "It comes back when nobody has hit you for a few seconds.", UiTheme.GREEN)
 
 	page = _page("Zombies")
-	_text(page, "One to four people against the dead. Every wave is bigger than the last, and every fifth one brings something big.")
+	_text(page, "One to four people against the dead. Every round is bigger than the last, and now and then something big comes.")
 	_row(page, "Points", "Every hit and every kill pays, a head shot or a blow more. Spend them on guns, ways and drinks (%s)." % _k("use"), AMBER)
 	_row(page, "Boards", "Nailed-up doors cost points and stay open for everyone. Two ways out are better than one.")
 	_row(page, "Guns", "They hang on the walls. At the same place you buy rounds for a gun you already have.")
@@ -157,7 +157,7 @@ func _fill() -> void:
 	for d: Array in Perks.LIST:
 		_row(page, str(d[0]), "%s. %d points." % [d[1], d[2]], d[3])
 	_row(page, "The drinks", "You can hold four at once, and they are gone when you go down. Alone, a Buddy Juice costs %d and gets you up again by itself, %d times at most." % [PH.PERK_FRIEND_CHEAP, PH.PERK_FRIEND_ALONE])
-	_row(page, "Down?", "You can still shoot with the pistol. A friend holds %s next to you to get you up; after %d seconds you are out until the wave is beaten." % [_k("use"), roundi(Horde.BLEED)], UiTheme.RED)
+	_row(page, "Down?", "You can still shoot with the pistol. A friend holds %s next to you to get you up; after %d seconds you are out until the round is beaten." % [_k("use"), roundi(Horde.BLEED)], UiTheme.RED)
 	_row(page, "Presents", "The green ones the dead leave behind: full ammo, one shot kills, double points, health, or boom. Run through them.", UiTheme.GREEN)
 	_row(page, "The nurse", "Her scream drives the others wild. Her first.", UiTheme.RED)
 

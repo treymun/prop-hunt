@@ -386,6 +386,13 @@ func feed_height() -> float:
 
 
 func _draw_health(me: Node) -> void:
+	if game.fight.mode == PH.Mode.ZOMBIES and game.fight.horde.classic(): # (1.35.1) no number, no bar: the picture bleeds
+		if not me.down: # (down has a red of its own)
+			HordeHud.blood(self, clampf(_hp / maxf(float(me.max_health), 1.0), 0.0, 1.0), _hp_hit)
+		if game.night:
+			var on: bool = me.flashlight_on and not me.flashlight_depleted
+			_text(Vector2(PAD + 4, size.y - PAD - 6), "[%s] flashlight%s" % [Net.key_text("flashlight"), " ON" if on else ""], 16, Color(1.0, 0.86, 0.2, 0.95) if on else Color(1, 1, 1, 0.7), 4)
+		return
 	var r := Rect2(PAD, size.y - PAD - 56, 268, 56)
 	var most := maxf(float(me.max_health), 1.0)
 	var k := clampf(_hp / most, 0.0, 1.0)

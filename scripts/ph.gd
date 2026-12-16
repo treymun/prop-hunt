@@ -23,7 +23,7 @@ static func mode_from_name(t: String) -> int:
 
 const MODE_KEYS := ["prophunt", "tdm", "ffa", "room", "bomb", "zombies"]
 const MODE_LINES := ["Hide as a thing, or find who did", "Red against Blue, first team to the kill limit", "Everyone for themselves",
-	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the waves together. Best with 1 to 4 players"]
+	"Stand in the marked room to score. It moves.", "Plant the bomb or stop it. One life a round", "Survive the rounds together. Best with 1 to 4 players"]
 const MODE_LEAST := [2, 2, 2, 2, 2, 1] # players a round needs
 ## (1.32.0) Party Mix: a whole evening in one press, these five games in a row: [mode, night, its own rules, what it is called].
 ## The best in each game get party points (PARTY_POINTS); the most of them at the end is the champion.
@@ -32,7 +32,7 @@ const PARTY := [
 	[Mode.ROOM, false, {"goal": 120, "time": 6.0}, "Hold the Room"],
 	[Mode.PROP_HUNT, true, {}, "Prop Hunt at night"],
 	[Mode.BOMB, false, {"goal": 3, "swap": 2}, "Bomb"],
-	[Mode.ZOMBIES, false, {"last": 5}, "Zombies: five waves"],
+	[Mode.ZOMBIES, false, {"last": 5}, "Zombies: five rounds"],
 ]
 const PARTY_ROUNDS := 2 # rounds of Prop Hunt in it
 const PARTY_POINTS := [5, 3, 2, 1] # first, second, third and fourth of each game

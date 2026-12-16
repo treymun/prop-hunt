@@ -143,7 +143,7 @@ static func record_lines(map_name: Callable, levels: Array) -> String:
 			var p := k.split("/")
 			waves.append("%s %d%s" % [str(map_name.call(int(p[1]))), int(records[k]), "" if int(p[2]) == 1 else " (%s)" % levels[clampi(int(p[2]), 0, levels.size() - 1)]])
 	waves.sort()
-	return "  ·  ".join(out) + ("\nBest Zombies waves: " + ", ".join(waves) if not waves.is_empty() else "")
+	return "  ·  ".join(out) + ("\nBest Zombies rounds: " + ", ".join(waves) if not waves.is_empty() else "")
 
 
 static func _many(n: int, word: String) -> String:
