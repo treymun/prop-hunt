@@ -2473,6 +2473,12 @@ counter strike". So: Team Deathmatch, Free for All and Hold the Room only; Bomb 
   blasts (`StreakLook.blast`: fireball, shock rings as wide as they hurt, smoke column, debris, embers); glowing shells with a red
   ring and beam where each lands, for everyone; Jammer static on the enemy's screen; the tablet's screen glows. `tools/streak_preview.gd`
   films them all close up.
+- **Second looks pass** (owner: "another heavy polish and quality improvement"): drones and sentries throw sparks when hit, smoke
+  below half health and burn below a quarter; icons with health over one's own side's drones and sentries (and the crate's distance);
+  a red bracket on an enemy drone close by; a red "ENEMY ..." bar under the score when the other side calls one in; streak icons in
+  the kill feed; a crate opening bursts in the colour of what came out and its icon rises; the rocket camera locks on to the enemy
+  nearest the middle; the recon planes send out sonar rings; the Locker's streak cards were laid out again (picture, name, price,
+  line, and the key each is on).
 - Indoors: a crate comes from just under the ceiling without its chute, the shells from just above the mark, the rocket passes
   roofs above the highest floor. One's own rocket is hidden from its camera; no scope or aiming while flying it.
 - Test hooks: `--streak-cheap`, `--streak-picks=`; practice bots call streaks in. New smoke scenario ST (all seven called in, none in

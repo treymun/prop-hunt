@@ -1800,14 +1800,14 @@ if (Want "GN") {
 }
 
 # One fight with practice bots on a dedicated server: the server first, then the bots.
-function Start-Fight([string]$name, [string]$mode, [int]$map, [int]$bots, [int]$quit, [string[]]$more, [string[]]$firstBot = @()) {
+function Start-Fight([string]$name, [string]$mode, [int]$map, [int]$bots, [int]$quit, [string[]]$more, [string[]]$firstBot = @(), [string[]]$everyBot = @()) {
     $port = 33000 + (Get-Random -Maximum 1900)
     $runs = @(Start-Godot "${name}_server" (@("--dedicated", "--no-lan", "--name=Server", "--port=$port", "--map=$map", "--mode=$mode",
         "--autostart=$bots", "--ready-time=2", "--quit-after=$quit") + $more))
     Start-Sleep -Seconds 2
     for ($i = 1; $i -le $bots; $i++) {
         $runs += Start-Godot "${name}_bot$i" (@("--join=127.0.0.1", "--port=$port", "--name=Bot_$i", "--practice-bot", "--bot-skill=2",
-            "--quit-on-disconnect", "--quit-after=$($quit + 5)") + $(if ($i -eq 1) { $firstBot } else { @() }))
+            "--quit-on-disconnect", "--quit-after=$($quit + 5)") + $(if ($i -eq 1) { $firstBot } else { @() }) + $everyBot)
     }
     return $runs
 }
@@ -1859,8 +1859,8 @@ if (Want "GM") {
 
 # ---------------- Scenario ST: score streaks (1.34.0) - bots earn and call in all seven in Team Deathmatch; none in Bomb
 if (Want "ST") {
-    $a = Start-Fight "ST_tdm" "tdm" 0 4 110 @("--fight-time=80", "--quit-after-rounds=1", "--streak-cheap") @("--streak-picks=2,5,6")
-    $b = Start-Fight "ST_ffa" "ffa" 3 3 90 @("--fight-time=60", "--quit-after-rounds=1", "--streak-cheap") @("--streak-picks=1,5,6")
+    $a = Start-Fight "ST_tdm" "tdm" 0 4 110 @("--fight-time=80", "--quit-after-rounds=1", "--streak-cheap") @() @("--streak-picks=2,5,6") # (every bot: one alone may not live long enough)
+    $b = Start-Fight "ST_ffa" "ffa" 3 3 90 @("--fight-time=60", "--quit-after-rounds=1", "--streak-cheap") @() @("--streak-picks=1,5,6")
     $c = Start-Fight "ST_bomb" "bomb" 0 2 60 @("--fight-time=40", "--goal=1", "--quit-after-rounds=1", "--streak-cheap")
     $tail = { # (the checks: Wait-All ends the wait once they all pass, then they run for real)
         Show @($a[0], $b[0], $c[0])
