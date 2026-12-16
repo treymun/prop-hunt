@@ -2532,3 +2532,49 @@ sense and fix them. Be very thourough". Every room of maps 6-12 toured and photo
   white block on the helipad is the fire point.
 Checked: map check OK (maps 6-12, one sign turned round after the first run), nav rebaked 6-10, z-fight 0.00 m2 on 6-12, spawn,
 perch and dress checks OK, smoke MC,O,GN,H,I,J,K,A,B passed (GN after the Dockyard's rebake), re-photographed every fix.
+
+## 2026-12-16 - 1.35.1: Zombies plays like the old round-based zombie games ("Classic") (Claude)
+Owner: do the prompt the reference session wrote (Documents\PropHunt_visual_review\zombies\ZOMBIES_BO_PROMPT.md): make Zombies play
+like the old games of the kind, with this game's own names, maps, art and sound. Every "Now" value in it was checked against the code
+first (all matched; the machine gun price was missing as it said). A new Zombies rule `style` (MatchRules.STYLES, Horde.classic()):
+**Classic**, the standard, on the maps made for Zombies (Manor, Metro, Harbor); **Modern** plays exactly as 1.33-1.35, and so do the
+six first maps (smoke ZO plays there). Two party presets, "Zombies: Classic" and "Zombies: Modern" (Modern also sets the old pause,
+bleed-out, pickup and counter).
+- **Bug first:** the machine gun hung on Metro's and Harbor's walls with no price (HordePlan.PRICES): now 2000.
+- **Chase:** a crowd that trails you, so you can lead it round a loop: lanes of 0.22 m (was 0.85), no stepping round to your open side
+  (`_wrap`), no leaps across a room (6.5 m / 4.2 m): only a climb up onto what you stand on (HordePlan.CLIMB_FAR 2.8 m, CLIMB_HIGH
+  1.9 m). `tools/perch_check.gd --classic` (and never digging on the window maps): 0 safe spots on 6, 7 and 8 (one in the Manor's
+  servants' cellar at 2.5 m until CLIMB_FAR went from 2.4 to 2.8). Stuck ones still go out and come in by a window. A hit only makes
+  one flinch (x0.8 for 0.12 s, was x0.45 for 0.22 s).
+- **Two claws down:** claws 50 (was 35); Tough Tea (250) takes 5. Health comes back after 2.4 s (was 4.5). Zombie health 150, +100 a
+  round to 950 in round 9, then x1.1 a round (Horde.health_classic). Difficulty multiplies it as before.
+- **Shots to kill** match the old games through `Horde.hit_scale` (Classic only: what each gun does to the dead, pistol 1x, wall SMGs
+  and rifles about 4x, shotguns 5-6x, ray gun 1.25x, wonder weapons 2.2x; a head shot is worth at least 2.5x). Bosses keep the
+  1.35 curve x3.5 for it. Body / head shots, close, from the damage code (was in brackets):
+  | round (health) | pistol | SMG | AK | forged AK | ray gun |
+  | 1 (150) | 5 / 2 (3 / 2) | 2 / 1 (5 / 3) | 2 / 1 (3 / 1) | 1 / 1 (2 / 1) | 1 (1) |
+  | 5 (550) | 17 / 7 (8 / 5) | 6 / 3 (13 / 9) | 5 / 2 (9 / 3) | 3 / 1 (5 / 2) | 1 (1) |
+  | 10 (1045) | 31 / 13 (15 / 9) | 11 / 5 (23 / 15) | 9 / 3 (17 / 5) | 5 / 2 (9 / 3) | 1 (1) |
+  | 15 (1683) | 50 / 20 (23 / 14) | 17 / 7 (35 / 23) | 15 / 5 (26 / 8) | 8 / 3 (13 / 4) | 2 (1) |
+  | 20 (2710) | 80 / 32 (35 / 21) | 28 / 11 (53 / 36) | 23 / 7 (39 / 12) | 12 / 4 (20 / 6) | 3 (2) |
+  The knife (150) kills in round 1.
+- **Pacing:** the old games' count per round (rounds 1-9 for 1 to 4 players, then 24 + 0.09 r^2 alone or 24 + (players-1) 0.18 r^2;
+  5 to 8 go on from four, at most 110), all 24 (28) at once from round 1, a gap of 2 s x 0.95 a round (at least 0.1 s, the same for any
+  number of players), walkers in round 1, runners from 2, sprinters from 5-6, all sprint by about round 9 (the old roll: 8 x round
+  plus 0-35). Pause 10 s (was 8). No points at the end of a round; late comers get the start plus 50 a round (at most 500 more).
+- **Drops, Forge:** 2.5 % a kill, still at most 4 a round; One shot kills and Double points 30 s; a drop lies 26.5 s and blinks
+  (the last 6 s). The pool: full ammo, one shot kills, double points, boom (400), boarded up (200), clearance sale; all well again and
+  the tip jar only from quests and bosses. Forge 5000 (was 4000), a forged gun's rounds 4500, no second forging and no forged guns
+  from the crate. The pickup (exfil) and the counter are rules of their own, off. Going down costs 5 % of your points, bleeding out
+  10 % (was 50 / 30 %). Bleed-out 30 s (was 35).
+- **Screen and sound:** "Round" everywhere on screen (the log lines keep "wave": the tests read them). Classic: no card at the top,
+  the round in red chalk low in the corner (white-hot when it turns over, pulsing in the pause, as before); points over the gun in the
+  lower right, yellow gains floating up, costs in red; no health number or bar, the picture bleeds at the edges (HordeHud.blood) and
+  heavy breathing comes in when health is low (`zz_breath_loop`, ElevenLabs sound effects, one take of two, cut to a 12.5 s loop);
+  no counter and no "The last one" marker unless the host wants them; no round banner (the stings and the chalk say it). Hits on the
+  dead show no hit mark and only tick quietly (kills still show): the owner decides whether to keep that. Zombie footsteps (new, all
+  modes): the slow ones drag their feet, the fast ones run, louder the more of them are near.
+Checked: compile clean; perch check 6-8 OK (Classic and Modern). Solo bot games, 420 s, from round 1 (skill 2): before Manor 6,
+Metro 7, Harbor 6 (round reached when it bled out); after 9, 8, 3 (Harbor: down twice in round 3, bot luck; it was down in round 3
+before too). Counts seen: alone 6, 8, 13, 18, 24, 27, 28 ...; two players 7, 9, 15, 21, 27; round 15 alone 44 zombies of 1683.
+Pictures of the screen in real games on Manor, Harbor (round 15) and Metro (two players).
