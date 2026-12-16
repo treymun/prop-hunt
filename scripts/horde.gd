@@ -1530,7 +1530,7 @@ func kill(z: Beast, by: Node, head: bool, dir: Vector3, power: float, gun: int) 
 		fight._medal.rpc_id(by.peer_id, "You put the big one down" if big else "", _pay(by, n if not big else 500))
 	if big:
 		boss = 0
-		fight._call.rpc("vo_zz_boss_dead", "") # (1.33.1) "It falls."
+		fight._call.rpc("vo_zz_boss_dead", "") # (1.33.1) its own line when it falls
 		for q: Beast in beasts.values():
 			if ZombieBody.is_boss(q.kind):
 				boss = maxi(ceili(100.0 * q.hp / q.most), 1)
