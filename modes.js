@@ -8,6 +8,8 @@
   get('sodaStatus').textContent=''
  }
  function stop(){song.pause();state(false)}
+ document.addEventListener('nightaudio',stop)
+ get('clipControl').addEventListener('click',stop)
  song.onended=stop
  song.onerror=()=>{stop();get('sodaStatus').textContent='Couldn’t play this jingle.'}
  play.onclick=()=>{

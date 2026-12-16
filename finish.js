@@ -27,19 +27,19 @@
  mark()
  // Hover previews use a single image, independent of the playing stream.
  const film=id('film'),tip=id('filmTip'),scrub=id('scrub')
- const parts=[[0,'Stakeout'],[4.28,'Hide'],[27.86,'Hunt'],[36.43,'Decoys'],[45,'The Locker'],[47.14,'Team Deathmatch'],[49.29,'Free for All'],[51.43,'Hold the Room'],[53.57,'Bomb'],[55.71,'Zombies'],[60,'Last Stand'],[70.71,'Finale']]
- for(const sec of [4.28,27.86,45,60,70.71]){
+ const parts=[[0,'Stakeout'],[4.28,'Hide'],[27.86,'Hunt'],[28.93,'The crew'],[33.75,'The wink'],[36.43,'Decoys'],[45,'The Locker'],[47.14,'Team Deathmatch'],[49.29,'Free for All'],[51.43,'Hold the Room'],[53.57,'Bomb'],[55.71,'Zombies'],[57.86,'Blackhollow Manor'],[62.14,'Station 9 Metro'],[66.43,'Perk break'],[68.57,'Harborlight Pier'],[72.86,'Escape'],[75,'One prop'],[77.14,'Last Stand'],[85.71,'Finale']]
+ for(const sec of [4.28,27.86,45,55.71,75,85.71]){
   const m=document.createElement('i')
-  m.style.left=sec/75*100+'%';id('ticks').append(m)
+  m.style.left=sec/90*100+'%';id('ticks').append(m)
  }
  function preview(n){
-  const f=Math.min(74,Math.max(0,Math.floor(n)))
+  const f=Math.min(89,Math.max(0,Math.floor(n)))
   tip.hidden=false
-  tip.style.left=Math.max(86,Math.min(scrub.clientWidth-86,n*scrub.clientWidth/75))+'px'
-  id('sample').style.backgroundPosition=(f%10/9*100)+'% '+(Math.floor(f/10)/7*100)+'%'
+  tip.style.left=Math.max(86,Math.min(scrub.clientWidth-86,n*scrub.clientWidth/90))+'px'
+  id('sample').style.backgroundPosition=(f%10/9*100)+'% '+(Math.floor(f/10)/8*100)+'%'
   tip.querySelector('span').textContent=Math.floor(f/60)+':'+String(f%60).padStart(2,'0')+'   '+parts.filter(([t])=>t<=n).at(-1)[1]
  }
- scrub.addEventListener('pointermove',e=>preview((e.clientX-scrub.getBoundingClientRect().left)/scrub.clientWidth*75))
+ scrub.addEventListener('pointermove',e=>preview((e.clientX-scrub.getBoundingClientRect().left)/scrub.clientWidth*90))
  scrub.addEventListener('input',()=>preview(+scrub.value))
  for(const ev of ['blur','pointerleave','pointercancel','change'])scrub.addEventListener(ev,()=>tip.hidden=true)
  const clip=id('clip'),control=id('clipControl')
@@ -53,7 +53,7 @@
   film.pause()
   clip.hidden=false
   const i=mode
-  if(clip.dataset.mode!==String(i)){clip.dataset.mode=i;clip.src='img/scene'+i+'.mp4'}
+  if(clip.dataset.mode!==String(i)){clip.dataset.mode=i;clip.src='img/scene'+i+'.mp4?cut=7'}
   clip.currentTime=0;clip.muted=true
   control.textContent='■ Stop';control.setAttribute('aria-pressed','true')
   try{await clip.play()}catch(e){if(e.name!=='AbortError'&&mode===i)closeClip()}

@@ -103,11 +103,11 @@ async function checkRelease(){
  if(asset){
  const packs=release.assets.filter(item=>/^PropHunt_[a-z0-9_-]+[.]pck$/i.test(item.name)&&item.state==='uploaded'&&item.size>0)
  const help=document.querySelector('#getExe')
- help.textContent='Download PropHunt.exe and open it on your Windows PC.'
+ help.textContent='Save PropHunt.exe in its own folder and open it on your Windows PC.'
  if(packs.length){
   help.textContent+=' Keep your connection on for the first launch. The game downloads '+packs.length+' data packs automatically.'
   const total=asset.size+packs.reduce((sum,item)=>sum+item.size,0)
-  document.querySelector('#version').textContent=release.tag_name+'  ·  '+Math.round(asset.size/1e6)+' MB download  ·  '+(total/1e9).toFixed(2)+' GB total'
+  document.querySelector('#version').textContent=release.tag_name+'  ·  '+(asset.size>=1e9?(asset.size/1e9).toFixed(2)+' GB':Math.round(asset.size/1e6)+' MB')+' download  ·  '+(total/1e9).toFixed(2)+' GB total'
  }
  }
  }catch(error){
@@ -127,7 +127,7 @@ checkRelease()
 // Choose a map and step through the five original map photos.
 const places=[...document.querySelectorAll('#places button')]
 const scenery=document.querySelector('#scenery')
-const views=[['Loading floor', 'Rec room', 'Storage racks', 'Break room', 'Locker room'], ['Reception', 'Arcade', 'Lounge', 'Kitchen', 'Quiet room'], ['Back patio', 'Living room', 'Playroom', 'Bedroom', 'Den'], ['Produce section', 'Checkout', 'Bakery', 'Service desk', 'Loading area'], ['Play area', 'Duck pond', 'Entrance', 'Garden', 'Basketball court'], ['Classroom', 'Gym', 'Cafeteria', 'Library', 'Lobby']]
+const views=[["Main hall", "Rec room", "Storage room", "Break room", "Locker room"], ["Reception", "Games room", "Lounge", "Break room", "Wellness room"], ["Patio", "Living room", "Kids' bedroom", "Teen bedroom", "Home cinema"], ["Produce", "Entrance", "Bakery & deli", "Customer service", "Service alley"], ["Playground", "Duck pond", "Park entrance", "Garden beds", "Sports court"], ["Classroom", "Gym", "Cafeteria", "Library", "Entrance lobby"], ["Entry Foyer", "Grand Hall", "Library", "Moonlit Courtyard", "Dining Room"], ["South Platform", "North Platform", "Ticket Concourse", "Turbine Hall", "Signal Control"], ["Midway Arcade", "The Boardwalk", "Wrecked Tugboat", "Pier Gatehouse", "Cannery"], ["Crane Yard", "Container Stacks", "Fuel Pier", "Customs Warehouse", "Pump House Row"], ["Market Courtyard", "Fountain Square", "Cooper's Row", "Rue des Arches", "Town Hall"], ["Helipad", "Penthouse Lounge", "Water Tower Yard", "Sky Garden", "Crane Catwalk"], ["Cedar Yard", "Log Yard", "Covered Bridge", "North Mill", "Mill Creek"]]
 let map=2,view=1
 function showMap(m,i){
  map=m;view=(i+views[m].length)%views[m].length
@@ -135,8 +135,8 @@ function showMap(m,i){
  places.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(m===k)))
  scenery.parentElement.getAnimations().forEach(a=>a.cancel());if(!motion.matches)scenery.parentElement.animate([{opacity:.5,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:330})
  scenery.src='img/map'+m+'-'+view+'.webp'
- scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new CustomEvent('mapchange',{detail:{map,view,name,labels:views[m]}}))
  document.querySelector('#place').textContent=name
+ scenery.alt=name+' — '+views[m][view];document.dispatchEvent(new CustomEvent('mapchange',{detail:{map,view,name,labels:views[m]}}))
  document.querySelector('#fraction').textContent=(view+1)+' / '+views[m].length
 }
 places.forEach((btn,i)=>btn.onclick=()=>showMap(i,map===i?view+1:0))

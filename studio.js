@@ -17,9 +17,14 @@ const ambience=new Audio()
 ambience.loop=true;ambience.volume=.23
 let audible=false
 function weather(){
- const m=sky.dataset.weather
+ const fixed=map>=6&&map<=8
+ $('climate').hidden=fixed
+ $('weatherNote').textContent=fixed?'Zombies · ':'Weather preview · '
+ if(fixed){audible=false;sky.dataset.weather='fixed';sky.querySelector('.weatherFX').replaceChildren()}
+ else if(sky.dataset.weather==='fixed'){sky.dataset.weather=document.querySelector('[data-sky][aria-pressed=true]').dataset.sky;document.querySelector('[data-sky][aria-pressed=true]').click();return}
+ const m=fixed?'night':sky.dataset.weather
  $('skyLabel').textContent=$('scenery').alt.replace(' — ',', ')+', '+m
- const src=({snow:'snow_loop',rain:'rain_loop'})[m]||($('place').textContent.trim()==='Playground'?'amb_outdoor_loop':'amb_indoor_loop')
+ const src=({snow:'snow_loop',rain:'rain_loop'})[m]||((map===4||map>=9)?'amb_outdoor_loop':'amb_indoor_loop')
  if(audible){
   if(ambience.getAttribute('src')!==src+'.ogg')ambience.src=src+'.ogg'
   ambience.play().catch(e=>{if(e.name!=='AbortError'){$('ambience').textContent='Audio unavailable';audible=false}})

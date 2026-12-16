@@ -1,0 +1,75 @@
+.links a[href="#night"]:not([aria-current]){color:#ff9481}
+.nightLink{text-decoration:underline dashed #71241799;text-decoration-thickness:2px}
+.nightLink:hover{color:#72241a}
+#night{--flare:#ff6554;--glow:#a61615;isolation:isolate;background:#110e12;position:relative;color:var(--paper);margin-block:-24px;padding:clamp(68px,5.1vw,96px) 0;overflow:hidden}
+#night[data-area="metro"]{--flare:#9ce8e5;--glow:#006b81}
+#night[data-area="harbor"]{--flare:#ffbf62;--glow:#ac4212}
+#night:before,#night:after,#backdrop{content:"";position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+#night:before{background:radial-gradient(ellipse 46% 58% at 73% 48%,var(--glow),transparent),linear-gradient(90deg,#120e0f 15%,#150d0e80 58%,transparent);opacity:.88;z-index:-2}
+#night:after{background:linear-gradient(#0b090b 0%,transparent 30% 67%,#0c0b0df5 98%),var(--grain);background-blend-mode:multiply;mix-blend-mode:multiply;z-index:-1;opacity:.85}
+#backdrop{z-index:-3;object-fit:cover;object-position:50% 40%;filter:brightness(1.55) saturate(.72);opacity:.86}
+.nightHeading,.exfil,#nightTitle,#tracks,#mapModes,#locations,#faces{display:flex;align-items:center}
+.nightHeading{justify-content:space-between;margin-bottom:1.4em}
+#nightTitle{gap:.29em;font-size:clamp(52px,5.5vw,88px);text-shadow:4px 5px #771e1b}
+#nightTitle svg{color:#ed3824;width:1.05em;height:1em;rotate:-6deg}
+#seeNight{font-size:1.03em;transform:rotate(1deg);padding:.46em .95em;min-height:44px;background:var(--paper);color:var(--ink);box-shadow:4px 4px #9f291f;text-transform:uppercase}
+#seeNight:hover{background:var(--yellow)}
+#locations,#mapModes{gap:.45em}
+#locations button,#mapModes button,#tracks button{background:#0e0d0f8c;color:var(--paper);border:2px solid #f8ecd995;min-height:46px;padding:.42em .89em;line-height:1.13}
+#locations button{flex:1;text-transform:uppercase;letter-spacing:.035em;font-size:1.05em}
+#locations button[aria-pressed=true],#tracks button[aria-pressed=true]{color:#171010;background:var(--flare);border-color:var(--flare)}
+#night button[aria-pressed=false]:hover{border-color:var(--flare);color:var(--flare)}
+.nightGrid{display:grid;grid-template-columns:43% 53%;gap:4%;align-items:center;padding-bottom:1.55em}
+.story{padding:1.7em 0 .5em}
+#setting,.story strong,.exfil b,#rank{font-size:.95em;display:block;letter-spacing:.11em;text-transform:uppercase}
+#setting{color:var(--flare)}
+#hook{font-size:clamp(34px,3.45vw,55px);line-height:1.08;margin:.35em 0 .66em;max-width:15ch;text-wrap:balance;letter-spacing:-.035em}
+.story strong{font-weight:400;letter-spacing:.05em;color:var(--flare)}
+#goal{max-width:37ch;margin:.27em 0 1em;text-wrap:pretty;text-shadow:0 1px 4px black}
+#tracks{gap:.54em;font-size:.91em}
+#tracks button{min-width:7.1em;padding:.47em .53em}
+#trackBar{width:13.5em;max-width:100%;height:3px;margin-top:-3px;background:#fff2;position:absolute}
+#trackBar span{display:block;transform-origin:left;background:var(--flare);height:100%;transition:transform .23s linear}
+#errorAudio:not(:empty){display:block}
+#visit{display:inline-block;margin-top:1em;color:var(--paper)}
+#visit:hover{color:var(--flare)}
+.beastFrame{position:relative;width:100%;height:clamp(365px,30vw,500px);isolation:isolate}
+#beast{margin:auto;height:113%;width:100%;position:relative;top:-6%;object-fit:contain;object-position:center top;mask-image:linear-gradient(black 65%,transparent 94%);filter:drop-shadow(0 5px 14px #0008) contrast(1.12)}
+.beastTag{position:absolute;bottom:7%;left:0;width:100%;text-align:center;transform:rotate(-3deg);text-shadow:2px 3px 2px #000,0 0 14px #000}
+#rank{display:inline-block;background:var(--flare);color:#151011;text-shadow:none;font-size:.75em;padding:.17em .6em;transform:rotate(2deg)}
+#beastName{font-size:clamp(32px,3.15vw,50px);margin-top:.12em;letter-spacing:-.04em}
+#faces{gap:2.5%;justify-content:center;position:relative}
+#faces button{aspect-ratio:1;width:16%;max-width:104px;border:2px solid #f9ecdc66;background:linear-gradient(0deg,#0a0809,#362e2d);overflow:hidden}
+#faces img{height:100%;width:100%;object-fit:contain;scale:1.28;transform-origin:center 34%}
+#faces button[aria-pressed=true]{border-color:var(--flare);box-shadow:0 0 0 2px var(--flare);background:var(--glow);rotate:3deg}
+.exfil{border-top:2px dashed #efdcbc52;padding-top:1.1em;gap:1.25em}
+.exfil b{font:1.14em var(--marker);letter-spacing:0;white-space:nowrap;color:var(--flare);transform:rotate(-2deg)}
+.exfil em{font-style:normal;color:var(--flare)}
+#mapModes{margin-bottom:1em;flex-wrap:wrap}
+#mapModes button{background:transparent;flex:auto;font-size:.95em}
+#mapModes button[aria-pressed=true],#mapModes button:hover{background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
+#places{grid-template-rows:repeat(var(--count,6),1fr)}
+#places[style] button{line-height:1.08}
+#places[style] img{width:30%}
+@media(max-width:960px){#places{grid-template-rows:auto}#locations button{font-size:.95em}.story{font-size:18px}#tracks button{font-size:16px}.beastFrame{height:360px}#mapModes{display:grid;grid-template-columns:repeat(3,1fr)}#mapModes button{padding:.36em}#faces button{width:17%}}
+@media(max-width:730px){
+.nightGrid{display:flex;flex-direction:column;padding:0 0 1.4em}
+.roster{order:-1;width:100%}
+#nightTitle{font-size:clamp(31px,7.8vw,49px)}
+#seeNight{font-size:clamp(14px,3.5vw,17px);padding:.32em .48em}
+#locations{gap:6px}
+#locations button{font-size:clamp(15px,3.4vw,19px);letter-spacing:0;padding:.4em .14em;align-self:stretch;text-wrap:balance}
+#night:before{background:radial-gradient(ellipse 80% 30% at 50% 34%,var(--glow),transparent),linear-gradient(0deg,#100c0f 40%,transparent 76%)}
+#backdrop{height:65%}
+.beastFrame{height:clamp(270px,67vw,355px)}
+#beastName{font-size:clamp(26px,6.8vw,36px)}
+#hook{max-width:19ch;font-size:clamp(30px,6.2vw,38px);margin:.29em 0 .52em}
+.story{padding-top:1.25em;width:100%;font-size:19px}
+#goal{max-width:43ch}
+.exfil{display:block}
+.exfil b{font-size:20px;transform:none;margin-bottom:.32em}
+#mapModes button{font-size:16px;line-height:1.05}
+}
+@media(max-width:445px){#mapModes{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){#trackBar span{transition:none}}
+#beast{pointer-events:none}#locations{position:relative;z-index:2}
