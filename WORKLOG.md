@@ -2578,3 +2578,36 @@ Checked: compile clean; perch check 6-8 OK (Classic and Modern). Solo bot games,
 Metro 7, Harbor 6 (round reached when it bled out); after 9, 8, 3 (Harbor: down twice in round 3, bot luck; it was down in round 3
 before too). Counts seen: alone 6, 8, 13, 18, 24, 27, 28 ...; two players 7, 9, 15, 21, 27; round 15 alone 44 zombies of 1683.
 Pictures of the screen in real games on Manor, Harbor (round 15) and Metro (two players).
+
+## 2026-12-16 - 1.35.1: moving like the old round-based shooters (Claude)
+Owner: "make movement for the player very close to" the old round-based shooters (the two the Zombies prompt copies). Every shooter
+mode but Bomb (Bomb plays like the other kind of shooter and keeps its slide); prop hunt is untouched. `Gunner.old_moves()`,
+`Gunner._old_pace`, numbers in PH.OLD_* / DIVE_* / PRONE_* / MANTLE_*:
+- **Speeds** (their units put into metres for this game's 1.6 m eye): walk 5.0 m/s (was 5.4), sprint 7.5 (was 8.2), times each
+  gun's own `move` as before; backwards x0.7 and sideways x0.8 (was the same every way); crouched x0.65 (was 0.55); at the eye
+  x0.55, scoped x0.42 (was 0.62 / 0.45); Runner's Fizz x1.07 and twice the sprint (was x1.14).
+- **A breath of sprint:** 4 s (was endless), back after 0.3 s, full again in 2.6 s, 1 s of it needed to start again after running
+  dry ("out of breath" in the log). Sprint to fire per gun as before.
+- **Landings:** for 0.4 s after a landing from more than a hop the legs pick up from half speed, and a jump within 0.9 s of it goes
+  only 55-100 % as high (no bunny hops).
+- **Dive instead of the slide:** sprint, then crouch: a dive forward (7.2 m/s, 2.5 m/s up: 0.5 s in the air, about 3.6 m, then
+  0.28 s of skid) onto the belly. Ginger Boom goes off on a dive into the dead (its text says so; the log line still says
+  "slides into them", the tests read it). The Zombies bot dives from 4.6 m (was 5).
+- **Prone:** the freeze key (C; props only until now, label "Freeze in place (prop) / lie down (shooter modes)") lies down in 0.42 s,
+  a crawl is x0.15 (0.75 m/s) with the gun down and no firing; crouch, jump, the freeze key or a sprint get up in 0.5 s (only
+  with room for it). `player.prone` (synced in InputSync like crouching; prone is crouching too): a 0.8 m capsule, the eye at
+  0.42 m (the eye may now glide 1.25 m, was 0.6). AI bots get up by themselves; they never lie down on purpose.
+  On the belly shots are tested against the body as it lies (`LagComp.ray_prone`: head out in front, trunk, legs behind, each
+  doing the damage of its part; the history the shots are rewound with, the sentry and the bots' aim and line of fire know it).
+  HunterBody lays the person down (`lie`: hips low, trunk up on the elbows, legs out behind, toes on the floor, a knee up by turns
+  when crawling); `tools/walk_preview.gd` has a "p" case for it (pictures of 0p and f0.75p from the side looked right).
+- **Climbing (mantle):** jump at a ledge 0.45 to 1.55 m high (from the air: any, but at most 1.75 m over the floor it left; the dead
+  climb 1.9): up in 0.2 s + 0.2 s a metre, then onto it (0.22 s) or over it if it is thin (0.3 s), the gun down. Only with room on
+  top and a clear way. Tested with a scripted bot (`--bot-moves`, a 9 s cycle: sprint, dive, lie, walk, get up, climb, lie down,
+  with "moves:" lines five times a second): climbs on Plaza and Dockyard ended where they aimed (0.3 to 1.26 m).
+- **Zombies:** the dead go 5.0/5.4 as fast (the same distance to a walking player as before); in Classic a sprinting one now
+  4.5-5.1 m/s, just under a walk with a light gun.
+- **Sounds** (ElevenLabs sound effects, 10 takes, 83 credits, one of each kept, cut to start on the sound): dive_go, dive_land,
+  prone_down, prone_up, mantle. The help page and the tips say the new keys.
+Checked: compile clean, walk check OK, lag comp check OK, bot games in Team Deathmatch on Skyline, Plaza and Dockyard and Zombies
+on Metro (to round 7) with no errors; speeds read back exactly (walk 4.75 and sprint 7.13 with the AK, dive 7.2, eye 0.42 prone).

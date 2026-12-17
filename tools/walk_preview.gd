@@ -5,7 +5,7 @@ extends SceneTree
 ##       [--sheets=r6,fr9,b3c,...]  12 moments of one stride: from the front, the left side and behind
 ##       [--strips="r6>l6,0>f6"]    30 pictures a second through a change (world floor marks show any sliding)
 ##       [--view=front|side|back|top] [--cols=12] [--tile=170x290] [--gun=0|1|2|-1]
-## A case is a direction (f, b, l, r or two of them, 0 = standing), a speed in m/s and c for crouched; "t120" turns on the spot by 120 degrees.
+## A case is a direction (f, b, l, r or two of them, 0 = standing), a speed in m/s and c for crouched (p: on the belly, 1.35.1); "t120" turns on the spot by 120 degrees.
 ## Right after the speed: u, d = up and down the stairs (of the House), k = over low things on the floor (a quarter of a metre high).
 ## More letters at the end: o = looking round all the while, w = a wobbly speed, j = a jump half a second later, n = as the others
 ## see them (Player._follow_remote: 30 places a second over the net, a little late, glided between), s = that on a PC with 20 pictures a second.
@@ -29,7 +29,7 @@ const LIMITS := {
 	"snap": 0.085, # m a joint's way changes from one 60th of a second to the next, and 0.012 more for each m/s
 }
 
-const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j", "up": "u", "down": "d", "kerb": "k"} # (read from the end, so "f6ucs")
+const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j", "up": "u", "down": "d", "kerb": "k", "prone": "p"} # (read from the end, so "f6ucs")
 const STAIRS := 0.42 # metres up for each metre on
 const KERB := 0.25
 
@@ -116,6 +116,7 @@ class Walker:
 		real += Vector3(moved.x, 0, moved.z)
 		var before := at
 		real.y = floor_at(real)
+		b.lie = c["prone"] # (1.35.1, p: on the belly)
 		if c["net"] or c["slow"]:
 			vel = Basis(Vector3.UP, -yaw) * _over_the_net(c["slow"])
 			b.step(TICK, vel, absf(vel.y) > HunterBody.CLIMBING and at.y - floor_at(at) > HunterBody.NEAR_FLOOR, 0.0, yaw, c["crouch"]) # (HunterBody.flying)
