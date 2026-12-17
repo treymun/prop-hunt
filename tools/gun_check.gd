@@ -9,6 +9,7 @@ const STATS_NEED := ["name", "tag", "sound", "dmg", "low", "near", "far", "head"
 const STATS_MAY := ["scope", "act", "shells", "burst", "dead", "break"]
 const VIEW_NEED := ["hip", "hip_rot", "aim", "aim_rot", "low", "port", "kick", "kick_hz", "kick_damp", "punch", "mag_lip",
 	"mag_tilt", "mag_fall", "reload_more", "wing"]
+const VIEW_MAY := ["elbow_l"] # (1.37.0: guns whose left hand holds the handguard from its side)
 const BODY_NEED := ["held_at", "hold", "mag_hold", "shot_kick"]
 const SHOT_NEED := ["loud", "tracer"]
 const LISTS_NEED := ["slot", "primary", "sidearm", "rule", "prop_hunt", "custom", "zombie_bots"]
@@ -34,7 +35,7 @@ func _initialize() -> void:
 		if not c.has("STATS") or not c.has("VIEW") or not c.has("BODY") or not c.has("LISTS") or not c.has("BUY"):
 			continue
 		_keys(who + " STATS", c["STATS"], STATS_NEED, STATS_MAY)
-		_keys(who + " VIEW", c["VIEW"], VIEW_NEED, [])
+		_keys(who + " VIEW", c["VIEW"], VIEW_NEED, VIEW_MAY)
 		_keys(who + " BODY", c["BODY"], BODY_NEED, [])
 		_keys(who + " SHOT", c["SHOT"], SHOT_NEED, [])
 		_keys(who + " LISTS", c["LISTS"], LISTS_NEED, [])

@@ -32,6 +32,9 @@ const TIDE := 19
 const FOV := 54.0 # degrees, upright
 ## Guns held by the wrist of the stock (no pistol grip): how far out and up the right elbow goes (ViewArms.reach).
 static var WING: Dictionary = GunBook.keyed("VIEW", "wing")
+## Guns whose left hand holds the handguard from its own side (1.37.0, fit_grips.py clamp): where the left elbow goes
+## instead, out to the side, so the forearm comes in from the left and not up across the screen.
+static var ELBOW_L: Dictionary = _view_key("elbow_l")
 const LAYER := 1 << 11 # drawn on its own layer: the torch in our hand does not shine on the hand that holds it
 const CLIP := 0.45 # the gun is drawn this much nearer in depth, so it does not sink into a wall
 ## Where each gun is held, and where it sits with the eye behind its sights.
@@ -935,7 +938,7 @@ func _hands(g: Node3D) -> void:
 	if _throw >= 0.0:
 		bend_l = 1.0
 	arms.grenade(_throw)
-	arms.reach(bend_l, 0.62, WING.get(_out, Vector3.ZERO))
+	arms.reach(bend_l, 0.62, WING.get(_out, Vector3.ZERO), ELBOW_L.get(_out, Vector3.ZERO))
 	arms.set_watch(clock, _lens_now)
 
 
@@ -1148,3 +1151,13 @@ func held_grenade() -> Node3D:
 
 func throwing_hand() -> Vector3:
 	return out_of_lens(transform * (arms.ball.position if arms and arms.ball else Vector3(-0.1, 0.0, -0.5)))
+
+
+## A VIEW entry that only some gun files have: gun number -> value.
+static func _view_key(key: String) -> Dictionary:
+	var out := {}
+	for i in GunBook.FILES.size():
+		var v: Dictionary = GunBook.FILES[i].get_script_constant_map()["VIEW"]
+		if v.has(key):
+			out[i] = v[key]
+	return out

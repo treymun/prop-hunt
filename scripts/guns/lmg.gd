@@ -62,6 +62,7 @@ const VIEW := {
 	"mag_fall": Vector3(-0.06, -0.14, 0),
 	"reload_more": [Vector3(-0.016, 0.04, 0.015), Vector3(3, 5, -10)],
 	"wing": [],
+	"elbow_l": Vector3(-0.22, 0.16, 0.0),
 }
 const BODY := {
 	"held_at": Vector3(0, 0, 0.01),
