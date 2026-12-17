@@ -174,6 +174,8 @@ func _old_pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 	if floor_on:
 		if _air_t > 0.3:
 			_landed = 0.0
+			if p.is_multiplayer_authority() and dive <= 0.0 and mantle <= 0.0:
+				p.eye_jolt(clampf((_air_t - 0.3) * 0.12, 0.02, 0.07)) # (1.35.2) the knees take it
 		_air_t = 0.0
 		_landed += delta
 		_floor_y = p.global_position.y
@@ -204,6 +206,8 @@ func _old_pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 		skid = PH.DIVE_SKID
 		_lay = 0.0
 		Sfx.play_at(game, "dive_land", p.global_position, -2.0)
+		if p.is_multiplayer_authority():
+			p.eye_jolt(0.1)
 	if skid > 0.0:
 		skid = maxf(skid - delta, 0.0)
 		return _dive_way * PH.DIVE_SPEED * 0.45 * quick * (skid / PH.DIVE_SKID)
@@ -222,6 +226,8 @@ func _old_pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 			run = false
 			if p.is_multiplayer_authority():
 				print("[PH] %s: out of breath" % p.display_name)
+				if not p.is_bot and p.brain == null and DisplayServer.get_name() != "headless":
+					Sfx.play_ui(p, "out_of_breath", -4.0) # (1.35.2) only you hear it
 	else:
 		_breath_wait -= delta
 		if _breath_wait <= 0.0:

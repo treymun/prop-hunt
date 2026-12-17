@@ -228,6 +228,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mpistol_distant` | Machine pistol far away (low, through walls) | 1.00 s | no |
 | `objective` | Your team took the room / planted / defused | 1.30 s | no |
 | `objective_moved` | The room that counts has moved, or the other team scored | 1.30 s | no |
+| `out_of_breath` | Shooter modes (1.35.2): you ran out of sprint, three heavy pants and a tired breath out (only you hear it) | 2.00 s | no |
 | `pa_0` | Warehouse tannoy (a bored worker, seven lines) | 8.80 s | no |
 | `pa_1` | Office front desk (calm, pleasant, seven lines) | 8.10 s | no |
 | `pa_2` | House smart speaker (polite, deadpan, seven lines) | 6.10 s | no |

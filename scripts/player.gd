@@ -258,6 +258,7 @@ var crouching := false: # owner: hunters crouch to move quietly (synced in Input
 			_stance_changed()
 			if is_multiplayer_authority():
 				print("[PH] %s: %s" % [Net.local_name, "crouched" if crouching else "stood up"])
+var climbing := false # owner: climbing a ledge (1.35.2, Gunner.mantling): the others see the climb (synced in InputSync)
 var prone := false: # owner: on the belly (1.35.1, the shooter modes but Bomb: Gunner.stance); it is crouching too (synced in InputSync)
 	set(v):
 		if v == prone:
@@ -401,9 +402,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone", ".:climbing"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone", ".:climbing"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -974,6 +975,12 @@ func drawn_at() -> Vector3:
 
 
 ## The eye of a person is `h` above the floor from now on; ours glides there.
+## (1.35.2) The eye drops by `by` metres and springs back up (a dive landing, a hard landing).
+func eye_jolt(by: float) -> void:
+	head.position.y -= by
+	_eye_off = clampf(_eye_off - by, -1.25, 1.25)
+
+
 func _set_eye(h: float) -> void:
 	var same := is_multiplayer_authority() and alive and _built and spring.spring_length == 0.0 and _head_at.y < 1.7
 	_eye_off = clampf(_head_at.y - h, -1.25, 1.25) if same else 0.0 # (1.35.1: 0.6; down onto the belly is 1.2 m)
@@ -1097,7 +1104,8 @@ func _tick(delta: float) -> void:
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
-	if old and gunner.mantling(delta, _wants("jump") and not frozen and not down): # (1.35.1) climbing a ledge
+	climbing = old and gunner.mantling(delta, _wants("jump") and not frozen and not down)
+	if climbing: # (1.35.1) climbing a ledge
 		velocity.y = gunner.climb_up
 	elif not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
@@ -1389,6 +1397,7 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 		body.floor_over = MapBuilder.floor_over(global_position)
 	body.grin = g.won_side == team and team != PH.Team.NONE and (g.phase == PH.Phase.ROUND_OVER or g.phase == PH.Phase.MATCH_OVER)
 	body.lie = prone
+	body.climb = climbing
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 	if is_instance_valid(_scan_glow) and _scan_glow is HunterBody:
 		(_scan_glow as HunterBody).mirror(body)
@@ -1549,6 +1558,8 @@ func _wants(action: String) -> bool:
 				"freeze": return c >= 8.6 and c < 8.7
 				"shoot": return false
 			return false
+		if Net.args.has("bot-lie") and gunning() and action == "freeze": # (1.35.2 test hook) down on the belly and staying there
+			return not prone
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
 			return true

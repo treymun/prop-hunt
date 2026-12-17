@@ -225,6 +225,8 @@ var idle_style := 0
 var cheer := false # both arms up and a little jump (the winner's photo)
 var lie := false # (1.35.1) on the belly: a dive or prone (player.prone), the gun out in front; crawls when it moves
 var _lie := 0.0
+var climb := false # (1.35.2) climbing a ledge (player.climbing): leaning in, a knee up onto it, the gun down
+var _climb := 0.0
 var _crawl := 0.0 # crawl phase (a cycle a metre)
 var _crawl_on := 0.0
 var _cheer := 0.0
@@ -551,6 +553,7 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_run = lerpf(_run, smoothstep(4.0, 9.0, speed), 1.0 - exp(-delta * 8.0))
 	_crouch = lerpf(_crouch, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 13.0))
 	_lie = move_toward(_lie, 1.0 if lie else 0.0, delta / (0.3 if lie else 0.42))
+	_climb = move_toward(_climb, 1.0 if climb else 0.0, delta / (0.1 if climb else 0.25))
 	_air = move_toward(_air, 1.0 if air else 0.0, delta * (7.0 if air else 12.0))
 	_pitch = lerp_angle(_pitch, clampf(pitch, -1.4, 1.4), 1.0 - exp(-delta * 25.0))
 	if air:
@@ -576,7 +579,7 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_wave = _advance(_wave, delta / 2.2)
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, delta * 4.0)
 	_sprinting = speed > (GUN_UP if _sprinting else GUN_DOWN)
-	var want_low := 1.0 if gun and (rest or _sprinting and not air and _since_fire > 0.7) and _reload < 0.0 and _shells <= 0.0 and _throw < 0.0 else 0.0
+	var want_low := 1.0 if gun and (rest or climb or _sprinting and not air and _since_fire > 0.7) and _reload < 0.0 and _shells <= 0.0 and _throw < 0.0 else 0.0
 	_low = lerpf(_low, want_low, 1.0 - exp(-delta * 9.0))
 	_lag = lerpf(_lag, clampf(-rate * 0.06, -0.38, 0.38), 1.0 - exp(-delta * 9.0))
 	_rise = lerpf(_rise, vel.y, 1.0 - exp(-delta * 20.0))
@@ -688,7 +691,9 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	var lean := clampf(-_move.z, -9.5, 9.5) / 9.5 * 0.2 * (1.0 - _crouch * 0.6) + _crouch * 0.5 + creep * CREEP_LEAN + _air * 0.1 - _push.z
 	var side := clampf(_move.x, -7.0, 7.0) / 7.0 * 0.11 + _push.x
 	lean += -_dip * 0.9
-	var hips_at := _j[B.HIPS] + Vector3(sway, -drop - _floats, _crouch * 0.1) + shift
+	var up := smoothstep(0.0, 1.0, _climb)
+	lean += up * 0.55 # climbing: into the ledge
+	var hips_at := _j[B.HIPS] + Vector3(sway, -drop - _floats - up * 0.08, _crouch * 0.1 - up * 0.06) + shift
 	hips_at.y -= _reach_down(delta, hips_at)
 	# The hips face where the legs go and roll a little with every step; the trunk leans as a whole, whichever way they face.
 	var hips := Basis.from_euler(Vector3(-lean * 0.35 + _flinch.z * 0.12, 0, -side * 0.5 - sway * 0.8 - _flinch.x * 0.1)) \
@@ -710,8 +715,13 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	var tip := over * lerpf(0.012, 0.04, _run) * loose
 	var chest := Basis.from_euler(Vector3(-lean + chest_look + breathe * 0.008 + _flinch.z * 0.34 - jolt, _hip_yaw * 0.16 * _walk + twist + _lag,
 		-side * 0.8 + sway * 0.3 - _flinch.x * 0.3 + tip))
+	if up > 0.0: # (1.35.2) climbing: the shoulders go out over the ledge, the head up to see over it
+		chest = chest.slerp(Basis.from_euler(Vector3(-1.2, _lag * 0.5, 0.0)), up)
 	if flat > 0.0:
 		chest = chest.slerp(Basis.from_euler(Vector3(-PI * 0.5 + 0.38 + clampf(look, -0.3, 0.7) * 0.45 + breathe * 0.01, -crawl * 0.1 + _lag * 0.5, -crawl * 0.06)), flat)
+		var fly := flat * _air * smoothstep(2.5, 5.0, speed) # (1.35.2) still in the air of a dive: stretched out flat, not up on the elbows
+		if fly > 0.0:
+			chest = chest.slerp(Basis.from_euler(Vector3(-PI * 0.5 + 0.1 + clampf(look, -0.3, 0.5) * 0.2, 0.0, 0.0)), fly)
 	_face_to(B.SPINE, B.HIPS, _between(hips, chest, 0.5))
 	_face_to(B.CHEST, B.SPINE, chest)
 	var head := Basis.from_euler(Vector3(look - jolt * 0.3, _glance - _lag * 0.1, -side * 0.4 - tip * 0.1)) # level eyes, whatever the body does
@@ -1028,6 +1038,14 @@ func _legs(delta: float) -> void:
 			fpitch = lerpf(fpitch, -1.95 + 0.6 * k, flat)
 			fyaw = lerp_angle(fyaw, sgn * 0.5 * k, flat)
 			pole = pole.lerp(Vector3(sgn * (0.15 + 1.2 * k), -1.0 + 0.85 * k, 0.0).normalized(), flat).normalized()
+		var up := smoothstep(0.0, 1.0, _climb) * (1.0 - flat)
+		if up > 0.0: # (1.35.2) climbing: the left knee comes up high onto the ledge, the right leg pushes off below
+			var yb := Basis(Vector3.UP, _hip_yaw)
+			var at := Vector3(sgn * 0.12, -0.3, -0.36) if i == 0 else Vector3(sgn * 0.1, -0.82, 0.16)
+			pos = pos.lerp(hip + yb * at, up)
+			fpitch = lerpf(fpitch, 0.15 if i == 0 else -0.55, up)
+			fyaw = lerp_angle(fyaw, _hip_yaw, up)
+			pole = pole.lerp(yb * Vector3.FORWARD, up).normalized()
 		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0)) * _level[i]
 		_loose[i] = move_toward(_loose[i], 0.0, delta * 15.0) if _down[i] else 1.0
 		if _loose[i] > 0.0: # a knee in the air never locks straight, and only by and by after landing: it would snap

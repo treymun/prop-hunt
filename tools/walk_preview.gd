@@ -29,7 +29,7 @@ const LIMITS := {
 	"snap": 0.085, # m a joint's way changes from one 60th of a second to the next, and 0.012 more for each m/s
 }
 
-const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j", "up": "u", "down": "d", "kerb": "k", "prone": "p"} # (read from the end, so "f6ucs")
+const LETTERS := {"slow": "s", "net": "n", "crouch": "c", "round": "o", "wobbly": "w", "jump": "j", "up": "u", "down": "d", "kerb": "k", "prone": "p", "climb": "m"} # (read from the end, so "f6ucs")
 const STAIRS := 0.42 # metres up for each metre on
 const KERB := 0.25
 
@@ -117,6 +117,10 @@ class Walker:
 		var before := at
 		real.y = floor_at(real)
 		b.lie = c["prone"] # (1.35.1, p: on the belly)
+		b.climb = c["climb"] # (1.35.2, m: up a ledge, as Gunner.mantling moves them)
+		if c["climb"]:
+			b.step(TICK, Vector3(0, 2.5, -0.3), true, 0.0, yaw, false)
+			return
 		if c["net"] or c["slow"]:
 			vel = Basis(Vector3.UP, -yaw) * _over_the_net(c["slow"])
 			b.step(TICK, vel, absf(vel.y) > HunterBody.CLIMBING and at.y - floor_at(at) > HunterBody.NEAR_FLOOR, 0.0, yaw, c["crouch"]) # (HunterBody.flying)

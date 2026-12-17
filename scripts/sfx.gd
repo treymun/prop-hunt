@@ -362,6 +362,7 @@ const CATALOG := {
 	"prone_down": ["Shooter modes (1.35.1): lying down, knees and elbows to the floor", 0.62, false],
 	"prone_up": ["Shooter modes (1.35.1): getting up off the belly", 0.62, false],
 	"mantle": ["Shooter modes (1.35.1): hands on a ledge and a climb up onto it or over it", 0.63, false],
+	"out_of_breath": ["Shooter modes (1.35.2): you ran out of sprint, three heavy pants and a tired breath out (only you hear it)", 2.0, false],
 	"plank_fix": ["Zombies (1.33.0): a plank nailed back across a window", 0.75, false],
 	"z_limb": ["Zombies (1.33.0): an arm or the legs blown off a zombie", 1.10, false],
 	"z_armour": ["Zombies (1.33.0): a boss's armour breaks off", 2.35, false],
