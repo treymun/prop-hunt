@@ -253,7 +253,8 @@ func _draw() -> void:
 		_draw_health(me)
 		_draw_gun(me, f)
 	if phase == PH.Phase.HUNTING and f.streaks.on():
-		f.streaks.draw_cards(self, me) # (1.34.0) the score streaks
+		if not (f.choosing(me) and _dead_t > 0.5): # (1.37.0: the class or gun cards lie over that corner while you are out)
+			f.streaks.draw_cards(self, me) # (1.34.0) the score streaks
 		f.streaks.draw_banner(self, me)
 	_draw_medals()
 	_draw_banner()
