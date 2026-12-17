@@ -45,7 +45,7 @@ html:has(dialog[open]){overflow:hidden}
 #ticks i{position:absolute;width:3px;background:var(--ink);height:100%}
 #scrub{height:21px;top:-8px;z-index:2}
 #filmTip{position:absolute;z-index:4;pointer-events:none;transform:translateX(-50%);bottom:calc(100% + 10px);background:var(--ink);color:var(--paper);box-shadow:0 2px 14px #0006;font-size:15px;padding:5px 5px 3px;text-align:center;white-space:pre}
-#sample{width:160px;height:90px;background:url(img/seek.webp?v=7) 0 0/1000% 900%}
+#sample{width:160px;height:90px;background:url(img/seek.webp?v=8) 0 0/1000% 900%}
 #sound{min-height:48px}.deck{padding-top:.74em}
 .switches button{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(82px,7.7vw,127px);padding:.63em .5em;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;border-color:#827565;line-height:1.02;font-size:clamp(17px,1.3vw,23px);text-shadow:0 2px 3px #050306;transition:transform .18s,border-color .18s}
 .switches button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#100b1377,#1813150f 28%,#0e0a0bea 91%),var(--photo) center 37%/cover;transition:scale .22s,opacity .18s}

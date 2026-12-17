@@ -116,3 +116,8 @@ h1 em{animation-delay:.16s}
 #modelLoad{z-index:2}
 @media(max-width:900px){.brief h3 em{margin-left:.22em}}
 @media(max-width:590px){.notes article:last-child{padding-bottom:20%}}
+/* Clangor (2026-12-17): one wide word instead of two stacked short ones */
+#title{font-size:clamp(64px,6.2vw,110px)}
+@media(max-width:1180px){#title{font-size:6.6vw}}
+@media(max-width:900px){#title{font-size:10vw}}
+@media(max-width:670px){#title{font-size:min(14.5vw,80px)}}

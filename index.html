@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prop Hunt — Six multiplayer modes for Windows</title>
-<meta name="description" content="Disguise yourself as furniture, hold a room or survive Zombies together. Six modes on 13 maps for Windows. Play with friends or practice against bots.">
+<title>Clangor — Six multiplayer modes for Windows</title>
+<meta name="description" content="Fight your friends, plant the bomb, hide as furniture or survive Zombies together. Six modes on 13 maps for Windows. Play with friends or practice against bots.">
 <meta name="theme-color" content="#bd9463">
-<meta property="og:title" content="Prop Hunt — Six ways to play">
+<meta property="og:title" content="Clangor — Six ways to play">
 <meta property="og:type" content="website">
-<meta property="og:description" content="Hide as a chair. Hunt your friends. Survive Zombies together. Six modes and 13 maps for Windows.">
-<meta property="og:image" content="https://treymun.github.io/prop-hunt/img/preview.jpg?v=7">
+<meta property="og:description" content="Fight your friends. Hide as a chair. Survive Zombies together. Six modes and 13 maps for Windows.">
+<meta property="og:image" content="https://treymun.github.io/prop-hunt/img/preview.jpg?v=8">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="675">
-<meta property="og:image:alt" content="The Prop Hunt title assembled from hundreds of tiny props">
+<meta property="og:image:alt" content="The Clangor title assembled from hundreds of tiny props">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="box.svg">
+<link rel="icon" href="img/icon.png" type="image/png">
 <link rel="preload" href="img/poster.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/PermanentMarker-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css?v=7">
 <script src="game.js?v=7" defer></script>
-<link rel="stylesheet" href="studio.css?v=7">
-<script type="module" src="studio.js?v=7"></script>
+<link rel="stylesheet" href="studio.css?v=8">
+<script type="module" src="studio.js?v=8"></script>
 <link rel="stylesheet" href="modes.css?v=7">
 <script src="modes.js?v=7" defer></script>
-<link rel="stylesheet" href="finish.css?v=7">
+<link rel="stylesheet" href="finish.css?v=8">
 <script src="finish.js?v=7" defer></script>
 <link rel="stylesheet" href="night.css?v=7">
 <script src="night.js?v=7" defer></script>
@@ -32,7 +32,7 @@
 <body>
 <a class="skip" href="#trailer">Skip to trailer</a>
 <div id="top"></div><header id="masthead"><nav class="wrap" aria-label="Main">
-<a href="#top" class="brand"><img src="box.svg" width="56" height="51" alt="">Prop Hunt</a>
+<a href="#top" class="brand"><img src="img/icon.png" width="52" height="52" alt="">Clangor</a>
 <button id="menuToggle" aria-expanded="false" aria-controls="links">Menu <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2.8"/></svg></button>
 <div class="links" id="links"><a href="#modes">Modes</a><a href="#night">Zombies</a><a href="#challenge">Play a round</a><a href="#collection">Props</a><a href="#players">Locker</a><a href="#maps">Maps</a><a href="#controls">Controls</a></div>
 <a class="navplay" href="#join">Get the game <b aria-hidden="true">↓</b></a>
@@ -42,11 +42,11 @@
 <div class="printMarks" aria-hidden="true"><i></i><i></i></div><section class="hero wrap" aria-labelledby="title">
 <div class="player" id="trailer">
  <span class="tape"></span><span class="tape"></span>
- <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg" width="1920" height="1080" aria-label="Prop Hunt official trailer">
-  <source src="prophunt_trailer_web.mp4?cut=7" type="video/mp4">
-  <track kind="captions" label="English" srclang="en" src="captions.vtt?cut=7">
+ <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg" width="1920" height="1080" aria-label="Clangor official trailer">
+  <source src="clangor_trailer_web.mp4?cut=8" type="video/mp4">
+  <track kind="captions" label="English" srclang="en" src="captions.vtt?cut=8">
  </video>
- <div id="finish" hidden><img src="img/preview.jpg?v=7" alt=""><div class="finishActions"><button id="replay">↻ Replay</button><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div></div>
+ <div id="finish" hidden><img src="img/preview.jpg?v=8" alt=""><div class="finishActions"><button id="replay">↻ Replay</button><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div></div>
  <div class="deck" hidden>
  <div class="track"><div class="progress"></div><div id="ticks"></div></div>
 <div id="filmTip" aria-hidden="true" hidden><div id="sample"></div><span></span></div>
@@ -60,11 +60,11 @@
 <div class="pitch">
  <a class="eyebrow" href="#modes">6 modes <span>✦</span> 13 maps</a>
  <div class="logo">
- <h1 id="title"><span>Prop</span> <em>Hunt</em></h1>
+ <h1 id="title"><em>Clangor</em></h1>
  <img class="gnome sticker" src="img/prop3.webp" alt="">
  <svg class="rays" aria-hidden="true" viewBox="0 0 80 90"><path d="M5 40 10 1l11 2-9 37zm16 10 24-35 8 9-27 31zm11 13 40-10-1 11-37 6z"/></svg>
  </div>
- <p>Hide as furniture. Hunt your friends.<br><a class="nightLink" href="#night">Survive Zombies together.</a></p>
+ <p>Fight your friends. Hide as furniture.<br><a class="nightLink" href="#night">Survive Zombies together.</a></p>
 <a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a>
  <div class="buildTag" id="version">Windows · Latest release</div>
  <a href="#challenge" class="tryLink"><svg viewBox="0 0 32 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M10 4h12q5-.2 6 6l2 8q0 5-5 2l-5-4h-8l-5 4q-5 3-5-2l2-8q1-6 6-6Z"/><path d="M6 10h8M10 6v8M20 12h2M23 9h2"/></svg>Try a round in your browser <span>→</span></a>
@@ -236,5 +236,5 @@
 </section></div>
 <div class="secretStatus" role="status" id="secretStatus" hidden></div>
 <dialog id="reward"><form method="dialog"><button aria-label="Close reward">×</button></form><div id="parade"></div><h2>Busted!</h2><p>All three hidden players found. The room is yours.</p></dialog></main>
-<div class="collectHint"><span id="secretCount">0 / 3</span> Find the three suspicious props hiding on this page. <button class="quiet" id="hint">Give me a clue</button><p id="hintText" role="status"></p></div><footer><div class="wrap"><a href="https://github.com/treymun/prop-hunt">Prop Hunt on GitHub ↗</a><a href="THREE-LICENSE.txt">Three.js licence</a><a href="fonts/PermanentMarker-LICENSE.txt">Permanent Marker licence</a><a href="fonts/BarlowCondensed-OFL.txt">Barlow Condensed licence</a><a href="#top">Back to top ↑</a></div></footer>
+<div class="collectHint"><span id="secretCount">0 / 3</span> Find the three suspicious props hiding on this page. <button class="quiet" id="hint">Give me a clue</button><p id="hintText" role="status"></p></div><footer><div class="wrap"><a href="https://github.com/treymun/prop-hunt">Clangor on GitHub ↗</a><a href="THREE-LICENSE.txt">Three.js licence</a><a href="fonts/PermanentMarker-LICENSE.txt">Permanent Marker licence</a><a href="fonts/BarlowCondensed-OFL.txt">Barlow Condensed licence</a><a href="#top">Back to top ↑</a></div></footer>
 </body></html>

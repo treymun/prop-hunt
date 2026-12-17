@@ -279,19 +279,19 @@ function scoreCard(){
  ctx.fillStyle='#173933';ctx.fillRect(0,0,1200,630)
  ctx.strokeStyle='#eadcbe';ctx.lineWidth=7;ctx.setLineDash([26,10]);ctx.strokeRect(24,24,1152,582)
  ctx.save();ctx.translate(85,185);ctx.rotate(-.066)
- ctx.fillStyle='#ffde33';ctx.font='124px Marker';ctx.fillText('PROP HUNT',0,0)
+ ctx.fillStyle='#ffde33';ctx.font='124px Marker';ctx.fillText('CLANGOR',0,0)
  ctx.restore()
  ctx.fillStyle='#f7f0db';ctx.font='50px Barlow';ctx.fillText('THE PRACTICE ROOM    /    3 ROUNDS',89,270)
  ctx.font='158px Barlow';ctx.fillText(score+' PTS',80,430)
  ctx.fillStyle='#ffde33';ctx.font='60px Marker';ctx.fillText('Can you beat me?',80,545)
  const img=document.querySelector('.gnome')
  if(img.naturalWidth)ctx.drawImage(img,826,123,269,414)
- ctx.font='32px Barlow';ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText('PROP HUNT  /  WINDOWS',1122,91)
+ ctx.font='32px Barlow';ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText('CLANGOR  /  WINDOWS',1122,91)
  if(cardURL)URL.revokeObjectURL(cardURL)
  c.toBlob(blob=>{if(blob)cardURL=URL.createObjectURL(blob)})
 }
-$('saveScore').onclick=()=>{if(!cardURL)return;const a=document.createElement('a');a.href=cardURL;a.download='prop-hunt-'+score+'.png';a.click()}
-$('sendScore').onclick=()=>copy('I scored '+score+' in Prop Hunt. Can you beat me? '+publicURL+'#challenge',$('sendScore'))
+$('saveScore').onclick=()=>{if(!cardURL)return;const a=document.createElement('a');a.href=cardURL;a.download='clangor-'+score+'.png';a.click()}
+$('sendScore').onclick=()=>copy('I scored '+score+' in Clangor. Can you beat me? '+publicURL+'#challenge',$('sendScore'))
 const pool=['teddy_bear','armchair','garden_gnome','basketball','rubber_duck','book_bag','globe','traffic_cone','toy_chest','potted_flower','lunchbox','cardboard_box','beach_ball','soda_crate','stool','paint_bucket']
 async function buildRoom(){
  const st=stage(rc,39),{scene,cam,key,renderer}=st
