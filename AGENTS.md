@@ -40,6 +40,8 @@ on the same maps. Prop hunt stays as it is: its numbers and its way of shooting 
   (renaming them makes everybody download 2.4 GB again), `PH.LAN_APP = "prophunt"` (older programs would see the official
   server as offline), the `[PH]` log tag, the `PH` class, the mode key `prophunt`, the repo name and the server's service,
   user and paths. `SaveMove.OLD_NAME` ("Prop Hunt") is where the levels and settings are copied from: never change it.
+  **Renaming the repo** strands every program before 1.36.0 (their `Updater.read` accepts only `prop-hunt` download addresses);
+  1.36.0 also accepts `treymun/clangor` (`Updater.FILES_NEXT`). The icon: `assets/icon.png` / `.ico` from `tools/icon/make_icon.py`.
 - Every sound is in `Sfx.CATALOG` and `assets/sfx/README.md`.
 - Low, Medium and High show the same things: nobody may see more on one setting (`tools/fair_check.gd`, run by the build).
 - `--bot` is what the smoke scenarios rely on: new bot behaviour goes behind a new flag.

@@ -16,9 +16,12 @@ enum {IDLE, NEWER, LOADING, PROVING, READY, FAILED, NO_ROOM}
 
 const LATEST := "https://api.github.com/repos/treymun/prop-hunt/releases/latest"
 const FILES := "https://github.com/treymun/prop-hunt/releases/download/"
+## (1.36.0) Where the files will be if the repo is ever renamed to the game's name: GitHub then hands out these addresses.
+## Programs before 1.36.0 accept only FILES, so a rename strands them: do it only once nobody plays those.
+const FILES_NEXT := "https://github.com/treymun/clangor/releases/download/"
 const PAGE := "https://github.com/treymun/prop-hunt/releases/latest"
 const FILE_NAME := "PropHunt.exe"
-const HEADERS: PackedStringArray = ["User-Agent: PropHunt", "Accept: application/vnd.github+json"]
+const HEADERS: PackedStringArray = ["User-Agent: Clangor", "Accept: application/vnd.github+json"]
 const ASK_AGAIN := 600.0 # s: coming back to the menu asks again after this long
 const NO_ANSWER := 12.0 # s: no answer at all (the menu was still loading, the Wi-Fi was not up yet)? Ask again after this long...
 const ASKS := 8 # ...and at most this often
@@ -114,7 +117,7 @@ static func read(text: String, files: String) -> Dictionary:
 		var url := str(a.get("browser_download_url", ""))
 		var sha := str(a.get("digest", "")).trim_prefix("sha256:").to_lower()
 		var size := int(a.get("size", 0))
-		if url.begins_with(files) and not url.contains("..") and sha.length() == 64 and sha.is_valid_hex_number() and size > 0:
+		if (url.begins_with(files) or (files == FILES and url.begins_with(FILES_NEXT))) and not url.contains("..") and sha.length() == 64 and sha.is_valid_hex_number() and size > 0:
 			return {"version": version, "url": url, "size": size, "sha": sha, "notes": notes(str(d.get("body", "")))}
 	return {}
 

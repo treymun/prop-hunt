@@ -2646,3 +2646,14 @@ Owner asked for a rebrand ("it isn't really a prop hunt game anymore"), picked t
   `PH`, the mode key, the repo and the server's service name, user and paths.
 Checked: compile clean; smoke A,B,C,M,GM,MN,F,N,U,UP passed; on a scratch APPDATA with a fake old folder the two files were copied once (xp and sensitivity read back),
 not again on the next start, not with `--name`; the old folder untouched. Main menu screenshot shows the new title.
+
+## 2026-12-17 - 1.36.0: Clangor's icon, the version, ready for a later repo rename (Claude)
+Owner: "Do everything yes" (make it 1.36.0, publish, redeploy, plus the icon and the repo rename):
+- **Icon:** `assets/icon.png` (window and taskbar, `application/config/icon`) and `assets/icon.ico` (the exe's own icon: the Windows
+  preset now has `modify_resources=true`, `application/icon`, file description and product name Clangor). Drawn by
+  `tools/icon/make_icon.py` in the main menu's look: a kraft card, masking tape, a marker "C" and a red marker stroke; it reads at 16 px.
+- **The repo is not renamed:** `Updater.read` in every program before 1.36.0 takes a download only from
+  `github.com/treymun/prop-hunt/releases/download/`, and after a rename GitHub hands out the new name's addresses, so nobody on
+  1.35.2 or older could update. 1.36.0 also accepts `treymun/clangor` (`FILES_NEXT`), so a rename later only strands older copies.
+- The updater's User-Agent says Clangor. Version 1.36.0.
+
