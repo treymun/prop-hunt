@@ -116,8 +116,8 @@ static func ray_prone(o: Vector3, d: Vector3, feet: Vector3, yaw: float, size :=
 		return []
 	var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 	var up := Vector3.UP * size
-	var head := ray_sphere(o, d, feet + fwd * 0.6 * size + up * 0.4, 0.165 * size)
-	var chest := ray_capsule(o, d, feet + fwd * 0.38 * size + up * 0.3, feet - fwd * 0.12 * size + up * 0.19, 0.2 * size)
+	var head := ray_sphere(o, d, feet + fwd * 0.5 * size + up * 0.43, 0.165 * size) # (1.35.2: 0.6 out; the drawn head is nearer)
+	var chest := ray_capsule(o, d, feet + fwd * 0.32 * size + up * 0.3, feet - fwd * 0.12 * size + up * 0.19, 0.2 * size)
 	var legs := ray_capsule(o, d, feet - fwd * 0.12 * size + up * 0.14, feet - fwd * 1.02 * size + up * 0.1, 0.13 * size)
 	var best := INF
 	var high := 0.0

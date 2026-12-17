@@ -65,6 +65,15 @@ func _initialize() -> void:
 	_person("the head of somebody who crouches", Vector3(0, 1.0, 0), feet, true, 1, -1.0)
 	_person("a big one's head", Vector3(0, 1.63 * 1.5, 0), feet, false, 1, -1.0, 1.5)
 
+	# On the belly (1.35.2, LagComp.ray_prone): the head out in front, the trunk, the legs behind.
+	_lying("the head of one lying facing us", Vector3(0, 0.4, 0), Vector3.FORWARD, feet, PI, 1)
+	_lying("one lying facing away: the back is in front of the head", Vector3(0, 0.4, 0), Vector3.FORWARD, feet, 0.0, 0)
+	_lying("the head of one lying, from the side", Vector3(-5, 0.4, -10.6), Vector3.RIGHT, feet, 0.0, 1)
+	_lying("the legs of one lying, from the side", Vector3(-5, 0.12, -10.6), Vector3.RIGHT, feet, PI, 0)
+	_lying("over one lying", Vector3(0, 0.75, 0), Vector3.FORWARD, feet, PI, -1)
+	_lying("beside one lying", Vector3(0.45, 0.3, 0), Vector3.FORWARD, feet, PI, -1)
+	_lying("the head of one lying, from above", Vector3(0, 3, -9.4), Vector3.DOWN, feet, PI, 1)
+
 	if _fails == 0:
 		print("[PH] lag comp check: OK (%d cases)" % _cases)
 	quit(1 if _fails > 0 else 0)
@@ -86,6 +95,13 @@ func _person(what: String, origin: Vector3, feet: Vector3, crouch: bool, want: i
 	var r := LagComp.ray_person(origin, Vector3.FORWARD, feet, crouch, size)
 	var got := -1 if r.is_empty() else int(r[1])
 	_expect(got == want and (want < 0 or at < 0.0 or absf(float(r[0]) - at) < 0.02), "%s: want %d at %.2f m, got %d %s" % [what, want, at, got, r])
+
+
+## `want`: -1 a miss, 0 a hit, 1 a hit on the head.
+func _lying(what: String, origin: Vector3, dir: Vector3, feet: Vector3, yaw: float, want: int) -> void:
+	var r := LagComp.ray_body(origin, dir, feet, true, true, yaw, 1.0)
+	var got := -1 if r.is_empty() else int(r[1])
+	_expect(got == want, "%s: want %d, got %d %s" % [what, want, got, r])
 
 
 func _expect_int(what: String, got: int, want: int) -> void:
