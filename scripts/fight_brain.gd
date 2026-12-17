@@ -36,12 +36,17 @@ var _chosen_for := -1
 var _stay := 0.0
 var _toss := 6.0
 var use := false # the use key
+var lie := false # (1.35.2) the freeze key: down on the belly (Gunner.stance)
+var _prone_t := 0.0 # s it means to stay on the belly
+var _dove_for: Node = null # the foe it already chose whether to dive at
 var job := -1 # Bomb, zombies: what it was told last
 var hurt_ms := 0
 var zed: HordeBot
 
 
 func wants(action: String) -> bool:
+	if action == "freeze":
+		return lie
 	return use if action == "use" else super.wants(action)
 
 
@@ -66,6 +71,7 @@ func think(delta: float, game: Node) -> void:
 	aim = false
 	zoom = false
 	crouch = false
+	lie = false
 	p._bot_move = Vector2.ZERO
 	_ensure_nav(game)
 	if game.phase != _phase or p.team != _team:
@@ -143,7 +149,7 @@ func _eye() -> Vector3:
 func _chest(q: Node) -> Vector3:
 	var h := (1.48 if _foe_head else 1.1) if not q.crouching else (0.95 if _foe_head else 0.65)
 	if q.prone: # (1.35.1) on the belly: the head is out in front
-		return q.global_position + (Basis(Vector3.UP, q.collision.rotation.y) * Vector3.FORWARD * 0.55 if _foe_head else Vector3.ZERO) + Vector3.UP * (0.4 if _foe_head else 0.25)
+		return q.global_position + (Basis(Vector3.UP, q.collision.rotation.y) * Vector3.FORWARD * 0.5 if _foe_head else Vector3.ZERO) + Vector3.UP * (0.43 if _foe_head else 0.25)
 	return q.global_position + Vector3.UP * h
 
 
@@ -312,10 +318,42 @@ func _fight(delta: float, game: Node) -> void:
 		go = -go if _floor_there(p.global_position - go * 0.9) else Vector3.ZERO
 	var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * go
 	p._bot_move = Vector2(local.x, local.z)
+	if p.gunner.old_moves() and _old_moves(delta, d, hurt):
+		return
 	if d < 12.0 and _rng.randf() < delta * 0.35 * (skill + 1):
 		jump = true
 	elif d > 14.0 and _foe_t > 0.8 and fmod(_foe_t, 3.0) > 1.9 and _nerve > 0.4:
 		crouch = true
+
+
+## (1.35.2) The moves of the old round-based shooters (not Bomb): from a run it dives at someone it meets close, and far off
+## with a gun for it lies down to shoot for a while; crouch held keeps it down, let go it gets up (Gunner.stance). True:
+## the legs are done for this tick.
+func _old_moves(delta: float, d: float, hurt: bool) -> bool:
+	if p.prone:
+		_prone_t -= delta
+		if _prone_t > 0.0 and not hurt and _foe_gone < 1.0:
+			crouch = true
+			p._bot_move = Vector2.ZERO
+			return true
+		return false
+	if _dove_for != _foe and p.gunner.sprinting and d < 14.0:
+		_dove_for = _foe
+		if _rng.randf() < 0.2 + 0.15 * skill:
+			sprint = true
+			crouch = true # (a press while running: the dive)
+			var on: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * (_foe.global_position - p.global_position).normalized()
+			p._bot_move = Vector2(on.x, on.z).normalized()
+			print("[PH] %s: bot dives at %s" % [p.display_name, _foe.display_name])
+			return true
+	if aim and d > 18.0 and _foe_t > 0.8 and not hurt and p.is_on_floor() and not p.reloading and _rng.randf() < delta * 0.2 * (skill + 1):
+		_prone_t = _rng.randf_range(2.5, 5.0)
+		lie = true
+		crouch = true
+		p._bot_move = Vector2.ZERO
+		print("[PH] %s: bot lies down to shoot" % p.display_name)
+		return true
+	return false
 
 
 func _floor_there(at: Vector3) -> bool:

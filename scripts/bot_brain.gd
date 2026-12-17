@@ -2323,6 +2323,9 @@ func _follow(delta: float, _game: Node, strafe := false) -> bool:
 		_look_ahead(delta)
 	var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * _steer(dir, wp, delta)
 	p._bot_move = Vector2(local.x, local.z).normalized()
+	if wp.y - pos.y > PH.MANTLE_LOW and wp.y - pos.y < PH.MANTLE_HIGH and Vector2(wp.x - pos.x, wp.z - pos.z).length() < 1.3 \
+			and p.gunning() and p.gunner.old_moves(): # (1.35.2) the path goes up a ledge: climb it (Gunner.mantling)
+		jump = true
 	# stuck? hop, then re-plan, then use the unstuck key
 	_stuck_t += delta
 	if _stuck_t > 1.0:
