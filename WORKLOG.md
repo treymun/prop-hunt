@@ -2611,3 +2611,23 @@ mode but Bomb (Bomb plays like the other kind of shooter and keeps its slide); p
   prone_down, prone_up, mantle. The help page and the tips say the new keys.
 Checked: compile clean, walk check OK, lag comp check OK, bot games in Team Deathmatch on Skyline, Plaza and Dockyard and Zombies
 on Metro (to round 7) with no errors; speeds read back exactly (walk 4.75 and sprint 7.13 with the AK, dive 7.2, eye 0.42 prone).
+
+## 2026-12-16 - 1.35.2: the new moves seen by others, used by bots (Claude)
+Owner asked what was missing after 1.35.1 and said "do all of them then publish":
+- **The body others see:** `player.climbing` (synced in InputSync like prone; owner sets it from `Gunner.mantling`) and
+  `HunterBody.climb`: the trunk goes out over the ledge (chest pitched 1.2 rad), the left knee up onto it, the right leg pushing
+  below, the gun down. In the air of a dive the lying body is stretched out flat with the gun ahead instead of up on the elbows
+  (`fly` in `_pose`). walk_preview has an "m" case (climb); sheets 0m, f6jp and f0.75p looked right from the side.
+- **Feel:** the eye drops 0.1 m and springs back on a dive landing and 0.02-0.07 m on a landing after more than 0.3 s in the air
+  (`Player.eye_jolt`). Out of breath plays `out_of_breath` to you only (ElevenLabs sound effects, 2 takes, 17 credits; take 1
+  kept: three pants and a breath out).
+- **Bots** (FightBrain, every shooter mode but Bomb): from a run they dive at a foe they meet within 14 m (20-50 % by skill, once
+  a foe), far off (over 18 m, aiming) they lie down for 2.5-5 s to shoot (crouch held keeps them down; they get up when hurt
+  or the foe is gone a second), and a path that goes up a ledge 0.45-1.55 m they climb (BotBrain._follow jumps there). 8 bots
+  on Skyline for 4 min: 9 dives at foes, 28 lie-downs to shoot, 2 climbs, the match ran to 60-44, nobody stuck.
+- **Hit shape on the belly:** the drawn head lies 0.41 m out and 0.37 m up (its root; tools/_tmp check), so `LagComp.ray_prone`'s
+  head went from 0.6 to 0.5 m out (0.43 up) and the chest front from 0.38 to 0.32; the bots aim there. Seven lying cases in
+  `tools/lag_comp_check.gd` (39 cases, OK). Test hook `--bot-lie` (a plain bot lies down and stays): 3 bots against it on Plaza,
+  15 kills, 5 on the head.
+- The climb test (`--bot-moves`) again after 1.35.1's clear-way check: climbs on Plaza and Dockyard ended within 0.12 m of
+  where they aimed, the Plaza spot that stopped 1.4 m short before included.
