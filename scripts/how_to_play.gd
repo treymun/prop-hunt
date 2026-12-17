@@ -144,7 +144,9 @@ func _fill() -> void:
 	_row(page, _k("spectate_prev"), "Aim. Standing still, crouching and short bursts hit best.")
 	_row(page, _k("clone"), "Hit with the gun: one blow from behind is enough.")
 	_row(page, _k("grenade"), "Grenade. It bounces; do not stand next to it yourself.")
-	_row(page, _k("crouch"), "While you run: slide.")
+	_row(page, _k("crouch"), "While you run: a dive onto your belly (Bomb: a slide).")
+	_row(page, _k("freeze"), "Lie down, and crawl. %s, %s or a sprint get you up again." % [_k("crouch"), _k("jump")])
+	_row(page, _k("jump"), "At a ledge up to your chest: climb onto it, or over a low wall. A sprint lasts a few seconds, then you must get your breath back.")
 	_row(page, "Health", "It comes back when nobody has hit you for a few seconds.", UiTheme.GREEN)
 
 	page = _page("Zombies")

@@ -726,7 +726,7 @@ func shot(p: Node, origin: Vector3, dir: Vector3, gun: int) -> void:
 			var v: Node = r["who"]
 			var dist := origin.distance_to(r["at"])
 			var head: bool = r["head"] and (not many or dist < 8.0)
-			var dmg := Arsenal.damage(gun, dist, head, r["high"], 1.1 if v.crouching else 1.78, p.is_better(gun))
+			var dmg := Arsenal.damage(gun, dist, head, r["high"], 1.1 if v.crouching and not v.prone else 1.78, p.is_better(gun))
 			var s: Array = struck.get_or_add(v, [0, false, r["at"]])
 			s[0] += dmg if head or not heads else 0
 			s[1] = s[1] or head
@@ -802,11 +802,13 @@ func rewind(p: Node) -> Array:
 		if not q.alive or not hurts(p, q):
 			continue
 		var at: Vector3 = q.global_position
+		var turn: float = q.collision.rotation.y
 		if ms > 0:
 			var h: Array = game._history_at(q.peer_id, t)
 			if not h.is_empty():
 				at = h[1]
-		out.append([q, at, q.crouching])
+				turn = h[2]
+		out.append([q, at, q.crouching, q.prone, turn])
 	if mode == PH.Mode.ZOMBIES:
 		horde.rewind(ms)
 	return out
@@ -821,7 +823,7 @@ func ray(p: Node, from: Vector3, dir: Vector3, back: Array, reach := PH.SHOT_RAN
 		best = from.distance_to(hit["position"])
 		out = {"at": hit["position"], "normal": hit["normal"], "thing": hit["collider"]}
 	for b: Array in back:
-		var r := LagComp.ray_person(from, dir, b[1], b[2])
+		var r := LagComp.ray_body(from, dir, b[1], b[2], b.size() > 4 and bool(b[3]), float(b[4]) if b.size() > 4 else 0.0)
 		if not r.is_empty() and float(r[0]) < best:
 			best = r[0]
 			out = {"at": from + dir * best, "normal": -dir, "who": b[0], "head": r[1], "high": r[2]}
@@ -1144,7 +1146,7 @@ func own_shot(p: Node, origin: Vector3, dir: Vector3) -> void:
 		_trail(p, muzzle, r["at"], gun)
 		var near_one := false
 		for q in game.all_players(): # (the server will say whether that was somebody)
-			if q.alive and foes(p, q) and not LagComp.ray_person(origin, dir, q.global_position, q.crouching, 1.15).is_empty():
+			if q.alive and foes(p, q) and not LagComp.ray_body(origin, dir, q.global_position, q.crouching, q.prone, q.collision.rotation.y, 1.15).is_empty():
 				near_one = true
 		if Arsenal.is_ray(gun):
 			GunFx.ray_burst(game, r["at"], r["normal"], ray_color(gun, p.is_better(gun)), muzzle.distance_to(r["at"]) / GunFx.RAY_SPEED, gun)

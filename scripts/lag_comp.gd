@@ -102,3 +102,40 @@ static func ray_person(o: Vector3, d: Vector3, feet: Vector3, crouch: bool, size
 	if best == INF:
 		return []
 	return [best, head >= 0.0 and head <= best + 0.12 * size, o.y + d.y * best - feet.y]
+
+
+## (1.35.1) Any person: standing, crouched or on the belly (facing `yaw`, their collision's turn).
+static func ray_body(o: Vector3, d: Vector3, feet: Vector3, crouch: bool, prone: bool, yaw: float, size := 1.0) -> Array:
+	return ray_prone(o, d, feet, yaw, size) if prone else ray_person(o, d, feet, crouch, size)
+
+
+## Somebody on the belly: the head out in front, the trunk and the legs along the floor (as HunterBody lays them).
+## The height it returns is where that spot would be on somebody standing, so each part does its own damage.
+static func ray_prone(o: Vector3, d: Vector3, feet: Vector3, yaw: float, size := 1.0) -> Array:
+	if ray_sphere(o, d, feet + Vector3.UP * 0.3 * size, 1.3 * size) < 0.0: # (nowhere near)
+		return []
+	var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var up := Vector3.UP * size
+	var head := ray_sphere(o, d, feet + fwd * 0.6 * size + up * 0.4, 0.165 * size)
+	var chest := ray_capsule(o, d, feet + fwd * 0.38 * size + up * 0.3, feet - fwd * 0.12 * size + up * 0.19, 0.2 * size)
+	var legs := ray_capsule(o, d, feet - fwd * 0.12 * size + up * 0.14, feet - fwd * 1.02 * size + up * 0.1, 0.13 * size)
+	var best := INF
+	var high := 0.0
+	for part: Array in [[head, 1.63], [chest, 1.25], [legs, 0.5]]:
+		if float(part[0]) >= 0.0 and float(part[0]) < best:
+			best = part[0]
+			high = part[1]
+	if best == INF:
+		return []
+	return [best, head >= 0.0 and head <= best + 0.12 * size, high * size]
+
+
+## A capsule round the segment a..b with radius r.
+static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
+	var axis := b - a
+	var length := axis.length()
+	var y := axis / maxf(length, 0.0001)
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+	var inv := Basis(x, y, x.cross(y)).transposed()
+	return ray_upright(inv * (o - (a + b) * 0.5), inv * d, r, length * 0.5 + r, true)
+

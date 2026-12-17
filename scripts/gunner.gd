@@ -26,6 +26,29 @@ var _bashing := 0.0 # s until a blow with the gun is over
 var _ready_ms := {} # gun that was put away -> when its next shot is due
 var _told := -1 # the round our saved choice was sent in
 var _told_what := "" # ...and what it was (a custom class changed in the Locker meanwhile is sent again)
+# (1.35.1) Moving like the old round-based shooters (old_moves): a breath of sprint, a dive onto the belly, climbing ledges.
+var dive := 0.0 # s into a dive (0 = none): from its start the player is prone
+var skid := 0.0 # s left of sliding on after a dive
+var mantle := 0.0 # s left of a climb
+var climb_up := 0.0 # m/s up this tick while climbing
+var breath := PH.OLD_SPRINT_TIME # s of sprint left
+var _dry := false # ran out of breath: no sprint until OLD_SPRINT_AGAIN came back
+var _breath_wait := 0.0
+var _landed := 9.0 # s since the last landing (after more than a hop)
+var _air_t := 0.0
+var _floor_y := 0.0 # the height of the floor it last stood on
+var _forward := false
+var _was_lie := false
+var _lay := 9.0 # s since it went down onto the belly
+var _jump_lock := false # jump must be let go first (it got up or climbed with it)
+var _crouch_lock := false # (crouch got it up from the belly: let go before it counts again)
+var _dive_way := Vector3.FORWARD
+var _dive_off := false # left the floor
+var _m_rise := 0.0 # m still to go up
+var _m_up := 0.0 # m/s up
+var _m_way := Vector3.ZERO # m/s on, once up
+var _m_vel := Vector3.ZERO
+var _m_to := Vector3.ZERO
 
 
 func _init(player: Node, g: Node) -> void:
@@ -52,6 +75,16 @@ func fresh() -> void:
 	_was_weapon = -1
 	_bashing = 0.0
 	_ready_ms.clear()
+	dive = 0.0
+	skid = 0.0
+	mantle = 0.0
+	climb_up = 0.0
+	breath = PH.OLD_SPRINT_TIME
+	_dry = false
+	_landed = 9.0
+	_air_t = 0.0
+	_lay = 9.0
+	_jump_lock = false
 
 
 func stats() -> Dictionary:
@@ -72,6 +105,8 @@ func _quick() -> bool:
 ## How fast the legs go: called by player._tick before it moves. `dir` is the way wanted (flat, length 0 or 1).
 func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 	_slide_again = maxf(_slide_again - delta, 0.0)
+	if old_moves():
+		return _old_pace(dir, forward, delta)
 	var g := stats()
 	var floor_on: bool = p.is_on_floor()
 	var crouch: bool = p._wants("crouch")
@@ -113,7 +148,7 @@ func pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
 
 ## Towards that speed: a person's legs take a moment to get going and to stop, and hardly steer in the air.
 func gather(now: Vector3, want: Vector3, delta: float) -> Vector3:
-	if slide > 0.0:
+	if slide > 0.0 or dive > 0.0 or skid > 0.0 or mantle > 0.0:
 		return want
 	var time := PH.FIGHT_START if want.length() > now.length() * 0.7 else PH.FIGHT_STOP
 	if not p.is_on_floor():
@@ -121,6 +156,252 @@ func gather(now: Vector3, want: Vector3, delta: float) -> Vector3:
 		if want.length_squared() < 0.01:
 			return now
 	return now.move_toward(want, PH.FIGHT_SPRINT * maxf(float(game.rule("speed")) / 100.0, 1.0) / time * delta)
+
+
+## (1.35.1) Every shooter mode but Bomb (that one goes like the other kind of shooter) moves like the old round-based shooters.
+func old_moves() -> bool:
+	return game.fight.mode != PH.Mode.BOMB
+
+
+## How fast the legs go, the old way: walk, a sprint as long as the breath lasts, slower backwards and sideways, crouched,
+## on the belly and just after a landing; sprint and crouch: a dive.
+func _old_pace(dir: Vector3, forward: bool, delta: float) -> Vector3:
+	var g := stats()
+	var floor_on: bool = p.is_on_floor()
+	var crouch: bool = p._wants("crouch")
+	var quick := float(game.rule("speed")) / 100.0
+	_forward = forward
+	if floor_on:
+		if _air_t > 0.3:
+			_landed = 0.0
+		_air_t = 0.0
+		_landed += delta
+		_floor_y = p.global_position.y
+	else:
+		_air_t += delta
+	var legs := Perks.has(p.perks, Perks.LEGS)
+	var full := PH.OLD_SPRINT_TIME * (2.0 if legs else 1.0)
+	breath = minf(breath, full)
+	if dive <= 0.0 and sprinting and crouch and not _was_crouch and floor_on and dir.length() > 0.1 and mantle <= 0.0 and not p.down:
+		dive = 0.0001
+		_dive_off = false
+		_dive_way = dir
+		_lay = 0.0
+		p.prone = true
+		p.velocity.y = PH.DIVE_UP
+		sprinting = false
+		_ready_in = maxf(_ready_in, 0.7)
+		Sfx.play_at(game, "dive_go", p.global_position, -3.0)
+		if p.is_multiplayer_authority():
+			print("[PH] %s dives" % p.display_name)
+	_was_crouch = crouch
+	if dive > 0.0:
+		dive += delta
+		_dive_off = _dive_off or not floor_on
+		if not (_dive_off and floor_on) and dive < 1.4:
+			return _dive_way * PH.DIVE_SPEED * quick
+		dive = 0.0
+		skid = PH.DIVE_SKID
+		_lay = 0.0
+		Sfx.play_at(game, "dive_land", p.global_position, -2.0)
+	if skid > 0.0:
+		skid = maxf(skid - delta, 0.0)
+		return _dive_way * PH.DIVE_SPEED * 0.45 * quick * (skid / PH.DIVE_SKID)
+	if mantle > 0.0:
+		return _m_vel
+	var want_run: bool = p._wants("sprint") and forward and not crouch and not p.prone and not p.down and not _wants_eye() \
+		and not (p._wants("shoot") and rounds_left() > 0 and not p.reloading) and _bashing <= 0.0
+	if _dry and breath >= PH.OLD_SPRINT_AGAIN:
+		_dry = false
+	var run := want_run and dir.length() > 0.1 and not _dry and breath > 0.0 and (floor_on or sprinting)
+	if run:
+		breath = maxf(breath - delta, 0.0)
+		_breath_wait = PH.OLD_SPRINT_PAUSE
+		if breath <= 0.0:
+			_dry = true
+			run = false
+			if p.is_multiplayer_authority():
+				print("[PH] %s: out of breath" % p.display_name)
+	else:
+		_breath_wait -= delta
+		if _breath_wait <= 0.0:
+			breath = minf(breath + delta * full / PH.OLD_SPRINT_REFILL, full)
+	if sprinting and not run:
+		_ready_in = maxf(_ready_in, float(g["sprint_out"]) * (float(Loadouts.SPRINT_OUT[p.role]) if Loadouts.valid(p.role) else 1.0))
+	sprinting = run
+	var speed: float = PH.OLD_SPRINT if sprinting else PH.OLD_WALK
+	speed *= float(g["move"]) * quick * Loadouts.speed(p.role)
+	if legs:
+		speed *= PH.OLD_LEGS
+	if not sprinting and dir.length() > 0.1: # backwards and sideways the legs are slower
+		var local: Vector3 = Basis(Vector3.UP, -p.head.rotation.y) * dir
+		speed *= Vector2(local.x * PH.OLD_SIDE, local.z * (PH.OLD_BACK if local.z > 0.0 else 1.0)).length()
+	if p.down:
+		speed = PH.DOWN_SPEED
+	elif p.prone:
+		speed *= PH.OLD_PRONE if _lay >= PH.PRONE_DOWN else 0.0
+	elif p.crouching:
+		speed *= PH.OLD_CROUCH
+	if ads > 0.0:
+		speed *= lerpf(1.0, PH.OLD_ADS_SCOPE if Arsenal.scoped(p.weapon) else PH.OLD_ADS, ads)
+	if _landed < PH.OLD_LAND:
+		speed *= lerpf(PH.OLD_LAND_SLOW, 1.0, _landed / PH.OLD_LAND)
+	if game.fight.mode == PH.Mode.ZOMBIES:
+		return game.fight.horde.round_them(p, dir * speed)
+	return dir * speed
+
+
+## Standing, crouched or on the belly: called by player._tick before it works out `crouching` (on the belly is crouched too).
+## The freeze key (C, props only otherwise) lays one down; it, crouch, jump or a sprint get one up again.
+func stance(delta: float) -> void:
+	var c: bool = p._wants("crouch")
+	var lie: bool = p._wants("freeze")
+	var press := lie and not _was_lie
+	_was_lie = lie
+	if not p._wants("jump"):
+		_jump_lock = false
+	if not c:
+		_crouch_lock = false
+	_lay += delta
+	if p.down or not p.alive:
+		dive = 0.0
+		skid = 0.0
+		p.prone = false
+		return
+	if dive > 0.0 or mantle > 0.0:
+		return
+	if p.prone:
+		var up: bool = press or (c and not _was_crouch) or p._wants("jump") or (p._wants("sprint") and _forward) \
+			or (p.brain != null and not c and _lay > PH.PRONE_DOWN + 0.5)
+		if up and _lay > PH.PRONE_DOWN and skid <= 0.0 and p.room_to_rise():
+			p.prone = false
+			_crouch_lock = c
+			_jump_lock = p._wants("jump")
+			_lay = 9.0
+			_ready_in = maxf(_ready_in, PH.PRONE_UP)
+			Sfx.play_at(game, "prone_up", p.global_position, -8.0)
+		return
+	if press and p.is_on_floor() and not p.reloading:
+		p.prone = true
+		_lay = 0.0
+		sprinting = false
+		_ready_in = maxf(_ready_in, PH.PRONE_DOWN)
+		Sfx.play_at(game, "prone_down", p.global_position, -6.0)
+		if p.is_multiplayer_authority():
+			print("[PH] %s lies down" % p.display_name)
+
+
+## Is crouch held only from getting up (it does not crouch until let go)?
+func crouch_locked() -> bool:
+	return _crouch_lock
+
+
+## The jump key does not jump now: on the belly, in a dive, or it was just used to get up or climb.
+func holds_jump() -> bool:
+	return old_moves() and (p.prone or _jump_lock or dive > 0.0 or skid > 0.0 or mantle > 0.0)
+
+
+## How high a jump goes now: lower again soon after a landing (no bunny hops).
+func hop() -> float:
+	return lerpf(PH.OLD_HOP_LOW, 1.0, smoothstep(0.0, PH.OLD_HOP, _landed)) if old_moves() else 1.0
+
+
+## On the belly and moving: the gun is down (like in a sprint).
+func crawling() -> bool:
+	return p.prone and dive <= 0.0 and skid <= 0.0 and Vector2(p.velocity.x, p.velocity.z).length() > 0.25
+
+
+## The gun hangs low: a sprint, a dive, a climb or a crawl.
+func lowered() -> bool:
+	return (sprinting and slide <= 0.0 and Vector2(p.velocity.x, p.velocity.z).length() > 3.0) or dive > 0.0 or mantle > 0.0 or crawling() \
+		or (p.prone and _lay < PH.PRONE_DOWN)
+
+
+## Jump at a ledge between MANTLE_LOW and MANTLE_HIGH (from the air: any that is not too high over the floor it left) and
+## it climbs up onto it, or over it if it is thin. Called by player._tick with whether jump is held; true while it climbs
+## (climb_up is the speed up this tick, pace gives the rest).
+func mantling(delta: float, jump: bool) -> bool:
+	if mantle > 0.0:
+		mantle -= delta
+		if _m_rise > 0.001:
+			climb_up = minf(_m_up, _m_rise / delta)
+			_m_rise -= climb_up * delta
+			_m_vel = Vector3.ZERO
+		else:
+			climb_up = 0.0
+			_m_vel = _m_way
+		if mantle <= 0.0:
+			mantle = 0.0
+			_m_vel = Vector3.ZERO
+			if Net.args.has("bot-moves"): # (test hook)
+				print("[PH] moves: climb ended at %s (aimed at %s)" % [str(p.global_position.snapped(Vector3(0.01, 0.01, 0.01))), str(_m_to.snapped(Vector3(0.01, 0.01, 0.01)))])
+		return true
+	climb_up = 0.0
+	if not jump or not old_moves() or _jump_lock or p.down or p.prone or dive > 0.0 or skid > 0.0:
+		return false
+	var floor_on: bool = p.is_on_floor()
+	var fwd: Vector3 = Basis(Vector3.UP, p.head.rotation.y) * Vector3.FORWARD
+	var flat := Vector2(p.velocity.x, p.velocity.z)
+	if flat.length() > 1.0 and Vector3(flat.x, 0.0, flat.y).normalized().dot(fwd) < 0.4:
+		return false # going another way
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var feet: Vector3 = p.global_position
+	var skip: Array[RID] = [p.get_rid()]
+	var wall := {}
+	for h: float in [0.3, 0.75, 1.15]:
+		wall = space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3.UP * h, feet + Vector3.UP * h + fwd * 0.9, PH.LAYER_WORLD, skip))
+		if not wall.is_empty():
+			break
+	if wall.is_empty():
+		return false
+	var n: Vector3 = wall["normal"]
+	if absf(n.y) > 0.35 or -n.dot(fwd) < 0.55:
+		return false
+	var into := -Vector3(n.x, 0.0, n.z).normalized()
+	var face: Vector3 = wall["position"]
+	var col := face + into * 0.25
+	var top := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(col.x, feet.y + PH.MANTLE_HIGH + 0.3, col.z), Vector3(col.x, feet.y + 0.15, col.z), PH.LAYER_WORLD, skip))
+	if top.is_empty() or (top["normal"] as Vector3).y < 0.7:
+		return false
+	var top_y: float = (top["position"] as Vector3).y
+	var rise := top_y - feet.y
+	if rise > PH.MANTLE_HIGH or rise < (PH.MANTLE_LOW if floor_on else 0.25) or (not floor_on and top_y - _floor_y > PH.MANTLE_TOP):
+		return false
+	if _blocked(space, Vector3(feet.x, top_y + 0.06, feet.z), skip):
+		return false # no room above
+	var past := face + into * 1.0
+	var thin := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(past.x, top_y + 0.1, past.z), Vector3(past.x, top_y - 0.4, past.z), PH.LAYER_WORLD, skip)).is_empty()
+	var up_at := Vector3(feet.x, top_y + 0.06, feet.z)
+	var to := Vector3(past.x, top_y + 0.06, past.z)
+	var over: bool = thin and not _blocked(space, to, skip) and not p.test_move(Transform3D(Basis.IDENTITY, up_at), to - up_at)
+	if not over: # (onto it: the way there must be clear too)
+		to = Vector3(face.x, top_y + 0.06, face.z) + into * 0.5
+		if _blocked(space, to, skip) or p.test_move(Transform3D(Basis.IDENTITY, up_at), to - up_at):
+			return false
+	var up_time := 0.2 + 0.2 * rise
+	var on_time := 0.3 if over else 0.22
+	_m_rise = top_y + 0.06 - feet.y
+	_m_up = _m_rise / up_time
+	_m_way = Vector3(to.x - feet.x, 0.0, to.z - feet.z) / on_time
+	mantle = up_time + on_time
+	_m_to = to
+	_jump_lock = true
+	sprinting = false
+	_ready_in = maxf(_ready_in, mantle + 0.18)
+	Sfx.play_at(game, "mantle", p.global_position + Vector3.UP * 1.0, -5.0)
+	if p.is_multiplayer_authority():
+		print("[PH] %s climbs %s a %.2f m ledge" % [p.display_name, "over" if over else "onto", rise])
+	return mantling(delta, false)
+
+
+## Would a standing person with their feet at `at` be inside something?
+func _blocked(space: PhysicsDirectSpaceState3D, at: Vector3, skip: Array[RID]) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = PropLibrary.human_shape()
+	q.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.92)
+	q.collision_mask = PH.LAYER_WORLD
+	q.exclude = skip
+	return not space.intersect_shape(q, 1).is_empty()
 
 
 # ------------------------------------------------------------------ shooting
@@ -142,6 +423,8 @@ func hold_fire(seconds: float) -> void:
 func tick(delta: float) -> void:
 	_ready_in = maxf(_ready_in - delta, 0.0)
 	_bashing = maxf(_bashing - delta, 0.0)
+	if crawling(): # (the hands crawl)
+		_ready_in = maxf(_ready_in, 0.18)
 	if p.weapon != _was_weapon:
 		_was_weapon = p.weapon
 		_bloom = 0.0

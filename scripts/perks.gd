@@ -19,10 +19,10 @@ const MOST := 4 # (1.33.0) drinks one may carry on the maps made for Zombies
 const LIST := [
 	["Tough Tea", "Two and a half times the health", 2500, Color(0.90, 0.18, 0.12), "tea"],
 	["Quick Cola", "You reload twice as fast", 3000, Color(0.30, 0.86, 0.34), "cola"],
-	["Runner's Fizz", "You run faster", 2000, Color(1.0, 0.72, 0.16), "fizz"],
+	["Runner's Fizz", "You run faster, and sprint twice as long", 2000, Color(1.0, 0.72, 0.16), "fizz"],
 	["Buddy Juice", "Quicker revives and healing", 1500, Color(0.30, 0.62, 1.0), "juice"],
 	["Double Shot", "Every shot is two, and they come faster", 2000, Color(1.0, 0.52, 0.18), "shot"],
-	["Ginger Boom", "Your own blasts do nothing to you, and a slide into the dead goes off", 2000, Color(0.72, 0.36, 1.0), "boom"],
+	["Ginger Boom", "Your own blasts do nothing to you, and a dive into the dead goes off", 2000, Color(0.72, 0.36, 1.0), "boom"],
 	["Third Hand Tonic", "Carry a third gun", 4000, Color(1.0, 0.36, 0.62), "tonic"],
 	["Static Soda", "An empty gun reloads with a shock that throws the dead back", 2000, Color(0.55, 0.95, 1.0), "static"],
 ]

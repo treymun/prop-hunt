@@ -65,7 +65,8 @@ func _tips_for(role: String) -> Array:
 				(("Number keys pick your class, also while you wait to come back. %s: the sidearm" if Loadouts.on(game) else
 				"Number keys pick your gun, also while you wait to come back. %s: the pistol on your hip") % k.call("scanner")),
 				"phases": [PH.Phase.HIDING, PH.Phase.HUNTING], "time": 7.0, "done": ""},
-			{"text": "Sprint, then %s: you slide. %s hits with the gun butt" % [k.call("crouch"), k.call("clone")],
+			{"text": ("Sprint, then %s: you slide. %s hits with the gun butt" % [k.call("crouch"), k.call("clone")]) if game.fight.mode == PH.Mode.BOMB else
+				"Sprint, then %s: a dive. %s lies down, %s at a ledge climbs it" % [k.call("crouch"), k.call("freeze"), k.call("jump")],
 				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},
 			{"text": "Hold %s to aim - the head counts most. Out of trouble your health comes back" % k.call("spectate_prev"),
 				"phases": [PH.Phase.HUNTING], "time": 7.0, "done": ""},

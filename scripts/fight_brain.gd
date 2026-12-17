@@ -142,6 +142,8 @@ func _eye() -> Vector3:
 
 func _chest(q: Node) -> Vector3:
 	var h := (1.48 if _foe_head else 1.1) if not q.crouching else (0.95 if _foe_head else 0.65)
+	if q.prone: # (1.35.1) on the belly: the head is out in front
+		return q.global_position + (Basis(Vector3.UP, q.collision.rotation.y) * Vector3.FORWARD * 0.55 if _foe_head else Vector3.ZERO) + Vector3.UP * (0.4 if _foe_head else 0.25)
 	return q.global_position + Vector3.UP * h
 
 
@@ -209,7 +211,7 @@ func _mate_in_the_way(far: float) -> bool:
 		return false
 	for q in game.all_players():
 		if q != p and q.alive and not game.fight.foes(p, q) and q.global_position.distance_to(p.global_position) < far \
-				and not LagComp.ray_person(_eye(), -p.camera.global_basis.z, q.global_position, q.crouching, 1.5).is_empty():
+				and not LagComp.ray_body(_eye(), -p.camera.global_basis.z, q.global_position, q.crouching, q.prone, q.collision.rotation.y, 1.5).is_empty():
 			return true
 	return false
 

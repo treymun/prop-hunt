@@ -223,6 +223,10 @@ var _glance_to := 0.0
 var _glance_wait := 2.0
 var idle_style := 0
 var cheer := false # both arms up and a little jump (the winner's photo)
+var lie := false # (1.35.1) on the belly: a dive or prone (player.prone), the gun out in front; crawls when it moves
+var _lie := 0.0
+var _crawl := 0.0 # crawl phase (a cycle a metre)
+var _crawl_on := 0.0
 var _cheer := 0.0
 # the face (1.27.0)
 var grin := false # this person is pleased (their side won)
@@ -546,6 +550,7 @@ func step(delta: float, vel: Vector3, air: bool, pitch: float, yaw: float, crouc
 	_walk = move_toward(_walk, clampf((speed - 0.15) / 0.9, 0, 1), delta * 6.0)
 	_run = lerpf(_run, smoothstep(4.0, 9.0, speed), 1.0 - exp(-delta * 8.0))
 	_crouch = lerpf(_crouch, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 13.0))
+	_lie = move_toward(_lie, 1.0 if lie else 0.0, delta / (0.3 if lie else 0.42))
 	_air = move_toward(_air, 1.0 if air else 0.0, delta * (7.0 if air else 12.0))
 	_pitch = lerp_angle(_pitch, clampf(pitch, -1.4, 1.4), 1.0 - exp(-delta * 25.0))
 	if air:
@@ -688,6 +693,13 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	# The hips face where the legs go and roll a little with every step; the trunk leans as a whole, whichever way they face.
 	var hips := Basis.from_euler(Vector3(-lean * 0.35 + _flinch.z * 0.12, 0, -side * 0.5 - sway * 0.8 - _flinch.x * 0.1)) \
 		* Basis.from_euler(Vector3(0, _hip_yaw - left * lerpf(0.05, 0.1, _run), -over * 0.035))
+	var flat := smoothstep(0.0, 1.0, _lie)
+	var crawl := sin(_crawl * TAU) * _crawl_on
+	if flat > 0.0: # on the belly (LagComp.ray_prone hits it there): hips low and back, the trunk up on the elbows
+		_crawl_on = move_toward(_crawl_on, smoothstep(0.1, 0.5, speed) * float(_air < 0.5), _dt * 4.0)
+		_crawl += speed * _dt * 0.9
+		hips_at = hips_at.lerp(Vector3(crawl * 0.035, 0.14 + _dip * 0.3, 0.15), flat)
+		hips = hips.slerp(Basis.from_euler(Vector3(-PI * 0.5 + 0.05, crawl * 0.08, crawl * 0.1)), flat)
 	_d[B.HIPS] = Transform3D(hips, hips_at) * Transform3D(Basis.IDENTITY, -_j[B.HIPS])
 	# --- trunk: the chest keeps to the aim and only goes a little with the hips
 	var loose := 1.0 if gun == null else lerpf(0.4, 1.0, _low)
@@ -698,9 +710,13 @@ func _pose(delta: float, dirv: Vector3, speed: float) -> void:
 	var tip := over * lerpf(0.012, 0.04, _run) * loose
 	var chest := Basis.from_euler(Vector3(-lean + chest_look + breathe * 0.008 + _flinch.z * 0.34 - jolt, _hip_yaw * 0.16 * _walk + twist + _lag,
 		-side * 0.8 + sway * 0.3 - _flinch.x * 0.3 + tip))
+	if flat > 0.0:
+		chest = chest.slerp(Basis.from_euler(Vector3(-PI * 0.5 + 0.38 + clampf(look, -0.3, 0.7) * 0.45 + breathe * 0.01, -crawl * 0.1 + _lag * 0.5, -crawl * 0.06)), flat)
 	_face_to(B.SPINE, B.HIPS, _between(hips, chest, 0.5))
 	_face_to(B.CHEST, B.SPINE, chest)
 	var head := Basis.from_euler(Vector3(look - jolt * 0.3, _glance - _lag * 0.1, -side * 0.4 - tip * 0.1)) # level eyes, whatever the body does
+	if flat > 0.0: # (the head stays up and looks where the gun goes)
+		head = head.slerp(Basis.from_euler(Vector3(maxf(look, -0.45) + 0.05, _glance * 0.5, 0.0)), flat)
 	_face_to(B.NECK, B.CHEST, _between(chest, head, 0.42))
 	_face_to(B.HEAD, B.NECK, head)
 	for i in 2: # shoulders ride up as the weight lands, most on the side that swings forward; breathing lifts both
@@ -1004,8 +1020,15 @@ func _legs(delta: float) -> void:
 		pos = pos.lerp(hip + Basis(Vector3.UP, _hip_yaw) * hang, _air)
 		fpitch = lerpf(fpitch, lerpf(-0.6, -0.1, reach), _air)
 		fyaw = lerp_angle(fyaw, _hip_yaw, _air)
-		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0)) * _level[i]
 		var pole := Basis(Vector3.UP, lerp_angle(_hip_yaw, fyaw, 0.6) - sgn * (0.08 + 0.3 * _crouch * (1.0 - _walk * 0.6))) * Vector3.FORWARD
+		var flat := smoothstep(0.0, 1.0, _lie)
+		if flat > 0.0: # on the belly: the legs out behind, toes on the floor; crawling, one knee comes up by turns
+			var k := maxf(sin(_crawl * TAU + (0.0 if i == 0 else PI)), 0.0) * _crawl_on
+			pos = pos.lerp(hip + Vector3(sgn * (0.1 + 0.3 * k), -0.05 + 0.03 * k, 0.92 - 0.4 * k), flat)
+			fpitch = lerpf(fpitch, -1.95 + 0.6 * k, flat)
+			fyaw = lerp_angle(fyaw, sgn * 0.5 * k, flat)
+			pole = pole.lerp(Vector3(sgn * (0.15 + 1.2 * k), -1.0 + 0.85 * k, 0.0).normalized(), flat).normalized()
+		var fb := Basis.from_euler(Vector3(fpitch, fyaw, 0)) * _level[i]
 		_loose[i] = move_toward(_loose[i], 0.0, delta * 15.0) if _down[i] else 1.0
 		if _loose[i] > 0.0: # a knee in the air never locks straight, and only by and by after landing: it would snap
 			var long := (_j[ul].distance_to(_j[ul + 1]) + _j[ul + 1].distance_to(_j[ul + 2])) * 0.985

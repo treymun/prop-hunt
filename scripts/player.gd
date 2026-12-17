@@ -255,12 +255,17 @@ var crouching := false: # owner: hunters crouch to move quietly (synced in Input
 			return
 		crouching = v
 		if _built and is_inside_tree() and current_form() < 0:
-			var h := 1.1 if crouching else HUMAN_HEIGHT
-			collision.shape = _form_shape(-1)
-			collision.position = Vector3(0, h * 0.5, 0)
-			_set_eye(1.1 if crouching else 1.6)
+			_stance_changed()
 			if is_multiplayer_authority():
 				print("[PH] %s: %s" % [Net.local_name, "crouched" if crouching else "stood up"])
+var prone := false: # owner: on the belly (1.35.1, the shooter modes but Bomb: Gunner.stance); it is crouching too (synced in InputSync)
+	set(v):
+		if v == prone:
+			return
+		prone = v
+		if _built and is_inside_tree() and current_form() < 0:
+			_stance_changed()
+static var _lying: CapsuleShape3D = null
 var stamina := PH.STAMINA_MAX # owner: sprint stamina (hunters and props)
 var _stamina_regen := 0.0
 var _stamina_exhausted := false
@@ -396,9 +401,9 @@ func setup(id: int, player_name: String, spawn_pos: Vector3) -> void:
 
 func _add_synchronizers() -> void:
 	var input_cfg := SceneReplicationConfig.new()
-	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear"]:
+	for path in [".:sync_pos", ".:sync_look", ".:sync_model_yaw", ".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone"]:
 		input_cfg.add_property(NodePath(path))
-	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear"]:
+	for prop in [".:prop_id", ".:weapon", ".:freezing", ".:crouching", ".:zoomed", ".:flashlight_on", ".:wear", ".:prone"]:
 		input_cfg.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var input_sync := MultiplayerSynchronizer.new()
 	input_sync.name = "InputSync"
@@ -454,7 +459,39 @@ func current_form() -> int:
 	return -1
 
 
+## The collision and the eye follow how a person stands (standing, crouched, on the belly).
+func _stance_changed() -> void:
+	var h := _stance_height()
+	collision.shape = _form_shape(-1)
+	collision.position = Vector3(0, h * 0.5, 0)
+	_set_eye(_eye_height())
+
+
+func _stance_height() -> float:
+	return PH.PRONE_HEIGHT if prone else (1.1 if crouching else HUMAN_HEIGHT)
+
+
+func _eye_height() -> float:
+	return PH.PRONE_EYE if prone else (1.1 if crouching else 1.6)
+
+
+## Room to get up off the belly (crouched at least)?
+func room_to_rise() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = PropLibrary.human_crouch_shape()
+	q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.6)
+	q.collision_mask = PH.LAYER_WORLD
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func _form_shape(form: int) -> Shape3D:
+	if form < 0 and prone:
+		if _lying == null:
+			_lying = CapsuleShape3D.new()
+			_lying.radius = 0.4
+			_lying.height = PH.PRONE_HEIGHT
+		return _lying
 	if form < 0:
 		return PropLibrary.human_crouch_shape() if crouching else PropLibrary.human_shape()
 	return PropLibrary.shape(form)
@@ -476,8 +513,10 @@ func _apply_form() -> void:
 	var form := current_form() # (Last Stand: -1, the lone prop drops its disguise and becomes the sniper character)
 	if form >= 0 and crouching:
 		crouching = false
+	if form >= 0 and prone:
+		prone = false
 	var height := _form_height(form)
-	var coll_height := (1.1 if crouching else height) if form < 0 else height
+	var coll_height := _stance_height() if form < 0 else height
 	var label: int = _game().tin_label(peer_id, form) if form >= 0 else 0
 	var slot := _lobby_slot() if form < 0 and not armed and team != PH.Team.HUNTER else 0
 	var shirt: Color = _game().fight.shirt(self) if team == PH.Team.HUNTER and not armed else Color(0, 0, 0, 0)
@@ -526,7 +565,7 @@ func _apply_form() -> void:
 		if not is_multiplayer_authority():
 			print("[PH] %s: %s is seen holding the %s" % [Net.local_name, display_name, Arsenal.gun_name(weapon).to_lower() if weapon > 0 else "AK-47"])
 	if form < 0:
-		_set_eye(1.1 if crouching else 1.6)
+		_set_eye(_eye_height())
 		spring.spring_length = 0.0
 	else:
 		_eye_off = 0.0
@@ -937,7 +976,7 @@ func drawn_at() -> Vector3:
 ## The eye of a person is `h` above the floor from now on; ours glides there.
 func _set_eye(h: float) -> void:
 	var same := is_multiplayer_authority() and alive and _built and spring.spring_length == 0.0 and _head_at.y < 1.7
-	_eye_off = clampf(_head_at.y - h, -0.6, 0.6) if same else 0.0
+	_eye_off = clampf(_head_at.y - h, -1.25, 1.25) if same else 0.0 # (1.35.1: 0.6; down onto the belly is 1.2 m)
 	head.position = Vector3(0, h + _eye_off, 0)
 	_head_at = head.position
 
@@ -1000,8 +1039,13 @@ func _tick(delta: float) -> void:
 	if freezing:
 		_knockback = Vector3.ZERO # a frozen prop does not get shoved around
 	var shooter: bool = gunner != null and game.gunning()
-	crouching = (team == PH.Team.HUNTER or armed) and is_on_floor() \
-		and (_wants("crouch") or (is_bot and Net.args.has("bot-crouch")) or down)
+	var old: bool = shooter and gunner.old_moves() # (1.35.1)
+	if old:
+		gunner.stance(delta)
+	elif prone:
+		prone = false
+	crouching = ((team == PH.Team.HUNTER or armed) and is_on_floor() \
+		and ((_wants("crouch") and not (old and gunner.crouch_locked())) or (is_bot and Net.args.has("bot-crouch")) or down)) or prone
 	var frozen: bool = game.is_frozen(self)
 	_be_careful(delta, game, frozen)
 	var input := Vector2.ZERO if frozen else _move_input()
@@ -1053,10 +1097,12 @@ func _tick(delta: float) -> void:
 	var fall_speed := velocity.y
 	var was_air := not is_on_floor()
 	var gravity_scale := 0.45 if game.low_gravity else 1.0
-	if not is_on_floor():
+	if old and gunner.mantling(delta, _wants("jump") and not frozen and not down): # (1.35.1) climbing a ledge
+		velocity.y = gunner.climb_up
+	elif not is_on_floor():
 		velocity.y -= _gravity * gravity_scale * delta
-	elif _wants("jump") and not frozen and not freezing and not down:
-		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT * _by_weight(PH.PROP_JUMP)) - _gravity * delta * 0.5 # (the first step has no gravity yet)
+	elif _wants("jump") and not frozen and not freezing and not down and not (old and gunner.holds_jump()):
+		velocity.y = sqrt(2.0 * _gravity * PH.JUMP_HEIGHT * _by_weight(PH.PROP_JUMP) * (gunner.hop() if old else 1.0)) - _gravity * delta * 0.5 # (the first step has no gravity yet)
 	if shooter:
 		_pace = Vector3.ZERO if frozen else gunner.gather(_pace, gunner.pace(dir, input.y < -0.3, delta), delta)
 	else:
@@ -1093,6 +1139,12 @@ func _tick(delta: float) -> void:
 
 	if shooter:
 		gunner.tick(delta)
+		if is_bot and Net.args.has("bot-moves") and alive: # (test hook: what it measures, five times a second)
+			_moves_log += delta
+			if _moves_log >= 0.2:
+				_moves_log = 0.0
+				print("[PH] moves: t %.1f speed %.2f eye %.2f prone %s crouch %s air %s breath %.2f at %s" % [_moves_clock(), Vector2(velocity.x, velocity.z).length(),
+					head.position.y, prone, crouching, not is_on_floor(), gunner.breath, str(global_position.snapped(Vector3(0.01, 0.01, 0.01)))])
 	else:
 		_hunt_trigger(game)
 	if hands:
@@ -1336,6 +1388,7 @@ func _animate_body(delta: float, vel: Vector3) -> void:
 		_look_down = 0.1
 		body.floor_over = MapBuilder.floor_over(global_position)
 	body.grin = g.won_side == team and team != PH.Team.NONE and (g.phase == PH.Phase.ROUND_OVER or g.phase == PH.Phase.MATCH_OVER)
+	body.lie = prone
 	body.step(delta, Basis(Vector3.UP, -yaw) * vel, air, head.rotation.x, yaw, crouching)
 	if is_instance_valid(_scan_glow) and _scan_glow is HunterBody:
 		(_scan_glow as HunterBody).mirror(body)
@@ -1442,6 +1495,9 @@ func _move_input() -> Vector2:
 	if Net.args.has("walk-test") and not is_bot and _game().phase == PH.Phase.HUNTING:
 		return _walk_test_input()
 	if is_bot:
+		if Net.args.has("bot-moves") and gunning():
+			var c := _moves_clock()
+			return Vector2(0, -1) if c < 1.8 or (c >= 3.4 and c < 5.0) or (c >= 5.4 and c < 8.5) else Vector2.ZERO
 		return _bot_move
 	if _game().input_blocked():
 		return Vector2.ZERO
@@ -1471,12 +1527,28 @@ func _walk_test_input() -> Vector2:
 	return Vector2.ZERO
 
 
+var _moves_log := 0.0
+
+
+func _moves_clock() -> float:
+	return fmod(Time.get_ticks_msec() / 1000.0, 9.0)
+
+
 func _wants(action: String) -> bool:
 	if piloting or ((action == "shoot" or action == "spectate_prev") and gunning() and _game().fight.streaks.busy()): # (1.34.0)
 		return false
 	if brain:
 		return brain.wants(action)
 	if is_bot:
+		if Net.args.has("bot-moves") and gunning(): # (1.35.1 test hook) sprint, dive, lie, crawl, get up, climb: a cycle of 9 s
+			var c := _moves_clock()
+			match action:
+				"sprint": return c < 1.6
+				"crouch": return c >= 1.6 and c < 1.8
+				"jump": return (c >= 5.0 and c < 5.15) or c >= 6.0
+				"freeze": return c >= 8.6 and c < 8.7
+				"shoot": return false
+			return false
 		# --bot-zoom bots also hold Shift while scoped, so the steady-aim path gets exercised.
 		if action == "sprint" and (Net.args.has("bot-sprint") or (Net.args.has("bot-zoom") and armed and zoomed)):
 			return true
@@ -1788,7 +1860,7 @@ func _footsteps(is_self: bool) -> void:
 	_last_step_pos = p
 	if moved < 1.0:
 		_step_pace = lerpf(_step_pace, moved / get_physics_process_delta_time(), 0.15)
-	if not alive or moved > 1.0 or moved < 0.001:
+	if not alive or moved > 1.0 or moved < 0.001 or prone: # (on the belly: no steps)
 		return
 	_step_dist += moved
 	var is_prop := is_prop_now()
@@ -1888,7 +1960,7 @@ func _frame_gun(delta: float) -> void:
 	h.advance = -way.z
 	h.fall = velocity.y
 	h.on_floor = is_on_floor()
-	h.sprint = h.speed > lerpf(WALK_SPEED, SPRINT_SPEED, 0.5) if not fight else gunner.sprinting and gunner.slide <= 0.0 and h.speed > 3.0
+	h.sprint = h.speed > lerpf(WALK_SPEED, SPRINT_SPEED, 0.5) if not fight else gunner.lowered()
 	h.empty = fight and rounds_left() <= 0
 	h.better = fight and is_better(weapon)
 	h.forged = better if fight else 0
@@ -2896,6 +2968,7 @@ func reset_to(pos: Vector3, yaw: float) -> void:
 	_ak_dry_notified = false
 	_speed_burst_left = 0.0
 	crouching = false
+	prone = false
 	freezing = false
 	battery = 1.0
 	flashlight_on = true

@@ -854,7 +854,7 @@ func _sentry(id: int, a: Dictionary, owner: Node, delta: float) -> void:
 	var back: Array = []
 	for q in game.all_players():
 		if q.alive and fight.foes(owner, q):
-			back.append([q, q.global_position, q.crouching])
+			back.append([q, q.global_position, q.crouching, q.prone, q.collision.rotation.y])
 	var hit: Dictionary = fight.ray(owner, muzzle + dir * 0.6, dir, back, SENTRY_REACH + 6.0) # (from outside its own box)
 	_shoot.rpc(id, muzzle, hit["at"], hit.has("who"))
 	if hit.has("who"):

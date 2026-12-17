@@ -711,7 +711,14 @@ func _add(kind: int, at: Vector3) -> Beast:
 	return z
 
 
+## (1.35.1) The players walk 5 m/s now, not 5.4 (Gunner.old_moves): the dead go as much slower, so a crowd keeps the same
+## distance; in Classic a sprinting one is just slower than a walk with a light gun.
 func _pace_of(kind: int) -> float:
+	var v := _pace_pick(kind)
+	return v if ZombieBody.is_boss(kind) else v * PH.OLD_WALK / PH.FIGHT_WALK
+
+
+func _pace_pick(kind: int) -> float:
 	if kind == ZombieBody.K.RUNNER:
 		return randf_range(6.3, 6.9)
 	if kind == ZombieBody.K.WRETCH:
@@ -722,7 +729,7 @@ func _pace_of(kind: int) -> float:
 		return 2.7
 	if classic(): # (1.35.1) round 1 walks; from round 2 some run, from round 5 or 6 some sprint, and by round 9 or so all of them
 		var roll := randf_range(wave * 8.0, wave * 8.0 + 35.0) if wave > 1 else 0.0
-		return randf_range(1.7, 2.3) if roll < 35.0 else randf_range(3.3, 4.3) if roll < 70.0 else randf_range(5.0, 5.9)
+		return randf_range(1.7, 2.3) if roll < 35.0 else randf_range(3.3, 4.3) if roll < 70.0 else randf_range(4.85, 5.5)
 	var r := randf()
 	if r < clampf((wave - 5) / 9.0, 0.0, 0.8):
 		return randf_range(5.0, 5.9)

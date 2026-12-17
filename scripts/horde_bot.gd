@@ -261,7 +261,7 @@ func _dive(delta: float) -> void:
 	b.sprint = true
 	b.shoot = false
 	b.aim = false
-	if near < 5.0 and p.gunner.sprinting: # (1.32.0: 4.2; a slide goes about 6 m)
+	if near < 4.6 and p.gunner.sprinting: # (1.32.0: 4.2; a slide goes about 6 m; 1.35.1: a dive about 3.6 m)
 		_dive_t = 3.4
 
 

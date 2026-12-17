@@ -111,6 +111,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `defusing` | One wire snipped while the bomb is being defused (heard only close by, 1.32.0) | 0.28 s | no |
 | `denied` | Not enough points | 0.58 s | no |
 | `die` | Player death sound (played at the body) | 0.40 s | no |
+| `dive_go` | Shooter modes (1.35.1): a dive forward onto the belly, cloth and gear whoosh | 0.70 s | no |
+| `dive_land` | Shooter modes (1.35.1): landing on the belly after a dive, thud, gear and a short skid | 0.59 s | no |
 | `dmr_rack` | Marksman rifle: heavy handle pulled back and let go | 0.45 s | no |
 | `dog_attack` | Score streaks (1.35.0): a robot guard dog bites (snarl, servo snap) | 2.40 s | no |
 | `dog_bark` | Score streaks (1.35.0): a robot guard dog barks (it found somebody) | 1.60 s | no |
@@ -216,6 +218,7 @@ override file exists (also in an external `--sfx-dir` folder).
 | `mag_out` | AK reload: magazine released and pulled out | 0.35 s | no |
 | `magnum` | Magnum revolver shot (huge) | 0.95 s | no |
 | `magnum_distant` | Magnum shot far away (low, through walls) | 1.20 s | no |
+| `mantle` | Shooter modes (1.35.1): hands on a ledge and a climb up onto it or over it | 0.63 s | no |
 | `marksman` | Marksman rifle shot (heavy, dry) | 0.80 s | no |
 | `marksman_distant` | Marksman rifle shot far away (low, through walls) | 1.30 s | no |
 | `menu_loop` | Main menu theme: the props sing that they are only furniture, then the band plays | 8.00 s | **yes** |
@@ -243,6 +246,8 @@ override file exists (also in an external `--sfx-dir` folder).
 | `plank_tear` | Zombies (1.33.0): a zombie rips a plank off a window | 1.20 s | no |
 | `planks` | Barricade planks torn away | 2.72 s | no |
 | `powerup` | A power-up was picked up | 0.80 s | no |
+| `prone_down` | Shooter modes (1.35.1): lying down, knees and elbows to the floor | 0.62 s | no |
+| `prone_up` | Shooter modes (1.35.1): getting up off the belly | 0.62 s | no |
 | `pump` | Shotgun: the slide racked after a shot (back, home) | 0.42 s | no |
 | `radio_call` | Last Stand: the hunters' radio names the sniper's room (key click, two quick tones in hiss, squelch) | 0.98 s | no |
 | `radio_harbor_1` | Zombies (1.33.0): Harborlight Pier radio log 1, Angus Reid: the generator, then light the lamp (old recording) | 20.81 s | no |
