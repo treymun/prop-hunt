@@ -2657,3 +2657,24 @@ Owner: "Do everything yes" (make it 1.36.0, publish, redeploy, plus the icon and
   1.35.2 or older could update. 1.36.0 also accepts `treymun/clangor` (`FILES_NEXT`), so a rename later only strands older copies.
 - The updater's User-Agent says Clangor. Version 1.36.0.
 
+
+## 2026-12-17 - 1.37.0 polish: weapons in the hand, rough edges, onboarding (Claude)
+Owner: "Do all" of three areas (whole-game polish with the shooter side first, night, rough edges), then
+"really improving how weapons look in the hand and in first person".
+- Rifles: the left hand lay palm-up under the handguard and read as an open flat palm beside the gun. New
+  grip `clamp` in fit_grips.py (palm on the near side, thumb over the top, fingers round underneath) on ten
+  long guns: AK, carbine, marksman, LMG, auto shotgun, battle rifle, double barrel, pump shotgun, sniper, SMG.
+  First person swings the left elbow out for them (VIEW `elbow_l`, ViewArms.reach), so the forearm comes in
+  from the left. Checked with view_preview (idle, aim, fire, walk, sprint, reload), filmed real rounds and
+  people_preview in third person. Handguns and the vertical-grip guns were checked and left as they were.
+- Filming windows crashed on quit (exit 139) when the server left: pictures were written on worker threads.
+  They are written in place now; test-only, players never had it.
+- Fights: the score streak list hid under the class cards while you were out (1280x720, 2560x1080).
+- How to play opened with Prop Hunt alone; the first page now says what the whole game is. A line the
+  Shooting page said twice is gone.
+- Looked at and left: found and Last Stand stutters measured at 49-56 ms in one window, the code itself
+  about 1 ms (the noise floor of a test window); decoys still fall over (clones breaking would give real props
+  away, and map fakes breaking would empty the maps); night (built in 1.32.0) toured on House and School,
+  dark rooms 44-65 brightness, lit up to 123, as planned; the ragged sleeve hems are in the model's geometry
+  (needs Blender clothes work, not a texture fix); 7 textures reported leaked at exit in windowed clients
+  (old, harmless).
