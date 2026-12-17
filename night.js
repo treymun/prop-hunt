@@ -91,7 +91,7 @@
  el('seeNight').onclick=()=>{
   el('trailer').scrollIntoView({block:'center',behavior:'instant'})
   el('sound').click()
-  if(film.readyState)film.currentTime=55.7143
-  else film.addEventListener('loadedmetadata',()=>{film.currentTime=55.7143},{once:true})
+  if(film.readyState)film.currentTime=40
+  else film.addEventListener('loadedmetadata',()=>{film.currentTime=40},{once:true})
  }
 })()

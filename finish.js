@@ -27,19 +27,19 @@
  mark()
  // Hover previews use a single image, independent of the playing stream.
  const film=id('film'),tip=id('filmTip'),scrub=id('scrub')
- const parts=[[0,'Stakeout'],[4.28,'Hide'],[27.86,'Hunt'],[28.93,'The crew'],[33.75,'The wink'],[36.43,'Decoys'],[45,'The Locker'],[47.14,'Team Deathmatch'],[49.29,'Free for All'],[51.43,'Hold the Room'],[53.57,'Bomb'],[55.71,'Zombies'],[57.86,'Blackhollow Manor'],[62.14,'Station 9 Metro'],[66.43,'Perk break'],[68.57,'Harborlight Pier'],[72.86,'Escape'],[75,'One prop'],[77.14,'Last Stand'],[85.71,'Finale']]
- for(const sec of [4.28,27.86,45,55.71,75,85.71]){
+ const parts=[[0,'Flyover'],[2,'Clangor'],[4,'The crew'],[10,'Team Deathmatch'],[14,'Score streaks'],[18,'Hold the Room'],[22,'Free for All'],[26,'Bomb'],[32,'Prop Hunt'],[40,'Zombies'],[42,'Blackhollow Manor'],[47,'Station 9 Metro'],[49,'Harborlight Pier'],[52,'One more round'],[56,'Finale']]
+ for(const sec of [4,10,18,22,26,32,40,56]){
   const m=document.createElement('i')
-  m.style.left=sec/90*100+'%';id('ticks').append(m)
+  m.style.left=sec/60*100+'%';id('ticks').append(m)
  }
  function preview(n){
-  const f=Math.min(89,Math.max(0,Math.floor(n)))
+  const f=Math.min(59,Math.max(0,Math.floor(n)))
   tip.hidden=false
-  tip.style.left=Math.max(86,Math.min(scrub.clientWidth-86,n*scrub.clientWidth/90))+'px'
-  id('sample').style.backgroundPosition=(f%10/9*100)+'% '+(Math.floor(f/10)/8*100)+'%'
+  tip.style.left=Math.max(86,Math.min(scrub.clientWidth-86,n*scrub.clientWidth/60))+'px'
+  id('sample').style.backgroundPosition=(f%10/9*100)+'% '+(Math.floor(f/10)/5*100)+'%'
   tip.querySelector('span').textContent=Math.floor(f/60)+':'+String(f%60).padStart(2,'0')+'   '+parts.filter(([t])=>t<=n).at(-1)[1]
  }
- scrub.addEventListener('pointermove',e=>preview((e.clientX-scrub.getBoundingClientRect().left)/scrub.clientWidth*90))
+ scrub.addEventListener('pointermove',e=>preview((e.clientX-scrub.getBoundingClientRect().left)/scrub.clientWidth*60))
  scrub.addEventListener('input',()=>preview(+scrub.value))
  for(const ev of ['blur','pointerleave','pointercancel','change'])scrub.addEventListener(ev,()=>tip.hidden=true)
  const clip=id('clip'),control=id('clipControl')
@@ -53,7 +53,7 @@
   film.pause()
   clip.hidden=false
   const i=mode
-  if(clip.dataset.mode!==String(i)){clip.dataset.mode=i;clip.src='img/scene'+i+'.mp4?cut=7'}
+  if(clip.dataset.mode!==String(i)){clip.dataset.mode=i;clip.src='img/scene'+i+'.mp4?cut=9'}
   clip.currentTime=0;clip.muted=true
   control.textContent='■ Stop';control.setAttribute('aria-pressed','true')
   try{await clip.play()}catch(e){if(e.name!=='AbortError'&&mode===i)closeClip()}

@@ -9,13 +9,13 @@
 <meta property="og:title" content="Clangor — Six ways to play">
 <meta property="og:type" content="website">
 <meta property="og:description" content="Fight your friends. Hide as a chair. Survive Zombies together. Six modes and 13 maps for Windows.">
-<meta property="og:image" content="https://treymun.github.io/prop-hunt/img/preview.jpg?v=8">
+<meta property="og:image" content="https://treymun.github.io/prop-hunt/img/preview.jpg?v=9">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="675">
-<meta property="og:image:alt" content="The Clangor title assembled from hundreds of tiny props">
+<meta property="og:image:alt" content="The Clangor crew on Skyline Deck at sunset">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png" type="image/png">
-<link rel="preload" href="img/poster.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="img/poster.jpg?v=9" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/PermanentMarker-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css?v=7">
 <script src="game.js?v=7" defer></script>
@@ -23,10 +23,10 @@
 <script type="module" src="studio.js?v=8"></script>
 <link rel="stylesheet" href="modes.css?v=7">
 <script src="modes.js?v=7" defer></script>
-<link rel="stylesheet" href="finish.css?v=8">
-<script src="finish.js?v=7" defer></script>
+<link rel="stylesheet" href="finish.css?v=9">
+<script src="finish.js?v=9" defer></script>
 <link rel="stylesheet" href="night.css?v=7">
-<script src="night.js?v=7" defer></script>
+<script src="night.js?v=9" defer></script>
 </head>
 
 <body>
@@ -42,19 +42,19 @@
 <div class="printMarks" aria-hidden="true"><i></i><i></i></div><section class="hero wrap" aria-labelledby="title">
 <div class="player" id="trailer">
  <span class="tape"></span><span class="tape"></span>
- <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg" width="1920" height="1080" aria-label="Clangor official trailer">
-  <source src="clangor_trailer_web.mp4?cut=8" type="video/mp4">
-  <track kind="captions" label="English" srclang="en" src="captions.vtt?cut=8">
+ <video id="film" playsinline muted loop controls preload="none" poster="img/poster.jpg?v=9" width="1920" height="1080" aria-label="Clangor official trailer">
+  <source src="clangor_trailer_web.mp4?cut=9" type="video/mp4">
+  <track kind="captions" label="English" srclang="en" src="captions.vtt?cut=9">
  </video>
- <div id="finish" hidden><img src="img/preview.jpg?v=8" alt=""><div class="finishActions"><button id="replay">↻ Replay</button><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div></div>
+ <div id="finish" hidden><img src="img/preview.jpg?v=9" alt=""><div class="finishActions"><button id="replay">↻ Replay</button><a href="https://github.com/treymun/prop-hunt" class="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 4l9-1.3V11H1zm11-1.6L23 1v10H12zM1 13h9v8.3L1 20zm11 0h11v10l-11-1.4z"/></svg><span>Download coming soon</span><b aria-hidden="true">↗</b></a></div></div>
  <div class="deck" hidden>
  <div class="track"><div class="progress"></div><div id="ticks"></div></div>
 <div id="filmTip" aria-hidden="true" hidden><div id="sample"></div><span></span></div>
  <button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8v8h5l5 4V4L7 8z" fill="currentColor"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14" stroke="currentColor" fill="none" stroke-width="2.2"/></svg>Play with sound</button>
  <button id="play" aria-label="Play muted trailer">▶</button>
  <button id="cc" aria-label="English captions" aria-pressed="false">CC</button>
- <button id="full" aria-label="View fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><div class="clock"><span id="elapsed">00:00</span> / 01:30</div>
- <input id="scrub" type="range" aria-label="Seek through trailer" step=".1" min="0" max="90" value="0">
+ <button id="full" aria-label="View fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><div class="clock"><span id="elapsed">00:00</span> / 01:00</div>
+ <input id="scrub" type="range" aria-label="Seek through trailer" step=".1" min="0" max="60" value="0">
  </div>
 </div>
 <div class="pitch">
@@ -101,7 +101,7 @@
  <div class="wrap">
   <div class="nightHeading">
    <h2 id="nightTitle"><svg viewBox="0 0 100 88" aria-hidden="true"><path fill="currentColor" d="M6 6 17 1 26 81 17 85ZM28 2 40 7 44 82 38 85ZM53 8 66 0 62 84 56 87ZM80 5 90 9 80 82 75 85ZM0 67 99 21 95 36 4 74Z"/></svg>Zombies</h2>
-   <button id="seeNight" type="button">▶ &nbsp;Watch from 0:56</button>
+   <button id="seeNight" type="button">▶ &nbsp;Watch from 0:40</button>
   </div>
   <div id="locations" role="group" aria-label="Zombies location"><button type="button" aria-pressed="true">Blackhollow Manor</button><button type="button" aria-pressed="false">Station 9 Metro</button><button type="button" aria-pressed="false">Harborlight Pier</button></div>
   <div class="nightGrid">
