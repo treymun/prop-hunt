@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 	_tick = now
 	if Net.args.has("spikes") and took > (45.0 if str(Net.args["spikes"]).to_float() <= 1.0 else str(Net.args["spikes"]).to_float()):
 		print("[PH] hitch %d ms, %s %.1f s in, round %d%s" % [roundi(took), PH.phase_name(game.phase), _phase_t, game.round_num, _compiled()])
-	if _film_dir != "":
+	if _film_dir != "" and not Sfx._quitting:
 		_film_t -= delta
 		if _film_t <= 0.0:
 			_film_t = _film_every
@@ -73,6 +73,8 @@ func _compiled() -> String:
 
 func _shoot() -> void:
 	await RenderingServer.frame_post_draw
+	if Sfx._quitting or not is_inside_tree():
+		return
 	var img := get_viewport().get_texture().get_image()
 	if img == null:
 		return
@@ -86,7 +88,11 @@ func _shoot() -> void:
 			side += "armed"
 	_n += 1
 	var name_ := "%s/r%d_%04d_%s_%05.1f_%s.jpg" % [_film_dir, game.round_num, _n, PH.phase_name(game.phase).replace(" ", ""), _phase_t, side]
-	WorkerThreadPool.add_task(func() -> void: img.save_jpg(name_, 0.82))
+	# Written here, not on a worker thread: a window that quit while one was being written crashed (1.37.0). The time it takes
+	# is not counted as a hitch.
+	var t0 := Time.get_ticks_usec()
+	img.save_jpg(name_, 0.82)
+	_tick += Time.get_ticks_usec() - t0
 
 
 func _note() -> void:
