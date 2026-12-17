@@ -1551,8 +1551,8 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
-	box.add_child(_marker_title("Prop Hunt", 76, -3.0))
-	box.add_child(UiTheme.dymo_label("Hide as furniture. Find the furniture that moves.", 15,
+	box.add_child(_marker_title("Clangor", 76, -3.0))
+	box.add_child(UiTheme.dymo_label("Fights, Bomb, Zombies, and furniture that moves.", 15,
 		UiTheme.DYMO, Control.SIZE_SHRINK_CENTER))
 
 	_name_edit = _field(box, "Your name", Net.local_name)
@@ -1686,7 +1686,7 @@ func _build_menu() -> void:
 	_menu.add_child(_note)
 
 	var version := Label.new()
-	version.text = "Prop Hunt  v%s" % str(ProjectSettings.get_setting("application/config/version", ""))
+	version.text = "Clangor  v%s" % str(ProjectSettings.get_setting("application/config/version", ""))
 	version.add_theme_font_size_override("font_size", 15)
 	version.add_theme_stylebox_override("normal", UiTheme.tape_box(14, 2))
 	version.add_theme_color_override("font_color", UiTheme.INK_SOFT)
@@ -1893,7 +1893,7 @@ func _lan_row(entry: Dictionary) -> Control:
 func _build_official_block(box: Control) -> void:
 	_official_btn = Button.new()
 	_official_btn.text = "Play online: official server"
-	_official_btn.tooltip_text = "Join the always-on Prop Hunt server with one click (uses the name above)"
+	_official_btn.tooltip_text = "Join the always-on Clangor server with one click (uses the name above)"
 	_official_btn.custom_minimum_size.y = 58
 	_official_btn.add_theme_font_override("font", UiTheme.marker())
 	_official_btn.add_theme_font_size_override("font_size", 27)

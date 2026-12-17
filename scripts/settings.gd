@@ -72,6 +72,7 @@ var practice_bots := PH.BOT_PRACTICE_DEFAULT # bots "Practice vs bots" starts (l
 
 
 func _ready() -> void:
+	SaveMove.run() # (1.36.0: levels and settings from the Prop Hunt folder, before anything reads them)
 	_ensure_buses()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:

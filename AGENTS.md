@@ -1,4 +1,4 @@
-# AGENTS.md - start here (guide for AI agents improving Prop Hunt)
+# AGENTS.md - start here (guide for AI agents improving Clangor)
 
 This page is short on purpose: read all of it, then only the topic pages your change needs. Keep the pages up to date when you change
 how things work (they are the project's memory between sessions). Until 1.31.2 all of this was one 1,946-line file; the text moved
@@ -6,7 +6,7 @@ into the pages below as it was. A quoted name in a page ("Practice bots (1.20.0)
 `docs/` for it.
 
 ## What this is
-A small multiplayer **prop hunt** game in **Godot 4.7** (GDScript, no C#), played
+**Clangor** (called Prop Hunt until 1.35.2; the repo, folders and code still use the old name) started as a small multiplayer **prop hunt** game in **Godot 4.7** (GDScript, no C#), played
 by a group of friends: one player hosts, the others join by IP. Hunters must find
 and shoot props; props disguise themselves as objects on the map and hide.
 Since 1.30.0 the host can also pick a **shooter mode** (Team Deathmatch, Free for All, Hold the Room, Bomb) or **Zombies**
@@ -35,6 +35,11 @@ on the same maps. Prop hunt stays as it is: its numbers and its way of shooting 
   numbers (`GunBook.FILES`, the consts in `Arsenal`), the gun files' `LISTS.rule` (`Arsenal.BY_RULE`), `MatchRules.GUNS`,
   `Progress.HATS` / `PAINTS` / `TAUNTS`.
 - `Net._register` keeps its signature (older programs call it).
+- **The old name stays where players never see it** (1.36.0 rename to Clangor): `PropHunt.exe` and its update file name
+  (`Updater.FILE_NAME`: older programs update only from a release file of that name), the pack names `PropHunt_*.pck`
+  (renaming them makes everybody download 2.4 GB again), `PH.LAN_APP = "prophunt"` (older programs would see the official
+  server as offline), the `[PH]` log tag, the `PH` class, the mode key `prophunt`, the repo name and the server's service,
+  user and paths. `SaveMove.OLD_NAME` ("Prop Hunt") is where the levels and settings are copied from: never change it.
 - Every sound is in `Sfx.CATALOG` and `assets/sfx/README.md`.
 - Low, Medium and High show the same things: nobody may see more on one setting (`tools/fair_check.gd`, run by the build).
 - `--bot` is what the smoke scenarios rely on: new bot behaviour goes behind a new flag.

@@ -40,7 +40,7 @@ func _ready() -> void:
 	box.custom_minimum_size.x = 560
 	box.add_theme_constant_override("separation", 10)
 	card.add_child(box)
-	box.add_child(UiTheme.dymo_label("Prop Hunt %s" % packs.version, 16, UiTheme.DYMO))
+	box.add_child(UiTheme.dymo_label("Clangor %s" % packs.version, 16, UiTheme.DYMO))
 	_title = Label.new()
 	_title.label_settings = UiTheme.marker_settings(34)
 	_title.text = "Getting the rest of the game"
@@ -145,7 +145,7 @@ func _fetch(p: Dictionary) -> String:
 	if _up.state != Updater.READY:
 		return _up.problem if _up.problem != "" else "The download stopped."
 	if (FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK) or DirAccess.rename_absolute(_up.part_file, path) != OK:
-		return "Windows would not let the game put %s in its folder. Close other Prop Hunt windows and try again." % p["name"]
+		return "Windows would not let the game put %s in its folder. Close other Clangor windows and try again." % p["name"]
 	var f := FileAccess.open(path + ".sha256", FileAccess.WRITE)
 	if f == null:
 		return "Windows does not let the game write into its own folder. Get the game from the download page instead."

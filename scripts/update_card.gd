@@ -134,7 +134,7 @@ func _refresh() -> void:
 	_other.visible = s != Updater.PROVING
 	match s:
 		Updater.NEWER:
-			_title.text = "Prop Hunt %s is out" % v
+			_title.text = "Clangor %s is out" % v
 			var lines: PackedStringArray = []
 			for n: String in up.found.get("notes", []):
 				lines.append("•  " + n)

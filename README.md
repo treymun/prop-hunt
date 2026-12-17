@@ -1,12 +1,13 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/treymun/prop-hunt/gh-pages/img/preview.jpg" alt="Prop Hunt" width="100%">
+  <img src="https://raw.githubusercontent.com/treymun/prop-hunt/gh-pages/img/preview.jpg" alt="Clangor" width="100%">
 </p>
 
-<h1 align="center">Prop Hunt</h1>
+<h1 align="center">Clangor</h1>
 
 <p align="center">
-  <b>Hide as furniture. Hunt your friends. Survive Zombies together.</b><br>
-  A multiplayer party game for Windows, made with Godot 4.7. Play with friends on your network, online, or alone against bots.
+  <b>Team fights, tactical Bomb rounds, Zombies, and furniture that moves.</b><br>
+  A multiplayer shooter for friends on Windows, made with Godot 4.7. Play with friends on your network, online, or alone against bots.<br>
+  <i>Clangor was called Prop Hunt until 1.35.2. Prop Hunt is still in it as one of the modes, and your levels and settings come along.</i>
 </p>
 
 <p align="center">

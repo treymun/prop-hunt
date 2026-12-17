@@ -344,7 +344,7 @@ func swap() -> bool:
 	if FileAccess.file_exists(old):
 		DirAccess.remove_absolute(old)
 	if not await _rename(exe, old):
-		_fail("Windows would not let go of the old program. Close other Prop Hunt windows and try again.", READY)
+		_fail("Windows would not let go of the old program. Close other Clangor windows and try again.", READY)
 		return false
 	if not await _rename(_part(), exe) or OS.create_process(exe, _start_args()) <= 0:
 		if FileAccess.file_exists(exe):

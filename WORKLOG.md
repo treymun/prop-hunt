@@ -2631,3 +2631,18 @@ Owner asked what was missing after 1.35.1 and said "do all of them then publish"
   15 kills, 5 on the head.
 - The climb test (`--bot-moves`) again after 1.35.1's clear-way check: climbs on Plaza and Dockyard ended within 0.12 m of
   where they aimed, the Plaza spot that stopped 1.4 m short before included.
+
+## 2026-12-17 - the game is now called Clangor (Claude; branch `rebrand-clangor`, not released)
+Owner asked for a rebrand ("it isn't really a prop hunt game anymore"), picked the name **Clangor** from the ideas:
+- **What players see:** the project name (window title, the save folder), its description, the exe's product name, the main
+  menu's title and line under it ("Fights, Bomb, Zombies, and furniture that moves."), the version label, the official server
+  button's tooltip, the first-start download screen, the update card ("Clangor X is out"), two "close other windows" messages,
+  the official server's welcome text and service description, README and AGENTS.md. "Prop Hunt" stays as the name of its mode.
+- **Levels and settings kept:** Godot keeps user:// in a folder named after the project, so the rename alone would have started
+  everybody at level 1. `SaveMove.run()` (first thing in `Settings._ready`) copies `settings.cfg` and `progress.cfg` from
+  `app_userdata/Prop Hunt` when the Clangor folder lacks them; the old folder is never changed. Never in test runs, bots, servers
+  or headless (the same args as `Progress.active`, plus `--name` and `--quit-after`).
+- **Left as they are on purpose** (AGENTS.md "Rules that are easy to break"): `PropHunt.exe`, the pack names, `PH.LAN_APP`, `[PH]`,
+  `PH`, the mode key, the repo and the server's service name, user and paths.
+Checked: compile clean; smoke A,B,C,M,GM,MN,F,N,U,UP passed; on a scratch APPDATA with a fake old folder the two files were copied once (xp and sensitivity read back),
+not again on the next start, not with `--name`; the old folder untouched. Main menu screenshot shows the new title.
