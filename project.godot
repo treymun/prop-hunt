@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Clangor"
 config/description="A shooter for friends: team fights, Bomb, Zombies and Prop Hunt, online or with bots."
-config/version="1.36.0"
+config/version="1.37.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://assets/icon.png"

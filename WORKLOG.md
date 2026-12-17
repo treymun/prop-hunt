@@ -2678,3 +2678,4 @@ Owner: "Do all" of three areas (whole-game polish with the shooter side first, n
   dark rooms 44-65 brightness, lit up to 123, as planned; the ragged sleeve hems are in the model's geometry
   (needs Blender clothes work, not a texture fix); 7 textures reported leaked at exit in windowed clients
   (old, harmless).
+- Version 1.37.0; full smoke test passed (50 scenarios).
