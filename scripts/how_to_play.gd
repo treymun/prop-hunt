@@ -91,14 +91,13 @@ func _fill() -> void:
 	var tiers: Array = PH.TAUNT_TIERS
 
 	var page := _page("The game")
-	_text(page, "Half furniture store, half hide and seek. Props turn into ordinary objects and hide between the real ones. Hunters have to work out which chair is looking back at them.")
+	_text(page, "Team fights, Bomb rounds, Zombies and furniture that moves, all on the same maps. The host picks what is played under Esc > Match; the pages Shooting and Zombies explain those. This page is Prop Hunt: props turn into ordinary objects and hide between the real ones, and hunters have to work out which chair is looking back at them.")
 	_row(page, "Props", "You get %d seconds to become something and find a spot. Still standing when the clock runs out? The props win." % roundi(hide), UiTheme.GREEN)
 	_row(page, "Hunters", "You wait with a box over your head, then go looking. Find every prop before time is up. Careful: shooting real furniture hurts you.", UiTheme.RED)
 	_row(page, "Last Stand", "The last prop left gets a sniper rifle, %d rounds (more against many hunters) and a head start of %d seconds while the hunters can only walk. One hit takes a hunter out, a vest takes two, and every shot shows where you are." % [PH.SNIPER_AMMO, roundi(PH.LAST_STAND_HEAD_START)], AMBER)
 	_row(page, "The sniper", "Use the scope (%s): hip shots mostly miss. After %d seconds without a shot the radio tells the hunters your room." % [_k("spectate_prev"), roundi(PH.CALL_QUIET)], AMBER)
 	_row(page, "One hunter", "In a small game with a single hunter, that hunter comes back once.", UiTheme.RED)
 	_row(page, "Infection", "A mode the host can pick: whoever is found hunts too. Be the last one standing.", AMBER)
-	_row(page, "More modes", "The host picks what is played under Esc > Match: Prop Hunt, four shooter modes or Zombies. See the pages Shooting and Zombies.", AMBER)
 	_row(page, "Bots", "Nobody to play with? Choose Practice vs bots in the main menu, or add bots under Esc > Match when you host.", UiTheme.BLUE)
 
 	page = _page("Props")
@@ -136,7 +135,7 @@ func _fill() -> void:
 	_row(page, "Free for All", "Everyone for themselves. First to %d kills (more with more people)." % PH.ffa_goal(people), UiTheme.RED)
 	_row(page, "Hold the Room", "One room counts at a time. Be in it and keep the others out: a point a second, first to %d. After %d seconds it moves, and the next room is named before." % [RoomFight.GOAL, roundi(RoomFight.STAY)], AMBER)
 	_row(page, "Bomb", "One life a round. Attackers plant at A or B (hold %s), defenders make it safe again. The fuse burns %d seconds. First to %d rounds; the sides swap." % [_k("use"), roundi(BombFight.FUSE), BombFight.GOAL], AMBER)
-	_row(page, "%s to %s" % [_k("weapon_1"), _k("weapon_8")], "Classes (the standard in Team Deathmatch, Free for All and Hold the Room): Assault, Rusher, Heavy, Recon or Medic, each with its guns and its knack. Pick before a fight and while you are out; the same key again picks the class's other gun. %s to %s are your own classes, made in the Locker." % [_k("weapon_6"), _k("weapon_8")], UiTheme.BLUE)
+	_row(page, "%s to %s" % [_k("weapon_1"), _k("weapon_8")], "Classes (the standard in Team Deathmatch, Free for All and Hold the Room): Assault, Rusher, Heavy, Recon or Medic, each with its guns and its knack. Pick before a fight and while you are out; the same key again picks the class's other gun.", UiTheme.BLUE)
 	_row(page, "%s to %s" % [_k("weapon_6"), _k("weapon_8")], "Your own three classes (made in the Locker): a name, any main gun, a sidearm and one of the five knacks.", UiTheme.BLUE)
 	_row(page, _k("buy"), "Bomb's buy menu, at the start of each round near where you start. Everybody begins with $%d; kills, plants, defuses and every round pay. Guns, a vest and helmet, grenades, a defuse kit. Live through a round and you keep it all." % BuyMenu.START, UiTheme.GREEN)
 	_row(page, "%s to %s" % [_k("weapon_1"), _k("weapon_%d" % Arsenal.SLOTS.size())], "When the host lets everybody pick their gun: before a fight and while you are out, pick it for the next life, %d to choose from (press a key again for its other guns). Everybody has the pistol too." % Arsenal.PRIMARY.size())
